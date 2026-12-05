@@ -41,6 +41,12 @@ pub(super) fn sample(kind: Kind, outer: Outer) -> Value {
 
 /// The argument for `parameter`, one of its kind, in the shape it holds them.
 pub(super) fn sample_for(parameter: &Parameter, outer: Outer) -> Value {
+    // A cut of an array made as an array panics in Polars where a row holds no array, as every
+    // row of the tables does: the cuts that make an array are held to Polars by the grids of the
+    // lists, and the corpus gives the flag as the cut that makes a list.
+    if parameter.name() == "as_array" {
+        return Value::Flag(Some(false));
+    }
     // The new names of the two fields of the struct the tables measure, or of its first two places.
     if parameter.kind() == Kind::Value(ValueType::String)
         && parameter.shape() == Shape::Many

@@ -418,6 +418,16 @@ pub enum Role {
     /// with a fraction to a whole number beside whole numbers. The value the method follows does
     /// not adapt to it, and keeps the dtype it has.
     Bound,
+    /// What a method counts among the elements of each list or array it follows, as
+    /// `count_matches`'s element is. It is compared with the elements, so a number typed
+    /// without a dtype adapts to the dtype of the elements and not to that of the list, which is
+    /// no number; the value the method follows does not adapt to it.
+    Element,
+    /// What a method asks the elements of each list or array it follows to hold, as `contains`'s
+    /// item is. Polars reads it as the value it is, and does not adapt a number typed without a
+    /// dtype to the elements: a whole number is an `Int32` there, which is refused beside elements
+    /// that are floats, dates or text, and a number with a fraction is a `Float64`.
+    Member,
 }
 
 impl Role {

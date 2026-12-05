@@ -4,7 +4,8 @@
 use dageist_catalog::Applies;
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::{
-    Representative, forbids, forbids_argument, forbids_receiver, rule_refusal, rule_refusal_because,
+    Representative, forbids, forbids_an_array_cut_of, forbids_argument, forbids_constants,
+    forbids_receiver, rule_refusal, rule_refusal_because,
 };
 use dageist_engine_contract::polars::{MomentDtype, QueryError, QuestionContext};
 use dageist_engine_contract::{
@@ -81,6 +82,20 @@ pub(super) fn by_rules(
     // A width Polars cannot write the zeros of is refused before it is asked: it panics on it.
     if let Some(asked) = chosen.zfill_too_wide {
         return Some(rule_refusal_because(Rule::ZfillWidthFits, &asked));
+    }
+    // An array cut as an array needs constants, which Polars refuses when it builds the cut, and a
+    // place typed in is within the array's width, which it refuses where it reads the schema.
+    if let Some((rule, said)) =
+        forbids_constants(id, chosen.constants, chosen.options, chosen.width)
+    {
+        return Some(rule_refusal_because(rule, &said));
+    }
+    // An array of an element stored as another dtype is not cut as an array.
+    if let After::Value { dtype, .. } = place.after
+        && let Some((rule, said)) =
+            forbids_an_array_cut_of(id, chosen.options, &dtype.example_dtype())
+    {
+        return Some(rule_refusal_because(rule, &said));
     }
     // What Polars panics on is refused before it is asked, in words that say what the element lacks.
     if let After::Value { dtype, .. } = place.after

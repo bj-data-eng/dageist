@@ -484,7 +484,45 @@ fn keys_known() -> Vec<Known<Kind>> {
     ];
     known.extend(known_group_arguments("form"));
     known.extend(known_numeric_arguments("form"));
+    known.extend(known_nested_values("form"));
     known
+}
+
+/// The calls of the list and array methods that take a value, which a grid of a call that is given
+/// what [`axes::filler`] gives its parameters gives a step of nothing and a width of one, which
+/// the lists the world holds do not all have: the data decide both.
+fn known_nested_values(axis: &'static str) -> Vec<Known<Kind>> {
+    vec![
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().contains_one_of(axis, ["list.gather_every"]),
+            "the filler gives a count it does not vary the value 0, which is a step of nothing for \
+             `gather_every`: Polars refuses it where the rows run, as the data decide, like the \
+             index of `gather`",
+        )
+        .saying("cannot perform gather every")
+        .shared(),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().contains_one_of(axis, ["list.to_array"]),
+            "the filler gives the width 1, which not every list the world holds has: the data \
+             decide it, as they do for the index of `gather`",
+        )
+        .saying("not all elements have the specified width")
+        .shared(),
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new().contains_one_of(axis, ["list.diff"]),
+            "`diff` of a column of lists that are all null, as one chunk of the table's rows can \
+             be, gives lists of Null where the plan says lists of the elements' dtype, and a key \
+             made of it fails Polars' own check of the planned dtype, a `debug_assert!` in \
+             `polars-expr/src/hash_keys.rs`, which fires only in a build with debug assertions, as \
+             this one is, and a release build does not check: the data decide it, as the rows of a \
+             pivot's aggregate do",
+        )
+        .saying("df.columns().iter().zip(self.schema.iter_values())")
+        .shared(),
+    ]
 }
 
 #[test]
@@ -1301,6 +1339,24 @@ fn predicates_known() -> Vec<Known<Kind>> {
     known.extend(known_null_predicates());
     known.extend(known_group_arguments("predicate"));
     known.extend(known_numeric_arguments("predicate"));
+    known.extend(known_nested_values("predicate"));
+    known.push(
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().one_of(
+                "predicate",
+                [
+                    "the values, Expr.list.count_matches",
+                    "the values, Expr.arr.count_matches",
+                ],
+            ),
+            "a count of matches over the values of a group is a list of counts, which Polars \
+             cannot cast to a flag; the walk lets it through for the lists of flags, dates, \
+             times, moments, durations, nulls and decimals",
+        )
+        .saying("cannot cast List type")
+        .shared(),
+    );
     known
 }
 

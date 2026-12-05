@@ -97,7 +97,25 @@ pub(super) fn method(
     let Build::Expression(build) = builder_for(entry) else {
         panic!("{} is not a method", entry.id().as_str());
     };
+    let receiver = if entry.id().as_str() == "Expr.list.to_array" {
+        lists_of_the_width(receiver)?
+    } else {
+        receiver
+    };
     build(receiver, &arguments(entry, given)?)
+}
+
+/// The width the tables measure `list.to_array` at, the one they measure arrays at, and the lists
+/// that have it: Polars refuses a list of another width where the rows run, which the data decide,
+/// so the lists the sample holds, of one value or two, are cut to the first value and written
+/// twice, as `to_array` is asked of lists of two values, a null staying a null.
+fn lists_of_the_width(lists: Expr) -> Result<Expr, BuildError> {
+    let first = || lists.clone().list().head(polars::prelude::lit(1));
+    polars::prelude::concat_list([first(), first()]).map_err(|error| BuildError::WrongKind {
+        parameter: "width".into(),
+        expected: "lists the tables can measure".into(),
+        found: error.to_string().into(),
+    })
 }
 
 /// The function `id` called with `given`.

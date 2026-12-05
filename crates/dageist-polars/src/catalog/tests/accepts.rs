@@ -41,6 +41,14 @@ fn typed_sample() -> LazyFrame {
             .list()
             .to_array(2)
             .alias("ar"),
+        concat_list([col("s"), col("s")])
+            .expect("a list of two")
+            .alias("ls"),
+        concat_list([col("s"), col("s")])
+            .expect("a list of two")
+            .list()
+            .to_array(2)
+            .alias("as"),
         as_struct(vec![col("i").alias("x"), col("s").alias("y")]).alias("st"),
         col("ts").dt().time().alias("tm"),
         col("ts")
@@ -81,6 +89,10 @@ fn columns() -> Vec<(&'static str, Vec<Dtypes>)> {
         ("st", vec![group("Struct")]),
     ]
 }
+
+/// The methods that join the text in a list or an array, which Polars refuses for any other
+/// element: they are asked of the sample's lists and arrays of text, `ls` and `as`.
+const JOIN_THE_TEXT_OF: [&str; 2] = ["Expr.arr.join", "Expr.list.join"];
 
 /// The methods that Python Polars 2.2.0 takes a list and an array for, which the catalogue does not
 /// offer: the greatest and the least list, and the approximate quantile of each place across the
@@ -148,9 +160,16 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                 Kind::Expression(&[Dtypes::Time]) => expression_arg(col("tm")),
                 // What the method keeps is chosen by a test that holds for some of the values.
                 Kind::Expression(&[Dtypes::Boolean]) => expression_arg(col("b")),
-                // The first place of what a method gathers, which Polars takes of any column.
-                Kind::Expression(&[Dtypes::Integer]) if parameter.name() == "indices" => {
+                // The first place of what a method gathers or gets, which Polars takes of any list
+                // and column; a place out of the lists is refused by the rows.
+                Kind::Expression(&[Dtypes::Integer])
+                    if matches!(parameter.name(), "indices" | "index") =>
+                {
                     expression_arg(lit(0))
+                }
+                // What is looked for among the elements of the sample's lists, which are whole numbers.
+                Kind::Expression(_) if matches!(parameter.role(), Role::Element | Role::Member) => {
+                    expression_arg(lit(1))
                 }
                 // What Polars reads as one value, as the count of `top_k` and `bottom_k` and the offset
                 // and the length of `slice`, is one number, and Polars refuses a column. A quantile
@@ -226,7 +245,12 @@ fn built(entry: &Entry, column: &str, operand: &str) -> Expr {
     let Build::Expression(build) = builder_for(entry) else {
         panic!("{} is not an expression method", entry.id().as_str());
     };
-    build(col(column), &arguments_for(entry, column, operand)).expect("the method builds")
+    let receiver = match column {
+        "l" if JOIN_THE_TEXT_OF.contains(&entry.id().as_str()) => "ls",
+        "ar" if JOIN_THE_TEXT_OF.contains(&entry.id().as_str()) => "as",
+        other => other,
+    };
+    build(col(receiver), &arguments_for(entry, column, operand)).expect("the method builds")
 }
 
 /// The columns that are tried as the operand of `entry` beside a receiver `column`: all of them

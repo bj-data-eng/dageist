@@ -159,6 +159,27 @@ pub enum Rule {
     /// A method whose answer depends on the element dtype of a list or an array is run on one the
     /// tables are measured for: for another Polars is not asked, and may panic.
     ElementDtypeIsMeasured,
+    /// The offset and the length of the first values, the last values and a part of an array that are
+    /// cut as an array, which is what `as_array` is set for, are constant whole numbers: Polars reads
+    /// them from the expressions as they are typed, refuses a column, a number with a fraction typed in
+    /// without a whole number dtype, a text or a null when it builds the expression, saying that the
+    /// offset or the length must be a constant whole number, and panics where one is a calculation by an
+    /// operator that it cannot subtract, a sum or a product of numbers typed in, or a difference past the
+    /// whole numbers.
+    ArrayCutIsOfAConstant,
+    /// A place typed in as a whole number that `get` reads of each array, and that is not given a null
+    /// where it lies beyond the array, lies within the width of the array: Polars refuses a place
+    /// beyond it, as `get(3)` and `get(-4)` of arrays of three, where it reads the schema.
+    ArrayPlaceIsInTheWidth,
+    /// The first values, the last values and a part of an array whose elements are moments, dates,
+    /// times, lengths of time or decimals are not cut as an array, which `as_array` sets: Polars
+    /// gives the schema of the array it makes the dtype of its elements, and the rows of it the
+    /// whole numbers they are stored as.
+    ArrayCutKeepsItsDtype,
+    /// The place that `get` reads of each list or array is a whole number, as it is where Polars
+    /// casts what it is given: a struct is the one dtype it panics on, where the rows run, by an
+    /// unwrap of the cast that failed.
+    PlaceIsNotAStruct,
     /// Arrays that meet and give an array are of one width, which is known: Polars refuses to add
     /// arrays of two widths and gives a list where it fills one with the other.
     ArraysMeetAtOneWidth,
@@ -291,7 +312,10 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 42] = [
+    pub const ALL: [Self; 46] = [
+        Self::ArrayCutIsOfAConstant,
+        Self::ArrayPlaceIsInTheWidth,
+        Self::ArrayCutKeepsItsDtype,
         Self::ArraysMeetAtOneWidth,
         Self::ConditionPredicateIsBoolean,
         Self::DurationIsValid,
@@ -321,6 +345,7 @@ impl Rule {
         Self::ParameterTakesOneValue,
         Self::PatternIsValid,
         Self::PivotAggregateGivesOneValue,
+        Self::PlaceIsNotAStruct,
         Self::RangeIsValid,
         Self::ReplacementValuesMatchInNumber,
         Self::StructArithmeticNeedsNumbers,
@@ -345,6 +370,10 @@ impl Rule {
             Self::DurationIsValid => "duration-is-valid",
             Self::ElementDtypeIsImplemented => "element-dtype-is-implemented",
             Self::ElementDtypeIsMeasured => "element-dtype-is-measured",
+            Self::ArrayCutIsOfAConstant => "array-cut-is-of-a-constant",
+            Self::ArrayPlaceIsInTheWidth => "array-place-is-in-the-width",
+            Self::ArrayCutKeepsItsDtype => "array-cut-keeps-its-dtype",
+            Self::PlaceIsNotAStruct => "place-is-not-a-struct",
             Self::ArraysMeetAtOneWidth => "arrays-meet-at-one-width",
             Self::ElementOnlyInPivotAggregate => "element-only-in-pivot-aggregate",
             Self::FieldIsOfTheStruct => "field-is-of-the-struct",

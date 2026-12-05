@@ -773,6 +773,85 @@
       "parameters": []
     },
     {
+      "id": "Expr.arr.contains",
+      "applies": "expression",
+      "grouped": null,
+      "family": "compare",
+      "name": "arr.contains",
+      "hint": "whether each array holds the value",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "item",
+          "shown": "item",
+          "label": "value",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "nulls_equal",
+          "shown": "nulls_equal",
+          "label": "empty values equal",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": true
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.arr.count_matches",
+      "applies": "expression",
+      "grouped": null,
+      "family": "search",
+      "name": "arr.count_matches",
+      "hint": "how many times the value occurs in each array",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "element",
+          "shown": "element",
+          "label": "value",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.arr.first",
       "applies": "expression",
       "grouped": null,
@@ -782,6 +861,161 @@
       "head": null,
       "lazy": true,
       "parameters": []
+    },
+    {
+      "id": "Expr.arr.get",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rows",
+      "name": "arr.get",
+      "hint": "the value at a place of each array",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "index",
+          "shown": "index",
+          "label": "place",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "null_on_oob",
+          "shown": "null_on_oob",
+          "label": "empty past the end",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.arr.head",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rows",
+      "name": "arr.head",
+      "hint": "the first values of each array",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "n",
+          "shown": "n",
+          "label": "values",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 5
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 5,
+            "shown": "5"
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "as_array",
+          "shown": "as_array",
+          "label": "keep an array",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.arr.join",
+      "applies": "expression",
+      "grouped": null,
+      "family": "pieces",
+      "name": "arr.join",
+      "hint": "the text of each array as one, with a separator between",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "separator",
+          "shown": "separator",
+          "label": "between them",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "ignore_nulls",
+          "shown": "ignore_nulls",
+          "label": "skip missing text",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": true
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
     },
     {
       "id": "Expr.arr.last",
@@ -859,6 +1093,107 @@
       "head": null,
       "lazy": true,
       "parameters": []
+    },
+    {
+      "id": "Expr.arr.shift",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rows",
+      "name": "arr.shift",
+      "hint": "the values of each array moved n places later",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "n",
+          "shown": "n",
+          "label": "places",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 1
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 1,
+            "shown": "1"
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.arr.slice",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rows",
+      "name": "arr.slice",
+      "hint": "part of each array from a place",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "offset",
+          "shown": "offset",
+          "label": "from",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "length",
+          "shown": "length",
+          "label": "values",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "as_array",
+          "shown": "as_array",
+          "label": "keep an array",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
     },
     {
       "id": "Expr.arr.sort",
@@ -959,6 +1294,61 @@
       "head": null,
       "lazy": true,
       "parameters": []
+    },
+    {
+      "id": "Expr.arr.tail",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rows",
+      "name": "arr.tail",
+      "hint": "the last values of each array",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "n",
+          "shown": "n",
+          "label": "values",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 5
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 5,
+            "shown": "5"
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "as_array",
+          "shown": "as_array",
+          "label": "keep an array",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
     },
     {
       "id": "Expr.arr.to_list",
@@ -4109,6 +4499,151 @@
       "parameters": []
     },
     {
+      "id": "Expr.list.contains",
+      "applies": "expression",
+      "grouped": null,
+      "family": "compare",
+      "name": "list.contains",
+      "hint": "whether each list holds the value",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "item",
+          "shown": "item",
+          "label": "value",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "nulls_equal",
+          "shown": "nulls_equal",
+          "label": "empty values equal",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": true
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.list.count_matches",
+      "applies": "expression",
+      "grouped": null,
+      "family": "search",
+      "name": "list.count_matches",
+      "hint": "how many times the value occurs in each list",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "element",
+          "shown": "element",
+          "label": "value",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.list.diff",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rows",
+      "name": "list.diff",
+      "hint": "each value of each list less the one n places earlier",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "n",
+          "shown": "n",
+          "label": "places",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 1
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 1,
+            "shown": "1"
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "null_behavior",
+          "shown": "null_behavior",
+          "label": "empty values",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "ignore",
+                "shown": "ignore"
+              },
+              {
+                "word": "drop",
+                "shown": "drop"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "text",
+            "value": "ignore"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "ignore"
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.list.drop_nulls",
       "applies": "expression",
       "grouped": null,
@@ -4129,6 +4664,191 @@
       "head": null,
       "lazy": true,
       "parameters": []
+    },
+    {
+      "id": "Expr.list.gather_every",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rows",
+      "name": "list.gather_every",
+      "hint": "every nth value of each list",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "n",
+          "shown": "n",
+          "label": "every",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "offset",
+          "shown": "offset",
+          "label": "start at",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 0
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 0,
+            "shown": "0"
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.list.get",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rows",
+      "name": "list.get",
+      "hint": "the value at a place of each list",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "index",
+          "shown": "index",
+          "label": "place",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "null_on_oob",
+          "shown": "null_on_oob",
+          "label": "empty past the end",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.list.head",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rows",
+      "name": "list.head",
+      "hint": "the first values of each list",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "n",
+          "shown": "n",
+          "label": "values",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 5
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 5,
+            "shown": "5"
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.list.join",
+      "applies": "expression",
+      "grouped": null,
+      "family": "pieces",
+      "name": "list.join",
+      "hint": "the text of each list as one, with a separator between",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "separator",
+          "shown": "separator",
+          "label": "between them",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "ignore_nulls",
+          "shown": "ignore_nulls",
+          "label": "skip missing text",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": true
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
     },
     {
       "id": "Expr.list.last",
@@ -4217,6 +4937,86 @@
       "head": null,
       "lazy": true,
       "parameters": []
+    },
+    {
+      "id": "Expr.list.shift",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rows",
+      "name": "list.shift",
+      "hint": "the values of each list moved n places later",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "n",
+          "shown": "n",
+          "label": "places",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 1
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 1,
+            "shown": "1"
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.list.slice",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rows",
+      "name": "list.slice",
+      "hint": "part of each list from a place",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "offset",
+          "shown": "offset",
+          "label": "from",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "length",
+          "shown": "length",
+          "label": "values",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
     },
     {
       "id": "Expr.list.sort",
@@ -4317,6 +5117,70 @@
       "head": null,
       "lazy": true,
       "parameters": []
+    },
+    {
+      "id": "Expr.list.tail",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rows",
+      "name": "list.tail",
+      "hint": "the last values of each list",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "n",
+          "shown": "n",
+          "label": "values",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 5
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 5,
+            "shown": "5"
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.list.to_array",
+      "applies": "expression",
+      "grouped": null,
+      "family": "conversion",
+      "name": "list.to_array",
+      "hint": "each list as an array of a width",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "width",
+          "shown": "width",
+          "label": "width",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
     },
     {
       "id": "Expr.list.to_struct",

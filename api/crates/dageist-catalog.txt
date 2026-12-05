@@ -99,7 +99,7 @@ pub const dageist_catalog::allowed::table::CONTEXTS: &str
 pub const dageist_catalog::allowed::table::CORE_NESTED: [dageist_catalog::allowed::Representative; 9]
 pub const dageist_catalog::allowed::table::COUNTS: &str
 pub const dageist_catalog::allowed::table::DTYPES: &str
-pub const dageist_catalog::allowed::table::NOT_MEASURED: [(&str, &str); 1]
+pub const dageist_catalog::allowed::table::NOT_MEASURED: [(&str, &str); 6]
 pub const dageist_catalog::allowed::table::OPTIONS: &str
 pub const dageist_catalog::allowed::table::SENSITIVE: [&str; 23]
 pub fn dageist_catalog::allowed::table::dtype_name(dtype: &dageist_engine_contract::types::Dtype) -> alloc::string::String
@@ -276,6 +276,7 @@ pub fn dageist_catalog::allowed::ResultDtype::class(&self) -> core::option::Opti
 pub const fn dageist_catalog::allowed::ResultDtype::dtype(&self) -> core::option::Option<&dageist_engine_contract::types::Dtype>
 pub fn dageist_catalog::allowed::ResultDtype::into_dtype(self) -> core::option::Option<dageist_engine_contract::types::Dtype>
 pub const fn dageist_catalog::allowed::ResultDtype::is_a_moment(&self) -> bool
+pub fn dageist_catalog::allowed::ResultDtype::made_an_array_of_width(&self, width: usize) -> core::option::Option<Self>
 pub fn dageist_catalog::allowed::ResultDtype::of_class(class: dageist_catalog::allowed::Representative) -> Self
 pub const fn dageist_catalog::allowed::ResultDtype::of_dtype(dtype: dageist_engine_contract::types::Dtype) -> Self
 pub fn dageist_catalog::allowed::ResultDtype::of_width(&self, width: usize) -> Self
@@ -297,7 +298,9 @@ pub fn dageist_catalog::allowed::describe_columns(schema: &dageist_engine_contra
 pub fn dageist_catalog::allowed::dtype_name(dtype: &dageist_engine_contract::types::Dtype) -> alloc::string::String
 pub fn dageist_catalog::allowed::forbids(entry: &str, context: dageist_catalog::allowed::Context) -> core::option::Option<dageist_engine_contract::refusal::Rule>
 pub fn dageist_catalog::allowed::forbids_a_folded_function_in_a_key(context: dageist_catalog::allowed::Context) -> core::option::Option<dageist_engine_contract::refusal::Rule>
+pub fn dageist_catalog::allowed::forbids_an_array_cut_of(entry: &str, options: &[(&str, &str)], receiver: &dageist_engine_contract::types::Dtype) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_argument(entry: &str, parameter: &str, receiver: &dageist_engine_contract::types::Dtype, argument: &dageist_engine_contract::types::Dtype) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
+pub fn dageist_catalog::allowed::forbids_constants(entry: &str, constants: &[(&str, dageist_catalog::call::Constant)], options: &[(&str, &str)], width: core::option::Option<usize>) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_end(context: dageist_catalog::allowed::Context, result: core::option::Option<&dageist_catalog::allowed::ResultDtype>, shape: dageist_catalog::allowed::table::Shape, among_others: usize) -> core::option::Option<dageist_engine_contract::refusal::Rule>
 pub fn dageist_catalog::allowed::forbids_non_elementwise_key(context: dageist_catalog::allowed::Context) -> core::option::Option<dageist_engine_contract::refusal::Rule>
 pub fn dageist_catalog::allowed::forbids_receiver(entry: &str, receiver: &dageist_engine_contract::types::Dtype) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
@@ -337,6 +340,7 @@ pub fn dageist_catalog::allowed::rule_refusal(rule: dageist_engine_contract::ref
 pub fn dageist_catalog::allowed::rule_refusal_because(rule: dageist_engine_contract::refusal::Rule, said: &impl core::fmt::Display) -> dageist_engine_contract::refusal::Refusal
 pub const fn dageist_catalog::allowed::rule_statement(rule: dageist_engine_contract::refusal::Rule) -> &'static str
 pub fn dageist_catalog::allowed::unknown_dtype() -> dageist_engine_contract::types::Dtype
+pub fn dageist_catalog::allowed::width_of_an_array_cut(entry: &str, constants: &[(&str, dageist_catalog::call::Constant)], width: usize) -> core::option::Option<usize>
 pub mod dageist_catalog::call
 pub enum dageist_catalog::call::CallPosition
 pub dageist_catalog::call::CallPosition::Grouped
@@ -363,6 +367,13 @@ pub fn dageist_catalog::call::ConditionStage::after(self, entry: &dageist_catalo
 pub fn dageist_catalog::call::ConditionStage::from_start(entry: core::option::Option<&dageist_catalog::Entry>) -> Self
 pub const fn dageist_catalog::call::ConditionStage::name(self) -> &'static str
 pub const fn dageist_catalog::call::ConditionStage::needs_then(self) -> bool
+pub enum dageist_catalog::call::Constant
+pub dageist_catalog::call::Constant::Bare(i64)
+pub dageist_catalog::call::Constant::Calculation
+pub dageist_catalog::call::Constant::NotConstant
+pub dageist_catalog::call::Constant::Whole(i64)
+impl dageist_catalog::call::Constant
+pub const fn dageist_catalog::call::Constant::whole(self) -> core::option::Option<i64>
 pub enum dageist_catalog::call::GroupStage
 pub dageist_catalog::call::GroupStage::Finished
 pub dageist_catalog::call::GroupStage::Grouped
@@ -373,6 +384,7 @@ pub fn dageist_catalog::call::GroupStage::after(self, entry: &dageist_catalog::E
 pub fn dageist_catalog::call::GroupStage::from_start(entry: &dageist_catalog::Entry) -> Self
 pub const fn dageist_catalog::call::GroupStage::is_unfinished(self) -> bool
 pub const fn dageist_catalog::call::GroupStage::name(self) -> &'static str
+pub fn dageist_catalog::call::constants(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, dageist_catalog::call::Constant)>
 pub fn dageist_catalog::call::durations<'a>(call: &'a dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, &'a str, dageist_engine_contract::polars::duration::DurationUse)>
 pub fn dageist_catalog::call::first_non_finite(given: &[dageist_engine_contract::call::Given]) -> core::option::Option<alloc::vec::Vec<dageist_engine_contract::location::Segment>>
 pub fn dageist_catalog::call::moment_parts(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<dageist_catalog::moment::Parts>
@@ -598,10 +610,12 @@ pub dageist_catalog::Role::Base
 pub dageist_catalog::Role::Bound
 pub dageist_catalog::Role::Count
 pub dageist_catalog::Role::Divisor
+pub dageist_catalog::Role::Element
 pub dageist_catalog::Role::Exponent
 pub dageist_catalog::Role::Filler
 pub dageist_catalog::Role::FloorDivisor
 pub dageist_catalog::Role::Length
+pub dageist_catalog::Role::Member
 pub dageist_catalog::Role::Operand
 pub dageist_catalog::Role::Plain
 pub dageist_catalog::Role::Share

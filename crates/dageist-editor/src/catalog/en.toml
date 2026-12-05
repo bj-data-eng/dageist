@@ -2750,9 +2750,65 @@ hint = "place of the largest value of each array"
 name = "arr.arg_min"
 hint = "place of the smallest value of each array"
 
+[entries."Expr.arr.contains"]
+name = "arr.contains"
+hint = "whether each array holds the value"
+
+[entries."Expr.arr.contains".parameters.item]
+name = "item"
+label = "value"
+
+[entries."Expr.arr.contains".parameters.nulls_equal]
+name = "nulls_equal"
+label = "empty values equal"
+
+[entries."Expr.arr.count_matches"]
+name = "arr.count_matches"
+hint = "how many times the value occurs in each array"
+
+[entries."Expr.arr.count_matches".parameters.element]
+name = "element"
+label = "value"
+
 [entries."Expr.arr.first"]
 name = "arr.first"
 hint = "first value of each array"
+
+[entries."Expr.arr.get"]
+name = "arr.get"
+hint = "the value at a place of each array"
+
+[entries."Expr.arr.get".parameters.index]
+name = "index"
+label = "place"
+
+[entries."Expr.arr.get".parameters.null_on_oob]
+name = "null_on_oob"
+label = "empty past the end"
+
+[entries."Expr.arr.head"]
+name = "arr.head"
+hint = "the first values of each array"
+
+[entries."Expr.arr.head".parameters.n]
+name = "n"
+label = "values"
+
+[entries."Expr.arr.head".parameters.as_array]
+name = "as_array"
+label = "keep an array"
+
+[entries."Expr.arr.join"]
+name = "arr.join"
+hint = "the text of each array as one, with a separator between"
+
+[entries."Expr.arr.join".parameters.separator]
+name = "separator"
+label = "between them"
+
+[entries."Expr.arr.join".parameters.ignore_nulls]
+name = "ignore_nulls"
+label = "skip missing text"
 
 [entries."Expr.arr.last"]
 name = "arr.last"
@@ -2782,6 +2838,30 @@ hint = "smallest value of each array"
 name = "arr.n_unique"
 hint = "number of different values in each array"
 
+[entries."Expr.arr.shift"]
+name = "arr.shift"
+hint = "the values of each array moved n places later"
+
+[entries."Expr.arr.shift".parameters.n]
+name = "n"
+label = "places"
+
+[entries."Expr.arr.slice"]
+name = "arr.slice"
+hint = "part of each array from a place"
+
+[entries."Expr.arr.slice".parameters.offset]
+name = "offset"
+label = "from"
+
+[entries."Expr.arr.slice".parameters.length]
+name = "length"
+label = "values"
+
+[entries."Expr.arr.slice".parameters.as_array]
+name = "as_array"
+label = "keep an array"
+
 [entries."Expr.arr.sort"]
 name = "arr.sort"
 hint = "the values of each array in order"
@@ -2805,6 +2885,18 @@ label = "count less"
 [entries."Expr.arr.sum"]
 name = "arr.sum"
 hint = "sum of the values of each array"
+
+[entries."Expr.arr.tail"]
+name = "arr.tail"
+hint = "the last values of each array"
+
+[entries."Expr.arr.tail".parameters.n]
+name = "n"
+label = "values"
+
+[entries."Expr.arr.tail".parameters.as_array]
+name = "as_array"
+label = "keep an array"
 
 [entries."Expr.arr.to_list"]
 name = "arr.to_list"
@@ -2850,6 +2942,42 @@ hint = "place of the largest value of each list"
 name = "list.arg_min"
 hint = "place of the smallest value of each list"
 
+[entries."Expr.list.contains"]
+name = "list.contains"
+hint = "whether each list holds the value"
+
+[entries."Expr.list.contains".parameters.item]
+name = "item"
+label = "value"
+
+[entries."Expr.list.contains".parameters.nulls_equal]
+name = "nulls_equal"
+label = "empty values equal"
+
+[entries."Expr.list.count_matches"]
+name = "list.count_matches"
+hint = "how many times the value occurs in each list"
+
+[entries."Expr.list.count_matches".parameters.element]
+name = "element"
+label = "value"
+
+[entries."Expr.list.diff"]
+name = "list.diff"
+hint = "each value of each list less the one n places earlier"
+
+[entries."Expr.list.diff".parameters.n]
+name = "n"
+label = "places"
+
+[entries."Expr.list.diff".parameters.null_behavior]
+name = "null_behavior"
+label = "empty values"
+
+[entries."Expr.list.diff".parameters.null_behavior.choices]
+ignore = "ignore"
+drop = "drop"
+
 [entries."Expr.list.drop_nulls"]
 name = "list.drop_nulls"
 hint = "each list without its empty values"
@@ -2857,6 +2985,50 @@ hint = "each list without its empty values"
 [entries."Expr.list.first"]
 name = "list.first"
 hint = "first value of each list"
+
+[entries."Expr.list.gather_every"]
+name = "list.gather_every"
+hint = "every nth value of each list"
+
+[entries."Expr.list.gather_every".parameters.n]
+name = "n"
+label = "every"
+
+[entries."Expr.list.gather_every".parameters.offset]
+name = "offset"
+label = "start at"
+
+[entries."Expr.list.get"]
+name = "list.get"
+hint = "the value at a place of each list"
+
+[entries."Expr.list.get".parameters.index]
+name = "index"
+label = "place"
+
+[entries."Expr.list.get".parameters.null_on_oob]
+name = "null_on_oob"
+label = "empty past the end"
+
+[entries."Expr.list.head"]
+name = "list.head"
+hint = "the first values of each list"
+
+[entries."Expr.list.head".parameters.n]
+name = "n"
+label = "values"
+
+[entries."Expr.list.join"]
+name = "list.join"
+hint = "the text of each list as one, with a separator between"
+
+[entries."Expr.list.join".parameters.separator]
+name = "separator"
+label = "between them"
+
+[entries."Expr.list.join".parameters.ignore_nulls]
+name = "ignore_nulls"
+label = "skip missing text"
 
 [entries."Expr.list.last"]
 name = "list.last"
@@ -2890,6 +3062,26 @@ hint = "number of different values in each list"
 name = "list.reverse"
 hint = "the values of each list in reverse order"
 
+[entries."Expr.list.shift"]
+name = "list.shift"
+hint = "the values of each list moved n places later"
+
+[entries."Expr.list.shift".parameters.n]
+name = "n"
+label = "places"
+
+[entries."Expr.list.slice"]
+name = "list.slice"
+hint = "part of each list from a place"
+
+[entries."Expr.list.slice".parameters.offset]
+name = "offset"
+label = "from"
+
+[entries."Expr.list.slice".parameters.length]
+name = "length"
+label = "values"
+
 [entries."Expr.list.sort"]
 name = "list.sort"
 hint = "the values of each list in order"
@@ -2913,6 +3105,22 @@ label = "count less"
 [entries."Expr.list.sum"]
 name = "list.sum"
 hint = "sum of the values of each list"
+
+[entries."Expr.list.tail"]
+name = "list.tail"
+hint = "the last values of each list"
+
+[entries."Expr.list.tail".parameters.n]
+name = "n"
+label = "values"
+
+[entries."Expr.list.to_array"]
+name = "list.to_array"
+hint = "each list as an array of a width"
+
+[entries."Expr.list.to_array".parameters.width]
+name = "width"
+label = "width"
 
 [entries."Expr.list.unique"]
 name = "list.unique"

@@ -455,6 +455,24 @@ impl ResultDtype {
         matches!(self.dtype(), Some(Dtype::Datetime(..)))
     }
 
+    /// The array of `width` that a cut of an array makes where it is told to make one, from the
+    /// list of the same elements that the tables measured it as; none where this is no list.
+    #[must_use]
+    pub fn made_an_array_of_width(&self, width: usize) -> Option<Self> {
+        match &self.form {
+            Form::Dtype {
+                dtype: Dtype::List(inner),
+                open,
+            } => Some(Self {
+                form: Form::Dtype {
+                    dtype: Dtype::Array(inner.clone(), width),
+                    open: *open,
+                },
+            }),
+            _ => None,
+        }
+    }
+
     /// The dtype for an array of `width`, where this is an array as the tables measured it, at
     /// the width they measured arrays at; any other dtype as it is.
     #[must_use]
@@ -571,6 +589,18 @@ mod tests {
         assert_eq!(list.of_width(3), list);
         let scalar = ResultDtype::of_class(Representative::Int64);
         assert_eq!(scalar.of_width(3), scalar);
+    }
+
+    #[test]
+    fn a_list_is_made_an_array_of_the_width_it_is_cut_to() {
+        let list = ResultDtype::of_class(Representative::List(Inner::Int64));
+        assert_eq!(
+            list.made_an_array_of_width(0)
+                .and_then(ResultDtype::into_dtype),
+            Some(Dtype::Array(Box::new(Dtype::Int64), 0))
+        );
+        let scalar = ResultDtype::of_class(Representative::Int64);
+        assert_eq!(scalar.made_an_array_of_width(1), None);
     }
 
     #[test]

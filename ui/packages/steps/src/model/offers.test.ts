@@ -51,28 +51,28 @@ describe('the methods the engine offers after a timestamp', () => {
     families.flatMap((family) => family.offers).find((offer) => offer.name === name);
 
   it('are grouped by family, the shortest group first, and those of a length in the catalogue order', () => {
-    // The methods of each family: window one, cumulative, rounding, the fields of a struct and the
-    // search of text five, conversion six, maths seven, checks eight, order, pieces of text and nulls nine, logic
-    // ten, arithmetic eleven, trigonometry and text fifteen, compare sixteen, rows twenty-six,
-    // temporal forty-three, and aggregate fifty-three.
+    // The methods of each family: window one, cumulative, rounding and the fields of a struct five,
+    // maths, the search of text and conversion seven, checks eight, order and nulls nine, logic ten,
+    // arithmetic and pieces of text eleven, trigonometry and text fifteen, compare eighteen, rows
+    // thirty-eight, temporal forty-three, and aggregate fifty-three.
     expect(families.map((family) => [family.key, family.offers.length])).toEqual([
       ['window', 1],
       ['cumulative', 5],
       ['rounding', 5],
       ['structs', 5],
-      ['search', 5],
-      ['conversion', 6],
       ['maths', 7],
+      ['search', 7],
+      ['conversion', 7],
       ['checks', 8],
       ['order', 9],
-      ['pieces', 9],
       ['nulls', 9],
       ['logic', 10],
       ['arithmetic', 11],
+      ['pieces', 11],
       ['trigonometry', 15],
       ['text', 15],
-      ['compare', 16],
-      ['rows', 26],
+      ['compare', 18],
+      ['rows', 38],
       ['temporal', 43],
       ['aggregate', 53],
     ]);
@@ -85,7 +85,12 @@ describe('the methods the engine offers after a timestamp', () => {
     ).toEqual([
       'arg_unique',
       'arr.first',
+      'arr.get',
+      'arr.head',
       'arr.last',
+      'arr.shift',
+      'arr.slice',
+      'arr.tail',
       'arr.unique',
       'bottom_k',
       'diff',
@@ -96,8 +101,15 @@ describe('the methods the engine offers after a timestamp', () => {
       'head',
       'last',
       'limit',
+      'list.diff',
       'list.first',
+      'list.gather_every',
+      'list.get',
+      'list.head',
       'list.last',
+      'list.shift',
+      'list.slice',
+      'list.tail',
       'list.unique',
       'mode',
       'pct_change',

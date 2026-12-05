@@ -37,7 +37,8 @@ use dageist_catalog::allowed::{
     rule_refusal,
 };
 use dageist_catalog::call::{
-    durations, moment_parts, names, numbers, patterns, time_zones, unread_rounds, zfill_too_wide,
+    constants, durations, moment_parts, names, numbers, patterns, time_zones, unread_rounds,
+    zfill_too_wide,
 };
 use dageist_catalog::{Applies, Counting};
 use dageist_engine_contract::{
@@ -957,6 +958,7 @@ impl Walker<'_> {
         let entry = admitted_entry(link);
         let names = names(link, entry);
         let numbers = numbers(link, entry);
+        let constants = constants(link, entry);
         // What the link follows is the values of another table where the chain started from a
         // connected list and still gives a count of its values.
         let receiver_listed = from_a_list
@@ -1051,6 +1053,24 @@ impl Walker<'_> {
                     taken,
                 }
             }
+            // A number typed without a dtype that is cast has the dtype it is cast to.
+            (
+                Cur::Value {
+                    shape,
+                    count,
+                    taken,
+                    ..
+                },
+                Some(_),
+            ) if entry.id().as_str() == "Expr.cast" => Cur::Value {
+                dtype: match link.argument("dtype") {
+                    Some(Value::Dtype(dtype)) => Representative::of(dtype.as_dtype()),
+                    _ => None,
+                },
+                shape,
+                count,
+                taken,
+            },
             (other, _) => other,
         };
         let after = match &cur {
@@ -1288,6 +1308,7 @@ impl Walker<'_> {
                     .following_fields(fields_followed.as_ref())
                     .with_names(&names)
                     .with_numbers(&numbers)
+                    .with_constants(&constants)
                     .named(output_name)
                     .in_zone(zone_name.as_deref())
                     .with_zone_clash(clash_of_zones),
@@ -1461,6 +1482,7 @@ impl Walker<'_> {
             .following_fields(fields_followed.as_ref())
             .with_names(&names)
             .with_numbers(&numbers)
+            .with_constants(&constants)
             .named(output_name)
             .in_zone(zone_name.as_deref())
             .with_zone_clash(clash_of_zones);

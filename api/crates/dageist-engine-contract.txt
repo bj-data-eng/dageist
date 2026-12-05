@@ -1339,6 +1339,9 @@ pub dageist_engine_contract::Resolution::Refused(alloc::sync::Arc<dageist_engine
 pub dageist_engine_contract::Resolution::Several(alloc::vec::Vec<dageist_engine_contract::Dtype>)
 pub dageist_engine_contract::Resolution::Unfinished
 pub enum dageist_engine_contract::Rule
+pub dageist_engine_contract::Rule::ArrayCutIsOfAConstant
+pub dageist_engine_contract::Rule::ArrayCutKeepsItsDtype
+pub dageist_engine_contract::Rule::ArrayPlaceIsInTheWidth
 pub dageist_engine_contract::Rule::ArraysMeetAtOneWidth
 pub dageist_engine_contract::Rule::ConditionPredicateIsBoolean
 pub dageist_engine_contract::Rule::DurationIsValid
@@ -1368,6 +1371,7 @@ pub dageist_engine_contract::Rule::OpenNumberIsNotFloorDividedByANull
 pub dageist_engine_contract::Rule::ParameterTakesOneValue
 pub dageist_engine_contract::Rule::PatternIsValid
 pub dageist_engine_contract::Rule::PivotAggregateGivesOneValue
+pub dageist_engine_contract::Rule::PlaceIsNotAStruct
 pub dageist_engine_contract::Rule::RangeIsValid
 pub dageist_engine_contract::Rule::ReplacementValuesMatchInNumber
 pub dageist_engine_contract::Rule::StructArithmeticNeedsNumbers
@@ -1382,7 +1386,7 @@ pub dageist_engine_contract::Rule::WindowInputIsNotWidened
 pub dageist_engine_contract::Rule::WrittenNamesAreDistinct
 pub dageist_engine_contract::Rule::ZfillWidthFits
 impl dageist_engine_contract::Rule
-pub const dageist_engine_contract::Rule::ALL: [Self; 42]
+pub const dageist_engine_contract::Rule::ALL: [Self; 46]
 pub fn dageist_engine_contract::Rule::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::Rule::name(self) -> &'static str
 impl core::fmt::Display for dageist_engine_contract::Rule

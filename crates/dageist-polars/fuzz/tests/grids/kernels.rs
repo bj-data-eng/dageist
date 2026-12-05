@@ -824,6 +824,34 @@ fn given_known() -> Vec<Known<Kind>> {
              literal, so no cell can ask it",
         )
         .saying("Polars never ends"),
+        Known::new(
+            Kind::Unbuildable,
+            Pattern::new().starts("method", "Expr.list."),
+            "the editor types in no literal of a list, which the grid gives the method as its \
+             receiver and, as it gives the class the method follows, as the argument; the grids of \
+             the list and array methods that take a value give each parameter its own literal",
+        )
+        .saying("the editor types in no literal of List(")
+        .shared(),
+        Known::new(
+            Kind::Unbuildable,
+            Pattern::new().starts("method", "Expr.arr."),
+            "the editor types in no literal of an array, which the grid gives the method as its \
+             receiver and, as it gives the class the method follows, as the argument; the grids of \
+             the list and array methods that take a value give each parameter its own literal",
+        )
+        .saying("the editor types in no literal of Array(")
+        .shared(),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .starts("method", "Expr.list.gather_every(")
+                .is("argument", "null"),
+            "a null step or offset gives each list a null, which the rows of Polars type as a list \
+             of Null where the tables, measured with numbers, say a list of the elements' dtype",
+        )
+        .saying("the rows give List(Null)")
+        .shared(),
     ]
 }
 
