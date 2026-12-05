@@ -2453,11 +2453,11 @@ const FIRST_LITERALS: [&str; 9] = ["0", "1", "-1", "2", "5", "1.0", "\"1\"", "tr
 
 /// Why a grid that crosses a literal with more columns, places or receivers keeps some of the
 /// values and dtypes of the literal: crossing every value (153) with every dtype (22) on every
-/// column, place and receiver takes hours of the machine, and the grid of the same literals on the
-/// columns of each kind of element holds every one.
+/// place and receiver is about 40 million cells, thirteen times this grid's, at the rate the grids
+/// ran (about 8,000 cells a second), and the grid in select holds every one on every class.
 const THINNED_FOR_COST: &str = "for the cost of crossing every value and every dtype with this many \
-     columns, places or receivers, which takes hours: the grid of the same literals on the columns \
-     of each kind of element holds every one";
+     places and receivers, which is about thirteen times these cells, over an hour of the machine: \
+     the grid in select holds every one of them on every class";
 
 /// The values a literal that is crossed with more columns, places and receivers may be: those the
 /// grids held before they crossed every value at the edges of every class, a whole number, a number
@@ -2542,32 +2542,14 @@ fn each_literal_a_list_method_takes_is_what_polars_says_in_a_select() {
     literal_grid(
         "list-and-array-literals-in-select",
         &[Place::Select],
-        sampled_columns(),
+        held(every_list_column()),
         &[Receiver::Column],
         calls,
         literals::values_of_run(8),
         literals::dtype_words_of_run(),
     )
     .judge(judge_value)
-    .assert_agree(&known, 0);
-}
-
-#[test]
-fn each_literal_a_list_method_takes_is_what_polars_says_after_every_class() {
-    let calls = value_calls(|need| need != Need::Number);
-    let mut known = shared_among(known_literals());
-    known.extend(known_values());
-    literal_grid(
-        "list-and-array-literals-of-every-class",
-        &[Place::Select],
-        held(every_list_column()),
-        &[Receiver::Column],
-        calls,
-        thinned_values(),
-        thinned_words(),
-    )
-    .judge(judge_value)
-    .assert_agree(&known, 0);
+    .assert_agree(&known, 6_732_000);
 }
 
 #[test]
@@ -2589,7 +2571,7 @@ fn each_literal_a_list_method_takes_is_what_polars_says_in_each_place() {
         thinned_words(),
     )
     .judge(judge_value)
-    .assert_agree(&known, 0);
+    .assert_agree(&known, 3_136_320);
 }
 
 #[test]
@@ -2757,7 +2739,7 @@ fn an_array_cut_as_an_array_by_a_number_typed_in_is_what_polars_says() {
         thinned_words(),
     )
     .judge(judge_value)
-    .assert_agree(&known_cuts(), 0);
+    .assert_agree(&known_cuts(), 48_576);
 }
 
 #[test]
@@ -2772,7 +2754,7 @@ fn an_array_cut_as_an_array_by_every_number_typed_in_is_what_polars_says() {
         literals::dtype_words_of_run(),
     )
     .judge(judge_value)
-    .assert_agree(&known_cuts(), 0);
+    .assert_agree(&known_cuts(), 53_856);
 }
 
 #[test]
@@ -2794,7 +2776,7 @@ fn an_array_cut_as_an_array_by_a_column_or_a_calculation_is_what_polars_says() {
         ),
     )
     .judge(judge_value)
-    .assert_agree(&known, 0);
+    .assert_agree(&known, 3_680);
 }
 
 #[test]
@@ -2809,7 +2791,7 @@ fn the_place_get_reads_of_an_array_is_within_its_width_as_polars_says() {
         thinned_words(),
     )
     .judge(judge_value)
-    .assert_agree(&known_cuts(), 0);
+    .assert_agree(&known_cuts(), 36_432);
 }
 
 #[test]
@@ -2824,5 +2806,5 @@ fn every_place_get_reads_of_an_array_is_within_its_width_as_polars_says() {
         literals::dtype_words_of_run(),
     )
     .judge(judge_value)
-    .assert_agree(&known_cuts(), 0);
+    .assert_agree(&known_cuts(), 40_392);
 }
