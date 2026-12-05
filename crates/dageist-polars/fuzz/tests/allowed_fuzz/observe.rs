@@ -746,7 +746,13 @@ pub fn observe_probe(case: &Case, tables: Tables) -> Observed {
 /// step engine runs on the streaming engine, or `None` where it runs them: the control of a case
 /// that one of the two engines runs and the other refuses.
 pub fn refused_in_memory(case: &Case) -> Option<String> {
-    let frames = Tables::default().of(case, &[DataType::Int64]);
+    refused_in_memory_on(case, Tables::default())
+}
+
+/// As [`refused_in_memory`], on the tables `tables` changes: a part of a join's right key stands
+/// on the other table's columns, which are the left ones where that is asked.
+pub fn refused_in_memory_on(case: &Case, tables: Tables) -> Option<String> {
+    let frames = tables.of(case, &[DataType::Int64]);
     let tables = |name: &str| frames.table(name, false);
     catch_unwind(AssertUnwindSafe(|| {
         ask_polars::collect_on(

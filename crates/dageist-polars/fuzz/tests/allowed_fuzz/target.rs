@@ -19,12 +19,12 @@ use super::limits::{
     is_the_same_objection, keys_as_a_select, strict,
 };
 use super::observe::{
-    NAMINGS, Observed, Refusal, Seen, Stage, is_the_targets_own, observe, observe_checked,
-    refused_in_memory,
+    NAMINGS, Observed, Refusal, Rows, Seen, Stage, Tables, is_the_targets_own, observe,
+    observe_checked, refused_in_memory_on,
 };
 use super::predict::{Prediction, Refused, Source, Verdict, predict};
 use super::probe::{
-    Settled, cases_of_the_part, is_a_predicate_rule, same_reason, settle, settle_apart,
+    Part, Settled, cases_of_the_part, is_a_predicate_rule, same_reason, settle, settle_apart,
 };
 use super::reduce::candidates;
 
@@ -309,13 +309,15 @@ fn by_design(case: &Case, refused: &Refused, what: &str) -> Option<Result<CaseOu
 const REPLACEMENT_RULE: &str = "replacement-values-match-in-number";
 
 /// What Polars' in-memory engine says of a replacement given values of other numbers than it takes:
-/// the two refusals for the lengths of what a replacement lists and of its default.
-const LENGTHS_OF_A_REPLACEMENT: [&str; 2] = [
+/// the refusals for the lengths of what a replacement lists and of its default, and, where the
+/// values it follows are as many as the data leave, the refusal of its default beside them.
+const LENGTHS_OF_A_REPLACEMENT: [&str; 3] = [
     "input for `replace_strict` must have the same length as the input or have length 1",
     "input for `replace` must have the same length as `old` or have length 1",
+    "for `replace_strict` have different lengths",
 ];
 
-/// Whether a refusal is one of the two for the lengths of a replacement, and no refusal for the
+/// Whether a refusal is one of those for the lengths of a replacement, and no refusal for the
 /// lengths of another function, as the generic words of a length mismatch are.
 fn is_a_refusal_of_the_lengths_of_a_replacement(reason: &str) -> bool {
     LENGTHS_OF_A_REPLACEMENT
@@ -324,8 +326,9 @@ fn is_a_refusal_of_the_lengths_of_a_replacement(reason: &str) -> bool {
 }
 
 /// Whether the in-memory engine refuses `case` for the lengths of a replacement.
-fn refused_in_memory_for_lengths(case: &Case) -> Option<String> {
-    refused_in_memory(case).filter(|reason| is_a_refusal_of_the_lengths_of_a_replacement(reason))
+fn refused_in_memory_for_lengths(case: &Case, tables: Tables) -> Option<String> {
+    refused_in_memory_on(case, tables)
+        .filter(|reason| is_a_refusal_of_the_lengths_of_a_replacement(reason))
 }
 
 /// The outcome of a case where the rule that a replacement is given as many values as it takes
@@ -339,14 +342,20 @@ fn by_engine(case: &Case, refused: &Refused, rule: &str) -> Option<Result<CaseOu
         return None;
     }
     let reason = match cases_of_the_part(case, refused) {
-        Some((part, before)) => {
-            if before.is_some_and(|before| refused_in_memory_for_lengths(&before).is_some()) {
+        Some(Part {
+            part,
+            before,
+            tables,
+        }) => {
+            if before.is_some_and(|before| refused_in_memory_for_lengths(&before, tables).is_some())
+            {
                 return None;
             }
-            refused_in_memory_for_lengths(&part)?
+            refused_in_memory_for_lengths(&part, tables)
         }
-        None => refused_in_memory_for_lengths(case)?,
-    };
+        None => refused_in_memory_for_lengths(case, Tables::default()),
+    }
+    .or_else(|| refused_in_memory_where_the_data_leave_fewer(case, refused))?;
     tally(format!("{STRICTER_THAN_ONE_ENGINE}: {rule}"));
     Some(CaseOutcome::expected_rejection(
         Vec::new(),
@@ -354,6 +363,22 @@ fn by_engine(case: &Case, refused: &Refused, rule: &str) -> Option<Result<CaseOu
             "{STRICTER_THAN_ONE_ENGINE}: the in-memory engine refuses the part where the streaming engine runs it: {reason}"
         )),
     ))
+}
+
+/// Why the in-memory engine refuses the item of the step that holds the refused place for the
+/// lengths of a replacement, on rows of which every column holds a null, where it allows the part
+/// alone. A replacement of one value by columns gives a row for each value of `old` that equals
+/// it once `old` is cast to its dtype, which the check for duplicates in `old` does not see, so
+/// what follows it is given as many values as the data leave: the sample's rows make them the
+/// rows, where a null in each column makes them fewer. The streaming engine runs what the
+/// in-memory engine refuses for the same lengths.
+fn refused_in_memory_where_the_data_leave_fewer(case: &Case, refused: &Refused) -> Option<String> {
+    let item = counts::only_the_item(case, refused)?;
+    let tables = Tables {
+        rows: Rows::Nulled,
+        ..Tables::default()
+    };
+    refused_in_memory_for_lengths(&item, tables)
 }
 
 /// The first words of a reason, as a name: the same disagreement is not
