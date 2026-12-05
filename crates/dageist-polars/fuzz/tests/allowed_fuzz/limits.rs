@@ -5035,6 +5035,7 @@ fn applies(
                     .is_some_and(is_a_count_of_a_null)
                 && the_tables_stop_refusing_a_conversion_to_null_for_typed_elements(case)
                     == Some(true)
+                && polars_allows_the_null_typed_as_the_elements(case) == Some(true)
         }
         _ => false,
     }
@@ -5381,6 +5382,14 @@ fn the_tables_stop_refusing_a_conversion_to_null_for_typed_elements(case: &Case)
                     || refused.reason.contains("could not evaluate comparison")
         )
     })
+}
+
+/// Whether Polars still allows the case once each null element of a count of matches is typed as
+/// the values the list holds: the null is then no cause of what it says, and the tables' refusal is.
+/// `None` where no null is typed.
+fn polars_allows_the_null_typed_as_the_elements(case: &Case) -> Option<bool> {
+    changed(case_with_typed_null_elements(case), case)
+        .map(|control| (0..RUNS).all(|_| observe(&control).refusal.is_none()))
 }
 
 /// The limits that excuse the disagreement of `prediction` and `observed` for
