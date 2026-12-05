@@ -2045,12 +2045,14 @@ fn known_values() -> Vec<Known<Kind>> {
         )),
         shared(
             Known::new(
-                Kind::WalkRefusesOnly,
+                Kind::PolarsRefusesOnly,
                 Pattern::new().contains_one_of("call", ["as_array true"]),
-                "the walk refuses an array cut as an array, which Polars makes where the numbers are \
-                 typed in, since the width it gives is not told: stricter than Polars by design",
+                "the arrays of the column that hold no array in a row, a null: Polars builds the array \
+                 a cut as an array makes from the values of the rows and panics where a row has none, \
+                 as the length of the values is not the length of the rows, a panic the data decide, \
+                 which Python Polars 2.2.0 gives as well",
             )
-            .saying("array-cut-is-a-list"),
+            .saying("Polars panicked"),
         ),
         shared(Known::new(
             Kind::WalkRefusesOnly,
@@ -2094,7 +2096,6 @@ fn known_values() -> Vec<Known<Kind>> {
             .saying_one_of(&[
                 "get index is out of bounds",
                 "gather indices are out of bounds",
-                "is out of bounds for array of width",
             ]),
         ),
         shared(
@@ -2183,6 +2184,19 @@ fn known_values() -> Vec<Known<Kind>> {
                  where the walk reads the lists of the element dtype it cannot cast (#228)",
             )
             .saying_one_of(&["cannot cast List type", "cannot cast Array type"]),
+        ),
+        shared(
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new()
+                    .one_of("place", ["FilterContinued", "WindowThatJoins"])
+                    .contains_one_of("call", ["as_array true"]),
+                "an array of dates cut as an array stands in a filter's predicate or in the window of \
+                 a join, where Polars accepts it and the difference of its rows from its schema is no \
+                 refusal; the walk refuses the cut wherever it stands, which is stricter than Polars \
+                 by design",
+            )
+            .saying("array-cut-keeps-its-dtype"),
         ),
         shared(
             Known::new(
@@ -2485,16 +2499,21 @@ fn a_struct_is_no_place_for_a_list_method_as_polars_says() {
     .assert_agree(&known, 8_580);
 }
 
-#[test]
-fn a_calculation_is_a_place_for_a_list_method_as_polars_says() {
-    let calls = value_calls(|need| need == Need::Places);
-    let mut known = known_values();
-    known.push(Known::new(
+/// What the walk does not tell of a calculation of numbers typed in that stands as a place.
+fn known_calculations() -> Known<Kind> {
+    Known::new(
         Kind::Unknown,
         Pattern::new().contains_one_of("given", ["a calculation"]),
         "a calculation of numbers typed in is a number Polars keeps open, whose dtype it settles \
          beside what it meets, which the walk does not tell (#227)",
-    ));
+    )
+}
+
+#[test]
+fn a_calculation_is_a_place_for_a_list_method_as_polars_says() {
+    let calls = value_calls(|need| need == Need::Places);
+    let mut known = known_values();
+    known.push(known_calculations());
     given_grid(
         "list-and-array-calculated-places",
         &[Place::Select],
@@ -2505,4 +2524,85 @@ fn a_calculation_is_a_place_for_a_list_method_as_polars_says() {
     )
     .judge(judge_value)
     .assert_agree(&known, 2_288);
+}
+
+/// The calls of a grid that crosses the cuts of an array that make an array, or the `get` of an array,
+/// which `wanted` says by the call's label, the others left out with why.
+fn calls_among(wanted: impl Fn(&str) -> bool) -> Choices<ValueCall> {
+    value_calls(|need| need == Need::Places).keep_unless(|label, _| {
+        (!wanted(label)).then(|| {
+            "this grid holds the cuts of an array that make an array and the place `get` reads of \
+             an array: the grids of the places hold the other calls"
+                .to_owned()
+        })
+    })
+}
+
+/// The arrays of two and of three whole numbers, and of text, which the grids of the cuts and of the
+/// place `get` reads are asked of.
+fn arrays_of_widths() -> Choices<Held> {
+    let kept = [
+        column_of(Representative::Array(Inner::Int64)),
+        column_of(Representative::Array(Inner::String)),
+        WIDE.to_owned(),
+    ];
+    held_among(
+        every_list_column(),
+        &kept,
+        "the width of the array and the dtype of what it holds are the two things a cut and a place \
+         meet: one array of each width and one of text stand for the classes",
+    )
+}
+
+#[test]
+fn an_array_cut_as_an_array_by_a_number_typed_in_is_what_polars_says() {
+    let mut known = shared_among(known_literals());
+    known.extend(known_values());
+    literal_grid(
+        "list-and-array-cuts-by-numbers",
+        &[Place::Select],
+        arrays_of_widths(),
+        &[Receiver::Column],
+        calls_among(|label| label.contains("as_array true")),
+        literals::edge_integers(),
+    )
+    .judge(judge_value)
+    .assert_agree(&known, 10_032);
+}
+
+#[test]
+fn an_array_cut_as_an_array_by_a_column_or_a_calculation_is_what_polars_says() {
+    let mut known = shared_among(known_literals());
+    known.extend(known_values());
+    known.push(known_calculations());
+    given_grid(
+        "list-and-array-cuts-by-places",
+        &[Place::Select],
+        arrays_of_widths(),
+        &[Receiver::Column],
+        calls_among(|label| label.contains("as_array true")),
+        givings(
+            [Given::Column, Given::OneValue, Given::Count]
+                .into_iter()
+                .chain(CALCULATIONS.map(Given::Calculation)),
+        ),
+    )
+    .judge(judge_value)
+    .assert_agree(&known, 132);
+}
+
+#[test]
+fn the_place_get_reads_of_an_array_is_within_its_width_as_polars_says() {
+    let mut known = shared_among(known_literals());
+    known.extend(known_values());
+    literal_grid(
+        "array-places-in-the-width",
+        &[Place::Select],
+        arrays_of_widths(),
+        &[Receiver::Column],
+        calls_among(|label| label.starts_with("Expr.arr.get(index)")),
+        literals::edge_integers(),
+    )
+    .judge(judge_value)
+    .assert_agree(&known, 7_524);
 }
