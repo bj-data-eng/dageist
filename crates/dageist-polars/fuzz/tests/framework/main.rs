@@ -286,7 +286,9 @@ fn every_parameter_the_walk_reads_by_its_role_and_its_siblings_are_on_the_axis_o
                 continue;
             }
             let label = format!("{}({})", entry.id().as_str(), parameter.name());
-            if reads {
+            // The methods of lists and arrays are left out, with the reason named: their receiver
+            // is neither a number nor a text.
+            if reads && !axes::takes_only_nested(entry) {
                 assert!(axis.get(&label).is_some(), "{label} is not on the axis");
             } else {
                 assert!(accounted(&axis, &label), "{label} is not accounted for");
