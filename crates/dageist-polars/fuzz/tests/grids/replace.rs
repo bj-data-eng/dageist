@@ -10,6 +10,9 @@
 //! - the shape of `old`, `new` and `default`: a literal of the receiver's class, a null typed as
 //!   it, a null typed as nothing, the receiver's column, one value of it and a count of it, and for
 //!   `default` that it is left out;
+//! - for a list or an array, a literal and a null of the class of its elements, which Polars
+//!   takes as what the whole list is looked up by (the issues 210 and 233), at a place and a
+//!   pivot's aggregate too; a struct is given none, which the editor types in no literal of;
 //! - the value and the dtype of a literal given as one of them, every value at the edges of every
 //!   class and every dtype a document writes, and a column of every other class given as one;
 //! - `return_dtype`, every dtype a document writes;
@@ -26,7 +29,7 @@
 //! - the shapes cross a column of the receiver, one value of it and a count of two values of it,
 //!   not a count of another size, since a count is what the data decide and the walk reads none;
 //! - a column of another class is given as one argument at a time, with the receiver's own column
-//!   beside it, and two other columns together only in the named scenarios of the places;
+//!   beside it, and no two other columns together;
 //! - the places cross a replacement that ends the expression and one that an aggregate follows,
 //!   `max`, which makes what a key reads one value; another aggregate or a longer chain after the
 //!   replacement is no other shape of what a place reads, and the campaigns look for it;
@@ -50,7 +53,7 @@ use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::doc::{call, chain, column, column_call, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Literal};
-use dageist_polars_fuzz::places::{self, places};
+use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::df;
 use serde_json::{Value, json};
@@ -127,12 +130,26 @@ impl Given {
 
     /// The shapes of an argument that must be given.
     fn required(name: &'static str) -> Choices<Self> {
-        Choices::of(name, Self::ALL.into_iter().skip(1))
+        Self::left_out(Choices::of(name, Self::ALL.into_iter().skip(1)))
     }
 
     /// The shapes of an argument that may be left out.
     fn optional(name: &'static str) -> Choices<Self> {
-        Choices::of(name, Self::ALL)
+        Self::left_out(Choices::of(name, Self::ALL))
+    }
+
+    /// What the shapes leave out of an argument.
+    fn left_out(axis: Choices<Self>) -> Choices<Self> {
+        axis.leave_out(
+            "a count of another size",
+            "a count is what the data decide, which the walk reads none of: a count of two is \
+             the one shape of it",
+        )
+        .leave_out(
+            "a mapping or a sequence",
+            "the mapping Python writes as a dict and a sequence typed in are not documents, as \
+             the explanation says, so only expressions are given",
+        )
     }
 }
 
@@ -159,21 +176,60 @@ enum Stand {
 }
 
 impl Stand {
+    /// Every place of the tables, a window that does not join and one that does, and a pivot's
+    /// aggregate, which stands by itself: a window or a condition inside it is left out.
     fn axis(name: &'static str) -> Choices<Self> {
-        places(name).map(Self::Context).and(Choices::of(
-            name,
-            [
-                ("window", Self::Window),
-                ("window that joins", Self::WindowThatJoins),
-                ("pivot aggregate", Self::PivotAggregate),
-            ],
-        ))
+        let mut axis = Choices::new(name);
+        for context in Context::all() {
+            axis = match (context.outer(), context.nested()) {
+                (Outer::JoinRight, _) => axis.leave_out(
+                    context.name(),
+                    "a join's key stands on both sides in the case of a left key, which judges it \
+                     as a right key too",
+                ),
+                (Outer::PivotAggregate, None) => axis,
+                (Outer::PivotAggregate, Some(_)) => axis.leave_out(
+                    context.name(),
+                    "a pivot's aggregate starts from element(), which the grid gives the call \
+                     that ends it and no window or condition around it: the places that read a \
+                     key or a condition are held at the other places",
+                ),
+                _ => axis.with(context.name(), Self::Context(context)),
+            };
+        }
+        axis.with("window", Self::Window)
+            .with("window that joins", Self::WindowThatJoins)
+            .with("pivot aggregate", Self::PivotAggregate)
     }
 
-    fn select_only() -> Choices<Self> {
-        Choices::of("place", [("select", select())])
+    /// A select, and every other place left out for `reason`.
+    fn select_only(reason: &'static str) -> Choices<Self> {
+        let mut axis = Choices::of("place", [("select", select())]);
+        for context in Context::all() {
+            if context != Context::step(Outer::Select) {
+                axis = axis.leave_out(context.name(), reason);
+            }
+        }
+        for label in ["window", "window that joins", "pivot aggregate"] {
+            axis = axis.leave_out(label, reason);
+        }
+        axis
     }
 }
+
+/// Why the grids that cross a replacement in a select leave the other places to the grids of every
+/// place.
+const SELECT_ONLY_SHAPES: &str = "every shape of the arguments is crossed in a select only; the \
+     grids of every place cross the named scenarios at each place";
+const SELECT_ONLY_LITERALS: &str = "every literal is crossed in a select only: a place does not \
+     read a literal differently, which the grids of every place hold with a literal of the \
+     receiver's class";
+const SELECT_ONLY_COLUMNS: &str = "a column of every class is crossed in a select only; the \
+     grids of every place hold columns of other classes in the named scenarios";
+const SELECT_ONLY_CHAINED: &str = "a replacement that follows a replacement is crossed in a \
+     select only; the grids of every place hold a replacement of a column at each place";
+const SELECT_ONLY_RETURN: &str = "`return_dtype` is crossed in a select only; the grids of every \
+     place hold the scenarios without it";
 
 /// What a cell asks: one replacement of a receiver, at a place.
 #[derive(Debug, Clone)]
@@ -616,11 +672,16 @@ fn scenarios() -> Choices<Scenario> {
             ),
         ],
     )
+    .leave_out(
+        "every shape of the three arguments",
+        "the grids of every shape cross them in a select; the scenarios are the cases the places \
+         name",
+    )
 }
 
 fn shaped_grid(name: &'static str, strict: bool) -> Verdicts<Outcome> {
     let mut grid = Grid::<Point>::new(name)
-        .axis(Stand::select_only(), |point, stand| {
+        .axis(Stand::select_only(SELECT_ONLY_SHAPES), |point, stand| {
             point.stand = Some(*stand)
         })
         .axis(receivers(), |point, receiver| {
@@ -656,7 +717,12 @@ fn scenic_grid(name: &'static str, strict: bool) -> Verdicts<Outcome> {
             point.scenario = Some(scenario.clone());
         })
         .axis(
-            Choices::of("then", [("nothing", false), ("an aggregate", true)]),
+            Choices::of("then", [("nothing", false), ("an aggregate", true)]).leave_out(
+                "another aggregate or a longer chain",
+                "`max`, which makes what a key reads one value, is the one aggregate after the \
+                 replacement: another is no other shape of what a place reads, and the campaigns \
+                 look for the rest",
+            ),
             |point, aggregate| point.aggregate = *aggregate,
         )
         .judge(|point| question.judge(point.scenic(strict).and_then(|spec| case_of(&spec))))
@@ -669,6 +735,9 @@ fn scenic_grid(name: &'static str, strict: bool) -> Verdicts<Outcome> {
 fn chained_grid(name: &'static str, strict: bool) -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new(name)
+        .axis(Stand::select_only(SELECT_ONLY_CHAINED), |point, stand| {
+            point.stand = Some(*stand);
+        })
         .axis(receivers(), |point, receiver| {
             point.receiver = Some(receiver.clone());
         })
@@ -677,6 +746,11 @@ fn chained_grid(name: &'static str, strict: bool) -> Verdicts<Outcome> {
             Choices::of(
                 "first",
                 [("a replacement", false), ("a strict replacement", true)],
+            )
+            .leave_out(
+                "a third replacement or another call between the two",
+                "no other shape of what the second meets: the first gives as many values as the \
+                 data decide, and the second reads it as the receiver's count",
             ),
             |point, strict| point.first_strict = *strict,
         )
@@ -698,13 +772,21 @@ fn chained_grid(name: &'static str, strict: bool) -> Verdicts<Outcome> {
 fn literal_grid(name: &'static str, strict: bool) -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new(name)
+        .axis(Stand::select_only(SELECT_ONLY_LITERALS), |point, stand| {
+            point.stand = Some(*stand);
+        })
         .axis(receivers(), |point, receiver| {
             point.receiver = Some(receiver.clone());
         })
         .axis(Form::axis(), |point, form| point.form = Some(*form))
-        .axis(Param::axis(strict), |point, param| {
-            point.param = Some(*param)
-        })
+        .axis(
+            Param::axis(strict).leave_out(
+                "a literal in two arguments at once",
+                "the argument given a literal is read apart from the others, which hold a value \
+                 of the receiver's class; the scenarios of the places give a literal to two",
+            ),
+            |point, param| point.param = Some(*param),
+        )
         .axis(literals::values_of_run(8), |point, value| {
             point.literal.value = Some(value.clone());
         })
@@ -732,9 +814,14 @@ fn column_grid(name: &'static str, strict: bool, places: Choices<Stand>) -> Verd
         .axis(Param::axis(strict), |point, param| {
             point.param = Some(*param)
         })
-        .axis(World::get().columns("other"), |point, other| {
-            point.other = Some(other.clone());
-        })
+        .axis(
+            World::get().columns("other").leave_out(
+                "two columns of other classes together",
+                "a column of another class is given as one argument at a time, with the receiver's \
+                 own column beside it, and no scenario gives two",
+            ),
+            |point, other| point.other = Some(other.clone()),
+        )
         .judge(|point| {
             let other = point
                 .other
@@ -751,6 +838,9 @@ fn column_grid(name: &'static str, strict: bool, places: Choices<Stand>) -> Verd
 fn return_dtype_grid(name: &'static str) -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new(name)
+        .axis(Stand::select_only(SELECT_ONLY_RETURN), |point, stand| {
+            point.stand = Some(*stand);
+        })
         .axis(receivers(), |point, receiver| {
             point.receiver = Some(receiver.clone());
         })
@@ -770,8 +860,8 @@ fn known_unbuildable() -> Vec<Known<Kind>> {
         Known::new(
             Kind::Unbuildable,
             Pattern::new(),
-            "the editor types in no literal or null of a nested class, a struct or a dtype the \
-             tables have no class of",
+            "the editor types in no literal or null of a struct, or of a class whose dtype a \
+             document cannot write",
         )
         .saying("types in no")
         .shared(),
@@ -836,7 +926,7 @@ fn known() -> Vec<Known<Kind>> {
                  what a call gives of one given as a value, or whether it takes it, and does not \
                  offer it (#237)",
             )
-.saying("is not known"),
+            .saying("is not known"),
             Known::new(
                 Kind::CannotTellPolarsAllows,
                 Pattern::new().one_of("first old", NO_CLASS),
@@ -921,18 +1011,33 @@ fn known() -> Vec<Known<Kind>> {
                  Polars where a window evaluates it, as it is not in `agg` and in `having`, where \
                  the rule literal-beside-values-in-a-group refuses it; the rule does not read a \
                  window, which knows the literal was replaced only after the replacement is walked \
-                 (#362)",
+                 (#365)",
             )
             .saying("with a replacement pattern per row"),
             Known::new(
                 Kind::PolarsRefusesOnly,
                 Pattern::new()
-                    .one_of("place", GROUPED)
-                    .is("form", "a literal"),
-                "a literal given a default of one value of the group, where a group is evaluated, \
+                    .is("place", "window that joins")
+                    .is("form", "a literal")
+                    .is("scenario", ONE_VALUE_FOR_A_DEFAULT),
+                "a literal given a default of one value of the group, where a window that joins \
+                 evaluates it, is not as long as the rows of the group, which Polars refuses for \
+                 the length of the default, and the walk reads the default as one value that a \
+                 literal meets (#365)",
+            )
+            .saying("`default` input for `replace_strict` must have the same length"),
+            Known::new(
+                Kind::PolarsRefusesOnly,
+                Pattern::new()
+                    .one_of("place", AN_AGGREGATE_FOLLOWS)
+                    .is("form", "a literal")
+                    .is("scenario", ONE_VALUE_FOR_A_DEFAULT)
+                    .is("then", "an aggregate"),
+                "a literal given a default of one value of the group, which an aggregate follows, \
                  is not as long as the rows of the group, which Polars refuses for the length of \
-                 the default, and the walk reads the default as one value that a literal meets \
-                 (#362)",
+                 the default, where the rule literal-beside-values-in-a-group refuses the same \
+                 replacement with nothing after it and the walk does not read the literal through \
+                 the aggregate that follows",
             )
             .saying("`default` input for `replace_strict` must have the same length"),
             Known::new(
@@ -946,9 +1051,9 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("place", "filter > condition.value"),
-                "the tables refuse the end of a replacement given as the value of the condition \
-                 that a filter keeps by, with the rule filter-predicate-is-boolean, though what \
-                 it replaces is Boolean, which Polars takes (#362)",
+                "the walk refuses a condition that gives the predicate of a filter and a null for the \
+                 other rows by the rule filter-predicate-is-boolean, whatever the call is: Polars \
+                 takes the condition as a Boolean, and the replacement is not why it is refused",
             )
             .saying("rule filter-predicate-is-boolean"),
             Known::new(
@@ -964,7 +1069,9 @@ fn known() -> Vec<Known<Kind>> {
                 Pattern::new(),
                 "Polars plans the strict replacement of a struct as the dtype it is asked for and \
                  runs it as a struct, so that its plan and its rows disagree, which the walk \
-                 reports as the refusal at the rows (#362)",
+                 reports as the refusal at the rows, as it does where Polars works out a schema of \
+                 another dtype than the rows give: stricter by design, and a candidate to report \
+                 to Polars",
             )
             .saying("and the rows give Struct"),
         ]
@@ -984,11 +1091,13 @@ const KEYS: [&str; 7] = [
     "window",
 ];
 
-/// The places where a group is evaluated: a window, `agg` with what it holds, `having` and a
-/// pivot's aggregate.
-const GROUPED: [&str; 7] = [
+/// The scenario whose default is one value of the group beside a literal.
+const ONE_VALUE_FOR_A_DEFAULT: &str = "a literal for a literal, one value for a default";
+
+/// The places where a group is evaluated, besides a window that joins: a window, `agg` with what it
+/// holds, `having` and a pivot's aggregate.
+const AN_AGGREGATE_FOLLOWS: [&str; 6] = [
     "window",
-    "window that joins",
     "aggregate",
     "aggregate > condition.value",
     "aggregate > condition.predicate",
@@ -996,9 +1105,22 @@ const GROUPED: [&str; 7] = [
     "pivot aggregate",
 ];
 
+/// The scenarios whose default is the table's rows, a column of the receiver.
+const A_DEFAULT_OF_THE_ROWS: [&str; 3] = [
+    "columns for columns",
+    "a literal for a literal, a column for a default",
+    "columns for a column of Float64, a column for a default",
+];
+
+/// The scenarios that give a count of values the data decide.
+const A_COUNT_OF_VALUES: [&str; 2] = [
+    "a count for a count",
+    "a literal for a literal, a count for a default",
+];
+
 /// What the walk is stricter on by design, or on account of the engine Polars runs a query with.
 fn known_stricter() -> Vec<Known<Kind>> {
-    vec![
+    let mut known = vec![
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
@@ -1042,14 +1164,6 @@ fn known_stricter() -> Vec<Known<Kind>> {
         .saying("rule replacement-values-match-in-number"),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new(),
-            "Polars' streaming engine runs a default of the table's rows beside a receiver of one \
-             value, which its in-memory engine refuses, as it runs a count of values the data \
-             decide there; the walk refuses it for both: stricter by design (#132)",
-        )
-        .saying("rule replacement-values-match-in-number"),
-        Known::new(
-            Kind::WalkRefusesOnly,
             Pattern::new().is("form", "the first row"),
             "the first row is one value on every table that has a row, which Polars meets with each \
              of the rows of the others or takes as one value, and the walk reads it as a count the \
@@ -1057,20 +1171,12 @@ fn known_stricter() -> Vec<Known<Kind>> {
         )
         .saying_one_of(&[
             "rule values-meet-in-count",
-            "a count of values that the data or the arguments decide",
+            "which is neither one value nor the table's rows, may not end an expression in",
         ]),
-        Known::new(
-            Kind::WalkRefusesOnly,
-            Pattern::new(),
-            "a count of values that the data or the arguments decide is neither one value nor the \
-             table's rows to the tables, which refuse it at the end of an expression of the place or \
-             beside the rows, where Polars takes it where the data give it one value or the rows: \
-             stricter by design",
-        )
-        .saying_one_of(&[
-            "rule values-meet-in-count",
-            "a count of values that the data or the arguments decide",
-        ]),
+    ];
+    known.extend(known_default_beside_one_value());
+    known.extend(known_counts());
+    known.extend(vec![
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new(),
@@ -1083,7 +1189,8 @@ fn known_stricter() -> Vec<Known<Kind>> {
             Pattern::new(),
             "Polars plans the strict replacement of an array of text as text and runs it as an \
              array of text, so that its plan and its rows disagree, which the walk reports as the \
-             refusal at the rows (#362)",
+             refusal at the rows, as it does where Polars works out a schema of another dtype \
+             than the rows give: stricter by design, and a candidate to report to Polars",
         )
         .saying("the schema says String and the rows give Array(String"),
         Known::new(
@@ -1099,9 +1206,90 @@ fn known_stricter() -> Vec<Known<Kind>> {
             "must be a scalar value",
             "to list type is not supported",
         ]),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().is("receiver", "empty lists"),
+            "the tables measured a replacement of a list with a value of its elements, which they \
+             refuse for the length of what replaces it, where Polars takes a value that is none \
+             of the lists and gives them back (#210, #233)",
+        )
+        .saying("must have the same length as `old` or have length"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().starts("receiver", "List("),
+            "the tables measured a replacement of a list with a value of its elements, which they \
+             refuse for the length of what replaces it, where Polars takes a value that is none \
+             of the lists and gives them back (#210, #233)",
+        )
+        .saying("must have the same length as `old` or have length"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().starts("receiver", "Array("),
+            "the tables measured a replacement of an array with a null typed as its elements, \
+             which they refuse for the cast of the null to the array, where Polars takes the null \
+             as one that replaces the whole array (#210, #233)",
+        )
+        .saying_one_of(&["to FixedSizeList(", "to Array("]),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new()
+                .starts("receiver", "Array(")
+                .is("scenario", "a column for a literal"),
+            "a strict replacement of an array by a literal of its elements gives the dtype of \
+             that literal, as Polars takes the literal as what replaces the whole array, and the \
+             walk does not tell the dtype it gives (#210, #233)",
+        )
+        .saying("is not known"),
+    ]);
+    known.into_iter().map(shared).collect()
+}
+
+/// A default of the table's rows beside a receiver of one value, which Polars' streaming engine
+/// runs and its in-memory engine refuses, where the axes give a default of the receiver's column:
+/// the shapes, the scenarios, the first replacement of a chain and the column of another class
+/// given as the default or beside it.
+fn known_default_beside_one_value() -> Vec<Known<Kind>> {
+    let beside_one_value = || Pattern::new().one_of("form", ["one value", "a literal"]);
+    [
+        beside_one_value().is("default", "a column"),
+        beside_one_value().one_of("scenario", A_DEFAULT_OF_THE_ROWS),
+        beside_one_value().is("first", "a strict replacement"),
+        beside_one_value().one_of("param", ["old", "new", "default"]),
     ]
     .into_iter()
-    .map(shared)
+    .map(|pattern| {
+        Known::new(
+            Kind::WalkRefusesOnly,
+            pattern,
+            "Polars' streaming engine runs a default of the table's rows beside a receiver of one \
+             value, which its in-memory engine refuses, as it runs a count of values the data \
+             decide there; the walk refuses it for both: stricter by design (#132)",
+        )
+        .saying("rule replacement-values-match-in-number")
+    })
+    .collect()
+}
+
+/// A count of values the data decide beside one value, which the walk does not read as the one
+/// value or the rows that Polars takes it as: a count given as the default in the shapes, and the
+/// scenarios that give one.
+fn known_counts() -> Vec<Known<Kind>> {
+    [
+        Pattern::new().is("default", "a count of a column"),
+        Pattern::new().one_of("scenario", A_COUNT_OF_VALUES),
+    ]
+    .into_iter()
+    .map(|pattern| {
+        Known::new(
+            Kind::WalkRefusesOnly,
+            pattern,
+            "a count of values that the data or the arguments decide is neither one value nor the \
+             table's rows to the tables, which refuse it beside one value or beside the rows, \
+             where Polars takes it where the data give it one value or the rows: stricter by \
+             design",
+        )
+        .saying("rule values-meet-in-count")
+    })
     .collect()
 }
 
@@ -1247,22 +1435,6 @@ fn known_literal_values() -> Vec<Known<Kind>> {
              whether Polars takes it (#227)",
         )
         .saying("is not known"),
-        Known::new(
-            Kind::WalkRefusesOnly,
-            Pattern::new().starts("receiver", "List("),
-            "the tables measured a replacement of a list with a value of its elements, which they \
-             refuse for the length of what replaces it, where Polars takes a value that is none \
-             of the lists and gives them back (#210, #233)",
-        )
-        .saying("must have the same length as `old` or have length"),
-        Known::new(
-            Kind::WalkRefusesOnly,
-            Pattern::new().is("receiver", "empty lists"),
-            "the tables measured a replacement of a list with a value of its elements, which they \
-             refuse for the length of what replaces it, where Polars takes a value that is none \
-             of the lists and gives them back (#210, #233)",
-        )
-        .saying("must have the same length as `old` or have length"),
     ]
     .into_iter()
     .map(shared)
@@ -1271,45 +1443,45 @@ fn known_literal_values() -> Vec<Known<Kind>> {
 
 #[test]
 fn a_replacement_of_every_shape_is_what_polars_says_in_a_select() {
-    shaped_grid("replace-shapes", false).assert_agree(&known(), 6_336);
+    shaped_grid("replace-shapes", false).assert_agree(&known(), 8_916);
 }
 
 #[test]
 fn a_strict_replacement_of_every_shape_is_what_polars_says_in_a_select() {
     let mut known = known();
     known.extend(known_unknown_dtypes());
-    shaped_grid("replace-strict-shapes", true).assert_agree(&known, 39_456);
+    shaped_grid("replace-strict-shapes", true).assert_agree(&known, 61_644);
 }
 
 #[test]
 fn a_replacement_is_what_polars_says_in_every_place() {
-    scenic_grid("replace-places", false).assert_agree(&known(), 211_158);
+    scenic_grid("replace-places", false).assert_agree(&known(), 299_394);
 }
 
 #[test]
 fn a_strict_replacement_is_what_polars_says_in_every_place() {
     let mut known = known();
     known.extend(known_unknown_dtypes());
-    scenic_grid("replace-strict-places", true).assert_agree(&known, 211_158);
+    scenic_grid("replace-strict-places", true).assert_agree(&known, 299_394);
 }
 
 #[test]
 fn a_replacement_that_follows_a_replacement_is_what_polars_says() {
-    chained_grid("replace-chained", false).assert_agree(&known(), 442_242);
+    chained_grid("replace-chained", false).assert_agree(&known(), 625_680);
 }
 
 #[test]
 fn a_strict_replacement_that_follows_a_replacement_is_what_polars_says() {
     let mut known = known();
     known.extend(known_unknown_dtypes());
-    chained_grid("replace-strict-chained", true).assert_agree(&known, 442_242);
+    chained_grid("replace-strict-chained", true).assert_agree(&known, 625_680);
 }
 
 #[test]
 fn each_literal_a_replacement_is_given_is_what_polars_says() {
     let mut known = known();
     known.extend(known_literal_values());
-    literal_grid("replace-literals", false).assert_agree(&known, 1_486_018);
+    literal_grid("replace-literals", false).assert_agree(&known, 1_492_678);
 }
 
 #[test]
@@ -1317,24 +1489,34 @@ fn each_literal_a_strict_replacement_is_given_is_what_polars_says() {
     let mut known = known();
     known.extend(known_unknown_dtypes());
     known.extend(known_literal_values());
-    literal_grid("replace-strict-literals", true).assert_agree(&known, 2_159_459);
+    literal_grid("replace-strict-literals", true).assert_agree(&known, 2_204_783);
 }
 
 #[test]
 fn a_column_of_every_class_given_to_a_replacement_is_what_polars_says() {
-    column_grid("replace-columns", false, Stand::select_only()).assert_agree(&known(), 40_716);
+    column_grid(
+        "replace-columns",
+        false,
+        Stand::select_only(SELECT_ONLY_COLUMNS),
+    )
+    .assert_agree(&known(), 40_716);
 }
 
 #[test]
 fn a_column_of_every_class_given_to_a_strict_replacement_is_what_polars_says() {
     let mut known = known();
     known.extend(known_unknown_dtypes());
-    column_grid("replace-strict-columns", true, Stand::select_only()).assert_agree(&known, 61_074);
+    column_grid(
+        "replace-strict-columns",
+        true,
+        Stand::select_only(SELECT_ONLY_COLUMNS),
+    )
+    .assert_agree(&known, 61_074);
 }
 
 #[test]
 fn a_strict_replacement_converted_to_each_dtype_is_what_polars_says() {
     let mut known = known();
     known.extend(known_unknown_dtypes());
-    return_dtype_grid("replace-strict-return-dtypes").assert_agree(&known, 61_578);
+    return_dtype_grid("replace-strict-return-dtypes").assert_agree(&known, 87_120);
 }
