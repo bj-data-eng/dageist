@@ -27,6 +27,9 @@
 //!   not a count of another size, since a count is what the data decide and the walk reads none;
 //! - a column of another class is given as one argument at a time, with the receiver's own column
 //!   beside it, and two other columns together only in the named scenarios of the places;
+//! - the places cross a replacement that ends the expression and one that an aggregate follows,
+//!   `max`, which makes what a key reads one value; another aggregate or a longer chain after the
+//!   replacement is no other shape of what a place reads, and the campaigns look for it;
 //! - the literal grids cross every literal in one argument and a value of the receiver's class
 //!   in the others, in a select only: the places do not read a literal differently, which the
 //!   grid of every place holds with a literal of the receiver's class;
@@ -116,7 +119,7 @@ impl Given {
     ];
 
     /// The shapes of an argument that must be given.
-    fn given(name: &'static str) -> Choices<Self> {
+    fn required(name: &'static str) -> Choices<Self> {
         Choices::of(name, Self::ALL.into_iter().skip(1))
     }
 
@@ -176,6 +179,8 @@ struct Spec {
     default: Arg,
     return_dtype: Option<String>,
     stand: Stand,
+    /// Whether an aggregate follows the replacement, which makes what a place reads one value.
+    aggregate: bool,
 }
 
 /// The call that starts an expression at the values of the column, where the place gives them, or
@@ -267,6 +272,9 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     };
     let mut links = spec.form.links();
     links.push(call(entry, Value::Object(arguments)));
+    if spec.aggregate {
+        links.push(call("Expr.max", json!({})));
+    }
     Ok(chain(start, links))
 }
 
@@ -354,6 +362,7 @@ struct Point {
     literal: Literal,
     other: Option<Column>,
     return_dtype: Option<String>,
+    aggregate: bool,
 }
 
 impl Point {
@@ -368,6 +377,7 @@ impl Point {
             default: Arg::Given(Given::Omitted),
             return_dtype: self.return_dtype.clone(),
             stand: self.stand.unwrap_or_else(select),
+            aggregate: self.aggregate,
         })
     }
 
@@ -550,8 +560,12 @@ fn shaped_grid(name: &'static str, strict: bool) -> Verdicts<Outcome> {
             point.receiver = Some(receiver.clone());
         })
         .axis(Form::axis(), |point, form| point.form = Some(*form))
-        .axis(Given::given("old"), |point, given| point.old = Some(*given))
-        .axis(Given::given("new"), |point, given| point.new = Some(*given));
+        .axis(Given::required("old"), |point, given| {
+            point.old = Some(*given)
+        })
+        .axis(Given::required("new"), |point, given| {
+            point.new = Some(*given)
+        });
     if strict {
         grid = grid.axis(Given::optional("default"), |point, given| {
             point.default = Some(*given);
@@ -574,6 +588,10 @@ fn scenic_grid(name: &'static str, strict: bool) -> Verdicts<Outcome> {
         .axis(scenarios(), |point, scenario| {
             point.scenario = Some(scenario.clone());
         })
+        .axis(
+            Choices::of("then", [("nothing", false), ("an aggregate", true)]),
+            |point, aggregate| point.aggregate = *aggregate,
+        )
         .judge(|point| question.judge(point.scenic(strict).and_then(|spec| case_of(&spec))))
 }
 
@@ -803,12 +821,12 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::PolarsRefusesOnly,
                 Pattern::new()
-                    .is("place", "window that joins")
+                    .one_of("place", GROUPED)
                     .is("form", "a literal"),
-                "a literal given a default of one value of the group, in a window that joins the \
-                 values of each group into a list, is not as long as the rows of the group, which \
-                 Polars refuses for the length of the default, and the walk does not read a window \
-                 as it reads `agg` (#362)",
+                "a literal given a default of one value of the group, where a group is evaluated, \
+                 is not as long as the rows of the group, which Polars refuses for the length of \
+                 the default, and the walk reads the default as one value that a literal meets \
+                 (#362)",
             )
             .saying("`default` input for `replace_strict` must have the same length"),
             Known::new(
@@ -860,9 +878,31 @@ const KEYS: [&str; 7] = [
     "window",
 ];
 
+/// The places where a group is evaluated: a window, `agg` with what it holds, `having` and a
+/// pivot's aggregate.
+const GROUPED: [&str; 7] = [
+    "window",
+    "window that joins",
+    "aggregate",
+    "aggregate > condition.value",
+    "aggregate > condition.predicate",
+    "having",
+    "pivot aggregate",
+];
+
 /// What the walk is stricter on by design, or on account of the engine Polars runs a query with.
 fn known_stricter() -> Vec<Known<Kind>> {
     vec![
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("place", KEYS.into_iter().chain(["join_left"]))
+                .is("then", "an aggregate"),
+            "a key that an aggregate makes one value is taken whole by Polars, in a sort, an order \
+             key of a window and a join's key, and is not evaluated, whatever the replacement \
+             before it is given: the walk refuses a replacement of such a key by what it refuses \
+             when it is run (the limit of a key that is wholly one value)",
+        ),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
@@ -1116,14 +1156,14 @@ fn a_strict_replacement_of_every_shape_is_what_polars_says_in_a_select() {
 
 #[test]
 fn a_replacement_is_what_polars_says_in_every_place() {
-    scenic_grid("replace-places", false).assert_agree(&known(), 105_579);
+    scenic_grid("replace-places", false).assert_agree(&known(), 211_158);
 }
 
 #[test]
 fn a_strict_replacement_is_what_polars_says_in_every_place() {
     let mut known = known();
     known.extend(known_unknown_dtypes());
-    scenic_grid("replace-strict-places", true).assert_agree(&known, 105_579);
+    scenic_grid("replace-strict-places", true).assert_agree(&known, 211_158);
 }
 
 #[test]
