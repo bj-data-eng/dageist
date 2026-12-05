@@ -89,6 +89,8 @@ pub fn left_out() -> &'static [LeftOut] {
 //     from that value, as `lit(2)` and then `Expr.sub`, so each reflected form is the entry of
 //     its own operation with the chain on the other side;
 //   - `__pos__` returns the expression it is given, as `LazyFrame.clone` returns its frame.
+// - `Expr.list.__getitem__` is Python's subscript for `Expr.list.get`, which has its own entry; a
+//   subscript by an expression or a place is the same call as `get`.
 // - `polars.escape_regex` gives a Python string, the text with the characters of a pattern
 //   escaped, and not an expression, so no start of the catalogue is its form. What a step needs
 //   of it is there already: every method that takes a pattern takes `literal`, which makes the
@@ -154,15 +156,12 @@ pub fn left_out() -> &'static [LeftOut] {
 //   column and the one it is cast to, which the tables say of `Expr.cast` for one column; a step
 //   is judged by it for each pair, which is the shape `fill_null` waits for as well.
 // - The methods of `Expr.list` and `Expr.arr` that are left take more than the list or the array
-//   they follow, and wait for what each takes. The methods that take no expression argument are
-//   catalogued, on a column of every element dtype:
-//   - `list.concat`, `contains`, `count_matches`, `diff`, `gather`, `gather_every`, `get`, `head`,
-//     `join`, `shift`, `slice`, `tail`, `to_array` and the four `set_*` methods, and `arr.contains`,
-//     `count_matches`, `dot`, `get`, `head`, `join`, `shift`, `slice` and `tail`, take a value, a
-//     place, a count or another list, which is a typed list of literals or a column of the lists'
-//     own element dtype, and a list of literals typed in is a kind that does not exist yet.
-//     `list.__getitem__` is Python's subscript for `get`. The `set_*` methods also panic on a list
-//     of `Null`;
+//   they follow, and wait for what each takes. The methods that take no expression argument, or a
+//   value, a place, a count or a separator, are catalogued, on a column of every element dtype:
+//   - `list.concat`, `gather` and the four `set_*` methods, and `arr.dot`, take another list or
+//     array, which is a typed list of literals or a column of the lists' own element dtype, and a
+//     list of literals typed in is a kind that does not exist yet. The `set_*` methods also panic
+//     on a list of `Null`;
 //   - `arr.reverse`, which Python builds as an evaluation of `element().reverse()` over each array,
 //     makes an array that Polars panics on where an aggregate, a cut or a window follows it, with
 //     "not all elements have the specified width", for every element dtype, so it is left out until
@@ -215,18 +214,10 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.append", Reason::NotYetCatalogued),
     LeftOut::new("Expr.arg_true", Reason::NotYetCatalogued),
     LeftOut::new("Expr.arr.agg", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.arr.contains", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.arr.count_matches", Reason::NotYetCatalogued),
     LeftOut::new("Expr.arr.dot", Reason::NotYetCatalogued),
     LeftOut::new("Expr.arr.eval", Reason::NotYetCatalogued),
     LeftOut::new("Expr.arr.explode", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.arr.get", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.arr.head", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.arr.join", Reason::NotYetCatalogued),
     LeftOut::new("Expr.arr.reverse", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.arr.shift", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.arr.slice", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.arr.tail", Reason::NotYetCatalogued),
     LeftOut::new("Expr.bin.contains", Reason::NotYetCatalogued),
     LeftOut::new("Expr.bin.decode", Reason::NotYetCatalogued),
     LeftOut::new("Expr.bin.encode", Reason::NotYetCatalogued),
@@ -278,21 +269,14 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.is_empty", Reason::NotYetCatalogued),
     LeftOut::new("Expr.is_sorted", Reason::NotYetCatalogued),
     LeftOut::new("Expr.item", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.list.__getitem__", Reason::NotYetCatalogued),
+    LeftOut::new("Expr.list.__getitem__", Reason::NeverOffered),
     LeftOut::new("Expr.list.agg", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.concat", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.list.contains", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.list.count_matches", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.list.diff", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.eval", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.explode", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.filter", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.gather", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.list.gather_every", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.list.get", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.list.head", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.item", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.list.join", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.sample", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.set_difference", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.set_intersection", Reason::NotYetCatalogued),
@@ -301,10 +285,6 @@ const LEFT_OUT: &[LeftOut] = &[
         Reason::NotYetCatalogued,
     ),
     LeftOut::new("Expr.list.set_union", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.list.shift", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.list.slice", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.list.tail", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.list.to_array", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.to_map", Reason::NotYetCatalogued),
     LeftOut::new("Expr.log10", Reason::NotYetCatalogued),
     LeftOut::new("Expr.lower_bound", Reason::NotYetCatalogued),

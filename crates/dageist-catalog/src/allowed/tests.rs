@@ -599,6 +599,7 @@ const fn next_nested(nested: Nested) -> Option<Nested> {
 
 const fn next_rule(rule: Rule) -> Option<Rule> {
     match rule {
+        Rule::ArrayCutIsAList => Some(Rule::ArraysMeetAtOneWidth),
         Rule::ArraysMeetAtOneWidth => Some(Rule::ConditionPredicateIsBoolean),
         Rule::ConditionPredicateIsBoolean => Some(Rule::DurationIsValid),
         Rule::DurationIsValid => Some(Rule::ElementDtypeIsImplemented),
@@ -627,7 +628,8 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
         Rule::OpenNumberIsNotFloorDividedByANull => Some(Rule::ParameterTakesOneValue),
         Rule::ParameterTakesOneValue => Some(Rule::PatternIsValid),
         Rule::PatternIsValid => Some(Rule::PivotAggregateGivesOneValue),
-        Rule::PivotAggregateGivesOneValue => Some(Rule::RangeIsValid),
+        Rule::PivotAggregateGivesOneValue => Some(Rule::PlaceIsNotAStruct),
+        Rule::PlaceIsNotAStruct => Some(Rule::RangeIsValid),
         Rule::RangeIsValid => Some(Rule::ReplacementValuesMatchInNumber),
         Rule::ReplacementValuesMatchInNumber => Some(Rule::StructArithmeticNeedsNumbers),
         Rule::StructArithmeticNeedsNumbers => Some(Rule::StructIsFilledForwardOrBackward),
@@ -673,7 +675,7 @@ fn the_position_lists_are_every_variant_in_order() {
 
 #[test]
 fn the_rule_list_is_every_variant_in_order() {
-    assert_eq!(chain(Rule::ArraysMeetAtOneWidth, next_rule), Rule::ALL);
+    assert_eq!(chain(Rule::ArrayCutIsAList, next_rule), Rule::ALL);
 }
 
 #[test]

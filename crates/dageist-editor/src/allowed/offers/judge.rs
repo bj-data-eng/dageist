@@ -702,7 +702,23 @@ pub(super) fn judge(
     {
         result = Some(found.of_width(width));
     }
-    let width = struct_gives.width();
+    // `list.to_array` makes an array of the width it is given, as no list has one: it is written at
+    // that width, and a chain that goes on from it holds that width.
+    let made_width = (id == "Expr.list.to_array")
+        .then(|| {
+            chosen
+                .numbers
+                .iter()
+                .find(|(name, _)| *name == "width")
+                .and_then(|(_, width)| usize::try_from(*width).ok())
+        })
+        .flatten();
+    if let (Some(width), Some(found)) = (made_width, &result)
+        && matches!(found.class(), Some(Representative::Array(_)))
+    {
+        result = Some(found.of_width(width));
+    }
+    let width = struct_gives.width().or(made_width);
     if struct_arithmetic {
         result = None;
         ending = Ending::NotKnown(Unknown::ArithmeticOnAStruct);

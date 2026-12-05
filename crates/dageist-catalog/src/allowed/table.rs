@@ -983,9 +983,20 @@ pub fn subject_of(entry: &catalog::Entry) -> Option<&'static str> {
 }
 
 /// The options that no line of the option table is measured for, because what Polars does with
-/// them is for the data to say: `gather` refuses a place past the end of what it follows, which
-/// a table of no rows has for every place, unless it is told to give a null there.
-pub const NOT_MEASURED: [(&str, &str); 1] = [("Expr.gather", "null_on_oob")];
+/// them is for the data to say, or for the walk to refuse: `gather` refuses a place past the end of
+/// what it follows, which a table of no rows has for every place, unless it is told to give a null
+/// there, and so do the `get` of a list and of an array, for the lists of the sample are shorter
+/// than some places. `as_array` of the three cuts of an array makes an array of a width that the
+/// numbers typed in and the width of the array decide, which Polars reads from the expressions as
+/// typed and panics on where one is a calculation, so the rule `array-cut-is-a-list` refuses it.
+pub const NOT_MEASURED: [(&str, &str); 6] = [
+    ("Expr.gather", "null_on_oob"),
+    ("Expr.list.get", "null_on_oob"),
+    ("Expr.arr.get", "null_on_oob"),
+    ("Expr.arr.head", "as_array"),
+    ("Expr.arr.slice", "as_array"),
+    ("Expr.arr.tail", "as_array"),
+];
 
 // How the tables write a dtype. This is the one place that writes or reads it: Polars' own name,
 // with the parameters spelled out and no symbol outside ASCII, such as `Datetime(us, UTC)`,

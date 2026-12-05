@@ -4,7 +4,8 @@
 use dageist_catalog::Applies;
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::{
-    Representative, forbids, forbids_argument, forbids_receiver, rule_refusal, rule_refusal_because,
+    Representative, forbids, forbids_argument, forbids_option, forbids_receiver, rule_refusal,
+    rule_refusal_because,
 };
 use dageist_engine_contract::polars::{MomentDtype, QueryError, QuestionContext};
 use dageist_engine_contract::{
@@ -81,6 +82,12 @@ pub(super) fn by_rules(
     // A width Polars cannot write the zeros of is refused before it is asked: it panics on it.
     if let Some(asked) = chosen.zfill_too_wide {
         return Some(rule_refusal_because(Rule::ZfillWidthFits, &asked));
+    }
+    // An array cut as an array is refused whatever it is cut by: the width it gives is not told.
+    for (name, word) in chosen.options {
+        if let Some(rule) = forbids_option(id, name, word) {
+            return Some(rule_refusal(rule));
+        }
     }
     // What Polars panics on is refused before it is asked, in words that say what the element lacks.
     if let After::Value { dtype, .. } = place.after

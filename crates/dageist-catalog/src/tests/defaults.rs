@@ -314,10 +314,27 @@ fn only_the_rows_a_method_counts_and_the_base_of_log_are_expressions_with_a_defa
     assert_eq!(
         found,
         [
+            ("Expr.arr.head", "n", Role::Count, DefaultValue::Integer(5)),
+            ("Expr.arr.shift", "n", Role::Count, DefaultValue::Integer(1)),
+            ("Expr.arr.tail", "n", Role::Count, DefaultValue::Integer(5)),
             ("Expr.bottom_k", "k", Role::Count, DefaultValue::Integer(5)),
             ("Expr.diff", "n", Role::Count, DefaultValue::Integer(1)),
             ("Expr.head", "n", Role::Count, DefaultValue::Integer(10)),
             ("Expr.limit", "n", Role::Count, DefaultValue::Integer(10)),
+            (
+                "Expr.list.gather_every",
+                "offset",
+                Role::Count,
+                DefaultValue::Integer(0)
+            ),
+            ("Expr.list.head", "n", Role::Count, DefaultValue::Integer(5)),
+            (
+                "Expr.list.shift",
+                "n",
+                Role::Count,
+                DefaultValue::Integer(1)
+            ),
+            ("Expr.list.tail", "n", Role::Count, DefaultValue::Integer(5)),
             (
                 "Expr.log",
                 "base",

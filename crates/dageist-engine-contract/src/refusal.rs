@@ -159,6 +159,16 @@ pub enum Rule {
     /// A method whose answer depends on the element dtype of a list or an array is run on one the
     /// tables are measured for: for another Polars is not asked, and may panic.
     ElementDtypeIsMeasured,
+    /// The first values, the last values and a part of an array are cut as a list, which is what
+    /// `as_array` is not set for: it makes an array of a width that the numbers typed in as the
+    /// offset and the length and the width of the array decide, which the walk does not tell, and
+    /// Polars reads them from the expressions as they are typed and panics where one is a
+    /// calculation. This is stricter than Polars by design.
+    ArrayCutIsAList,
+    /// The place that `get` reads of each list or array is a whole number, as it is where Polars
+    /// casts what it is given: a struct is the one dtype it panics on, where the rows run, by an
+    /// unwrap of the cast that failed.
+    PlaceIsNotAStruct,
     /// Arrays that meet and give an array are of one width, which is known: Polars refuses to add
     /// arrays of two widths and gives a list where it fills one with the other.
     ArraysMeetAtOneWidth,
@@ -291,7 +301,8 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 42] = [
+    pub const ALL: [Self; 44] = [
+        Self::ArrayCutIsAList,
         Self::ArraysMeetAtOneWidth,
         Self::ConditionPredicateIsBoolean,
         Self::DurationIsValid,
@@ -321,6 +332,7 @@ impl Rule {
         Self::ParameterTakesOneValue,
         Self::PatternIsValid,
         Self::PivotAggregateGivesOneValue,
+        Self::PlaceIsNotAStruct,
         Self::RangeIsValid,
         Self::ReplacementValuesMatchInNumber,
         Self::StructArithmeticNeedsNumbers,
@@ -345,6 +357,8 @@ impl Rule {
             Self::DurationIsValid => "duration-is-valid",
             Self::ElementDtypeIsImplemented => "element-dtype-is-implemented",
             Self::ElementDtypeIsMeasured => "element-dtype-is-measured",
+            Self::ArrayCutIsAList => "array-cut-is-a-list",
+            Self::PlaceIsNotAStruct => "place-is-not-a-struct",
             Self::ArraysMeetAtOneWidth => "arrays-meet-at-one-width",
             Self::ElementOnlyInPivotAggregate => "element-only-in-pivot-aggregate",
             Self::FieldIsOfTheStruct => "field-is-of-the-struct",

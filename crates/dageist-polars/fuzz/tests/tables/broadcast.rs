@@ -107,7 +107,8 @@ fn gives(
                     // A column of text with no null: Polars refuses a replacement of every match
                     // given a null that it meets in a piece of one row, at more threads than the
                     // tables were measured at, so the one that holds a null measures nothing.
-                    (true, true) => "g",
+                    (true, true) if entry.id().as_str().starts_with("Expr.str.") => "g",
+                    (true, true) => "b",
                     (true, false) => "b",
                     (false, _) => "",
                 },
@@ -149,15 +150,34 @@ fn found(entry: &'static Entry, name: &str) -> Option<(Representative, Represent
 /// The parameters measured with an aggregate of the column `a` as the receiver of one value, and
 /// not a literal: Polars meets a text of one value that is an aggregate with each value of what
 /// replaces it, and refuses a literal text beside them for a table with no rows, which the tables
-/// count as refused, so a literal receiver measures nothing of them.
-const AGGREGATE_RECEIVER: [(&str, &str); 2] = [
+/// count as refused, so a literal receiver measures nothing of them. A list or an array of one
+/// value is the first of a column of them, for the tables make no literal of one.
+const AGGREGATE_RECEIVER: [(&str, &str); 20] = [
     ("Expr.str.replace", "value"),
     ("Expr.str.replace_all", "value"),
+    ("Expr.list.contains", "item"),
+    ("Expr.list.gather_every", "n"),
+    ("Expr.list.gather_every", "offset"),
+    ("Expr.list.get", "index"),
+    ("Expr.list.head", "n"),
+    ("Expr.list.join", "separator"),
+    ("Expr.list.shift", "n"),
+    ("Expr.list.slice", "length"),
+    ("Expr.list.slice", "offset"),
+    ("Expr.list.tail", "n"),
+    ("Expr.arr.contains", "item"),
+    ("Expr.arr.get", "index"),
+    ("Expr.arr.head", "n"),
+    ("Expr.arr.join", "separator"),
+    ("Expr.arr.shift", "n"),
+    ("Expr.arr.slice", "length"),
+    ("Expr.arr.slice", "offset"),
+    ("Expr.arr.tail", "n"),
 ];
 
 /// The parameters that Polars allows no operand of many for, with why: nothing is measured of them.
 /// `over`'s keys are met by the window, which has a rule of its own.
-const NOT_MEASURED: [(&str, &str, &str); 12] = [
+const NOT_MEASURED: [(&str, &str, &str); 15] = [
     ("Expr.over", "more_exprs", "a key of the window"),
     ("Expr.replace", "new", "the values a replacement lists"),
     (
@@ -169,6 +189,21 @@ const NOT_MEASURED: [(&str, &str, &str); 12] = [
         "Expr.replace_strict",
         "default",
         "the values a replacement lists",
+    ),
+    (
+        "Expr.list.count_matches",
+        "element",
+        "Polars takes one value only",
+    ),
+    (
+        "Expr.arr.count_matches",
+        "element",
+        "Polars takes one value only",
+    ),
+    (
+        "Expr.arr.join",
+        "separator",
+        "Polars takes one value only, and no array of text is among the classes measured",
     ),
     ("Expr.diff", "n", "Polars takes one value only"),
     ("Expr.pct_change", "n", "Polars takes one value only"),

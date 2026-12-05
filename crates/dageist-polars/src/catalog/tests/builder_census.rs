@@ -280,6 +280,8 @@ fn with_option(
         ("Expr.over", "order_by") => given.retain(|(key, _)| *key != "partition_by"),
         ("Expr.over", "descending" | "nulls_last") => given.push(("order_by", key("u"))),
         ("Expr.str.split", "strict") => given.push(("literal", Argument::Flag(Some(false)))),
+        // Polars cuts an array as an array only by a length it is told, not to the end.
+        ("Expr.arr.slice", "as_array") => given.push(("length", expression(integer(1)))),
         ("polars.when" | "Then.when" | "ChainedThen.when", "constraints") => {
             given.retain(|(key, _)| *key != "predicates");
         }

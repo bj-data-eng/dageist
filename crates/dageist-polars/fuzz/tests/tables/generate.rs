@@ -126,10 +126,13 @@ fn argument_for(entry: &Entry, parameter: &str, value: Expr) -> Argument {
 /// the `k` of `top_k` and `bottom_k`, which Polars reads as the first value it is given or refuses
 /// many values of.
 ///
+/// So is the element that `count_matches` of a list or of an array counts, which Polars reads as the
+/// first value it is given and refuses a column of, with "invalid series dtype".
+///
 /// So are the bounds, the number of samples, the value and the number of times of the functions that
 /// make a range or a repeat, which Polars reads as one value and refuses a column of: "non-scalar start
 /// passed".
-const SCALAR_ONLY: [(&str, &str); 27] = [
+const SCALAR_ONLY: [(&str, &str); 29] = [
     ("Expr.shift", "n"),
     ("Expr.shift", "fill_value"),
     ("Expr.diff", "n"),
@@ -144,6 +147,8 @@ const SCALAR_ONLY: [(&str, &str); 27] = [
     ("Expr.top_k", "k"),
     ("Expr.bottom_k", "k"),
     ("Expr.gather", "indices"),
+    ("Expr.list.count_matches", "element"),
+    ("Expr.arr.count_matches", "element"),
     ("polars.date_range", "start"),
     ("polars.date_range", "end"),
     ("polars.datetime_range", "start"),
@@ -332,7 +337,9 @@ fn companions(
         ("Expr.replace_strict", Some("default")) => vec![("old", own())],
         // A slice that is tested for its length starts at a place: the second character.
         ("Expr.str.slice", Some("length")) => vec![("offset", expression(integer(1)))],
-        ("Expr.slice", Some("length")) => vec![("offset", expression(integer(1)))],
+        ("Expr.slice" | "Expr.list.slice" | "Expr.arr.slice", Some("length")) => {
+            vec![("offset", expression(integer(1)))]
+        }
         // A time zone every moment is given, or converted to: one that has no gap or repeat.
         ("Expr.dt.replace_time_zone" | "Expr.dt.convert_time_zone", _) => {
             vec![("time_zone", Argument::TimeZone(Some("UTC".to_owned())))]
@@ -346,6 +353,11 @@ fn companions(
         ("Expr.gather", _) => vec![("null_on_oob", Argument::Flag(Some(true)))],
         // Every second value: the count that the method takes is a number typed in.
         ("Expr.gather_every", _) => vec![("n", Argument::Integer(2))],
+        // The same for a list, whose count is an expression, where the offset is tested.
+        ("Expr.list.gather_every", Some("offset")) => vec![("n", expression(integer(2)))],
+        // A place past the end of a list or an array is a null, as it is of `gather`: the lists of
+        // the sample have no third value, and the data decide whether a place is past the end.
+        ("Expr.list.get" | "Expr.arr.get", _) => vec![("null_on_oob", Argument::Flag(Some(true)))],
         ("Expr.is_between", Some("lower_bound")) => vec![("upper_bound", own())],
         ("Expr.is_between", Some("upper_bound")) => vec![("lower_bound", own())],
         _ => Vec::new(),

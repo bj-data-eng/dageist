@@ -16,7 +16,7 @@ mod values;
 use polars::lazy::frame::LazyGroupBy;
 use polars::prelude::{Expr, LazyFrame};
 
-use super::{Arguments, BuildError, Conditional, nested, structs};
+use super::{Arguments, BuildError, Conditional, nested, nested_values, structs};
 #[cfg(test)]
 use dageist_catalog::EntryKind;
 
@@ -128,7 +128,18 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("Expr.arr.any", Build::Expression(nested::arr_any)),
     ("Expr.arr.arg_max", Build::Expression(nested::arr_arg_max)),
     ("Expr.arr.arg_min", Build::Expression(nested::arr_arg_min)),
+    (
+        "Expr.arr.contains",
+        Build::Expression(nested_values::arr_contains),
+    ),
+    (
+        "Expr.arr.count_matches",
+        Build::Expression(nested_values::arr_count_matches),
+    ),
     ("Expr.arr.first", Build::Expression(nested::arr_first)),
+    ("Expr.arr.get", Build::Expression(nested_values::arr_get)),
+    ("Expr.arr.head", Build::Expression(nested_values::arr_head)),
+    ("Expr.arr.join", Build::Expression(nested_values::arr_join)),
     ("Expr.arr.last", Build::Expression(nested::arr_last)),
     ("Expr.arr.len", Build::Expression(nested::arr_len)),
     ("Expr.arr.max", Build::Expression(nested::arr_max)),
@@ -136,9 +147,18 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("Expr.arr.median", Build::Expression(nested::arr_median)),
     ("Expr.arr.min", Build::Expression(nested::arr_min)),
     ("Expr.arr.n_unique", Build::Expression(nested::arr_n_unique)),
+    (
+        "Expr.arr.shift",
+        Build::Expression(nested_values::arr_shift),
+    ),
+    (
+        "Expr.arr.slice",
+        Build::Expression(nested_values::arr_slice),
+    ),
     ("Expr.arr.sort", Build::Expression(nested::arr_sort)),
     ("Expr.arr.std", Build::Expression(nested::arr_std)),
     ("Expr.arr.sum", Build::Expression(nested::arr_sum)),
+    ("Expr.arr.tail", Build::Expression(nested_values::arr_tail)),
     ("Expr.arr.to_list", Build::Expression(nested::arr_to_list)),
     (
         "Expr.arr.to_struct",
@@ -377,10 +397,35 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("Expr.list.arg_max", Build::Expression(nested::list_arg_max)),
     ("Expr.list.arg_min", Build::Expression(nested::list_arg_min)),
     (
+        "Expr.list.contains",
+        Build::Expression(nested_values::list_contains),
+    ),
+    (
+        "Expr.list.count_matches",
+        Build::Expression(nested_values::list_count_matches),
+    ),
+    (
+        "Expr.list.diff",
+        Build::Expression(nested_values::list_diff),
+    ),
+    (
         "Expr.list.drop_nulls",
         Build::Expression(nested::list_drop_nulls),
     ),
     ("Expr.list.first", Build::Expression(nested::list_first)),
+    (
+        "Expr.list.gather_every",
+        Build::Expression(nested_values::list_gather_every),
+    ),
+    ("Expr.list.get", Build::Expression(nested_values::list_get)),
+    (
+        "Expr.list.head",
+        Build::Expression(nested_values::list_head),
+    ),
+    (
+        "Expr.list.join",
+        Build::Expression(nested_values::list_join),
+    ),
     ("Expr.list.last", Build::Expression(nested::list_last)),
     ("Expr.list.len", Build::Expression(nested::list_len)),
     ("Expr.list.max", Build::Expression(nested::list_max)),
@@ -392,9 +437,25 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         Build::Expression(nested::list_n_unique),
     ),
     ("Expr.list.reverse", Build::Expression(nested::list_reverse)),
+    (
+        "Expr.list.shift",
+        Build::Expression(nested_values::list_shift),
+    ),
+    (
+        "Expr.list.slice",
+        Build::Expression(nested_values::list_slice),
+    ),
     ("Expr.list.sort", Build::Expression(nested::list_sort)),
     ("Expr.list.std", Build::Expression(nested::list_std)),
     ("Expr.list.sum", Build::Expression(nested::list_sum)),
+    (
+        "Expr.list.tail",
+        Build::Expression(nested_values::list_tail),
+    ),
+    (
+        "Expr.list.to_array",
+        Build::Expression(nested_values::list_to_array),
+    ),
     (
         "Expr.list.to_struct",
         Build::Expression(structs::list_to_struct),

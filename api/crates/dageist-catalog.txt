@@ -99,7 +99,7 @@ pub const dageist_catalog::allowed::table::CONTEXTS: &str
 pub const dageist_catalog::allowed::table::CORE_NESTED: [dageist_catalog::allowed::Representative; 9]
 pub const dageist_catalog::allowed::table::COUNTS: &str
 pub const dageist_catalog::allowed::table::DTYPES: &str
-pub const dageist_catalog::allowed::table::NOT_MEASURED: [(&str, &str); 1]
+pub const dageist_catalog::allowed::table::NOT_MEASURED: [(&str, &str); 6]
 pub const dageist_catalog::allowed::table::OPTIONS: &str
 pub const dageist_catalog::allowed::table::SENSITIVE: [&str; 23]
 pub fn dageist_catalog::allowed::table::dtype_name(dtype: &dageist_engine_contract::types::Dtype) -> alloc::string::String
@@ -300,6 +300,7 @@ pub fn dageist_catalog::allowed::forbids_a_folded_function_in_a_key(context: dag
 pub fn dageist_catalog::allowed::forbids_argument(entry: &str, parameter: &str, receiver: &dageist_engine_contract::types::Dtype, argument: &dageist_engine_contract::types::Dtype) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_end(context: dageist_catalog::allowed::Context, result: core::option::Option<&dageist_catalog::allowed::ResultDtype>, shape: dageist_catalog::allowed::table::Shape, among_others: usize) -> core::option::Option<dageist_engine_contract::refusal::Rule>
 pub fn dageist_catalog::allowed::forbids_non_elementwise_key(context: dageist_catalog::allowed::Context) -> core::option::Option<dageist_engine_contract::refusal::Rule>
+pub fn dageist_catalog::allowed::forbids_option(entry: &str, parameter: &str, word: &str) -> core::option::Option<dageist_engine_contract::refusal::Rule>
 pub fn dageist_catalog::allowed::forbids_receiver(entry: &str, receiver: &dageist_engine_contract::types::Dtype) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_repeated_key_names(context: dageist_catalog::allowed::Context) -> core::option::Option<dageist_engine_contract::refusal::Rule>
 pub fn dageist_catalog::allowed::governing(entry: &str, context: dageist_catalog::allowed::Context) -> alloc::vec::Vec<dageist_engine_contract::refusal::Rule>
@@ -598,10 +599,12 @@ pub dageist_catalog::Role::Base
 pub dageist_catalog::Role::Bound
 pub dageist_catalog::Role::Count
 pub dageist_catalog::Role::Divisor
+pub dageist_catalog::Role::Element
 pub dageist_catalog::Role::Exponent
 pub dageist_catalog::Role::Filler
 pub dageist_catalog::Role::FloorDivisor
 pub dageist_catalog::Role::Length
+pub dageist_catalog::Role::Member
 pub dageist_catalog::Role::Operand
 pub dageist_catalog::Role::Plain
 pub dageist_catalog::Role::Share

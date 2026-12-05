@@ -227,6 +227,17 @@ const fn a_length(name: &'static str) -> Parameter {
     required(name, EXPRESSION, Shape::One).with_role(Role::Length)
 }
 
+/// `item`: what `contains` asks each list or array to hold, which Polars reads as the value it is and
+/// does not adapt to the dtype of the elements.
+const ITEM: Parameter = required("item", EXPRESSION, Shape::One).with_role(Role::Member);
+
+/// `element`: what `count_matches` counts in each list or array, which is compared with the elements
+/// and so adapts to the dtype they have, and of which Polars takes one value.
+const ELEMENT: Parameter = required("element", EXPRESSION, Shape::One)
+    .with_role(Role::Element)
+    .not_broadcasting()
+    .reading_one_value(OneValue::Scalar);
+
 /// `characters`: what `strip_chars` and its two sides take off the text, which is whitespace where
 /// it is not given.
 const CHARACTERS: Parameter = optional("characters", EXPRESSION, Shape::One, "None");
@@ -498,10 +509,59 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.arr.contains"),
+        family: Family::Compare,
+        accepts: ARRAY,
+        parameters: &[ITEM, flag("nulls_equal", "True").keyword_only()],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.arr.count_matches"),
+        family: Family::Search,
+        accepts: ARRAY,
+        parameters: &[ELEMENT],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.arr.first"),
         family: Family::Rows,
         accepts: ARRAY,
         parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.arr.get"),
+        family: Family::Rows,
+        accepts: ARRAY,
+        parameters: &[
+            required("index", Kind::Expression(INTEGER), Shape::One).with_role(Role::Count),
+            flag("null_on_oob", "False").keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.arr.head"),
+        family: Family::Rows,
+        accepts: ARRAY,
+        parameters: &[
+            optional("n", Kind::Expression(INTEGER), Shape::One, "5").with_role(Role::Count),
+            flag("as_array", "False").keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.arr.join"),
+        family: Family::Pieces,
+        accepts: ARRAY,
+        parameters: &[
+            required("separator", Kind::Expression(STRING), Shape::One).not_broadcasting(),
+            flag("ignore_nulls", "True").keyword_only(),
+        ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -562,6 +622,29 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.arr.shift"),
+        family: Family::Rows,
+        accepts: ARRAY,
+        parameters: &[
+            optional("n", Kind::Expression(INTEGER), Shape::One, "1").with_role(Role::Count)
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.arr.slice"),
+        family: Family::Rows,
+        accepts: ARRAY,
+        parameters: &[
+            required("offset", Kind::Expression(INTEGER), Shape::One).with_role(Role::Count),
+            optional("length", Kind::Expression(INTEGER), Shape::One, "None")
+                .with_role(Role::Count),
+            flag("as_array", "False").keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.arr.sort"),
         family: Family::Order,
         accepts: ARRAY,
@@ -585,6 +668,17 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Aggregate,
         accepts: ARRAY,
         parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.arr.tail"),
+        family: Family::Rows,
+        accepts: ARRAY,
+        parameters: &[
+            optional("n", Kind::Expression(INTEGER), Shape::One, "5").with_role(Role::Count),
+            flag("as_array", "False").keyword_only(),
+        ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -1452,6 +1546,38 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.list.contains"),
+        family: Family::Compare,
+        accepts: LIST,
+        parameters: &[ITEM, flag("nulls_equal", "True").keyword_only()],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.list.count_matches"),
+        family: Family::Search,
+        accepts: LIST,
+        parameters: &[ELEMENT],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.list.diff"),
+        family: Family::Rows,
+        accepts: LIST,
+        parameters: &[
+            optional("n", Kind::Value(ValueType::Integer), Shape::One, "1"),
+            optional(
+                "null_behavior",
+                Kind::Choice(NULL_BEHAVIOR),
+                Shape::One,
+                "'ignore'",
+            ),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.list.drop_nulls"),
         family: Family::Nulls,
         accepts: LIST,
@@ -1464,6 +1590,49 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Rows,
         accepts: LIST,
         parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.list.gather_every"),
+        family: Family::Rows,
+        accepts: LIST,
+        parameters: &[
+            required("n", Kind::Expression(INTEGER), Shape::One).with_role(Role::Count),
+            optional("offset", Kind::Expression(INTEGER), Shape::One, "0").with_role(Role::Count),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.list.get"),
+        family: Family::Rows,
+        accepts: LIST,
+        parameters: &[
+            required("index", Kind::Expression(INTEGER), Shape::One).with_role(Role::Count),
+            flag("null_on_oob", "False").keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.list.head"),
+        family: Family::Rows,
+        accepts: LIST,
+        parameters: &[
+            optional("n", Kind::Expression(INTEGER), Shape::One, "5").with_role(Role::Count)
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.list.join"),
+        family: Family::Pieces,
+        accepts: LIST,
+        parameters: &[
+            required("separator", Kind::Expression(STRING), Shape::One),
+            flag("ignore_nulls", "True").keyword_only(),
+        ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -1532,6 +1701,28 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.list.shift"),
+        family: Family::Rows,
+        accepts: LIST,
+        parameters: &[
+            optional("n", Kind::Expression(INTEGER), Shape::One, "1").with_role(Role::Count)
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.list.slice"),
+        family: Family::Rows,
+        accepts: LIST,
+        parameters: &[
+            required("offset", Kind::Expression(INTEGER), Shape::One).with_role(Role::Count),
+            optional("length", Kind::Expression(INTEGER), Shape::One, "None")
+                .with_role(Role::Count),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.list.sort"),
         family: Family::Order,
         accepts: LIST,
@@ -1555,6 +1746,28 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Aggregate,
         accepts: LIST,
         parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.list.tail"),
+        family: Family::Rows,
+        accepts: LIST,
+        parameters: &[
+            optional("n", Kind::Expression(INTEGER), Shape::One, "5").with_role(Role::Count)
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.list.to_array"),
+        family: Family::Conversion,
+        accepts: LIST,
+        parameters: &[required(
+            "width",
+            Kind::Value(ValueType::Integer),
+            Shape::One,
+        )],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },

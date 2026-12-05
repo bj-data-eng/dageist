@@ -173,9 +173,10 @@ pub fn is_count(entry: &Entry, name: &str) -> bool {
 }
 
 /// Whether a number typed without a dtype that is the parameter `name` of `entry` keeps the dtype
-/// it has alone, whatever the method follows: a share is read as the number it is.
+/// it has alone, whatever the method follows: a share is read as the number it is, and so is what
+/// a list is asked to hold.
 pub fn keeps_its_dtype(entry: &Entry, name: &str) -> bool {
-    role(entry, name) == Some(Role::Share)
+    matches!(role(entry, name), Some(Role::Share | Role::Member))
 }
 
 /// Whether the whole number typed without a dtype `number`, given as the parameter `name` of
@@ -203,6 +204,7 @@ pub fn operand_adapts(entry: &Entry, name: &str) -> bool {
                 | Role::FloorDivisor
                 | Role::Base
                 | Role::Bound
+                | Role::Element
         )
     )
 }
@@ -246,6 +248,12 @@ pub fn adapted_dtype(
     if role(entry, name) == Some(Role::Bound) {
         return number.cut_to(receiver);
     }
+    // What is looked for among the elements of a list or an array is a number beside the element.
+    if role(entry, name) == Some(Role::Element) {
+        return receiver
+            .element()
+            .and_then(|element| number.beside(element.class()));
+    }
     number.beside(receiver)
 }
 
@@ -271,7 +279,13 @@ pub fn receiver_beside(entry: &Entry, name: &str, number: Loose) -> Option<Recei
         Role::Exponent | Role::Base | Role::Bound => Some(Receiver::Keeps),
         Role::Divisor if number.is_whole() => Some(Receiver::Adapts),
         Role::Divisor => Some(Receiver::Keeps),
-        Role::Plain | Role::Filler | Role::Count | Role::Length | Role::Share => None,
+        Role::Plain
+        | Role::Filler
+        | Role::Count
+        | Role::Length
+        | Role::Share
+        | Role::Element
+        | Role::Member => None,
     }
 }
 

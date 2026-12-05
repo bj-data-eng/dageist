@@ -24,6 +24,12 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
             "a pivot's aggregate must give one value for each group"
         }
         Rule::ConditionPredicateIsBoolean => "a condition's predicate must be Boolean",
+        Rule::ArrayCutIsAList => {
+            "the first values, the last values and a part of an array are cut as a list, and `as_array` is not set: Polars makes an array of a width that the numbers typed in as the offset and the length, and the width of the array, decide, which the engine does not tell, and it panics where the offset or the length is a calculation and not a number typed in"
+        }
+        Rule::PlaceIsNotAStruct => {
+            "the place that `get` reads of each list or array is a whole number, or what Polars casts to one, and not a struct: Polars panics on one where the rows run, unwrapping the cast that failed"
+        }
         Rule::ArraysMeetAtOneWidth => {
             "arrays that meet, as the operands of a method or the values of a condition, and give an array, or that one is looked up in, must be of one width, which must be known: Polars refuses to add arrays of two widths or to look one up in the other, and gives a list where it fills one with the other or takes one for a value of a condition and the other for another"
         }
@@ -156,6 +162,8 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         Rule::DurationIsValid
         | Rule::ElementDtypeIsImplemented
         | Rule::ElementDtypeIsMeasured
+        | Rule::ArrayCutIsAList
+        | Rule::PlaceIsNotAStruct
         | Rule::ArraysMeetAtOneWidth
         | Rule::MomentsShareAZone
         | Rule::NanosecondMomentIsHeld
@@ -255,6 +263,19 @@ pub fn forbids_argument(
     receiver: &Dtype,
     argument: &Dtype,
 ) -> Option<(Rule, String)> {
+    if matches!(entry, "Expr.list.get" | "Expr.arr.get")
+        && parameter == "index"
+        && matches!(argument, Dtype::Struct(_))
+    {
+        return Some((
+            Rule::PlaceIsNotAStruct,
+            format!(
+                "{} is read at a place that is {}, which Polars panics on",
+                dtype_name(receiver),
+                dtype_name(argument)
+            ),
+        ));
+    }
     (entry == "Expr.is_in"
         && parameter == "other"
         && nesting_level(receiver) == nesting_level(argument))
@@ -268,6 +289,18 @@ pub fn forbids_argument(
             ),
         )
     })
+}
+
+/// The rule that forbids `entry` to be given the setting `word` of the option `parameter`, if one
+/// does: the three cuts of an array are cut as a list, and `as_array` set makes an array of a
+/// width the engine does not tell, and which Polars panics on where the offset or the length is a
+/// calculation. The tables hold no line for the option set.
+#[must_use]
+pub fn forbids_option(entry: &str, parameter: &str, word: &str) -> Option<Rule> {
+    (matches!(entry, "Expr.arr.head" | "Expr.arr.tail" | "Expr.arr.slice")
+        && parameter == "as_array"
+        && word == "true")
+        .then_some(Rule::ArrayCutIsAList)
 }
 
 /// The rule that forbids a key that holds an aggregate beside a column, or a
@@ -393,6 +426,8 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::DurationIsValid
         | Rule::ElementDtypeIsImplemented
         | Rule::ElementDtypeIsMeasured
+        | Rule::ArrayCutIsAList
+        | Rule::PlaceIsNotAStruct
         | Rule::ArraysMeetAtOneWidth
         | Rule::PatternIsValid
         | Rule::RangeIsValid

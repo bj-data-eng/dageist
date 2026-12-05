@@ -137,7 +137,7 @@ pub(super) fn whole(
 
 /// The index of a group that Python passes on as an unsigned whole number, or `default` when it
 /// was not given: a negative number is refused, as Python's binding refuses it.
-pub(super) fn index(
+pub(in crate::catalog) fn index(
     arguments: &Arguments,
     parameter: &'static str,
     default: usize,
