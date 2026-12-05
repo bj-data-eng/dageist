@@ -45,7 +45,7 @@
 //! - `return_dtype` crosses the cases of the scenarios, not every shape, since it converts what
 //!   `new` gives whatever its shape is.
 
-use dageist_catalog::allowed::{Context, Outer};
+use dageist_catalog::allowed::{Context, Outer, Representative};
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::doc::{call, chain, column, column_call, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
@@ -200,6 +200,18 @@ struct First {
     old: Arg,
 }
 
+/// The class a literal given as an argument of a replacement of `receiver` is of: the receiver's own,
+/// or, for a list or an array, that of its elements, which is what the values of a list are
+/// looked up and replaced by (the issues 210 and 233). None where the tables have no class of the
+/// receiver, or for a struct, which the editor types in no literal of.
+fn class_of_literals(receiver: &Column) -> Option<Representative> {
+    let class = receiver.class?;
+    if class.is_nested() {
+        return class.element().map(|element| element.class());
+    }
+    Some(class)
+}
+
 /// The call that starts an expression at the values of the column, where the place gives them, or
 /// at the column.
 fn source(spec: &Spec, name: &str) -> Value {
@@ -213,8 +225,7 @@ fn argument(spec: &Spec, arg: &Arg) -> Result<Option<Value>, String> {
     let receiver = &spec.receiver;
     let name = receiver.name.as_str();
     let class = || {
-        receiver
-            .class
+        class_of_literals(receiver)
             .ok_or_else(|| "the tables have no class of the dtype".to_owned())
     };
     let typed = |literal: Option<Literal>, what: &str| {
@@ -481,10 +492,8 @@ impl Point {
     /// the column where it has none.
     fn with(&self, strict: bool, tested: Arg) -> Result<Spec, String> {
         let mut spec = self.base(strict)?;
-        let class = spec
-            .receiver
-            .class
-            .filter(|class| literals::one_of(*class).is_some());
+        let class =
+            class_of_literals(&spec.receiver).filter(|class| literals::one_of(*class).is_some());
         let standing = Arg::Given(if class.is_some() {
             Given::Literal
         } else {
