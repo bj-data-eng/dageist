@@ -15,6 +15,7 @@ use dageist_engine_contract::{Dtype, Rule};
 use super::context::{Context, Nested, Outer};
 use super::dtype::{Representative, ResultDtype};
 use super::table::{Shape, dtype_name};
+use crate::call::Constant;
 
 /// What the rule says, as the reason a step that breaks it is refused.
 #[must_use]
@@ -24,8 +25,14 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
             "a pivot's aggregate must give one value for each group"
         }
         Rule::ConditionPredicateIsBoolean => "a condition's predicate must be Boolean",
-        Rule::ArrayCutIsAList => {
-            "the first values, the last values and a part of an array are cut as a list, and `as_array` is not set: Polars makes an array of a width that the numbers typed in as the offset and the length, and the width of the array, decide, which the engine does not tell, and it panics where the offset or the length is a calculation and not a number typed in"
+        Rule::ArrayCutIsOfAConstant => {
+            "the offset and the length of the first values, the last values and a part of an array cut as an array, with `as_array` set, are constant whole numbers: Polars reads them from the expressions as they are typed, refuses a column, a number with a fraction typed in without a whole number dtype, a text or a null, and panics where one is a calculation, a sum or a product of numbers typed in"
+        }
+        Rule::ArrayPlaceIsInTheWidth => {
+            "a place typed in as a whole number that `get` reads of each array lies within the width of the array unless `null_on_oob` is set: Polars refuses a place beyond it, as `get(3)` and `get(-4)` of arrays of three are, where it reads the schema"
+        }
+        Rule::ArrayCutKeepsItsDtype => {
+            "the first values, the last values and a part of an array of moments, dates, times, lengths of time or decimals are not cut as an array, with `as_array` set: Polars gives the schema of the array it makes the dtype of its elements, and the rows of it the whole numbers they are stored as"
         }
         Rule::PlaceIsNotAStruct => {
             "the place that `get` reads of each list or array is a whole number, or what Polars casts to one, and not a struct: Polars panics on one where the rows run, unwrapping the cast that failed"
@@ -162,7 +169,9 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         Rule::DurationIsValid
         | Rule::ElementDtypeIsImplemented
         | Rule::ElementDtypeIsMeasured
-        | Rule::ArrayCutIsAList
+        | Rule::ArrayCutIsOfAConstant
+        | Rule::ArrayPlaceIsInTheWidth
+        | Rule::ArrayCutKeepsItsDtype
         | Rule::PlaceIsNotAStruct
         | Rule::ArraysMeetAtOneWidth
         | Rule::MomentsShareAZone
@@ -291,16 +300,138 @@ pub fn forbids_argument(
     })
 }
 
-/// The rule that forbids `entry` to be given the setting `word` of the option `parameter`, if one
-/// does: the three cuts of an array are cut as a list, and `as_array` set makes an array of a
-/// width the engine does not tell, and which Polars panics on where the offset or the length is a
-/// calculation. The tables hold no line for the option set.
+/// The rule that forbids `entry` the constants and the options it is given, if one does, with the
+/// words that say why: the three cuts of an array set to cut as an array are given an offset and a
+/// length Polars reads as constants, and `get` of an array is given no place beyond the width of the
+/// array that it reads, where it is not told to give a null there. `width` is that of the array the
+/// call follows, where the chain knows it. The tables hold no line for either.
 #[must_use]
-pub fn forbids_option(entry: &str, parameter: &str, word: &str) -> Option<Rule> {
-    (matches!(entry, "Expr.arr.head" | "Expr.arr.tail" | "Expr.arr.slice")
-        && parameter == "as_array"
-        && word == "true")
-        .then_some(Rule::ArrayCutIsAList)
+pub fn forbids_constants(
+    entry: &str,
+    constants: &[(&str, Constant)],
+    options: &[(&str, &str)],
+    width: Option<usize>,
+) -> Option<(Rule, String)> {
+    let set = |name: &str, word: &str| options.iter().any(|(n, w)| *n == name && *w == word);
+    if matches!(entry, "Expr.arr.head" | "Expr.arr.tail" | "Expr.arr.slice")
+        && set("as_array", "true")
+    {
+        return constants.iter().find_map(|(name, constant)| match constant {
+            Constant::NotConstant => Some((
+                Rule::ArrayCutIsOfAConstant,
+                format!("`{name}` is no constant whole number, which Polars needs to cut an array as an array"),
+            )),
+            Constant::Calculation => Some((
+                Rule::ArrayCutIsOfAConstant,
+                format!("`{name}` is a calculation, which Polars panics on where it must read a constant whole number"),
+            )),
+            Constant::Bare(_) | Constant::Whole(_) => None,
+        });
+    }
+    if entry == "Expr.arr.get" && !set("null_on_oob", "true") {
+        let width = i64::try_from(width?).ok()?;
+        return constants
+            .iter()
+            .find_map(|(name, constant)| match constant {
+                Constant::Bare(place)
+                    if *name == "index" && (*place >= width || *place < width.saturating_neg()) =>
+                {
+                    Some((
+                        Rule::ArrayPlaceIsInTheWidth,
+                        format!(
+                            "the place {place} is beyond arrays of {width}, which Polars refuses"
+                        ),
+                    ))
+                }
+                _ => None,
+            });
+    }
+    None
+}
+
+/// The width of the array that a cut of an array makes where `as_array` is set, from the constants
+/// the cut is given, as Polars gives it: the first `n` values, the last `n` or the part from an
+/// offset of a length, each cut to what the array holds, a length below nothing counting from the
+/// end of the array. `width` is that of the array it follows. None where a number is no constant.
+#[must_use]
+pub fn width_of_an_array_cut(
+    entry: &str,
+    constants: &[(&str, Constant)],
+    width: usize,
+) -> Option<usize> {
+    let given = |name: &str, default: i64| match constants.iter().find(|(given, _)| *given == name)
+    {
+        Some((_, constant)) => constant.whole(),
+        None => Some(default),
+    };
+    let (offset, length) = match entry {
+        "Expr.arr.head" => (0, given("n", 5)?),
+        "Expr.arr.tail" => {
+            let n = given("n", 5)?;
+            (0_i64.wrapping_sub(n), n)
+        }
+        "Expr.arr.slice" => (given("offset", 0)?, given("length", i64::MAX)?),
+        _ => return None,
+    };
+    let width = u64::try_from(width).ok()?;
+    let length = u64::try_from(if length < 0 {
+        (i64::try_from(width).ok()?.saturating_add(length)).max(0)
+    } else {
+        length
+    })
+    .ok()?;
+    let (start, end) = if offset >= 0 {
+        let offset = offset.unsigned_abs();
+        (offset.min(width), offset.saturating_add(length).min(width))
+    } else {
+        let from_end = offset.unsigned_abs();
+        let length = length.min(from_end);
+        (
+            width.saturating_sub(from_end),
+            width.saturating_sub(from_end - length),
+        )
+    };
+    usize::try_from(end - start).ok()
+}
+
+/// The rule that forbids `entry`, with `options` chosen, to cut an array of `receiver` as an array,
+/// with the words that say why, if one does: where its elements are of a dtype that is stored as
+/// another, Polars gives the dtype in the schema of the cut and the dtype it is stored as in its
+/// rows. The tables hold no line for `as_array`.
+#[must_use]
+pub fn forbids_an_array_cut_of(
+    entry: &str,
+    options: &[(&str, &str)],
+    receiver: &Dtype,
+) -> Option<(Rule, String)> {
+    if !matches!(entry, "Expr.arr.head" | "Expr.arr.tail" | "Expr.arr.slice")
+        || !options
+            .iter()
+            .any(|(n, w)| *n == "as_array" && *w == "true")
+    {
+        return None;
+    }
+    let Dtype::Array(element, _) = receiver else {
+        return None;
+    };
+    matches!(
+        **element,
+        Dtype::Date
+            | Dtype::Time
+            | Dtype::Datetime(..)
+            | Dtype::Duration(_)
+            | Dtype::Decimal(..)
+    )
+    .then(|| {
+        (
+            Rule::ArrayCutKeepsItsDtype,
+            format!(
+                "Polars gives the rows of an array of {} cut as an array as the whole numbers they are stored as, and the schema as {}",
+                dtype_name(element),
+                dtype_name(element)
+            ),
+        )
+    })
 }
 
 /// The rule that forbids a key that holds an aggregate beside a column, or a
@@ -426,7 +557,9 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::DurationIsValid
         | Rule::ElementDtypeIsImplemented
         | Rule::ElementDtypeIsMeasured
-        | Rule::ArrayCutIsAList
+        | Rule::ArrayCutIsOfAConstant
+        | Rule::ArrayPlaceIsInTheWidth
+        | Rule::ArrayCutKeepsItsDtype
         | Rule::PlaceIsNotAStruct
         | Rule::ArraysMeetAtOneWidth
         | Rule::PatternIsValid

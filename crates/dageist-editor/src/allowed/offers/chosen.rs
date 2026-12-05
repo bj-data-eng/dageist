@@ -4,6 +4,7 @@
 use super::super::fields::{Fields, Input};
 use dageist_catalog::allowed::Representative;
 use dageist_catalog::allowed::table::Shape;
+use dageist_catalog::call::Constant;
 use dageist_catalog::moment::Parts as MomentParts;
 use dageist_engine_contract::TimeUnit;
 use dageist_engine_contract::limits::LimitExceeded;
@@ -57,6 +58,9 @@ pub struct Chosen<'a> {
     pub(in crate::allowed) names: &'a [(&'a str, &'a str)],
     /// The whole numbers the call is given, each by the parameter that holds it.
     pub(in crate::allowed) numbers: &'a [(&'a str, i64)],
+    /// What Polars reads of each expression the call is given, each by the parameter that holds it:
+    /// the places and the counts, as constant whole numbers or as what is none.
+    pub(in crate::allowed) constants: &'a [(&'a str, Constant)],
     /// The name the value the call follows is written under, where the chain knows it.
     pub(in crate::allowed) output_name: Option<&'a str>,
     /// What a call that makes a struct of what it is given is given, one for each.
@@ -230,6 +234,14 @@ impl<'a> Chosen<'a> {
     #[must_use]
     pub const fn with_numbers(mut self, numbers: &'a [(&'a str, i64)]) -> Self {
         self.numbers = numbers;
+        self
+    }
+
+    /// What Polars reads of each expression the call is given as a constant whole number, each by
+    /// the parameter that holds it.
+    #[must_use]
+    pub const fn with_constants(mut self, constants: &'a [(&'a str, Constant)]) -> Self {
+        self.constants = constants;
         self
     }
 

@@ -385,6 +385,18 @@ fn the_corpus_holds_each_outcome_of_a_step_each_state_of_its_rows_and_each_cause
 /// allowed. These are the rest.
 const NOT_HELD: &[(&str, &str)] = &[
     (
+        "array-cut-is-of-a-constant",
+        "no document the corpus plans cuts an array as an array by a column or a calculation, for it gives the flag as the cut that makes a list, as Polars panics on a null array cut as one; the grids of the cuts by a column or a calculation hold each cell of it to Polars",
+    ),
+    (
+        "array-cut-keeps-its-dtype",
+        "no document the corpus plans cuts an array of dates, times, moments, lengths of time or decimals as an array, for it gives the flag as the cut that makes a list; the grids of the cuts hold each cell of it to Polars",
+    ),
+    (
+        "array-place-is-in-the-width",
+        "no document the corpus plans reads a place of each array beyond its width; the grid of the places in the width holds each cell of it to Polars",
+    ),
+    (
         "place-is-not-a-struct",
         "no document the corpus plans reads a place of each list by a struct; the grid of struct places in `lists.rs` holds each cell of it to Polars, which panics on one where the rows run, as its panic watch records",
     ),

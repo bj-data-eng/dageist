@@ -4,8 +4,8 @@
 use dageist_catalog::Applies;
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::{
-    Representative, forbids, forbids_argument, forbids_option, forbids_receiver, rule_refusal,
-    rule_refusal_because,
+    Representative, forbids, forbids_an_array_cut_of, forbids_argument, forbids_constants,
+    forbids_receiver, rule_refusal, rule_refusal_because,
 };
 use dageist_engine_contract::polars::{MomentDtype, QueryError, QuestionContext};
 use dageist_engine_contract::{
@@ -83,11 +83,19 @@ pub(super) fn by_rules(
     if let Some(asked) = chosen.zfill_too_wide {
         return Some(rule_refusal_because(Rule::ZfillWidthFits, &asked));
     }
-    // An array cut as an array is refused whatever it is cut by: the width it gives is not told.
-    for (name, word) in chosen.options {
-        if let Some(rule) = forbids_option(id, name, word) {
-            return Some(rule_refusal(rule));
-        }
+    // An array cut as an array needs constants, and a place typed in is within the array's width,
+    // as Polars reads them where it reads the schema.
+    if let Some((rule, said)) =
+        forbids_constants(id, chosen.constants, chosen.options, chosen.width)
+    {
+        return Some(rule_refusal_because(rule, &said));
+    }
+    // An array of an element stored as another dtype is not cut as an array.
+    if let After::Value { dtype, .. } = place.after
+        && let Some((rule, said)) =
+            forbids_an_array_cut_of(id, chosen.options, &dtype.example_dtype())
+    {
+        return Some(rule_refusal_because(rule, &said));
     }
     // What Polars panics on is refused before it is asked, in words that say what the element lacks.
     if let After::Value { dtype, .. } = place.after

@@ -2116,7 +2116,7 @@ The census holds:
 - The 67 classes of dtype, the 3 shapes of a value, the 3 kinds of place and the
   4 states of a condition.
 - The 5 causes of a refusal, the 3 sources it comes from, its 3 stages and the
-  44 rules the engine holds that Polars does not, each with what it says.
+  46 rules the engine holds that Polars does not, each with what it says.
 - The 4 outcomes of a step, the 4 states of its rows, which are not counted, not
   reached, counted and failed, and the 19 states a step can be reported in: its
   outcome, the cause where it was refused, its rows, and what came before it,
@@ -2827,7 +2827,9 @@ and referenced from the lines of the context table they govern:
 | `filter-predicate-is-boolean` | A filter's predicate is a `Boolean`, and so is what a condition in it gives. Polars refuses a chain that ends in anything else, but a method that is not a `Boolean` may stand partway through one. |
 | `arrays-meet-at-one-width` | Arrays that meet, as the operands of a method or the values of a condition, and give an array, or that one is looked up in, are of one width, which is known. Polars refuses to add an array of two to one of three or to look one up in the other, and gives a list where it fills one with the other or takes one for a value of a condition and the other for another, where the tables, which write one width, give an array. The walk carries the width of each array. |
 | `element-dtype-is-measured` | A method whose answer depends on the element dtype of a list or an array, which `SENSITIVE` names, is given one the tables measure it on: whole numbers, floats, text, booleans, dates and datetimes. For another list or array Polars is not asked, since it panics on some, as on `diff` of an array of `Null` and on arithmetic of a list of `Null` with a null. A document that holds such a call is refused before it runs. |
-| `array-cut-is-a-list` | The first values, the last values and a part of an array are cut as a list: `as_array` is not set. It makes an array of a width that the numbers typed in as the offset, the length and the array's width decide, which the walk does not tell, and Polars reads those numbers from the expressions as they are typed and panics on a calculation. This is stricter than Polars by design. |
+| `array-cut-is-of-a-constant` | The offset and the length of the first values, the last values and a part of an array cut as an array, with `as_array` set, are constant whole numbers: a number typed in with or without a whole number dtype, a cast of one to a whole number dtype, or a difference of such numbers. Polars reads them from the expressions as they are typed, refuses a column, a number with a fraction typed in without a whole number dtype, a text or a null where it reads the schema, and panics on a calculation by any other operator, a sum or a product of numbers typed in; given a whole number dtype, a float or a boolean is the number the dtype holds of it, except for the unsigned 128 bits. The width of the array it makes is the one the constants give, which the walk carries as it carries that of `to_array`. |
+| `array-place-is-in-the-width` | A place typed in as a whole number with no dtype that `get` reads of each array lies within the width of the array unless `null_on_oob` is set: Polars refuses `get(3)` and `get(-4)` of arrays of three where it reads the schema, and refuses the place of any other form, a column or a number given a dtype, where the rows run, which the data decide. |
+| `array-cut-keeps-its-dtype` | The first values, the last values and a part of an array of dates, times, moments, lengths of time or decimals are not cut as an array, with `as_array` set: Polars gives the schema of the array it makes the dtype of the elements, and the rows of it the whole numbers they are stored as, so that a sort or a join of the cut refuses it. |
 | `place-is-not-a-struct` | The place `get` reads of each list or array is a whole number. Polars casts what it is given, and panics, where the rows run, on a struct, by an unwrap of the cast that failed. |
 | `element-only-in-pivot-aggregate` | `polars.element` stands only in a pivot's aggregate. Polars refuses it elsewhere, but as a panic when the table is sorted. |
 | `join-key-names-are-not-repeated` | A join pairs no two output column names twice. Polars names a key by the column its chain starts from, whatever methods follow it, `literal` for a literal and by its first value for a condition, and refuses a join in which the key of one side and the key it is paired with repeat the names of an earlier pair: `left_on=[k, k.sum()]` with `right_on=[rk, rk.sum()]` is refused, and with `right_on=[rk, ra]` is not, for the pairs differ. A name repeated on one side only is allowed. `on` pairs each key with itself. An alias is refused in a join's key by Polars, and the catalogue holds none. The rule is asked by the walk, which finds the names of the whole join and places the refusal at the later left key that makes the pair again. Polars pairs the keys after expanding each side, so a key that may expand to several columns (a `col` of several names or a pattern), a key that starts from an input or is not picked yet (a hole), and an item that is no expression shift every pair after them. The rule judges only the pairs before the first such key on either side, and none after it. |
@@ -2964,15 +2966,21 @@ that take no expression argument, as Python Polars 2.2.0 builds them, with the g
 catalogued as well, on every class of list and array: `contains`, `count_matches`, `get`, `head`, `join`,
 `shift`, `slice` and `tail` of each, and `list.diff`, `list.gather_every` and `list.to_array`. What
 `contains` and `count_matches` look for is judged by the element dtype of the list, not by that of the
-column that holds it: a number typed in beside a list of `Int8` adapts to an `Int8`, as an operand
-does, by the role `Element`, and one that does not fit the element is refused by the rows. A place, a count, an
+column that holds it, and the two differ in what a number typed in is. `count_matches` gives it the role
+`Element`: a number typed in beside a list of `Int8` adapts to an `Int8`, as an operand does, so
+`count_matches(1.5)` is allowed there, and one that does not fit the element is refused by the rows.
+`contains` gives it the role `Member`: a number keeps its own dtype, so `contains(1)` of a list of
+`Float64` and `contains(1.5)` of a list of `Int8` are refused, and `contains(300)` of a list of `Int8`
+is allowed. A place, a count, an
 offset, a length, a step and a width that is a number typed in is a count as a count of `shift` is. A
 failure the data decide, as a place outside the lists of a column, a step of zero or a width that
 the lists do not have, is not a rule: it is a `Known` line of the grid with a control that runs Polars, as
 the failure of `gather` is. `list.to_array` gives an array of the width it is given, which the walk carries
 as it carries the width of an array any call gives. `as_array` of `arr.head`, `arr.tail` and `arr.slice` is
-refused by `array-cut-is-a-list`, since the width it makes is not told and Polars panics where the numbers are
-a calculation, and a struct as the place of `get` by `place-is-not-a-struct`. `list.__getitem__` is never
+allowed where the offset and the length are constant whole numbers, the width of the array it makes is carried as
+that of `to_array` is, and a column or a calculation there is refused by `array-cut-is-of-a-constant`; an array of dates and of the other dtypes it stores as another is refused by `array-cut-keeps-its-dtype`; a place typed
+in beyond the width of the array `arr.get` reads is refused by `array-place-is-in-the-width`, and a struct as the
+place of `get` by `place-is-not-a-struct`. `list.__getitem__` is never
 offered: it is `get`. `arr.reverse` is left out: Polars panics where an aggregate, a cut or a
 window follows it. `first` and `last` are the value at the first and the last place,
 which is a null where a list has none, and `n_unique`, `any`, `all`, `reverse` and `unique` are built

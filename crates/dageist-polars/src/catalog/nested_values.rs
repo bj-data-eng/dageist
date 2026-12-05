@@ -3,7 +3,7 @@
 //! the front or as many values before the end as the count is, which Polars' own methods write the
 //! same way, and `arr.slice`, `head` and `tail` give a list unless `as_array` asks for an array.
 
-use polars::prelude::{DataType, Expr, NULL, Operator, PolarsResult, lit};
+use polars::prelude::{DataType, Expr, Operator, PolarsResult, lit};
 use polars::series::ops::NullBehavior;
 
 use dageist_catalog::choices::NULL_BEHAVIOR;
@@ -19,13 +19,15 @@ fn count(arguments: &Arguments) -> Result<Expr, BuildError> {
 }
 
 /// Whether Polars can read the whole number the expression is without running it: a number typed
-/// in, a cast of one, and the difference of such numbers. Where `as_array` is set Polars reads the
+/// in, a cast of one to a whole number dtype, and the difference of such numbers. Where `as_array` is set Polars reads the
 /// offset and the length this way and panics on any other operator, so the expression is held to
 /// what it reads before it is asked.
 fn is_a_number_typed_in(expression: &Expr) -> bool {
     match expression {
         Expr::Literal(_) => true,
-        Expr::Cast { expr, .. } => is_a_number_typed_in(expr),
+        Expr::Cast { expr, dtype, .. } => {
+            dtype.as_literal().is_some_and(DataType::is_integer) && is_a_number_typed_in(expr)
+        }
         Expr::BinaryExpr {
             left,
             op: Operator::Minus,
@@ -123,7 +125,9 @@ pub(super) fn list_shift(expr: Expr, arguments: &Arguments) -> Built {
 pub(super) fn list_slice(expr: Expr, arguments: &Arguments) -> Built {
     Ok(expr.list().slice(
         arguments.required_expression("offset")?,
-        arguments.expression("length")?.unwrap_or_else(|| lit(NULL)),
+        arguments
+            .expression("length")?
+            .unwrap_or_else(|| lit(i64::MAX)),
     ))
 }
 
@@ -182,7 +186,9 @@ pub(super) fn arr_shift(expr: Expr, arguments: &Arguments) -> Built {
 
 pub(super) fn arr_slice(expr: Expr, arguments: &Arguments) -> Built {
     let offset = arguments.required_expression("offset")?;
-    let length = arguments.expression("length")?.unwrap_or_else(|| lit(NULL));
+    let length = arguments
+        .expression("length")?
+        .unwrap_or_else(|| lit(i64::MAX));
     cut(
         arguments,
         &offset,
@@ -196,6 +202,12 @@ pub(super) fn arr_tail(expr: Expr, arguments: &Arguments) -> Built {
     let n = count(arguments)?;
     let start = lit(0_i64) - n.clone().cast(DataType::Int64);
     cut(arguments, &start, &n, ("n", "n"), |as_array| {
+        // Polars takes the count from nothing unchecked to find where the cut starts, which
+        // overflows, and panics in a build that checks, for the least whole number; the cut it
+        // makes where the build does not check is the one from that number as the start.
+        if as_array && n.extract_i64().is_ok_and(|count| count == i64::MIN) {
+            return expr.arr().slice(lit(i64::MIN), n.clone(), true);
+        }
         expr.arr().tail(n.clone(), as_array)
     })
 }

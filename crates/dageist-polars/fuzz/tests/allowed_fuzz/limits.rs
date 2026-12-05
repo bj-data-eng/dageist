@@ -497,10 +497,10 @@ pub enum Limit {
     /// A place that a gather takes beyond what it follows is refused by Polars when the rows run,
     /// and every place is where the table has none, where the tables measured a gather that gives
     /// a null for it. Polars refusing the rows or the empty table with the words for a place out of
-    /// bounds, which have no place, or the schema's, at the call, of the width an array's `get` is
-    /// given a place beyond, in a case with a gather, or a list's or an array's `get`, that
+    /// bounds, which have no place, in a case with a gather, or a list's or an array's `get`, that
     /// is not told to give a null, where the case run again with each told to is no longer refused
-    /// for them: the places the rows leave it are why.
+    /// for them: the places the rows leave it are why. A place typed in beyond the width of an
+    /// array is the rule `array-place-is-in-the-width`'s, which Polars refuses as the plan is made.
     AGatherBeyondTheRows,
     /// A count of values that the data or the arguments decide is one value, or the rows, by what
     /// the values are made of, as a test of a struct is, which is never null, a comparison with a
@@ -5009,11 +5009,7 @@ fn applies(
             // The rows hold the places a gather is given, and a table with no rows has none that
             // is within them. The gather is the cause where Polars stops refusing for a place out
             // of bounds once each gather is told to give a null for one, as the tables measured it.
-            // A place that an array's `get` is given as a literal is refused as the plan is made,
-            // for the width the array has, at the call, where the rows hold no other place.
-            ((unplaced(refusal) && matches!(refusal.stage, Stage::Rows | Stage::Empty))
-                || (refusal.stage == Stage::Schema
-                    && refusal.reason.contains(AN_ARRAYS_PLACE_OUT_OF_BOUNDS)))
+            (unplaced(refusal) && matches!(refusal.stage, Stage::Rows | Stage::Empty))
                 && says_a_place_is_out_of_bounds(&refusal.reason)
                 && held
                     .iter()
@@ -5222,14 +5218,10 @@ fn refused_for_a_conversion_of_text_without_the_json(case: &Case) -> Option<bool
 
 /// What Polars refuses a gather, and a list's or an array's `get`, with when a place is beyond
 /// what it follows.
-const PLACES_OUT_OF_BOUNDS: [&str; 3] = [
+const PLACES_OUT_OF_BOUNDS: [&str; 2] = [
     "gather indices are out of bounds",
     "get index is out of bounds",
-    AN_ARRAYS_PLACE_OUT_OF_BOUNDS,
 ];
-
-/// What Polars says at the plan of a place that an array's `get` is given beyond the array's width.
-const AN_ARRAYS_PLACE_OUT_OF_BOUNDS: &str = "is out of bounds for array of width";
 
 /// Whether the reason is Polars' for a place beyond what a gather or a `get` follows.
 fn says_a_place_is_out_of_bounds(reason: &str) -> bool {

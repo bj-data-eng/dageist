@@ -2,7 +2,7 @@
 
 use dageist_engine_contract::limits::{Limit, LimitExceeded};
 use dageist_engine_contract::polars::DurationUse;
-use dageist_engine_contract::{Call, Expression, Given, Segment, Start, Value};
+use dageist_engine_contract::{Call, Dtype, Expression, Given, Segment, Start, Value};
 
 use crate::arguments::validate_argument_sequence;
 use crate::moment::{Part, Parts};
@@ -378,6 +378,169 @@ pub fn zfill_too_wide(call: &Call, entry: &Entry) -> Option<LimitExceeded> {
     Limit::ZfillCharacters
         .within(u64::try_from(typed).ok()?)
         .err()
+}
+
+/// What an expression is where Polars must read a constant whole number from it, as `as_array` of the
+/// cuts of an array reads its offset and its length, and as a place typed in is read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Constant {
+    /// A whole number typed in with no dtype and no method after it.
+    Bare(i64),
+    /// Another form Polars reads as one whole number: typed with a whole number dtype, cast to one,
+    /// or the difference of such numbers.
+    Whole(i64),
+    /// No constant: a column, a float, a text, a null, or a method that gives none. Polars refuses
+    /// it where it reads the schema.
+    NotConstant,
+    /// A calculation by an operator other than a difference: Polars reaches unreachable code on it
+    /// and panics.
+    Calculation,
+}
+
+impl Constant {
+    /// The whole number Polars reads, where it reads one.
+    #[must_use]
+    pub const fn whole(self) -> Option<i64> {
+        match self {
+            Self::Bare(number) | Self::Whole(number) => Some(number),
+            Self::NotConstant | Self::Calculation => None,
+        }
+    }
+
+    /// The same read through a cast to a whole number dtype, which keeps the number and leaves it
+    /// no longer one typed in bare.
+    const fn cast(self) -> Self {
+        match self {
+            Self::Bare(number) => Self::Whole(number),
+            other => other,
+        }
+    }
+}
+
+/// The operators that Polars builds a binary expression of, whose result it cannot read as a
+/// constant: it panics on each but the difference.
+const CALCULATIONS: [&str; 16] = [
+    "Expr.add",
+    "Expr.and_",
+    "Expr.eq",
+    "Expr.eq_missing",
+    "Expr.floordiv",
+    "Expr.ge",
+    "Expr.gt",
+    "Expr.le",
+    "Expr.lt",
+    "Expr.mod",
+    "Expr.mul",
+    "Expr.ne",
+    "Expr.ne_missing",
+    "Expr.or_",
+    "Expr.truediv",
+    "Expr.xor",
+];
+
+/// The floats whose whole part is a whole number of 64 bits.
+const I64_RANGE: std::ops::Range<f64> = -9_223_372_036_854_775_808.0..9_223_372_036_854_775_808.0;
+
+fn is_unsigned_128_bits(value: &Value) -> bool {
+    matches!(value, Value::Dtype(dtype) if *dtype.as_dtype() == Dtype::UInt128)
+}
+
+fn is_a_whole_number_dtype(value: &Value) -> bool {
+    matches!(
+        value,
+        Value::Dtype(dtype) if matches!(
+            dtype.as_dtype(),
+            Dtype::Int8
+                | Dtype::Int16
+                | Dtype::Int32
+                | Dtype::Int64
+                | Dtype::Int128
+                | Dtype::UInt8
+                | Dtype::UInt16
+                | Dtype::UInt32
+                | Dtype::UInt64
+                | Dtype::UInt128
+        )
+    )
+}
+
+/// What Polars reads of an expression it must take a constant whole number from, which follows
+/// `Expr::extract_i64`: a literal, a cast of a constant to a whole number dtype, and the difference
+/// of two constants; an operator it cannot subtract is unreachable code, and the rest is refused.
+fn constant_of(expression: &Expression) -> Constant {
+    read_constant(expression.start(), expression.links())
+}
+
+fn read_constant(start: &Start, links: &[Call]) -> Constant {
+    let Some((last, before)) = links.split_last() else {
+        let Start::Call(call) = start else {
+            return Constant::NotConstant;
+        };
+        if call.entry_id() != "polars.lit" {
+            return Constant::NotConstant;
+        }
+        // Polars reads a value typed in with a whole number dtype as the number the dtype holds of
+        // it: a fraction is cut off a float, a boolean is 0 or 1 and a text of digits is that number. It does so for every such dtype
+        // but the unsigned 128 bits, which it leaves as a literal it cannot read a whole number from.
+        let dtype = call.argument("dtype");
+        let whole = match dtype {
+            None => None,
+            Some(dtype) if is_a_whole_number_dtype(dtype) && !is_unsigned_128_bits(dtype) => {
+                Some(())
+            }
+            Some(_) => return Constant::NotConstant,
+        };
+        return match (call.argument("value"), whole) {
+            (Some(Value::Integer(number)), None) => Constant::Bare(*number),
+            (Some(Value::Integer(number)), Some(())) => Constant::Whole(*number),
+            (Some(Value::Float(number)), Some(())) if I64_RANGE.contains(number) => {
+                Constant::Whole(number.trunc() as i64)
+            }
+            (Some(Value::String(text)), Some(())) => text
+                .parse::<i64>()
+                .map_or(Constant::NotConstant, Constant::Whole),
+            (Some(Value::Flag(Some(flag))), Some(())) => Constant::Whole(i64::from(*flag)),
+            _ => Constant::NotConstant,
+        };
+    };
+    match last.entry_id() {
+        "Expr.cast" if last.argument("dtype").is_some_and(is_a_whole_number_dtype) => {
+            read_constant(start, before).cast()
+        }
+        "Expr.sub" => {
+            let Some(left) = read_constant(start, before).whole() else {
+                return read_constant(start, before);
+            };
+            match last.argument("other") {
+                Some(Value::Expression(other)) => match constant_of(other) {
+                    Constant::Bare(right) | Constant::Whole(right) => {
+                        Constant::Whole(left.wrapping_sub(right))
+                    }
+                    other => other,
+                },
+                Some(Value::Integer(right)) => Constant::Whole(left.wrapping_sub(*right)),
+                _ => Constant::NotConstant,
+            }
+        }
+        id if CALCULATIONS.contains(&id) => Constant::Calculation,
+        _ => Constant::NotConstant,
+    }
+}
+
+/// What Polars reads of each expression the call is given, by its parameter's name: the places and
+/// the counts of a call, where the walk needs to tell a constant from what is none.
+#[must_use]
+pub fn constants(call: &Call, entry: &Entry) -> Vec<(&'static str, Constant)> {
+    entry
+        .parameters()
+        .iter()
+        .filter(|parameter| matches!(parameter.kind(), Kind::Expression(_)))
+        .filter_map(|parameter| match call.argument(parameter.name())? {
+            Value::Expression(expression) => Some((parameter.name(), constant_of(expression))),
+            Value::Integer(number) => Some((parameter.name(), Constant::Bare(*number))),
+            _ => Some((parameter.name(), Constant::NotConstant)),
+        })
+        .collect()
 }
 
 /// The whole number `expression` is when it is one typed in and nothing more: a literal with no dtype,

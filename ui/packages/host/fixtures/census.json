@@ -493,8 +493,16 @@
   "stages": ["schema", "rows", "empty"],
   "rules": [
     {
-      "name": "array-cut-is-a-list",
-      "statement": "the first values, the last values and a part of an array are cut as a list, and `as_array` is not set: Polars makes an array of a width that the numbers typed in as the offset and the length, and the width of the array, decide, which the engine does not tell, and it panics where the offset or the length is a calculation and not a number typed in"
+      "name": "array-cut-is-of-a-constant",
+      "statement": "the offset and the length of the first values, the last values and a part of an array cut as an array, with `as_array` set, are constant whole numbers: Polars reads them from the expressions as they are typed, refuses a column, a number with a fraction typed in without a whole number dtype, a text or a null, and panics where one is a calculation, a sum or a product of numbers typed in"
+    },
+    {
+      "name": "array-place-is-in-the-width",
+      "statement": "a place typed in as a whole number that `get` reads of each array lies within the width of the array unless `null_on_oob` is set: Polars refuses a place beyond it, as `get(3)` and `get(-4)` of arrays of three are, where it reads the schema"
+    },
+    {
+      "name": "array-cut-keeps-its-dtype",
+      "statement": "the first values, the last values and a part of an array of moments, dates, times, lengths of time or decimals are not cut as an array, with `as_array` set: Polars gives the schema of the array it makes the dtype of its elements, and the rows of it the whole numbers they are stored as"
     },
     {
       "name": "arrays-meet-at-one-width",

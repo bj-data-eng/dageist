@@ -988,7 +988,8 @@ pub fn subject_of(entry: &catalog::Entry) -> Option<&'static str> {
 /// there, and so do the `get` of a list and of an array, for the lists of the sample are shorter
 /// than some places. `as_array` of the three cuts of an array makes an array of a width that the
 /// numbers typed in and the width of the array decide, which Polars reads from the expressions as
-/// typed and panics on where one is a calculation, so the rule `array-cut-is-a-list` refuses it.
+/// typed, refuses a column for and panics on where one is a calculation, so the rule
+/// `array-cut-is-of-a-constant` refuses those.
 pub const NOT_MEASURED: [(&str, &str); 6] = [
     ("Expr.gather", "null_on_oob"),
     ("Expr.list.get", "null_on_oob"),
