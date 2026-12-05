@@ -524,6 +524,22 @@ pub fn same_reason(source: &Source, tables: &str, probe: &str) -> bool {
                 || probe.contains("different number of fields")
                 || probe.contains("number of field names provided")
         }
+        // The samples a window needs, above what it holds, which Polars refuses in its own words.
+        Source::Rule(rule) if *rule == ROLLING_SAMPLES_RULE => {
+            (probe.contains("`min_samples`") && probe.contains("should be <="))
+                || is_a_rolling_statistic_of_no_dtype(probe)
+        }
+        // A key of a window of a length of time that is not as many values as the values.
+        Source::Rule(rule) if *rule == ROLLING_KEY_RULE => {
+            probe.contains("`rolling_*_by` must be the same length as values column")
+                || is_a_rolling_statistic_of_no_dtype(probe)
+        }
+        // The rolling statistic Polars does not do on a struct, or does not implement for it.
+        Source::Rule(rule) if *rule == ROLLING_STRUCT_RULE => {
+            (probe.contains("operation not supported for dtype `struct")
+                && probe.contains("rolling_"))
+                || probe.contains("not implemented for dtype Struct")
+        }
         // A struct filled by a strategy that Polars refuses it for where it holds a null.
         Source::Rule(rule) if *rule == STRUCT_FILL_RULE => {
             probe.contains("fill null strategy not yet supported")
@@ -762,6 +778,9 @@ fn probe_of_the_part(found: &Found, source: &Source) -> Option<Probe> {
                 || *rule == FIELD_RULE
                 || *rule == FIELD_NAMES_RULE
                 || *rule == STRUCT_ARITHMETIC_RULE
+                || *rule == ROLLING_SAMPLES_RULE
+                || *rule == ROLLING_KEY_RULE
+                || *rule == ROLLING_STRUCT_RULE
                 || COUNT_MEETING_RULES.contains(rule) =>
         {
             chain_probe(found)
@@ -772,6 +791,25 @@ fn probe_of_the_part(found: &Found, source: &Source) -> Option<Probe> {
         _ => None,
     }
 }
+
+/// Whether Polars refuses a rolling statistic of a value of no dtype, a null that is typed as
+/// none, for its dtype, before it meets the window or the key, whatever they are: the part is
+/// refused where it is evaluated, though not for the reason a rule of the window names.
+fn is_a_rolling_statistic_of_no_dtype(probe: &str) -> bool {
+    probe.contains("rolling_") && probe.contains("operation not supported for dtype `null`")
+}
+
+/// The rule that the samples a rolling window needs be no more than the window holds, whose
+/// refusal Polars shows by the samples above the window.
+const ROLLING_SAMPLES_RULE: &str = "rolling-min-samples-fits-the-window";
+
+/// The rule that the key of a rolling window of a length of time be as many values as the values
+/// it follows, whose refusal Polars shows by the lengths of the two.
+const ROLLING_KEY_RULE: &str = "rolling-key-matches-the-values";
+
+/// The rule that the values of a rolling statistic be no struct, whose refusal Polars shows by the
+/// operation it does not support for a struct, or does not implement for it.
+const ROLLING_STRUCT_RULE: &str = "rolling-values-are-not-a-struct";
 
 /// The rule that moments compared, subtracted, filled or bound by one another be in one time zone,
 /// whose refusal Polars shows by the dtype that two zones have in common, which is none.
@@ -2779,6 +2817,56 @@ mod tests {
         ));
         assert!(!same_reason(&rule, said, "field not found: zz"));
         assert!(!same_reason(&rule, said, "lengths don't match"));
+    }
+
+    #[test]
+    fn the_rules_of_the_rolling_methods_are_met_by_polars_refusing_what_they_name() {
+        let samples = Source::Rule("rolling-min-samples-fits-the-window");
+        let said = "the samples a rolling window needs may be no more than it holds";
+        assert!(same_reason(
+            &samples,
+            said,
+            "`min_samples` (3) should be <= `window_size` (1)"
+        ));
+        assert!(!same_reason(&samples, said, "lengths don't match"));
+        // A null of no dtype is refused for its dtype before the window is met.
+        assert!(same_reason(
+            &samples,
+            said,
+            "rolling_min operation not supported for dtype `null`"
+        ));
+        assert!(!same_reason(
+            &samples,
+            said,
+            "`abs` operation not supported for dtype `null`"
+        ));
+        let key = Source::Rule("rolling-key-matches-the-values");
+        assert!(same_reason(
+            &key,
+            said,
+            "`by` column in `rolling_*_by` must be the same length as values column (got 1 and 3)"
+        ));
+        assert!(!same_reason(
+            &key,
+            said,
+            "`min_samples` (3) should be <= `window_size` (1)"
+        ));
+        let nothing = Source::Rule("rolling-values-are-not-a-struct");
+        assert!(same_reason(
+            &nothing,
+            said,
+            "rolling_min operation not supported for dtype `struct[1]`"
+        ));
+        assert!(same_reason(
+            &nothing,
+            said,
+            "not implemented for dtype Struct({'x': Float64})"
+        ));
+        assert!(!same_reason(
+            &nothing,
+            said,
+            "`abs` operation not supported for dtype `struct[1]`"
+        ));
     }
 
     #[test]
