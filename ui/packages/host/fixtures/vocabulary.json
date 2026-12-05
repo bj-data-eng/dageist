@@ -12,6 +12,7 @@
   ],
   "nested": ["over.partition_by", "over.order_by", "condition.predicate", "condition.value"],
   "rules": [
+    "array-cut-is-a-list",
     "arrays-meet-at-one-width",
     "condition-predicate-is-boolean",
     "duration-is-valid",
@@ -41,6 +42,7 @@
     "parameter-takes-one-value",
     "pattern-is-valid",
     "pivot-aggregate-gives-one-value",
+    "place-is-not-a-struct",
     "range-is-valid",
     "replacement-values-match-in-number",
     "struct-arithmetic-needs-numbers",

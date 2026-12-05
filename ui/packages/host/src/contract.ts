@@ -702,6 +702,8 @@ export const RULE_NAMES = [
   'moment-is-not-shifted-in-an-open-number',
   'struct-is-no-bound-of-a-literal',
   'struct-key-is-not-filled-with-a-number',
+  'array-cut-is-a-list',
+  'place-is-not-a-struct',
 ] as const;
 
 /** The name of a rule the engine holds that Polars does not. */
