@@ -103,6 +103,20 @@ pub fn literal_parameters(name: &'static str) -> Choices<Param> {
     })
 }
 
+/// Every expression parameter of a method of the `list` and `arr` namespaces, as an axis named
+/// `name`: what [`literal_parameters`] leaves out, which the grids of the literals that are the
+/// receiver of such a method cross.
+#[must_use]
+pub fn nested_expression_parameters(name: &'static str) -> Choices<Param> {
+    expression_parameters(name).keep_unless(|_, param| {
+        (!takes_only_nested(param.entry)).then(|| {
+            "its receiver is a column of any class, which the grids of the literals by their \
+             role cross"
+                .to_owned()
+        })
+    })
+}
+
 /// Whether the method is given a list or an array and no other dtype, as the methods of the `list`
 /// and `arr` namespaces are.
 #[must_use]

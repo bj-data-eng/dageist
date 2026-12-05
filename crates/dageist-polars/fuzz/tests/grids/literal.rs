@@ -1681,6 +1681,69 @@ fn known_numbers_beside_what_is_no_number() -> Vec<Known<Kind>> {
 // ---------------------------------------------------------------------------
 // The tests
 
+/// The order of a literal that is the receiver of a method of a list or an array: the literal
+/// first, with the column given as the parameter.
+fn literal_receiver() -> Choices<bool> {
+    axes::orders("order").keep_unless(|_, first| {
+        (!first).then(|| {
+            "a column is the receiver of a method of a list or an array in the grids of those \
+             methods, which cross the columns that are lists and arrays"
+                .to_owned()
+        })
+    })
+}
+
+/// The grid of a literal that is the receiver of a method of a list or an array, which no literal
+/// is: a number typed without a dtype, a flag, a text, a moment and the rest.
+fn literal_receiver_of_a_nested_method_grid() -> Verdicts<dageist_polars_fuzz::judge::Outcome> {
+    // The column is what the method is given, beside the literal that is its receiver: one class
+    // of it stands for the others, which the grids of the list and array methods cross.
+    let columns = columns().keep_unless(|label, _| {
+        (label != "Int64").then(|| {
+            "the receiver is the literal, which no column changes, and Int64 stands for the \
+             columns given beside it"
+                .to_owned()
+        })
+    });
+    let grid = given_grid(
+        "literal-receiver-of-a-nested-method",
+        columns,
+        axes::nested_expression_parameters("parameter"),
+        literal_receiver(),
+        literals::values_of_run(8),
+        literals::dtype_words_of_run(),
+    );
+    let question = Question::any_refusal().at(Depth::Plan);
+    grid.judge(|point| question.judge(given_case(point)))
+}
+
+#[test]
+fn the_walk_refuses_a_literal_as_the_receiver_of_a_list_or_array_method_as_polars_does() {
+    literal_receiver_of_a_nested_method_grid()
+        .assert_agree(&known_literal_receivers_of_nested_methods(), 60_000);
+}
+
+fn known_literal_receivers_of_nested_methods() -> Vec<Known<Kind>> {
+    vec![
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("dtype", "none")
+                .is("order", "the literal first"),
+            "a number typed without a dtype is no list and no array whatever dtype it comes to \
+             take, and Polars refuses the method of one that follows it, where the walk waits for \
+             the dtype of such a receiver and allows it: no walk rule refuses a method of a list \
+             or an array after a number yet",
+        )
+        .saying_one_of(&[
+            "expected List data type for list operation, got: Unknown(",
+            "expected Array datatype for array operation, got: Unknown(",
+            // The words of Polars for the separator of a join, which it reads as a list too.
+            "attempted list to_struct on non-list dtype: dyn ",
+        ]),
+    ]
+}
+
 #[test]
 fn the_walk_takes_clip_with_one_bound_as_polars_does() {
     one_argument_grid(
