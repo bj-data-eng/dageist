@@ -181,6 +181,16 @@ struct Spec {
     stand: Stand,
     /// Whether an aggregate follows the replacement, which makes what a place reads one value.
     aggregate: bool,
+    /// A replacement of the receiver's own values that the replacement of the cell follows.
+    first: Option<First>,
+}
+
+/// A replacement that the cell's replacement follows: it replaces by the receiver's own column,
+/// and by a column of another class where `old` is one.
+#[derive(Debug, Clone)]
+struct First {
+    strict: bool,
+    old: Arg,
 }
 
 /// The call that starts an expression at the values of the column, where the place gives them, or
@@ -232,8 +242,8 @@ fn argument(spec: &Spec, arg: &Arg) -> Result<Option<Value>, String> {
     }))
 }
 
-/// The expression the cell asks.
-fn expression(spec: &Spec) -> Result<Value, String> {
+/// The call of the replacement a spec holds: `replace` or `replace_strict`, given its arguments.
+fn replacement(spec: &Spec) -> Result<Value, String> {
     let mut arguments = serde_json::Map::new();
     arguments.insert(
         "old".to_owned(),
@@ -256,6 +266,11 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     } else {
         "Expr.replace"
     };
+    Ok(call(entry, Value::Object(arguments)))
+}
+
+/// The expression the cell asks.
+fn expression(spec: &Spec) -> Result<Value, String> {
     let start = match spec.form {
         Form::Literal => {
             let class = spec
@@ -271,7 +286,22 @@ fn expression(spec: &Spec) -> Result<Value, String> {
         _ => source(spec, &spec.receiver.name),
     };
     let mut links = spec.form.links();
-    links.push(call(entry, Value::Object(arguments)));
+    if let Some(first) = &spec.first {
+        links.push(replacement(&Spec {
+            strict: first.strict,
+            old: first.old.clone(),
+            new: Arg::Given(Given::Column),
+            default: Arg::Given(if first.strict {
+                Given::Column
+            } else {
+                Given::Omitted
+            }),
+            return_dtype: None,
+            first: None,
+            ..spec.clone()
+        })?);
+    }
+    links.push(replacement(spec)?);
     if spec.aggregate {
         links.push(call("Expr.max", json!({})));
     }
@@ -283,7 +313,11 @@ fn expression(spec: &Spec) -> Result<Value, String> {
 fn case_of(spec: &Spec) -> Result<Case, String> {
     let held = expression(spec)?;
     let mut labels = vec![spec.receiver.label.as_str()];
-    for arg in [&spec.old, &spec.new, &spec.default] {
+    let first = spec.first.as_ref().map(|first| &first.old);
+    for arg in [&spec.old, &spec.new, &spec.default]
+        .into_iter()
+        .chain(first)
+    {
         if let Arg::Other(other) = arg {
             labels.push(other.label.as_str());
         }
@@ -363,6 +397,8 @@ struct Point {
     other: Option<Column>,
     return_dtype: Option<String>,
     aggregate: bool,
+    first_strict: bool,
+    first_old: Option<Column>,
 }
 
 impl Point {
@@ -378,7 +414,22 @@ impl Point {
             return_dtype: self.return_dtype.clone(),
             stand: self.stand.unwrap_or_else(select),
             aggregate: self.aggregate,
+            first: None,
         })
+    }
+
+    /// The cell of a named scenario that follows a replacement of the receiver's own values, by
+    /// the receiver's own column or by a column of another class as `old`.
+    fn chained(&self, strict: bool) -> Result<Spec, String> {
+        let mut spec = self.scenic(strict)?;
+        spec.first = Some(First {
+            strict: self.first_strict,
+            old: self
+                .first_old
+                .clone()
+                .map_or(Arg::Given(Given::Column), Arg::Other),
+        });
+        Ok(spec)
     }
 
     /// The cell that crosses the shapes of the three arguments.
@@ -595,6 +646,37 @@ fn scenic_grid(name: &'static str, strict: bool) -> Verdicts<Outcome> {
         .judge(|point| question.judge(point.scenic(strict).and_then(|spec| case_of(&spec))))
 }
 
+/// The grid of a replacement that follows a replacement of the receiver's own values: the first
+/// by the receiver's own column or by a column of another class as `old`, which Polars casts to the
+/// receiver's dtype, and the second as each scenario of the arguments says. What the first gives
+/// is as many values as Polars says, which the replacement that follows meets.
+fn chained_grid(name: &'static str, strict: bool) -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new(name)
+        .axis(receivers(), |point, receiver| {
+            point.receiver = Some(receiver.clone());
+        })
+        .axis(Form::axis(), |point, form| point.form = Some(*form))
+        .axis(
+            Choices::of(
+                "first",
+                [("a replacement", false), ("a strict replacement", true)],
+            ),
+            |point, strict| point.first_strict = *strict,
+        )
+        .axis(
+            World::get()
+                .columns("first old")
+                .map(Some)
+                .and(Choices::of("first old", [("the receiver's column", None)])),
+            |point, old| point.first_old.clone_from(old),
+        )
+        .axis(scenarios(), |point, scenario| {
+            point.scenario = Some(scenario.clone());
+        })
+        .judge(|point| question.judge(point.chained(strict).and_then(|spec| case_of(&spec))))
+}
+
 /// The grid of the literals one argument is given, each value at the edges of every class and each
 /// dtype a document writes.
 fn literal_grid(name: &'static str, strict: bool) -> Verdicts<Outcome> {
@@ -738,7 +820,7 @@ fn known() -> Vec<Known<Kind>> {
                  what a call gives of one given as a value, or whether it takes it, and does not \
                  offer it (#237)",
             )
-            .saying("is not known"),
+.saying("is not known"),
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new(),
@@ -1164,6 +1246,18 @@ fn a_strict_replacement_is_what_polars_says_in_every_place() {
     let mut known = known();
     known.extend(known_unknown_dtypes());
     scenic_grid("replace-strict-places", true).assert_agree(&known, 211_158);
+}
+
+#[test]
+fn a_replacement_that_follows_a_replacement_is_what_polars_says() {
+    chained_grid("replace-chained", false).assert_agree(&known(), 1);
+}
+
+#[test]
+fn a_strict_replacement_that_follows_a_replacement_is_what_polars_says() {
+    let mut known = known();
+    known.extend(known_unknown_dtypes());
+    chained_grid("replace-strict-chained", true).assert_agree(&known, 1);
 }
 
 #[test]
