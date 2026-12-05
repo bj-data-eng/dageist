@@ -476,6 +476,19 @@ fn counted_case(point: &Counted) -> Result<Case, String> {
             "Polars never ends: it makes a struct of as many fields as it is given".to_owned(),
         );
     }
+    // Polars reserves a buffer of the width of the window for the median, a quantile and a rank
+    // of a rolling method, so a width of millions asks it for memory it aborts for: the grid of
+    // the rolling methods holds the windows, up to the most it asks of Polars.
+    if param.entry.family() == dageist_catalog::Family::Rolling
+        && param.name() == "window_size"
+        && number.is_at_least(70_001.0)
+    {
+        return Err(
+            "Polars reserves a buffer of the width of the window it is given, and aborts where it \
+             cannot"
+                .to_owned(),
+        );
+    }
     let column = World::get().column("Int64");
     let mut arguments = Map::new();
     for parameter in param.entry.parameters() {
@@ -695,6 +708,46 @@ fn known_integers() -> Vec<Known<Kind>> {
              make, so a count above what memory holds is no cell to run",
         )
         .saying("Polars never ends: it makes a struct"),
+        Known::new(
+            Kind::Unbuildable,
+            Pattern::new().contains_one_of("parameter", ["Expr.rolling_"]),
+            "a rolling method reserves a buffer of the width of the window it is given, so a \
+             width above what memory holds is no cell to run; the grid of the rolling methods \
+             holds the windows up to the most it asks of Polars",
+        )
+        .saying("Polars reserves a buffer of the width of the window"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().contains_one_of(
+                "parameter",
+                [
+                    "Expr.rolling_max_by(",
+                    "Expr.rolling_mean_by(",
+                    "Expr.rolling_median_by(",
+                    "Expr.rolling_min_by(",
+                    "Expr.rolling_quantile_by(",
+                    "Expr.rolling_rank_by(",
+                    "Expr.rolling_std_by(",
+                    "Expr.rolling_sum_by(",
+                    "Expr.rolling_var_by(",
+                ],
+            ),
+            "the window of a method that follows a key is a count of rows (2i) where the key is a \
+             whole number and a length of time (2d) where it is a date or a moment, and the filler \
+             gives every call the length 1d, which Polars refuses beside the whole numbers of the \
+             column; the walk does not tell the kind of window from the dtype of the key, which \
+             the grids of the rolling methods cross for every class",
+        )
+        .saying("duration must be a parsed integer"),
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new()
+                .is("parameter", "Expr.rolling_rank(window_size)")
+                .is("number", "0"),
+            "the rank of a window of no values panics Polars where the values hold a null, which \
+             the world's column does: the data decide it, as the grid of the rolling methods holds",
+        )
+        .saying("index out of bounds"),
     ]
 }
 

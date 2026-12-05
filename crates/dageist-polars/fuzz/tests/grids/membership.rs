@@ -153,6 +153,15 @@ fn forms() -> Choices<Form> {
     let int64 = world.column("Int64");
     let calls = axes::calls_that("call", Effect::Keeps, &[Representative::Int64]);
     for (label, entry) in calls.iter() {
+        if entry.family() == dageist_catalog::Family::Rolling && label.ends_with("_by") {
+            axis = axis.leave_out(
+                format!("a literal of Int64 then {label}, imploded"),
+                "the filler gives a rolling method that follows a key the window 1d, which Polars \
+                 refuses beside the whole numbers it is given, after its check of the membership; \
+                 the grids of the rolling methods cross each key class with its window",
+            );
+            continue;
+        }
         if let Ok(called) = axes::call_of(entry, Some(int64)) {
             axis = axis.with(
                 labelled(

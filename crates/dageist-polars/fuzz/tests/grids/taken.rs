@@ -597,6 +597,7 @@ fn window_known() -> Vec<Known<VerdictKind>> {
         )
         .saying("walk: parameter-takes-one-value;")
     }));
+    known.push(known_no_key_to_follow());
     known.push(
         Known::new(
             VerdictKind::Disagrees,
@@ -609,6 +610,27 @@ fn window_known() -> Vec<Known<VerdictKind>> {
         .saying("duration-is-valid"),
     );
     known
+}
+
+/// The key of a rolling method that follows a column, which the control the grid builds cannot
+/// give: the values of its sample are numbers and its keys are one value or the last of its
+/// columns tried.
+fn known_no_key_to_follow() -> Known<VerdictKind> {
+    Known::new(
+        VerdictKind::Unavailable,
+        Pattern::new().one_of(
+            "parameter",
+            [
+                "Expr.rolling_std_by(by)",
+                "Expr.rolling_sum_by(by)",
+                "Expr.rolling_var_by(by)",
+            ],
+        ),
+        "no pair of the sample's columns gives a call of one value that Polars accepts: the \
+         values it follows are numbers, and the last key tried is a time of day, which a key \
+         cannot be; the grids of the rolling methods hold the keys",
+    )
+    .saying("`by` argument of dtype `time` is not supported")
 }
 
 fn window_verdict(found: Found) -> Verdict {
@@ -661,6 +683,7 @@ fn fill_known() -> Vec<Known<VerdictKind>> {
             .saying("the walk refuses the call of one value as a fill")
         }),
     );
+    known.push(known_no_key_to_follow());
     known.push(
         Known::new(
             VerdictKind::Unavailable,
