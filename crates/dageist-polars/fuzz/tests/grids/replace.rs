@@ -30,6 +30,13 @@
 //! - the places cross a replacement that ends the expression and one that an aggregate follows,
 //!   `max`, which makes what a key reads one value; another aggregate or a longer chain after the
 //!   replacement is no other shape of what a place reads, and the campaigns look for it;
+//! - the chained grids cross a replacement of the receiver's own values that the replacement of the
+//!   cell follows, in a select only: the first is given the receiver's column as `new` and, if it is
+//!   strict, as `default`, and its `old` is the receiver's column or a column of every other
+//!   class; what its `old` is cast to is the receiver's dtype, where Polars checks `old` for
+//!   duplicates before the cast, so how many values the first gives is what the data decide, and
+//!   the walk reads it as the receiver's count; a third replacement or another call between the
+//!   two is no other shape of what the second meets;
 //! - the literal grids cross every literal in one argument and a value of the receiver's class
 //!   in the others, in a select only: the places do not read a literal differently, which the
 //!   grid of every place holds with a literal of the receiver's class;
@@ -822,6 +829,14 @@ fn known() -> Vec<Known<Kind>> {
             )
 .saying("is not known"),
             Known::new(
+                Kind::CannotTellPolarsAllows,
+                Pattern::new().one_of("first old", NO_CLASS),
+                "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
+                 what a call gives of one that a replacement before it is given to replace, or \
+                 whether it takes it, and does not offer it (#237)",
+            )
+            .saying("is not known"),
+            Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new(),
                 "the tables measured a null given as the values to replace as a column of nulls, \
@@ -995,6 +1010,27 @@ fn known_stricter() -> Vec<Known<Kind>> {
              aggregate, and is not evaluated: the walk refuses a replacement of such a key by what \
              it refuses when it is run (the limit of a key that is wholly one value)",
         ),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("form", ["one value", "a literal"])
+                .one_of(
+                    "first old",
+                    World::get()
+                        .columns("first old")
+                        .labels()
+                        .map(str::to_owned)
+                        .collect::<Vec<_>>(),
+                ),
+            "a replacement of one value, given the values to replace of a column of another dtype, is \
+             given a row by Polars for each of them that equals the value once it is cast to the \
+             dtype of what it replaces, as the check for duplicates in `old` is made before the \
+             cast, so what follows it meets as many values as the data leave: the streaming engine \
+             runs the default of the rows beside them where the in-memory engine refuses it for the \
+             lengths once the data leave another number than the rows, and the walk reads the \
+             replacement as one value and refuses what it is not met by: stricter by design (#132)",
+        )
+        .saying("rule replacement-values-match-in-number"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new(),
@@ -1250,14 +1286,14 @@ fn a_strict_replacement_is_what_polars_says_in_every_place() {
 
 #[test]
 fn a_replacement_that_follows_a_replacement_is_what_polars_says() {
-    chained_grid("replace-chained", false).assert_agree(&known(), 1);
+    chained_grid("replace-chained", false).assert_agree(&known(), 442_242);
 }
 
 #[test]
 fn a_strict_replacement_that_follows_a_replacement_is_what_polars_says() {
     let mut known = known();
     known.extend(known_unknown_dtypes());
-    chained_grid("replace-strict-chained", true).assert_agree(&known, 1);
+    chained_grid("replace-strict-chained", true).assert_agree(&known, 442_242);
 }
 
 #[test]
