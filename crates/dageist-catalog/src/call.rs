@@ -389,8 +389,8 @@ pub enum Constant {
     /// Another form Polars reads as one whole number: typed with a whole number dtype, cast to one,
     /// or the difference of such numbers.
     Whole(i64),
-    /// No constant: a column, a float, a text, a null, or a method that gives none. Polars refuses
-    /// it where it reads the schema.
+    /// No constant: a column, a float, a text, a null, a difference past the whole numbers, or a
+    /// method that gives none. Polars refuses it when it builds the cut, or panics.
     NotConstant,
     /// A calculation by an operator other than a difference: Polars reaches unreachable code on it
     /// and panics.
@@ -512,13 +512,17 @@ fn read_constant(start: &Start, links: &[Call]) -> Constant {
                 return read_constant(start, before);
             };
             match last.argument("other") {
+                // A difference past the whole numbers is none Polars reads: it takes the numbers
+                // away from one another unchecked and panics where a build checks for overflow.
                 Some(Value::Expression(other)) => match constant_of(other) {
-                    Constant::Bare(right) | Constant::Whole(right) => {
-                        Constant::Whole(left.wrapping_sub(right))
-                    }
+                    Constant::Bare(right) | Constant::Whole(right) => left
+                        .checked_sub(right)
+                        .map_or(Constant::NotConstant, Constant::Whole),
                     other => other,
                 },
-                Some(Value::Integer(right)) => Constant::Whole(left.wrapping_sub(*right)),
+                Some(Value::Integer(right)) => left
+                    .checked_sub(*right)
+                    .map_or(Constant::NotConstant, Constant::Whole),
                 _ => Constant::NotConstant,
             }
         }

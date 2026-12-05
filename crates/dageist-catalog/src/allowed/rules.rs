@@ -26,7 +26,7 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         }
         Rule::ConditionPredicateIsBoolean => "a condition's predicate must be Boolean",
         Rule::ArrayCutIsOfAConstant => {
-            "the offset and the length of the first values, the last values and a part of an array cut as an array, with `as_array` set, are constant whole numbers: Polars reads them from the expressions as they are typed, refuses a column, a number with a fraction typed in without a whole number dtype, a text or a null, and panics where one is a calculation, a sum or a product of numbers typed in"
+            "the offset and the length of the first values, the last values and a part of an array cut as an array, with `as_array` set, are constant whole numbers: Polars reads them from the expressions as they are typed, refuses a column, a number with a fraction typed in without a whole number dtype, a text or a null when it builds the expression, saying that the length must be a constant whole number, and panics where one is a calculation, a sum or a product of numbers typed in, or a difference past the whole numbers"
         }
         Rule::ArrayPlaceIsInTheWidth => {
             "a place typed in as a whole number that `get` reads of each array lies within the width of the array unless `null_on_oob` is set: Polars refuses a place beyond it, as `get(3)` and `get(-4)` of arrays of three are, where it reads the schema"

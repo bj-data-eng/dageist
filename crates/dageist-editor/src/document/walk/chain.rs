@@ -1053,6 +1053,24 @@ impl Walker<'_> {
                     taken,
                 }
             }
+            // A number typed without a dtype that is cast has the dtype it is cast to.
+            (
+                Cur::Value {
+                    shape,
+                    count,
+                    taken,
+                    ..
+                },
+                Some(_),
+            ) if entry.id().as_str() == "Expr.cast" => Cur::Value {
+                dtype: match link.argument("dtype") {
+                    Some(Value::Dtype(dtype)) => Representative::of(dtype.as_dtype()),
+                    _ => None,
+                },
+                shape,
+                count,
+                taken,
+            },
             (other, _) => other,
         };
         let after = match &cur {

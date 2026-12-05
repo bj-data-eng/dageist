@@ -83,8 +83,8 @@ pub(super) fn by_rules(
     if let Some(asked) = chosen.zfill_too_wide {
         return Some(rule_refusal_because(Rule::ZfillWidthFits, &asked));
     }
-    // An array cut as an array needs constants, and a place typed in is within the array's width,
-    // as Polars reads them where it reads the schema.
+    // An array cut as an array needs constants, which Polars refuses when it builds the cut, and a
+    // place typed in is within the array's width, which it refuses where it reads the schema.
     if let Some((rule, said)) =
         forbids_constants(id, chosen.constants, chosen.options, chosen.width)
     {

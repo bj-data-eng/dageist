@@ -126,6 +126,32 @@ fn what_is_no_constant_whole_number_is_refused_and_not_a_panic() {
     );
 }
 
+#[test]
+fn a_difference_past_the_whole_numbers_is_none_polars_reads_and_panics_on() {
+    // Polars takes the numbers away from one another unchecked, which panics where a build checks
+    // for overflow: below the least whole number, past the greatest, and as one is typed in.
+    for (left, right) in [(i64::MIN, 1), (i64::MAX, -1), (i64::MIN, i64::MAX)] {
+        let difference = then(
+            literal(left, None),
+            method("Expr.sub", "other", literal(right, None)),
+        );
+        assert_eq!(read(difference), Constant::NotConstant, "{left} - {right}");
+    }
+    let typed_in = Call::from_parts("Expr.sub", vec![Given::new("other", Value::Integer(1))]);
+    assert_eq!(
+        read(then(literal(i64::MIN, None), typed_in)),
+        Constant::NotConstant
+    );
+    // The difference at the edge that does not overflow is a constant.
+    assert_eq!(
+        read(then(
+            literal(i64::MIN + 1, None),
+            method("Expr.sub", "other", literal(1, None))
+        )),
+        Constant::Whole(i64::MIN)
+    );
+}
+
 fn head(n: Option<Constant>) -> Vec<(&'static str, Constant)> {
     n.map(|constant| ("n", constant)).into_iter().collect()
 }

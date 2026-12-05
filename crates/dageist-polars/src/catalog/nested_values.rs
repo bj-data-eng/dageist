@@ -123,6 +123,8 @@ pub(super) fn list_shift(expr: Expr, arguments: &Arguments) -> Built {
 }
 
 pub(super) fn list_slice(expr: Expr, arguments: &Arguments) -> Built {
+    // The length is the greatest whole number where it is not given, as Python's binding of
+    // `Expr.list.slice` (`PyExpr.list_slice`) writes it, and as it writes that of `arr.slice`.
     Ok(expr.list().slice(
         arguments.required_expression("offset")?,
         arguments
@@ -186,6 +188,8 @@ pub(super) fn arr_shift(expr: Expr, arguments: &Arguments) -> Built {
 
 pub(super) fn arr_slice(expr: Expr, arguments: &Arguments) -> Built {
     let offset = arguments.required_expression("offset")?;
+    // The greatest whole number where the length is not given, as Python's binding writes it: a
+    // length that is no constant is refused as the cut is built where `as_array` is set.
     let length = arguments
         .expression("length")?
         .unwrap_or_else(|| lit(i64::MAX));
