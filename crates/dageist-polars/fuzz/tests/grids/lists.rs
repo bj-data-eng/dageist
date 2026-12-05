@@ -689,8 +689,9 @@ impl Case {
 /// at the end of the expression, in a `select`.
 struct Found {
     polars: Said,
-    /// Whether Polars accepted the document at the schema, where it then panicked on the rows or on
-    /// a table with no rows: what its schema says is held to the walk's whatever the rows do.
+    /// Whether Polars accepted the document at the schema, where it then panicked on the rows or
+    /// failed on a table with no rows: what its schema says is held to the walk's whatever the rows
+    /// do.
     schema_accepted_before_a_panic: bool,
     walk: Said,
     /// Why the walk does not know, where it does not.
@@ -1085,10 +1086,13 @@ fn compare_namespace(case: &Case, said: &Found) -> Verdict {
             Receiver::FirstRow => Some(1),
             Receiver::Column | Receiver::OneValue => None,
         };
+        // A height past the first rows is no count of them, and disagrees as a shape.
         let polars_shape = said.polars_values.map(|height| match (height, at_most) {
-            (_, Some(_)) => Shape::Counted,
-            (1, None) => Shape::One,
-            (3, None) => Shape::Many,
+            (height, Some(most)) if u64::try_from(height).is_ok_and(|height| height <= most) => {
+                Shape::Counted
+            }
+            (1, _) => Shape::One,
+            (3, _) => Shape::Many,
             _ => Shape::Counted,
         });
         if let Some(most) = at_most
@@ -2744,6 +2748,8 @@ fn few_arrays() -> Choices<Held> {
 /// it, and its first row. The rows of the column hold a null, which Polars makes the array of the cut
 /// from with a panic, and the one value of a table with no rows is a null too, so the first row is
 /// the receiver whose rows run on both tables: the walk's width and dtype are held to the rows there.
+/// The schema holds the width on every receiver; a rule that sees only the rows, as
+/// `array-cut-keeps-its-dtype` does, is held on a cut of one value or more only on the first row.
 const CUT_RECEIVERS: [Receiver; 3] = [Receiver::Column, Receiver::OneValue, Receiver::FirstRow];
 
 fn the_cuts() -> Choices<ValueCall> {
