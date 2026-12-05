@@ -329,6 +329,14 @@ pub fn drift_between(engine: &Observed, asked: &Observed) -> Option<String> {
 /// replacement, which Polars words as a multivalue replacement where it splits its work another
 /// way, so that the two wordings of the one refusal compare as the same.
 fn one_wording_of_a_replacement(reason: &str) -> String {
+    // Polars 2.2.0 refuses a sort key that a strict replacement lists too few values for as an
+    // incomplete mapping, or as a key that does not broadcast to the table, and which it says
+    // is not the same from run to run on two threads: it is the same refusal.
+    if reason.starts_with("incomplete mapping specified for `replace_strict`")
+        || reason.starts_with("lengths don't match: can't broadcast Series '__POLARS_KEYCOL_")
+    {
+        return "a sort key of a strict replacement is refused".to_owned();
+    }
     reason
         .strip_prefix("multivalue replacement with 'n > ")
         .map_or_else(
@@ -1004,6 +1012,25 @@ mod tests {
         // Another refusal is a difference.
         let other_words = said("replacement with 'n > 1' is not wanted");
         assert!(drift_between(&regex, &other_words).is_some());
+    }
+
+    #[test]
+    fn the_two_refusals_of_a_sort_key_of_a_strict_replacement_are_no_drift() {
+        // Polars 2.2.0 names an incomplete mapping or a key that cannot broadcast for the same
+        // sort key, which is not the same from run to run on two threads.
+        let said = |reason: &str| Observed {
+            refusal: refusal(Stage::Rows, reason),
+            ..Observed::default()
+        };
+        let mapping = said("incomplete mapping specified for `replace_strict`");
+        let broadcast = said(
+            "lengths don't match: can't broadcast Series '__POLARS_KEYCOL_0' of length 2 to length 1",
+        );
+        assert_eq!(drift_between(&mapping, &broadcast), None);
+        assert_eq!(drift_between(&broadcast, &mapping), None);
+        // Another failure to broadcast is a difference.
+        let other = said("lengths don't match: can't broadcast Series 'a' of length 2 to length 1");
+        assert!(drift_between(&mapping, &other).is_some());
     }
 
     #[test]
