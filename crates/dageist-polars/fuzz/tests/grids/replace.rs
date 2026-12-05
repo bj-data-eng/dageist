@@ -860,8 +860,9 @@ fn known_unbuildable() -> Vec<Known<Kind>> {
         Known::new(
             Kind::Unbuildable,
             Pattern::new(),
-            "the editor types in no literal or null of a struct, or of a class whose dtype a \
-             document cannot write",
+            "the editor types in no literal or null of a list, an array or a struct, so none \
+             stands as the receiver or as an argument of that class, nor one of a class whose \
+             dtype a document cannot write; a list or an array is given those of its elements",
         )
         .saying("types in no")
         .shared(),
