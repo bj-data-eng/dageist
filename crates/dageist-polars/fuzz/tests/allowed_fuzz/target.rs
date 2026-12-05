@@ -30,7 +30,7 @@ use super::reduce::candidates;
 
 /// The named rules that are stricter than Polars by design, each with why. A
 /// rule that refuses what Polars allows and is not here is a disagreement.
-const STRICTER_BY_DESIGN: [(&str, &str); 9] = [
+const STRICTER_BY_DESIGN: [(&str, &str); 10] = [
     (
         "pivot-aggregate-gives-one-value",
         "a pivot's aggregate gives one value for each group, though Polars lets a running value stand",
@@ -66,6 +66,10 @@ const STRICTER_BY_DESIGN: [(&str, &str); 9] = [
     (
         "element-dtype-is-implemented",
         "a method that Polars panics on for an element is not run on it, though Polars may not evaluate it",
+    ),
+    (
+        "array-cut-is-a-list",
+        "the first values, the last values and a part of an array are cut as a list, though Polars cuts them as an array where as_array is set and the numbers are typed in",
     ),
 ];
 

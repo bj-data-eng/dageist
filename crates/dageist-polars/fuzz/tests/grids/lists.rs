@@ -88,6 +88,9 @@ fn element_column(inner: Inner) -> String {
     format!("e_{inner:?}")
 }
 
+/// The column of lists of two whole numbers each, which `to_array` of a width of two makes arrays of.
+const PAIRS: &str = "lists_of_two";
+
 /// The columns that are no class of the tables: lists of lists, of arrays and of structs.
 const BEYOND: [&str; 3] = ["deep_list", "deep_array", "deep_struct"];
 
@@ -163,6 +166,16 @@ fn make_frame() -> DataFrame {
         .expect("lists of three cast to arrays of three")
         .into(),
     );
+    columns.push(
+        ListChunked::from_iter([
+            Some(Series::new("".into(), [1_i64, 2])),
+            None,
+            Some(Series::new("".into(), [3_i64, 4])),
+        ])
+        .into_series()
+        .with_name(PAIRS.into())
+        .into(),
+    );
     columns.extend(depth_two_columns());
     // A column of each scalar dtype a list or an array holds, which a method that looks for an
     // element is given.
@@ -206,6 +219,15 @@ fn sampled() -> Vec<String> {
     .to_vec();
     columns.push("empty_lists".to_owned());
     columns.push(WIDE.to_owned());
+    columns
+}
+
+/// The columns the methods that take a value are asked of in each place: those the other methods are
+/// asked of, the lists of two whole numbers, and the arrays of text, which `join` is given.
+fn value_columns() -> Vec<String> {
+    let mut columns = sampled();
+    columns.push(PAIRS.to_owned());
+    columns.push(column_of(Representative::Array(Inner::String)));
     columns
 }
 
@@ -1615,6 +1637,7 @@ fn givings(kept: impl Fn(&Given) -> Option<&'static str>) -> Choices<Given> {
         Written::Integer(0),
         Written::Integer(1),
         Written::Integer(-1),
+        Written::Integer(2),
         Written::Integer(5),
         Written::Float(1.0),
         Written::Text("1".to_owned()),
@@ -1656,10 +1679,14 @@ fn held(columns: Vec<String>) -> Choices<Held> {
     Choices::of(
         "column",
         columns.into_iter().map(|name| {
-            let element = Representative::ALL
-                .into_iter()
-                .find(|class| column_of(*class) == name)
-                .and_then(Representative::element);
+            let element = if name == PAIRS {
+                Some(Inner::Int64)
+            } else {
+                Representative::ALL
+                    .into_iter()
+                    .find(|class| column_of(*class) == name)
+                    .and_then(Representative::element)
+            };
             (name.clone(), Held { name, element })
         }),
     )
@@ -1789,6 +1816,239 @@ fn known_unbuildable(calls: &Choices<ValueCall>) -> Vec<Known<Kind>> {
     )]
 }
 
+/// The calls that take a place or a count: the first and the last values, a cut, a shift, a step, a
+/// place read and the width of an array.
+const PLACES: [&str; 5] = ["(n)", "(index)", "(offset)", "(length)", "(width)"];
+
+/// The lines that hold for the cells of every grid of the methods that take a value: what its axes
+/// cannot give, what the walk is stricter in by design, and the failures the data decide, each
+/// held to Polars by the cells of the grid that name it.
+fn known_values() -> Vec<Known<Kind>> {
+    let shared = |known: Known<Kind>| known.shared();
+    vec![
+        shared(
+            Known::new(
+                Kind::Unreadable,
+                Pattern::new(),
+                "a document types no literal of a Decimal, so a cell that types the element of a column of \
+                 them cannot be built",
+            )
+            .saying("a document types no literal of Decimal"),
+        ),
+        shared(
+            Known::new(
+                Kind::Unreadable,
+                Pattern::new(),
+                "the column holds no scalar elements to look for or to take one of: lists of lists, \
+                 arrays and structs, lists with nothing in them and arrays of numbers the grid reads \
+                 as no element",
+            )
+            .saying("the column holds no scalar elements to look for"),
+        ),
+        shared(Known::new(
+            Kind::Unknown,
+            Pattern::new().one_of("column", BEYOND),
+            "the walk has no measured class for a list of lists, arrays or structs",
+        )),
+        shared(
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new().contains_one_of("call", ["as_array true"]),
+                "the walk refuses an array cut as an array, which Polars makes where the numbers are \
+                 typed in, since the width it gives is not told: stricter than Polars by design",
+            )
+            .saying("array-cut-is-a-list"),
+        ),
+        shared(Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().is("place", "Sort").is("receiver", "OneValue"),
+            "Polars drops a scalar sort key without evaluating it, and the walk checks the key",
+        )),
+        shared(
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new().contains_one_of("call", ["gather_every"]),
+                "the tables measure a step given as a boolean, a date or text with a column of that \
+                 dtype, which holds a step of 0 or text that is no number, where a value typed in is \
+                 another step: the data decide it",
+            )
+            .saying_one_of(&[
+                "cannot perform gather every",
+                "conversion from `str` to `u",
+            ]),
+        ),
+        shared(
+            Known::new(
+                Kind::PolarsRefusesOnly,
+                Pattern::new().contains_one_of("call", ["gather_every"]),
+                "a step of 0 or below nothing, or an offset below nothing, which the values of a column \
+                 or of the lists decide, and a column of steps that is not one step or as many as the \
+                 receiver holds",
+            )
+            .saying_one_of(&[
+                "cannot perform gather every",
+                "failed in column 'literal'",
+                "The lengths of `n` and `offset` should be",
+            ]),
+        ),
+        shared(
+            Known::new(
+                Kind::PolarsRefusesOnly,
+                Pattern::new().contains_one_of("call", ["(index)"]),
+                "a place outside the lists or the arrays it reads, which the data decide, as the index \
+                 of `gather` is",
+            )
+            .saying_one_of(&[
+                "get index is out of bounds",
+                "gather indices are out of bounds",
+                "is out of bounds for array of width",
+            ]),
+        ),
+        shared(
+            Known::new(
+                Kind::PolarsRefusesOnly,
+                Pattern::new().contains_one_of("call", ["to_array"]),
+                "a width the lists of the column do not all have, which the data decide",
+            )
+            .saying("not all elements have the specified width"),
+        ),
+        shared(
+            Known::new(
+                Kind::PolarsRefusesOnly,
+                Pattern::new().contains_one_of("call", ["to_array"]),
+                "the catalogue holds a whole number typed in to the range the parameter of Python's \
+                 binding takes, a width below nothing, and refuses one outside it when it builds the \
+                 step, as Python does; the walk reads no value typed in (#259)",
+            )
+            .saying("takes a whole number from"),
+        ),
+        shared(
+            Known::new(
+                Kind::PolarsRefusesOnly,
+                Pattern::new()
+                    .contains_one_of("call", ["diff(n) null_behavior drop"]),
+                "`diff` that drops the values it cannot make takes the count off the length of each list \
+                 unchecked: where a list is shorter than the count, a build that checks overflow, as \
+                 this one does, panics, and a release build refuses with a difference of lengths; the \
+                 data decide it",
+            )
+            .saying("Polars panicked"),
+        ),
+        shared(
+            Known::new(
+                Kind::PolarsRefusesOnly,
+                Pattern::new()
+                    .is("place", "PivotAggregate")
+                    .is("receiver", "OneValue")
+                    .contains_one_of("call", ["diff(n)"]),
+                "the diff of a null list in a pivot's aggregate is typed as a list of Null by the rows \
+                 where the schema says the element's dtype",
+            )
+            .saying("the schema and the rows differ"),
+        ),
+        shared(
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new().contains_one_of("call", ["count_matches(element)", "(index)"]),
+                "the integer that stands in for a value of dtype Null when the tables are measured cannot \
+                 cast to Null, where what is given or what the list holds is only nulls",
+            )
+            .saying("conversion from `i64` to `null`"),
+        ),
+        shared(
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new().is("place", "JoinKey"),
+                "the sampled numeric strings cast to the join key's integer dtype; the duration text used \
+                 to measure the table does not",
+            )
+            .saying("conversion from `str`"),
+        ),
+        shared(
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new()
+                    .contains_one_of("call", PLACES)
+                    .is("given", "the literal null"),
+                "a null as a place or a count gives a null for each list, which Polars takes where the \
+                 tables, measured with numbers, say the lists of the element dtype are not",
+            )
+            .saying_one_of(&[
+                "cannot cast List type",
+                "cannot cast Array type",
+                "the schema says",
+            ]),
+        ),
+        shared(
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new().contains_one_of("call", PLACES),
+                "a method that depends on the element is not run on one the tables do not measure, \
+                 which Polars may panic on; a null count makes no list of one",
+            )
+            .saying("element-dtype-is-measured"),
+        ),
+        shared(
+            Known::new(
+                Kind::PolarsRefusesOnly,
+                Pattern::new()
+                    .contains_one_of("call", ["arr.join(separator)", "list.join(separator)"])
+                    .one_of("given", ["a column", "a count of a column"]),
+                "a separator given as a column is zipped with the lists: where it does not hold one value for \
+                 each of them, or in a window or a fill, Polars refuses it, and the walk applies the count \
+                 rule only to the parameters that broadcast",
+            )
+            .saying_one_of(&[
+                "zip node received non-equal length inputs",
+                "have different lengths",
+                "matching group lengths",
+                "must be a scalar value in `shift_and_fill`",
+            ]),
+        ),
+        shared(
+            Known::new(
+                Kind::PolarsRefusesOnly,
+                Pattern::new()
+                    .one_of("place", ["Window", "WindowThatJoins"])
+                    .is("receiver", "OneValue")
+                    .contains_one_of(
+                        "call",
+                        ["arr.head(n)", "arr.tail(n)", "arr.slice(offset)", "arr.slice(length)"],
+                    ),
+                "in a window Polars cuts the array of one value against a column and gives lists of the \
+                 dtype of the column given, which it cannot put beside the lists of the array's dtype",
+            )
+            .saying("dtypes don't match"),
+        ),
+        shared(Known::new(
+            Kind::Unknown,
+            Pattern::new()
+                .is("given", "the literal 1.0")
+                .contains_one_of("call", PLACES),
+            "a number with a fraction given as a place or a count is no count: Polars casts it to a \
+             whole number, and the walk does not tell the dtype it takes",
+        )),
+        shared(Known::new(
+            Kind::Unknown,
+            Pattern::new()
+                .contains_one_of("call", ["count_matches(element)", "(separator)"])
+                .one_of(
+                    "given",
+                    [
+                        "the literal -1",
+                        "the literal 0",
+                        "the literal 1",
+                        "the literal 2",
+                        "the literal 5",
+                        "the literal 1.0",
+                    ],
+                ),
+            "a number typed in beside elements that are no number, or where text is wanted, takes a \
+             dtype the tables do not tell: Polars compares or joins it as it can",
+        )),
+    ]
+}
+
 /// The grid of the methods that take a value, a place, a count or a separator: each parameter
 /// crossed with the ways to give it, on each column of lists or arrays, after each way of
 /// following a column, in each place an expression stands.
@@ -1831,7 +2091,7 @@ fn every_list_column() -> Vec<String> {
         .filter(|class| class.is_nested())
         .map(column_of)
         .collect();
-    columns.extend(["empty_lists", WIDE].map(str::to_owned));
+    columns.extend(["empty_lists", WIDE, PAIRS].map(str::to_owned));
     columns.extend(BEYOND.map(str::to_owned));
     columns
 }
@@ -1845,7 +2105,8 @@ fn expression_givings() -> Choices<Given> {
 #[test]
 fn each_method_that_takes_a_value_is_what_polars_says_in_a_select() {
     let calls = value_calls(|need| need != Need::Number);
-    let known = known_unbuildable(&calls);
+    let mut known = known_unbuildable(&calls);
+    known.extend(known_values());
     value_grid(
         "list-and-array-values-in-select",
         &[Place::Select],
@@ -1855,7 +2116,7 @@ fn each_method_that_takes_a_value_is_what_polars_says_in_a_select() {
         expression_givings(),
     )
     .judge(judge_value)
-    .assert_agree(&known, 1);
+    .assert_agree(&known, 26_350);
 }
 
 #[test]
@@ -1865,23 +2126,25 @@ fn each_method_that_takes_a_value_is_what_polars_says_in_each_place() {
         .filter(|place| *place != Place::Select)
         .collect();
     let calls = value_calls(|need| need != Need::Number);
-    let known = known_unbuildable(&calls);
+    let mut known = known_unbuildable(&calls);
+    known.extend(known_values());
     value_grid(
         "list-and-array-values-outside-select",
         &places,
-        sampled(),
+        value_columns(),
         &Receiver::ALL,
         calls,
         expression_givings(),
     )
     .judge(judge_value)
-    .assert_agree(&known, 1);
+    .assert_agree(&known, 154_359);
 }
 
 #[test]
 fn each_number_a_list_method_takes_is_what_polars_says() {
     let calls = value_calls(|need| need == Need::Number);
-    let known = known_unbuildable(&calls);
+    let mut known = known_unbuildable(&calls);
+    known.extend(known_values());
     let numbers = givings(|form| match form {
         Given::Omitted => None,
         Given::Literal(Written::Integer(_)) => None,
@@ -1890,11 +2153,11 @@ fn each_number_a_list_method_takes_is_what_polars_says() {
     value_grid(
         "list-and-array-numbers",
         &Place::ALL,
-        sampled(),
+        value_columns(),
         &Receiver::ALL,
         calls,
         numbers,
     )
     .judge(judge_value)
-    .assert_agree(&known, 1);
+    .assert_agree(&known, 145_530);
 }
