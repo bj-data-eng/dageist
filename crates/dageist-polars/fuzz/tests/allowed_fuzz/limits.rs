@@ -39,7 +39,7 @@ use dageist_editor::document::{Document, Step};
 use dageist_editor::document::{checked_call, checked_expression};
 use dageist_engine_contract::Stage as TableStage;
 use dageist_engine_contract::{
-    Call, Expression, Place, Segment, Start, StepId, TimeZonePolicy, Value,
+    Call, DocumentDtype, Expression, Place, Segment, Start, StepId, TimeZonePolicy, Value,
 };
 use dageist_polars::polars_types::try_to_polars_dtype;
 use dageist_polars_fuzz::entry_of;
@@ -212,15 +212,16 @@ pub enum Limit {
     /// take the values of a column below zero; the sample's rows are 1, a null and 3, which a
     /// sum or a product of them does not.
     ANegativeExponent,
-    /// Polars reads how many values `top_k` and `bottom_k` keep as an index of 32 bits, so it
-    /// refuses a count below zero or beyond that when the rows run, in some of the places a
-    /// step puts them and not in others, which the tables measured with the number 1. Of a
-    /// plain column of a `select` it says a count below zero is an invalid value of `k`
-    /// (`invalid value of 'k' in top_k: Int32(-1)`, for `bottom_k` too) and allows one beyond;
-    /// in a group or after a literal it says the conversion of either to `u32` failed. Polars
-    /// refusing the rows, with no place, in one of those words, where the value it names is a
-    /// literal count below zero or beyond 4294967295 of a `top_k` or `bottom_k`, and makes no
-    /// such refusal with each matching count changed to 1.
+    /// Polars reads how many values `top_k` and `bottom_k` keep, and the step and the offset
+    /// of a list's `gather_every`, as an index of 32 bits, so it refuses a count below zero or
+    /// beyond that when the rows run, in some of the places a step puts them and not in others,
+    /// which the tables measured with the number 1. Of a plain column of a `select` it says a
+    /// count below zero is an invalid value of `k` (`invalid value of 'k' in top_k: Int32(-1)`,
+    /// for `bottom_k` too) and allows one beyond; in a group or after a literal it says the
+    /// conversion of either to `u32` failed. Polars refusing the rows, with no place, in one of
+    /// those words, where the value it names is a literal count below zero or beyond 4294967295
+    /// of a `top_k`, a `bottom_k` or a list's `gather_every`, and makes no such refusal with
+    /// each matching count changed to 1.
     ACountNoIndexHolds,
     /// A literal is given a dtype that its value does not cast to: a whole number past the
     /// dtype's edges, a float that overflows it, a text that is no number of it, a text given
@@ -496,9 +497,10 @@ pub enum Limit {
     /// A place that a gather takes beyond what it follows is refused by Polars when the rows run,
     /// and every place is where the table has none, where the tables measured a gather that gives
     /// a null for it. Polars refusing the rows or the empty table with the words for a place out of
-    /// bounds, which have no place, in a case with a gather that is not told to give a null, where
-    /// the case run again with each gather told to is no longer refused for them: the places the
-    /// rows leave it are why.
+    /// bounds, which have no place, or the schema's, at the call, of the width an array's `get` is
+    /// given a place beyond, in a case with a gather, or a list's or an array's `get`, that
+    /// is not told to give a null, where the case run again with each told to is no longer refused
+    /// for them: the places the rows leave it are why.
     AGatherBeyondTheRows,
     /// A count of values that the data or the arguments decide is one value, or the rows, by what
     /// the values are made of, as a test of a struct is, which is never null, a comparison with a
@@ -536,11 +538,27 @@ pub enum Limit {
     /// or a call that makes one, which Polars allows, where the case run again with each predicate a flag that is true is refused
     /// for the same reason: the predicate is then why Polars allows it.
     AStructTakenForAPredicate,
+    /// `list.to_array` makes arrays of the width it is given and Polars refuses it, when the rows
+    /// run, where a list of the column is of another length, which the sample's lists, of two
+    /// values and of one, are: no width suits them, and the tables measured the arrays that the
+    /// lists of one length make. Polars refusing the rows with the words for a width that not all
+    /// elements have, where the case holds a `to_array` of the width they name and is no longer
+    /// refused for them once each such `to_array` is a `head` of that many values, which keeps the
+    /// lists as they are: the width is then why.
+    AnArrayWidthTheListsDoNotHave,
+    /// The tables measure what a call is given as an element with a whole number converted to the
+    /// dtype of the element, and a whole number cannot be converted to the dtype Null, which a
+    /// null given as the element of a count of matches is; Polars takes that null as the element
+    /// it is, which no list holds a value to equal. The tables refusing the conversion of a whole
+    /// number to Null at a `count_matches` that is given the null literal as its element, which
+    /// Polars allows, where the tables stop refusing for it once the element is a null of the
+    /// dtype the list's values have: the dtype Null is then why.
+    ANullElementOfACount,
 }
 
 impl Limit {
     /// Every limit, which the kept cases cover each by one.
-    pub const ALL: [Self; 43] = [
+    pub const ALL: [Self; 45] = [
         Self::AnExplodeChangesTheLengths,
         Self::ALiteral,
         Self::AGroupAggregate,
@@ -584,6 +602,8 @@ impl Limit {
         Self::SeveralCountsInOneItem,
         Self::AJoinKeyPolarsDoesNotRun,
         Self::AStructTakenForAPredicate,
+        Self::AnArrayWidthTheListsDoNotHave,
+        Self::ANullElementOfACount,
     ];
 
     /// Whether the limit is of what only a build with debug assertions does, which a
@@ -649,6 +669,8 @@ impl Limit {
             Self::SeveralCountsInOneItem => "several-counts-in-one-item",
             Self::AJoinKeyPolarsDoesNotRun => "a-join-key-polars-does-not-run",
             Self::AStructTakenForAPredicate => "a-struct-taken-for-a-predicate",
+            Self::AnArrayWidthTheListsDoNotHave => "an-array-width-the-lists-do-not-have",
+            Self::ANullElementOfACount => "a-null-element-of-a-count",
         }
     }
 
@@ -668,7 +690,7 @@ impl Limit {
                 "Polars takes the exponent of an integer as a UInt32, so a negative one fails when the rows run, which the tables measured with the number 1"
             }
             Self::ACountNoIndexHolds => {
-                "Polars reads the count of top_k and bottom_k as an index of 32 bits and refuses a number below zero or beyond it where the rows are run, saying of a plain column that a count below zero is an invalid value of k and elsewhere that its conversion to u32 failed, which the tables measured with the number 1"
+                "Polars reads the count of top_k and bottom_k, and the step and the offset of a list's gather_every, as an index of 32 bits and refuses a number below zero or beyond it where the rows are run, saying of a plain column that a count below zero is an invalid value of k and elsewhere that its conversion to u32 failed, which the tables measured with the number 1"
             }
             Self::ALiteralThatDoesNotCast => {
                 "the step engine casts the value of a literal to its dtype strictly when it builds the step, and refuses one that does not fit, before the tables are asked, where they were measured with literals of a dtype that holds the number 1"
@@ -742,6 +764,12 @@ impl Limit {
             Self::SeveralCountsInOneItem => {
                 "every count of an item is made another at once, so where it holds a count in more than one place, Polars refusing it for lengths once they are does not show that the count the tables refused is the rows by chance"
             }
+            Self::AnArrayWidthTheListsDoNotHave => {
+                "Polars makes an array of a width from the lists that have it and refuses a list of another length when the rows run, which the tables measured on lists of one length"
+            }
+            Self::ANullElementOfACount => {
+                "the tables measure the element of a count of matches with a whole number, which cannot be converted to the dtype Null that a null given as the element is, where Polars takes the null as the element"
+            }
             Self::AStructTakenForAPredicate => {
                 "Polars compares a struct field by field and gives a struct, which a condition takes for its predicate and runs neither branch for, where the tables measured the comparison as giving a Boolean and judged the branches"
             }
@@ -752,7 +780,7 @@ impl Limit {
                 "a count of values that the data decide is one value by what they are made of, which no rows, ties or nulls in the columns change, where the tables measured counts that the rows decide"
             }
             Self::AGatherBeyondTheRows => {
-                "a gather refuses a place beyond the rows it follows when they run, and every place where the table has none, where the tables measured a gather that gives a null for it"
+                "a gather, or a list's or an array's get, refuses a place beyond the rows it follows when they run, and every place where the table has none, where the tables measured one that gives a null for it"
             }
             Self::APartPolarsFoldsToANull => {
                 "Polars folds a comparison or an arithmetic with a null literal into a null before it runs what that call followed, so a part inside it is never met, where the tables judged the part as written"
@@ -1252,27 +1280,61 @@ fn count_named(reason: &str) -> Option<i64> {
     }
 }
 
-/// Whether `call` is a `top_k` or a `bottom_k` whose count is the literal `named`, below zero or
-/// beyond an index of 32 bits.
+/// The parameters of `call` that Polars reads as an index of 32 bits, where `call` is a `top_k`
+/// or a `bottom_k`, which keep `k` values, or a list's `gather_every`, which takes every `n`th
+/// from an `offset`.
+fn index_parameters(call: &Call) -> &'static [&'static str] {
+    match call.entry_id() {
+        "Expr.top_k" | "Expr.bottom_k" => &["k"],
+        "Expr.list.gather_every" => &["n", "offset"],
+        _ => &[],
+    }
+}
+
+/// The parameters of `call` that are given the literal count `named`, below zero or beyond an
+/// index of 32 bits.
+fn parameters_given_the_count(call: &Call, named: i64) -> Vec<&'static str> {
+    if !(named < 0 || named > i64::from(u32::MAX)) {
+        return Vec::new();
+    }
+    index_parameters(call)
+        .iter()
+        .copied()
+        .filter(|parameter| {
+            matches!(call.argument(parameter), Some(Value::Expression(count))
+            if count.links().is_empty()
+                && matches!(count.start(), Start::Call(literal) if whole_number_of(literal) == Some(named)))
+        })
+        .collect()
+}
+
+/// Whether `call` is a `top_k`, a `bottom_k` or a list's `gather_every` whose count is the literal
+/// `named`, below zero or beyond an index of 32 bits.
 fn is_a_count_no_index_holds(call: &Call, named: i64) -> bool {
-    (named < 0 || named > i64::from(u32::MAX))
-        && (is(call, "Expr.top_k") || is(call, "Expr.bottom_k"))
-        && matches!(call.argument("k"), Some(Value::Expression(count))
-        if count.links().is_empty()
-            && matches!(count.start(), Start::Call(literal) if whole_number_of(literal) == Some(named)))
+    !parameters_given_the_count(call, named).is_empty()
 }
 
 /// Whether Polars still refuses the same value at the same stage after each matching count is 1.
 fn refused_with_valid_index_counts(case: &Case, named: i64, refusal: &Refusal) -> Option<bool> {
     let control = case_changed(case, &|call| {
-        if !is_a_count_no_index_holds(call, named) {
+        let counts = parameters_given_the_count(call, named);
+        if counts.is_empty() {
             return None;
         }
-        checked_call(
-            entry_of(call),
-            vec![("k", Value::Expression(the_number_one()?))],
-        )
-        .ok()
+        let one = the_number_one()?;
+        let given: Vec<(&str, Value)> = call
+            .arguments()
+            .iter()
+            .map(|given| {
+                let value = if counts.contains(&given.parameter()) {
+                    Value::Expression(one.clone())
+                } else {
+                    given.value().clone()
+                };
+                (given.parameter(), value)
+            })
+            .collect();
+        checked_call(entry_of(call), given).ok()
     });
     changed(control, case).map(|control| {
         (0..RUNS).any(|_| {
@@ -4945,14 +5007,35 @@ fn applies(
             // The rows hold the places a gather is given, and a table with no rows has none that
             // is within them. The gather is the cause where Polars stops refusing for a place out
             // of bounds once each gather is told to give a null for one, as the tables measured it.
-            unplaced(refusal)
-                && matches!(refusal.stage, Stage::Rows | Stage::Empty)
-                && refusal.reason.contains(A_PLACE_OUT_OF_BOUNDS)
+            // A place that an array's `get` is given as a literal is refused as the plan is made,
+            // for the width the array has, at the call, where the rows hold no other place.
+            ((unplaced(refusal) && matches!(refusal.stage, Stage::Rows | Stage::Empty))
+                || (refusal.stage == Stage::Schema
+                    && refusal.reason.contains(AN_ARRAYS_PLACE_OUT_OF_BOUNDS)))
+                && says_a_place_is_out_of_bounds(&refusal.reason)
                 && held
                     .iter()
                     .any(|(_, held)| any_call(held, &is_a_gather_that_may_refuse))
                 && refused_for_a_place_out_of_bounds_with_gathers_that_give_nulls(case)
                     == Some(false)
+        }
+        (Limit::AnArrayWidthTheListsDoNotHave, Disagreement::PolarsRefuses(refusal)) => {
+            unplaced(refusal)
+                && refusal.stage == Stage::Rows
+                && width_named(&refusal.reason).is_some_and(|named| {
+                    held.iter()
+                        .any(|(_, held)| any_call(held, &|call| is_a_to_array_of(call, named)))
+                        && refused_for_a_width_without_arrays(case, named) == Some(false)
+                })
+        }
+        (Limit::ANullElementOfACount, Disagreement::PolarsAllows(refused)) => {
+            matches!(refused.source, Source::Polars)
+                && refused.reason.contains("to `null` failed")
+                && locate(case, &refused.place)
+                    .call
+                    .is_some_and(is_a_count_of_a_null)
+                && the_tables_stop_refusing_a_conversion_to_null_for_typed_elements(case)
+                    == Some(true)
         }
         _ => false,
     }
@@ -5134,17 +5217,35 @@ fn refused_for_a_conversion_of_text_without_the_json(case: &Case) -> Option<bool
     })
 }
 
-/// What Polars refuses a gather with when a place is beyond what it follows.
-const A_PLACE_OUT_OF_BOUNDS: &str = "gather indices are out of bounds";
+/// What Polars refuses a gather, and a list's or an array's `get`, with when a place is beyond
+/// what it follows.
+const PLACES_OUT_OF_BOUNDS: [&str; 3] = [
+    "gather indices are out of bounds",
+    "get index is out of bounds",
+    AN_ARRAYS_PLACE_OUT_OF_BOUNDS,
+];
 
-/// Whether the call is a gather that is not told to give a null for a place out of bounds.
-fn is_a_gather_that_may_refuse(call: &Call) -> bool {
-    is(call, "Expr.gather")
-        && !matches!(call.argument("null_on_oob"), Some(Value::Flag(Some(true))))
+/// What Polars says at the plan of a place that an array's `get` is given beyond the array's width.
+const AN_ARRAYS_PLACE_OUT_OF_BOUNDS: &str = "is out of bounds for array of width";
+
+/// Whether the reason is Polars' for a place beyond what a gather or a `get` follows.
+fn says_a_place_is_out_of_bounds(reason: &str) -> bool {
+    PLACES_OUT_OF_BOUNDS
+        .iter()
+        .any(|words| reason.contains(words))
 }
 
-/// The case with each gather told to give a null for a place out of bounds, as the tables
-/// measured it.
+/// Whether the call is a gather, or a `get` of a list or an array, that is not told to give a null
+/// for a place out of bounds.
+fn is_a_gather_that_may_refuse(call: &Call) -> bool {
+    matches!(
+        call.entry_id(),
+        "Expr.gather" | "Expr.list.get" | "Expr.arr.get"
+    ) && !matches!(call.argument("null_on_oob"), Some(Value::Flag(Some(true))))
+}
+
+/// The case with each gather, and each `get`, told to give a null for a place out of bounds, as
+/// the tables measured it.
 fn case_with_gathers_that_give_nulls(case: &Case) -> Option<Case> {
     case_changed(case, &|call| {
         if !is_a_gather_that_may_refuse(call) {
@@ -5157,7 +5258,7 @@ fn case_with_gathers_that_give_nulls(case: &Case) -> Option<Case> {
             .map(|given| (given.parameter(), given.value().clone()))
             .collect();
         given.push(("null_on_oob", Value::Flag(Some(true))));
-        checked_call(dageist_catalog::entry("Expr.gather")?, given).ok()
+        checked_call(entry_of(call), given).ok()
     })
 }
 
@@ -5168,8 +5269,120 @@ fn refused_for_a_place_out_of_bounds_with_gathers_that_give_nulls(case: &Case) -
         (0..RUNS).any(|_| {
             observe(&control)
                 .refusal
-                .is_some_and(|refusal| refusal.reason.contains(A_PLACE_OUT_OF_BOUNDS))
+                .is_some_and(|refusal| says_a_place_is_out_of_bounds(&refusal.reason))
         })
+    })
+}
+
+/// What Polars refuses `to_array` with when a list is not of the width.
+const A_WIDTH_NOT_ALL_HAVE: &str = "not all elements have the specified width ";
+
+/// The width a refusal says not all elements have.
+fn width_named(reason: &str) -> Option<i64> {
+    reason
+        .strip_prefix(A_WIDTH_NOT_ALL_HAVE)?
+        .split(|character: char| !character.is_ascii_digit())
+        .next()?
+        .parse()
+        .ok()
+}
+
+/// Whether `call` is a `to_array` of the width `named`.
+fn is_a_to_array_of(call: &Call, named: i64) -> bool {
+    is(call, "Expr.list.to_array")
+        && matches!(call.argument("width"), Some(Value::Integer(width)) if *width == named)
+}
+
+/// The case with each `to_array` of the width `named` made a `head` of that many values, which
+/// keeps each list as it is where it is not longer.
+fn case_with_heads_for_arrays(case: &Case, named: i64) -> Option<Case> {
+    case_changed(case, &|call| {
+        if !is_a_to_array_of(call, named) {
+            return None;
+        }
+        let count = checked_expression(
+            Start::Call(
+                checked_call(
+                    dageist_catalog::entry("polars.lit")?,
+                    vec![("value", Value::Integer(named))],
+                )
+                .ok()?,
+            ),
+            Vec::new(),
+        )
+        .ok()?;
+        checked_call(
+            dageist_catalog::entry("Expr.list.head")?,
+            vec![("n", Value::Expression(count))],
+        )
+        .ok()
+    })
+}
+
+/// Whether Polars refuses the case for a width that not all elements have still when no `to_array`
+/// of that width makes an array: the width is then no cause. `None` where none does.
+fn refused_for_a_width_without_arrays(case: &Case, named: i64) -> Option<bool> {
+    changed(case_with_heads_for_arrays(case, named), case).map(|control| {
+        (0..RUNS).any(|_| {
+            observe(&control)
+                .refusal
+                .is_some_and(|refusal| width_named(&refusal.reason).is_some())
+        })
+    })
+}
+
+/// Whether `call` is a `count_matches` of a list or an array given the null literal as its
+/// element.
+fn is_a_count_of_a_null(call: &Call) -> bool {
+    matches!(
+        call.entry_id(),
+        "Expr.list.count_matches" | "Expr.arr.count_matches"
+    ) && matches!(call.argument("element"), Some(Value::Expression(element))
+        if is_the_bare_null_literal(element))
+}
+
+/// The case with each null given as the element of a count of matches a null of the dtype of the
+/// values the list holds, which the tables measure as that dtype and not as a whole number.
+fn case_with_typed_null_elements(case: &Case) -> Option<Case> {
+    let dtype = case.receiver.element()?.class().example_dtype();
+    let dtype = DocumentDtype::new(dtype, TimeZonePolicy::Validate).ok()?;
+    case_changed(case, &|call| {
+        if !is_a_count_of_a_null(call) {
+            return None;
+        }
+        let null = checked_call(
+            dageist_catalog::entry("polars.lit")?,
+            vec![
+                ("value", Value::Flag(None)),
+                ("dtype", Value::Dtype(dtype.clone())),
+            ],
+        )
+        .ok()?;
+        let element = checked_expression(Start::Call(null), Vec::new()).ok()?;
+        let given: Vec<(&str, Value)> = call
+            .arguments()
+            .iter()
+            .map(|given| {
+                let value = if given.parameter() == "element" {
+                    Value::Expression(element.clone())
+                } else {
+                    given.value().clone()
+                };
+                (given.parameter(), value)
+            })
+            .collect();
+        checked_call(entry_of(call), given).ok()
+    })
+}
+
+/// Whether the tables stop refusing a conversion to Null once each null element is typed as the
+/// values the list holds. `None` where none is.
+fn the_tables_stop_refusing_a_conversion_to_null_for_typed_elements(case: &Case) -> Option<bool> {
+    changed(case_with_typed_null_elements(case), case).map(|control| {
+        !matches!(
+            predict(&control).verdict,
+            Verdict::Refuses(refused) if refused.reason.contains("to `null` failed")
+        )
     })
 }
 
@@ -12829,6 +13042,8 @@ mod tests {
             "uncovered-a-gather-beyond-the-rows.case",
             "uncovered-a-gather-beyond-the-rows--in-a-filter.case",
             "uncovered-a-gather-beyond-the-rows--in-a-pivot-aggregate.case",
+            "uncovered-a-gather-beyond-the-rows--in-a-list-get.case",
+            "uncovered-a-gather-beyond-the-rows--in-an-arr-get.case",
         ] {
             assert_eq!(
                 excused_by_kept(name),
@@ -12889,6 +13104,88 @@ mod tests {
                 Vec::new()
             ),
             Vec::<Limit>::new()
+        );
+    }
+
+    #[test]
+    fn a_get_told_to_give_a_null_is_no_cause_of_a_place_out_of_bounds() {
+        for entry in ["Expr.list.get", "Expr.arr.get"] {
+            let telling = select(vec![chain_of(
+                column("g"),
+                vec![call(
+                    entry,
+                    vec![
+                        ("index", Value::Expression(chain(column("b"), &[]))),
+                        ("null_on_oob", Value::Flag(Some(true))),
+                    ],
+                )],
+            )]);
+            for reason in [
+                "get index is out of bounds",
+                "get index 5 is out of bounds for array of width 2",
+            ] {
+                assert_eq!(
+                    polars_refuses(&telling, None, Stage::Rows, reason, Vec::new()),
+                    Vec::<Limit>::new(),
+                    "{entry}: {reason}"
+                );
+            }
+        }
+    }
+
+    // ----- A count no index holds, in the step of a list's gather_every
+
+    #[test]
+    fn a_step_beyond_an_index_of_a_list_is_excused_where_each_count_is_why() {
+        assert_eq!(
+            excused_by_kept("uncovered-a-count-no-index-holds--in-a-gather-every.case"),
+            vec![Limit::ACountNoIndexHolds]
+        );
+    }
+
+    // ----- A width the lists do not have
+
+    #[test]
+    fn an_array_width_is_excused_where_the_lists_do_not_have_it() {
+        for name in [
+            "uncovered-an-array-width-the-lists-do-not-have.case",
+            "uncovered-an-array-width-the-lists-do-not-have--in-a-pivot-aggregate.case",
+        ] {
+            assert_eq!(
+                excused_by_kept(name),
+                vec![Limit::AnArrayWidthTheListsDoNotHave],
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_width_is_no_cause_where_no_to_array_has_it() {
+        let no_array = select(vec![chain(column("a"), &["Expr.cum_sum"])]);
+        assert_eq!(
+            polars_refuses(
+                &no_array,
+                None,
+                Stage::Rows,
+                "not all elements have the specified width 2",
+                Vec::new()
+            ),
+            Vec::<Limit>::new()
+        );
+        assert_eq!(
+            width_named("not all elements have the specified width 2"),
+            Some(2)
+        );
+        assert_eq!(width_named("a width of 2"), None);
+    }
+
+    // ----- A null given as the element of a count
+
+    #[test]
+    fn a_null_element_the_tables_cannot_convert_is_excused_where_the_null_is_why() {
+        assert_eq!(
+            excused_by_kept("uncovered-a-null-element-of-a-count.case"),
+            vec![Limit::ANullElementOfACount]
         );
     }
 
