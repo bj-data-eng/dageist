@@ -163,8 +163,9 @@ pub enum Rule {
     /// cut as an array, which is what `as_array` is set for, are constant whole numbers: Polars reads
     /// them from the expressions as they are typed, refuses a column, a number with a fraction typed in
     /// without a whole number dtype, a text or a null when it builds the expression, saying that the
-    /// length must be a constant whole number, and panics where one is a calculation by an operator that
-    /// it cannot subtract, a sum or a product of numbers typed in, or a difference past the whole numbers.
+    /// offset or the length must be a constant whole number, and panics where one is a calculation by an
+    /// operator that it cannot subtract, a sum or a product of numbers typed in, or a difference past the
+    /// whole numbers.
     ArrayCutIsOfAConstant,
     /// A place typed in as a whole number that `get` reads of each array, and that is not given a null
     /// where it lies beyond the array, lies within the width of the array: Polars refuses a place
