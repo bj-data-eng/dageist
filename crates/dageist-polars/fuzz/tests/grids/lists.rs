@@ -2772,7 +2772,7 @@ fn an_array_cut_as_an_array_by_a_number_typed_in_is_what_polars_says() {
         thinned_words(),
     )
     .judge(judge_value)
-    .assert_agree(&known_cuts(), 48_576);
+    .assert_agree(&known_cuts(), 72_864);
 }
 
 #[test]
@@ -2787,7 +2787,7 @@ fn an_array_cut_as_an_array_by_every_number_typed_in_is_what_polars_says() {
         literals::dtype_words_of_run(),
     )
     .judge(judge_value)
-    .assert_agree(&known_cuts(), 53_856);
+    .assert_agree(&known_cuts(), 80_784);
 }
 
 #[test]
@@ -2809,7 +2809,7 @@ fn an_array_cut_as_an_array_by_a_column_or_a_calculation_is_what_polars_says() {
         ),
     )
     .judge(judge_value)
-    .assert_agree(&known, 3_680);
+    .assert_agree(&known, 5_520);
 }
 
 #[test]
@@ -2824,7 +2824,7 @@ fn the_place_get_reads_of_an_array_is_within_its_width_as_polars_says() {
         thinned_words(),
     )
     .judge(judge_value)
-    .assert_agree(&known_cuts(), 36_432);
+    .assert_agree(&known_cuts(), 54_648);
 }
 
 #[test]
@@ -2839,5 +2839,5 @@ fn every_place_get_reads_of_an_array_is_within_its_width_as_polars_says() {
         literals::dtype_words_of_run(),
     )
     .judge(judge_value)
-    .assert_agree(&known_cuts(), 40_392);
+    .assert_agree(&known_cuts(), 60_588);
 }
