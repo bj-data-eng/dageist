@@ -23,7 +23,9 @@ use dageist_polars_fuzz::doc::{
 use dageist_polars_fuzz::judge::{Case as WorkerCase, Connections, Depth};
 use dageist_polars_fuzz::literals::{self, Written};
 use dageist_polars_fuzz::parity::{self, Difference};
-use dageist_polars_fuzz::{ask as direct, asked_policy, axes, fixture_engine, with_engine, world};
+use dageist_polars_fuzz::{
+    ask as direct, asked_policy, axes, fixture_engine, panics, with_engine, world,
+};
 use polars::prelude::*;
 use serde_json::{Value, json};
 
@@ -385,7 +387,7 @@ fn walk_says(report: &Report) -> Said {
 /// What Polars says of the document on a table with no rows, as the tables count a combination.
 fn empty_says(document: &Document) -> Said {
     let empty = frame().clear();
-    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+    match panics::watch(|| {
         let report = with_engine(|context| {
             document.run_on(
                 &inputs(),
@@ -405,7 +407,7 @@ fn empty_says(document: &Document) -> Said {
             });
         }
         Ok(polars_says(&report))
-    })) {
+    }) {
         Ok(Ok(answer)) => answer,
         Ok(Err(RunError::Engine(error))) => panic!("the in-process run failed: {error}"),
         Ok(Err(error)) => Said::Refuses(first_line(&error)),
@@ -420,7 +422,7 @@ fn direct_answer(
     check_empty: bool,
 ) -> Result<(Said, Option<Dtype>), String> {
     let connected = direct::Connected::tables(&table);
-    let asked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+    let asked = panics::watch(|| {
         direct::guarded(step, || {
             let planned = direct::plan(step, 0, frame(), connected)
                 .ok_or("the direct Polars oracle could not build the step")?;
@@ -453,7 +455,7 @@ fn direct_answer(
                 });
             Ok((Said::Accepts, dtype))
         })
-    }));
+    });
     match asked {
         Ok(answer) => answer.map_err(str::to_owned),
         Err(_) => Ok((Said::Refuses(POLARS_PANICKED.to_owned()), None)),
@@ -689,7 +691,7 @@ fn ask(case: &Case) -> Result<Found, String> {
     let document = Document::read(&document(vec![value]), asked_policy())
         .map_err(|error| format!("unreadable: {error}"))?;
     // A panic of Polars' is a refusal where the rows run, as the tables count it.
-    let (report, panicked) = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+    let (report, panicked) = match panics::watch(|| {
         with_engine(|context| {
             document.run_on(
                 &inputs(),
@@ -697,7 +699,7 @@ fn ask(case: &Case) -> Result<Found, String> {
                 context,
             )
         })
-    })) {
+    }) {
         Ok(report) => (report, false),
         Err(_) => (
             with_engine(|context| {
@@ -740,7 +742,7 @@ fn ask(case: &Case) -> Result<Found, String> {
     // in class, as Polars gives `std` of a list of text the schema of the text and a float.
     let rows = (polars == Said::Accepts)
         .then(|| {
-            let rows = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let rows = panics::watch(|| {
                 with_engine(|context| {
                     document.rows(
                         &inputs(),
@@ -750,7 +752,7 @@ fn ask(case: &Case) -> Result<Found, String> {
                         context,
                     )
                 })
-            }));
+            });
             match rows {
                 Ok(Ok(rows)) => Some(rows),
                 Ok(Err(RowsError::Engine(error))) => panic!("the in-process rows failed: {error}"),
@@ -945,18 +947,19 @@ fn with_worker(value: Value, crashed: bool, judged: Judged<Verdict>) -> Judged<V
 }
 
 fn judge_namespace(case: &Case) -> Judged<Verdict> {
-    let (verdict, crashed) =
-        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ask(case))) {
-            Ok(Ok(found)) => {
-                let crashed = found.polars == Said::Refuses(POLARS_PANICKED.to_owned());
-                (compare_namespace(case, &found), crashed)
-            }
-            Ok(Err(error)) => (Verdict(Kind::Unreadable, error), false),
-            Err(_) => (
-                Verdict(Kind::Panics, "the namespace judge panicked".to_owned()),
-                true,
-            ),
-        };
+    let (verdict, crashed) = // The asks of Polars inside `ask` are watched one by one; this catches what the judge itself
+    // panics on, which no ask of Polars is.
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ask(case))) {
+        Ok(Ok(found)) => {
+            let crashed = found.polars == Said::Refuses(POLARS_PANICKED.to_owned());
+            (compare_namespace(case, &found), crashed)
+        }
+        Ok(Err(error)) => (Verdict(Kind::Unreadable, error), false),
+        Err(_) => (
+            Verdict(Kind::Panics, "the namespace judge panicked".to_owned()),
+            true,
+        ),
+    };
     if verdict.0 == Kind::Unreadable {
         return Judged::new(verdict);
     }
@@ -1303,7 +1306,7 @@ fn polars_and_walk_say(
     let (value, path) = step_of(Place::Select, column, links);
     let document = Document::read(&document(vec![value]), asked_policy())
         .map_err(|error| error.to_string())?;
-    let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+    let ran = panics::watch(|| {
         with_engine(|context| {
             document.run_on(
                 &inputs(),
@@ -1311,7 +1314,7 @@ fn polars_and_walk_say(
                 context,
             )
         })
-    }));
+    });
     let report = match ran {
         Ok(Ok(report)) => report,
         Ok(Err(RunError::Engine(error))) => panic!("the in-process run failed: {error}"),
