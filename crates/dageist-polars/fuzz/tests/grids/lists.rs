@@ -445,7 +445,7 @@ fn direct_answer(
             };
             if check_empty {
                 if direct::collect(step, 0, &frame().clear(), connected, usize::MAX).is_err() {
-                    return Ok((Said::Refuses("the table with no rows".to_owned()), None));
+                    return Ok((Said::Refuses(NO_ROWS.to_owned()), None));
                 }
                 if schema_differs(&rows, &schema) {
                     return Ok((
@@ -503,6 +503,9 @@ enum Receiver {
     Column,
     OneValue,
     Count,
+    /// The first row of the column, which a table with no rows gives no value for and which is no
+    /// null where the table has rows.
+    FirstRow,
 }
 
 impl Receiver {
@@ -513,6 +516,7 @@ impl Receiver {
             Self::Column => Vec::new(),
             Self::OneValue => vec![call("Expr.first", json!({}))],
             Self::Count => vec![call("Expr.head", json!({ "n": whole(2) }))],
+            Self::FirstRow => vec![call("Expr.head", json!({ "n": whole(1) }))],
         }
     }
 }
@@ -685,8 +689,8 @@ impl Case {
 /// at the end of the expression, in a `select`.
 struct Found {
     polars: Said,
-    /// Whether Polars accepted the document at the schema, where it then panicked on the rows: what
-    /// its schema says is held to the walk's whatever the rows do.
+    /// Whether Polars accepted the document at the schema, where it then panicked on the rows or on
+    /// a table with no rows: what its schema says is held to the walk's whatever the rows do.
     schema_accepted_before_a_panic: bool,
     walk: Said,
     /// Why the walk does not know, where it does not.
@@ -747,14 +751,19 @@ fn ask(case: &Case) -> Result<Found, String> {
             walked_count: None,
         });
     }
-    let schema_accepted_before_a_panic = panicked && polars_says(&report) == Said::Accepts;
+    // The schema stage's own outcome: where the rows panic, the report is the plan's, which counts
+    // no rows and so says nothing of them, and where a table with no rows panics, the report is the
+    // rows' of the table. Either way Polars gave its schema before the rows failed.
+    let schema_accepted = matches!(report.steps()[0].outcome(), Outcome::Valid { .. });
     let mut polars = if panicked {
         Said::Refuses(POLARS_PANICKED.to_owned())
     } else {
         polars_says(&report)
     };
+    let mut schema_accepted_before_a_panic = panicked && schema_accepted;
     if polars == Said::Accepts && empty_says(&document) != Said::Accepts {
-        polars = Said::Refuses("the table with no rows".to_owned());
+        polars = Said::Refuses(NO_ROWS.to_owned());
+        schema_accepted_before_a_panic = schema_accepted;
     }
     // What the rows give, which the tables count as the dtype when the schema and the rows agree
     // in class, as Polars gives `std` of a list of text the schema of the text and a float.
@@ -942,6 +951,9 @@ impl grid::Outcome for Verdict {
 /// What Polars said where the rows ran and it panicked, which reached the caller of the run.
 const POLARS_PANICKED: &str = "Polars panicked";
 
+/// What the judge says of a document that fails on a table with no rows, as the tables count it.
+const NO_ROWS: &str = "the table with no rows";
+
 /// The tables the documents of the sweep connect, as the worker is given them.
 fn connected() -> Connections {
     Connections::new()
@@ -1067,16 +1079,25 @@ fn compare_namespace(case: &Case, said: &Found) -> Verdict {
             Some(After::Value { shape, .. }) => Some(shape),
             _ => None,
         };
-        let polars_shape = said.polars_values.map(|height| match height {
-            1 => Shape::One,
-            3 => Shape::Many,
+        // The first rows of a column are at most that many values, which the walk says as a count.
+        let at_most = match case.receiver {
+            Receiver::Count => Some(2),
+            Receiver::FirstRow => Some(1),
+            Receiver::Column | Receiver::OneValue => None,
+        };
+        let polars_shape = said.polars_values.map(|height| match (height, at_most) {
+            (_, Some(_)) => Shape::Counted,
+            (1, None) => Shape::One,
+            (3, None) => Shape::Many,
             _ => Shape::Counted,
         });
-        if case.receiver == Receiver::Count && said.walked_count != Some(Count::AtMost(2)) {
+        if let Some(most) = at_most
+            && said.walked_count != Some(Count::AtMost(most))
+        {
             return Verdict(
                 Kind::Count,
                 format!(
-                    "the first two values give at most two, the walk says {:?}",
+                    "the first rows give at most {most}, the walk says {:?}",
                     said.walked_count
                 ),
             );
@@ -2708,10 +2729,11 @@ fn few_arrays() -> Choices<Held> {
     })
 }
 
-/// The receivers of the grids of the cuts of an array that make an array: the column, and one value
-/// of it. The rows of the column hold a null, which Polars makes the array of the cut from with a
-/// panic, so the walk's width and dtype are held to Polars on the one value, where no row is null.
-const CUT_RECEIVERS: [Receiver; 2] = [Receiver::Column, Receiver::OneValue];
+/// The receivers of the grids of the cuts of an array that make an array: the column, one value of
+/// it, and its first row. The rows of the column hold a null, which Polars makes the array of the cut
+/// from with a panic, and the one value of a table with no rows is a null too, so the first row is
+/// the receiver whose rows run on both tables: the walk's width and dtype are held to the rows there.
+const CUT_RECEIVERS: [Receiver; 3] = [Receiver::Column, Receiver::OneValue, Receiver::FirstRow];
 
 fn the_cuts() -> Choices<ValueCall> {
     calls_among(|label| label.contains("as_array true"))
