@@ -940,10 +940,28 @@ pub fn settle(case: &Case, refused: &Refused) -> Option<Settled> {
     })
 }
 
+/// The chain through the call the tables refused, and the id of the call it ends in. `None` where
+/// the place holds no expression.
+pub fn chain_through_the_refused_call(
+    case: &Case,
+    refused: &Refused,
+) -> Option<(Expression, String)> {
+    let found = find(case, &refused.place)?;
+    let chain = chain_through(&found)?;
+    let last = match chain.links().last() {
+        Some(link) => link.entry_id().to_owned(),
+        None => match chain.start() {
+            Start::Call(start) => start.entry_id().to_owned(),
+            Start::Input(_) | Start::Hole => return None,
+        },
+    };
+    Some((chain, last))
+}
+
 /// The cases that ask Polars about the part the tables refused, alone, as [`settle`] does, without
 /// asking: the case of the part, and the case of what stands before the refused call in it, which
 /// is none where the call starts the chain. `None` where the part has no probe.
-pub fn cases_of_the_part(case: &Case, refused: &Refused) -> Option<(Case, Option<Case>)> {
+pub fn cases_of_the_part(case: &Case, refused: &Refused) -> Option<Part> {
     let found = find(case, &refused.place)?;
     let probe = probe_of_the_part(&found, &refused.source)?;
     let run = |part: Expression, filter: bool| {
@@ -959,7 +977,21 @@ pub fn cases_of_the_part(case: &Case, refused: &Refused) -> Option<(Case, Option
         Some(before) => Some(run(before, false)?),
         None => None,
     };
-    Some((run(probe.part, probe.filter)?, before))
+    Some(Part {
+        part: run(probe.part, probe.filter)?,
+        before,
+        tables: tables_of(&found, None),
+    })
+}
+
+/// The part the tables refused, asked alone: its case, the case of what stands before the refused
+/// call, and the tables it is asked on, which are the other table's where the part is a join's
+/// right key.
+#[derive(Debug)]
+pub struct Part {
+    pub part: Case,
+    pub before: Option<Case>,
+    pub tables: Tables,
 }
 
 /// The cases that ask Polars about the part a count was refused at, alone, as [`settle`] does,

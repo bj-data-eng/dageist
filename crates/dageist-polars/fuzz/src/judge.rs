@@ -198,6 +198,14 @@ pub struct Question {
     /// question: a walk that refuses nothing and cannot tell a step for them does not allow it, as
     /// one that refuses nothing and tells nothing does.
     pub cannot_tell_counts: fn(&str) -> bool,
+    /// Whether Polars is asked of a table with no rows as well, and a refusal there is its
+    /// refusal: the tables count a combination as allowed only where Polars runs it on the rows of
+    /// a table and on none.
+    pub empty_table: bool,
+    /// Whether the class the walk gives is held to the dtype Polars gives where Polars worked out
+    /// the schema of a step the walk allows and then refused or panicked on the rows or on the
+    /// table with no rows: the schema is what Polars said before it read them.
+    pub dtypes_beyond_the_rows: bool,
 }
 
 impl Question {
@@ -210,7 +218,27 @@ impl Question {
             depth: Depth::Plan,
             dtypes: false,
             cannot_tell_counts: |_| false,
+            empty_table: false,
+            dtypes_beyond_the_rows: false,
         }
+    }
+
+    /// The same question, which also asks Polars of a table with no rows where it accepted the
+    /// step, and takes a refusal there as Polars' refusal of the step.
+    #[must_use]
+    pub const fn with_the_empty_table(mut self) -> Self {
+        self.empty_table = true;
+        self
+    }
+
+    /// The same question, which holds the class the walk gives to the dtype Polars gives also
+    /// where Polars worked out the schema and then refused or panicked on the rows or on the table
+    /// with no rows. It holds the dtypes only where `dtypes` does, and a step the walk allows.
+    #[must_use]
+    pub const fn with_dtypes_beyond_the_rows(mut self) -> Self {
+        self.dtypes = true;
+        self.dtypes_beyond_the_rows = true;
+        self
     }
 
     /// The same question, asked to the depth.
@@ -455,6 +483,8 @@ const SCHEMA: &str = "the schema";
 const ROWS: &str = "the rows";
 /// What a tally counts of a cell in which Polars panicked.
 const POLARS_PANICKED: &str = "Polars panicked";
+/// What Polars' words begin with where it refused the table with no rows only.
+pub const ON_NO_ROWS: &str = "the table with no rows";
 
 fn first_line(text: &str) -> String {
     text.lines().next().unwrap_or_default().trim().to_owned()
@@ -568,7 +598,7 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
             .spent("the walk", walk_spent)
             .spent("Polars", polars_spent)
     };
-    let (polars, at_build, mut panicked) = match asked {
+    let (mut polars, at_build, mut panicked) = match asked {
         // A step that holds what cannot be asked, a hole, is no cell that Polars judged.
         Ok(None) => {
             return (
@@ -585,6 +615,23 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
             Some(panic),
         ),
     };
+    // The table with no rows is asked where Polars took the rows of the table, as the tables count
+    // a combination: what it refuses there it refuses.
+    if question.empty_table && polars.is_none() {
+        let empty = case.working.clear();
+        match panics::watch(|| match ask::schema_of(step, 0, &empty, connected) {
+            Some(Err(refused)) => Some(refused.reason),
+            Some(Ok(_)) => ask::collect(step, 0, &empty, connected, 100).err(),
+            None => None,
+        }) {
+            Ok(Some(reason)) => polars = Some(format!("{ON_NO_ROWS}: {reason}")),
+            Ok(None) => {}
+            Err(panic) => {
+                polars = Some(format!("{ON_NO_ROWS}: Polars panicked: {panic}"));
+                panicked = Some(panic);
+            }
+        }
+    }
     let outcome = match (walk_said, polars) {
         // A chain the walk refuses is refused whatever Polars does of it, and a step the walk cannot
         // tell is not allowed by it: a panic of Polars on either is no disagreement. Where the walk
@@ -612,7 +659,10 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
         (None, None)
             if question.dtypes && walk.refusal().is_none() && walk.not_known().is_none() =>
         {
-            match panics::watch(|| dtype_difference(step, &walk, case, connected)) {
+            match panics::watch(|| {
+                ask::plan(step, 0, &case.working, connected)
+                    .and_then(|planned| dtype_difference(step, &walk, &planned))
+            }) {
                 Ok(difference) => difference.map_or(Outcome::BothAllow, Outcome::DtypeDiffers),
                 Err(panic) => {
                     let words = panic.to_string();
@@ -625,6 +675,28 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
         (Some(_), Some(_)) => Outcome::BothRefuse,
         (Some(walk), None) => Outcome::WalkRefusesOnly { walk },
         (None, Some(polars)) => Outcome::PolarsRefusesOnly { polars },
+    };
+    // Where Polars worked out the schema of a step the walk allows and then refused or panicked on
+    // the rows, the dtypes the walk gives are still held to the schema, which is what Polars said
+    // before it read them.
+    let outcome = if question.dtypes_beyond_the_rows
+        && matches!(
+            outcome,
+            Outcome::PolarsRefusesOnly { .. } | Outcome::PolarsPanicked(_)
+        )
+        && walk.refusal().is_none()
+        && walk.not_known().is_none()
+    {
+        match panics::watch(|| {
+            let planned = ask::plan(step, 0, &case.working, connected)?;
+            planned.schema.as_ref().ok()?;
+            dtype_difference(step, &walk, &planned)
+        }) {
+            Ok(Some(difference)) => Outcome::DtypeDiffers(difference),
+            Ok(None) | Err(_) => outcome,
+        }
+    } else {
+        outcome
     };
     let judged = judged(outcome);
     if panicked.is_some() {
@@ -641,10 +713,8 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
 fn dtype_difference(
     step: &dageist_editor::document::Step,
     walk: &dageist_editor::document::Walk,
-    case: &Case,
-    connected: Connected<'_>,
+    planned: &ask::Planned,
 ) -> Option<String> {
-    let planned = ask::plan(step, 0, &case.working, connected)?;
     for expression in walk.expressions() {
         let Some(trace) = planned
             .traces

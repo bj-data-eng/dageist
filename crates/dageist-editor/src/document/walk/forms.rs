@@ -64,10 +64,14 @@ impl Walker<'_> {
             return Ok(Some(rule_refusal(Rule::WindowInputIsNotCounted)));
         }
         // A group evaluates what maps a literal, and what replaces the values of one, with kernels
-        // that take no values beside it.
+        // that take no values beside it, as the aggregate of a pivot does for the values of each
+        // group it makes.
         if matches!(*cur, Cur::Value { .. })
             && receiver_is_literal
-            && matches!(context.outer(), Outer::Aggregate | Outer::Having)
+            && matches!(
+                context.outer(),
+                Outer::Aggregate | Outer::Having | Outer::PivotAggregate
+            )
             && !self.has_no_key()
             && let Some((parameter, given)) = given_values_beside_a_literal(
                 entry,

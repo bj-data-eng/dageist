@@ -626,8 +626,8 @@ pub(super) fn given_other_than_one_value<'a>(
 }
 
 /// Whether the call `entry` is given values for a parameter that gives as many as another, or one,
-/// of a count that is not as many as that: a count is not the rows, and two counts that are fixed and
-/// differ are not the same. Values of one and of many are judged by [`gives_other_numbers_of_values`].
+/// of a count that is not as many as that: a count is not the rows, two counts that are fixed and
+/// differ are not the same, and a count of more than one value is not one. Values of one and of many are judged by [`gives_other_numbers_of_values`].
 pub(super) fn replaces_by_another_count(
     entry: &Entry,
     arguments: &[(String, Operand)],
@@ -651,7 +651,15 @@ pub(super) fn replaces_by_another_count(
             AsManyAs::Parameter(other) => operand(other),
         };
         other.is_some_and(|other| {
-            (mine.0 == Shape::Counted || other.0 == Shape::Counted) && meet(mine, other).is_none()
+            let apart = (mine.0 == Shape::Counted || other.0 == Shape::Counted)
+                && meet(mine, other).is_none();
+            // What is met is not met by one value alone: Polars broadcasts the one value of what
+            // it meets to the values it is given, and not the values to the one, so a count of
+            // more than one value beside one is as many as it is not.
+            let more_than_one = mine.0 == Shape::Counted
+                && other.0 == Shape::One
+                && mine.1.most().is_none_or(|most| most > 1);
+            apart || more_than_one
         })
     })
 }
@@ -850,7 +858,9 @@ pub(super) fn given_values_beside_a_literal<'a>(
             (true, false) => refused.rows_in_having_beside,
         };
         match operand.shape {
-            Shape::Many if rows => Some((name.as_str(), "the values of the group")),
+            Shape::Many | Shape::Counted if rows => {
+                Some((name.as_str(), "the values of the group"))
+            }
             Shape::One
                 if !operand.literal
                     && ((refused.one_in_having && having) || (refused.one_in_agg && !having)) =>

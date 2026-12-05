@@ -67,6 +67,8 @@ fn key_question() -> Question {
         depth: Depth::Plan,
         dtypes: false,
         cannot_tell_counts: |_| false,
+        empty_table: false,
+        dtypes_beyond_the_rows: false,
     }
 }
 

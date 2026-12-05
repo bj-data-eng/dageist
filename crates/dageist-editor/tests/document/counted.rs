@@ -826,6 +826,59 @@ fn a_replacement_is_given_what_it_replaces_by_as_many_as_it_replaces_or_one() {
 }
 
 #[test]
+fn a_replacement_of_one_value_is_not_given_a_count_of_more_than_one_to_meet_it() {
+    // Polars broadcasts the one value of `old`, and of what a strict replacement follows, to the
+    // values of `new` and of `default`, and does not broadcast the values to the one: a count of
+    // two values beside one is refused, a count of at most one is not known to be.
+    let literal = |number: i64| {
+        chain(
+            call("polars.lit", json!({ "value": { "integer": number } })),
+            Vec::new(),
+        )
+    };
+    let replacing = |old: Value, new: Value| {
+        select_of(vec![on(
+            "a",
+            vec![call("Expr.replace", json!({ "old": old, "new": new }))],
+        )])
+    };
+    for (count, refused) in [(2, true), (1, false)] {
+        let walk = replacing(literal(1), on("a", vec![head(count)]));
+        if refused {
+            assert!(walk.refusal().is_some(), "new of {count} is refused");
+            assert_eq!(
+                refusal_source(&walk),
+                RefusalSource::Rule(Rule::ValuesMeetInCount),
+                "new of {count}"
+            );
+        } else {
+            assert_eq!(walk.refusal(), None, "new of {count}");
+        }
+    }
+    let strictly = |default: Value| {
+        select_of(vec![on(
+            "a",
+            vec![
+                call("Expr.first", json!({})),
+                call(
+                    "Expr.replace_strict",
+                    json!({ "old": on("a", vec![call("Expr.first", json!({}))]), "new": on("a", vec![call("Expr.first", json!({}))]), "default": default }),
+                ),
+            ],
+        )])
+    };
+    assert!(
+        strictly(on("a", vec![head(2)])).refusal().is_some(),
+        "default of 2"
+    );
+    assert_eq!(
+        refusal_source(&strictly(on("a", vec![head(2)]))),
+        RefusalSource::Rule(Rule::ValuesMeetInCount)
+    );
+    assert_eq!(strictly(literal(3)).refusal(), None);
+}
+
+#[test]
 fn a_search_gives_a_place_for_each_value_it_looks_for() {
     // The sorted values of `a` are searched for one value, for the rows, and for a count.
     let typed = chain(

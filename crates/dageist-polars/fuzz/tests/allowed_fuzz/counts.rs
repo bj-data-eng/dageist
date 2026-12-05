@@ -200,7 +200,7 @@ fn is_counting(call: &Call) -> bool {
 }
 
 /// The expressions a value holds, at any depth of lists and pairs.
-fn expressions_of(value: &Value) -> Vec<&Expression> {
+pub fn expressions_of(value: &Value) -> Vec<&Expression> {
     match value {
         Value::Expression(expression) => vec![expression],
         Value::Many(items) => items.iter().flat_map(expressions_of).collect(),
@@ -244,7 +244,7 @@ fn counting_places(case: &Case) -> usize {
 /// The case with the step holding only the item of its list that holds the refused place, where
 /// the step takes a list of expressions that stand alone: the other items are other expressions,
 /// and the counts they hold are not the refused one's. A join's keys are paired, so they stay.
-fn only_the_item(case: &Case, refused: &Refused) -> Option<Case> {
+pub fn only_the_item(case: &Case, refused: &Refused) -> Option<Case> {
     let step = &case.document.steps()[0];
     let call = step.call();
     let [Segment::Parameter(name), Segment::Item(at), ..] = refused.place.path() else {
