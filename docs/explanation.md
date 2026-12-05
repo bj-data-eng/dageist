@@ -956,7 +956,13 @@ What Polars does with each is what the tables say, and some of it is not what a 
   their dtypes, so where they differ the walk does not say whether Polars finds one. Polars
   refuses `new` of many values, or of a count of more than one, beside an `old` of one, and a
   `default` of many or of such a count beside a value of one, which the walk knows from the shapes
-  and holds to a rule. The grids of `replace` and `replace_strict` in
+  and holds to a rule. A replacement of one value is one value to the walk, but Polars checks
+  `old` for duplicates before it casts it to the dtype of what it replaces, and a column that the
+  cast makes equal values of (a column of whole numbers cast to `Boolean`, or of floats to a
+  whole number) gives a row for each, so what follows meets as many values as the data leave; the
+  rule stays strict where the streaming engine, which a step runs on, runs it and the in-memory
+  engine refuses it for the lengths on rows that leave another number. The campaign pins a case
+  of it. The grids of `replace` and `replace_strict` in
   `crates/dageist-polars/fuzz/tests/grids/replace.rs` hold each shape of the three, each literal,
   each class, each place and each `return_dtype` to Polars, and name what is left to the issues
   that name it.
