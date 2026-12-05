@@ -1733,7 +1733,7 @@ fn known_literal_receivers_of_nested_methods() -> Vec<Known<Kind>> {
             "a number typed without a dtype is no list and no array whatever dtype it comes to \
              take, and Polars refuses the method of one that follows it, where the walk waits for \
              the dtype of such a receiver and allows it: no walk rule refuses a method of a list \
-             or an array after a number yet",
+             or an array after a number yet (#227)",
         )
         .saying_one_of(&[
             "expected List data type for list operation, got: Unknown(",

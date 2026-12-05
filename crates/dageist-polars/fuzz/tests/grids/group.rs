@@ -515,8 +515,10 @@ fn known_nested_values(axis: &'static str) -> Vec<Known<Kind>> {
             Pattern::new().contains_one_of(axis, ["list.diff"]),
             "`diff` of a column of lists that are all null, as one chunk of the table's rows can \
              be, gives lists of Null where the plan says lists of the elements' dtype, and a key \
-             made of it fails Polars' own check of the planned dtype: the data decide it, as the \
-             rows of a pivot's aggregate do",
+             made of it fails Polars' own check of the planned dtype, a `debug_assert!` in \
+             `polars-expr/src/hash_keys.rs`, which fires only in a build with debug assertions, as \
+             this one is, and a release build does not check: the data decide it, as the rows of a \
+             pivot's aggregate do",
         )
         .saying("df.columns().iter().zip(self.schema.iter_values())")
         .shared(),

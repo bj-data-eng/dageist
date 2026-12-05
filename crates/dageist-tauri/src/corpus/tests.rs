@@ -386,7 +386,7 @@ fn the_corpus_holds_each_outcome_of_a_step_each_state_of_its_rows_and_each_cause
 const NOT_HELD: &[(&str, &str)] = &[
     (
         "place-is-not-a-struct",
-        "no document the corpus plans reads a place of each list by a struct; the grid of the list and array methods that take a value holds each cell of it to Polars",
+        "no document the corpus plans reads a place of each list by a struct; the grid of struct places in `lists.rs` holds each cell of it to Polars, which panics on one where the rows run, as its panic watch records",
     ),
     (
         "literal-beside-values-in-a-group",

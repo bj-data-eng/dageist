@@ -93,8 +93,8 @@ pub fn literal_parameters(name: &'static str) -> Choices<Param> {
         if takes_only_nested(param.entry) {
             return Some(
                 "its receiver is a list or an array, which the columns these grids cross are not: \
-                 the grids of the list and array methods that take a value cross the literals \
-                 they read"
+                 `lists.rs` crosses the literals each of these methods reads, \
+                 as the framework's axes of the values and the dtypes give them"
                     .to_owned(),
             );
         }
