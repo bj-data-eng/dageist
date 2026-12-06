@@ -1089,8 +1089,8 @@ fn predicates() -> Choices<Predicate> {
                 let start = match predicate.start {
                     Start::TheColumn => ("the values", ""),
                     Start::TheFirst => ("the first", ""),
-                    Start::Null(class) => ("null", axes::kind_of_class(class)),
-                    Start::Literal(class) => ("literal", axes::kind_of_class(class)),
+                    Start::Null(class) => ("null", axes::kind_of_run(class)),
+                    Start::Literal(class) => ("literal", axes::kind_of_run(class)),
                 };
                 Ok((start, predicate.then.map(axes::behaviour)))
             }
