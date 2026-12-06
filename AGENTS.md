@@ -13,9 +13,9 @@ owning documentation/source; load only material relevant to the current task.
 
 Use [dageist-admin](.agents/skills/dageist-admin/SKILL.md) for issues and labels,
 pull requests, local working material and pause/resume handoffs. TypeScript
-follows the Pragmatic TypeScript Guidelines (`pragmatic-typescript`); its type
-check, lint and format check are required gates for every change under `ui/`.
-The view is built with React, Tailwind CSS and Vite.
+follows the Pragmatic TypeScript Guidelines (`pisct:pragmatic-typescript`);
+its type check, lint and format check are required gates for every change
+under `ui/`. The view is built with React, Tailwind CSS and Vite.
 
 ## Repository Identity And Ownership
 
