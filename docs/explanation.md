@@ -790,6 +790,8 @@ as "Polars panicked", and the grids hold the cells in a `Known` line that names 
 
 - a struct column shifted with a number as its fill: Polars plans the fill as an `Int64` and builds a struct of
   the fields (`SchemaMismatch`), as `pl.col("s").shift(1, fill_value=1)` does in its streaming engine;
+- a list or an array column shifted with a number as its fill: Polars plans the fill as the number's dtype and builds a
+  list or an array of it (`SchemaMismatch`), as `pl.col("l").shift(1, fill_value=1)` does;
 - a struct filled with a number typed without a dtype, or one that the calls that keep it open make of it, under
   `unique`, `n_unique` and `.over(partition)`: Polars' streaming engine panics there whatever the values are, as it
   does where the filled struct is a key of a group by. The rule `struct-key-is-not-filled-with-a-number` covers only
@@ -3692,8 +3694,7 @@ and after the call to Polars'.
 A grid is cheap to run, so it is a gate of the engine's tests and a campaign is not one for each change: the
 campaigns explore how calls compose, in the background, and a finding becomes a new choice or a new axis of a grid,
 as [the how-to](how-to.md#hold-a-rule-to-polars-with-a-grid) says. A run judges every choice of every axis unless it asks for a quick one, and a sample of each grid projects
-how long the whole would take; the grids of a literal by its role and of a comparison with a literal are asked
-the rows of every cell too, on request.
+how long the whole would take; five grids of the literals ask the rows of every cell too.
 
 ## What The Step Editor Storyboard Has Settled
 
