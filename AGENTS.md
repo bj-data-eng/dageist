@@ -1,6 +1,6 @@
 # Dageist Repository Guide
 
-Use `$pisct:coordination` for delivery coordination and the task-appropriate
+Use `pisct:coordination` for delivery coordination and the task-appropriate
 focused PISCT skill. Follow higher-priority instructions.
 
 ## Authority Split
