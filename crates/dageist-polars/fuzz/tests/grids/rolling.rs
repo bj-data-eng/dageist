@@ -540,11 +540,11 @@ fn question() -> Question {
 }
 
 fn receivers() -> Choices<Column> {
-    World::get().columns("receiver")
+    World::get().columns_of_run("receiver")
 }
 
 fn keys() -> Choices<Column> {
-    World::get().columns("by")
+    World::get().columns_of_run("by")
 }
 
 /// The moment a key is, where a cell does not cross the keys.
