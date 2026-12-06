@@ -40,23 +40,24 @@
 //! - the settings are crossed with the key of a `_by` method of one class, the moment `Datetime(us)`:
 //!   a setting reads no dtype of the key, which the grid of the keys holds, each method with its
 //!   defaults;
-//! - the grids of every place cross each method with its defaults; a pivot's aggregate reads the
-//!   values of its group only, so the key of a method of `_by` there is those values cast to the
-//!   dtype of the key;
+//! - the grids of every place cross each method with its defaults, and each method that follows a
+//!   column besides with a least number of samples above its window, the one setting a rule of the
+//!   walk refuses; a pivot's aggregate reads the values of its group only, so the key of a method
+//!   of `_by` there is those values cast to the dtype of the key;
 //! - `Expr.rolling` groups by a window, which is #243, and `Expr.rolling_map` takes a Python
 //!   function.
 
 use dageist_catalog::allowed::{Context, Outer};
 use dageist_catalog::{Entry, Reason as LeftOutReason};
 use dageist_engine_contract::DocumentDtype;
-use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
+use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
 use dageist_polars::polars_types::from_polars_dtype;
 use dageist_polars_fuzz::axes;
 use dageist_polars_fuzz::doc::{call, chain, column, column_call, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals;
 use dageist_polars_fuzz::places;
-use dageist_polars_fuzz::world::{Column, World};
+use dageist_polars_fuzz::world::{Column, KIND_OF_COLUMN, World};
 use polars::prelude::df;
 use serde_json::{Map, Value, json};
 
@@ -282,6 +283,18 @@ fn defaults(name: &'static str, by: bool) -> Choices<Call> {
     axis
 }
 
+/// The calls of every method that follows a column with its defaults, and each of them given more
+/// samples than its window holds: the least number of three samples of a window of two values,
+/// which Polars refuses for all the methods that read it, at the place where it evaluates them.
+fn defaults_and_set_off(name: &'static str) -> Choices<Call> {
+    let mut axis = defaults(name, false);
+    for (_, method) in methods("method", false).iter() {
+        let (label, call) = pair(method, 2, 3);
+        axis = axis.with(label, call);
+    }
+    axis
+}
+
 /// How a column is given.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Form {
@@ -294,6 +307,10 @@ enum Form {
     FirstRow,
     /// A literal of the class of the column.
     Literal,
+    /// A null given the dtype of the class of the column.
+    TypedNull,
+    /// A whole number typed in without a dtype, whatever the class of the column is.
+    OpenNumber,
 }
 
 impl Form {
@@ -311,7 +328,7 @@ impl Form {
 
     fn links(self) -> Vec<Value> {
         match self {
-            Self::Column | Self::Literal => Vec::new(),
+            Self::Column | Self::Literal | Self::TypedNull | Self::OpenNumber => Vec::new(),
             Self::OneValue => vec![call("Expr.first", json!({}))],
             Self::FirstRow => vec![call(
                 "Expr.head",
@@ -382,8 +399,11 @@ impl Stand {
 }
 
 /// Why the grids that cross every setting stand in a select only.
-const SELECT_ONLY_SETTINGS: &str = "every setting is crossed in a select only; the grids of every \
-     place cross each method with its defaults at each place";
+const SELECT_ONLY_SETTINGS: &str = "every setting is crossed in a select only: a place does not \
+     read a setting differently, except that Polars may not evaluate a call at a place, and the \
+     walk refuses the one setting that a rule of its own refuses, a least number of samples above \
+     the window, whatever the place; the grids of every place cross each method with its defaults \
+     and, for a method that follows a column, with that setting, at each place";
 const SELECT_ONLY_KEYS: &str = "every key is crossed in a select only; the grids of every place \
      cross each method with a key of one class at each place";
 const SELECT_ONLY_WINDOWS: &str = "every length of a window is crossed in a select only: a place \
@@ -420,6 +440,15 @@ fn given(
                 })?
                 .call()
         }
+        Form::TypedNull => {
+            let class = column
+                .class
+                .ok_or("the tables have no class of the dtype")?;
+            literals::null_of(class)
+                .ok_or_else(|| format!("the editor types in no null of {} {what}", column.label))?
+                .call()
+        }
+        Form::OpenNumber => literals::Written::Integer(1).call(None),
         _ if stand == Stand::PivotAggregate => call("polars.element", json!({})),
         _ => column_call(&column.name),
     };
@@ -514,8 +543,28 @@ fn receivers() -> Choices<Column> {
     World::get().columns_of_run("receiver")
 }
 
+/// What a quick run keeps one key of: a kind of column as the receivers are, and each class of
+/// whole number that a window counts rows of its own, since the length of a window of a key of one
+/// of them is a count of rows and of no other class of whole number a length of time.
+fn kind_of_key(key: &Column) -> String {
+    if COUNTED_KEYS.contains(&key.label.as_str()) {
+        key.label.clone()
+    } else {
+        key.kind()
+    }
+}
+
+/// Every column as the key of a method of `_by`: at a quick run one of each kind of column, as the
+/// receivers are, and each class of whole number that a window counts rows of, `Int32`, `Int64`,
+/// `UInt32` and `UInt64`, beside them.
 fn keys() -> Choices<Column> {
-    World::get().columns_of_run("by")
+    World::get().columns("by").one_of_each(
+        Scale::of_run(),
+        &format!(
+            "{KIND_OF_COLUMN}, and each class of whole number a window counts rows of its own"
+        ),
+        |_, key| kind_of_key(key),
+    )
 }
 
 /// The moment a key is, where a cell does not cross the keys.
@@ -679,26 +728,41 @@ fn windows_grid() -> Verdicts<Outcome> {
             ),
             |point, receiver| point.receiver = Some(receiver.clone()),
         )
-        .axis(
-            Choices::of("form", [("a column", Form::Column)]).leave_out(
-                "one value, the first row and a literal",
-                "the length of a window is read of the key and not of the values: the grid of \
-                 the keys crosses every form",
-            ),
-            |point, form| point.form = Some(*form),
-        )
+        .axis(key_forms(), |point, (key, receiver)| {
+            point.by_form = Some(*key);
+            point.form = Some(*receiver);
+        })
         .judge(|point| judged(point, &question))
 }
 
+/// How the key of a window is given, with the receiver it follows given in a form that is as many
+/// values as the key: a column beside a column, one value beside one value, the first row beside
+/// the first row and a literal beside a literal, a typed null and a number typed in without a dtype
+/// beside a literal. The length of a window is read of the key and not of the values, and the grid
+/// of the keys crosses every form of each with the other.
+fn key_forms() -> Choices<(Form, Form)> {
+    Choices::of(
+        "by form",
+        [
+            ("a column", (Form::Column, Form::Column)),
+            ("one value", (Form::OneValue, Form::OneValue)),
+            ("the first row", (Form::FirstRow, Form::FirstRow)),
+            ("a literal", (Form::Literal, Form::Literal)),
+            ("a typed null", (Form::TypedNull, Form::Literal)),
+            ("an open number", (Form::OpenNumber, Form::Literal)),
+        ],
+    )
+}
+
 /// The grid of every place, over every receiver and each method that follows one column with its
-/// defaults.
+/// defaults, and with more samples than its window holds.
 fn places_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("rolling-places")
         .axis(Stand::axis("place"), |point, stand| {
             point.stand = Some(*stand);
         })
-        .axis(defaults("method", false), |point, call| {
+        .axis(defaults_and_set_off("method"), |point, call| {
             point.call = Some(call.clone());
         })
         .axis(receivers(), |point, receiver| {
@@ -835,6 +899,33 @@ fn known() -> Vec<Known<Kind>> {
     known.extend(known_data());
     known.extend(known_polars());
     known
+}
+
+/// What the walk says apart from Polars of a key that is no column of a known class, which only the
+/// grid of the lengths of a window gives.
+fn known_windows() -> Vec<Known<Kind>> {
+    vec![
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new().is("by form", "an open number"),
+            "a whole number typed in without a dtype is a key whose dtype the walk leaves not \
+             known, where Polars reads it as a whole number of 32 bits, which a window written in \
+             `i` is read of: the walk cannot tell the kind of window such a key is given, as it can \
+             of a key that is a column of a known class (#374)",
+        )
+        .saying("the dtype of an argument of"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("by form", "a typed null")
+                .one_of("by", ["Duration(us)", "Time"]),
+            "Polars reads a window of a length of time beside a null of a length of time or of a \
+             time of day, which it takes for a temporal key, and does not read the dtype of a key \
+             that holds no value but a null, where the tables read the null as a column of that \
+             dtype and refuse it, as they refuse a column of it (#228)",
+        )
+        .saying("`by` argument of dtype"),
+    ]
 }
 
 /// What the data decide, which the walk does not read.
@@ -974,7 +1065,9 @@ fn every_key_of_a_rolling_method_is_what_polars_says() {
 
 #[test]
 fn every_length_of_a_window_is_what_polars_says_of_a_key_of_every_class() {
-    windows_grid().assert_agree(&known(), 65_000);
+    let mut known = known();
+    known.extend(known_windows());
+    windows_grid().assert_agree(&known, 200_000);
 }
 
 #[test]
