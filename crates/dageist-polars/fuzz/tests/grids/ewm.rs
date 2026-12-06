@@ -1,0 +1,676 @@
+//! The exponentially weighted methods of `Expr` held to Polars over grids, both ways.
+//!
+//! An exponentially weighted method takes a statistic of the values before each row, each weighted
+//! by how long ago it came. The methods are the catalogue's entries whose names start with
+//! `Expr.ewm_`: four that weigh by the rows, `ewm_mean`, `ewm_sum`, `ewm_std` and `ewm_var`, and two
+//! that weigh by the time between the rows of a key, `ewm_mean_by` and `ewm_sum_by`. A method that
+//! the left-out list still waits to catalogue fails the grids as they are built, so that none is
+//! missed.
+//!
+//! The four methods over the rows are given their decay by one of `com`, `span`, `half_life` and
+//! `alpha`, as Python's `_prepare_alpha` reads them: exactly one of the four is given, each in the
+//! range its formula takes, and Python turns it into `alpha` before Polars is asked. Its refusals
+//! are the grids' own to judge, since Polars never meets them.
+//!
+//! What the grids cross:
+//!
+//! - the receiver: a column of every class and dtype of the world, lists, arrays and structs
+//!   included, and how it is given: the column, one value of it, its first row, which runs on a
+//!   table of no rows and has no null among its values, and a literal of the class;
+//! - the decay of a method over the rows: none given, each of the four given each of the numbers
+//!   with a fraction the framework gives at its edges, the numbers beside the bounds of each range
+//!   and every pair of the four, and all four given;
+//! - the other parameters of a method over the rows, one at a time: a flag set each way and a whole
+//!   number at every edge of every class of whole numbers;
+//! - for the methods of `_by`, the key: a column of every class and dtype of the world, given the
+//!   same four ways, with a half-life of a day;
+//! - the half-life of a method of `_by`: every unit Polars reads, in amounts at their edges, with
+//!   the forms that are no duration, against a key of every class;
+//! - every place an expression stands: those of the tables, a window that does not join and one
+//!   that does, and a pivot's aggregate.
+//!
+//! Polars is asked as a step, in the rows of a table of three and of a table of none, as the tables
+//! count a combination. A cell is agreed on where the walk and Polars both allow it with the dtype
+//! Polars gives at each place of it, or both refuse it, and the dtype of the schema is compared even
+//! where the rows then fail.
+//!
+//! What the axes leave out, and why:
+//!
+//! - the decay is crossed with a select only, and the other settings too: a place does not read a
+//!   setting differently, and the grids of every place cross each method with its defaults;
+//! - the numbers NaN and the infinities are not given as a decay: a document writes a number as
+//!   JSON, which holds neither;
+//! - the settings are crossed with a decay of `com` of one half, which every range takes, so that
+//!   the one parameter a cell varies is the only one that differs from cell to cell;
+//! - the half-lives of a method of `_by` are crossed with a receiver of 64-bit whole numbers only:
+//!   the half-life is read of the key and not of the values, and the grid of the keys crosses every
+//!   receiver.
+
+use dageist_catalog::{Entry, Reason as LeftOutReason};
+use dageist_engine_contract::DocumentDtype;
+use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
+use dageist_polars::polars_types::from_polars_dtype;
+use dageist_polars_fuzz::axes;
+use dageist_polars_fuzz::doc::{call, chain, column, many, then};
+use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
+use dageist_polars_fuzz::literals::{self, Written};
+use dageist_polars_fuzz::places;
+use dageist_polars_fuzz::world::{Column, World};
+use polars::prelude::df;
+use serde_json::{Map, Value, json};
+
+use super::rolling::{
+    Form, KEY, NO_CLASS, SELECT_ONLY_KEYS, SELECT_ONLY_WINDOWS, Stand, given, key_forms, keys,
+    known_unbuildable, lengths,
+};
+
+/// An exponentially weighted method: an entry of the catalogue, or the word that it waits for one.
+#[derive(Debug, Clone)]
+enum Method {
+    Entry(&'static Entry),
+    NotCatalogued(&'static str),
+}
+
+impl Method {
+    fn id(&self) -> &'static str {
+        match self {
+            Self::Entry(entry) => entry.id().as_str(),
+            Self::NotCatalogued(id) => id,
+        }
+    }
+
+    /// Whether it weighs by the time between the rows of a key.
+    fn is_by(&self) -> bool {
+        self.id().ends_with("_by")
+    }
+}
+
+/// The methods of one kind, as an axis named `name`: every entry that starts `Expr.ewm_`, and every
+/// item of the left-out list that waits for one.
+fn methods(name: &'static str, by: bool) -> Choices<Method> {
+    let mut axis = Choices::new(name);
+    let other = if by {
+        "it weighs by the rows, which the other grids of the file hold"
+    } else {
+        "it weighs by the time between the rows of a key, which the other grids of the file hold"
+    };
+    for entry in dageist_catalog::entries()
+        .iter()
+        .filter(|entry| entry.id().as_str().starts_with("Expr.ewm_"))
+    {
+        let method = Method::Entry(entry);
+        axis = if method.is_by() == by {
+            axis.with(method.id(), method)
+        } else {
+            axis.leave_out(method.id(), other)
+        };
+    }
+    for item in dageist_catalog::left_out()
+        .iter()
+        .filter(|item| item.id().starts_with("Expr.ewm_"))
+    {
+        let id = item.id();
+        axis = match item.reason() {
+            LeftOutReason::NotYetCatalogued => {
+                let method = Method::NotCatalogued(id);
+                if method.is_by() == by {
+                    axis.with(id, method)
+                } else {
+                    axis.leave_out(id, other)
+                }
+            }
+            LeftOutReason::TakesPythonFunction => axis.leave_out(id, "it takes a Python function"),
+            _ => axis.leave_out(id, "the catalogue never offers it"),
+        };
+    }
+    axis
+}
+
+/// The four ways Python's `_prepare_alpha` is given a decay, and the bounds of the range each is
+/// read in: the lower bound, which one reads as it does, and for `alpha` an upper bound too. The
+/// grids hold the catalogue to these, which are Python's own and not the catalogue's.
+const WAYS: [(&str, f64, Option<f64>); 4] = [
+    ("com", 0.0, None),
+    ("span", 1.0, None),
+    ("half_life", 0.0, None),
+    ("alpha", 0.0, Some(1.0)),
+];
+
+/// The decay a call is given: the numbers of the parameters of `WAYS` it holds, in the order of
+/// `WAYS`.
+#[derive(Debug, Clone, Default)]
+struct Decays {
+    given: Vec<(&'static str, f64)>,
+    /// Whether the number is one that sits beside a bound of the range of its way.
+    beside: bool,
+}
+
+impl Decays {
+    fn one(way: &'static str, number: f64, beside: bool) -> Self {
+        Self {
+            given: vec![(way, number)],
+            beside,
+        }
+    }
+
+    /// What a quick run keeps one of: none given, a pair or all four given, each way a number is
+    /// given as with the side of its range it falls on, that number being beside a bound or not,
+    /// and a negative zero apart.
+    fn kind(&self) -> String {
+        match self.given.as_slice() {
+            [] => "none given".to_owned(),
+            [(way, number)] => {
+                let (_, lower, upper) = WAYS
+                    .iter()
+                    .find(|(name, ..)| name == way)
+                    .expect("a way of giving a decay");
+                let side = if *number < *lower {
+                    "below the range"
+                } else if number == lower {
+                    "at its lower bound"
+                } else if upper.is_some_and(|upper| *number > upper) {
+                    "above the range"
+                } else if *upper == Some(*number) {
+                    "at its upper bound"
+                } else {
+                    "inside the range"
+                };
+                format!(
+                    "{way} {side}{}{}",
+                    if self.beside { " beside a bound" } else { "" },
+                    if number.is_sign_negative() && *number == 0.0 {
+                        " as a negative zero"
+                    } else {
+                        ""
+                    }
+                )
+            }
+            many => format!(
+                "{} given",
+                many.iter()
+                    .map(|(way, _)| *way)
+                    .collect::<Vec<_>>()
+                    .join(" and ")
+            ),
+        }
+    }
+
+    fn arguments(&self) -> Vec<(&'static str, Value)> {
+        self.given
+            .iter()
+            .map(|(way, number)| (*way, json!({ "float": number })))
+            .collect()
+    }
+}
+
+/// The decay of a method over the rows as an axis named `name`: none given, each way given each
+/// number with a fraction at the edges the framework gives, and the numbers right beside the bounds
+/// of its range, every pair of the ways with the number 1.0, which every range takes, and all four.
+fn decays(name: &'static str) -> Choices<Decays> {
+    let mut axis = Choices::new(name).with("none given", Decays::default());
+    let mut seen = std::collections::BTreeSet::new();
+    for (way, lower, upper) in WAYS {
+        for (_, written) in literals::edge_floats().iter() {
+            let Written::Float(number) = written else {
+                panic!("an edge of the floats is a number with a fraction");
+            };
+            if seen.insert((way, number.to_bits())) {
+                axis = axis.with(
+                    format!("{way} {number:?}"),
+                    Decays::one(way, *number, false),
+                );
+            }
+        }
+        for bound in [Some(lower), upper].into_iter().flatten() {
+            for number in [bound.next_down(), bound, bound.next_up()] {
+                if seen.insert((way, number.to_bits())) {
+                    axis = axis.with(format!("{way} {number:?}"), Decays::one(way, number, true));
+                }
+            }
+        }
+    }
+    for (at, (first, ..)) in WAYS.iter().enumerate() {
+        for (second, ..) in &WAYS[at + 1..] {
+            axis = axis.with(
+                format!("{first} and {second}"),
+                Decays {
+                    given: vec![(first, 1.0), (second, 1.0)],
+                    beside: false,
+                },
+            );
+        }
+    }
+    axis = axis.with(
+        "com, span, half_life and alpha",
+        Decays {
+            given: WAYS.iter().map(|(way, ..)| (*way, 1.0)).collect(),
+            beside: false,
+        },
+    );
+    axis.one_of_each(
+        Scale::of_run(),
+        "side of a range that a number falls on for each way, with the numbers beside the bounds, a \
+         negative zero, each pair and the four apart",
+        |_, decays| decays.kind(),
+    )
+}
+
+/// What a call is given where a cell varies nothing: the decay of a half.
+fn default_decay() -> Decays {
+    Decays::one("com", 0.5, false)
+}
+
+/// A call of a method: the arguments each parameter that is neither the decay nor the key nor the
+/// half-life of a method of `_by` is given.
+#[derive(Debug, Clone)]
+struct Call {
+    method: Method,
+    arguments: Map<String, Value>,
+}
+
+/// The settings of a method as calls, and those left out with why.
+type Settings = (Vec<(String, Call)>, Vec<(String, &'static str)>);
+
+fn settings_of(method: &Method) -> Settings {
+    let Method::Entry(entry) = method else {
+        return (Vec::new(), Vec::new());
+    };
+    let mut calls: Vec<(String, Call)> = Vec::new();
+    let settings = axes::settings(entry, None).expect("a method of parameters a grid can give");
+    for setting in settings {
+        if WAYS
+            .iter()
+            .any(|(way, ..)| setting.label.starts_with(&format!("{way} ")))
+        {
+            continue;
+        }
+        let mut arguments = setting
+            .arguments
+            .as_object()
+            .cloned()
+            .expect("the arguments of a call");
+        for (way, ..) in WAYS {
+            arguments.remove(way);
+        }
+        arguments.remove("by");
+        if method.is_by() {
+            arguments.remove("half_life");
+        }
+        calls.push((
+            format!("{} {}", method.id(), setting.label),
+            Call {
+                method: method.clone(),
+                arguments,
+            },
+        ));
+    }
+    (calls, Vec::new())
+}
+
+/// The calls of every method of one kind, as an axis named `name`: its defaults and each parameter
+/// set one at a time.
+fn calls(name: &'static str, by: bool) -> Choices<Call> {
+    let mut axis = Choices::new(name);
+    for (id, method) in methods("method", by).iter() {
+        if matches!(method, Method::NotCatalogued(_)) {
+            axis = axis.with(
+                id,
+                Call {
+                    method: method.clone(),
+                    arguments: Map::new(),
+                },
+            );
+            continue;
+        }
+        let (calls, left_out) = settings_of(method);
+        for (label, call) in calls {
+            axis = axis.with(label, call);
+        }
+        for (label, reason) in left_out {
+            axis = axis.leave_out(label, reason);
+        }
+    }
+    axis
+}
+
+/// The calls of every method of one kind with their defaults, as an axis named `name`.
+fn defaults(name: &'static str, by: bool) -> Choices<Call> {
+    let mut axis = Choices::new(name);
+    for (id, method) in methods("method", by).iter() {
+        axis = axis.with(
+            id,
+            Call {
+                method: method.clone(),
+                arguments: Map::new(),
+            },
+        );
+    }
+    axis
+}
+
+/// What a cell asks: one call of an exponentially weighted method, at a place.
+#[derive(Debug, Clone)]
+struct Spec {
+    call: Call,
+    decays: Decays,
+    receiver: Column,
+    form: Form,
+    /// The key of a method of `_by`, and how it is given.
+    by: Option<(Column, Form)>,
+    /// The text the half-life of a method of `_by` is written as.
+    half_life: String,
+    stand: Stand,
+}
+
+/// The half-life a method of `_by` is given where a cell does not vary it.
+const HALF_LIFE: &str = "1d";
+
+/// The expression the cell asks.
+fn expression(spec: &Spec) -> Result<Value, String> {
+    let (start, mut links) = given(&spec.receiver, spec.form, spec.stand, "as the receiver")?;
+    let mut arguments = spec.call.arguments.clone();
+    if let Some((key, form)) = &spec.by {
+        let (key_start, mut key_links) = given(key, *form, spec.stand, "as the key")?;
+        if spec.stand == Stand::PivotAggregate {
+            // The group's values are all a pivot's aggregate reads, so its key is those values, cast
+            // to the dtype of the key.
+            let word = DocumentDtype::new(
+                from_polars_dtype(&key.dtype),
+                dageist_polars_fuzz::asked_policy(),
+            )
+            .map_err(|error| {
+                format!("a document holds no dtype word for {}: {error}", key.label)
+            })?;
+            key_links.push(call(
+                "Expr.cast",
+                json!({ "dtype": dageist_polars_fuzz::doc::dtype(&word.to_string()) }),
+            ));
+        }
+        arguments.insert("by".to_owned(), chain(key_start, key_links));
+        arguments.insert(
+            "half_life".to_owned(),
+            json!({ "duration": spec.half_life }),
+        );
+    } else {
+        for (way, argument) in spec.decays.arguments() {
+            arguments.insert(way.to_owned(), argument);
+        }
+    }
+    links.push(call(spec.call.method.id(), Value::Object(arguments)));
+    Ok(chain(start, links))
+}
+
+/// The case of the cell: the expression at its place, on a table of the columns the cell holds.
+fn case_of(spec: &Spec) -> Result<Case, String> {
+    if let Method::NotCatalogued(id) = &spec.call.method {
+        return Err(format!("the catalogue holds no entry for {id} yet"));
+    }
+    let held = expression(spec)?;
+    let mut labels = vec![spec.receiver.label.as_str()];
+    if let Some((key, _)) = &spec.by {
+        labels.push(key.label.as_str());
+    }
+    let working = World::get().of(&labels);
+    match spec.stand {
+        Stand::Context(context) => places::at(context, held, working),
+        Stand::Window | Stand::WindowThatJoins => {
+            let mut over = json!({ "partition_by": many(vec![column("k")]) });
+            if spec.stand == Stand::WindowThatJoins {
+                over["mapping_strategy"] = json!({ "choice": "join" });
+            }
+            Case::of_step(
+                "LazyFrame.select",
+                json!({ "exprs": many(vec![then(held, [call("Expr.over", over)])]) }),
+                working,
+                Connections::new(),
+            )
+        }
+        Stand::PivotAggregate => Case::of_step(
+            "LazyFrame.pivot",
+            json!({
+                "on": { "columns": ["k"] },
+                "on_columns": { "table": "on_k" },
+                "index": { "columns": ["n"] },
+                "values": { "columns": [spec.receiver.name] },
+                "aggregate_function": held,
+            }),
+            working,
+            Connections::new().table("on_k", df!("k" => ["a", "b"]).expect("the values")),
+        ),
+    }
+}
+
+fn question() -> Question {
+    Question::any_refusal()
+        .at(Depth::Rows)
+        .with_the_empty_table()
+        .with_dtypes_beyond_the_rows()
+        .cannot_tell(|_| true)
+}
+
+fn receivers() -> Choices<Column> {
+    World::get().columns_of_run("receiver")
+}
+
+/// One cell of the grids.
+#[derive(Default)]
+struct Point {
+    call: Option<Call>,
+    decays: Option<Decays>,
+    receiver: Option<Column>,
+    form: Option<Form>,
+    by: Option<Column>,
+    by_form: Option<Form>,
+    stand: Option<Stand>,
+    half_life: Option<String>,
+}
+
+impl Point {
+    fn spec(&self) -> Result<Spec, String> {
+        let call = self.call.clone().ok_or("no call")?;
+        let by = if call.method.is_by() {
+            Some((
+                self.by
+                    .clone()
+                    .unwrap_or_else(|| World::get().column(KEY).clone()),
+                self.by_form.unwrap_or(Form::Column),
+            ))
+        } else {
+            None
+        };
+        Ok(Spec {
+            call,
+            decays: self.decays.clone().unwrap_or_else(default_decay),
+            receiver: self.receiver.clone().ok_or("no receiver")?,
+            form: self.form.ok_or("no form")?,
+            by,
+            half_life: self
+                .half_life
+                .clone()
+                .unwrap_or_else(|| HALF_LIFE.to_owned()),
+            stand: self.stand.unwrap_or_else(super::rolling::select),
+        })
+    }
+}
+
+fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
+    question.judge(point.spec().and_then(|spec| case_of(&spec)))
+}
+
+/// Why the grids that cross the decay and the settings stand in a select only.
+const SELECT_ONLY_SETTINGS: &str = "every setting is crossed in a select only: a place does not \
+     read a setting differently, except that Polars may not evaluate a call at a place, and the \
+     refusals of the decay are Python's, whatever the place; the grids of every place cross each \
+     method with its defaults";
+
+/// The grid of the decay of each method over the rows, over every receiver.
+fn decays_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("ewm-decays")
+        .axis(Stand::select_only(SELECT_ONLY_SETTINGS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(defaults("method", false), |point, call| {
+            point.call = Some(call.clone());
+        })
+        .axis(decays("decay"), |point, decays| {
+            point.decays = Some(decays.clone());
+        })
+        .axis(receivers(), |point, receiver| {
+            point.receiver = Some(receiver.clone());
+        })
+        .axis(Form::axis("form"), |point, form| point.form = Some(*form))
+        .judge(|point| judged(point, &question))
+}
+
+/// The grid of every setting of each method over the rows, over every receiver.
+fn settings_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("ewm-settings")
+        .axis(Stand::select_only(SELECT_ONLY_SETTINGS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(calls("call", false), |point, call| {
+            point.call = Some(call.clone());
+        })
+        .axis(receivers(), |point, receiver| {
+            point.receiver = Some(receiver.clone());
+        })
+        .axis(Form::axis("form"), |point, form| point.form = Some(*form))
+        .judge(|point| judged(point, &question))
+}
+
+/// The grid of the keys of each method of `_by`, over every receiver, each with its half-life.
+fn keys_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("ewm-keys")
+        .axis(Stand::select_only(SELECT_ONLY_KEYS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(defaults("method", true), |point, call| {
+            point.call = Some(call.clone());
+        })
+        .axis(receivers(), |point, receiver| {
+            point.receiver = Some(receiver.clone());
+        })
+        .axis(Form::axis("form"), |point, form| point.form = Some(*form))
+        .axis(keys(), |point, key| point.by = Some(key.clone()))
+        .axis(Form::axis("by form"), |point, form| {
+            point.by_form = Some(*form);
+        })
+        .judge(|point| judged(point, &question))
+}
+
+/// The grid of the half-life of each method of `_by`, over a key of every class.
+fn half_lives_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("ewm-half-lives")
+        .axis(Stand::select_only(SELECT_ONLY_WINDOWS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(defaults("method", true), |point, call| {
+            point.call = Some(call.clone());
+        })
+        .axis(keys(), |point, key| point.by = Some(key.clone()))
+        .axis(lengths("half-life"), |point, length| {
+            point.half_life = Some(length.clone());
+        })
+        .axis(
+            Choices::of(
+                "receiver",
+                [("Int64", World::get().column("Int64").clone())],
+            )
+            .leave_out(
+                "every other class",
+                "the half-life is read of the key and not of the values: the grid of the keys \
+                 crosses every receiver",
+            ),
+            |point, receiver| point.receiver = Some(receiver.clone()),
+        )
+        .axis(key_forms(), |point, (key, receiver)| {
+            point.by_form = Some(*key);
+            point.form = Some(*receiver);
+        })
+        .judge(|point| judged(point, &question))
+}
+
+/// The grid of every place, over every receiver and each method over the rows with its defaults.
+fn places_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("ewm-places")
+        .axis(Stand::axis("place"), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(defaults("method", false), |point, call| {
+            point.call = Some(call.clone());
+        })
+        .axis(receivers(), |point, receiver| {
+            point.receiver = Some(receiver.clone());
+        })
+        .axis(Form::axis("form"), |point, form| point.form = Some(*form))
+        .judge(|point| judged(point, &question))
+}
+
+/// The grid of every place, over every receiver and each method of `_by` with its half-life, given
+/// a key of one class.
+fn by_places_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("ewm-by-places")
+        .axis(Stand::axis("place"), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(defaults("method", true), |point, call| {
+            point.call = Some(call.clone());
+        })
+        .axis(receivers(), |point, receiver| {
+            point.receiver = Some(receiver.clone());
+        })
+        .axis(Form::axis("form"), |point, form| point.form = Some(*form))
+        .judge(|point| judged(point, &question))
+}
+
+/// What the walk and Polars say apart, which each test names as it settles it.
+fn known() -> Vec<Known<Kind>> {
+    let mut known = known_unbuildable();
+    known.push(
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new().one_of("receiver", NO_CLASS),
+            "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
+             what a call gives of one or whether it takes it, and does not offer it (#237)",
+        )
+        .saying("is not known")
+        .shared(),
+    );
+    known
+}
+
+#[test]
+fn every_decay_of_an_exponentially_weighted_method_is_what_python_and_polars_say() {
+    decays_grid().assert_agree(&known(), 1);
+}
+
+#[test]
+fn every_setting_of_an_exponentially_weighted_method_is_what_polars_says() {
+    settings_grid().assert_agree(&known(), 1);
+}
+
+#[test]
+fn every_key_of_an_exponentially_weighted_method_is_what_polars_says() {
+    keys_grid().assert_agree(&known(), 1);
+}
+
+#[test]
+fn every_half_life_is_what_polars_says_of_a_key_of_every_class() {
+    half_lives_grid().assert_agree(&known(), 1);
+}
+
+#[test]
+fn an_exponentially_weighted_method_is_what_polars_says_in_every_place() {
+    places_grid().assert_agree(&known(), 1);
+}
+
+#[test]
+fn an_exponentially_weighted_method_of_a_key_is_what_polars_says_in_every_place() {
+    by_places_grid().assert_agree(&known(), 1);
+}

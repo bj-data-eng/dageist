@@ -135,7 +135,7 @@ struct Call {
 }
 
 /// The classes of whole numbers a window of a count of rows is read of.
-const COUNTED_KEYS: [&str; 4] = ["Int32", "Int64", "UInt32", "UInt64"];
+pub(super) const COUNTED_KEYS: [&str; 4] = ["Int32", "Int64", "UInt32", "UInt64"];
 
 /// The settings of a method as calls, and those left out with why.
 type Settings = (Vec<(String, Call)>, Vec<(String, &'static str)>);
@@ -297,7 +297,7 @@ fn defaults_and_set_off(name: &'static str) -> Choices<Call> {
 
 /// How a column is given.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Form {
+pub(super) enum Form {
     /// The column.
     Column,
     /// The first value of the column, which a table of no rows gives a null for.
@@ -314,7 +314,7 @@ enum Form {
 }
 
 impl Form {
-    fn axis(name: &'static str) -> Choices<Self> {
+    pub(super) fn axis(name: &'static str) -> Choices<Self> {
         Choices::of(
             name,
             [
@@ -326,7 +326,7 @@ impl Form {
         )
     }
 
-    fn links(self) -> Vec<Value> {
+    pub(super) fn links(self) -> Vec<Value> {
         match self {
             Self::Column | Self::Literal | Self::TypedNull | Self::OpenNumber => Vec::new(),
             Self::OneValue => vec![call("Expr.first", json!({}))],
@@ -340,7 +340,7 @@ impl Form {
 
 /// Where the expression stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Stand {
+pub(super) enum Stand {
     /// A place of the tables.
     Context(Context),
     /// A window over the groups of a column, which gives a value for each row.
@@ -351,14 +351,14 @@ enum Stand {
     PivotAggregate,
 }
 
-fn select() -> Stand {
+pub(super) fn select() -> Stand {
     Stand::Context(Context::step(Outer::Select))
 }
 
 impl Stand {
     /// Every place of the tables, a window that does not join and one that does, and a pivot's
     /// aggregate.
-    fn axis(name: &'static str) -> Choices<Self> {
+    pub(super) fn axis(name: &'static str) -> Choices<Self> {
         let mut axis = Choices::new(name);
         for context in Context::all() {
             axis = match (context.outer(), context.nested()) {
@@ -384,7 +384,7 @@ impl Stand {
     }
 
     /// A select, and every other place left out for `reason`.
-    fn select_only(reason: &'static str) -> Choices<Self> {
+    pub(super) fn select_only(reason: &'static str) -> Choices<Self> {
         let mut axis = Choices::of("place", [("select", select())]);
         for context in Context::all() {
             if context != Context::step(Outer::Select) {
@@ -404,9 +404,9 @@ const SELECT_ONLY_SETTINGS: &str = "every setting is crossed in a select only: a
      walk refuses the one setting that a rule of its own refuses, a least number of samples above \
      the window, whatever the place; the grids of every place cross each method with its defaults \
      and, for a method that follows a column, with that setting, at each place";
-const SELECT_ONLY_KEYS: &str = "every key is crossed in a select only; the grids of every place \
+pub(super) const SELECT_ONLY_KEYS: &str = "every key is crossed in a select only; the grids of every place \
      cross each method with a key of one class at each place";
-const SELECT_ONLY_WINDOWS: &str = "every length of a window is crossed in a select only: a place \
+pub(super) const SELECT_ONLY_WINDOWS: &str = "every length of a window is crossed in a select only: a place \
      does not read a duration differently";
 
 /// What a cell asks: one call of a rolling method, at a place.
@@ -423,7 +423,7 @@ struct Spec {
 }
 
 /// The start of an expression that reads `column` as `form` gives it, with the links after it.
-fn given(
+pub(super) fn given(
     column: &Column,
     form: Form,
     stand: Stand,
@@ -546,7 +546,7 @@ fn receivers() -> Choices<Column> {
 /// What a quick run keeps one key of: a kind of column as the receivers are, and each class of
 /// whole number that a window counts rows of its own, since the length of a window of a key of one
 /// of them is a count of rows and of no other class of whole number a length of time.
-fn kind_of_key(key: &Column) -> String {
+pub(super) fn kind_of_key(key: &Column) -> String {
     if COUNTED_KEYS.contains(&key.label.as_str()) {
         key.label.clone()
     } else {
@@ -557,7 +557,7 @@ fn kind_of_key(key: &Column) -> String {
 /// Every column as the key of a method of `_by`: at a quick run one of each kind of column, as the
 /// receivers are, and each class of whole number that a window counts rows of, `Int32`, `Int64`,
 /// `UInt32` and `UInt64`, beside them.
-fn keys() -> Choices<Column> {
+pub(super) fn keys() -> Choices<Column> {
     World::get().columns("by").one_of_each(
         Scale::of_run(),
         &format!(
@@ -568,7 +568,7 @@ fn keys() -> Choices<Column> {
 }
 
 /// The moment a key is, where a cell does not cross the keys.
-const KEY: &str = "Datetime(us)";
+pub(super) const KEY: &str = "Datetime(us)";
 
 /// One cell of the grids.
 #[derive(Default)]
@@ -666,7 +666,7 @@ fn keys_grid() -> Verdicts<Outcome> {
 }
 
 /// The units a length of a window is written in: those of a duration, and the count of rows.
-const UNITS: [&str; 12] = [
+pub(super) const UNITS: [&str; 12] = [
     "ns", "us", "ms", "s", "m", "h", "d", "w", "mo", "q", "y", "i",
 ];
 
@@ -683,7 +683,7 @@ const OTHER_TEXTS: [&str; 15] = [
 ];
 
 /// The lengths of a window as an axis named `name`.
-fn lengths(name: &'static str) -> Choices<String> {
+pub(super) fn lengths(name: &'static str) -> Choices<String> {
     let mut axis = Choices::new(name);
     for unit in UNITS {
         for amount in AMOUNTS {
@@ -740,7 +740,7 @@ fn windows_grid() -> Verdicts<Outcome> {
 /// the first row and a literal beside a literal, a typed null and a number typed in without a dtype
 /// beside a literal. The length of a window is read of the key and not of the values, and the grid
 /// of the keys crosses every form of each with the other.
-fn key_forms() -> Choices<(Form, Form)> {
+pub(super) fn key_forms() -> Choices<(Form, Form)> {
     Choices::of(
         "by form",
         [
@@ -791,7 +791,7 @@ fn by_places_grid() -> Verdicts<Outcome> {
 }
 
 /// The cells no grid can build.
-fn known_unbuildable() -> Vec<Known<Kind>> {
+pub(super) fn known_unbuildable() -> Vec<Known<Kind>> {
     vec![
         Known::new(
             Kind::Unbuildable,
@@ -821,10 +821,10 @@ fn known_unbuildable() -> Vec<Known<Kind>> {
 }
 
 /// The dtypes the tables have no class of, which no call is told of.
-const NO_CLASS: [&str; 3] = ["Binary", "Categorical", "Enum"];
+pub(super) const NO_CLASS: [&str; 3] = ["Binary", "Categorical", "Enum"];
 
 /// The places that read a key, which Polars does not evaluate where the key is one value.
-const KEYS: [&str; 8] = [
+pub(super) const KEYS: [&str; 8] = [
     "join_left",
     "sort",
     "sort > over.order_by",
