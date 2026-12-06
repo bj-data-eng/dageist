@@ -16,6 +16,7 @@ use super::context::{Context, Nested, Outer};
 use super::dtype::{Representative, ResultDtype};
 use super::table::{Shape, dtype_name};
 use crate::call::Constant;
+use crate::{Decay, alpha_of};
 
 /// What the rule says, as the reason a step that breaks it is refused.
 #[must_use]
@@ -44,6 +45,12 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
             "a method whose answer depends on the element dtype of a list or an array must be given one the tables measure it on, the whole numbers, the floats, text, booleans, dates and datetimes: Polars is not asked of another, which it may panic on"
         }
         Rule::ElementOnlyInPivotAggregate => "`polars.element` stands only in a pivot's aggregate",
+        Rule::EwmDecayIsValid => {
+            "an exponentially weighted method over the rows is given exactly one of `com`, `span`, `half_life` and `alpha`, in its range: `com` of nothing or more, `span` of one or more, `half_life` above nothing and `alpha` above nothing and at most one: Python refuses none given, more than one and a number outside its range before Polars is asked, whatever the values, and turns the one given into the smoothing factor Polars is asked with"
+        }
+        Rule::EwmKeyMatchesTheValues => {
+            "the key an exponentially weighted method of a length of time follows must be given as many values as the values the method follows: Polars refuses a key of one value beside many values, of many beside one, and of none beside any, as of another length, in both its engines, on a table with rows or none, and takes a key of a count the values have; a key whose count of values that the data or the arguments decide is not known to be theirs is refused too"
+        }
         Rule::FieldIsOfTheStruct => {
             "a field that a method reads or drops must be one of the fields of the struct it follows: Polars refuses a name that is none, as one that was renamed or dropped before is"
         }
@@ -203,6 +210,8 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::PatternIsValid
         | Rule::RangeIsValid
         | Rule::ReplacementValuesMatchInNumber
+        | Rule::EwmDecayIsValid
+        | Rule::EwmKeyMatchesTheValues
         | Rule::RollingKeyMatchesTheValues
         | Rule::RollingMinSamplesFitsTheWindow
         | Rule::RollingValuesAreNotAStruct
@@ -325,6 +334,50 @@ pub fn forbids_numbers(entry: &str, numbers: &[(&str, i64)]) -> Option<(Rule, St
             format!("`min_samples` ({samples}) should be <= `window_size` ({window})"),
         )
     })
+}
+
+/// The rule that forbids `entry` the decay it is given, if one does, with Python's words for it: an
+/// exponentially weighted method over the rows is given exactly one of `com`, `span`, `half_life`
+/// and `alpha`, and the one given is in the range of its way. `floats` are the numbers the call is
+/// given, each by the parameter that holds it, and `None` is the call before it is given any, as
+/// an offer of the method is.
+#[must_use]
+pub fn forbids_decay(entry: &str, floats: Option<&[(&str, f64)]>) -> Option<(Rule, String)> {
+    let floats = floats?;
+    let entry = crate::entry(entry)?;
+    let ways: Vec<Decay> = entry
+        .parameters()
+        .iter()
+        .filter_map(crate::Parameter::decay)
+        .collect();
+    if ways.is_empty() {
+        return None;
+    }
+    let given: Vec<(Decay, f64)> = ways
+        .into_iter()
+        .filter_map(|way| {
+            floats
+                .iter()
+                .find(|(name, _)| *name == way.parameter())
+                .map(|(_, number)| (way, *number))
+        })
+        .collect();
+    alpha_of(&given)
+        .err()
+        .map(|said| (Rule::EwmDecayIsValid, said))
+}
+
+/// The rule that says a key a method follows must be given as many values as the values the
+/// method follows: the one of the exponentially weighted methods, which Polars holds to the
+/// count of the values without exception, or the one of the rolling methods, which it holds to
+/// only where the values it follows hold any.
+#[must_use]
+pub fn key_count_rule(entry: &str) -> Rule {
+    if entry.starts_with("Expr.ewm_") {
+        Rule::EwmKeyMatchesTheValues
+    } else {
+        Rule::RollingKeyMatchesTheValues
+    }
 }
 
 /// The rule that forbids `entry` to be given an argument of the dtype `argument` for `parameter`
@@ -633,6 +686,8 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::PatternIsValid
         | Rule::RangeIsValid
         | Rule::ReplacementValuesMatchInNumber
+        | Rule::EwmDecayIsValid
+        | Rule::EwmKeyMatchesTheValues
         | Rule::RollingKeyMatchesTheValues
         | Rule::RollingMinSamplesFitsTheWindow
         | Rule::RollingValuesAreNotAStruct

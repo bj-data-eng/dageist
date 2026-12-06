@@ -529,6 +529,14 @@
       "statement": "`polars.element` stands only in a pivot's aggregate"
     },
     {
+      "name": "ewm-decay-is-valid",
+      "statement": "an exponentially weighted method over the rows is given exactly one of `com`, `span`, `half_life` and `alpha`, in its range: `com` of nothing or more, `span` of one or more, `half_life` above nothing and `alpha` above nothing and at most one: Python refuses none given, more than one and a number outside its range before Polars is asked, whatever the values, and turns the one given into the smoothing factor Polars is asked with"
+    },
+    {
+      "name": "ewm-key-matches-the-values",
+      "statement": "the key an exponentially weighted method of a length of time follows must be given as many values as the values the method follows: Polars refuses a key of one value beside many values, of many beside one, and of none beside any, as of another length, in both its engines, on a table with rows or none, and takes a key of a count the values have; a key whose count of values that the data or the arguments decide is not known to be theirs is refused too"
+    },
+    {
       "name": "field-is-of-the-struct",
       "statement": "a field that a method reads or drops must be one of the fields of the struct it follows: Polars refuses a name that is none, as one that was renamed or dropped before is"
     },

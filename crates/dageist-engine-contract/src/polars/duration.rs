@@ -79,4 +79,18 @@ pub enum DurationUse {
     /// decides what the text may be: a count of rows in `i` where it is a whole number, and a
     /// length of time of the other units where it is a date or a moment. It is more than nothing.
     Window,
+    /// An exponentially weighted method of a length of time: the length in which a weight falls to
+    /// a half, which follows a key as a window's does. It is a constant length, as Polars reads
+    /// it: no month, quarter or year, and for a key in a time zone no week and no day either, and
+    /// it is not below nothing.
+    HalfLife,
+}
+
+impl DurationUse {
+    /// Whether the length follows a key, whose dtype decides what the text may be, and not the
+    /// value the call follows: a window's length and a half-life.
+    #[must_use]
+    pub const fn follows_a_key(self) -> bool {
+        matches!(self, Self::Window | Self::HalfLife)
+    }
 }

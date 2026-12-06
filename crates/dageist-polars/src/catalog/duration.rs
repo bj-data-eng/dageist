@@ -42,7 +42,7 @@ pub const fn any_moment() -> DataType {
 pub fn check_duration(text: &str, using: DurationUse, on: &DataType) -> Result<(), DurationError> {
     // A window follows a key that is a whole number or a date or a moment, and no other dtype: the
     // tables refuse every other key, and what is asked of one of them is no matter of its length.
-    if using == DurationUse::Window
+    if using.follows_a_key()
         && !matches!(
             on,
             DataType::Int64 | DataType::Date | DataType::Datetime(..)
@@ -106,6 +106,11 @@ fn ask_polars(text: &str, using: DurationUse, on: &DataType) -> Result<(), Strin
             };
             col("v").rolling_sum_by(moment, options)
         }
+        // The key is the moment, and the value is one number beside it.
+        DurationUse::HalfLife => col("v").ewm_mean_by(
+            moment,
+            Duration::try_parse(text).map_err(|error| error.to_string())?,
+        ),
     };
     df!("v" => [1_i64], "t" => [0_i64])
         .map_err(|error| error.to_string())?

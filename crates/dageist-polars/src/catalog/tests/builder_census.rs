@@ -12,7 +12,7 @@ use crate::catalog::{Argument, Arguments, Build, Conditional};
 use crate::polars_types::polars_example_dtype;
 use dageist_catalog::allowed::{Inner, Representative};
 use dageist_catalog::{
-    Dtypes, Entry, EntryId, Kind, Parameter, ParameterDefault, Role, Shape, ValueType,
+    Decay, Dtypes, Entry, EntryId, Kind, Parameter, ParameterDefault, Role, Shape, ValueType,
 };
 use dageist_engine_contract::BuildError;
 
@@ -219,6 +219,10 @@ fn sample_for(entry: &Entry, parameter: &Parameter, frames: &Frames) -> Argument
     let value = match (parameter.kind(), parameter.role()) {
         (Kind::Expression(_), Role::Base) => expression(lit(2.0_f64)),
         (Kind::Expression(_), Role::Share) => expression(lit(0.5_f64)),
+        // A decay inside the range of the way it is given: the span is one or more.
+        (Kind::Value(ValueType::Float), _) if parameter.decay() == Some(Decay::Span) => {
+            Argument::Float(2.0)
+        }
         (kind, _) => specimen(entry, parameter.name(), kind, frames),
     };
     shaped(parameter, value)
@@ -276,6 +280,13 @@ fn with_option(
             if name == "limit" {
                 given.push(("strategy", Argument::Choice("forward".to_owned())));
             }
+        }
+        // The decay is given as one of four numbers and no more, so the one tried takes the place
+        // of the centre of mass the baseline gives.
+        (_, "span" | "half_life" | "alpha")
+            if entry.parameters().iter().any(|p| p.decay().is_some()) =>
+        {
+            given.retain(|(key, _)| *key != "com");
         }
         ("Expr.over", "order_by") => given.retain(|(key, _)| *key != "partition_by"),
         ("Expr.over", "descending" | "nulls_last") => given.push(("order_by", key("u"))),

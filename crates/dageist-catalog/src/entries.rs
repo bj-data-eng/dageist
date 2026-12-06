@@ -12,8 +12,8 @@ use crate::choices::{
 };
 
 use super::{
-    AsManyAs, Dtypes, DurationUse, Entry, EntryId, EntryKind, Family, Kind, Laziness, OneValue,
-    Parameter, ParameterDefault, Role, Shape, ValueType, Variadic,
+    AsManyAs, Decay, Dtypes, DurationUse, Entry, EntryId, EntryKind, Family, Kind, Laziness,
+    OneValue, Parameter, ParameterDefault, Role, Shape, ValueType, Variadic,
 };
 
 const ANY: &[Dtypes] = &[Dtypes::Any];
@@ -209,6 +209,40 @@ const WINDOW_LENGTH: Parameter = required("window_size", Kind::Duration, Shape::
 /// `closed` of a rolling method of a length of time: which sides of the window hold their bound.
 const CLOSED_WINDOW: Parameter =
     optional("closed", Kind::Choice(CLOSED), Shape::One, "'right'").keyword_only();
+
+/// One of the four ways of telling an exponentially weighted method over the rows how fast its
+/// weights fall, of which Python takes exactly one: `_prepare_alpha` checks it against its range and
+/// turns it into the smoothing factor Polars is asked with, as [`Decay`] says. A step that gives none
+/// is given the centre of mass.
+const fn decay(way: Decay) -> Parameter {
+    optional(
+        way.parameter(),
+        Kind::Value(ValueType::Float),
+        Shape::One,
+        "None",
+    )
+    .keyword_only()
+    .decaying(way)
+}
+
+/// `adjust` of an exponentially weighted method: whether the weights are divided by their sum, as
+/// the average of the values seen so far, or the values enter a recursion.
+const EWM_ADJUST: Parameter = flag("adjust", "True").keyword_only();
+
+/// `bias` of an exponentially weighted standard deviation and variance: whether the result is not
+/// corrected for the bias of its estimate.
+const EWM_BIAS: Parameter = flag("bias", "False").keyword_only();
+
+/// `ignore_nulls` of an exponentially weighted method: whether the weights follow the places of the
+/// values that are not null, or the places of every row.
+const EWM_IGNORE_NULLS: Parameter = flag("ignore_nulls", "False").keyword_only();
+
+/// `half_life` of an exponentially weighted method of a length of time: the length in which a
+/// weight falls to a half, a duration string that is no month, and for a key in a time zone no day
+/// or week, which Polars reads as a constant length.
+const EWM_HALF_LIFE: Parameter = required("half_life", Kind::Duration, Shape::One)
+    .keyword_only()
+    .holding_a_duration_string(DurationUse::HalfLife);
 
 /// `ddof` of a rolling standard deviation and variance: Python takes it by its name only there.
 const ROLLING_DDOF: Parameter = DDOF.keyword_only();
@@ -1311,6 +1345,87 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Maths,
         accepts: NUMERIC_OR_BOOLEAN,
         parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.ewm_mean"),
+        family: Family::Rolling,
+        accepts: NUMERIC_OR_BOOLEAN,
+        parameters: &[
+            decay(Decay::Com),
+            decay(Decay::Span),
+            decay(Decay::HalfLife),
+            decay(Decay::Alpha),
+            EWM_ADJUST,
+            min_samples_by("1"),
+            EWM_IGNORE_NULLS,
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.ewm_mean_by"),
+        family: Family::Rolling,
+        accepts: NUMERIC,
+        parameters: &[ROLLING_KEY, EWM_HALF_LIFE],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.ewm_std"),
+        family: Family::Rolling,
+        accepts: NUMERIC_OR_BOOLEAN,
+        parameters: &[
+            decay(Decay::Com),
+            decay(Decay::Span),
+            decay(Decay::HalfLife),
+            decay(Decay::Alpha),
+            EWM_ADJUST,
+            EWM_BIAS,
+            min_samples_by("1"),
+            EWM_IGNORE_NULLS,
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.ewm_sum"),
+        family: Family::Rolling,
+        accepts: NUMERIC_OR_BOOLEAN,
+        parameters: &[
+            decay(Decay::Com),
+            decay(Decay::Span),
+            decay(Decay::HalfLife),
+            decay(Decay::Alpha),
+            min_samples_by("1"),
+            EWM_IGNORE_NULLS,
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.ewm_sum_by"),
+        family: Family::Rolling,
+        accepts: NUMERIC,
+        parameters: &[ROLLING_KEY, EWM_HALF_LIFE],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.ewm_var"),
+        family: Family::Rolling,
+        accepts: NUMERIC_OR_BOOLEAN,
+        parameters: &[
+            decay(Decay::Com),
+            decay(Decay::Span),
+            decay(Decay::HalfLife),
+            decay(Decay::Alpha),
+            EWM_ADJUST,
+            EWM_BIAS,
+            min_samples_by("1"),
+            EWM_IGNORE_NULLS,
+        ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },

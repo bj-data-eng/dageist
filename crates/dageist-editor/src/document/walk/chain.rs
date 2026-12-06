@@ -31,15 +31,15 @@ use crate::document::ranges::{Made, made_by};
 use dageist_catalog::allowed::{
     Context, Count, Loose, Nested, Outer, Receiver, Representative, ResultDtype, Shape,
     adapted_dtype, adapts_numbers_only, could_be_taken_by_a_number, is_count, is_left_unresolved,
-    is_refused_as_a_count, is_required, keeps_its_dtype, operand_adapts, receiver_beside,
-    refusal_of_a_connected_list, rule_forbids_a_folded_function_in_a_join_key,
+    is_refused_as_a_count, is_required, keeps_its_dtype, key_count_rule, operand_adapts,
+    receiver_beside, refusal_of_a_connected_list, rule_forbids_a_folded_function_in_a_join_key,
     rule_forbids_a_key_known_not_elementwise, rule_forbids_a_moment_nanoseconds_do_not_hold,
     rule_forbids_a_parameter_given_more_than_one_value, rule_forbids_a_range_that_cannot_be_made,
     rule_refusal,
 };
 use dageist_catalog::call::{
-    constants, durations, moment_parts, names, numbers, patterns, time_zones, unread_rounds,
-    zfill_too_wide,
+    constants, durations, floats, moment_parts, names, numbers, patterns, time_zones,
+    unread_rounds, zfill_too_wide,
 };
 use dageist_catalog::{Applies, Counting};
 use dageist_engine_contract::{
@@ -959,6 +959,7 @@ impl Walker<'_> {
         let entry = admitted_entry(link);
         let names = names(link, entry);
         let numbers = numbers(link, entry);
+        let floats = floats(link, entry);
         let constants = constants(link, entry);
         // What the link follows is the values of another table where the chain started from a
         // connected list and still gives a count of its values.
@@ -1309,6 +1310,7 @@ impl Walker<'_> {
                     .following_fields(fields_followed.as_ref())
                     .with_names(&names)
                     .with_numbers(&numbers)
+                    .with_floats(&floats)
                     .with_constants(&constants)
                     .named(output_name)
                     .in_zone(zone_name.as_deref())
@@ -1483,6 +1485,7 @@ impl Walker<'_> {
             .following_fields(fields_followed.as_ref())
             .with_names(&names)
             .with_numbers(&numbers)
+            .with_floats(&floats)
             .with_constants(&constants)
             .named(output_name)
             .in_zone(zone_name.as_deref())
@@ -1596,7 +1599,7 @@ impl Walker<'_> {
             && !branches_are_one
             && differs_from_the_receiver_in_number(entry, arguments, receiver)
         {
-            let refusal = rule_refusal(Rule::RollingKeyMatchesTheValues);
+            let refusal = rule_refusal(key_count_rule(entry.id().as_str()));
             self.refuse(&refusal, false);
             return Ok((
                 Cur::Dead,

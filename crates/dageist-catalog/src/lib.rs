@@ -8,6 +8,7 @@ pub mod call;
 pub mod choices;
 mod comparison;
 mod counting;
+mod decay;
 mod defaults;
 mod engine_compatibility;
 mod entries;
@@ -25,6 +26,7 @@ pub use arguments::{
 };
 pub use comparison::Comparison;
 pub use counting::Counting;
+pub use decay::{Decay, alpha_of, python_repr};
 pub use defaults::{DefaultValue, ParameterDefault};
 pub use group_values::{Finish, GroupValues};
 pub use left_out::{LeftOut, Reason, left_out};
@@ -102,7 +104,8 @@ pub enum Family {
     Cumulative,
     /// A statistic of the values in a window that slides along a column: the last `window_size`
     /// values, as `rolling_sum` and `rolling_median` take, or the values within a duration of a
-    /// key column, as `rolling_mean_by` and `rolling_rank_by` take.
+    /// key column, as `rolling_mean_by` and `rolling_rank_by` take; and the exponentially weighted
+    /// statistics of the values before each row, `ewm_mean` and `ewm_mean_by`.
     Rolling,
     /// Arithmetic on values: `add`, `sub`, `mul`, `neg`, `abs`, `sign`, `clip`, and the like.
     Arithmetic,
@@ -517,6 +520,7 @@ pub struct Parameter {
     takes_no_time_zone: bool,
     broadcasts_in_a_window: bool,
     one_value: Option<OneValue>,
+    decay: Option<Decay>,
 }
 
 impl Parameter {
@@ -545,6 +549,7 @@ impl Parameter {
             takes_no_time_zone: false,
             broadcasts_in_a_window: true,
             one_value: None,
+            decay: None,
         }
     }
 
@@ -708,6 +713,18 @@ impl Parameter {
         self
     }
 
+    /// The same parameter, one of the four ways of telling an exponentially weighted method how
+    /// fast its weights fall, of which Python takes exactly one and checks the range of: the
+    /// catalogue states it once, as [`Decay`].
+    const fn decaying(mut self, way: Decay) -> Self {
+        assert!(
+            matches!(self.kind, Kind::Value(ValueType::Float)),
+            "only a number with a fraction gives a decay"
+        );
+        self.decay = Some(way);
+        self
+    }
+
     /// The same parameter, which Polars reads as one value and refuses to be given anything else, as
     /// `shift`'s count of rows is.
     const fn reading_one_value(mut self, how: OneValue) -> Self {
@@ -764,7 +781,9 @@ impl Parameter {
     /// given.
     #[must_use]
     pub const fn is_needed(&self) -> bool {
-        matches!(self.default, ParameterDefault::Required) || self.at_least_one
+        matches!(self.default, ParameterDefault::Required)
+            || self.at_least_one
+            || matches!(self.decay, Some(way) if way.is_given_where_none_is())
     }
 
     /// What the parameter holds when it is not given, as Python writes it.
@@ -890,6 +909,13 @@ impl Parameter {
     #[must_use]
     pub const fn in_place_of(&self) -> Option<&'static str> {
         self.in_place_of
+    }
+
+    /// The way of giving a decay that the parameter is, where it is one of the four of which an
+    /// exponentially weighted method takes exactly one.
+    #[must_use]
+    pub const fn decay(&self) -> Option<Decay> {
+        self.decay
     }
 
     /// Whether Python takes the parameter only by its name, because it follows

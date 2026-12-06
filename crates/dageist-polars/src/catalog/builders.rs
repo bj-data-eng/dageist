@@ -4,6 +4,7 @@ pub(super) mod aggregates;
 mod arithmetic;
 mod conditions;
 mod datetimes;
+mod ewm;
 mod frames;
 pub(super) mod functions;
 pub(super) mod groups;
@@ -345,6 +346,12 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("Expr.eq_missing", Build::Expression(arithmetic::eq_missing)),
     ("Expr.erf", Build::Expression(unary::erf)),
     ("Expr.erfc", Build::Expression(unary::erfc)),
+    ("Expr.ewm_mean", Build::Expression(ewm::ewm_mean)),
+    ("Expr.ewm_mean_by", Build::Expression(ewm::ewm_mean_by)),
+    ("Expr.ewm_std", Build::Expression(ewm::ewm_std)),
+    ("Expr.ewm_sum", Build::Expression(ewm::ewm_sum)),
+    ("Expr.ewm_sum_by", Build::Expression(ewm::ewm_sum_by)),
+    ("Expr.ewm_var", Build::Expression(ewm::ewm_var)),
     ("Expr.exp", Build::Expression(unary::exp)),
     ("Expr.fill_nan", Build::Expression(values::fill_nan)),
     ("Expr.fill_null", Build::Expression(values::fill_null)),

@@ -177,7 +177,7 @@ const AGGREGATE_RECEIVER: [(&str, &str); 20] = [
 
 /// The parameters that Polars allows no operand of many for, with why: nothing is measured of them.
 /// `over`'s keys are met by the window, which has a rule of its own.
-const NOT_MEASURED: [(&str, &str, &str); 24] = [
+const NOT_MEASURED: [(&str, &str, &str); 26] = [
     ("Expr.over", "more_exprs", "a key of the window"),
     ("Expr.replace", "new", "the values a replacement lists"),
     (
@@ -220,6 +220,16 @@ const NOT_MEASURED: [(&str, &str, &str); 24] = [
     ("Expr.shift", "n", "Polars takes one value only"),
     ("Expr.shift", "fill_value", "Polars takes one value only"),
     ("Expr.quantile", "quantile", "Polars takes one value only"),
+    (
+        "Expr.ewm_mean_by",
+        "by",
+        "Polars takes a key of as many values as the values it follows",
+    ),
+    (
+        "Expr.ewm_sum_by",
+        "by",
+        "Polars takes a key of as many values as the values it follows",
+    ),
     (
         "Expr.rolling_max_by",
         "by",

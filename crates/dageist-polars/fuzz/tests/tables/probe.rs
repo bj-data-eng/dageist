@@ -35,13 +35,34 @@ fn without_counters(text: &str) -> String {
     kept
 }
 
+/// `text` without the two lengths Polars counts when it says that the arguments of a call have
+/// different lengths: `have different lengths (2 != 1)` is `have different lengths`. A pivot's
+/// aggregate meets the values of each group, and which group Polars reports first is not fixed.
+fn without_lengths(text: &str) -> String {
+    const WORDS: &str = "have different lengths (";
+    let mut kept = String::new();
+    let mut rest = text;
+    while let Some(at) = rest.find(WORDS) {
+        let after = &rest[at + WORDS.len()..];
+        let Some(close) = after.find(')') else {
+            break;
+        };
+        kept.push_str(&rest[..at + WORDS.len() - 2]);
+        rest = &after[close + 1..];
+    }
+    kept.push_str(rest);
+    kept
+}
+
 /// Polars' reason, as the tables keep it: its message without the plan and the
 /// expression it adds after a blank line, with each run of whitespace a single
-/// space and no counter of temporary columns. Nothing in it is an address or a
-/// time.
+/// space, no counter of temporary columns and no lengths of arguments that
+/// differ. Nothing in it is an address or a time.
 pub(super) fn normalised(message: &str) -> String {
     let head = message.split("\n\n").next().unwrap_or_default();
-    without_counters(&head.split_whitespace().collect::<Vec<_>>().join(" "))
+    without_lengths(&without_counters(
+        &head.split_whitespace().collect::<Vec<_>>().join(" "),
+    ))
 }
 
 fn polars_reason(stage: Stage, error: &PolarsError) -> Reason {
@@ -182,4 +203,22 @@ pub(super) fn outcome(plan: Plan<'_>, frames: &Frames) -> Outcome {
         Ok(measured) => Outcome::Allowed(measured.produces()),
         Err(reason) => Outcome::Refused(reason),
     }
+}
+
+#[test]
+fn the_lengths_of_arguments_that_differ_are_not_kept_in_a_reason() {
+    assert_eq!(
+        normalised(
+            "lengths don't match: arguments for `ewm_mean_by` have different lengths (0 != 1)\n\nplan"
+        ),
+        "lengths don't match: arguments for `ewm_mean_by` have different lengths"
+    );
+    assert_eq!(
+        normalised("arguments of `fill_null` have different lengths (2 != 3) and more"),
+        "arguments of `fill_null` have different lengths and more"
+    );
+    assert_eq!(
+        normalised("have different lengths (never closed"),
+        "have different lengths (never closed"
+    );
 }

@@ -231,6 +231,8 @@ pub enum WireDurationUse {
     Round,
     /// The length of the window of a rolling method of a length of time.
     Window,
+    /// The half-life of an exponentially weighted method of a length of time.
+    HalfLife,
 }
 
 impl From<DurationUse> for WireDurationUse {
@@ -240,6 +242,7 @@ impl From<DurationUse> for WireDurationUse {
             DurationUse::Cut => Self::Cut,
             DurationUse::Round => Self::Round,
             DurationUse::Window => Self::Window,
+            DurationUse::HalfLife => Self::HalfLife,
         }
     }
 }
@@ -251,6 +254,7 @@ impl From<WireDurationUse> for DurationUse {
             WireDurationUse::Cut => Self::Cut,
             WireDurationUse::Round => Self::Round,
             WireDurationUse::Window => Self::Window,
+            WireDurationUse::HalfLife => Self::HalfLife,
         }
     }
 }

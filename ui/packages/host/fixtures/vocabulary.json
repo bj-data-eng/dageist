@@ -21,6 +21,8 @@
     "element-dtype-is-implemented",
     "element-dtype-is-measured",
     "element-only-in-pivot-aggregate",
+    "ewm-decay-is-valid",
+    "ewm-key-matches-the-values",
     "field-is-of-the-struct",
     "field-names-fit-the-struct",
     "filter-predicate-is-boolean",

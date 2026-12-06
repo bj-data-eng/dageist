@@ -7,6 +7,7 @@ mod builder_census;
 mod condition;
 mod dates;
 mod durations;
+mod ewm;
 mod grouping;
 mod maths;
 mod nulls;

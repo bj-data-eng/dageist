@@ -124,6 +124,15 @@ pub enum Rule {
     FilterPredicateIsBoolean,
     /// `polars.element` stands only in a pivot's aggregate.
     ElementOnlyInPivotAggregate,
+    /// An exponentially weighted method over the rows is given exactly one of `com`, `span`,
+    /// `half_life` and `alpha`, in its range: Python refuses none given, more than one and a number
+    /// outside the range of its way before Polars is asked, whatever the values.
+    EwmDecayIsValid,
+    /// The key an exponentially weighted method of a length of time follows is given as many values
+    /// as the values the method follows: Polars refuses a key of one value beside many values, of
+    /// many beside one, and of another count beside any, as of another length, in both its
+    /// engines, on a table with rows or none.
+    EwmKeyMatchesTheValues,
     /// A moment or a length of time made of numbers typed in is no part of a join's key: Polars
     /// makes a literal of the call and names it by an alias, which a key may not hold anywhere.
     FoldedFunctionIsNoJoinKey,
@@ -330,7 +339,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 49] = [
+    pub const ALL: [Self; 51] = [
         Self::ArrayCutIsOfAConstant,
         Self::ArrayPlaceIsInTheWidth,
         Self::ArrayCutKeepsItsDtype,
@@ -340,6 +349,8 @@ impl Rule {
         Self::ElementDtypeIsImplemented,
         Self::ElementDtypeIsMeasured,
         Self::ElementOnlyInPivotAggregate,
+        Self::EwmDecayIsValid,
+        Self::EwmKeyMatchesTheValues,
         Self::FieldIsOfTheStruct,
         Self::FieldNamesFitTheStruct,
         Self::FilterPredicateIsBoolean,
@@ -397,6 +408,8 @@ impl Rule {
             Self::PlaceIsNotAStruct => "place-is-not-a-struct",
             Self::ArraysMeetAtOneWidth => "arrays-meet-at-one-width",
             Self::ElementOnlyInPivotAggregate => "element-only-in-pivot-aggregate",
+            Self::EwmDecayIsValid => "ewm-decay-is-valid",
+            Self::EwmKeyMatchesTheValues => "ewm-key-matches-the-values",
             Self::FieldIsOfTheStruct => "field-is-of-the-struct",
             Self::FieldNamesFitTheStruct => "field-names-fit-the-struct",
             Self::FilterPredicateIsBoolean => "filter-predicate-is-boolean",

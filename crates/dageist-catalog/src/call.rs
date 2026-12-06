@@ -639,6 +639,19 @@ pub fn numbers(call: &Call, entry: &Entry) -> Vec<(&'static str, i64)> {
         .collect()
 }
 
+/// The numbers with a fraction the call was given, each by its parameter's name.
+pub fn floats(call: &Call, entry: &Entry) -> Vec<(&'static str, f64)> {
+    entry
+        .parameters()
+        .iter()
+        .filter(|parameter| parameter.kind() == Kind::Value(ValueType::Float))
+        .filter_map(|parameter| match call.argument(parameter.name())? {
+            Value::Float(number) => Some((parameter.name(), *number)),
+            _ => None,
+        })
+        .collect()
+}
+
 /// The text `expression` is when it is a text typed in and nothing more: a literal with no dtype and
 /// no methods after it.
 fn typed_text(expression: &Expression) -> Option<&String> {

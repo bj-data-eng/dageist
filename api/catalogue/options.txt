@@ -34,7 +34,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 18456 combinations: 9282 allowed; 5229 refused when Polars resolved the schema, 3945 when it ran the rows, 0 when it ran the empty table.
+# 19452 combinations: 9732 allowed; 5283 refused when Polars resolved the schema, 4437 when it ran the rows, 0 when it ran the empty table.
 #
 Expr.all | Array(Int64, 2) | ignore_nulls=false | refused schema: expected boolean input for 'all()' (got array[i64, 2])
 Expr.all | Array(Int64, 2) | ignore_nulls=true | refused schema: expected boolean input for 'all_ignore_nulls()' (got array[i64, 2])
@@ -5421,6 +5421,1002 @@ Expr.entropy | UInt64 | normalize=false | allowed Float64 one
 Expr.entropy | UInt64 | normalize=true | allowed Float64 one
 Expr.entropy | UInt8 | normalize=false | allowed Float64 one
 Expr.entropy | UInt8 | normalize=true | allowed Float64 one
+Expr.ewm_mean | Array(Int64, 2) | adjust=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.ewm_mean | Array(Int64, 2) | adjust=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.ewm_mean | Array(Int64, 2) | adjust=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.ewm_mean | Array(Int64, 2) | adjust=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.ewm_mean | Boolean | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_mean | Boolean | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_mean | Boolean | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_mean | Boolean | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_mean | Date | adjust=false, ignore_nulls=false | refused rows: the schema says Date and the rows give Float64
+Expr.ewm_mean | Date | adjust=false, ignore_nulls=true | refused rows: the schema says Date and the rows give Float64
+Expr.ewm_mean | Date | adjust=true, ignore_nulls=false | refused rows: the schema says Date and the rows give Float64
+Expr.ewm_mean | Date | adjust=true, ignore_nulls=true | refused rows: the schema says Date and the rows give Float64
+Expr.ewm_mean | Datetime(us) | adjust=false, ignore_nulls=false | refused rows: the schema says Datetime(us) and the rows give Float64
+Expr.ewm_mean | Datetime(us) | adjust=false, ignore_nulls=true | refused rows: the schema says Datetime(us) and the rows give Float64
+Expr.ewm_mean | Datetime(us) | adjust=true, ignore_nulls=false | refused rows: the schema says Datetime(us) and the rows give Float64
+Expr.ewm_mean | Datetime(us) | adjust=true, ignore_nulls=true | refused rows: the schema says Datetime(us) and the rows give Float64
+Expr.ewm_mean | Datetime(us, UTC) | adjust=false, ignore_nulls=false | refused rows: the schema says Datetime(us, UTC) and the rows give Float64
+Expr.ewm_mean | Datetime(us, UTC) | adjust=false, ignore_nulls=true | refused rows: the schema says Datetime(us, UTC) and the rows give Float64
+Expr.ewm_mean | Datetime(us, UTC) | adjust=true, ignore_nulls=false | refused rows: the schema says Datetime(us, UTC) and the rows give Float64
+Expr.ewm_mean | Datetime(us, UTC) | adjust=true, ignore_nulls=true | refused rows: the schema says Datetime(us, UTC) and the rows give Float64
+Expr.ewm_mean | Decimal(10, 2) | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_mean | Decimal(10, 2) | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_mean | Decimal(10, 2) | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_mean | Decimal(10, 2) | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_mean | Duration(us) | adjust=false, ignore_nulls=false | refused rows: the schema says Duration(us) and the rows give Float64
+Expr.ewm_mean | Duration(us) | adjust=false, ignore_nulls=true | refused rows: the schema says Duration(us) and the rows give Float64
+Expr.ewm_mean | Duration(us) | adjust=true, ignore_nulls=false | refused rows: the schema says Duration(us) and the rows give Float64
+Expr.ewm_mean | Duration(us) | adjust=true, ignore_nulls=true | refused rows: the schema says Duration(us) and the rows give Float64
+Expr.ewm_mean | Float16 | adjust=false, ignore_nulls=false | allowed Float16 many
+Expr.ewm_mean | Float16 | adjust=false, ignore_nulls=true | allowed Float16 many
+Expr.ewm_mean | Float16 | adjust=true, ignore_nulls=false | allowed Float16 many
+Expr.ewm_mean | Float16 | adjust=true, ignore_nulls=true | allowed Float16 many
+Expr.ewm_mean | Float32 | adjust=false, ignore_nulls=false | allowed Float32 many
+Expr.ewm_mean | Float32 | adjust=false, ignore_nulls=true | allowed Float32 many
+Expr.ewm_mean | Float32 | adjust=true, ignore_nulls=false | allowed Float32 many
+Expr.ewm_mean | Float32 | adjust=true, ignore_nulls=true | allowed Float32 many
+Expr.ewm_mean | Float64 | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_mean | Float64 | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_mean | Float64 | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_mean | Float64 | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_mean | Int128 | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_mean | Int128 | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_mean | Int128 | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_mean | Int128 | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_mean | Int16 | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_mean | Int16 | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_mean | Int16 | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_mean | Int16 | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_mean | Int32 | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_mean | Int32 | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_mean | Int32 | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_mean | Int32 | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_mean | Int64 | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_mean | Int64 | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_mean | Int64 | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_mean | Int64 | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_mean | Int8 | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_mean | Int8 | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_mean | Int8 | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_mean | Int8 | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_mean | List(Int64) | adjust=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.ewm_mean | List(Int64) | adjust=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.ewm_mean | List(Int64) | adjust=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.ewm_mean | List(Int64) | adjust=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.ewm_mean | List(String) | adjust=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.ewm_mean | List(String) | adjust=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.ewm_mean | List(String) | adjust=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.ewm_mean | List(String) | adjust=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.ewm_mean | Null | adjust=false, ignore_nulls=false | refused rows: the schema says Null and the rows give Float64
+Expr.ewm_mean | Null | adjust=false, ignore_nulls=true | refused rows: the schema says Null and the rows give Float64
+Expr.ewm_mean | Null | adjust=true, ignore_nulls=false | refused rows: the schema says Null and the rows give Float64
+Expr.ewm_mean | Null | adjust=true, ignore_nulls=true | refused rows: the schema says Null and the rows give Float64
+Expr.ewm_mean | String | adjust=false, ignore_nulls=false | refused rows: the schema says String and the rows give Float64
+Expr.ewm_mean | String | adjust=false, ignore_nulls=true | refused rows: the schema says String and the rows give Float64
+Expr.ewm_mean | String | adjust=true, ignore_nulls=false | refused rows: the schema says String and the rows give Float64
+Expr.ewm_mean | String | adjust=true, ignore_nulls=true | refused rows: the schema says String and the rows give Float64
+Expr.ewm_mean | Struct(x: Int64, y: String) | adjust=false, ignore_nulls=false | refused schema: `ewm` operation not supported for dtype `struct[2]`
+Expr.ewm_mean | Struct(x: Int64, y: String) | adjust=false, ignore_nulls=true | refused schema: `ewm` operation not supported for dtype `struct[2]`
+Expr.ewm_mean | Struct(x: Int64, y: String) | adjust=true, ignore_nulls=false | refused schema: `ewm` operation not supported for dtype `struct[2]`
+Expr.ewm_mean | Struct(x: Int64, y: String) | adjust=true, ignore_nulls=true | refused schema: `ewm` operation not supported for dtype `struct[2]`
+Expr.ewm_mean | Time | adjust=false, ignore_nulls=false | refused rows: the schema says Time and the rows give Float64
+Expr.ewm_mean | Time | adjust=false, ignore_nulls=true | refused rows: the schema says Time and the rows give Float64
+Expr.ewm_mean | Time | adjust=true, ignore_nulls=false | refused rows: the schema says Time and the rows give Float64
+Expr.ewm_mean | Time | adjust=true, ignore_nulls=true | refused rows: the schema says Time and the rows give Float64
+Expr.ewm_mean | UInt128 | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_mean | UInt128 | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_mean | UInt128 | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_mean | UInt128 | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_mean | UInt16 | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_mean | UInt16 | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_mean | UInt16 | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_mean | UInt16 | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_mean | UInt32 | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_mean | UInt32 | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_mean | UInt32 | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_mean | UInt32 | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_mean | UInt64 | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_mean | UInt64 | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_mean | UInt64 | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_mean | UInt64 | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_mean | UInt8 | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_mean | UInt8 | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_mean | UInt8 | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_mean | UInt8 | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | Array(Boolean, 2) | adjust=false, bias=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_std | Array(Boolean, 2) | adjust=false, bias=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_std | Array(Boolean, 2) | adjust=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_std | Array(Boolean, 2) | adjust=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_std | Array(Boolean, 2) | adjust=true, bias=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_std | Array(Boolean, 2) | adjust=true, bias=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_std | Array(Boolean, 2) | adjust=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_std | Array(Boolean, 2) | adjust=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_std | Array(Boolean, 2) | bias=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_std | Array(Boolean, 2) | bias=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_std | Array(Boolean, 2) | bias=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_std | Array(Boolean, 2) | bias=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_std | Array(Date, 2) | adjust=false, bias=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Expr.ewm_std | Array(Date, 2) | adjust=false, bias=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Expr.ewm_std | Array(Date, 2) | adjust=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Expr.ewm_std | Array(Date, 2) | adjust=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Expr.ewm_std | Array(Date, 2) | adjust=true, bias=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Expr.ewm_std | Array(Date, 2) | adjust=true, bias=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Expr.ewm_std | Array(Date, 2) | adjust=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Expr.ewm_std | Array(Date, 2) | adjust=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Expr.ewm_std | Array(Date, 2) | bias=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Expr.ewm_std | Array(Date, 2) | bias=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Expr.ewm_std | Array(Date, 2) | bias=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Expr.ewm_std | Array(Date, 2) | bias=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Expr.ewm_std | Array(Datetime(us), 2) | adjust=false, bias=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_std | Array(Datetime(us), 2) | adjust=false, bias=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_std | Array(Datetime(us), 2) | adjust=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_std | Array(Datetime(us), 2) | adjust=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_std | Array(Datetime(us), 2) | adjust=true, bias=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_std | Array(Datetime(us), 2) | adjust=true, bias=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_std | Array(Datetime(us), 2) | adjust=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_std | Array(Datetime(us), 2) | adjust=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_std | Array(Datetime(us), 2) | bias=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_std | Array(Datetime(us), 2) | bias=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_std | Array(Datetime(us), 2) | bias=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_std | Array(Datetime(us), 2) | bias=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_std | Array(Float64, 2) | adjust=false, bias=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Expr.ewm_std | Array(Float64, 2) | adjust=false, bias=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Expr.ewm_std | Array(Float64, 2) | adjust=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Expr.ewm_std | Array(Float64, 2) | adjust=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Expr.ewm_std | Array(Float64, 2) | adjust=true, bias=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Expr.ewm_std | Array(Float64, 2) | adjust=true, bias=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Expr.ewm_std | Array(Float64, 2) | adjust=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Expr.ewm_std | Array(Float64, 2) | adjust=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Expr.ewm_std | Array(Float64, 2) | bias=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Expr.ewm_std | Array(Float64, 2) | bias=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Expr.ewm_std | Array(Float64, 2) | bias=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Expr.ewm_std | Array(Float64, 2) | bias=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Expr.ewm_std | Array(Int64, 2) | adjust=false, bias=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.ewm_std | Array(Int64, 2) | adjust=false, bias=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.ewm_std | Array(Int64, 2) | adjust=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.ewm_std | Array(Int64, 2) | adjust=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.ewm_std | Array(Int64, 2) | adjust=true, bias=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.ewm_std | Array(Int64, 2) | adjust=true, bias=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.ewm_std | Array(Int64, 2) | adjust=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.ewm_std | Array(Int64, 2) | adjust=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.ewm_std | Array(Int64, 2) | bias=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.ewm_std | Array(Int64, 2) | bias=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.ewm_std | Array(Int64, 2) | bias=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.ewm_std | Array(Int64, 2) | bias=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.ewm_std | Array(String, 2) | adjust=false, bias=false | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Expr.ewm_std | Array(String, 2) | adjust=false, bias=true | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Expr.ewm_std | Array(String, 2) | adjust=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Expr.ewm_std | Array(String, 2) | adjust=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Expr.ewm_std | Array(String, 2) | adjust=true, bias=false | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Expr.ewm_std | Array(String, 2) | adjust=true, bias=true | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Expr.ewm_std | Array(String, 2) | adjust=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Expr.ewm_std | Array(String, 2) | adjust=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Expr.ewm_std | Array(String, 2) | bias=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Expr.ewm_std | Array(String, 2) | bias=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Expr.ewm_std | Array(String, 2) | bias=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Expr.ewm_std | Array(String, 2) | bias=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Expr.ewm_std | Boolean | adjust=false, bias=false | allowed Float64 many
+Expr.ewm_std | Boolean | adjust=false, bias=true | allowed Float64 many
+Expr.ewm_std | Boolean | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | Boolean | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | Boolean | adjust=true, bias=false | allowed Float64 many
+Expr.ewm_std | Boolean | adjust=true, bias=true | allowed Float64 many
+Expr.ewm_std | Boolean | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | Boolean | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | Boolean | bias=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | Boolean | bias=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | Boolean | bias=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | Boolean | bias=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | Date | adjust=false, bias=false | refused rows: the schema says Date and the rows give Float64
+Expr.ewm_std | Date | adjust=false, bias=true | refused rows: the schema says Date and the rows give Float64
+Expr.ewm_std | Date | adjust=false, ignore_nulls=false | refused rows: the schema says Date and the rows give Float64
+Expr.ewm_std | Date | adjust=false, ignore_nulls=true | refused rows: the schema says Date and the rows give Float64
+Expr.ewm_std | Date | adjust=true, bias=false | refused rows: the schema says Date and the rows give Float64
+Expr.ewm_std | Date | adjust=true, bias=true | refused rows: the schema says Date and the rows give Float64
+Expr.ewm_std | Date | adjust=true, ignore_nulls=false | refused rows: the schema says Date and the rows give Float64
+Expr.ewm_std | Date | adjust=true, ignore_nulls=true | refused rows: the schema says Date and the rows give Float64
+Expr.ewm_std | Date | bias=false, ignore_nulls=false | refused rows: the schema says Date and the rows give Float64
+Expr.ewm_std | Date | bias=false, ignore_nulls=true | refused rows: the schema says Date and the rows give Float64
+Expr.ewm_std | Date | bias=true, ignore_nulls=false | refused rows: the schema says Date and the rows give Float64
+Expr.ewm_std | Date | bias=true, ignore_nulls=true | refused rows: the schema says Date and the rows give Float64
+Expr.ewm_std | Datetime(us) | adjust=false, bias=false | refused rows: the schema says Datetime(us) and the rows give Float64
+Expr.ewm_std | Datetime(us) | adjust=false, bias=true | refused rows: the schema says Datetime(us) and the rows give Float64
+Expr.ewm_std | Datetime(us) | adjust=false, ignore_nulls=false | refused rows: the schema says Datetime(us) and the rows give Float64
+Expr.ewm_std | Datetime(us) | adjust=false, ignore_nulls=true | refused rows: the schema says Datetime(us) and the rows give Float64
+Expr.ewm_std | Datetime(us) | adjust=true, bias=false | refused rows: the schema says Datetime(us) and the rows give Float64
+Expr.ewm_std | Datetime(us) | adjust=true, bias=true | refused rows: the schema says Datetime(us) and the rows give Float64
+Expr.ewm_std | Datetime(us) | adjust=true, ignore_nulls=false | refused rows: the schema says Datetime(us) and the rows give Float64
+Expr.ewm_std | Datetime(us) | adjust=true, ignore_nulls=true | refused rows: the schema says Datetime(us) and the rows give Float64
+Expr.ewm_std | Datetime(us) | bias=false, ignore_nulls=false | refused rows: the schema says Datetime(us) and the rows give Float64
+Expr.ewm_std | Datetime(us) | bias=false, ignore_nulls=true | refused rows: the schema says Datetime(us) and the rows give Float64
+Expr.ewm_std | Datetime(us) | bias=true, ignore_nulls=false | refused rows: the schema says Datetime(us) and the rows give Float64
+Expr.ewm_std | Datetime(us) | bias=true, ignore_nulls=true | refused rows: the schema says Datetime(us) and the rows give Float64
+Expr.ewm_std | Datetime(us, UTC) | adjust=false, bias=false | refused rows: the schema says Datetime(us, UTC) and the rows give Float64
+Expr.ewm_std | Datetime(us, UTC) | adjust=false, bias=true | refused rows: the schema says Datetime(us, UTC) and the rows give Float64
+Expr.ewm_std | Datetime(us, UTC) | adjust=false, ignore_nulls=false | refused rows: the schema says Datetime(us, UTC) and the rows give Float64
+Expr.ewm_std | Datetime(us, UTC) | adjust=false, ignore_nulls=true | refused rows: the schema says Datetime(us, UTC) and the rows give Float64
+Expr.ewm_std | Datetime(us, UTC) | adjust=true, bias=false | refused rows: the schema says Datetime(us, UTC) and the rows give Float64
+Expr.ewm_std | Datetime(us, UTC) | adjust=true, bias=true | refused rows: the schema says Datetime(us, UTC) and the rows give Float64
+Expr.ewm_std | Datetime(us, UTC) | adjust=true, ignore_nulls=false | refused rows: the schema says Datetime(us, UTC) and the rows give Float64
+Expr.ewm_std | Datetime(us, UTC) | adjust=true, ignore_nulls=true | refused rows: the schema says Datetime(us, UTC) and the rows give Float64
+Expr.ewm_std | Datetime(us, UTC) | bias=false, ignore_nulls=false | refused rows: the schema says Datetime(us, UTC) and the rows give Float64
+Expr.ewm_std | Datetime(us, UTC) | bias=false, ignore_nulls=true | refused rows: the schema says Datetime(us, UTC) and the rows give Float64
+Expr.ewm_std | Datetime(us, UTC) | bias=true, ignore_nulls=false | refused rows: the schema says Datetime(us, UTC) and the rows give Float64
+Expr.ewm_std | Datetime(us, UTC) | bias=true, ignore_nulls=true | refused rows: the schema says Datetime(us, UTC) and the rows give Float64
+Expr.ewm_std | Decimal(10, 2) | adjust=false, bias=false | allowed Float64 many
+Expr.ewm_std | Decimal(10, 2) | adjust=false, bias=true | allowed Float64 many
+Expr.ewm_std | Decimal(10, 2) | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | Decimal(10, 2) | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | Decimal(10, 2) | adjust=true, bias=false | allowed Float64 many
+Expr.ewm_std | Decimal(10, 2) | adjust=true, bias=true | allowed Float64 many
+Expr.ewm_std | Decimal(10, 2) | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | Decimal(10, 2) | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | Decimal(10, 2) | bias=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | Decimal(10, 2) | bias=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | Decimal(10, 2) | bias=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | Decimal(10, 2) | bias=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | Duration(us) | adjust=false, bias=false | refused schema: operation `ewm_std` is not supported for `duration[μs]`
+Expr.ewm_std | Duration(us) | adjust=false, bias=true | refused schema: operation `ewm_std` is not supported for `duration[μs]`
+Expr.ewm_std | Duration(us) | adjust=false, ignore_nulls=false | refused schema: operation `ewm_std` is not supported for `duration[μs]`
+Expr.ewm_std | Duration(us) | adjust=false, ignore_nulls=true | refused schema: operation `ewm_std` is not supported for `duration[μs]`
+Expr.ewm_std | Duration(us) | adjust=true, bias=false | refused schema: operation `ewm_std` is not supported for `duration[μs]`
+Expr.ewm_std | Duration(us) | adjust=true, bias=true | refused schema: operation `ewm_std` is not supported for `duration[μs]`
+Expr.ewm_std | Duration(us) | adjust=true, ignore_nulls=false | refused schema: operation `ewm_std` is not supported for `duration[μs]`
+Expr.ewm_std | Duration(us) | adjust=true, ignore_nulls=true | refused schema: operation `ewm_std` is not supported for `duration[μs]`
+Expr.ewm_std | Duration(us) | bias=false, ignore_nulls=false | refused schema: operation `ewm_std` is not supported for `duration[μs]`
+Expr.ewm_std | Duration(us) | bias=false, ignore_nulls=true | refused schema: operation `ewm_std` is not supported for `duration[μs]`
+Expr.ewm_std | Duration(us) | bias=true, ignore_nulls=false | refused schema: operation `ewm_std` is not supported for `duration[μs]`
+Expr.ewm_std | Duration(us) | bias=true, ignore_nulls=true | refused schema: operation `ewm_std` is not supported for `duration[μs]`
+Expr.ewm_std | Float16 | adjust=false, bias=false | allowed Float16 many
+Expr.ewm_std | Float16 | adjust=false, bias=true | allowed Float16 many
+Expr.ewm_std | Float16 | adjust=false, ignore_nulls=false | allowed Float16 many
+Expr.ewm_std | Float16 | adjust=false, ignore_nulls=true | allowed Float16 many
+Expr.ewm_std | Float16 | adjust=true, bias=false | allowed Float16 many
+Expr.ewm_std | Float16 | adjust=true, bias=true | allowed Float16 many
+Expr.ewm_std | Float16 | adjust=true, ignore_nulls=false | allowed Float16 many
+Expr.ewm_std | Float16 | adjust=true, ignore_nulls=true | allowed Float16 many
+Expr.ewm_std | Float16 | bias=false, ignore_nulls=false | allowed Float16 many
+Expr.ewm_std | Float16 | bias=false, ignore_nulls=true | allowed Float16 many
+Expr.ewm_std | Float16 | bias=true, ignore_nulls=false | allowed Float16 many
+Expr.ewm_std | Float16 | bias=true, ignore_nulls=true | allowed Float16 many
+Expr.ewm_std | Float32 | adjust=false, bias=false | allowed Float32 many
+Expr.ewm_std | Float32 | adjust=false, bias=true | allowed Float32 many
+Expr.ewm_std | Float32 | adjust=false, ignore_nulls=false | allowed Float32 many
+Expr.ewm_std | Float32 | adjust=false, ignore_nulls=true | allowed Float32 many
+Expr.ewm_std | Float32 | adjust=true, bias=false | allowed Float32 many
+Expr.ewm_std | Float32 | adjust=true, bias=true | allowed Float32 many
+Expr.ewm_std | Float32 | adjust=true, ignore_nulls=false | allowed Float32 many
+Expr.ewm_std | Float32 | adjust=true, ignore_nulls=true | allowed Float32 many
+Expr.ewm_std | Float32 | bias=false, ignore_nulls=false | allowed Float32 many
+Expr.ewm_std | Float32 | bias=false, ignore_nulls=true | allowed Float32 many
+Expr.ewm_std | Float32 | bias=true, ignore_nulls=false | allowed Float32 many
+Expr.ewm_std | Float32 | bias=true, ignore_nulls=true | allowed Float32 many
+Expr.ewm_std | Float64 | adjust=false, bias=false | allowed Float64 many
+Expr.ewm_std | Float64 | adjust=false, bias=true | allowed Float64 many
+Expr.ewm_std | Float64 | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | Float64 | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | Float64 | adjust=true, bias=false | allowed Float64 many
+Expr.ewm_std | Float64 | adjust=true, bias=true | allowed Float64 many
+Expr.ewm_std | Float64 | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | Float64 | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | Float64 | bias=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | Float64 | bias=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | Float64 | bias=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | Float64 | bias=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | Int128 | adjust=false, bias=false | allowed Float64 many
+Expr.ewm_std | Int128 | adjust=false, bias=true | allowed Float64 many
+Expr.ewm_std | Int128 | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | Int128 | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | Int128 | adjust=true, bias=false | allowed Float64 many
+Expr.ewm_std | Int128 | adjust=true, bias=true | allowed Float64 many
+Expr.ewm_std | Int128 | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | Int128 | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | Int128 | bias=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | Int128 | bias=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | Int128 | bias=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | Int128 | bias=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | Int16 | adjust=false, bias=false | allowed Float64 many
+Expr.ewm_std | Int16 | adjust=false, bias=true | allowed Float64 many
+Expr.ewm_std | Int16 | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | Int16 | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | Int16 | adjust=true, bias=false | allowed Float64 many
+Expr.ewm_std | Int16 | adjust=true, bias=true | allowed Float64 many
+Expr.ewm_std | Int16 | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | Int16 | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | Int16 | bias=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | Int16 | bias=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | Int16 | bias=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | Int16 | bias=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | Int32 | adjust=false, bias=false | allowed Float64 many
+Expr.ewm_std | Int32 | adjust=false, bias=true | allowed Float64 many
+Expr.ewm_std | Int32 | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | Int32 | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | Int32 | adjust=true, bias=false | allowed Float64 many
+Expr.ewm_std | Int32 | adjust=true, bias=true | allowed Float64 many
+Expr.ewm_std | Int32 | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | Int32 | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | Int32 | bias=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | Int32 | bias=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | Int32 | bias=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | Int32 | bias=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | Int64 | adjust=false, bias=false | allowed Float64 many
+Expr.ewm_std | Int64 | adjust=false, bias=true | allowed Float64 many
+Expr.ewm_std | Int64 | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | Int64 | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | Int64 | adjust=true, bias=false | allowed Float64 many
+Expr.ewm_std | Int64 | adjust=true, bias=true | allowed Float64 many
+Expr.ewm_std | Int64 | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | Int64 | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | Int64 | bias=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | Int64 | bias=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | Int64 | bias=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | Int64 | bias=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | Int8 | adjust=false, bias=false | allowed Float64 many
+Expr.ewm_std | Int8 | adjust=false, bias=true | allowed Float64 many
+Expr.ewm_std | Int8 | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | Int8 | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | Int8 | adjust=true, bias=false | allowed Float64 many
+Expr.ewm_std | Int8 | adjust=true, bias=true | allowed Float64 many
+Expr.ewm_std | Int8 | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | Int8 | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | Int8 | bias=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | Int8 | bias=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | Int8 | bias=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | Int8 | bias=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | List(Boolean) | adjust=false, bias=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_std | List(Boolean) | adjust=false, bias=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_std | List(Boolean) | adjust=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_std | List(Boolean) | adjust=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_std | List(Boolean) | adjust=true, bias=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_std | List(Boolean) | adjust=true, bias=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_std | List(Boolean) | adjust=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_std | List(Boolean) | adjust=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_std | List(Boolean) | bias=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_std | List(Boolean) | bias=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_std | List(Boolean) | bias=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_std | List(Boolean) | bias=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_std | List(Date) | adjust=false, bias=false | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+Expr.ewm_std | List(Date) | adjust=false, bias=true | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+Expr.ewm_std | List(Date) | adjust=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+Expr.ewm_std | List(Date) | adjust=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+Expr.ewm_std | List(Date) | adjust=true, bias=false | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+Expr.ewm_std | List(Date) | adjust=true, bias=true | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+Expr.ewm_std | List(Date) | adjust=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+Expr.ewm_std | List(Date) | adjust=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+Expr.ewm_std | List(Date) | bias=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+Expr.ewm_std | List(Date) | bias=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+Expr.ewm_std | List(Date) | bias=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+Expr.ewm_std | List(Date) | bias=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+Expr.ewm_std | List(Datetime(us)) | adjust=false, bias=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_std | List(Datetime(us)) | adjust=false, bias=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_std | List(Datetime(us)) | adjust=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_std | List(Datetime(us)) | adjust=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_std | List(Datetime(us)) | adjust=true, bias=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_std | List(Datetime(us)) | adjust=true, bias=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_std | List(Datetime(us)) | adjust=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_std | List(Datetime(us)) | adjust=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_std | List(Datetime(us)) | bias=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_std | List(Datetime(us)) | bias=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_std | List(Datetime(us)) | bias=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_std | List(Datetime(us)) | bias=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_std | List(Float64) | adjust=false, bias=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+Expr.ewm_std | List(Float64) | adjust=false, bias=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+Expr.ewm_std | List(Float64) | adjust=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+Expr.ewm_std | List(Float64) | adjust=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+Expr.ewm_std | List(Float64) | adjust=true, bias=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+Expr.ewm_std | List(Float64) | adjust=true, bias=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+Expr.ewm_std | List(Float64) | adjust=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+Expr.ewm_std | List(Float64) | adjust=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+Expr.ewm_std | List(Float64) | bias=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+Expr.ewm_std | List(Float64) | bias=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+Expr.ewm_std | List(Float64) | bias=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+Expr.ewm_std | List(Float64) | bias=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+Expr.ewm_std | List(Int64) | adjust=false, bias=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.ewm_std | List(Int64) | adjust=false, bias=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.ewm_std | List(Int64) | adjust=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.ewm_std | List(Int64) | adjust=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.ewm_std | List(Int64) | adjust=true, bias=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.ewm_std | List(Int64) | adjust=true, bias=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.ewm_std | List(Int64) | adjust=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.ewm_std | List(Int64) | adjust=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.ewm_std | List(Int64) | bias=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.ewm_std | List(Int64) | bias=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.ewm_std | List(Int64) | bias=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.ewm_std | List(Int64) | bias=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.ewm_std | List(String) | adjust=false, bias=false | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.ewm_std | List(String) | adjust=false, bias=true | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.ewm_std | List(String) | adjust=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.ewm_std | List(String) | adjust=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.ewm_std | List(String) | adjust=true, bias=false | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.ewm_std | List(String) | adjust=true, bias=true | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.ewm_std | List(String) | adjust=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.ewm_std | List(String) | adjust=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.ewm_std | List(String) | bias=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.ewm_std | List(String) | bias=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.ewm_std | List(String) | bias=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.ewm_std | List(String) | bias=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.ewm_std | Null | adjust=false, bias=false | refused rows: the schema says Null and the rows give Float64
+Expr.ewm_std | Null | adjust=false, bias=true | refused rows: the schema says Null and the rows give Float64
+Expr.ewm_std | Null | adjust=false, ignore_nulls=false | refused rows: the schema says Null and the rows give Float64
+Expr.ewm_std | Null | adjust=false, ignore_nulls=true | refused rows: the schema says Null and the rows give Float64
+Expr.ewm_std | Null | adjust=true, bias=false | refused rows: the schema says Null and the rows give Float64
+Expr.ewm_std | Null | adjust=true, bias=true | refused rows: the schema says Null and the rows give Float64
+Expr.ewm_std | Null | adjust=true, ignore_nulls=false | refused rows: the schema says Null and the rows give Float64
+Expr.ewm_std | Null | adjust=true, ignore_nulls=true | refused rows: the schema says Null and the rows give Float64
+Expr.ewm_std | Null | bias=false, ignore_nulls=false | refused rows: the schema says Null and the rows give Float64
+Expr.ewm_std | Null | bias=false, ignore_nulls=true | refused rows: the schema says Null and the rows give Float64
+Expr.ewm_std | Null | bias=true, ignore_nulls=false | refused rows: the schema says Null and the rows give Float64
+Expr.ewm_std | Null | bias=true, ignore_nulls=true | refused rows: the schema says Null and the rows give Float64
+Expr.ewm_std | String | adjust=false, bias=false | refused rows: the schema says String and the rows give Float64
+Expr.ewm_std | String | adjust=false, bias=true | refused rows: the schema says String and the rows give Float64
+Expr.ewm_std | String | adjust=false, ignore_nulls=false | refused rows: the schema says String and the rows give Float64
+Expr.ewm_std | String | adjust=false, ignore_nulls=true | refused rows: the schema says String and the rows give Float64
+Expr.ewm_std | String | adjust=true, bias=false | refused rows: the schema says String and the rows give Float64
+Expr.ewm_std | String | adjust=true, bias=true | refused rows: the schema says String and the rows give Float64
+Expr.ewm_std | String | adjust=true, ignore_nulls=false | refused rows: the schema says String and the rows give Float64
+Expr.ewm_std | String | adjust=true, ignore_nulls=true | refused rows: the schema says String and the rows give Float64
+Expr.ewm_std | String | bias=false, ignore_nulls=false | refused rows: the schema says String and the rows give Float64
+Expr.ewm_std | String | bias=false, ignore_nulls=true | refused rows: the schema says String and the rows give Float64
+Expr.ewm_std | String | bias=true, ignore_nulls=false | refused rows: the schema says String and the rows give Float64
+Expr.ewm_std | String | bias=true, ignore_nulls=true | refused rows: the schema says String and the rows give Float64
+Expr.ewm_std | Struct(x: Int64, y: String) | adjust=false, bias=false | refused schema: `ewm` operation not supported for dtype `struct[2]`
+Expr.ewm_std | Struct(x: Int64, y: String) | adjust=false, bias=true | refused schema: `ewm` operation not supported for dtype `struct[2]`
+Expr.ewm_std | Struct(x: Int64, y: String) | adjust=false, ignore_nulls=false | refused schema: `ewm` operation not supported for dtype `struct[2]`
+Expr.ewm_std | Struct(x: Int64, y: String) | adjust=false, ignore_nulls=true | refused schema: `ewm` operation not supported for dtype `struct[2]`
+Expr.ewm_std | Struct(x: Int64, y: String) | adjust=true, bias=false | refused schema: `ewm` operation not supported for dtype `struct[2]`
+Expr.ewm_std | Struct(x: Int64, y: String) | adjust=true, bias=true | refused schema: `ewm` operation not supported for dtype `struct[2]`
+Expr.ewm_std | Struct(x: Int64, y: String) | adjust=true, ignore_nulls=false | refused schema: `ewm` operation not supported for dtype `struct[2]`
+Expr.ewm_std | Struct(x: Int64, y: String) | adjust=true, ignore_nulls=true | refused schema: `ewm` operation not supported for dtype `struct[2]`
+Expr.ewm_std | Struct(x: Int64, y: String) | bias=false, ignore_nulls=false | refused schema: `ewm` operation not supported for dtype `struct[2]`
+Expr.ewm_std | Struct(x: Int64, y: String) | bias=false, ignore_nulls=true | refused schema: `ewm` operation not supported for dtype `struct[2]`
+Expr.ewm_std | Struct(x: Int64, y: String) | bias=true, ignore_nulls=false | refused schema: `ewm` operation not supported for dtype `struct[2]`
+Expr.ewm_std | Struct(x: Int64, y: String) | bias=true, ignore_nulls=true | refused schema: `ewm` operation not supported for dtype `struct[2]`
+Expr.ewm_std | Time | adjust=false, bias=false | refused rows: the schema says Time and the rows give Float64
+Expr.ewm_std | Time | adjust=false, bias=true | refused rows: the schema says Time and the rows give Float64
+Expr.ewm_std | Time | adjust=false, ignore_nulls=false | refused rows: the schema says Time and the rows give Float64
+Expr.ewm_std | Time | adjust=false, ignore_nulls=true | refused rows: the schema says Time and the rows give Float64
+Expr.ewm_std | Time | adjust=true, bias=false | refused rows: the schema says Time and the rows give Float64
+Expr.ewm_std | Time | adjust=true, bias=true | refused rows: the schema says Time and the rows give Float64
+Expr.ewm_std | Time | adjust=true, ignore_nulls=false | refused rows: the schema says Time and the rows give Float64
+Expr.ewm_std | Time | adjust=true, ignore_nulls=true | refused rows: the schema says Time and the rows give Float64
+Expr.ewm_std | Time | bias=false, ignore_nulls=false | refused rows: the schema says Time and the rows give Float64
+Expr.ewm_std | Time | bias=false, ignore_nulls=true | refused rows: the schema says Time and the rows give Float64
+Expr.ewm_std | Time | bias=true, ignore_nulls=false | refused rows: the schema says Time and the rows give Float64
+Expr.ewm_std | Time | bias=true, ignore_nulls=true | refused rows: the schema says Time and the rows give Float64
+Expr.ewm_std | UInt128 | adjust=false, bias=false | allowed Float64 many
+Expr.ewm_std | UInt128 | adjust=false, bias=true | allowed Float64 many
+Expr.ewm_std | UInt128 | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | UInt128 | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | UInt128 | adjust=true, bias=false | allowed Float64 many
+Expr.ewm_std | UInt128 | adjust=true, bias=true | allowed Float64 many
+Expr.ewm_std | UInt128 | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | UInt128 | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | UInt128 | bias=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | UInt128 | bias=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | UInt128 | bias=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | UInt128 | bias=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | UInt16 | adjust=false, bias=false | allowed Float64 many
+Expr.ewm_std | UInt16 | adjust=false, bias=true | allowed Float64 many
+Expr.ewm_std | UInt16 | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | UInt16 | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | UInt16 | adjust=true, bias=false | allowed Float64 many
+Expr.ewm_std | UInt16 | adjust=true, bias=true | allowed Float64 many
+Expr.ewm_std | UInt16 | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | UInt16 | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | UInt16 | bias=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | UInt16 | bias=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | UInt16 | bias=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | UInt16 | bias=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | UInt32 | adjust=false, bias=false | allowed Float64 many
+Expr.ewm_std | UInt32 | adjust=false, bias=true | allowed Float64 many
+Expr.ewm_std | UInt32 | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | UInt32 | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | UInt32 | adjust=true, bias=false | allowed Float64 many
+Expr.ewm_std | UInt32 | adjust=true, bias=true | allowed Float64 many
+Expr.ewm_std | UInt32 | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | UInt32 | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | UInt32 | bias=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | UInt32 | bias=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | UInt32 | bias=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | UInt32 | bias=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | UInt64 | adjust=false, bias=false | allowed Float64 many
+Expr.ewm_std | UInt64 | adjust=false, bias=true | allowed Float64 many
+Expr.ewm_std | UInt64 | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | UInt64 | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | UInt64 | adjust=true, bias=false | allowed Float64 many
+Expr.ewm_std | UInt64 | adjust=true, bias=true | allowed Float64 many
+Expr.ewm_std | UInt64 | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | UInt64 | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | UInt64 | bias=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | UInt64 | bias=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | UInt64 | bias=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | UInt64 | bias=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | UInt8 | adjust=false, bias=false | allowed Float64 many
+Expr.ewm_std | UInt8 | adjust=false, bias=true | allowed Float64 many
+Expr.ewm_std | UInt8 | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | UInt8 | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | UInt8 | adjust=true, bias=false | allowed Float64 many
+Expr.ewm_std | UInt8 | adjust=true, bias=true | allowed Float64 many
+Expr.ewm_std | UInt8 | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | UInt8 | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | UInt8 | bias=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | UInt8 | bias=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_std | UInt8 | bias=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_std | UInt8 | bias=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_sum | Array(Int64, 2) | ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.ewm_sum | Array(Int64, 2) | ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.ewm_sum | Boolean | ignore_nulls=false | allowed Float64 many
+Expr.ewm_sum | Boolean | ignore_nulls=true | allowed Float64 many
+Expr.ewm_sum | Date | ignore_nulls=false | refused rows: the schema says Date and the rows give Float64
+Expr.ewm_sum | Date | ignore_nulls=true | refused rows: the schema says Date and the rows give Float64
+Expr.ewm_sum | Datetime(us) | ignore_nulls=false | refused rows: the schema says Datetime(us) and the rows give Float64
+Expr.ewm_sum | Datetime(us) | ignore_nulls=true | refused rows: the schema says Datetime(us) and the rows give Float64
+Expr.ewm_sum | Datetime(us, UTC) | ignore_nulls=false | refused rows: the schema says Datetime(us, UTC) and the rows give Float64
+Expr.ewm_sum | Datetime(us, UTC) | ignore_nulls=true | refused rows: the schema says Datetime(us, UTC) and the rows give Float64
+Expr.ewm_sum | Decimal(10, 2) | ignore_nulls=false | allowed Float64 many
+Expr.ewm_sum | Decimal(10, 2) | ignore_nulls=true | allowed Float64 many
+Expr.ewm_sum | Duration(us) | ignore_nulls=false | refused rows: the schema says Duration(us) and the rows give Float64
+Expr.ewm_sum | Duration(us) | ignore_nulls=true | refused rows: the schema says Duration(us) and the rows give Float64
+Expr.ewm_sum | Float16 | ignore_nulls=false | allowed Float16 many
+Expr.ewm_sum | Float16 | ignore_nulls=true | allowed Float16 many
+Expr.ewm_sum | Float32 | ignore_nulls=false | allowed Float32 many
+Expr.ewm_sum | Float32 | ignore_nulls=true | allowed Float32 many
+Expr.ewm_sum | Float64 | ignore_nulls=false | allowed Float64 many
+Expr.ewm_sum | Float64 | ignore_nulls=true | allowed Float64 many
+Expr.ewm_sum | Int128 | ignore_nulls=false | allowed Float64 many
+Expr.ewm_sum | Int128 | ignore_nulls=true | allowed Float64 many
+Expr.ewm_sum | Int16 | ignore_nulls=false | allowed Float64 many
+Expr.ewm_sum | Int16 | ignore_nulls=true | allowed Float64 many
+Expr.ewm_sum | Int32 | ignore_nulls=false | allowed Float64 many
+Expr.ewm_sum | Int32 | ignore_nulls=true | allowed Float64 many
+Expr.ewm_sum | Int64 | ignore_nulls=false | allowed Float64 many
+Expr.ewm_sum | Int64 | ignore_nulls=true | allowed Float64 many
+Expr.ewm_sum | Int8 | ignore_nulls=false | allowed Float64 many
+Expr.ewm_sum | Int8 | ignore_nulls=true | allowed Float64 many
+Expr.ewm_sum | List(Int64) | ignore_nulls=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.ewm_sum | List(Int64) | ignore_nulls=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.ewm_sum | List(String) | ignore_nulls=false | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.ewm_sum | List(String) | ignore_nulls=true | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.ewm_sum | Null | ignore_nulls=false | refused rows: the schema says Null and the rows give Float64
+Expr.ewm_sum | Null | ignore_nulls=true | refused rows: the schema says Null and the rows give Float64
+Expr.ewm_sum | String | ignore_nulls=false | refused rows: the schema says String and the rows give Float64
+Expr.ewm_sum | String | ignore_nulls=true | refused rows: the schema says String and the rows give Float64
+Expr.ewm_sum | Struct(x: Int64, y: String) | ignore_nulls=false | refused schema: `ewm` operation not supported for dtype `struct[2]`
+Expr.ewm_sum | Struct(x: Int64, y: String) | ignore_nulls=true | refused schema: `ewm` operation not supported for dtype `struct[2]`
+Expr.ewm_sum | Time | ignore_nulls=false | refused rows: the schema says Time and the rows give Float64
+Expr.ewm_sum | Time | ignore_nulls=true | refused rows: the schema says Time and the rows give Float64
+Expr.ewm_sum | UInt128 | ignore_nulls=false | allowed Float64 many
+Expr.ewm_sum | UInt128 | ignore_nulls=true | allowed Float64 many
+Expr.ewm_sum | UInt16 | ignore_nulls=false | allowed Float64 many
+Expr.ewm_sum | UInt16 | ignore_nulls=true | allowed Float64 many
+Expr.ewm_sum | UInt32 | ignore_nulls=false | allowed Float64 many
+Expr.ewm_sum | UInt32 | ignore_nulls=true | allowed Float64 many
+Expr.ewm_sum | UInt64 | ignore_nulls=false | allowed Float64 many
+Expr.ewm_sum | UInt64 | ignore_nulls=true | allowed Float64 many
+Expr.ewm_sum | UInt8 | ignore_nulls=false | allowed Float64 many
+Expr.ewm_sum | UInt8 | ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | Array(Boolean, 2) | adjust=false, bias=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_var | Array(Boolean, 2) | adjust=false, bias=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_var | Array(Boolean, 2) | adjust=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_var | Array(Boolean, 2) | adjust=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_var | Array(Boolean, 2) | adjust=true, bias=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_var | Array(Boolean, 2) | adjust=true, bias=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_var | Array(Boolean, 2) | adjust=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_var | Array(Boolean, 2) | adjust=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_var | Array(Boolean, 2) | bias=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_var | Array(Boolean, 2) | bias=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_var | Array(Boolean, 2) | bias=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_var | Array(Boolean, 2) | bias=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_var | Array(Date, 2) | adjust=false, bias=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Expr.ewm_var | Array(Date, 2) | adjust=false, bias=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Expr.ewm_var | Array(Date, 2) | adjust=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Expr.ewm_var | Array(Date, 2) | adjust=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Expr.ewm_var | Array(Date, 2) | adjust=true, bias=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Expr.ewm_var | Array(Date, 2) | adjust=true, bias=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Expr.ewm_var | Array(Date, 2) | adjust=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Expr.ewm_var | Array(Date, 2) | adjust=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Expr.ewm_var | Array(Date, 2) | bias=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Expr.ewm_var | Array(Date, 2) | bias=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Expr.ewm_var | Array(Date, 2) | bias=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Expr.ewm_var | Array(Date, 2) | bias=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Date', to: 'Float64')
+Expr.ewm_var | Array(Datetime(us), 2) | adjust=false, bias=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_var | Array(Datetime(us), 2) | adjust=false, bias=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_var | Array(Datetime(us), 2) | adjust=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_var | Array(Datetime(us), 2) | adjust=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_var | Array(Datetime(us), 2) | adjust=true, bias=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_var | Array(Datetime(us), 2) | adjust=true, bias=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_var | Array(Datetime(us), 2) | adjust=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_var | Array(Datetime(us), 2) | adjust=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_var | Array(Datetime(us), 2) | bias=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_var | Array(Datetime(us), 2) | bias=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_var | Array(Datetime(us), 2) | bias=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_var | Array(Datetime(us), 2) | bias=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_var | Array(Float64, 2) | adjust=false, bias=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Expr.ewm_var | Array(Float64, 2) | adjust=false, bias=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Expr.ewm_var | Array(Float64, 2) | adjust=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Expr.ewm_var | Array(Float64, 2) | adjust=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Expr.ewm_var | Array(Float64, 2) | adjust=true, bias=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Expr.ewm_var | Array(Float64, 2) | adjust=true, bias=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Expr.ewm_var | Array(Float64, 2) | adjust=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Expr.ewm_var | Array(Float64, 2) | adjust=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Expr.ewm_var | Array(Float64, 2) | bias=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Expr.ewm_var | Array(Float64, 2) | bias=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Expr.ewm_var | Array(Float64, 2) | bias=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Expr.ewm_var | Array(Float64, 2) | bias=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Float64', to: 'Float64')
+Expr.ewm_var | Array(Int64, 2) | adjust=false, bias=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.ewm_var | Array(Int64, 2) | adjust=false, bias=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.ewm_var | Array(Int64, 2) | adjust=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.ewm_var | Array(Int64, 2) | adjust=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.ewm_var | Array(Int64, 2) | adjust=true, bias=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.ewm_var | Array(Int64, 2) | adjust=true, bias=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.ewm_var | Array(Int64, 2) | adjust=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.ewm_var | Array(Int64, 2) | adjust=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.ewm_var | Array(Int64, 2) | bias=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.ewm_var | Array(Int64, 2) | bias=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.ewm_var | Array(Int64, 2) | bias=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.ewm_var | Array(Int64, 2) | bias=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
+Expr.ewm_var | Array(String, 2) | adjust=false, bias=false | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Expr.ewm_var | Array(String, 2) | adjust=false, bias=true | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Expr.ewm_var | Array(String, 2) | adjust=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Expr.ewm_var | Array(String, 2) | adjust=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Expr.ewm_var | Array(String, 2) | adjust=true, bias=false | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Expr.ewm_var | Array(String, 2) | adjust=true, bias=true | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Expr.ewm_var | Array(String, 2) | adjust=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Expr.ewm_var | Array(String, 2) | adjust=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Expr.ewm_var | Array(String, 2) | bias=false, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Expr.ewm_var | Array(String, 2) | bias=false, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Expr.ewm_var | Array(String, 2) | bias=true, ignore_nulls=false | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Expr.ewm_var | Array(String, 2) | bias=true, ignore_nulls=true | refused rows: cannot cast Array type (inner: 'String', to: 'Float64')
+Expr.ewm_var | Boolean | adjust=false, bias=false | allowed Float64 many
+Expr.ewm_var | Boolean | adjust=false, bias=true | allowed Float64 many
+Expr.ewm_var | Boolean | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | Boolean | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | Boolean | adjust=true, bias=false | allowed Float64 many
+Expr.ewm_var | Boolean | adjust=true, bias=true | allowed Float64 many
+Expr.ewm_var | Boolean | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | Boolean | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | Boolean | bias=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | Boolean | bias=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | Boolean | bias=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | Boolean | bias=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | Date | adjust=false, bias=false | refused rows: the schema says Date and the rows give Float64
+Expr.ewm_var | Date | adjust=false, bias=true | refused rows: the schema says Date and the rows give Float64
+Expr.ewm_var | Date | adjust=false, ignore_nulls=false | refused rows: the schema says Date and the rows give Float64
+Expr.ewm_var | Date | adjust=false, ignore_nulls=true | refused rows: the schema says Date and the rows give Float64
+Expr.ewm_var | Date | adjust=true, bias=false | refused rows: the schema says Date and the rows give Float64
+Expr.ewm_var | Date | adjust=true, bias=true | refused rows: the schema says Date and the rows give Float64
+Expr.ewm_var | Date | adjust=true, ignore_nulls=false | refused rows: the schema says Date and the rows give Float64
+Expr.ewm_var | Date | adjust=true, ignore_nulls=true | refused rows: the schema says Date and the rows give Float64
+Expr.ewm_var | Date | bias=false, ignore_nulls=false | refused rows: the schema says Date and the rows give Float64
+Expr.ewm_var | Date | bias=false, ignore_nulls=true | refused rows: the schema says Date and the rows give Float64
+Expr.ewm_var | Date | bias=true, ignore_nulls=false | refused rows: the schema says Date and the rows give Float64
+Expr.ewm_var | Date | bias=true, ignore_nulls=true | refused rows: the schema says Date and the rows give Float64
+Expr.ewm_var | Datetime(us) | adjust=false, bias=false | refused rows: the schema says Datetime(us) and the rows give Float64
+Expr.ewm_var | Datetime(us) | adjust=false, bias=true | refused rows: the schema says Datetime(us) and the rows give Float64
+Expr.ewm_var | Datetime(us) | adjust=false, ignore_nulls=false | refused rows: the schema says Datetime(us) and the rows give Float64
+Expr.ewm_var | Datetime(us) | adjust=false, ignore_nulls=true | refused rows: the schema says Datetime(us) and the rows give Float64
+Expr.ewm_var | Datetime(us) | adjust=true, bias=false | refused rows: the schema says Datetime(us) and the rows give Float64
+Expr.ewm_var | Datetime(us) | adjust=true, bias=true | refused rows: the schema says Datetime(us) and the rows give Float64
+Expr.ewm_var | Datetime(us) | adjust=true, ignore_nulls=false | refused rows: the schema says Datetime(us) and the rows give Float64
+Expr.ewm_var | Datetime(us) | adjust=true, ignore_nulls=true | refused rows: the schema says Datetime(us) and the rows give Float64
+Expr.ewm_var | Datetime(us) | bias=false, ignore_nulls=false | refused rows: the schema says Datetime(us) and the rows give Float64
+Expr.ewm_var | Datetime(us) | bias=false, ignore_nulls=true | refused rows: the schema says Datetime(us) and the rows give Float64
+Expr.ewm_var | Datetime(us) | bias=true, ignore_nulls=false | refused rows: the schema says Datetime(us) and the rows give Float64
+Expr.ewm_var | Datetime(us) | bias=true, ignore_nulls=true | refused rows: the schema says Datetime(us) and the rows give Float64
+Expr.ewm_var | Datetime(us, UTC) | adjust=false, bias=false | refused rows: the schema says Datetime(us, UTC) and the rows give Float64
+Expr.ewm_var | Datetime(us, UTC) | adjust=false, bias=true | refused rows: the schema says Datetime(us, UTC) and the rows give Float64
+Expr.ewm_var | Datetime(us, UTC) | adjust=false, ignore_nulls=false | refused rows: the schema says Datetime(us, UTC) and the rows give Float64
+Expr.ewm_var | Datetime(us, UTC) | adjust=false, ignore_nulls=true | refused rows: the schema says Datetime(us, UTC) and the rows give Float64
+Expr.ewm_var | Datetime(us, UTC) | adjust=true, bias=false | refused rows: the schema says Datetime(us, UTC) and the rows give Float64
+Expr.ewm_var | Datetime(us, UTC) | adjust=true, bias=true | refused rows: the schema says Datetime(us, UTC) and the rows give Float64
+Expr.ewm_var | Datetime(us, UTC) | adjust=true, ignore_nulls=false | refused rows: the schema says Datetime(us, UTC) and the rows give Float64
+Expr.ewm_var | Datetime(us, UTC) | adjust=true, ignore_nulls=true | refused rows: the schema says Datetime(us, UTC) and the rows give Float64
+Expr.ewm_var | Datetime(us, UTC) | bias=false, ignore_nulls=false | refused rows: the schema says Datetime(us, UTC) and the rows give Float64
+Expr.ewm_var | Datetime(us, UTC) | bias=false, ignore_nulls=true | refused rows: the schema says Datetime(us, UTC) and the rows give Float64
+Expr.ewm_var | Datetime(us, UTC) | bias=true, ignore_nulls=false | refused rows: the schema says Datetime(us, UTC) and the rows give Float64
+Expr.ewm_var | Datetime(us, UTC) | bias=true, ignore_nulls=true | refused rows: the schema says Datetime(us, UTC) and the rows give Float64
+Expr.ewm_var | Decimal(10, 2) | adjust=false, bias=false | allowed Float64 many
+Expr.ewm_var | Decimal(10, 2) | adjust=false, bias=true | allowed Float64 many
+Expr.ewm_var | Decimal(10, 2) | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | Decimal(10, 2) | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | Decimal(10, 2) | adjust=true, bias=false | allowed Float64 many
+Expr.ewm_var | Decimal(10, 2) | adjust=true, bias=true | allowed Float64 many
+Expr.ewm_var | Decimal(10, 2) | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | Decimal(10, 2) | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | Decimal(10, 2) | bias=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | Decimal(10, 2) | bias=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | Decimal(10, 2) | bias=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | Decimal(10, 2) | bias=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | Duration(us) | adjust=false, bias=false | refused schema: operation `ewm_var` is not supported for `duration[μs]`
+Expr.ewm_var | Duration(us) | adjust=false, bias=true | refused schema: operation `ewm_var` is not supported for `duration[μs]`
+Expr.ewm_var | Duration(us) | adjust=false, ignore_nulls=false | refused schema: operation `ewm_var` is not supported for `duration[μs]`
+Expr.ewm_var | Duration(us) | adjust=false, ignore_nulls=true | refused schema: operation `ewm_var` is not supported for `duration[μs]`
+Expr.ewm_var | Duration(us) | adjust=true, bias=false | refused schema: operation `ewm_var` is not supported for `duration[μs]`
+Expr.ewm_var | Duration(us) | adjust=true, bias=true | refused schema: operation `ewm_var` is not supported for `duration[μs]`
+Expr.ewm_var | Duration(us) | adjust=true, ignore_nulls=false | refused schema: operation `ewm_var` is not supported for `duration[μs]`
+Expr.ewm_var | Duration(us) | adjust=true, ignore_nulls=true | refused schema: operation `ewm_var` is not supported for `duration[μs]`
+Expr.ewm_var | Duration(us) | bias=false, ignore_nulls=false | refused schema: operation `ewm_var` is not supported for `duration[μs]`
+Expr.ewm_var | Duration(us) | bias=false, ignore_nulls=true | refused schema: operation `ewm_var` is not supported for `duration[μs]`
+Expr.ewm_var | Duration(us) | bias=true, ignore_nulls=false | refused schema: operation `ewm_var` is not supported for `duration[μs]`
+Expr.ewm_var | Duration(us) | bias=true, ignore_nulls=true | refused schema: operation `ewm_var` is not supported for `duration[μs]`
+Expr.ewm_var | Float16 | adjust=false, bias=false | allowed Float16 many
+Expr.ewm_var | Float16 | adjust=false, bias=true | allowed Float16 many
+Expr.ewm_var | Float16 | adjust=false, ignore_nulls=false | allowed Float16 many
+Expr.ewm_var | Float16 | adjust=false, ignore_nulls=true | allowed Float16 many
+Expr.ewm_var | Float16 | adjust=true, bias=false | allowed Float16 many
+Expr.ewm_var | Float16 | adjust=true, bias=true | allowed Float16 many
+Expr.ewm_var | Float16 | adjust=true, ignore_nulls=false | allowed Float16 many
+Expr.ewm_var | Float16 | adjust=true, ignore_nulls=true | allowed Float16 many
+Expr.ewm_var | Float16 | bias=false, ignore_nulls=false | allowed Float16 many
+Expr.ewm_var | Float16 | bias=false, ignore_nulls=true | allowed Float16 many
+Expr.ewm_var | Float16 | bias=true, ignore_nulls=false | allowed Float16 many
+Expr.ewm_var | Float16 | bias=true, ignore_nulls=true | allowed Float16 many
+Expr.ewm_var | Float32 | adjust=false, bias=false | allowed Float32 many
+Expr.ewm_var | Float32 | adjust=false, bias=true | allowed Float32 many
+Expr.ewm_var | Float32 | adjust=false, ignore_nulls=false | allowed Float32 many
+Expr.ewm_var | Float32 | adjust=false, ignore_nulls=true | allowed Float32 many
+Expr.ewm_var | Float32 | adjust=true, bias=false | allowed Float32 many
+Expr.ewm_var | Float32 | adjust=true, bias=true | allowed Float32 many
+Expr.ewm_var | Float32 | adjust=true, ignore_nulls=false | allowed Float32 many
+Expr.ewm_var | Float32 | adjust=true, ignore_nulls=true | allowed Float32 many
+Expr.ewm_var | Float32 | bias=false, ignore_nulls=false | allowed Float32 many
+Expr.ewm_var | Float32 | bias=false, ignore_nulls=true | allowed Float32 many
+Expr.ewm_var | Float32 | bias=true, ignore_nulls=false | allowed Float32 many
+Expr.ewm_var | Float32 | bias=true, ignore_nulls=true | allowed Float32 many
+Expr.ewm_var | Float64 | adjust=false, bias=false | allowed Float64 many
+Expr.ewm_var | Float64 | adjust=false, bias=true | allowed Float64 many
+Expr.ewm_var | Float64 | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | Float64 | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | Float64 | adjust=true, bias=false | allowed Float64 many
+Expr.ewm_var | Float64 | adjust=true, bias=true | allowed Float64 many
+Expr.ewm_var | Float64 | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | Float64 | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | Float64 | bias=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | Float64 | bias=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | Float64 | bias=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | Float64 | bias=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | Int128 | adjust=false, bias=false | allowed Float64 many
+Expr.ewm_var | Int128 | adjust=false, bias=true | allowed Float64 many
+Expr.ewm_var | Int128 | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | Int128 | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | Int128 | adjust=true, bias=false | allowed Float64 many
+Expr.ewm_var | Int128 | adjust=true, bias=true | allowed Float64 many
+Expr.ewm_var | Int128 | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | Int128 | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | Int128 | bias=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | Int128 | bias=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | Int128 | bias=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | Int128 | bias=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | Int16 | adjust=false, bias=false | allowed Float64 many
+Expr.ewm_var | Int16 | adjust=false, bias=true | allowed Float64 many
+Expr.ewm_var | Int16 | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | Int16 | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | Int16 | adjust=true, bias=false | allowed Float64 many
+Expr.ewm_var | Int16 | adjust=true, bias=true | allowed Float64 many
+Expr.ewm_var | Int16 | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | Int16 | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | Int16 | bias=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | Int16 | bias=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | Int16 | bias=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | Int16 | bias=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | Int32 | adjust=false, bias=false | allowed Float64 many
+Expr.ewm_var | Int32 | adjust=false, bias=true | allowed Float64 many
+Expr.ewm_var | Int32 | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | Int32 | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | Int32 | adjust=true, bias=false | allowed Float64 many
+Expr.ewm_var | Int32 | adjust=true, bias=true | allowed Float64 many
+Expr.ewm_var | Int32 | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | Int32 | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | Int32 | bias=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | Int32 | bias=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | Int32 | bias=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | Int32 | bias=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | Int64 | adjust=false, bias=false | allowed Float64 many
+Expr.ewm_var | Int64 | adjust=false, bias=true | allowed Float64 many
+Expr.ewm_var | Int64 | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | Int64 | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | Int64 | adjust=true, bias=false | allowed Float64 many
+Expr.ewm_var | Int64 | adjust=true, bias=true | allowed Float64 many
+Expr.ewm_var | Int64 | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | Int64 | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | Int64 | bias=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | Int64 | bias=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | Int64 | bias=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | Int64 | bias=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | Int8 | adjust=false, bias=false | allowed Float64 many
+Expr.ewm_var | Int8 | adjust=false, bias=true | allowed Float64 many
+Expr.ewm_var | Int8 | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | Int8 | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | Int8 | adjust=true, bias=false | allowed Float64 many
+Expr.ewm_var | Int8 | adjust=true, bias=true | allowed Float64 many
+Expr.ewm_var | Int8 | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | Int8 | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | Int8 | bias=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | Int8 | bias=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | Int8 | bias=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | Int8 | bias=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | List(Boolean) | adjust=false, bias=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_var | List(Boolean) | adjust=false, bias=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_var | List(Boolean) | adjust=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_var | List(Boolean) | adjust=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_var | List(Boolean) | adjust=true, bias=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_var | List(Boolean) | adjust=true, bias=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_var | List(Boolean) | adjust=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_var | List(Boolean) | adjust=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_var | List(Boolean) | bias=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_var | List(Boolean) | bias=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_var | List(Boolean) | bias=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_var | List(Boolean) | bias=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Boolean', to: 'Float64')
+Expr.ewm_var | List(Date) | adjust=false, bias=false | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+Expr.ewm_var | List(Date) | adjust=false, bias=true | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+Expr.ewm_var | List(Date) | adjust=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+Expr.ewm_var | List(Date) | adjust=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+Expr.ewm_var | List(Date) | adjust=true, bias=false | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+Expr.ewm_var | List(Date) | adjust=true, bias=true | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+Expr.ewm_var | List(Date) | adjust=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+Expr.ewm_var | List(Date) | adjust=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+Expr.ewm_var | List(Date) | bias=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+Expr.ewm_var | List(Date) | bias=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+Expr.ewm_var | List(Date) | bias=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+Expr.ewm_var | List(Date) | bias=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Date', to: 'Float64')
+Expr.ewm_var | List(Datetime(us)) | adjust=false, bias=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_var | List(Datetime(us)) | adjust=false, bias=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_var | List(Datetime(us)) | adjust=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_var | List(Datetime(us)) | adjust=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_var | List(Datetime(us)) | adjust=true, bias=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_var | List(Datetime(us)) | adjust=true, bias=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_var | List(Datetime(us)) | adjust=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_var | List(Datetime(us)) | adjust=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_var | List(Datetime(us)) | bias=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_var | List(Datetime(us)) | bias=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_var | List(Datetime(us)) | bias=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_var | List(Datetime(us)) | bias=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Float64')
+Expr.ewm_var | List(Float64) | adjust=false, bias=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+Expr.ewm_var | List(Float64) | adjust=false, bias=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+Expr.ewm_var | List(Float64) | adjust=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+Expr.ewm_var | List(Float64) | adjust=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+Expr.ewm_var | List(Float64) | adjust=true, bias=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+Expr.ewm_var | List(Float64) | adjust=true, bias=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+Expr.ewm_var | List(Float64) | adjust=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+Expr.ewm_var | List(Float64) | adjust=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+Expr.ewm_var | List(Float64) | bias=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+Expr.ewm_var | List(Float64) | bias=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+Expr.ewm_var | List(Float64) | bias=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+Expr.ewm_var | List(Float64) | bias=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Float64', to: 'Float64')
+Expr.ewm_var | List(Int64) | adjust=false, bias=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.ewm_var | List(Int64) | adjust=false, bias=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.ewm_var | List(Int64) | adjust=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.ewm_var | List(Int64) | adjust=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.ewm_var | List(Int64) | adjust=true, bias=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.ewm_var | List(Int64) | adjust=true, bias=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.ewm_var | List(Int64) | adjust=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.ewm_var | List(Int64) | adjust=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.ewm_var | List(Int64) | bias=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.ewm_var | List(Int64) | bias=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.ewm_var | List(Int64) | bias=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.ewm_var | List(Int64) | bias=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'Int64', to: 'Float64')
+Expr.ewm_var | List(String) | adjust=false, bias=false | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.ewm_var | List(String) | adjust=false, bias=true | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.ewm_var | List(String) | adjust=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.ewm_var | List(String) | adjust=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.ewm_var | List(String) | adjust=true, bias=false | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.ewm_var | List(String) | adjust=true, bias=true | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.ewm_var | List(String) | adjust=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.ewm_var | List(String) | adjust=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.ewm_var | List(String) | bias=false, ignore_nulls=false | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.ewm_var | List(String) | bias=false, ignore_nulls=true | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.ewm_var | List(String) | bias=true, ignore_nulls=false | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.ewm_var | List(String) | bias=true, ignore_nulls=true | refused rows: cannot cast List type (inner: 'String', to: 'Float64')
+Expr.ewm_var | Null | adjust=false, bias=false | refused rows: the schema says Null and the rows give Float64
+Expr.ewm_var | Null | adjust=false, bias=true | refused rows: the schema says Null and the rows give Float64
+Expr.ewm_var | Null | adjust=false, ignore_nulls=false | refused rows: the schema says Null and the rows give Float64
+Expr.ewm_var | Null | adjust=false, ignore_nulls=true | refused rows: the schema says Null and the rows give Float64
+Expr.ewm_var | Null | adjust=true, bias=false | refused rows: the schema says Null and the rows give Float64
+Expr.ewm_var | Null | adjust=true, bias=true | refused rows: the schema says Null and the rows give Float64
+Expr.ewm_var | Null | adjust=true, ignore_nulls=false | refused rows: the schema says Null and the rows give Float64
+Expr.ewm_var | Null | adjust=true, ignore_nulls=true | refused rows: the schema says Null and the rows give Float64
+Expr.ewm_var | Null | bias=false, ignore_nulls=false | refused rows: the schema says Null and the rows give Float64
+Expr.ewm_var | Null | bias=false, ignore_nulls=true | refused rows: the schema says Null and the rows give Float64
+Expr.ewm_var | Null | bias=true, ignore_nulls=false | refused rows: the schema says Null and the rows give Float64
+Expr.ewm_var | Null | bias=true, ignore_nulls=true | refused rows: the schema says Null and the rows give Float64
+Expr.ewm_var | String | adjust=false, bias=false | refused rows: the schema says String and the rows give Float64
+Expr.ewm_var | String | adjust=false, bias=true | refused rows: the schema says String and the rows give Float64
+Expr.ewm_var | String | adjust=false, ignore_nulls=false | refused rows: the schema says String and the rows give Float64
+Expr.ewm_var | String | adjust=false, ignore_nulls=true | refused rows: the schema says String and the rows give Float64
+Expr.ewm_var | String | adjust=true, bias=false | refused rows: the schema says String and the rows give Float64
+Expr.ewm_var | String | adjust=true, bias=true | refused rows: the schema says String and the rows give Float64
+Expr.ewm_var | String | adjust=true, ignore_nulls=false | refused rows: the schema says String and the rows give Float64
+Expr.ewm_var | String | adjust=true, ignore_nulls=true | refused rows: the schema says String and the rows give Float64
+Expr.ewm_var | String | bias=false, ignore_nulls=false | refused rows: the schema says String and the rows give Float64
+Expr.ewm_var | String | bias=false, ignore_nulls=true | refused rows: the schema says String and the rows give Float64
+Expr.ewm_var | String | bias=true, ignore_nulls=false | refused rows: the schema says String and the rows give Float64
+Expr.ewm_var | String | bias=true, ignore_nulls=true | refused rows: the schema says String and the rows give Float64
+Expr.ewm_var | Struct(x: Int64, y: String) | adjust=false, bias=false | refused schema: `ewm` operation not supported for dtype `struct[2]`
+Expr.ewm_var | Struct(x: Int64, y: String) | adjust=false, bias=true | refused schema: `ewm` operation not supported for dtype `struct[2]`
+Expr.ewm_var | Struct(x: Int64, y: String) | adjust=false, ignore_nulls=false | refused schema: `ewm` operation not supported for dtype `struct[2]`
+Expr.ewm_var | Struct(x: Int64, y: String) | adjust=false, ignore_nulls=true | refused schema: `ewm` operation not supported for dtype `struct[2]`
+Expr.ewm_var | Struct(x: Int64, y: String) | adjust=true, bias=false | refused schema: `ewm` operation not supported for dtype `struct[2]`
+Expr.ewm_var | Struct(x: Int64, y: String) | adjust=true, bias=true | refused schema: `ewm` operation not supported for dtype `struct[2]`
+Expr.ewm_var | Struct(x: Int64, y: String) | adjust=true, ignore_nulls=false | refused schema: `ewm` operation not supported for dtype `struct[2]`
+Expr.ewm_var | Struct(x: Int64, y: String) | adjust=true, ignore_nulls=true | refused schema: `ewm` operation not supported for dtype `struct[2]`
+Expr.ewm_var | Struct(x: Int64, y: String) | bias=false, ignore_nulls=false | refused schema: `ewm` operation not supported for dtype `struct[2]`
+Expr.ewm_var | Struct(x: Int64, y: String) | bias=false, ignore_nulls=true | refused schema: `ewm` operation not supported for dtype `struct[2]`
+Expr.ewm_var | Struct(x: Int64, y: String) | bias=true, ignore_nulls=false | refused schema: `ewm` operation not supported for dtype `struct[2]`
+Expr.ewm_var | Struct(x: Int64, y: String) | bias=true, ignore_nulls=true | refused schema: `ewm` operation not supported for dtype `struct[2]`
+Expr.ewm_var | Time | adjust=false, bias=false | refused rows: the schema says Time and the rows give Float64
+Expr.ewm_var | Time | adjust=false, bias=true | refused rows: the schema says Time and the rows give Float64
+Expr.ewm_var | Time | adjust=false, ignore_nulls=false | refused rows: the schema says Time and the rows give Float64
+Expr.ewm_var | Time | adjust=false, ignore_nulls=true | refused rows: the schema says Time and the rows give Float64
+Expr.ewm_var | Time | adjust=true, bias=false | refused rows: the schema says Time and the rows give Float64
+Expr.ewm_var | Time | adjust=true, bias=true | refused rows: the schema says Time and the rows give Float64
+Expr.ewm_var | Time | adjust=true, ignore_nulls=false | refused rows: the schema says Time and the rows give Float64
+Expr.ewm_var | Time | adjust=true, ignore_nulls=true | refused rows: the schema says Time and the rows give Float64
+Expr.ewm_var | Time | bias=false, ignore_nulls=false | refused rows: the schema says Time and the rows give Float64
+Expr.ewm_var | Time | bias=false, ignore_nulls=true | refused rows: the schema says Time and the rows give Float64
+Expr.ewm_var | Time | bias=true, ignore_nulls=false | refused rows: the schema says Time and the rows give Float64
+Expr.ewm_var | Time | bias=true, ignore_nulls=true | refused rows: the schema says Time and the rows give Float64
+Expr.ewm_var | UInt128 | adjust=false, bias=false | allowed Float64 many
+Expr.ewm_var | UInt128 | adjust=false, bias=true | allowed Float64 many
+Expr.ewm_var | UInt128 | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | UInt128 | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | UInt128 | adjust=true, bias=false | allowed Float64 many
+Expr.ewm_var | UInt128 | adjust=true, bias=true | allowed Float64 many
+Expr.ewm_var | UInt128 | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | UInt128 | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | UInt128 | bias=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | UInt128 | bias=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | UInt128 | bias=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | UInt128 | bias=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | UInt16 | adjust=false, bias=false | allowed Float64 many
+Expr.ewm_var | UInt16 | adjust=false, bias=true | allowed Float64 many
+Expr.ewm_var | UInt16 | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | UInt16 | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | UInt16 | adjust=true, bias=false | allowed Float64 many
+Expr.ewm_var | UInt16 | adjust=true, bias=true | allowed Float64 many
+Expr.ewm_var | UInt16 | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | UInt16 | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | UInt16 | bias=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | UInt16 | bias=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | UInt16 | bias=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | UInt16 | bias=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | UInt32 | adjust=false, bias=false | allowed Float64 many
+Expr.ewm_var | UInt32 | adjust=false, bias=true | allowed Float64 many
+Expr.ewm_var | UInt32 | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | UInt32 | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | UInt32 | adjust=true, bias=false | allowed Float64 many
+Expr.ewm_var | UInt32 | adjust=true, bias=true | allowed Float64 many
+Expr.ewm_var | UInt32 | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | UInt32 | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | UInt32 | bias=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | UInt32 | bias=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | UInt32 | bias=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | UInt32 | bias=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | UInt64 | adjust=false, bias=false | allowed Float64 many
+Expr.ewm_var | UInt64 | adjust=false, bias=true | allowed Float64 many
+Expr.ewm_var | UInt64 | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | UInt64 | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | UInt64 | adjust=true, bias=false | allowed Float64 many
+Expr.ewm_var | UInt64 | adjust=true, bias=true | allowed Float64 many
+Expr.ewm_var | UInt64 | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | UInt64 | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | UInt64 | bias=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | UInt64 | bias=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | UInt64 | bias=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | UInt64 | bias=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | UInt8 | adjust=false, bias=false | allowed Float64 many
+Expr.ewm_var | UInt8 | adjust=false, bias=true | allowed Float64 many
+Expr.ewm_var | UInt8 | adjust=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | UInt8 | adjust=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | UInt8 | adjust=true, bias=false | allowed Float64 many
+Expr.ewm_var | UInt8 | adjust=true, bias=true | allowed Float64 many
+Expr.ewm_var | UInt8 | adjust=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | UInt8 | adjust=true, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | UInt8 | bias=false, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | UInt8 | bias=false, ignore_nulls=true | allowed Float64 many
+Expr.ewm_var | UInt8 | bias=true, ignore_nulls=false | allowed Float64 many
+Expr.ewm_var | UInt8 | bias=true, ignore_nulls=true | allowed Float64 many
 Expr.fill_null | Array(Boolean, 2) | strategy=backward | allowed Array(Boolean, 2) many
 Expr.fill_null | Array(Boolean, 2) | strategy=forward | allowed Array(Boolean, 2) many
 Expr.fill_null | Array(Boolean, 2) | strategy=max | refused rows: fill null strategy not yet supported for dtype: array[bool, 2]

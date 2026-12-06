@@ -15,7 +15,7 @@
 
 use dageist_catalog::allowed::{Context, Inner, Position as Slot, Representative, Shape};
 use dageist_catalog::{
-    Applies, Counting, Entry, Kind, ParameterDefault, Shape as ParamShape, ValueType,
+    Applies, Counting, Decay, Entry, Kind, ParameterDefault, Shape as ParamShape, ValueType,
 };
 use dageist_editor::allowed::{
     self, After, Chosen, ConditionState, Fields, Input, OfferPlace, Verdict as OfferVerdict,
@@ -2748,12 +2748,30 @@ impl Gen<'_> {
                 && matches!(value, Value::Choice(word) if word == "forward" || word == "backward")
         });
         let mut numbers = Vec::new();
+        // The four ways of giving a decay are exclusive: exactly one is given, with a number in
+        // its own range, which Python takes. The refusals of none, of several and of a number out
+        // of range are held by the grid of the decays.
+        let decays: Vec<_> = entry
+            .parameters()
+            .iter()
+            .filter(|parameter| parameter.decay().is_some() && parameter.offered())
+            .collect();
+        if !decays.is_empty() {
+            let parameter = self.draw.pick(&decays);
+            let value = match parameter.decay().expect("a decay") {
+                Decay::Com => self.draw.pick(&[0.0, 0.5, 1.0, 3.0]),
+                Decay::Span => self.draw.pick(&[1.0, 2.0, 3.0, 10.0]),
+                Decay::HalfLife => self.draw.pick(&[0.5, 1.0, 2.5]),
+                Decay::Alpha => self.draw.pick(&[0.1, 0.5, 1.0]),
+            };
+            numbers.push((parameter.name(), Value::Float(value)));
+        }
         for parameter in entry.parameters() {
             let kind = parameter.kind();
             if kind != Kind::Value(ValueType::Integer) && kind != Kind::Value(ValueType::Float) {
                 continue;
             }
-            if !parameter.offered() {
+            if !parameter.offered() || parameter.decay().is_some() {
                 continue;
             }
             if !parameter.is_needed() && !self.draw.chance(40) {
@@ -4366,7 +4384,10 @@ mod tests {
                 let imploded = then
                     .last()
                     .is_some_and(|link| link["entry"] == "Expr.implode");
-                let column = start["entry"] == "polars.col" && then.is_empty();
+                // A list or an array column, or one that a chain of the methods that keep a
+                // collection's shape reads from it, as `arccos` over an array: the generator
+                // tracks the class through the chain and implodes what it does not know to nest.
+                let column = start["entry"] == "polars.col";
                 let named = start["arguments"]["name"]["columns"][0]
                     .as_str()
                     .unwrap_or("");

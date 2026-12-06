@@ -219,7 +219,7 @@ fn methods() -> Choices<(&'static Entry, DurationUse)> {
                 .parameters()
                 .iter()
                 .find_map(|parameter| parameter.duration_string())
-                .filter(|using| *using != DurationUse::Window)
+                .filter(|using| !using.follows_a_key())
                 .map(|using| (entry.id().as_str(), (entry, using)))
         }),
     )
@@ -227,6 +227,11 @@ fn methods() -> Choices<(&'static Entry, DurationUse)> {
         "the rolling methods of a length of time",
         "a window's length follows the key beside it, a whole number as much as a moment, and is \
          held with its key by the rolling grids",
+    )
+    .leave_out(
+        "the exponentially weighted methods of a key",
+        "a half-life follows the key beside it, which reads it as a window's length is read, and is \
+         held with its key by the exponentially weighted grids",
     )
 }
 
@@ -248,8 +253,8 @@ fn polars_says(using: DurationUse, dtype: &DataType, text: &str) -> Polars {
             DurationUse::Offset => moment.dt().offset_by(lit(text)),
             DurationUse::Cut => moment.dt().truncate(lit(text)),
             DurationUse::Round => moment.dt().round(lit(text)),
-            DurationUse::Window => {
-                unreachable!("the methods of a window are left out of this grid")
+            DurationUse::Window | DurationUse::HalfLife => {
+                unreachable!("the methods of a key are left out of this grid")
             }
         };
         frame

@@ -60,23 +60,17 @@ use polars::prelude::df;
 use serde_json::{Map, Value, json};
 
 use super::rolling::{
-    Form, KEY, NO_CLASS, SELECT_ONLY_KEYS, SELECT_ONLY_WINDOWS, Stand, given, key_forms, keys,
-    known_unbuildable, lengths,
+    Form, KEY, KEYS, NO_CLASS, SELECT_ONLY_KEYS, SELECT_ONLY_WINDOWS, Stand, given, key_forms,
+    keys, known_unbuildable, lengths,
 };
 
-/// An exponentially weighted method: an entry of the catalogue, or the word that it waits for one.
+/// An exponentially weighted method: an entry of the catalogue.
 #[derive(Debug, Clone)]
-enum Method {
-    Entry(&'static Entry),
-    NotCatalogued(&'static str),
-}
+struct Method(&'static Entry);
 
 impl Method {
     fn id(&self) -> &'static str {
-        match self {
-            Self::Entry(entry) => entry.id().as_str(),
-            Self::NotCatalogued(id) => id,
-        }
+        self.0.id().as_str()
     }
 
     /// Whether it weighs by the time between the rows of a key.
@@ -85,8 +79,7 @@ impl Method {
     }
 }
 
-/// The methods of one kind, as an axis named `name`: every entry that starts `Expr.ewm_`, and every
-/// item of the left-out list that waits for one.
+/// The methods of one kind, as an axis named `name`: every entry that starts `Expr.ewm_`.
 fn methods(name: &'static str, by: bool) -> Choices<Method> {
     let mut axis = Choices::new(name);
     let other = if by {
@@ -98,7 +91,7 @@ fn methods(name: &'static str, by: bool) -> Choices<Method> {
         .iter()
         .filter(|entry| entry.id().as_str().starts_with("Expr.ewm_"))
     {
-        let method = Method::Entry(entry);
+        let method = Method(entry);
         axis = if method.is_by() == by {
             axis.with(method.id(), method)
         } else {
@@ -112,12 +105,7 @@ fn methods(name: &'static str, by: bool) -> Choices<Method> {
         let id = item.id();
         axis = match item.reason() {
             LeftOutReason::NotYetCatalogued => {
-                let method = Method::NotCatalogued(id);
-                if method.is_by() == by {
-                    axis.with(id, method)
-                } else {
-                    axis.leave_out(id, other)
-                }
+                panic!("{id} waits to be catalogued: catalogue it, so that these grids hold it")
             }
             LeftOutReason::TakesPythonFunction => axis.leave_out(id, "it takes a Python function"),
             _ => axis.leave_out(id, "the catalogue never offers it"),
@@ -272,9 +260,7 @@ struct Call {
 type Settings = (Vec<(String, Call)>, Vec<(String, &'static str)>);
 
 fn settings_of(method: &Method) -> Settings {
-    let Method::Entry(entry) = method else {
-        return (Vec::new(), Vec::new());
-    };
+    let entry = method.0;
     let mut calls: Vec<(String, Call)> = Vec::new();
     let settings = axes::settings(entry, None).expect("a method of parameters a grid can give");
     for setting in settings {
@@ -311,17 +297,7 @@ fn settings_of(method: &Method) -> Settings {
 /// set one at a time.
 fn calls(name: &'static str, by: bool) -> Choices<Call> {
     let mut axis = Choices::new(name);
-    for (id, method) in methods("method", by).iter() {
-        if matches!(method, Method::NotCatalogued(_)) {
-            axis = axis.with(
-                id,
-                Call {
-                    method: method.clone(),
-                    arguments: Map::new(),
-                },
-            );
-            continue;
-        }
+    for (_, method) in methods("method", by).iter() {
         let (calls, left_out) = settings_of(method);
         for (label, call) in calls {
             axis = axis.with(label, call);
@@ -402,9 +378,6 @@ fn expression(spec: &Spec) -> Result<Value, String> {
 
 /// The case of the cell: the expression at its place, on a table of the columns the cell holds.
 fn case_of(spec: &Spec) -> Result<Case, String> {
-    if let Method::NotCatalogued(id) = &spec.call.method {
-        return Err(format!("the catalogue holds no entry for {id} yet"));
-    }
     let held = expression(spec)?;
     let mut labels = vec![spec.receiver.label.as_str()];
     if let Some((key, _)) = &spec.by {
@@ -629,48 +602,167 @@ fn by_places_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
+/// The receivers whose plan and rows Polars 2.2.0 gives as two dtypes, which the walk reports as
+/// the refusal at the rows.
+const PLANNED_AS_ITS_OWN: [&str; 11] = [
+    "Date",
+    "Datetime(ms)",
+    "Datetime(ns)",
+    "Datetime(us)",
+    "Datetime(ms, UTC)",
+    "Datetime(ns, UTC)",
+    "Datetime(us, UTC)",
+    "Duration(us)",
+    "Time",
+    "Null",
+    "String",
+];
+
 /// What the walk and Polars say apart, which each test names as it settles it.
 fn known() -> Vec<Known<Kind>> {
     let mut known = known_unbuildable();
-    known.push(
-        Known::new(
-            Kind::CannotTellPolarsAllows,
-            Pattern::new().one_of("receiver", NO_CLASS),
-            "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
-             what a call gives of one or whether it takes it, and does not offer it (#237)",
-        )
-        .saying("is not known")
-        .shared(),
+    known.extend(
+        [
+            Known::new(
+                Kind::CannotTellPolarsAllows,
+                Pattern::new().one_of("receiver", NO_CLASS),
+                "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
+                 what a call gives of one or whether it takes it, and does not offer it (#237)",
+            )
+            .saying("is not known"),
+            Known::new(
+                Kind::BuildRefusesOnly,
+                Pattern::new().one_of("receiver", NO_CLASS),
+                "the tables have no class for Binary, Categorical or Enum, so the walk stops at the \
+                 receiver as one it cannot tell and does not reach a refusal of the call that does \
+                 not read the receiver, which the build gives in Python's words (#237)",
+            )
+            .saying("the catalogue refuses to build the step"),
+            Known::new(
+                Kind::BuildRefusesOnly,
+                Pattern::new(),
+                "the catalogue holds a whole number typed in to the range the parameter of Python's \
+                 binding takes, a count of samples below nothing or past the width of its unsigned \
+                 number, and refuses one outside it when it builds the step, as Python does; the \
+                 walk reads no value typed in (#259)",
+            )
+            .saying("takes a whole number from"),
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new().one_of("receiver", PLANNED_AS_ITS_OWN),
+                "Polars 2.2.0 plans the mean and the sum of a date, a moment, a time, a length of \
+                 time, text and nulls, and the standard deviation and the variance of all but a \
+                 length of time, as the dtype of what they follow and runs them as floats of 64 \
+                 bits, so that its plan and its rows disagree, which the walk reports as the \
+                 refusal at the rows, as it does where Polars works out a schema of another dtype \
+                 than the rows give: stricter by design, and a candidate to report to Polars",
+            )
+            .saying("and the rows give Float"),
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new()
+                    .one_of("method", ["Expr.ewm_std", "Expr.ewm_var"])
+                    .is("receiver", "Duration(us)")
+                    .one_of(
+                        "place",
+                        [
+                            "join_left",
+                            "sort",
+                            "sort > condition.value",
+                            "sort > over.order_by",
+                            "sort > over.partition_by",
+                        ],
+                    ),
+                "Polars does not resolve the dtype of what a sort key or a join key follows, so it \
+                 sorts by the standard deviation or the variance of a length of time, which it \
+                 refuses as a value of a select, where the walk refuses it by the tables: stricter \
+                 by design",
+            )
+            .saying("is not supported for `duration"),
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new()
+                    .one_of("place", KEYS)
+                    .one_of("form", ["one value", "a literal"]),
+                "a key that is wholly one value, a literal or the one value of a column, is taken \
+                 whole by Polars whatever calls it holds, as a sort key or an order key of a \
+                 window, and is not evaluated: the walk refuses an exponentially weighted method of \
+                 such a key by what it refuses when it is run (the limit of a key that is wholly \
+                 one value)",
+            ),
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new().is("place", "pivot aggregate"),
+                "Polars lets an aggregate that gives a value for each row of its group stand in a \
+                 pivot where the walk refuses it: stricter by design",
+            )
+            .saying("rule pivot-aggregate-gives-one-value"),
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new().is("form", "the first row"),
+                "the first row is one value on every table that has a row, which Polars meets with \
+                 each of the rows of the others or takes as one value, and the walk reads it as a \
+                 count the data decide, which is neither one value nor the table's rows: stricter \
+                 by design",
+            )
+            .saying_one_of(&[
+                "rule values-meet-in-count",
+                "which is neither one value nor the table's rows, may not end an expression in",
+            ]),
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new()
+                    .one_of("method", ["Expr.ewm_mean_by", "Expr.ewm_sum_by"])
+                    .is("place", "pivot aggregate")
+                    .is("receiver", "Float16")
+                    .one_of("form", ["a column", "the first row"]),
+                "a pivot's aggregate is given the values of its group as the key, cast to the dtype \
+                 of the key, whose count the data decide: the walk refuses by the row the tables \
+                 measured, in which the key and the values of a group differ in length, where \
+                 Polars takes the key beside the values of the world's table; the rows decide it \
+                 and the walk reads none",
+            )
+            .saying("have different lengths"),
+            Known::new(
+                Kind::CannotTellPolarsAllows,
+                Pattern::new().is("by form", "an open number"),
+                "a whole number typed in without a dtype is a key whose dtype the walk leaves not \
+                 known, so it cannot tell what a half-life is read of it, where Polars reads it as a \
+                 whole number of 32 bits (#227)",
+            )
+            .saying("the dtype of an argument of"),
+        ]
+        .map(Known::shared),
     );
     known
 }
 
 #[test]
 fn every_decay_of_an_exponentially_weighted_method_is_what_python_and_polars_say() {
-    decays_grid().assert_agree(&known(), 1);
+    decays_grid().assert_agree(&known(), 210_000);
 }
 
 #[test]
 fn every_setting_of_an_exponentially_weighted_method_is_what_polars_says() {
-    settings_grid().assert_agree(&known(), 1);
+    settings_grid().assert_agree(&known(), 33_000);
 }
 
 #[test]
 fn every_key_of_an_exponentially_weighted_method_is_what_polars_says() {
-    keys_grid().assert_agree(&known(), 1);
+    keys_grid().assert_agree(&known(), 105_000);
 }
 
 #[test]
 fn every_half_life_is_what_polars_says_of_a_key_of_every_class() {
-    half_lives_grid().assert_agree(&known(), 1);
+    half_lives_grid().assert_agree(&known(), 54_000);
 }
 
 #[test]
 fn an_exponentially_weighted_method_is_what_polars_says_in_every_place() {
-    places_grid().assert_agree(&known(), 1);
+    places_grid().assert_agree(&known(), 31_000);
 }
 
 #[test]
 fn an_exponentially_weighted_method_of_a_key_is_what_polars_says_in_every_place() {
-    by_places_grid().assert_agree(&known(), 1);
+    by_places_grid().assert_agree(&known(), 15_000);
 }

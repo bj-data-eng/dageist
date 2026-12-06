@@ -5,9 +5,9 @@ use dageist_catalog::Applies;
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::{
     Representative, forbids, forbids_an_array_cut_of, forbids_argument, forbids_constants,
-    forbids_numbers, forbids_receiver, rule_refusal, rule_refusal_because,
+    forbids_decay, forbids_numbers, forbids_receiver, rule_refusal, rule_refusal_because,
 };
-use dageist_engine_contract::polars::{DurationUse, MomentDtype, QueryError, QuestionContext};
+use dageist_engine_contract::polars::{MomentDtype, QueryError, QuestionContext};
 use dageist_engine_contract::{
     EngineError, Refusal, ResolvedTimeZone, Rule, TimeUnit, TimeZoneError,
 };
@@ -88,6 +88,10 @@ pub(super) fn by_rules(
     if let Some((rule, said)) =
         forbids_constants(id, chosen.constants, chosen.options, chosen.width)
     {
+        return Some(rule_refusal_because(rule, &said));
+    }
+    // Python refuses a decay that is none, more than one or out of its range before it asks Polars.
+    if let Some((rule, said)) = forbids_decay(id, chosen.floats) {
         return Some(rule_refusal_because(rule, &said));
     }
     // A window that needs more samples than it holds is refused by Polars, whatever the values.
@@ -192,7 +196,7 @@ pub(super) fn in_polars_words(
         }
         for (_, text, using) in chosen.durations {
             // The length of a window follows the key it is given, not the value the call follows.
-            let on = if *using == DurationUse::Window {
+            let on = if using.follows_a_key() {
                 match key_of_a_window(chosen) {
                     Some(key) => key,
                     None => continue,

@@ -1181,8 +1181,8 @@ approximations and the bitwise methods are more of three families that exist. Ag
 `bitwise_count_ones`, `bitwise_count_zeros`, `bitwise_leading_ones`, `bitwise_leading_zeros`,
 `bitwise_trailing_ones` and `bitwise_trailing_zeros`. Every name is Polars' own.
 
-The twenty rolling methods of an expression are a family of their own, Rolling, which follows Cumulative: the
-statistics of the last `window_size` values, `rolling_sum`, `rolling_min`, `rolling_max`, `rolling_mean`,
+The twenty rolling methods of an expression, and the six exponentially weighted methods beside them, are a family of
+their own, Rolling, which follows Cumulative: the statistics of the last `window_size` values, `rolling_sum`, `rolling_min`, `rolling_max`, `rolling_mean`,
 `rolling_median`, `rolling_std`, `rolling_var`, `rolling_quantile`, `rolling_rank`, `rolling_skew` and
 `rolling_kurtosis`, and, for each but the skew and the kurtosis, the statistic of the values that lie
 within a length of time of the row's own key, its `_by` method. `weights` stays in the signature of the first and is
@@ -1204,6 +1204,29 @@ What Polars does with them, and what the grids hold of it:
   groups of a pivot's aggregate, or of the groups of a window or an aggregate whose key holds a null, are another
   dtype for a group in which no window is filled, which Polars cannot gather into lists. The rows decide each, so the
   walk refuses none by a rule, and the grids name them.
+
+The six exponentially weighted methods weigh the values before each row by how long before the row they came:
+`ewm_mean`, `ewm_sum`, `ewm_std` and `ewm_var` by the number of rows, and `ewm_mean_by` and `ewm_sum_by` by the time
+between the rows of a key. What Polars does with them, and what the grids hold of it:
+
+- The four methods of the rows are told how fast the weights fall by one of four numbers, `com`, `span`, `half_life` and
+  `alpha`, which the catalogue holds as four parameters of one kind, a decay, so that the ranges and the formulas are
+  written once, in Python's words, and read by the build and by the walk alike. Python turns the one it is given into
+  the smoothing factor Polars is asked with (`1 / (1 + com)`, `2 / (span + 1)`, `1 - exp(-ln 2 / half_life)`, or
+  `alpha` itself) and refuses none given, more than one and a number outside the range of its way before Polars is
+  asked, whatever the values: `ewm-decay-is-valid` holds each, where a document gives the numbers, and an offer, which
+  is given none yet, is not refused. The centre of mass is the one a step is given where it names none.
+- The two methods of a key take a half-life that is a length of time, read as a window's length is, with the key
+  beside it and not the values (`duration-is-valid`), and a key as long as the values they follow, which
+  `ewm-key-matches-the-values` holds: Polars refuses a key of another count in both its engines, on a table with rows
+  or none, where the rolling methods of a key take a key of any count when the values they follow hold none.
+- `min_samples` is one unless it is given, as Python writes it, for the four methods of the rows; the two methods of a
+  key have none. The mean, the sum, the standard deviation and the variance of the rows take numbers and booleans and refuse a date, a
+  moment, a time, text, a list, an array and a struct; the mean and the sum of a date, a moment, a time of day, text
+  and nulls are planned by Polars 2.2.0 as the dtype of what they follow and run as floats of 64 bits, which the walk
+  refuses where the tables measure the two disagreeing, as it does the rolling methods, and a sort key or a join key
+  that follows the standard deviation or the variance of a length of time is not resolved by Polars, which the walk
+  refuses by the tables.
 
 `implode` is an aggregate of its own kind: it gathers the values into one list of their dtype, and gives that one
 value for every dtype, a list and a struct included, whose own dtype has no class of its own, so the value that
@@ -1955,6 +1978,8 @@ length of time of the other units, as `2d`. The engine asks Polars whether it re
 that dtype with `rolling_sum_by`, which reads the length of a window as every method of `_by` does, and the
 walk refuses the text that Polars does not read by the rule `duration-is-valid`. A key of another dtype is
 refused by the tables, whatever the text is, and the length is not asked of Polars for it.
+The half-life of `ewm_mean_by` and `ewm_sum_by` is read the same way, with the key it follows, and is asked of Polars
+with `ewm_mean_by`.
 
 ### How A Typed Text Is Read
 
@@ -2161,7 +2186,7 @@ The census holds:
 - The 67 classes of dtype, the 3 shapes of a value, the 3 kinds of place and the
   4 states of a condition.
 - The 5 causes of a refusal, the 3 sources it comes from, its 3 stages and the
-  49 rules the engine holds that Polars does not, each with what it says.
+  51 rules the engine holds that Polars does not, each with what it says.
 - The 4 outcomes of a step, the 4 states of its rows, which are not counted, not
   reached, counted and failed, and the 19 states a step can be reported in: its
   outcome, the cause where it was refused, its rows, and what came before it,
@@ -2878,6 +2903,8 @@ and referenced from the lines of the context table they govern:
 | `rolling-min-samples-fits-the-window` | A rolling window of a count of values is asked for no more samples than it holds. Polars refuses a `min_samples` above the `window_size` of the sum, the smallest, the largest, the mean, the median, the standard deviation, the variance, a quantile and a rank, whatever the values, in its in-memory engine, and in its streaming engine where the values the window follows hold any, as one value or the rows of a table with rows do; where they hold none, as on a table with no rows or after a condition that keeps no row, its streaming engine gives nothing. It gives nothing for the skew and the kurtosis either, which are not refused. A quantile's window is 2 where it is not given. |
 | `rolling-values-are-not-a-struct` | The mean, the median, a quantile, the standard deviation and the variance of the values in a window, with a count of values or a length of time, are not asked of a struct. Polars casts the struct to numbers field by field and panics where it reads the rows, whatever the window, the key and the fields. |
 | `rolling-key-matches-the-values` | The key a rolling window of a length of time follows is as many values as the values the window follows. Where the values the window follows hold any, Polars refuses a key of one value beside many values, of many beside one, and of none beside any, as of another length, in both its engines, on a table with rows or none; where they hold none, as on a table with no rows or after a condition that keeps no row, it takes a key of any number of values, which it does not read. A count the data or the arguments decide is not known to be the values'. |
+| `ewm-decay-is-valid` | An exponentially weighted method over the rows is given exactly one of `com`, `span`, `half_life` and `alpha`, in its range: `com` of nothing or more, `span` of one or more, `half_life` above nothing, and `alpha` above nothing and at most one. Python refuses none given, more than one and a number outside its range before Polars is asked, whatever the values, in the words the walk gives, and turns the one given into the smoothing factor Polars is asked with. |
+| `ewm-key-matches-the-values` | The key an exponentially weighted method of a length of time follows is as many values as the values the method follows. Polars refuses a key of one value beside many values, of many beside one, and of none beside any, as of another length, in both its engines, on a table with rows or none, and takes a key of the count the values have; a count the data or the arguments decide is not known to be the values'. |
 | `place-is-not-a-struct` | The place `get` reads of each list or array is a whole number. Polars casts what it is given, and panics, where the rows run, on a struct, by an unwrap of the cast that failed. |
 | `element-only-in-pivot-aggregate` | `polars.element` stands only in a pivot's aggregate. Polars refuses it elsewhere, but as a panic when the table is sorted. |
 | `join-key-names-are-not-repeated` | A join pairs no two output column names twice. Polars names a key by the column its chain starts from, whatever methods follow it, `literal` for a literal and by its first value for a condition, and refuses a join in which the key of one side and the key it is paired with repeat the names of an earlier pair: `left_on=[k, k.sum()]` with `right_on=[rk, rk.sum()]` is refused, and with `right_on=[rk, ra]` is not, for the pairs differ. A name repeated on one side only is allowed. `on` pairs each key with itself. An alias is refused in a join's key by Polars, and the catalogue holds none. The rule is asked by the walk, which finds the names of the whole join and places the refusal at the later left key that makes the pair again. Polars pairs the keys after expanding each side, so a key that may expand to several columns (a `col` of several names or a pattern), a key that starts from an input or is not picked yet (a hole), and an item that is no expression shift every pair after them. The rule judges only the pairs before the first such key on either side, and none after it. |

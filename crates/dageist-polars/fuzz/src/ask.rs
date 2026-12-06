@@ -712,10 +712,7 @@ impl<'a> Asking<'a> {
             // A duration typed in is a duration string where the call takes it so, and is asked
             // of Polars for the moment it is given to.
             let durations = durations_of(link);
-            if durations
-                .iter()
-                .any(|(.., using)| *using != DurationUse::Window)
-            {
+            if durations.iter().any(|(.., using)| !using.follows_a_key()) {
                 let moment = match self.resolve(&state, from_element) {
                     Some(Said::Dtype(dtype @ (DataType::Datetime(..) | DataType::Date), ..)) => {
                         dtype
@@ -723,7 +720,7 @@ impl<'a> Asking<'a> {
                     _ => any_moment(),
                 };
                 for &(parameter, text, using) in &durations {
-                    if using == DurationUse::Window {
+                    if using.follows_a_key() {
                         continue;
                     }
                     if let Err(error) = check_duration(text, using, &moment) {
@@ -738,7 +735,7 @@ impl<'a> Asking<'a> {
             // The length of a window follows the key it is given, which is no matter of its length
             // unless it is a whole number, a date or a moment.
             for &(parameter, text, using) in &durations {
-                if using != DurationUse::Window {
+                if !using.follows_a_key() {
                     continue;
                 }
                 let key = self
