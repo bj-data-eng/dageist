@@ -99,7 +99,7 @@ pub const dageist_catalog::allowed::table::CONTEXTS: &str
 pub const dageist_catalog::allowed::table::CORE_NESTED: [dageist_catalog::allowed::Representative; 9]
 pub const dageist_catalog::allowed::table::COUNTS: &str
 pub const dageist_catalog::allowed::table::DTYPES: &str
-pub const dageist_catalog::allowed::table::NOT_MEASURED: [(&str, &str); 6]
+pub const dageist_catalog::allowed::table::NOT_MEASURED: [(&str, &str); 11]
 pub const dageist_catalog::allowed::table::OPTIONS: &str
 pub const dageist_catalog::allowed::table::SENSITIVE: [&str; 29]
 pub fn dageist_catalog::allowed::table::dtype_name(dtype: &dageist_engine_contract::types::Dtype) -> alloc::string::String
@@ -301,6 +301,7 @@ pub fn dageist_catalog::allowed::forbids_a_folded_function_in_a_key(context: dag
 pub fn dageist_catalog::allowed::forbids_an_array_cut_of(entry: &str, options: &[(&str, &str)], receiver: &dageist_engine_contract::types::Dtype) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_argument(entry: &str, parameter: &str, receiver: &dageist_engine_contract::types::Dtype, argument: &dageist_engine_contract::types::Dtype) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_constants(entry: &str, constants: &[(&str, dageist_catalog::call::Constant)], options: &[(&str, &str)], width: core::option::Option<usize>) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
+pub fn dageist_catalog::allowed::forbids_conversion(entry: &str, names: &[(&str, &str)], numbers: &[(&str, i64)], constants: &[(&str, dageist_catalog::call::Constant)], options: &[(&str, &str)], time_zones: &[(&str, core::option::Option<&str>)], read_as: core::option::Option<&dageist_engine_contract::types::Dtype>) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_decay(entry: &str, floats: core::option::Option<&[(&str, f64)]>) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_end(context: dageist_catalog::allowed::Context, result: core::option::Option<&dageist_catalog::allowed::ResultDtype>, shape: dageist_catalog::allowed::table::Shape, among_others: usize) -> core::option::Option<dageist_engine_contract::refusal::Rule>
 pub fn dageist_catalog::allowed::forbids_non_elementwise_key(context: dageist_catalog::allowed::Context) -> core::option::Option<dageist_engine_contract::refusal::Rule>
@@ -395,6 +396,7 @@ pub fn dageist_catalog::call::moment_parts(call: &dageist_engine_contract::call:
 pub fn dageist_catalog::call::names<'a>(call: &'a dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, &'a str)>
 pub fn dageist_catalog::call::numbers(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, i64)>
 pub fn dageist_catalog::call::patterns<'a>(call: &'a dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, &'a str)>
+pub fn dageist_catalog::call::read_as(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<dageist_engine_contract::types::Dtype>
 pub fn dageist_catalog::call::time_zones<'a>(call: &'a dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, core::option::Option<&'a str>)>
 pub fn dageist_catalog::call::unread_rounds(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> bool
 pub fn dageist_catalog::call::validate_givens(entry: &dageist_catalog::Entry, given: &[dageist_engine_contract::call::Given]) -> core::result::Result<(), dageist_catalog::ArgumentError>
@@ -617,6 +619,17 @@ pub dageist_catalog::ParameterDefault::Python(&'static str)
 pub dageist_catalog::ParameterDefault::Required
 impl dageist_catalog::ParameterDefault
 pub fn dageist_catalog::ParameterDefault::value(self) -> dageist_catalog::DefaultValue
+pub enum dageist_catalog::Reading
+pub dageist_catalog::Reading::Date
+pub dageist_catalog::Reading::Datetime
+pub dageist_catalog::Reading::Datetime::unit: core::option::Option<dageist_engine_contract::types::TimeUnit>
+pub dageist_catalog::Reading::Datetime::zone: core::option::Option<alloc::string::String>
+pub dageist_catalog::Reading::Time
+impl dageist_catalog::Reading
+pub fn dageist_catalog::Reading::dtype(&self, format: core::option::Option<&str>) -> dageist_engine_contract::types::Dtype
+pub fn dageist_catalog::Reading::forbids_format(&self, format: &str, exact: bool) -> core::option::Option<&'static str>
+pub fn dageist_catalog::Reading::moment(unit: core::option::Option<dageist_engine_contract::types::TimeUnit>, zone: core::option::Option<&str>) -> Self
+pub fn dageist_catalog::Reading::of_dtype(dtype: &dageist_engine_contract::types::Dtype) -> core::result::Result<Self, alloc::string::String>
 pub enum dageist_catalog::Reason
 pub dageist_catalog::Reason::Deprecated
 pub dageist_catalog::Reason::NeverOffered
@@ -726,5 +739,6 @@ pub fn dageist_catalog::entry(id: &str) -> core::option::Option<&'static dageist
 pub fn dageist_catalog::left_out() -> &'static [dageist_catalog::LeftOut]
 pub fn dageist_catalog::omitted_forms() -> &'static [dageist_catalog::OmittedForm]
 pub fn dageist_catalog::python_repr(number: f64) -> alloc::string::String
+pub fn dageist_catalog::reads_text_as_a_time(entry: &str) -> bool
 pub fn dageist_catalog::validate_argument(entry: &dageist_catalog::Entry, name: &str, argument: &impl dageist_catalog::ArgumentValue, seen: impl core::ops::function::FnOnce(&'static str) -> bool) -> core::result::Result<&'static str, dageist_catalog::ArgumentError>
 pub fn dageist_catalog::validate_arguments(entry: &dageist_catalog::Entry, given: &[(&str, impl dageist_catalog::ArgumentValue)]) -> core::result::Result<(), dageist_catalog::ArgumentError>

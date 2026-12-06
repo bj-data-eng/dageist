@@ -11,6 +11,7 @@ mod ewm;
 mod grouping;
 mod maths;
 mod nulls;
+mod parsing;
 mod registry;
 mod text;
 mod timezones;

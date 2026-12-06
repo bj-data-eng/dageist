@@ -615,6 +615,15 @@ fn given_known() -> Vec<Known<Kind>> {
     let paired = || Pattern::new().is("stands", "as an operand");
     vec![
         Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("method", "Expr.str.to_integer(base)"),
+            "the base of a conversion into a whole number is read from the values of a column, an \
+             aggregate or a literal, and the text it reads in it, when a row is read: Polars \
+             refuses a base of 0, 1 or past 36, and a text that is no number in the base the \
+             values give, as the call is strict: decided by the data, which the walk cannot tell",
+        )
+        .saying_one_of(&["called with invalid base", "strict integer parsing failed"]),
+        Known::new(
             Kind::WorkerDiffers,
             Pattern::new()
                 .is("stands", "alone")

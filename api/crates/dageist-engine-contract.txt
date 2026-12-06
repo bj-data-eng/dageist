@@ -1354,6 +1354,7 @@ pub dageist_engine_contract::Rule::ArrayCutKeepsItsDtype
 pub dageist_engine_contract::Rule::ArrayPlaceIsInTheWidth
 pub dageist_engine_contract::Rule::ArraysMeetAtOneWidth
 pub dageist_engine_contract::Rule::ConditionPredicateIsBoolean
+pub dageist_engine_contract::Rule::DecimalScaleIsInRange
 pub dageist_engine_contract::Rule::DurationIsValid
 pub dageist_engine_contract::Rule::ElementDtypeIsImplemented
 pub dageist_engine_contract::Rule::ElementDtypeIsMeasured
@@ -1369,6 +1370,7 @@ pub dageist_engine_contract::Rule::GroupWindowReadsTheTable
 pub dageist_engine_contract::Rule::GroupedNamesAreDistinct
 pub dageist_engine_contract::Rule::HavingCastsToBoolean
 pub dageist_engine_contract::Rule::HavingGivesOneValue
+pub dageist_engine_contract::Rule::IntegerBaseFitsThirtyTwoBits
 pub dageist_engine_contract::Rule::IsInTakesAList
 pub dageist_engine_contract::Rule::JoinKeyNamesAreNotRepeated
 pub dageist_engine_contract::Rule::KeptOrderNeedsKeysOfTheRows
@@ -1377,6 +1379,7 @@ pub dageist_engine_contract::Rule::LiteralBesideValuesInAGroup
 pub dageist_engine_contract::Rule::LookupListIsTyped
 pub dageist_engine_contract::Rule::MomentIsNotShiftedInAnOpenNumber
 pub dageist_engine_contract::Rule::MomentsShareAZone
+pub dageist_engine_contract::Rule::NanosecondMomentHasAYear
 pub dageist_engine_contract::Rule::NanosecondMomentIsHeld
 pub dageist_engine_contract::Rule::OneColumnIsNeeded
 pub dageist_engine_contract::Rule::OpenNumberIsNotFloorDividedByANull
@@ -1389,10 +1392,12 @@ pub dageist_engine_contract::Rule::ReplacementValuesMatchInNumber
 pub dageist_engine_contract::Rule::RollingKeyMatchesTheValues
 pub dageist_engine_contract::Rule::RollingMinSamplesFitsTheWindow
 pub dageist_engine_contract::Rule::RollingValuesAreNotAStruct
+pub dageist_engine_contract::Rule::StrptimeDtypeIsATime
 pub dageist_engine_contract::Rule::StructArithmeticNeedsNumbers
 pub dageist_engine_contract::Rule::StructIsFilledForwardOrBackward
 pub dageist_engine_contract::Rule::StructIsNoBoundOfALiteral
 pub dageist_engine_contract::Rule::StructKeyIsNotFilledWithANumber
+pub dageist_engine_contract::Rule::TimeFormatIsReadable
 pub dageist_engine_contract::Rule::TimeZoneIsValid
 pub dageist_engine_contract::Rule::ToStructNamesAreDistinct
 pub dageist_engine_contract::Rule::ValuesMeetInCount
@@ -1401,7 +1406,7 @@ pub dageist_engine_contract::Rule::WindowInputIsNotWidened
 pub dageist_engine_contract::Rule::WrittenNamesAreDistinct
 pub dageist_engine_contract::Rule::ZfillWidthFits
 impl dageist_engine_contract::Rule
-pub const dageist_engine_contract::Rule::ALL: [Self; 51]
+pub const dageist_engine_contract::Rule::ALL: [Self; 56]
 pub fn dageist_engine_contract::Rule::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::Rule::name(self) -> &'static str
 impl core::fmt::Display for dageist_engine_contract::Rule

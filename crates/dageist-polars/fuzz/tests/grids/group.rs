@@ -232,9 +232,10 @@ fn known_cast_target_the_document_cannot_write(axis: &'static str) -> Known<Kind
     });
     Known::new(
         Kind::Unbuildable,
-        methods(axis, &["Expr.cast"]).one_of("class", unwritable),
-        "the grid uses the companion column's dtype as the cast target; this dtype cannot be \
-         written in a document, although a column can have it",
+        methods(axis, &["Expr.cast", "Expr.str.strptime"]).one_of("class", unwritable),
+        "the grid uses the companion column's dtype as the cast target, and as the dtype \
+         `strptime` is given; this dtype cannot be written in a document, although a column can \
+         have it",
     )
     .saying("is not a dtype of a document")
 }
@@ -532,6 +533,14 @@ fn keys_known() -> Vec<Known<Kind>> {
         known_a_float_key("form"),
         known_a_key_typed_in_beside_a_weighted_method("form"),
         known_cast_target_the_document_cannot_write("form"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            methods("form", &["Expr.str.to_date"]).is("class", "String"),
+            "a date read of text with no format has Polars infer the format from the rows, which \
+             hold no date in the world's column of text: decided by the data, which the walk \
+             cannot tell",
+        )
+        .saying("could not find an appropriate format to parse dates"),
         Known::new(
             Kind::WalkRefusesOnly,
             methods("form", &["Expr.kurtosis", "Expr.skew"]).is("class", "String"),

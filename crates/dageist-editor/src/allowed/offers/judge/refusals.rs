@@ -5,7 +5,8 @@ use dageist_catalog::Applies;
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::{
     Representative, forbids, forbids_an_array_cut_of, forbids_argument, forbids_constants,
-    forbids_decay, forbids_numbers, forbids_receiver, rule_refusal, rule_refusal_because,
+    forbids_conversion, forbids_decay, forbids_numbers, forbids_receiver, rule_refusal,
+    rule_refusal_because,
 };
 use dageist_engine_contract::polars::{MomentDtype, QueryError, QuestionContext};
 use dageist_engine_contract::{
@@ -92,6 +93,19 @@ pub(super) fn by_rules(
     }
     // Python refuses a decay that is none, more than one or out of its range before it asks Polars.
     if let Some((rule, said)) = forbids_decay(id, chosen.floats) {
+        return Some(rule_refusal_because(rule, &said));
+    }
+    // A format Polars cannot compile, a dtype `strptime` does not make, a scale or a base out of
+    // range, are refused whatever the text is, in the words of the rule.
+    if let Some((rule, said)) = forbids_conversion(
+        id,
+        chosen.names,
+        chosen.numbers,
+        chosen.constants,
+        chosen.options,
+        chosen.time_zones,
+        chosen.read_as,
+    ) {
         return Some(rule_refusal_because(rule, &said));
     }
     // A window that needs more samples than it holds is refused by Polars, whatever the values.

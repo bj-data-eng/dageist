@@ -16,6 +16,7 @@ mod group_values;
 mod left_out;
 pub mod moment;
 mod omitted;
+mod parsing;
 
 #[cfg(test)]
 mod tests;
@@ -31,6 +32,7 @@ pub use defaults::{DefaultValue, ParameterDefault};
 pub use group_values::{Finish, GroupValues};
 pub use left_out::{LeftOut, Reason, left_out};
 pub use omitted::{OmittedForm, omitted_forms};
+pub use parsing::{Reading, reads_text_as_a_time};
 
 use dageist_engine_contract::polars::DurationUse;
 

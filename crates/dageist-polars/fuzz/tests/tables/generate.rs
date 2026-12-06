@@ -17,7 +17,8 @@ use dageist_catalog::allowed::table::{
     Reason, Shape, measured_classes, subject_of,
 };
 use dageist_catalog::allowed::{
-    Context, Nested, Outer, forbids_argument, forbids_receiver, governing, rule_needs_boolean_end,
+    Context, Nested, Outer, forbids_argument, forbids_conversion, forbids_receiver, governing,
+    rule_needs_boolean_end,
 };
 use dageist_catalog::allowed::{Inner, Representative};
 use dageist_catalog::{
@@ -30,7 +31,8 @@ use dageist_polars::catalog::{Argument, Arguments};
 
 use super::build::{
     builder_for, column, condition_with, element, entry, expression, expressions, flag, function,
-    grouped, integer, method, null_of, one_of, patterns, required_choices, required_values, step,
+    grouped, integer, method, null_of, number_of, one_of, patterns, required_choices,
+    required_values, step,
 };
 use super::probe::{Plan, measure, outcome};
 use super::sample::Frames;
@@ -245,6 +247,10 @@ fn argument_expression(
             column(scope.argument),
             Vec::new(),
         )
+    } else if (entry, parameter) == ("Expr.str.to_integer", "base") {
+        // The base 10, which is one value of a base, where a column of the sample holds the number 1,
+        // which is no base, and Polars refuses it where it reads a text.
+        number_of(10, &polars_example_dtype(dtype))
     } else if SCALAR_ONLY.contains(&(entry, parameter))
         || (scope.literals && LITERAL_IN_CONTEXTS.contains(&(entry, parameter)))
     {
@@ -358,6 +364,19 @@ fn companions(
         ("Expr.slice" | "Expr.list.slice" | "Expr.arr.slice", Some("length")) => {
             vec![("offset", expression(integer(1)))]
         }
+        // The text of the sample reads as no date, moment or time of day, and as no whole number:
+        // it is given a format that reads none of it and told that text that does not read is a
+        // null, as the rows decide whether it is, so that the tables say what the method makes.
+        ("Expr.str.to_date" | "Expr.str.to_datetime" | "Expr.str.to_time", _) => vec![
+            ("format", Argument::String("%d".to_owned())),
+            ("strict", Argument::Flag(Some(false))),
+        ],
+        ("Expr.str.strptime", _) => vec![
+            ("dtype", Argument::Dtype(DataType::Date)),
+            ("format", Argument::String("%d".to_owned())),
+            ("strict", Argument::Flag(Some(false))),
+        ],
+        ("Expr.str.to_integer", _) => vec![("strict", Argument::Flag(Some(false)))],
         // A time zone every moment is given, or converted to: one that has no gap or repeat.
         ("Expr.dt.replace_time_zone" | "Expr.dt.convert_time_zone", _) => {
             vec![("time_zone", Argument::TimeZone(Some("UTC".to_owned())))]
@@ -1868,6 +1887,26 @@ pub(super) fn option_line(
             outcome,
         };
     }
+    // What Python refuses of the options before it asks Polars, as the dtype `strptime` is given, is
+    // never asked of Polars, and the line says what the rule does.
+    let words: Vec<(&str, &str)> = set
+        .iter()
+        .map(|(name, text, _)| (*name, text.as_str()))
+        .collect();
+    if let Some((rule, said)) = forbids_conversion(id, &[], &[], &[], &words, &[], None) {
+        return OptionLine {
+            entry: id,
+            receiver,
+            options: set
+                .iter()
+                .map(|(name, text, _)| (*name, text.clone()))
+                .collect(),
+            outcome: Outcome::Refused(Reason {
+                stage: Stage::Schema,
+                text: format!("{}: {said}", rule.name()),
+            }),
+        };
+    }
     let receiver_dtype = receiver.unwrap_or(Representative::Int64);
     let argument = candidate
         .and_then(|candidate| candidate.arguments.first().map(|(_, dtype)| *dtype))
@@ -1913,10 +1952,6 @@ pub(super) fn option_line(
             option_step(id, frames, empty, chosen.clone())
         }
     };
-    let words: Vec<(&str, &str)> = set
-        .iter()
-        .map(|(name, text, _)| (*name, text.as_str()))
-        .collect();
     let outcome = match measure(&plan, &frames) {
         Ok(measured) => settled(
             entry,

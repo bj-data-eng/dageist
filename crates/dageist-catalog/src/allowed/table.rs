@@ -995,8 +995,16 @@ pub fn subject_of(entry: &catalog::Entry) -> Option<&'static str> {
 /// than some places. `as_array` of the three cuts of an array makes an array of a width that the
 /// numbers typed in and the width of the array decide, which Polars reads from the expressions as
 /// typed, refuses a column for and panics on where one is a calculation, so the rule
-/// `array-cut-is-of-a-constant` refuses those.
-pub const NOT_MEASURED: [(&str, &str); 6] = [
+/// `array-cut-is-of-a-constant` refuses those. `strict` of the methods that read text as a time or
+/// a whole number is whether text that does not read is refused or is a null, which the text of the
+/// rows decides: the tables measure those methods with it unset, as they measure the text of the
+/// sample, which reads as none of them.
+pub const NOT_MEASURED: [(&str, &str); 11] = [
+    ("Expr.str.strptime", "strict"),
+    ("Expr.str.to_date", "strict"),
+    ("Expr.str.to_datetime", "strict"),
+    ("Expr.str.to_integer", "strict"),
+    ("Expr.str.to_time", "strict"),
     ("Expr.gather", "null_on_oob"),
     ("Expr.list.get", "null_on_oob"),
     ("Expr.arr.get", "null_on_oob"),

@@ -35,6 +35,7 @@ mod shift_places;
 mod struct_clip;
 mod struct_fill_key;
 mod taken;
+mod text_conversions;
 mod timezone;
 mod untyped;
 mod window_keys;

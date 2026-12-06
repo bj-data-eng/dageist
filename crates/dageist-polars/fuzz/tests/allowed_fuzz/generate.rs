@@ -1211,6 +1211,19 @@ impl Gen<'_> {
     /// reads them, one when the entry has only one that it need not be given, and two or more
     /// otherwise.
     fn options(&mut self, entry: &'static Entry) -> Vec<(&'static str, Value)> {
+        let mut given = self.drawn_options(entry);
+        // A conversion of text reads the text of the rows, which the sample does not make a date, a
+        // time or a number: with its strictness set it refuses the rows, whatever the tables say,
+        // as the rows decide it, so a campaign asks it lenient, as the tables measured it, and the
+        // strict reading is what the grids of the settings hold.
+        if reads_text(entry.id().as_str()) {
+            given.retain(|(name, _)| *name != "strict");
+            given.push(("strict", Value::Flag(Some(false))));
+        }
+        given
+    }
+
+    fn drawn_options(&mut self, entry: &'static Entry) -> Vec<(&'static str, Value)> {
         let parameters: Vec<_> = entry
             .parameters()
             .iter()
@@ -2832,6 +2845,10 @@ impl Gen<'_> {
                 // The rank error of an approximate quantile, as a share of the rows: Polars takes
                 // one from 2^-32 up to but not including 1.
                 "error" => Value::Float(self.draw.pick(&[0.001, 0.01, 0.1, 0.5])),
+                // The digits a decimal read of text holds after the point, of the 38 it holds: Polars
+                // refuses one past them, and Python one below nothing, which the grid of the
+                // settings holds.
+                "scale" => Value::Integer(self.draw.pick(&[0, 1, 2, 10, 38])),
                 other => panic!("the generator does not know what to give {other}"),
             };
             numbers.push((name, value));
@@ -3424,6 +3441,18 @@ const VALID_TIME_ZONES: [&str; 8] = [
 /// Time zones Polars does not read: a name that is none, one in the wrong case, one with a space
 /// and one that is the letter of an offset.
 const INVALID_TIME_ZONES: [&str; 4] = ["Not/AZone", "europe/berlin", "America/New_York ", "Z"];
+
+/// Whether the entry reads text as a time or a whole number, which the rows decide.
+fn reads_text(id: &str) -> bool {
+    matches!(
+        id,
+        "Expr.str.strptime"
+            | "Expr.str.to_date"
+            | "Expr.str.to_datetime"
+            | "Expr.str.to_integer"
+            | "Expr.str.to_time"
+    )
+}
 
 /// Formats a moment is written by: the two ISO forms, the date, the clock, the names of the day and
 /// of the month, the day of the year, text with no field in it, and two that Polars reads no field

@@ -4,7 +4,7 @@
 use super::literals::{is_a_number_of_a_dtype, is_a_text_of_a_number};
 use super::{Cur, Operand, Standing, Walker, Zone};
 use dageist_catalog::allowed::Representative;
-use dageist_catalog::{Entry, Kind, Role};
+use dageist_catalog::{Entry, Kind, Role, reads_text_as_a_time};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
     Call, Dtype, EngineError, Start, TimeUnit, TimeZonePolicy, Value, resolve_time_zone,
@@ -307,10 +307,12 @@ pub(super) fn unit_after(
     ) {
         return None;
     }
-    if entry
-        .parameters()
-        .iter()
-        .any(|parameter| parameter.name() == "time_unit")
+    // A call that is given a unit, or that reads text as a moment, counts it in a unit of its own.
+    if reads_text_as_a_time(entry.id().as_str())
+        || entry
+            .parameters()
+            .iter()
+            .any(|parameter| parameter.name() == "time_unit")
     {
         return result.dtype().and_then(unit_of);
     }
@@ -452,10 +454,11 @@ impl Walker<'_> {
         match result.class() {
             Some(Representative::Datetime) => Some(Zone::Naive),
             Some(Representative::DatetimeZoned) => {
-                if entry
-                    .parameters()
-                    .iter()
-                    .any(|parameter| parameter.kind() == Kind::TimeZone)
+                if reads_text_as_a_time(entry.id().as_str())
+                    || entry
+                        .parameters()
+                        .iter()
+                        .any(|parameter| parameter.kind() == Kind::TimeZone)
                 {
                     let Some(Dtype::Datetime(_, Some(zone))) = result.dtype() else {
                         return None;

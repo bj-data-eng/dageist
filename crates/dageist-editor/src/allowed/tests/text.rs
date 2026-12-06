@@ -194,3 +194,22 @@ fn the_options_of_the_methods_that_take_a_pattern_are_free_beside_each_other() {
         }
     }
 }
+
+#[test]
+fn a_whole_number_read_of_text_is_refused_for_a_dtype_that_is_no_whole_number() {
+    let place = select_after(Representative::String);
+    for word in ["Boolean", "Date", "Float64", "String"] {
+        let verdict = offer(
+            entry("Expr.str.to_integer"),
+            &place,
+            &Chosen::default().with_options(&[("dtype", word)]),
+        );
+        assert!(verdict.allowance().is_none(), "{word}: {verdict:?}");
+    }
+    let verdict = offer(
+        entry("Expr.str.to_integer"),
+        &place,
+        &Chosen::default().with_options(&[("dtype", "Int8")]),
+    );
+    assert!(verdict.allowance().is_some(), "{verdict:?}");
+}

@@ -6,9 +6,9 @@ use dageist_catalog::allowed::Representative;
 use dageist_catalog::allowed::table::Shape;
 use dageist_catalog::call::Constant;
 use dageist_catalog::moment::Parts as MomentParts;
-use dageist_engine_contract::TimeUnit;
 use dageist_engine_contract::limits::LimitExceeded;
 use dageist_engine_contract::polars::DurationUse;
+use dageist_engine_contract::{Dtype, TimeUnit};
 
 /// What has been chosen for a call of an entry, so far as it decides what the
 /// entry gives: the dtypes of the arguments given to its expression
@@ -64,6 +64,9 @@ pub struct Chosen<'a> {
     /// What Polars reads of each expression the call is given, each by the parameter that holds it:
     /// the places and the counts, as constant whole numbers or as what is none.
     pub(in crate::allowed) constants: &'a [(&'a str, Constant)],
+    /// The dtype a call that reads text as a time makes, where the call decides it: a date, a time of
+    /// day, or a moment in the unit and the zone the call or its format gives.
+    pub(super) read_as: Option<&'a Dtype>,
     /// The name the value the call follows is written under, where the chain knows it.
     pub(in crate::allowed) output_name: Option<&'a str>,
     /// What a call that makes a struct of what it is given is given, one for each.
@@ -245,6 +248,14 @@ impl<'a> Chosen<'a> {
     #[must_use]
     pub const fn with_floats(mut self, floats: &'a [(&'a str, f64)]) -> Self {
         self.floats = Some(floats);
+        self
+    }
+
+    /// The dtype a call that reads text as a time makes, as the call decides it: the tables were
+    /// measured with no format, no unit and no zone, and give the class of what it makes alone.
+    #[must_use]
+    pub const fn reading_as(mut self, dtype: Option<&'a Dtype>) -> Self {
+        self.read_as = dtype;
         self
     }
 

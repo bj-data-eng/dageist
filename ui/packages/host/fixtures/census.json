@@ -513,6 +513,10 @@
       "statement": "a condition's predicate must be Boolean"
     },
     {
+      "name": "decimal-scale-is-in-range",
+      "statement": "the scale `to_decimal` is given is a whole number from nothing to 38, the digits of the decimal it makes: Python cannot pass a scale below nothing on as the unsigned whole number Polars asks for and refuses it before asking Polars, and Polars refuses a scale above the 38 digits of the decimal it makes, whatever the text, in both its engines, on a table with rows or none"
+    },
+    {
       "name": "duration-is-valid",
       "statement": "a duration typed in must be a duration string Polars reads"
     },
@@ -573,6 +577,10 @@
       "statement": "a having's predicate must give one value for each group: the values of the group, as a column or a method that keeps some of them gives, are a list that Polars cannot cast to a Boolean when it runs the rows, so give an aggregate such as the sum, the first value, whether all are true, or a count compared with a number"
     },
     {
+      "name": "integer-base-fits-thirty-two-bits",
+      "statement": "the base `to_integer` is given, where it is typed in, is a whole number that an unsigned whole number of 32 bits holds, from nothing to 4294967295: Polars casts it to one, strictly, and refuses a base below nothing or past that, whatever the text, in both its engines, on a table with rows or none; a base that is no base of a number, as 0, 1 and one above 36 are, it refuses only where it reads a text, which the rows decide"
+    },
+    {
       "name": "is-in-takes-a-list",
       "statement": "is_in must be given a list or an array to look the value up in, or a collection imploded, and not a collection nested as deeply as the value it follows, as a column of its own dtype is: Polars deprecates that form as ambiguous (pola-rs/polars#22149) and panics on one value looked up in another, so give a list, or the collection imploded"
     },
@@ -607,6 +615,10 @@
     {
       "name": "nanosecond-moment-is-held",
       "statement": "a moment made in nanoseconds of parts typed in must be one that nanoseconds hold, from 1677-09-21 00:12:43.145224192 to 2262-04-11 23:47:16.854775807, and of no part that the rows decide: Polars converts the parts with chrono and unwraps the conversion of a moment that an i64 of nanoseconds does not hold, and panics on it when it runs the rows, in every build"
+    },
+    {
+      "name": "nanosecond-moment-has-a-year",
+      "statement": "a moment that text is read as in nanoseconds must be read by a format that holds a year, where Polars reads the format with its own parser, which reads only the directives of the year, the month, the day and the clock and a fraction of 3, 6 or 9 digits: that parser starts every moment at the first of January of the year 1 and sets another year only for `%Y` and `%y`, and 64 bits of nanoseconds hold no moment of the year 1, so that for each text it reads, a build of Polars that checks overflow panics, and the release wraps the moment into another, in both its engines and whatever the rows; a format that Polars hands to chrono, as one with a fraction after a point or a day of the year, and a call that is not exact, make no such moment; give the format a year, or read the moment in microseconds or milliseconds"
     },
     {
       "name": "one-column-is-needed",
@@ -653,6 +665,10 @@
       "statement": "the mean, the median, a quantile, the standard deviation and the variance of the values in a window may not be asked of a struct: Polars casts the struct to numbers field by field, and panics where it reads the rows, whatever the window, the key and the fields, in both its engines; take the statistic of a field of the struct"
     },
     {
+      "name": "strptime-dtype-is-a-time",
+      "statement": "the dtype `strptime` is given is `Date`, `Datetime` or `Time`: Python reads it to choose the method it calls and refuses any other before it asks Polars, whatever the text, saying that `dtype` must be of type {Date, Datetime, Time}"
+    },
+    {
       "name": "struct-arithmetic-needs-numbers",
       "statement": "arithmetic with a struct needs its fields to be numbers: Polars refuses the absolute value, the negation, the sign, a clip and a power of a struct whatever its fields are, and the sum, the difference, the product and the quotients of one that has a field of text, a date, a moment or a time"
     },
@@ -669,8 +685,12 @@
       "statement": "a struct may not be filled with a number typed without a dtype, or one that the calls that keep it open make of it, where it is a key of a group by: Polars fills it with a struct of the number, and its streaming engine panics where the filled struct is a key of the groups, or refuses the cast of the number to a text field of the struct; fill the struct with a struct, or fill its fields"
     },
     {
+      "name": "time-format-is-readable",
+      "statement": "the format given to a method that reads text as a date or a moment, where it is exact, is one Polars can compile: it refuses a format with the hours or the minutes without the other, with the seconds and no hours, or with a 12-hour clock without a meridiem or a meridiem without a 12-hour clock, whatever the text, in both its engines, on a table with rows or none; it compiles no such format for a time of day, nor for a method that is not exact, which reads the text the rows hold"
+    },
+    {
       "name": "time-zone-is-valid",
-      "statement": "a time zone must be one Polars reads"
+      "statement": "a time zone must be one Polars reads: a name of the time zone database or a fixed offset, and not, for the moment a method of text reads by a format that holds no offset, the selector `*`, which stands for every zone in a dtype and is no zone a moment is made in. Where the format is given, Polars refuses it, in both its engines, whatever the text, on a table with rows or none. Where it infers the format it refuses it as soon as it reads a row, but for a call that is not strict, whose moments are all null: in both engines for `earliest` and `latest` and in the in-memory engine for `raise` and `null`, whose streaming engine refuses them, and for a table with no rows, which both give an empty column. The walk refuses it there too, as a moment of no zone gives nothing a later step can read"
     },
     {
       "name": "to-struct-names-are-distinct",

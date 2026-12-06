@@ -211,10 +211,16 @@ pub(super) fn null_of(dtype: &DataType) -> Result<Expr, BuildError> {
 /// The whole number 1 as a literal of `dtype`, which Polars refuses to make
 /// of a dtype it cannot cast a number to.
 pub(super) fn one_of(dtype: &DataType) -> Result<Expr, BuildError> {
+    number_of(1, dtype)
+}
+
+/// The whole number `number` as a literal of `dtype`, which Polars refuses to make of a dtype it
+/// cannot cast a number to.
+pub(super) fn number_of(number: i64, dtype: &DataType) -> Result<Expr, BuildError> {
     function(
         "polars.lit",
         vec![
-            ("value", Argument::Integer(1)),
+            ("value", Argument::Integer(number)),
             ("dtype", Argument::Dtype(dtype.clone())),
         ],
     )

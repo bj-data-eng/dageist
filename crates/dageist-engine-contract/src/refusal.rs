@@ -278,7 +278,9 @@ pub enum Rule {
     /// `clip` and `pow` of a struct whatever its fields are, and the operators of one that has a
     /// field of text, a date, a moment or a time.
     StructArithmeticNeedsNumbers,
-    /// A time zone is one Polars reads: a name of the time zone database, or a fixed offset.
+    /// A time zone is one Polars reads: a name of the time zone database, or a fixed offset, and not
+    /// the selector `*` for the moment a method of text makes, which Polars refuses where it reads a
+    /// row or a format with no offset is given, and gives nulls of for a call that is not strict.
     TimeZoneIsValid,
     /// The operands of a comparison, a difference, a fill and the bounds of an interval, the values of
     /// a condition, and the new values of a replacement and its default, where they are moments, are in
@@ -309,6 +311,11 @@ pub enum Rule {
     /// that the rows decide: Polars converts the parts with chrono, and unwraps the conversion of a
     /// moment that an `i64` of nanoseconds does not hold, which panics in every build.
     NanosecondMomentIsHeld,
+    /// A moment that text is read as in nanoseconds, by a format Polars reads with its own parser,
+    /// holds a year: that parser starts at the year 1 and sets another only for `%Y` and `%y`, a
+    /// moment 64 bits of nanoseconds do not hold, which a build that checks overflow panics on and
+    /// the release wraps into another, whatever the text.
+    NanosecondMomentHasAYear,
     /// A text is padded with zeros to no more characters than Polars writes: it writes the zeros
     /// through a formatting width of 16 bits, and panics where the padding is wider than 65,535
     /// characters, in every build.
@@ -335,16 +342,37 @@ pub enum Rule {
     /// filled struct is a key of the groups, or refuses the cast of the number to a text field. Fill the
     /// struct with a struct, or fill its fields.
     StructKeyIsNotFilledWithANumber,
+    /// The scale `to_decimal` is given is a whole number from nothing to 38, the digits of the decimal
+    /// it makes: Python cannot pass a scale below nothing on as the unsigned whole number Polars asks
+    /// for, and Polars refuses one above the precision it makes the decimal with, whatever the text,
+    /// on a table with rows or none, in both its engines.
+    DecimalScaleIsInRange,
+    /// The base `to_integer` is given, where it is typed in, is a whole number that an unsigned
+    /// whole number of 32 bits holds: Polars casts it to one, strictly, and refuses a base below
+    /// nothing or past 4,294,967,295 whatever the text, on a table with rows or none, in both its
+    /// engines. A base that is no base of a number, as 0, 1 and those above 36 are, it refuses only
+    /// where it reads a text, which is for the data to say.
+    IntegerBaseFitsThirtyTwoBits,
+    /// The dtype `strptime` is given is `Date`, `Datetime` or `Time`: Python reads it to choose the
+    /// method it calls, and refuses any other before it asks Polars, whatever the text.
+    StrptimeDtypeIsATime,
+    /// The format given to a method that reads text as a date or a moment, where it is exact, is one
+    /// Polars can compile: it refuses a format with the hours or the minutes without the other, with
+    /// the seconds and no hours, or with a 12-hour clock or a meridiem without the other, whatever the
+    /// text, on a table with rows or none, in both its engines. A format that is not exact, and the
+    /// format of a time of day, Polars does not compile so.
+    TimeFormatIsReadable,
 }
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 51] = [
+    pub const ALL: [Self; 56] = [
         Self::ArrayCutIsOfAConstant,
         Self::ArrayPlaceIsInTheWidth,
         Self::ArrayCutKeepsItsDtype,
         Self::ArraysMeetAtOneWidth,
         Self::ConditionPredicateIsBoolean,
+        Self::DecimalScaleIsInRange,
         Self::DurationIsValid,
         Self::ElementDtypeIsImplemented,
         Self::ElementDtypeIsMeasured,
@@ -360,6 +388,7 @@ impl Rule {
         Self::GroupedNamesAreDistinct,
         Self::HavingCastsToBoolean,
         Self::HavingGivesOneValue,
+        Self::IntegerBaseFitsThirtyTwoBits,
         Self::IsInTakesAList,
         Self::JoinKeyNamesAreNotRepeated,
         Self::KeptOrderNeedsKeysOfTheRows,
@@ -369,6 +398,7 @@ impl Rule {
         Self::MomentIsNotShiftedInAnOpenNumber,
         Self::MomentsShareAZone,
         Self::NanosecondMomentIsHeld,
+        Self::NanosecondMomentHasAYear,
         Self::OneColumnIsNeeded,
         Self::OpenNumberIsNotFloorDividedByANull,
         Self::ParameterTakesOneValue,
@@ -380,10 +410,12 @@ impl Rule {
         Self::RollingKeyMatchesTheValues,
         Self::RollingMinSamplesFitsTheWindow,
         Self::RollingValuesAreNotAStruct,
+        Self::StrptimeDtypeIsATime,
         Self::StructArithmeticNeedsNumbers,
         Self::StructIsFilledForwardOrBackward,
         Self::StructIsNoBoundOfALiteral,
         Self::StructKeyIsNotFilledWithANumber,
+        Self::TimeFormatIsReadable,
         Self::TimeZoneIsValid,
         Self::ToStructNamesAreDistinct,
         Self::ValuesMeetInCount,
@@ -399,6 +431,7 @@ impl Rule {
         match self {
             Self::PivotAggregateGivesOneValue => "pivot-aggregate-gives-one-value",
             Self::ConditionPredicateIsBoolean => "condition-predicate-is-boolean",
+            Self::DecimalScaleIsInRange => "decimal-scale-is-in-range",
             Self::DurationIsValid => "duration-is-valid",
             Self::ElementDtypeIsImplemented => "element-dtype-is-implemented",
             Self::ElementDtypeIsMeasured => "element-dtype-is-measured",
@@ -419,6 +452,7 @@ impl Rule {
             Self::GroupedNamesAreDistinct => "grouped-names-are-distinct",
             Self::HavingCastsToBoolean => "having-casts-to-boolean",
             Self::HavingGivesOneValue => "having-gives-one-value",
+            Self::IntegerBaseFitsThirtyTwoBits => "integer-base-fits-thirty-two-bits",
             Self::IsInTakesAList => "is-in-takes-a-list",
             Self::JoinKeyNamesAreNotRepeated => "join-key-names-are-not-repeated",
             Self::KeptOrderNeedsKeysOfTheRows => "kept-order-needs-keys-of-the-rows",
@@ -427,6 +461,7 @@ impl Rule {
             Self::LookupListIsTyped => "lookup-list-is-typed",
             Self::MomentsShareAZone => "moments-share-a-zone",
             Self::NanosecondMomentIsHeld => "nanosecond-moment-is-held",
+            Self::NanosecondMomentHasAYear => "nanosecond-moment-has-a-year",
             Self::OneColumnIsNeeded => "one-column-is-needed",
             Self::ParameterTakesOneValue => "parameter-takes-one-value",
             Self::PatternIsValid => "pattern-is-valid",
@@ -435,8 +470,10 @@ impl Rule {
             Self::RollingKeyMatchesTheValues => "rolling-key-matches-the-values",
             Self::RollingMinSamplesFitsTheWindow => "rolling-min-samples-fits-the-window",
             Self::RollingValuesAreNotAStruct => "rolling-values-are-not-a-struct",
+            Self::StrptimeDtypeIsATime => "strptime-dtype-is-a-time",
             Self::StructArithmeticNeedsNumbers => "struct-arithmetic-needs-numbers",
             Self::StructIsFilledForwardOrBackward => "struct-is-filled-forward-or-backward",
+            Self::TimeFormatIsReadable => "time-format-is-readable",
             Self::TimeZoneIsValid => "time-zone-is-valid",
             Self::ToStructNamesAreDistinct => "to-struct-names-are-distinct",
             Self::ValuesMeetInCount => "values-meet-in-count",

@@ -887,8 +887,9 @@ because a person looking for what is empty looks for it by that word, and the hi
 give one value. Checks hold the tests of what a value is or of whether it is repeated:
 `is_nan`, `is_not_nan`, `is_finite`, `is_infinite`, `is_duplicated`, `is_unique`,
 `is_first_distinct` and `is_last_distinct`. Conversion holds `cast`, `replace` and
-`replace_strict`. `is_between` and `is_close` stay in Comparison with `is_null`, `eq_missing`
-and `ne_missing`, for each compares a value with others.
+`replace_strict`, and the six conversions of text, `strptime`, `to_date`, `to_datetime`, `to_time`, `to_decimal` and
+`to_integer`, which read text as a time, a decimal or a whole number, as described below. `is_between` and
+`is_close` stay in Comparison with `is_null`, `eq_missing` and `ne_missing`, for each compares a value with others.
 
 `eq_missing` and `ne_missing` have no sign. A sign belongs to a comparison that Python spells
 with an operator, `==` for `eq`, and the editor writes it as the summary does; Python has no
@@ -1227,6 +1228,53 @@ between the rows of a key. What Polars does with them, and what the grids hold o
   refuses where the tables measure the two disagreeing, as it does the rolling methods, and a sort key or a join key
   that follows the standard deviation or the variance of a length of time is not resolved by Polars, which the walk
   refuses by the tables.
+
+The six conversions of text are a part of the family Conversion. Six methods of `Expr.str` read text as something
+else: `to_date`, `to_datetime`, `to_time` and `strptime` as a date, a moment or a time of day by a `strftime` format,
+`to_decimal` as a decimal and `to_integer` as a whole number. They take Python's parameters, with its defaults, and the
+grids hold them to Polars 2.2.0 both ways. What Polars does with them, and what the walk holds of it:
+
+- `strptime` is no method of its own: Python reads its dtype and calls `to_date`, `to_datetime` or `to_time` with the
+  format and the flags it was given, and refuses a dtype that is none of the three in its own words (`` `dtype` must be
+  of type {Date, Datetime, Time} ``), before Polars is asked: `strptime-dtype-is-a-time`. The catalogue holds that
+  dispatch once, as a `Reading` that the build of the four methods and the walk read alike, so that the dtype a call
+  makes, and the dtypes `strptime` refuses, are the same for both. The unit of a moment is the one it is given, and
+  where it is given none the one its format sets (a fraction of nine digits, nanoseconds; of three, milliseconds;
+  otherwise microseconds), and its zone is the one it is given, or UTC where its format holds an offset and none
+  otherwise. Python's `to_time` takes no `exact`, and `strptime` of a time of day ignores it.
+- Polars compiles the format of an exact `to_date` or `to_datetime`, and of `strptime` of a date or a moment, before it
+  reads a row, and refuses hours without minutes, minutes without hours, seconds without hours, and a 12-hour clock
+  or a meridiem without the other, in both its engines, on a table with rows or none and whether or not the call is
+  strict: `time-format-is-readable` holds each. A format that is not exact and the format of a time of day are not
+  compiled so. What Polars reads of the text of the rows, and so text that no format reads, is the rows' to decide and
+  is no rule's: the tables measure the methods with `strict` unset, as they measure the text of the sample, which
+  reads as none of them.
+- `to_decimal` makes a decimal of 38 digits whose scale is the digits after the point. Python cannot make the unsigned
+  whole number it passes to Polars of a scale below nothing, and Polars refuses a scale above 38 where it builds the
+  decimal, on a table with rows or none, in both its engines: `decimal-scale-is-in-range`.
+- `to_integer` reads in a base, an expression whose default is 10, as the dtype it is given, an `Int64` unless it is
+  told. Polars plans its result as that dtype whatever it is, and refuses a dtype that is no whole number when it
+  runs, which the option table holds. It casts a base to an unsigned whole number of 32 bits, strictly, so that a
+  base typed in below nothing or above that is refused whatever the text is (`integer-base-fits-thirty-two-bits`); a
+  base of 0, of 1 or above 36 is no base of a number, which Polars refuses only where it reads a text, so the rows
+  decide it and the grids name it.
+- The selector `*` is no zone a moment of `to_datetime` is made in; the rule `time-zone-is-valid` refuses it where
+  the format holds no offset (the time zone's [own section](#the-time-zone-kind)). Polars refuses it there always
+  where a format is given, on a table with rows or none, in both its engines. Where it infers the format it refuses
+  it when it reads a row, unless the call is not strict: then every moment is null, in both engines for the words
+  `earliest` and `latest` of `ambiguous`, and in the in-memory engine only for `raise` and `null`, whose streaming
+  engine refuses, and a table with no rows gives an empty column in both. The walk keeps the refusal there, as a
+  moment of no zone gives nothing a later step can read, so the grids name those cells.
+- A format that holds no year, read in nanoseconds, is refused by the rule `nanosecond-moment-has-a-year`. Polars reads
+  a format made of the directives of the year, the month, the day and the clock, and of a fraction of 3, 6 or 9
+  digits, with a parser of its own that starts at the first of January of the year 1 and sets another year only for
+  `%Y` and `%y`, so that `%H:%M:%S`, `%m-%d`, `%d` and `%H:%M:%S%9f` give a moment of the year 1, which 64 bits of
+  nanoseconds do not hold: a build of Polars with overflow checks panics where it reads a text, and one without wraps
+  it into another moment, `10:00:00` into one of 1754. The unit is the one given, an inferred one for `%9f`, or the
+  one of the dtype of `strptime`. A format that Polars hands to chrono, as one with a fraction after a point or a day
+  of the year, and a call that is not exact, give a null in every unit, and a moment in
+  microseconds or milliseconds holds the year 1, so that the rule leaves them to the other rules. It is the format
+  and the unit that decide it, and not the rows.
 
 `implode` is an aggregate of its own kind: it gathers the values into one list of their dtype, and gives that one
 value for every dtype, a list and a struct included, whose own dtype has no class of its own, so the value that
@@ -1835,6 +1883,10 @@ meant, which is not about the text.
 
 - A text that is no time zone is refused where the step is built, at the parameter, with Polars'
   reason, and where the walk asks, by the named rule `time-zone-is-valid`, whatever follows it.
+- The selector `*` is a spelling of a dtype that stands for every zone, which the resolver keeps apart and a
+  dtype may hold, and no zone a moment is made in: `dt.replace_time_zone` and `str.to_datetime` given it are
+  refused by Polars where they read a row. The walk refuses it for `str.to_datetime`, where the format holds no
+  offset, by the same rule, `time-zone-is-valid`; `dt.convert_time_zone` takes it, as Polars does.
 - Python's `replace_time_zone` takes `None` for the zone, which takes the zone off a moment and keeps
   its clock. The parameter says so, `takes_no_time_zone`, and the document writes it as a time
   zone that is null, which the editor draws as the word `None` below the typed zones. `convert_time_zone`
@@ -2905,6 +2957,10 @@ and referenced from the lines of the context table they govern:
 | `rolling-key-matches-the-values` | The key a rolling window of a length of time follows is as many values as the values the window follows. Where the values the window follows hold any, Polars refuses a key of one value beside many values, of many beside one, and of none beside any, as of another length, in both its engines, on a table with rows or none; where they hold none, as on a table with no rows or after a condition that keeps no row, it takes a key of any number of values, which it does not read. A count the data or the arguments decide is not known to be the values'. |
 | `ewm-decay-is-valid` | An exponentially weighted method over the rows is given exactly one of `com`, `span`, `half_life` and `alpha`, in its range: `com` of nothing or more, `span` of one or more, `half_life` above nothing, and `alpha` above nothing and at most one. Python refuses none given, more than one and a number outside its range before Polars is asked, whatever the values, in the words the walk gives, and turns the one given into the smoothing factor Polars is asked with. |
 | `ewm-key-matches-the-values` | The key an exponentially weighted method of a length of time follows is as many values as the values the method follows. Polars refuses a key of one value beside many values, of many beside one, and of none beside any, as of another length, in both its engines, on a table with rows or none, and takes a key of the count the values have; a count the data or the arguments decide is not known to be the values'. |
+| `strptime-dtype-is-a-time` | `strptime` is given the dtype of a date, a moment or a time of day. Python reads the dtype to choose the method it calls, and refuses any other before Polars is asked, whatever the values, in the words `dtype` must be of type {Date, Datetime, Time}. |
+| `time-format-is-readable` | The format given to a method that reads text as a date or a moment, where it is exact, is one Polars can compile: it refuses a format with the hours or the minutes without the other, with the seconds and no hours, or with a 12-hour clock without a meridiem or a meridiem without a 12-hour clock, whatever the text, in both its engines, on a table with rows or none. It compiles no such format for a time of day, nor for a method that is not exact, which reads the text the rows hold. |
+| `decimal-scale-is-in-range` | The scale `to_decimal` is given, where it is typed in, is a whole number from nothing to 38. Python cannot pass a scale below nothing to Polars as the unsigned whole number it takes, and Polars refuses one past the 38 digits of the decimal it makes, whatever the text, in both its engines, on a table with rows or none. |
+| `integer-base-fits-thirty-two-bits` | The base `to_integer` is given, where it is typed in, is a whole number that an unsigned whole number of 32 bits holds, from nothing to 4294967295: Polars casts it to one, strictly, and refuses a base below nothing or past that, whatever the text, in both its engines, on a table with rows or none; a base that is no base of a number, as 0, 1 and one above 36 are, it refuses only where it reads a text, which the rows decide. |
 | `place-is-not-a-struct` | The place `get` reads of each list or array is a whole number. Polars casts what it is given, and panics, where the rows run, on a struct, by an unwrap of the cast that failed. |
 | `element-only-in-pivot-aggregate` | `polars.element` stands only in a pivot's aggregate. Polars refuses it elsewhere, but as a panic when the table is sorted. |
 | `join-key-names-are-not-repeated` | A join pairs no two output column names twice. Polars names a key by the column its chain starts from, whatever methods follow it, `literal` for a literal and by its first value for a condition, and refuses a join in which the key of one side and the key it is paired with repeat the names of an earlier pair: `left_on=[k, k.sum()]` with `right_on=[rk, rk.sum()]` is refused, and with `right_on=[rk, ra]` is not, for the pairs differ. A name repeated on one side only is allowed. `on` pairs each key with itself. An alias is refused in a join's key by Polars, and the catalogue holds none. The rule is asked by the walk, which finds the names of the whole join and places the refusal at the later left key that makes the pair again. Polars pairs the keys after expanding each side, so a key that may expand to several columns (a `col` of several names or a pattern), a key that starts from an input or is not picked yet (a hole), and an item that is no expression shift every pair after them. The rule judges only the pairs before the first such key on either side, and none after it. |

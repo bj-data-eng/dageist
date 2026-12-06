@@ -1242,6 +1242,40 @@ hint = "remove a suffix where the text ends with it"
 name = "suffix"
 label = "suffix"
 
+[entries."Expr.str.strptime"]
+name = "str.strptime"
+hint = "text read as a date, a moment or a time of day, by a format"
+
+[entries."Expr.str.strptime".parameters.dtype]
+name = "dtype"
+label = "as"
+
+[entries."Expr.str.strptime".parameters.format]
+name = "format"
+label = "as formatted by"
+
+[entries."Expr.str.strptime".parameters.strict]
+name = "strict"
+label = "refuse text that does not read"
+
+[entries."Expr.str.strptime".parameters.exact]
+name = "exact"
+label = "the whole text must match"
+
+[entries."Expr.str.strptime".parameters.cache]
+name = "cache"
+label = "remember what it converted"
+
+[entries."Expr.str.strptime".parameters.ambiguous]
+name = "ambiguous"
+label = "a clock read twice is"
+
+[entries."Expr.str.strptime".parameters.ambiguous.choices]
+earliest = "earliest"
+latest = "latest"
+raise = "raise"
+null = "null"
+
 [entries."Expr.str.tail"]
 name = "str.tail"
 hint = "the last characters"
@@ -1250,9 +1284,114 @@ hint = "the last characters"
 name = "n"
 label = "how many"
 
+[entries."Expr.str.to_date"]
+name = "str.to_date"
+hint = "text read as a date"
+
+[entries."Expr.str.to_date".parameters.format]
+name = "format"
+label = "as formatted by"
+
+[entries."Expr.str.to_date".parameters.strict]
+name = "strict"
+label = "refuse text that does not read"
+
+[entries."Expr.str.to_date".parameters.exact]
+name = "exact"
+label = "the whole text must match"
+
+[entries."Expr.str.to_date".parameters.cache]
+name = "cache"
+label = "remember what it converted"
+
+[entries."Expr.str.to_datetime"]
+name = "str.to_datetime"
+hint = "text read as a moment"
+
+[entries."Expr.str.to_datetime".parameters.format]
+name = "format"
+label = "as formatted by"
+
+[entries."Expr.str.to_datetime".parameters.time_unit]
+name = "time_unit"
+label = "unit"
+
+[entries."Expr.str.to_datetime".parameters.time_unit.choices]
+ns = "ns"
+us = "us"
+ms = "ms"
+
+[entries."Expr.str.to_datetime".parameters.time_zone]
+name = "time_zone"
+label = "in"
+none = "None"
+none_hint = "reads the moments with no time zone, or in UTC where the format holds an offset"
+
+[entries."Expr.str.to_datetime".parameters.strict]
+name = "strict"
+label = "refuse text that does not read"
+
+[entries."Expr.str.to_datetime".parameters.exact]
+name = "exact"
+label = "the whole text must match"
+
+[entries."Expr.str.to_datetime".parameters.cache]
+name = "cache"
+label = "remember what it converted"
+
+[entries."Expr.str.to_datetime".parameters.ambiguous]
+name = "ambiguous"
+label = "a clock read twice is"
+
+[entries."Expr.str.to_datetime".parameters.ambiguous.choices]
+earliest = "earliest"
+latest = "latest"
+raise = "raise"
+null = "null"
+
+[entries."Expr.str.to_decimal"]
+name = "str.to_decimal"
+hint = "text read as a decimal of 38 digits"
+
+[entries."Expr.str.to_decimal".parameters.scale]
+name = "scale"
+label = "digits after the point"
+
+[entries."Expr.str.to_integer"]
+name = "str.to_integer"
+hint = "text read as a whole number in a base"
+
+[entries."Expr.str.to_integer".parameters.base]
+name = "base"
+label = "in base"
+
+[entries."Expr.str.to_integer".parameters.dtype]
+name = "dtype"
+label = "as"
+
+[entries."Expr.str.to_integer".parameters.strict]
+name = "strict"
+label = "refuse text that does not read"
+
 [entries."Expr.str.to_lowercase"]
 name = "str.to_lowercase"
 hint = "all lowercase"
+
+[entries."Expr.str.to_time"]
+name = "str.to_time"
+hint = "text read as a time of day"
+
+[entries."Expr.str.to_time".parameters.format]
+name = "format"
+label = "as formatted by"
+
+[entries."Expr.str.to_time".parameters.strict]
+name = "strict"
+label = "refuse text that does not read"
+
+[entries."Expr.str.to_time".parameters.cache]
+name = "cache"
+label = "remember what it converted"
 
 [entries."Expr.str.to_titlecase"]
 name = "str.to_titlecase"

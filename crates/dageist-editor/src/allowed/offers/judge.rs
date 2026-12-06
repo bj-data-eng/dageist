@@ -427,6 +427,12 @@ pub(super) fn judge(
             // tables, measured on microseconds, give as they were measured.
             result = Some(ResultDtype::of_dtype(Dtype::Datetime(known, zone.clone())));
         }
+        // A call that reads text as a time gives the date, the time of day or the moment it is told,
+        // in the unit and the zone it is given or its format sets, and one that reads it as a whole
+        // number gives the dtype it is given, which no table was measured for.
+        if let Some(made) = chosen.read_as {
+            result = Some(ResultDtype::of_dtype(made.clone()));
+        }
         // A call that was not given what Polars needs to run it gives nothing
         // whatever its options: Polars refuses a window given neither key.
         let measured = measured_with(entry);

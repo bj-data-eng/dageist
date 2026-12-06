@@ -10,8 +10,8 @@ use super::context::Context;
 use super::dtype::{Representative, ResultDtype};
 use super::rules;
 use super::table::{
-    Looked, OptionValue, Outcome, Produces, Reason, SENSITIVE, Shape, Tables, dtype_name,
-    has_a_subject, is_of_nested_dtypes, measured_classes, read_as,
+    Looked, NOT_MEASURED, OptionValue, Outcome, Produces, Reason, SENSITIVE, Shape, Tables,
+    dtype_name, has_a_subject, is_of_nested_dtypes, measured_classes, read_as,
 };
 
 /// How the words of the refusal of a count of values begin, before the context it may not end.
@@ -583,9 +583,12 @@ pub fn check_options(
         many => {
             // An option that a call needs, as a cast needs its dtype, has a line of its own, which
             // options at their defaults beside it do not leave unasked. Another option that is not
-            // at its default changes what it means, and its pair is asked.
+            // at its default changes what it means, and its pair is asked; one that was not
+            // measured, as the strictness of a conversion of text, which the rows decide, is no
+            // other option, for the lines were measured with it set.
             let changed: Vec<&(&'static str, String)> = many
                 .iter()
+                .filter(|(name, _)| !NOT_MEASURED.contains(&(id, *name)))
                 .filter(|(name, word)| {
                     entry
                         .parameters()

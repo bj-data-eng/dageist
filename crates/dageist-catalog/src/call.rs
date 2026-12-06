@@ -2,10 +2,11 @@
 
 use dageist_engine_contract::limits::{Limit, LimitExceeded};
 use dageist_engine_contract::polars::DurationUse;
-use dageist_engine_contract::{Call, Dtype, Expression, Given, Segment, Start, Value};
+use dageist_engine_contract::{Call, Dtype, Expression, Given, Segment, Start, TimeUnit, Value};
 
 use crate::arguments::validate_argument_sequence;
 use crate::moment::{Part, Parts};
+use crate::parsing::Reading;
 use crate::{
     ArgumentError, ArgumentValue, ArgumentView, DefaultValue, Entry, EntryKind, Kind, ValueType,
 };
@@ -597,6 +598,46 @@ pub fn time_zones<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, Optio
             _ => None,
         })
         .collect()
+}
+
+/// The dtype a call that reads text makes, as the call decides it where the tables, which were
+/// measured with the format and the dtype of no call, cannot: a date, a time of day, or a moment in
+/// the unit and the zone it is given or its format sets, or the dtype `to_integer` is given, which
+/// Polars plans as its result whether or not it reads the text as one. `strptime` is that of the
+/// method its dtype chooses, which is none where the dtype is none of the three.
+#[must_use]
+pub fn read_as(call: &Call, entry: &Entry) -> Option<Dtype> {
+    if entry.id().as_str() == "Expr.str.to_integer" {
+        return match call.argument("dtype")? {
+            Value::Dtype(dtype) => Some(dtype.as_dtype().clone()),
+            _ => None,
+        };
+    }
+    let reading = match entry.id().as_str() {
+        "Expr.str.to_date" => Reading::Date,
+        "Expr.str.to_time" => Reading::Time,
+        "Expr.str.to_datetime" => {
+            let unit = match call.argument("time_unit") {
+                Some(Value::Choice(word)) => TimeUnit::from_ascii(word),
+                _ => None,
+            };
+            let zone = match call.argument("time_zone") {
+                Some(Value::TimeZone(Some(zone))) => Some(zone.as_str()),
+                _ => None,
+            };
+            Reading::moment(unit, zone)
+        }
+        "Expr.str.strptime" => match call.argument("dtype")? {
+            Value::Dtype(dtype) => Reading::of_dtype(dtype.as_dtype()).ok()?,
+            _ => return None,
+        },
+        _ => return None,
+    };
+    let format = match call.argument("format") {
+        Some(Value::String(format)) => Some(format.as_str()),
+        _ => None,
+    };
+    Some(reading.dtype(format))
 }
 
 /// The names the call was given for the parameters that hold names: the field of a struct to

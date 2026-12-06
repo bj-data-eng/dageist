@@ -9,6 +9,7 @@ mod frames;
 pub(super) mod functions;
 pub(super) mod groups;
 mod ordering;
+mod parsing;
 pub(super) mod reading;
 mod rolling;
 mod strings;
@@ -665,11 +666,29 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         "Expr.str.strip_suffix",
         Build::Expression(strings::str_strip_suffix),
     ),
+    (
+        "Expr.str.strptime",
+        Build::Expression(parsing::str_strptime),
+    ),
     ("Expr.str.tail", Build::Expression(strings::str_tail)),
+    ("Expr.str.to_date", Build::Expression(parsing::str_to_date)),
+    (
+        "Expr.str.to_datetime",
+        Build::Expression(parsing::str_to_datetime),
+    ),
+    (
+        "Expr.str.to_decimal",
+        Build::Expression(parsing::str_to_decimal),
+    ),
+    (
+        "Expr.str.to_integer",
+        Build::Expression(parsing::str_to_integer),
+    ),
     (
         "Expr.str.to_lowercase",
         Build::Expression(unary::str_to_lowercase),
     ),
+    ("Expr.str.to_time", Build::Expression(parsing::str_to_time)),
     (
         "Expr.str.to_titlecase",
         Build::Expression(unary::str_to_titlecase),
