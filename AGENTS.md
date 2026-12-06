@@ -230,9 +230,9 @@ leaves out.
   its tally before and after. How to write one is in
   [the how-to](docs/how-to.md#hold-a-rule-to-polars-with-a-grid).
 - **Grids run quick, never full.** Every run of the grids during a batch,
-  between edits and at its end, is at `DAGEIST_GRID_SCALE=quick`. A full
-  run of every cell, and the grids that are ignored, run only when the user
-  asks for one.
+  between edits and at its end, is at `DAGEIST_GRID_SCALE=quick`, the grids
+  that ask the rows of every cell included. A full run of every cell runs
+  only when the user asks for one.
 - **Fuzz campaigns run only when the user asks.** A disagreement a campaign
   finds becomes a grid axis or cell first, then a walk fix or a `Known`
   line. A fuzz limit is only for what a grid cannot hold (what the data
@@ -371,9 +371,9 @@ it; it builds Polars. The editor, adapter and text integration targets are
 `DAGEIST_GRID_SCALE=quick` unless the user asks for every cell, which takes
 the longest; `DAGEIST_GRID_SAMPLE` projects a full run's time) and the
 campaign target's fixed seed and kept cases (`allowed_fuzz`); the
-grids that ask the rows of every cell and the campaigns are ignored and run on
-request, as [the how-to](docs/how-to.md#hold-a-rule-to-polars-with-a-grid)
-says. `python_builder_oracle` runs generated documents through the released
+campaigns are ignored and run on request, as
+[the how-to](docs/how-to.md#hold-a-rule-to-polars-with-a-grid) says.
+`python_builder_oracle` runs generated documents through the released
 Python Polars; it is ignored and runs on request in a verified Python
 environment, as [the how-to](docs/how-to.md#check-builder-results-against-python-polars)
 says. The campaign target's fixed seed and kept cases run in the profile
