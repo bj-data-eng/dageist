@@ -499,19 +499,21 @@ pub fn of_run(values: Choices<Written>, every: usize) -> Choices<Written> {
 }
 
 /// Every word of [`dtype_words`] at the run's [`Scale`]: a quick run keeps none and one of each
-/// kind of class.
+/// kind of class, each class of moment its own.
 #[must_use]
 pub fn dtype_words_of_run() -> Choices<Option<String>> {
     words_of_run(dtype_words())
 }
 
 /// The dtype words of `words` at the run's [`Scale`]: a quick run keeps none and one of each kind
-/// of class.
+/// of class, as [`kind_of_run`](crate::axes::kind_of_run) says.
 #[must_use]
 pub fn words_of_run(words: Choices<Option<String>>) -> Choices<Option<String>> {
-    words.one_of_each(Scale::of_run(), "kind of class", |label, _| {
-        Representative::from_name(label).map_or("none", crate::axes::kind_of_class)
-    })
+    words.one_of_each(
+        Scale::of_run(),
+        "kind of class, each class of moment its own",
+        |label, _| Representative::from_name(label).map_or("none", crate::axes::kind_of_run),
+    )
 }
 
 /// The words of the dtypes a literal can be given in a document, each a scalar class whose dtype

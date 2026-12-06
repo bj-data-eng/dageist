@@ -129,8 +129,24 @@ pub fn takes_only_nested(entry: &Entry) -> bool {
             .all(|dtypes| matches!(dtypes, Dtypes::List | Dtypes::Array))
 }
 
-/// The kind of a class a literal's dtype is grouped by where a quick grid keeps one of
-/// each: signed and unsigned whole numbers, floats, flags, text, moments and the rest.
+/// The kind of a class a quick run keeps one of: [`kind_of_class`], with each class of moment a
+/// kind of its own, since a date, a time of day, a moment, a moment in a time zone and a length of
+/// time are not one family to Polars.
+#[must_use]
+pub fn kind_of_run(class: Representative) -> &'static str {
+    use Representative as R;
+    match class {
+        R::Date => "date",
+        R::Time => "time of day",
+        R::Datetime => "moment",
+        R::DatetimeZoned => "moment in a time zone",
+        R::Duration => "length of time",
+        other => kind_of_class(other),
+    }
+}
+
+/// The kind of a class: signed and unsigned whole numbers, floats, flags, text, moments and the
+/// rest, a date, a time of day and a length of time among the moments.
 #[must_use]
 pub fn kind_of_class(class: Representative) -> &'static str {
     use Representative as R;

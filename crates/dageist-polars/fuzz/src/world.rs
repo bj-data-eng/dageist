@@ -47,27 +47,27 @@ impl Column {
         depth(&self.dtype)
     }
 
-    /// The kind of the column a quick run keeps one of: the kind of its class, that of a list or
-    /// an array by the kind of class of its elements, and its own label where the tables have no
-    /// class of its dtype.
+    /// The kind of the column a quick run keeps one of: the kind of its class, as
+    /// [`kind_of_run`](crate::axes::kind_of_run) says, that of a list or an array by the kind of
+    /// class of its elements, and its own label where the tables have no class of its dtype.
     #[must_use]
     pub fn kind(&self) -> String {
         match self.class {
             Some(Representative::List(inner)) => {
-                format!("a list of {}", crate::axes::kind_of_class(inner.class()))
+                format!("a list of {}", crate::axes::kind_of_run(inner.class()))
             }
             Some(Representative::Array(inner)) => {
-                format!("an array of {}", crate::axes::kind_of_class(inner.class()))
+                format!("an array of {}", crate::axes::kind_of_run(inner.class()))
             }
-            Some(class) => crate::axes::kind_of_class(class).to_owned(),
+            Some(class) => crate::axes::kind_of_run(class).to_owned(),
             None => self.label.clone(),
         }
     }
 }
 
 /// What a quick run keeps one column of, as [`Column::kind`] says.
-pub const KIND_OF_COLUMN: &str =
-    "kind of class, of the elements of a list or an array, and every dtype with no class";
+pub const KIND_OF_COLUMN: &str = "kind of class, each class of moment its own, of the elements \
+     of a list or an array, and every dtype with no class";
 
 /// The name of the column `label`: `c_` and the label, with what a name cannot hold made `_`.
 #[must_use]
