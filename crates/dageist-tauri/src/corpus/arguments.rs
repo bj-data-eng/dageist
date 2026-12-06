@@ -97,6 +97,9 @@ pub(super) fn with_required(document: &Document, place: &Place, outer: Outer) ->
             } else {
                 Value::Many(vec![one])
             }
+        } else if call.entry_id() == "Expr.str.strptime" && parameter.name() == "dtype" {
+            // `strptime` makes a date, a moment or a time of day, and refuses any other dtype.
+            Value::Dtype(DocumentDtype::parse("Date", TimeZonePolicy::Validate).expect("a dtype"))
         } else {
             sample_for(parameter, outer)
         };

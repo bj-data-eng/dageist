@@ -662,6 +662,7 @@ export type StageView = (typeof STAGES)[number];
 export const RULE_NAMES = [
   'pivot-aggregate-gives-one-value',
   'condition-predicate-is-boolean',
+  'decimal-scale-is-in-range',
   'duration-is-valid',
   'element-dtype-is-implemented',
   'element-dtype-is-measured',
@@ -687,10 +688,12 @@ export const RULE_NAMES = [
   'one-column-is-needed',
   'written-names-are-distinct',
   'struct-is-filled-forward-or-backward',
+  'time-format-is-readable',
   'struct-arithmetic-needs-numbers',
   'to-struct-names-are-distinct',
   'is-in-takes-a-list',
   'having-gives-one-value',
+  'integer-base-fits-thirty-two-bits',
   'having-casts-to-boolean',
   'grouped-names-are-distinct',
   'kept-order-needs-keys-of-the-rows',
@@ -709,6 +712,7 @@ export const RULE_NAMES = [
   'rolling-key-matches-the-values',
   'rolling-min-samples-fits-the-window',
   'rolling-values-are-not-a-struct',
+  'strptime-dtype-is-a-time',
   'ewm-decay-is-valid',
   'ewm-key-matches-the-values',
 ] as const;

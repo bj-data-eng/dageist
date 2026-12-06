@@ -598,6 +598,7 @@ fn window_known() -> Vec<Known<VerdictKind>> {
         .saying("walk: parameter-takes-one-value;")
     }));
     known.push(known_no_key_to_follow());
+    known.push(known_no_text_to_read());
     known.push(
         Known::new(
             VerdictKind::Disagrees,
@@ -631,6 +632,19 @@ fn known_no_key_to_follow() -> Known<VerdictKind> {
          cannot be; the grids of the rolling methods hold the keys",
     )
     .saying("`by` argument of dtype `time` is not supported")
+}
+
+/// The base of a conversion of text into a whole number, whose receiver the control cannot give.
+fn known_no_text_to_read() -> Known<VerdictKind> {
+    Known::new(
+        VerdictKind::Unavailable,
+        Pattern::new().is("parameter", "Expr.str.to_integer(base)"),
+        "the control reads the text of the column the window partitions by, `k`: the call makes \
+         a whole number of it under the name of the column, and Polars then refuses it as the \
+         text key of the window, so the grid has no call of one value to take the base of; the \
+         grid of the bases holds the base of to_integer",
+    )
+    .saying("invalid series dtype: expected `String`")
 }
 
 fn window_verdict(found: Found) -> Verdict {
@@ -684,6 +698,7 @@ fn fill_known() -> Vec<Known<VerdictKind>> {
         }),
     );
     known.push(known_no_key_to_follow());
+    known.push(known_no_text_to_read());
     known.push(
         Known::new(
             VerdictKind::Unavailable,

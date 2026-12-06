@@ -314,6 +314,10 @@ const fn flag(name: &'static str, default: &'static str) -> Parameter {
     optional(name, Kind::Flag, Shape::One, default)
 }
 
+/// The `strftime` format of the methods that read text as a time: text typed in, as chrono reads it,
+/// or none, which leaves Polars to infer the format from the rows.
+const FORMAT: Parameter = optional("format", Kind::Value(ValueType::String), Shape::One, "None");
+
 /// The parameter every comparison and every method of arithmetic or logic on two values takes.
 const OTHER: Parameter = required("other", EXPRESSION, Shape::One).with_role(Role::Operand);
 
@@ -2958,6 +2962,21 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.str.strptime"),
+        family: Family::Conversion,
+        accepts: STRING,
+        parameters: &[
+            required("dtype", Kind::Dtype, Shape::One),
+            FORMAT,
+            flag("strict", "True").keyword_only(),
+            flag("exact", "True").keyword_only(),
+            flag("cache", "True").keyword_only(),
+            optional("ambiguous", Kind::Choice(AMBIGUOUS), Shape::One, "'raise'").keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.str.tail"),
         family: Family::Pieces,
         accepts: STRING,
@@ -2966,10 +2985,75 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.str.to_date"),
+        family: Family::Conversion,
+        accepts: STRING,
+        parameters: &[
+            FORMAT,
+            flag("strict", "True").keyword_only(),
+            flag("exact", "True").keyword_only(),
+            flag("cache", "True").keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.str.to_datetime"),
+        family: Family::Conversion,
+        accepts: STRING,
+        parameters: &[
+            FORMAT,
+            optional("time_unit", Kind::Choice(TIME_UNIT), Shape::One, "None").keyword_only(),
+            optional("time_zone", Kind::TimeZone, Shape::One, "None")
+                .keyword_only()
+                .or_no_time_zone(),
+            flag("strict", "True").keyword_only(),
+            flag("exact", "True").keyword_only(),
+            flag("cache", "True").keyword_only(),
+            optional("ambiguous", Kind::Choice(AMBIGUOUS), Shape::One, "'raise'").keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.str.to_decimal"),
+        family: Family::Conversion,
+        accepts: STRING,
+        parameters: &[
+            required("scale", Kind::Value(ValueType::Integer), Shape::One).keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.str.to_integer"),
+        family: Family::Conversion,
+        accepts: STRING,
+        parameters: &[
+            optional("base", EXPRESSION, Shape::One, "10").keyword_only(),
+            optional("dtype", Kind::Dtype, Shape::One, "Int64").keyword_only(),
+            flag("strict", "True").keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.str.to_lowercase"),
         family: Family::Text,
         accepts: STRING,
         parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.str.to_time"),
+        family: Family::Conversion,
+        accepts: STRING,
+        parameters: &[
+            FORMAT,
+            flag("strict", "True").keyword_only(),
+            flag("cache", "True").keyword_only(),
+        ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },

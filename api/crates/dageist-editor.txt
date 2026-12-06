@@ -103,6 +103,7 @@ pub const fn dageist_editor::allowed::Chosen<'a>::giving_shape(self, shape: dage
 pub const fn dageist_editor::allowed::Chosen<'a>::in_zone(self, zone: core::option::Option<&'a str>) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::named(self, name: core::option::Option<&'a str>) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::of_a_null_literal(self, null: bool) -> Self
+pub const fn dageist_editor::allowed::Chosen<'a>::reading_as(self, dtype: core::option::Option<&'a dageist_engine_contract::types::Dtype>) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_argument_fields(self, fields: &'a [(&'a str, &'a dageist_editor::allowed::Fields)]) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_arguments(self, arguments: &'a [(&'a str, dageist_catalog::allowed::dtype::Representative)]) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_constants(self, constants: &'a [(&'a str, dageist_catalog::call::Constant)]) -> Self

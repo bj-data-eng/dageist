@@ -213,6 +213,11 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                 }
                 // The length of a window that follows a moment: a day.
                 Kind::Duration => Argument::Duration("1d".to_owned()),
+                // `strptime`'s `dtype`: the one it reads text as, which is a date, a moment or a time of
+                // day and no dtype that a column of text has.
+                Kind::Dtype if entry.id().as_str() == "Expr.str.strptime" => {
+                    Argument::Dtype(DataType::Date)
+                }
                 // `cast`'s `dtype`: the dtype the column has, which converts to itself.
                 Kind::Dtype => Argument::Dtype(dtype_of(column)),
                 // The format that every dtype of a date or a time takes.
@@ -247,6 +252,22 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
         if entry.id().as_str() == "Expr.replace_strict" {
             given.push(("default", expression_arg(col(operand).first())));
         }
+    }
+    // The text of the sample reads as no date, no moment, no time of day and no whole number: it is
+    // given a format that reads none of it, and told that text that does not read is a null, as the
+    // rows of a table decide whether it is.
+    if matches!(
+        entry.id().as_str(),
+        "Expr.str.to_date"
+            | "Expr.str.to_datetime"
+            | "Expr.str.to_time"
+            | "Expr.str.strptime"
+            | "Expr.str.to_integer"
+    ) {
+        if entry.id().as_str() != "Expr.str.to_integer" {
+            given.push(("format", Argument::String("%d".to_owned())));
+        }
+        given.push(("strict", Argument::Flag(Some(false))));
     }
     // Python's `over` is refused without something to group or order by.
     if entry.id().as_str() == "Expr.over" {

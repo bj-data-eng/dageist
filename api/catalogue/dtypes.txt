@@ -34,7 +34,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 180321 combinations: 35806 allowed; 87568 refused when Polars resolved the schema, 56947 when it ran the rows, 0 when it ran the empty table.
+# 181153 combinations: 35832 allowed; 87698 refused when Polars resolved the schema, 57623 when it ran the rows, 0 when it ran the empty table.
 #
 Expr.abs | - | Array(Int64, 2) | - | refused rows: `abs` operation not supported for dtype `array[i64, 2]`
 Expr.abs | - | Boolean | - | refused rows: `abs` operation not supported for dtype `bool`
@@ -172544,6 +172544,32 @@ Expr.str.strip_suffix | suffix | UInt8 | UInt16 | refused rows: invalid series d
 Expr.str.strip_suffix | suffix | UInt8 | UInt32 | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
 Expr.str.strip_suffix | suffix | UInt8 | UInt64 | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
 Expr.str.strip_suffix | suffix | UInt8 | UInt8 | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
+Expr.str.strptime | - | Array(Int64, 2) | - | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
+Expr.str.strptime | - | Boolean | - | refused rows: invalid series dtype: expected `String`, got `bool` for series with name `a`
+Expr.str.strptime | - | Date | - | refused rows: invalid series dtype: expected `String`, got `date` for series with name `a`
+Expr.str.strptime | - | Datetime(us) | - | refused rows: invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`
+Expr.str.strptime | - | Datetime(us, UTC) | - | refused rows: invalid series dtype: expected `String`, got `datetime[μs, UTC]` for series with name `a`
+Expr.str.strptime | - | Decimal(10, 2) | - | refused rows: invalid series dtype: expected `String`, got `decimal[10,2]` for series with name `a`
+Expr.str.strptime | - | Duration(us) | - | refused rows: invalid series dtype: expected `String`, got `duration[μs]` for series with name `a`
+Expr.str.strptime | - | Float16 | - | refused rows: invalid series dtype: expected `String`, got `f16` for series with name `a`
+Expr.str.strptime | - | Float32 | - | refused rows: invalid series dtype: expected `String`, got `f32` for series with name `a`
+Expr.str.strptime | - | Float64 | - | refused rows: invalid series dtype: expected `String`, got `f64` for series with name `a`
+Expr.str.strptime | - | Int128 | - | refused rows: invalid series dtype: expected `String`, got `i128` for series with name `a`
+Expr.str.strptime | - | Int16 | - | refused rows: invalid series dtype: expected `String`, got `i16` for series with name `a`
+Expr.str.strptime | - | Int32 | - | refused rows: invalid series dtype: expected `String`, got `i32` for series with name `a`
+Expr.str.strptime | - | Int64 | - | refused rows: invalid series dtype: expected `String`, got `i64` for series with name `a`
+Expr.str.strptime | - | Int8 | - | refused rows: invalid series dtype: expected `String`, got `i8` for series with name `a`
+Expr.str.strptime | - | List(Int64) | - | refused rows: invalid series dtype: expected `String`, got `list[i64]` for series with name `a`
+Expr.str.strptime | - | List(String) | - | refused rows: invalid series dtype: expected `String`, got `list[str]` for series with name `a`
+Expr.str.strptime | - | Null | - | refused rows: invalid series dtype: expected `String`, got `null` for series with name `a`
+Expr.str.strptime | - | String | - | allowed Date many
+Expr.str.strptime | - | Struct(x: Int64, y: String) | - | refused rows: invalid series dtype: expected `String`, got `struct[2]` for series with name `a`
+Expr.str.strptime | - | Time | - | refused rows: invalid series dtype: expected `String`, got `time` for series with name `a`
+Expr.str.strptime | - | UInt128 | - | refused rows: invalid series dtype: expected `String`, got `u128` for series with name `a`
+Expr.str.strptime | - | UInt16 | - | refused rows: invalid series dtype: expected `String`, got `u16` for series with name `a`
+Expr.str.strptime | - | UInt32 | - | refused rows: invalid series dtype: expected `String`, got `u32` for series with name `a`
+Expr.str.strptime | - | UInt64 | - | refused rows: invalid series dtype: expected `String`, got `u64` for series with name `a`
+Expr.str.strptime | - | UInt8 | - | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
 Expr.str.tail | n | Array(Int64, 2) | Array(Int64, 2) | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
 Expr.str.tail | n | Array(Int64, 2) | Boolean | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
 Expr.str.tail | n | Array(Int64, 2) | Date | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
@@ -173220,6 +173246,786 @@ Expr.str.tail | n | UInt8 | UInt16 | refused rows: invalid series dtype: expecte
 Expr.str.tail | n | UInt8 | UInt32 | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
 Expr.str.tail | n | UInt8 | UInt64 | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
 Expr.str.tail | n | UInt8 | UInt8 | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
+Expr.str.to_date | - | Array(Int64, 2) | - | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
+Expr.str.to_date | - | Boolean | - | refused rows: invalid series dtype: expected `String`, got `bool` for series with name `a`
+Expr.str.to_date | - | Date | - | refused rows: invalid series dtype: expected `String`, got `date` for series with name `a`
+Expr.str.to_date | - | Datetime(us) | - | refused rows: invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`
+Expr.str.to_date | - | Datetime(us, UTC) | - | refused rows: invalid series dtype: expected `String`, got `datetime[μs, UTC]` for series with name `a`
+Expr.str.to_date | - | Decimal(10, 2) | - | refused rows: invalid series dtype: expected `String`, got `decimal[10,2]` for series with name `a`
+Expr.str.to_date | - | Duration(us) | - | refused rows: invalid series dtype: expected `String`, got `duration[μs]` for series with name `a`
+Expr.str.to_date | - | Float16 | - | refused rows: invalid series dtype: expected `String`, got `f16` for series with name `a`
+Expr.str.to_date | - | Float32 | - | refused rows: invalid series dtype: expected `String`, got `f32` for series with name `a`
+Expr.str.to_date | - | Float64 | - | refused rows: invalid series dtype: expected `String`, got `f64` for series with name `a`
+Expr.str.to_date | - | Int128 | - | refused rows: invalid series dtype: expected `String`, got `i128` for series with name `a`
+Expr.str.to_date | - | Int16 | - | refused rows: invalid series dtype: expected `String`, got `i16` for series with name `a`
+Expr.str.to_date | - | Int32 | - | refused rows: invalid series dtype: expected `String`, got `i32` for series with name `a`
+Expr.str.to_date | - | Int64 | - | refused rows: invalid series dtype: expected `String`, got `i64` for series with name `a`
+Expr.str.to_date | - | Int8 | - | refused rows: invalid series dtype: expected `String`, got `i8` for series with name `a`
+Expr.str.to_date | - | List(Int64) | - | refused rows: invalid series dtype: expected `String`, got `list[i64]` for series with name `a`
+Expr.str.to_date | - | List(String) | - | refused rows: invalid series dtype: expected `String`, got `list[str]` for series with name `a`
+Expr.str.to_date | - | Null | - | refused rows: invalid series dtype: expected `String`, got `null` for series with name `a`
+Expr.str.to_date | - | String | - | allowed Date many
+Expr.str.to_date | - | Struct(x: Int64, y: String) | - | refused rows: invalid series dtype: expected `String`, got `struct[2]` for series with name `a`
+Expr.str.to_date | - | Time | - | refused rows: invalid series dtype: expected `String`, got `time` for series with name `a`
+Expr.str.to_date | - | UInt128 | - | refused rows: invalid series dtype: expected `String`, got `u128` for series with name `a`
+Expr.str.to_date | - | UInt16 | - | refused rows: invalid series dtype: expected `String`, got `u16` for series with name `a`
+Expr.str.to_date | - | UInt32 | - | refused rows: invalid series dtype: expected `String`, got `u32` for series with name `a`
+Expr.str.to_date | - | UInt64 | - | refused rows: invalid series dtype: expected `String`, got `u64` for series with name `a`
+Expr.str.to_date | - | UInt8 | - | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
+Expr.str.to_datetime | - | Array(Int64, 2) | - | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
+Expr.str.to_datetime | - | Boolean | - | refused rows: invalid series dtype: expected `String`, got `bool` for series with name `a`
+Expr.str.to_datetime | - | Date | - | refused rows: invalid series dtype: expected `String`, got `date` for series with name `a`
+Expr.str.to_datetime | - | Datetime(us) | - | refused rows: invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`
+Expr.str.to_datetime | - | Datetime(us, UTC) | - | refused rows: invalid series dtype: expected `String`, got `datetime[μs, UTC]` for series with name `a`
+Expr.str.to_datetime | - | Decimal(10, 2) | - | refused rows: invalid series dtype: expected `String`, got `decimal[10,2]` for series with name `a`
+Expr.str.to_datetime | - | Duration(us) | - | refused rows: invalid series dtype: expected `String`, got `duration[μs]` for series with name `a`
+Expr.str.to_datetime | - | Float16 | - | refused rows: invalid series dtype: expected `String`, got `f16` for series with name `a`
+Expr.str.to_datetime | - | Float32 | - | refused rows: invalid series dtype: expected `String`, got `f32` for series with name `a`
+Expr.str.to_datetime | - | Float64 | - | refused rows: invalid series dtype: expected `String`, got `f64` for series with name `a`
+Expr.str.to_datetime | - | Int128 | - | refused rows: invalid series dtype: expected `String`, got `i128` for series with name `a`
+Expr.str.to_datetime | - | Int16 | - | refused rows: invalid series dtype: expected `String`, got `i16` for series with name `a`
+Expr.str.to_datetime | - | Int32 | - | refused rows: invalid series dtype: expected `String`, got `i32` for series with name `a`
+Expr.str.to_datetime | - | Int64 | - | refused rows: invalid series dtype: expected `String`, got `i64` for series with name `a`
+Expr.str.to_datetime | - | Int8 | - | refused rows: invalid series dtype: expected `String`, got `i8` for series with name `a`
+Expr.str.to_datetime | - | List(Int64) | - | refused rows: invalid series dtype: expected `String`, got `list[i64]` for series with name `a`
+Expr.str.to_datetime | - | List(String) | - | refused rows: invalid series dtype: expected `String`, got `list[str]` for series with name `a`
+Expr.str.to_datetime | - | Null | - | refused rows: invalid series dtype: expected `String`, got `null` for series with name `a`
+Expr.str.to_datetime | - | String | - | allowed Datetime(us) many
+Expr.str.to_datetime | - | Struct(x: Int64, y: String) | - | refused rows: invalid series dtype: expected `String`, got `struct[2]` for series with name `a`
+Expr.str.to_datetime | - | Time | - | refused rows: invalid series dtype: expected `String`, got `time` for series with name `a`
+Expr.str.to_datetime | - | UInt128 | - | refused rows: invalid series dtype: expected `String`, got `u128` for series with name `a`
+Expr.str.to_datetime | - | UInt16 | - | refused rows: invalid series dtype: expected `String`, got `u16` for series with name `a`
+Expr.str.to_datetime | - | UInt32 | - | refused rows: invalid series dtype: expected `String`, got `u32` for series with name `a`
+Expr.str.to_datetime | - | UInt64 | - | refused rows: invalid series dtype: expected `String`, got `u64` for series with name `a`
+Expr.str.to_datetime | - | UInt8 | - | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
+Expr.str.to_decimal | - | Array(Int64, 2) | - | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
+Expr.str.to_decimal | - | Boolean | - | refused rows: invalid series dtype: expected `String`, got `bool` for series with name `a`
+Expr.str.to_decimal | - | Date | - | refused rows: invalid series dtype: expected `String`, got `date` for series with name `a`
+Expr.str.to_decimal | - | Datetime(us) | - | refused rows: invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`
+Expr.str.to_decimal | - | Datetime(us, UTC) | - | refused rows: invalid series dtype: expected `String`, got `datetime[μs, UTC]` for series with name `a`
+Expr.str.to_decimal | - | Decimal(10, 2) | - | refused rows: invalid series dtype: expected `String`, got `decimal[10,2]` for series with name `a`
+Expr.str.to_decimal | - | Duration(us) | - | refused rows: invalid series dtype: expected `String`, got `duration[μs]` for series with name `a`
+Expr.str.to_decimal | - | Float16 | - | refused rows: invalid series dtype: expected `String`, got `f16` for series with name `a`
+Expr.str.to_decimal | - | Float32 | - | refused rows: invalid series dtype: expected `String`, got `f32` for series with name `a`
+Expr.str.to_decimal | - | Float64 | - | refused rows: invalid series dtype: expected `String`, got `f64` for series with name `a`
+Expr.str.to_decimal | - | Int128 | - | refused rows: invalid series dtype: expected `String`, got `i128` for series with name `a`
+Expr.str.to_decimal | - | Int16 | - | refused rows: invalid series dtype: expected `String`, got `i16` for series with name `a`
+Expr.str.to_decimal | - | Int32 | - | refused rows: invalid series dtype: expected `String`, got `i32` for series with name `a`
+Expr.str.to_decimal | - | Int64 | - | refused rows: invalid series dtype: expected `String`, got `i64` for series with name `a`
+Expr.str.to_decimal | - | Int8 | - | refused rows: invalid series dtype: expected `String`, got `i8` for series with name `a`
+Expr.str.to_decimal | - | List(Int64) | - | refused rows: invalid series dtype: expected `String`, got `list[i64]` for series with name `a`
+Expr.str.to_decimal | - | List(String) | - | refused rows: invalid series dtype: expected `String`, got `list[str]` for series with name `a`
+Expr.str.to_decimal | - | Null | - | refused rows: invalid series dtype: expected `String`, got `null` for series with name `a`
+Expr.str.to_decimal | - | String | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | - | Struct(x: Int64, y: String) | - | refused rows: invalid series dtype: expected `String`, got `struct[2]` for series with name `a`
+Expr.str.to_decimal | - | Time | - | refused rows: invalid series dtype: expected `String`, got `time` for series with name `a`
+Expr.str.to_decimal | - | UInt128 | - | refused rows: invalid series dtype: expected `String`, got `u128` for series with name `a`
+Expr.str.to_decimal | - | UInt16 | - | refused rows: invalid series dtype: expected `String`, got `u16` for series with name `a`
+Expr.str.to_decimal | - | UInt32 | - | refused rows: invalid series dtype: expected `String`, got `u32` for series with name `a`
+Expr.str.to_decimal | - | UInt64 | - | refused rows: invalid series dtype: expected `String`, got `u64` for series with name `a`
+Expr.str.to_decimal | - | UInt8 | - | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
+Expr.str.to_integer | - | Array(Int64, 2) | - | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
+Expr.str.to_integer | - | Boolean | - | refused rows: invalid series dtype: expected `String`, got `bool` for series with name `a`
+Expr.str.to_integer | - | Date | - | refused rows: invalid series dtype: expected `String`, got `date` for series with name `a`
+Expr.str.to_integer | - | Datetime(us) | - | refused rows: invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`
+Expr.str.to_integer | - | Datetime(us, UTC) | - | refused rows: invalid series dtype: expected `String`, got `datetime[μs, UTC]` for series with name `a`
+Expr.str.to_integer | - | Decimal(10, 2) | - | refused rows: invalid series dtype: expected `String`, got `decimal[10,2]` for series with name `a`
+Expr.str.to_integer | - | Duration(us) | - | refused rows: invalid series dtype: expected `String`, got `duration[μs]` for series with name `a`
+Expr.str.to_integer | - | Float16 | - | refused rows: invalid series dtype: expected `String`, got `f16` for series with name `a`
+Expr.str.to_integer | - | Float32 | - | refused rows: invalid series dtype: expected `String`, got `f32` for series with name `a`
+Expr.str.to_integer | - | Float64 | - | refused rows: invalid series dtype: expected `String`, got `f64` for series with name `a`
+Expr.str.to_integer | - | Int128 | - | refused rows: invalid series dtype: expected `String`, got `i128` for series with name `a`
+Expr.str.to_integer | - | Int16 | - | refused rows: invalid series dtype: expected `String`, got `i16` for series with name `a`
+Expr.str.to_integer | - | Int32 | - | refused rows: invalid series dtype: expected `String`, got `i32` for series with name `a`
+Expr.str.to_integer | - | Int64 | - | refused rows: invalid series dtype: expected `String`, got `i64` for series with name `a`
+Expr.str.to_integer | - | Int8 | - | refused rows: invalid series dtype: expected `String`, got `i8` for series with name `a`
+Expr.str.to_integer | - | List(Int64) | - | refused rows: invalid series dtype: expected `String`, got `list[i64]` for series with name `a`
+Expr.str.to_integer | - | List(String) | - | refused rows: invalid series dtype: expected `String`, got `list[str]` for series with name `a`
+Expr.str.to_integer | - | Null | - | refused rows: invalid series dtype: expected `String`, got `null` for series with name `a`
+Expr.str.to_integer | - | String | - | allowed Int64 many
+Expr.str.to_integer | - | Struct(x: Int64, y: String) | - | refused rows: invalid series dtype: expected `String`, got `struct[2]` for series with name `a`
+Expr.str.to_integer | - | Time | - | refused rows: invalid series dtype: expected `String`, got `time` for series with name `a`
+Expr.str.to_integer | - | UInt128 | - | refused rows: invalid series dtype: expected `String`, got `u128` for series with name `a`
+Expr.str.to_integer | - | UInt16 | - | refused rows: invalid series dtype: expected `String`, got `u16` for series with name `a`
+Expr.str.to_integer | - | UInt32 | - | refused rows: invalid series dtype: expected `String`, got `u32` for series with name `a`
+Expr.str.to_integer | - | UInt64 | - | refused rows: invalid series dtype: expected `String`, got `u64` for series with name `a`
+Expr.str.to_integer | - | UInt8 | - | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
+Expr.str.to_integer | base | Array(Int64, 2) | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.str.to_integer | base | Array(Int64, 2) | Boolean | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
+Expr.str.to_integer | base | Array(Int64, 2) | Date | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
+Expr.str.to_integer | base | Array(Int64, 2) | Datetime(us) | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
+Expr.str.to_integer | base | Array(Int64, 2) | Datetime(us, UTC) | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
+Expr.str.to_integer | base | Array(Int64, 2) | Decimal(10, 2) | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
+Expr.str.to_integer | base | Array(Int64, 2) | Duration(us) | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
+Expr.str.to_integer | base | Array(Int64, 2) | Float16 | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
+Expr.str.to_integer | base | Array(Int64, 2) | Float32 | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
+Expr.str.to_integer | base | Array(Int64, 2) | Float64 | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
+Expr.str.to_integer | base | Array(Int64, 2) | Int128 | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
+Expr.str.to_integer | base | Array(Int64, 2) | Int16 | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
+Expr.str.to_integer | base | Array(Int64, 2) | Int32 | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
+Expr.str.to_integer | base | Array(Int64, 2) | Int64 | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
+Expr.str.to_integer | base | Array(Int64, 2) | Int8 | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
+Expr.str.to_integer | base | Array(Int64, 2) | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Array(Int64, 2) | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Array(Int64, 2) | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [10]
+Expr.str.to_integer | base | Array(Int64, 2) | String | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
+Expr.str.to_integer | base | Array(Int64, 2) | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.str.to_integer | base | Array(Int64, 2) | Time | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
+Expr.str.to_integer | base | Array(Int64, 2) | UInt128 | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
+Expr.str.to_integer | base | Array(Int64, 2) | UInt16 | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
+Expr.str.to_integer | base | Array(Int64, 2) | UInt32 | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
+Expr.str.to_integer | base | Array(Int64, 2) | UInt64 | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
+Expr.str.to_integer | base | Array(Int64, 2) | UInt8 | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
+Expr.str.to_integer | base | Boolean | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.str.to_integer | base | Boolean | Boolean | refused rows: invalid series dtype: expected `String`, got `bool` for series with name `a`
+Expr.str.to_integer | base | Boolean | Date | refused rows: invalid series dtype: expected `String`, got `bool` for series with name `a`
+Expr.str.to_integer | base | Boolean | Datetime(us) | refused rows: invalid series dtype: expected `String`, got `bool` for series with name `a`
+Expr.str.to_integer | base | Boolean | Datetime(us, UTC) | refused rows: invalid series dtype: expected `String`, got `bool` for series with name `a`
+Expr.str.to_integer | base | Boolean | Decimal(10, 2) | refused rows: invalid series dtype: expected `String`, got `bool` for series with name `a`
+Expr.str.to_integer | base | Boolean | Duration(us) | refused rows: invalid series dtype: expected `String`, got `bool` for series with name `a`
+Expr.str.to_integer | base | Boolean | Float16 | refused rows: invalid series dtype: expected `String`, got `bool` for series with name `a`
+Expr.str.to_integer | base | Boolean | Float32 | refused rows: invalid series dtype: expected `String`, got `bool` for series with name `a`
+Expr.str.to_integer | base | Boolean | Float64 | refused rows: invalid series dtype: expected `String`, got `bool` for series with name `a`
+Expr.str.to_integer | base | Boolean | Int128 | refused rows: invalid series dtype: expected `String`, got `bool` for series with name `a`
+Expr.str.to_integer | base | Boolean | Int16 | refused rows: invalid series dtype: expected `String`, got `bool` for series with name `a`
+Expr.str.to_integer | base | Boolean | Int32 | refused rows: invalid series dtype: expected `String`, got `bool` for series with name `a`
+Expr.str.to_integer | base | Boolean | Int64 | refused rows: invalid series dtype: expected `String`, got `bool` for series with name `a`
+Expr.str.to_integer | base | Boolean | Int8 | refused rows: invalid series dtype: expected `String`, got `bool` for series with name `a`
+Expr.str.to_integer | base | Boolean | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Boolean | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Boolean | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [10]
+Expr.str.to_integer | base | Boolean | String | refused rows: invalid series dtype: expected `String`, got `bool` for series with name `a`
+Expr.str.to_integer | base | Boolean | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.str.to_integer | base | Boolean | Time | refused rows: invalid series dtype: expected `String`, got `bool` for series with name `a`
+Expr.str.to_integer | base | Boolean | UInt128 | refused rows: invalid series dtype: expected `String`, got `bool` for series with name `a`
+Expr.str.to_integer | base | Boolean | UInt16 | refused rows: invalid series dtype: expected `String`, got `bool` for series with name `a`
+Expr.str.to_integer | base | Boolean | UInt32 | refused rows: invalid series dtype: expected `String`, got `bool` for series with name `a`
+Expr.str.to_integer | base | Boolean | UInt64 | refused rows: invalid series dtype: expected `String`, got `bool` for series with name `a`
+Expr.str.to_integer | base | Boolean | UInt8 | refused rows: invalid series dtype: expected `String`, got `bool` for series with name `a`
+Expr.str.to_integer | base | Date | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.str.to_integer | base | Date | Boolean | refused rows: invalid series dtype: expected `String`, got `date` for series with name `a`
+Expr.str.to_integer | base | Date | Date | refused rows: invalid series dtype: expected `String`, got `date` for series with name `a`
+Expr.str.to_integer | base | Date | Datetime(us) | refused rows: invalid series dtype: expected `String`, got `date` for series with name `a`
+Expr.str.to_integer | base | Date | Datetime(us, UTC) | refused rows: invalid series dtype: expected `String`, got `date` for series with name `a`
+Expr.str.to_integer | base | Date | Decimal(10, 2) | refused rows: invalid series dtype: expected `String`, got `date` for series with name `a`
+Expr.str.to_integer | base | Date | Duration(us) | refused rows: invalid series dtype: expected `String`, got `date` for series with name `a`
+Expr.str.to_integer | base | Date | Float16 | refused rows: invalid series dtype: expected `String`, got `date` for series with name `a`
+Expr.str.to_integer | base | Date | Float32 | refused rows: invalid series dtype: expected `String`, got `date` for series with name `a`
+Expr.str.to_integer | base | Date | Float64 | refused rows: invalid series dtype: expected `String`, got `date` for series with name `a`
+Expr.str.to_integer | base | Date | Int128 | refused rows: invalid series dtype: expected `String`, got `date` for series with name `a`
+Expr.str.to_integer | base | Date | Int16 | refused rows: invalid series dtype: expected `String`, got `date` for series with name `a`
+Expr.str.to_integer | base | Date | Int32 | refused rows: invalid series dtype: expected `String`, got `date` for series with name `a`
+Expr.str.to_integer | base | Date | Int64 | refused rows: invalid series dtype: expected `String`, got `date` for series with name `a`
+Expr.str.to_integer | base | Date | Int8 | refused rows: invalid series dtype: expected `String`, got `date` for series with name `a`
+Expr.str.to_integer | base | Date | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Date | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Date | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [10]
+Expr.str.to_integer | base | Date | String | refused rows: invalid series dtype: expected `String`, got `date` for series with name `a`
+Expr.str.to_integer | base | Date | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.str.to_integer | base | Date | Time | refused rows: invalid series dtype: expected `String`, got `date` for series with name `a`
+Expr.str.to_integer | base | Date | UInt128 | refused rows: invalid series dtype: expected `String`, got `date` for series with name `a`
+Expr.str.to_integer | base | Date | UInt16 | refused rows: invalid series dtype: expected `String`, got `date` for series with name `a`
+Expr.str.to_integer | base | Date | UInt32 | refused rows: invalid series dtype: expected `String`, got `date` for series with name `a`
+Expr.str.to_integer | base | Date | UInt64 | refused rows: invalid series dtype: expected `String`, got `date` for series with name `a`
+Expr.str.to_integer | base | Date | UInt8 | refused rows: invalid series dtype: expected `String`, got `date` for series with name `a`
+Expr.str.to_integer | base | Datetime(us) | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.str.to_integer | base | Datetime(us) | Boolean | refused rows: invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us) | Date | refused rows: invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us) | Datetime(us) | refused rows: invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us) | Datetime(us, UTC) | refused rows: invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us) | Decimal(10, 2) | refused rows: invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us) | Duration(us) | refused rows: invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us) | Float16 | refused rows: invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us) | Float32 | refused rows: invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us) | Float64 | refused rows: invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us) | Int128 | refused rows: invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us) | Int16 | refused rows: invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us) | Int32 | refused rows: invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us) | Int64 | refused rows: invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us) | Int8 | refused rows: invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us) | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Datetime(us) | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Datetime(us) | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [10]
+Expr.str.to_integer | base | Datetime(us) | String | refused rows: invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us) | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.str.to_integer | base | Datetime(us) | Time | refused rows: invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us) | UInt128 | refused rows: invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us) | UInt16 | refused rows: invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us) | UInt32 | refused rows: invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us) | UInt64 | refused rows: invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us) | UInt8 | refused rows: invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us, UTC) | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.str.to_integer | base | Datetime(us, UTC) | Boolean | refused rows: invalid series dtype: expected `String`, got `datetime[μs, UTC]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us, UTC) | Date | refused rows: invalid series dtype: expected `String`, got `datetime[μs, UTC]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us, UTC) | Datetime(us) | refused rows: invalid series dtype: expected `String`, got `datetime[μs, UTC]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us, UTC) | Datetime(us, UTC) | refused rows: invalid series dtype: expected `String`, got `datetime[μs, UTC]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us, UTC) | Decimal(10, 2) | refused rows: invalid series dtype: expected `String`, got `datetime[μs, UTC]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us, UTC) | Duration(us) | refused rows: invalid series dtype: expected `String`, got `datetime[μs, UTC]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us, UTC) | Float16 | refused rows: invalid series dtype: expected `String`, got `datetime[μs, UTC]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us, UTC) | Float32 | refused rows: invalid series dtype: expected `String`, got `datetime[μs, UTC]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us, UTC) | Float64 | refused rows: invalid series dtype: expected `String`, got `datetime[μs, UTC]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us, UTC) | Int128 | refused rows: invalid series dtype: expected `String`, got `datetime[μs, UTC]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us, UTC) | Int16 | refused rows: invalid series dtype: expected `String`, got `datetime[μs, UTC]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us, UTC) | Int32 | refused rows: invalid series dtype: expected `String`, got `datetime[μs, UTC]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us, UTC) | Int64 | refused rows: invalid series dtype: expected `String`, got `datetime[μs, UTC]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us, UTC) | Int8 | refused rows: invalid series dtype: expected `String`, got `datetime[μs, UTC]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us, UTC) | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Datetime(us, UTC) | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Datetime(us, UTC) | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [10]
+Expr.str.to_integer | base | Datetime(us, UTC) | String | refused rows: invalid series dtype: expected `String`, got `datetime[μs, UTC]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us, UTC) | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.str.to_integer | base | Datetime(us, UTC) | Time | refused rows: invalid series dtype: expected `String`, got `datetime[μs, UTC]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us, UTC) | UInt128 | refused rows: invalid series dtype: expected `String`, got `datetime[μs, UTC]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us, UTC) | UInt16 | refused rows: invalid series dtype: expected `String`, got `datetime[μs, UTC]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us, UTC) | UInt32 | refused rows: invalid series dtype: expected `String`, got `datetime[μs, UTC]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us, UTC) | UInt64 | refused rows: invalid series dtype: expected `String`, got `datetime[μs, UTC]` for series with name `a`
+Expr.str.to_integer | base | Datetime(us, UTC) | UInt8 | refused rows: invalid series dtype: expected `String`, got `datetime[μs, UTC]` for series with name `a`
+Expr.str.to_integer | base | Decimal(10, 2) | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.str.to_integer | base | Decimal(10, 2) | Boolean | refused rows: invalid series dtype: expected `String`, got `decimal[10,2]` for series with name `a`
+Expr.str.to_integer | base | Decimal(10, 2) | Date | refused rows: invalid series dtype: expected `String`, got `decimal[10,2]` for series with name `a`
+Expr.str.to_integer | base | Decimal(10, 2) | Datetime(us) | refused rows: invalid series dtype: expected `String`, got `decimal[10,2]` for series with name `a`
+Expr.str.to_integer | base | Decimal(10, 2) | Datetime(us, UTC) | refused rows: invalid series dtype: expected `String`, got `decimal[10,2]` for series with name `a`
+Expr.str.to_integer | base | Decimal(10, 2) | Decimal(10, 2) | refused rows: invalid series dtype: expected `String`, got `decimal[10,2]` for series with name `a`
+Expr.str.to_integer | base | Decimal(10, 2) | Duration(us) | refused rows: invalid series dtype: expected `String`, got `decimal[10,2]` for series with name `a`
+Expr.str.to_integer | base | Decimal(10, 2) | Float16 | refused rows: invalid series dtype: expected `String`, got `decimal[10,2]` for series with name `a`
+Expr.str.to_integer | base | Decimal(10, 2) | Float32 | refused rows: invalid series dtype: expected `String`, got `decimal[10,2]` for series with name `a`
+Expr.str.to_integer | base | Decimal(10, 2) | Float64 | refused rows: invalid series dtype: expected `String`, got `decimal[10,2]` for series with name `a`
+Expr.str.to_integer | base | Decimal(10, 2) | Int128 | refused rows: invalid series dtype: expected `String`, got `decimal[10,2]` for series with name `a`
+Expr.str.to_integer | base | Decimal(10, 2) | Int16 | refused rows: invalid series dtype: expected `String`, got `decimal[10,2]` for series with name `a`
+Expr.str.to_integer | base | Decimal(10, 2) | Int32 | refused rows: invalid series dtype: expected `String`, got `decimal[10,2]` for series with name `a`
+Expr.str.to_integer | base | Decimal(10, 2) | Int64 | refused rows: invalid series dtype: expected `String`, got `decimal[10,2]` for series with name `a`
+Expr.str.to_integer | base | Decimal(10, 2) | Int8 | refused rows: invalid series dtype: expected `String`, got `decimal[10,2]` for series with name `a`
+Expr.str.to_integer | base | Decimal(10, 2) | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Decimal(10, 2) | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Decimal(10, 2) | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [10]
+Expr.str.to_integer | base | Decimal(10, 2) | String | refused rows: invalid series dtype: expected `String`, got `decimal[10,2]` for series with name `a`
+Expr.str.to_integer | base | Decimal(10, 2) | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.str.to_integer | base | Decimal(10, 2) | Time | refused rows: invalid series dtype: expected `String`, got `decimal[10,2]` for series with name `a`
+Expr.str.to_integer | base | Decimal(10, 2) | UInt128 | refused rows: invalid series dtype: expected `String`, got `decimal[10,2]` for series with name `a`
+Expr.str.to_integer | base | Decimal(10, 2) | UInt16 | refused rows: invalid series dtype: expected `String`, got `decimal[10,2]` for series with name `a`
+Expr.str.to_integer | base | Decimal(10, 2) | UInt32 | refused rows: invalid series dtype: expected `String`, got `decimal[10,2]` for series with name `a`
+Expr.str.to_integer | base | Decimal(10, 2) | UInt64 | refused rows: invalid series dtype: expected `String`, got `decimal[10,2]` for series with name `a`
+Expr.str.to_integer | base | Decimal(10, 2) | UInt8 | refused rows: invalid series dtype: expected `String`, got `decimal[10,2]` for series with name `a`
+Expr.str.to_integer | base | Duration(us) | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.str.to_integer | base | Duration(us) | Boolean | refused rows: invalid series dtype: expected `String`, got `duration[μs]` for series with name `a`
+Expr.str.to_integer | base | Duration(us) | Date | refused rows: invalid series dtype: expected `String`, got `duration[μs]` for series with name `a`
+Expr.str.to_integer | base | Duration(us) | Datetime(us) | refused rows: invalid series dtype: expected `String`, got `duration[μs]` for series with name `a`
+Expr.str.to_integer | base | Duration(us) | Datetime(us, UTC) | refused rows: invalid series dtype: expected `String`, got `duration[μs]` for series with name `a`
+Expr.str.to_integer | base | Duration(us) | Decimal(10, 2) | refused rows: invalid series dtype: expected `String`, got `duration[μs]` for series with name `a`
+Expr.str.to_integer | base | Duration(us) | Duration(us) | refused rows: invalid series dtype: expected `String`, got `duration[μs]` for series with name `a`
+Expr.str.to_integer | base | Duration(us) | Float16 | refused rows: invalid series dtype: expected `String`, got `duration[μs]` for series with name `a`
+Expr.str.to_integer | base | Duration(us) | Float32 | refused rows: invalid series dtype: expected `String`, got `duration[μs]` for series with name `a`
+Expr.str.to_integer | base | Duration(us) | Float64 | refused rows: invalid series dtype: expected `String`, got `duration[μs]` for series with name `a`
+Expr.str.to_integer | base | Duration(us) | Int128 | refused rows: invalid series dtype: expected `String`, got `duration[μs]` for series with name `a`
+Expr.str.to_integer | base | Duration(us) | Int16 | refused rows: invalid series dtype: expected `String`, got `duration[μs]` for series with name `a`
+Expr.str.to_integer | base | Duration(us) | Int32 | refused rows: invalid series dtype: expected `String`, got `duration[μs]` for series with name `a`
+Expr.str.to_integer | base | Duration(us) | Int64 | refused rows: invalid series dtype: expected `String`, got `duration[μs]` for series with name `a`
+Expr.str.to_integer | base | Duration(us) | Int8 | refused rows: invalid series dtype: expected `String`, got `duration[μs]` for series with name `a`
+Expr.str.to_integer | base | Duration(us) | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Duration(us) | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Duration(us) | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [10]
+Expr.str.to_integer | base | Duration(us) | String | refused rows: invalid series dtype: expected `String`, got `duration[μs]` for series with name `a`
+Expr.str.to_integer | base | Duration(us) | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.str.to_integer | base | Duration(us) | Time | refused rows: invalid series dtype: expected `String`, got `duration[μs]` for series with name `a`
+Expr.str.to_integer | base | Duration(us) | UInt128 | refused rows: invalid series dtype: expected `String`, got `duration[μs]` for series with name `a`
+Expr.str.to_integer | base | Duration(us) | UInt16 | refused rows: invalid series dtype: expected `String`, got `duration[μs]` for series with name `a`
+Expr.str.to_integer | base | Duration(us) | UInt32 | refused rows: invalid series dtype: expected `String`, got `duration[μs]` for series with name `a`
+Expr.str.to_integer | base | Duration(us) | UInt64 | refused rows: invalid series dtype: expected `String`, got `duration[μs]` for series with name `a`
+Expr.str.to_integer | base | Duration(us) | UInt8 | refused rows: invalid series dtype: expected `String`, got `duration[μs]` for series with name `a`
+Expr.str.to_integer | base | Float16 | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.str.to_integer | base | Float16 | Boolean | refused rows: invalid series dtype: expected `String`, got `f16` for series with name `a`
+Expr.str.to_integer | base | Float16 | Date | refused rows: invalid series dtype: expected `String`, got `f16` for series with name `a`
+Expr.str.to_integer | base | Float16 | Datetime(us) | refused rows: invalid series dtype: expected `String`, got `f16` for series with name `a`
+Expr.str.to_integer | base | Float16 | Datetime(us, UTC) | refused rows: invalid series dtype: expected `String`, got `f16` for series with name `a`
+Expr.str.to_integer | base | Float16 | Decimal(10, 2) | refused rows: invalid series dtype: expected `String`, got `f16` for series with name `a`
+Expr.str.to_integer | base | Float16 | Duration(us) | refused rows: invalid series dtype: expected `String`, got `f16` for series with name `a`
+Expr.str.to_integer | base | Float16 | Float16 | refused rows: invalid series dtype: expected `String`, got `f16` for series with name `a`
+Expr.str.to_integer | base | Float16 | Float32 | refused rows: invalid series dtype: expected `String`, got `f16` for series with name `a`
+Expr.str.to_integer | base | Float16 | Float64 | refused rows: invalid series dtype: expected `String`, got `f16` for series with name `a`
+Expr.str.to_integer | base | Float16 | Int128 | refused rows: invalid series dtype: expected `String`, got `f16` for series with name `a`
+Expr.str.to_integer | base | Float16 | Int16 | refused rows: invalid series dtype: expected `String`, got `f16` for series with name `a`
+Expr.str.to_integer | base | Float16 | Int32 | refused rows: invalid series dtype: expected `String`, got `f16` for series with name `a`
+Expr.str.to_integer | base | Float16 | Int64 | refused rows: invalid series dtype: expected `String`, got `f16` for series with name `a`
+Expr.str.to_integer | base | Float16 | Int8 | refused rows: invalid series dtype: expected `String`, got `f16` for series with name `a`
+Expr.str.to_integer | base | Float16 | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Float16 | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Float16 | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [10]
+Expr.str.to_integer | base | Float16 | String | refused rows: invalid series dtype: expected `String`, got `f16` for series with name `a`
+Expr.str.to_integer | base | Float16 | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.str.to_integer | base | Float16 | Time | refused rows: invalid series dtype: expected `String`, got `f16` for series with name `a`
+Expr.str.to_integer | base | Float16 | UInt128 | refused rows: invalid series dtype: expected `String`, got `f16` for series with name `a`
+Expr.str.to_integer | base | Float16 | UInt16 | refused rows: invalid series dtype: expected `String`, got `f16` for series with name `a`
+Expr.str.to_integer | base | Float16 | UInt32 | refused rows: invalid series dtype: expected `String`, got `f16` for series with name `a`
+Expr.str.to_integer | base | Float16 | UInt64 | refused rows: invalid series dtype: expected `String`, got `f16` for series with name `a`
+Expr.str.to_integer | base | Float16 | UInt8 | refused rows: invalid series dtype: expected `String`, got `f16` for series with name `a`
+Expr.str.to_integer | base | Float32 | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.str.to_integer | base | Float32 | Boolean | refused rows: invalid series dtype: expected `String`, got `f32` for series with name `a`
+Expr.str.to_integer | base | Float32 | Date | refused rows: invalid series dtype: expected `String`, got `f32` for series with name `a`
+Expr.str.to_integer | base | Float32 | Datetime(us) | refused rows: invalid series dtype: expected `String`, got `f32` for series with name `a`
+Expr.str.to_integer | base | Float32 | Datetime(us, UTC) | refused rows: invalid series dtype: expected `String`, got `f32` for series with name `a`
+Expr.str.to_integer | base | Float32 | Decimal(10, 2) | refused rows: invalid series dtype: expected `String`, got `f32` for series with name `a`
+Expr.str.to_integer | base | Float32 | Duration(us) | refused rows: invalid series dtype: expected `String`, got `f32` for series with name `a`
+Expr.str.to_integer | base | Float32 | Float16 | refused rows: invalid series dtype: expected `String`, got `f32` for series with name `a`
+Expr.str.to_integer | base | Float32 | Float32 | refused rows: invalid series dtype: expected `String`, got `f32` for series with name `a`
+Expr.str.to_integer | base | Float32 | Float64 | refused rows: invalid series dtype: expected `String`, got `f32` for series with name `a`
+Expr.str.to_integer | base | Float32 | Int128 | refused rows: invalid series dtype: expected `String`, got `f32` for series with name `a`
+Expr.str.to_integer | base | Float32 | Int16 | refused rows: invalid series dtype: expected `String`, got `f32` for series with name `a`
+Expr.str.to_integer | base | Float32 | Int32 | refused rows: invalid series dtype: expected `String`, got `f32` for series with name `a`
+Expr.str.to_integer | base | Float32 | Int64 | refused rows: invalid series dtype: expected `String`, got `f32` for series with name `a`
+Expr.str.to_integer | base | Float32 | Int8 | refused rows: invalid series dtype: expected `String`, got `f32` for series with name `a`
+Expr.str.to_integer | base | Float32 | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Float32 | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Float32 | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [10]
+Expr.str.to_integer | base | Float32 | String | refused rows: invalid series dtype: expected `String`, got `f32` for series with name `a`
+Expr.str.to_integer | base | Float32 | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.str.to_integer | base | Float32 | Time | refused rows: invalid series dtype: expected `String`, got `f32` for series with name `a`
+Expr.str.to_integer | base | Float32 | UInt128 | refused rows: invalid series dtype: expected `String`, got `f32` for series with name `a`
+Expr.str.to_integer | base | Float32 | UInt16 | refused rows: invalid series dtype: expected `String`, got `f32` for series with name `a`
+Expr.str.to_integer | base | Float32 | UInt32 | refused rows: invalid series dtype: expected `String`, got `f32` for series with name `a`
+Expr.str.to_integer | base | Float32 | UInt64 | refused rows: invalid series dtype: expected `String`, got `f32` for series with name `a`
+Expr.str.to_integer | base | Float32 | UInt8 | refused rows: invalid series dtype: expected `String`, got `f32` for series with name `a`
+Expr.str.to_integer | base | Float64 | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.str.to_integer | base | Float64 | Boolean | refused rows: invalid series dtype: expected `String`, got `f64` for series with name `a`
+Expr.str.to_integer | base | Float64 | Date | refused rows: invalid series dtype: expected `String`, got `f64` for series with name `a`
+Expr.str.to_integer | base | Float64 | Datetime(us) | refused rows: invalid series dtype: expected `String`, got `f64` for series with name `a`
+Expr.str.to_integer | base | Float64 | Datetime(us, UTC) | refused rows: invalid series dtype: expected `String`, got `f64` for series with name `a`
+Expr.str.to_integer | base | Float64 | Decimal(10, 2) | refused rows: invalid series dtype: expected `String`, got `f64` for series with name `a`
+Expr.str.to_integer | base | Float64 | Duration(us) | refused rows: invalid series dtype: expected `String`, got `f64` for series with name `a`
+Expr.str.to_integer | base | Float64 | Float16 | refused rows: invalid series dtype: expected `String`, got `f64` for series with name `a`
+Expr.str.to_integer | base | Float64 | Float32 | refused rows: invalid series dtype: expected `String`, got `f64` for series with name `a`
+Expr.str.to_integer | base | Float64 | Float64 | refused rows: invalid series dtype: expected `String`, got `f64` for series with name `a`
+Expr.str.to_integer | base | Float64 | Int128 | refused rows: invalid series dtype: expected `String`, got `f64` for series with name `a`
+Expr.str.to_integer | base | Float64 | Int16 | refused rows: invalid series dtype: expected `String`, got `f64` for series with name `a`
+Expr.str.to_integer | base | Float64 | Int32 | refused rows: invalid series dtype: expected `String`, got `f64` for series with name `a`
+Expr.str.to_integer | base | Float64 | Int64 | refused rows: invalid series dtype: expected `String`, got `f64` for series with name `a`
+Expr.str.to_integer | base | Float64 | Int8 | refused rows: invalid series dtype: expected `String`, got `f64` for series with name `a`
+Expr.str.to_integer | base | Float64 | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Float64 | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Float64 | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [10]
+Expr.str.to_integer | base | Float64 | String | refused rows: invalid series dtype: expected `String`, got `f64` for series with name `a`
+Expr.str.to_integer | base | Float64 | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.str.to_integer | base | Float64 | Time | refused rows: invalid series dtype: expected `String`, got `f64` for series with name `a`
+Expr.str.to_integer | base | Float64 | UInt128 | refused rows: invalid series dtype: expected `String`, got `f64` for series with name `a`
+Expr.str.to_integer | base | Float64 | UInt16 | refused rows: invalid series dtype: expected `String`, got `f64` for series with name `a`
+Expr.str.to_integer | base | Float64 | UInt32 | refused rows: invalid series dtype: expected `String`, got `f64` for series with name `a`
+Expr.str.to_integer | base | Float64 | UInt64 | refused rows: invalid series dtype: expected `String`, got `f64` for series with name `a`
+Expr.str.to_integer | base | Float64 | UInt8 | refused rows: invalid series dtype: expected `String`, got `f64` for series with name `a`
+Expr.str.to_integer | base | Int128 | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.str.to_integer | base | Int128 | Boolean | refused rows: invalid series dtype: expected `String`, got `i128` for series with name `a`
+Expr.str.to_integer | base | Int128 | Date | refused rows: invalid series dtype: expected `String`, got `i128` for series with name `a`
+Expr.str.to_integer | base | Int128 | Datetime(us) | refused rows: invalid series dtype: expected `String`, got `i128` for series with name `a`
+Expr.str.to_integer | base | Int128 | Datetime(us, UTC) | refused rows: invalid series dtype: expected `String`, got `i128` for series with name `a`
+Expr.str.to_integer | base | Int128 | Decimal(10, 2) | refused rows: invalid series dtype: expected `String`, got `i128` for series with name `a`
+Expr.str.to_integer | base | Int128 | Duration(us) | refused rows: invalid series dtype: expected `String`, got `i128` for series with name `a`
+Expr.str.to_integer | base | Int128 | Float16 | refused rows: invalid series dtype: expected `String`, got `i128` for series with name `a`
+Expr.str.to_integer | base | Int128 | Float32 | refused rows: invalid series dtype: expected `String`, got `i128` for series with name `a`
+Expr.str.to_integer | base | Int128 | Float64 | refused rows: invalid series dtype: expected `String`, got `i128` for series with name `a`
+Expr.str.to_integer | base | Int128 | Int128 | refused rows: invalid series dtype: expected `String`, got `i128` for series with name `a`
+Expr.str.to_integer | base | Int128 | Int16 | refused rows: invalid series dtype: expected `String`, got `i128` for series with name `a`
+Expr.str.to_integer | base | Int128 | Int32 | refused rows: invalid series dtype: expected `String`, got `i128` for series with name `a`
+Expr.str.to_integer | base | Int128 | Int64 | refused rows: invalid series dtype: expected `String`, got `i128` for series with name `a`
+Expr.str.to_integer | base | Int128 | Int8 | refused rows: invalid series dtype: expected `String`, got `i128` for series with name `a`
+Expr.str.to_integer | base | Int128 | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Int128 | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Int128 | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [10]
+Expr.str.to_integer | base | Int128 | String | refused rows: invalid series dtype: expected `String`, got `i128` for series with name `a`
+Expr.str.to_integer | base | Int128 | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.str.to_integer | base | Int128 | Time | refused rows: invalid series dtype: expected `String`, got `i128` for series with name `a`
+Expr.str.to_integer | base | Int128 | UInt128 | refused rows: invalid series dtype: expected `String`, got `i128` for series with name `a`
+Expr.str.to_integer | base | Int128 | UInt16 | refused rows: invalid series dtype: expected `String`, got `i128` for series with name `a`
+Expr.str.to_integer | base | Int128 | UInt32 | refused rows: invalid series dtype: expected `String`, got `i128` for series with name `a`
+Expr.str.to_integer | base | Int128 | UInt64 | refused rows: invalid series dtype: expected `String`, got `i128` for series with name `a`
+Expr.str.to_integer | base | Int128 | UInt8 | refused rows: invalid series dtype: expected `String`, got `i128` for series with name `a`
+Expr.str.to_integer | base | Int16 | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.str.to_integer | base | Int16 | Boolean | refused rows: invalid series dtype: expected `String`, got `i16` for series with name `a`
+Expr.str.to_integer | base | Int16 | Date | refused rows: invalid series dtype: expected `String`, got `i16` for series with name `a`
+Expr.str.to_integer | base | Int16 | Datetime(us) | refused rows: invalid series dtype: expected `String`, got `i16` for series with name `a`
+Expr.str.to_integer | base | Int16 | Datetime(us, UTC) | refused rows: invalid series dtype: expected `String`, got `i16` for series with name `a`
+Expr.str.to_integer | base | Int16 | Decimal(10, 2) | refused rows: invalid series dtype: expected `String`, got `i16` for series with name `a`
+Expr.str.to_integer | base | Int16 | Duration(us) | refused rows: invalid series dtype: expected `String`, got `i16` for series with name `a`
+Expr.str.to_integer | base | Int16 | Float16 | refused rows: invalid series dtype: expected `String`, got `i16` for series with name `a`
+Expr.str.to_integer | base | Int16 | Float32 | refused rows: invalid series dtype: expected `String`, got `i16` for series with name `a`
+Expr.str.to_integer | base | Int16 | Float64 | refused rows: invalid series dtype: expected `String`, got `i16` for series with name `a`
+Expr.str.to_integer | base | Int16 | Int128 | refused rows: invalid series dtype: expected `String`, got `i16` for series with name `a`
+Expr.str.to_integer | base | Int16 | Int16 | refused rows: invalid series dtype: expected `String`, got `i16` for series with name `a`
+Expr.str.to_integer | base | Int16 | Int32 | refused rows: invalid series dtype: expected `String`, got `i16` for series with name `a`
+Expr.str.to_integer | base | Int16 | Int64 | refused rows: invalid series dtype: expected `String`, got `i16` for series with name `a`
+Expr.str.to_integer | base | Int16 | Int8 | refused rows: invalid series dtype: expected `String`, got `i16` for series with name `a`
+Expr.str.to_integer | base | Int16 | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Int16 | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Int16 | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [10]
+Expr.str.to_integer | base | Int16 | String | refused rows: invalid series dtype: expected `String`, got `i16` for series with name `a`
+Expr.str.to_integer | base | Int16 | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.str.to_integer | base | Int16 | Time | refused rows: invalid series dtype: expected `String`, got `i16` for series with name `a`
+Expr.str.to_integer | base | Int16 | UInt128 | refused rows: invalid series dtype: expected `String`, got `i16` for series with name `a`
+Expr.str.to_integer | base | Int16 | UInt16 | refused rows: invalid series dtype: expected `String`, got `i16` for series with name `a`
+Expr.str.to_integer | base | Int16 | UInt32 | refused rows: invalid series dtype: expected `String`, got `i16` for series with name `a`
+Expr.str.to_integer | base | Int16 | UInt64 | refused rows: invalid series dtype: expected `String`, got `i16` for series with name `a`
+Expr.str.to_integer | base | Int16 | UInt8 | refused rows: invalid series dtype: expected `String`, got `i16` for series with name `a`
+Expr.str.to_integer | base | Int32 | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.str.to_integer | base | Int32 | Boolean | refused rows: invalid series dtype: expected `String`, got `i32` for series with name `a`
+Expr.str.to_integer | base | Int32 | Date | refused rows: invalid series dtype: expected `String`, got `i32` for series with name `a`
+Expr.str.to_integer | base | Int32 | Datetime(us) | refused rows: invalid series dtype: expected `String`, got `i32` for series with name `a`
+Expr.str.to_integer | base | Int32 | Datetime(us, UTC) | refused rows: invalid series dtype: expected `String`, got `i32` for series with name `a`
+Expr.str.to_integer | base | Int32 | Decimal(10, 2) | refused rows: invalid series dtype: expected `String`, got `i32` for series with name `a`
+Expr.str.to_integer | base | Int32 | Duration(us) | refused rows: invalid series dtype: expected `String`, got `i32` for series with name `a`
+Expr.str.to_integer | base | Int32 | Float16 | refused rows: invalid series dtype: expected `String`, got `i32` for series with name `a`
+Expr.str.to_integer | base | Int32 | Float32 | refused rows: invalid series dtype: expected `String`, got `i32` for series with name `a`
+Expr.str.to_integer | base | Int32 | Float64 | refused rows: invalid series dtype: expected `String`, got `i32` for series with name `a`
+Expr.str.to_integer | base | Int32 | Int128 | refused rows: invalid series dtype: expected `String`, got `i32` for series with name `a`
+Expr.str.to_integer | base | Int32 | Int16 | refused rows: invalid series dtype: expected `String`, got `i32` for series with name `a`
+Expr.str.to_integer | base | Int32 | Int32 | refused rows: invalid series dtype: expected `String`, got `i32` for series with name `a`
+Expr.str.to_integer | base | Int32 | Int64 | refused rows: invalid series dtype: expected `String`, got `i32` for series with name `a`
+Expr.str.to_integer | base | Int32 | Int8 | refused rows: invalid series dtype: expected `String`, got `i32` for series with name `a`
+Expr.str.to_integer | base | Int32 | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Int32 | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Int32 | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [10]
+Expr.str.to_integer | base | Int32 | String | refused rows: invalid series dtype: expected `String`, got `i32` for series with name `a`
+Expr.str.to_integer | base | Int32 | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.str.to_integer | base | Int32 | Time | refused rows: invalid series dtype: expected `String`, got `i32` for series with name `a`
+Expr.str.to_integer | base | Int32 | UInt128 | refused rows: invalid series dtype: expected `String`, got `i32` for series with name `a`
+Expr.str.to_integer | base | Int32 | UInt16 | refused rows: invalid series dtype: expected `String`, got `i32` for series with name `a`
+Expr.str.to_integer | base | Int32 | UInt32 | refused rows: invalid series dtype: expected `String`, got `i32` for series with name `a`
+Expr.str.to_integer | base | Int32 | UInt64 | refused rows: invalid series dtype: expected `String`, got `i32` for series with name `a`
+Expr.str.to_integer | base | Int32 | UInt8 | refused rows: invalid series dtype: expected `String`, got `i32` for series with name `a`
+Expr.str.to_integer | base | Int64 | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.str.to_integer | base | Int64 | Boolean | refused rows: invalid series dtype: expected `String`, got `i64` for series with name `a`
+Expr.str.to_integer | base | Int64 | Date | refused rows: invalid series dtype: expected `String`, got `i64` for series with name `a`
+Expr.str.to_integer | base | Int64 | Datetime(us) | refused rows: invalid series dtype: expected `String`, got `i64` for series with name `a`
+Expr.str.to_integer | base | Int64 | Datetime(us, UTC) | refused rows: invalid series dtype: expected `String`, got `i64` for series with name `a`
+Expr.str.to_integer | base | Int64 | Decimal(10, 2) | refused rows: invalid series dtype: expected `String`, got `i64` for series with name `a`
+Expr.str.to_integer | base | Int64 | Duration(us) | refused rows: invalid series dtype: expected `String`, got `i64` for series with name `a`
+Expr.str.to_integer | base | Int64 | Float16 | refused rows: invalid series dtype: expected `String`, got `i64` for series with name `a`
+Expr.str.to_integer | base | Int64 | Float32 | refused rows: invalid series dtype: expected `String`, got `i64` for series with name `a`
+Expr.str.to_integer | base | Int64 | Float64 | refused rows: invalid series dtype: expected `String`, got `i64` for series with name `a`
+Expr.str.to_integer | base | Int64 | Int128 | refused rows: invalid series dtype: expected `String`, got `i64` for series with name `a`
+Expr.str.to_integer | base | Int64 | Int16 | refused rows: invalid series dtype: expected `String`, got `i64` for series with name `a`
+Expr.str.to_integer | base | Int64 | Int32 | refused rows: invalid series dtype: expected `String`, got `i64` for series with name `a`
+Expr.str.to_integer | base | Int64 | Int64 | refused rows: invalid series dtype: expected `String`, got `i64` for series with name `a`
+Expr.str.to_integer | base | Int64 | Int8 | refused rows: invalid series dtype: expected `String`, got `i64` for series with name `a`
+Expr.str.to_integer | base | Int64 | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Int64 | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Int64 | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [10]
+Expr.str.to_integer | base | Int64 | String | refused rows: invalid series dtype: expected `String`, got `i64` for series with name `a`
+Expr.str.to_integer | base | Int64 | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.str.to_integer | base | Int64 | Time | refused rows: invalid series dtype: expected `String`, got `i64` for series with name `a`
+Expr.str.to_integer | base | Int64 | UInt128 | refused rows: invalid series dtype: expected `String`, got `i64` for series with name `a`
+Expr.str.to_integer | base | Int64 | UInt16 | refused rows: invalid series dtype: expected `String`, got `i64` for series with name `a`
+Expr.str.to_integer | base | Int64 | UInt32 | refused rows: invalid series dtype: expected `String`, got `i64` for series with name `a`
+Expr.str.to_integer | base | Int64 | UInt64 | refused rows: invalid series dtype: expected `String`, got `i64` for series with name `a`
+Expr.str.to_integer | base | Int64 | UInt8 | refused rows: invalid series dtype: expected `String`, got `i64` for series with name `a`
+Expr.str.to_integer | base | Int8 | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.str.to_integer | base | Int8 | Boolean | refused rows: invalid series dtype: expected `String`, got `i8` for series with name `a`
+Expr.str.to_integer | base | Int8 | Date | refused rows: invalid series dtype: expected `String`, got `i8` for series with name `a`
+Expr.str.to_integer | base | Int8 | Datetime(us) | refused rows: invalid series dtype: expected `String`, got `i8` for series with name `a`
+Expr.str.to_integer | base | Int8 | Datetime(us, UTC) | refused rows: invalid series dtype: expected `String`, got `i8` for series with name `a`
+Expr.str.to_integer | base | Int8 | Decimal(10, 2) | refused rows: invalid series dtype: expected `String`, got `i8` for series with name `a`
+Expr.str.to_integer | base | Int8 | Duration(us) | refused rows: invalid series dtype: expected `String`, got `i8` for series with name `a`
+Expr.str.to_integer | base | Int8 | Float16 | refused rows: invalid series dtype: expected `String`, got `i8` for series with name `a`
+Expr.str.to_integer | base | Int8 | Float32 | refused rows: invalid series dtype: expected `String`, got `i8` for series with name `a`
+Expr.str.to_integer | base | Int8 | Float64 | refused rows: invalid series dtype: expected `String`, got `i8` for series with name `a`
+Expr.str.to_integer | base | Int8 | Int128 | refused rows: invalid series dtype: expected `String`, got `i8` for series with name `a`
+Expr.str.to_integer | base | Int8 | Int16 | refused rows: invalid series dtype: expected `String`, got `i8` for series with name `a`
+Expr.str.to_integer | base | Int8 | Int32 | refused rows: invalid series dtype: expected `String`, got `i8` for series with name `a`
+Expr.str.to_integer | base | Int8 | Int64 | refused rows: invalid series dtype: expected `String`, got `i8` for series with name `a`
+Expr.str.to_integer | base | Int8 | Int8 | refused rows: invalid series dtype: expected `String`, got `i8` for series with name `a`
+Expr.str.to_integer | base | Int8 | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Int8 | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Int8 | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [10]
+Expr.str.to_integer | base | Int8 | String | refused rows: invalid series dtype: expected `String`, got `i8` for series with name `a`
+Expr.str.to_integer | base | Int8 | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.str.to_integer | base | Int8 | Time | refused rows: invalid series dtype: expected `String`, got `i8` for series with name `a`
+Expr.str.to_integer | base | Int8 | UInt128 | refused rows: invalid series dtype: expected `String`, got `i8` for series with name `a`
+Expr.str.to_integer | base | Int8 | UInt16 | refused rows: invalid series dtype: expected `String`, got `i8` for series with name `a`
+Expr.str.to_integer | base | Int8 | UInt32 | refused rows: invalid series dtype: expected `String`, got `i8` for series with name `a`
+Expr.str.to_integer | base | Int8 | UInt64 | refused rows: invalid series dtype: expected `String`, got `i8` for series with name `a`
+Expr.str.to_integer | base | Int8 | UInt8 | refused rows: invalid series dtype: expected `String`, got `i8` for series with name `a`
+Expr.str.to_integer | base | List(Int64) | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.str.to_integer | base | List(Int64) | Boolean | refused rows: invalid series dtype: expected `String`, got `list[i64]` for series with name `a`
+Expr.str.to_integer | base | List(Int64) | Date | refused rows: invalid series dtype: expected `String`, got `list[i64]` for series with name `a`
+Expr.str.to_integer | base | List(Int64) | Datetime(us) | refused rows: invalid series dtype: expected `String`, got `list[i64]` for series with name `a`
+Expr.str.to_integer | base | List(Int64) | Datetime(us, UTC) | refused rows: invalid series dtype: expected `String`, got `list[i64]` for series with name `a`
+Expr.str.to_integer | base | List(Int64) | Decimal(10, 2) | refused rows: invalid series dtype: expected `String`, got `list[i64]` for series with name `a`
+Expr.str.to_integer | base | List(Int64) | Duration(us) | refused rows: invalid series dtype: expected `String`, got `list[i64]` for series with name `a`
+Expr.str.to_integer | base | List(Int64) | Float16 | refused rows: invalid series dtype: expected `String`, got `list[i64]` for series with name `a`
+Expr.str.to_integer | base | List(Int64) | Float32 | refused rows: invalid series dtype: expected `String`, got `list[i64]` for series with name `a`
+Expr.str.to_integer | base | List(Int64) | Float64 | refused rows: invalid series dtype: expected `String`, got `list[i64]` for series with name `a`
+Expr.str.to_integer | base | List(Int64) | Int128 | refused rows: invalid series dtype: expected `String`, got `list[i64]` for series with name `a`
+Expr.str.to_integer | base | List(Int64) | Int16 | refused rows: invalid series dtype: expected `String`, got `list[i64]` for series with name `a`
+Expr.str.to_integer | base | List(Int64) | Int32 | refused rows: invalid series dtype: expected `String`, got `list[i64]` for series with name `a`
+Expr.str.to_integer | base | List(Int64) | Int64 | refused rows: invalid series dtype: expected `String`, got `list[i64]` for series with name `a`
+Expr.str.to_integer | base | List(Int64) | Int8 | refused rows: invalid series dtype: expected `String`, got `list[i64]` for series with name `a`
+Expr.str.to_integer | base | List(Int64) | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | List(Int64) | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | List(Int64) | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [10]
+Expr.str.to_integer | base | List(Int64) | String | refused rows: invalid series dtype: expected `String`, got `list[i64]` for series with name `a`
+Expr.str.to_integer | base | List(Int64) | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.str.to_integer | base | List(Int64) | Time | refused rows: invalid series dtype: expected `String`, got `list[i64]` for series with name `a`
+Expr.str.to_integer | base | List(Int64) | UInt128 | refused rows: invalid series dtype: expected `String`, got `list[i64]` for series with name `a`
+Expr.str.to_integer | base | List(Int64) | UInt16 | refused rows: invalid series dtype: expected `String`, got `list[i64]` for series with name `a`
+Expr.str.to_integer | base | List(Int64) | UInt32 | refused rows: invalid series dtype: expected `String`, got `list[i64]` for series with name `a`
+Expr.str.to_integer | base | List(Int64) | UInt64 | refused rows: invalid series dtype: expected `String`, got `list[i64]` for series with name `a`
+Expr.str.to_integer | base | List(Int64) | UInt8 | refused rows: invalid series dtype: expected `String`, got `list[i64]` for series with name `a`
+Expr.str.to_integer | base | List(String) | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.str.to_integer | base | List(String) | Boolean | refused rows: invalid series dtype: expected `String`, got `list[str]` for series with name `a`
+Expr.str.to_integer | base | List(String) | Date | refused rows: invalid series dtype: expected `String`, got `list[str]` for series with name `a`
+Expr.str.to_integer | base | List(String) | Datetime(us) | refused rows: invalid series dtype: expected `String`, got `list[str]` for series with name `a`
+Expr.str.to_integer | base | List(String) | Datetime(us, UTC) | refused rows: invalid series dtype: expected `String`, got `list[str]` for series with name `a`
+Expr.str.to_integer | base | List(String) | Decimal(10, 2) | refused rows: invalid series dtype: expected `String`, got `list[str]` for series with name `a`
+Expr.str.to_integer | base | List(String) | Duration(us) | refused rows: invalid series dtype: expected `String`, got `list[str]` for series with name `a`
+Expr.str.to_integer | base | List(String) | Float16 | refused rows: invalid series dtype: expected `String`, got `list[str]` for series with name `a`
+Expr.str.to_integer | base | List(String) | Float32 | refused rows: invalid series dtype: expected `String`, got `list[str]` for series with name `a`
+Expr.str.to_integer | base | List(String) | Float64 | refused rows: invalid series dtype: expected `String`, got `list[str]` for series with name `a`
+Expr.str.to_integer | base | List(String) | Int128 | refused rows: invalid series dtype: expected `String`, got `list[str]` for series with name `a`
+Expr.str.to_integer | base | List(String) | Int16 | refused rows: invalid series dtype: expected `String`, got `list[str]` for series with name `a`
+Expr.str.to_integer | base | List(String) | Int32 | refused rows: invalid series dtype: expected `String`, got `list[str]` for series with name `a`
+Expr.str.to_integer | base | List(String) | Int64 | refused rows: invalid series dtype: expected `String`, got `list[str]` for series with name `a`
+Expr.str.to_integer | base | List(String) | Int8 | refused rows: invalid series dtype: expected `String`, got `list[str]` for series with name `a`
+Expr.str.to_integer | base | List(String) | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | List(String) | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | List(String) | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [10]
+Expr.str.to_integer | base | List(String) | String | refused rows: invalid series dtype: expected `String`, got `list[str]` for series with name `a`
+Expr.str.to_integer | base | List(String) | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.str.to_integer | base | List(String) | Time | refused rows: invalid series dtype: expected `String`, got `list[str]` for series with name `a`
+Expr.str.to_integer | base | List(String) | UInt128 | refused rows: invalid series dtype: expected `String`, got `list[str]` for series with name `a`
+Expr.str.to_integer | base | List(String) | UInt16 | refused rows: invalid series dtype: expected `String`, got `list[str]` for series with name `a`
+Expr.str.to_integer | base | List(String) | UInt32 | refused rows: invalid series dtype: expected `String`, got `list[str]` for series with name `a`
+Expr.str.to_integer | base | List(String) | UInt64 | refused rows: invalid series dtype: expected `String`, got `list[str]` for series with name `a`
+Expr.str.to_integer | base | List(String) | UInt8 | refused rows: invalid series dtype: expected `String`, got `list[str]` for series with name `a`
+Expr.str.to_integer | base | Null | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.str.to_integer | base | Null | Boolean | refused rows: invalid series dtype: expected `String`, got `null` for series with name `a`
+Expr.str.to_integer | base | Null | Date | refused rows: invalid series dtype: expected `String`, got `null` for series with name `a`
+Expr.str.to_integer | base | Null | Datetime(us) | refused rows: invalid series dtype: expected `String`, got `null` for series with name `a`
+Expr.str.to_integer | base | Null | Datetime(us, UTC) | refused rows: invalid series dtype: expected `String`, got `null` for series with name `a`
+Expr.str.to_integer | base | Null | Decimal(10, 2) | refused rows: invalid series dtype: expected `String`, got `null` for series with name `a`
+Expr.str.to_integer | base | Null | Duration(us) | refused rows: invalid series dtype: expected `String`, got `null` for series with name `a`
+Expr.str.to_integer | base | Null | Float16 | refused rows: invalid series dtype: expected `String`, got `null` for series with name `a`
+Expr.str.to_integer | base | Null | Float32 | refused rows: invalid series dtype: expected `String`, got `null` for series with name `a`
+Expr.str.to_integer | base | Null | Float64 | refused rows: invalid series dtype: expected `String`, got `null` for series with name `a`
+Expr.str.to_integer | base | Null | Int128 | refused rows: invalid series dtype: expected `String`, got `null` for series with name `a`
+Expr.str.to_integer | base | Null | Int16 | refused rows: invalid series dtype: expected `String`, got `null` for series with name `a`
+Expr.str.to_integer | base | Null | Int32 | refused rows: invalid series dtype: expected `String`, got `null` for series with name `a`
+Expr.str.to_integer | base | Null | Int64 | refused rows: invalid series dtype: expected `String`, got `null` for series with name `a`
+Expr.str.to_integer | base | Null | Int8 | refused rows: invalid series dtype: expected `String`, got `null` for series with name `a`
+Expr.str.to_integer | base | Null | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Null | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Null | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [10]
+Expr.str.to_integer | base | Null | String | refused rows: invalid series dtype: expected `String`, got `null` for series with name `a`
+Expr.str.to_integer | base | Null | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.str.to_integer | base | Null | Time | refused rows: invalid series dtype: expected `String`, got `null` for series with name `a`
+Expr.str.to_integer | base | Null | UInt128 | refused rows: invalid series dtype: expected `String`, got `null` for series with name `a`
+Expr.str.to_integer | base | Null | UInt16 | refused rows: invalid series dtype: expected `String`, got `null` for series with name `a`
+Expr.str.to_integer | base | Null | UInt32 | refused rows: invalid series dtype: expected `String`, got `null` for series with name `a`
+Expr.str.to_integer | base | Null | UInt64 | refused rows: invalid series dtype: expected `String`, got `null` for series with name `a`
+Expr.str.to_integer | base | Null | UInt8 | refused rows: invalid series dtype: expected `String`, got `null` for series with name `a`
+Expr.str.to_integer | base | String | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.str.to_integer | base | String | Boolean | refused rows: `to_integer` called with invalid base '1'
+Expr.str.to_integer | base | String | Date | allowed Int64 many
+Expr.str.to_integer | base | String | Datetime(us) | allowed Int64 many
+Expr.str.to_integer | base | String | Datetime(us, UTC) | allowed Int64 many
+Expr.str.to_integer | base | String | Decimal(10, 2) | allowed Int64 many
+Expr.str.to_integer | base | String | Duration(us) | allowed Int64 many
+Expr.str.to_integer | base | String | Float16 | allowed Int64 many
+Expr.str.to_integer | base | String | Float32 | allowed Int64 many
+Expr.str.to_integer | base | String | Float64 | allowed Int64 many
+Expr.str.to_integer | base | String | Int128 | allowed Int64 many
+Expr.str.to_integer | base | String | Int16 | allowed Int64 many
+Expr.str.to_integer | base | String | Int32 | allowed Int64 many
+Expr.str.to_integer | base | String | Int64 | allowed Int64 many
+Expr.str.to_integer | base | String | Int8 | allowed Int64 many
+Expr.str.to_integer | base | String | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | String | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | String | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [10]
+Expr.str.to_integer | base | String | String | allowed Int64 many
+Expr.str.to_integer | base | String | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.str.to_integer | base | String | Time | allowed Int64 many
+Expr.str.to_integer | base | String | UInt128 | allowed Int64 many
+Expr.str.to_integer | base | String | UInt16 | allowed Int64 many
+Expr.str.to_integer | base | String | UInt32 | allowed Int64 many
+Expr.str.to_integer | base | String | UInt64 | allowed Int64 many
+Expr.str.to_integer | base | String | UInt8 | allowed Int64 many
+Expr.str.to_integer | base | Struct(x: Int64, y: String) | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.str.to_integer | base | Struct(x: Int64, y: String) | Boolean | refused rows: invalid series dtype: expected `String`, got `struct[2]` for series with name `a`
+Expr.str.to_integer | base | Struct(x: Int64, y: String) | Date | refused rows: invalid series dtype: expected `String`, got `struct[2]` for series with name `a`
+Expr.str.to_integer | base | Struct(x: Int64, y: String) | Datetime(us) | refused rows: invalid series dtype: expected `String`, got `struct[2]` for series with name `a`
+Expr.str.to_integer | base | Struct(x: Int64, y: String) | Datetime(us, UTC) | refused rows: invalid series dtype: expected `String`, got `struct[2]` for series with name `a`
+Expr.str.to_integer | base | Struct(x: Int64, y: String) | Decimal(10, 2) | refused rows: invalid series dtype: expected `String`, got `struct[2]` for series with name `a`
+Expr.str.to_integer | base | Struct(x: Int64, y: String) | Duration(us) | refused rows: invalid series dtype: expected `String`, got `struct[2]` for series with name `a`
+Expr.str.to_integer | base | Struct(x: Int64, y: String) | Float16 | refused rows: invalid series dtype: expected `String`, got `struct[2]` for series with name `a`
+Expr.str.to_integer | base | Struct(x: Int64, y: String) | Float32 | refused rows: invalid series dtype: expected `String`, got `struct[2]` for series with name `a`
+Expr.str.to_integer | base | Struct(x: Int64, y: String) | Float64 | refused rows: invalid series dtype: expected `String`, got `struct[2]` for series with name `a`
+Expr.str.to_integer | base | Struct(x: Int64, y: String) | Int128 | refused rows: invalid series dtype: expected `String`, got `struct[2]` for series with name `a`
+Expr.str.to_integer | base | Struct(x: Int64, y: String) | Int16 | refused rows: invalid series dtype: expected `String`, got `struct[2]` for series with name `a`
+Expr.str.to_integer | base | Struct(x: Int64, y: String) | Int32 | refused rows: invalid series dtype: expected `String`, got `struct[2]` for series with name `a`
+Expr.str.to_integer | base | Struct(x: Int64, y: String) | Int64 | refused rows: invalid series dtype: expected `String`, got `struct[2]` for series with name `a`
+Expr.str.to_integer | base | Struct(x: Int64, y: String) | Int8 | refused rows: invalid series dtype: expected `String`, got `struct[2]` for series with name `a`
+Expr.str.to_integer | base | Struct(x: Int64, y: String) | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Struct(x: Int64, y: String) | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Struct(x: Int64, y: String) | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [10]
+Expr.str.to_integer | base | Struct(x: Int64, y: String) | String | refused rows: invalid series dtype: expected `String`, got `struct[2]` for series with name `a`
+Expr.str.to_integer | base | Struct(x: Int64, y: String) | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.str.to_integer | base | Struct(x: Int64, y: String) | Time | refused rows: invalid series dtype: expected `String`, got `struct[2]` for series with name `a`
+Expr.str.to_integer | base | Struct(x: Int64, y: String) | UInt128 | refused rows: invalid series dtype: expected `String`, got `struct[2]` for series with name `a`
+Expr.str.to_integer | base | Struct(x: Int64, y: String) | UInt16 | refused rows: invalid series dtype: expected `String`, got `struct[2]` for series with name `a`
+Expr.str.to_integer | base | Struct(x: Int64, y: String) | UInt32 | refused rows: invalid series dtype: expected `String`, got `struct[2]` for series with name `a`
+Expr.str.to_integer | base | Struct(x: Int64, y: String) | UInt64 | refused rows: invalid series dtype: expected `String`, got `struct[2]` for series with name `a`
+Expr.str.to_integer | base | Struct(x: Int64, y: String) | UInt8 | refused rows: invalid series dtype: expected `String`, got `struct[2]` for series with name `a`
+Expr.str.to_integer | base | Time | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.str.to_integer | base | Time | Boolean | refused rows: invalid series dtype: expected `String`, got `time` for series with name `a`
+Expr.str.to_integer | base | Time | Date | refused rows: invalid series dtype: expected `String`, got `time` for series with name `a`
+Expr.str.to_integer | base | Time | Datetime(us) | refused rows: invalid series dtype: expected `String`, got `time` for series with name `a`
+Expr.str.to_integer | base | Time | Datetime(us, UTC) | refused rows: invalid series dtype: expected `String`, got `time` for series with name `a`
+Expr.str.to_integer | base | Time | Decimal(10, 2) | refused rows: invalid series dtype: expected `String`, got `time` for series with name `a`
+Expr.str.to_integer | base | Time | Duration(us) | refused rows: invalid series dtype: expected `String`, got `time` for series with name `a`
+Expr.str.to_integer | base | Time | Float16 | refused rows: invalid series dtype: expected `String`, got `time` for series with name `a`
+Expr.str.to_integer | base | Time | Float32 | refused rows: invalid series dtype: expected `String`, got `time` for series with name `a`
+Expr.str.to_integer | base | Time | Float64 | refused rows: invalid series dtype: expected `String`, got `time` for series with name `a`
+Expr.str.to_integer | base | Time | Int128 | refused rows: invalid series dtype: expected `String`, got `time` for series with name `a`
+Expr.str.to_integer | base | Time | Int16 | refused rows: invalid series dtype: expected `String`, got `time` for series with name `a`
+Expr.str.to_integer | base | Time | Int32 | refused rows: invalid series dtype: expected `String`, got `time` for series with name `a`
+Expr.str.to_integer | base | Time | Int64 | refused rows: invalid series dtype: expected `String`, got `time` for series with name `a`
+Expr.str.to_integer | base | Time | Int8 | refused rows: invalid series dtype: expected `String`, got `time` for series with name `a`
+Expr.str.to_integer | base | Time | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Time | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | Time | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [10]
+Expr.str.to_integer | base | Time | String | refused rows: invalid series dtype: expected `String`, got `time` for series with name `a`
+Expr.str.to_integer | base | Time | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.str.to_integer | base | Time | Time | refused rows: invalid series dtype: expected `String`, got `time` for series with name `a`
+Expr.str.to_integer | base | Time | UInt128 | refused rows: invalid series dtype: expected `String`, got `time` for series with name `a`
+Expr.str.to_integer | base | Time | UInt16 | refused rows: invalid series dtype: expected `String`, got `time` for series with name `a`
+Expr.str.to_integer | base | Time | UInt32 | refused rows: invalid series dtype: expected `String`, got `time` for series with name `a`
+Expr.str.to_integer | base | Time | UInt64 | refused rows: invalid series dtype: expected `String`, got `time` for series with name `a`
+Expr.str.to_integer | base | Time | UInt8 | refused rows: invalid series dtype: expected `String`, got `time` for series with name `a`
+Expr.str.to_integer | base | UInt128 | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.str.to_integer | base | UInt128 | Boolean | refused rows: invalid series dtype: expected `String`, got `u128` for series with name `a`
+Expr.str.to_integer | base | UInt128 | Date | refused rows: invalid series dtype: expected `String`, got `u128` for series with name `a`
+Expr.str.to_integer | base | UInt128 | Datetime(us) | refused rows: invalid series dtype: expected `String`, got `u128` for series with name `a`
+Expr.str.to_integer | base | UInt128 | Datetime(us, UTC) | refused rows: invalid series dtype: expected `String`, got `u128` for series with name `a`
+Expr.str.to_integer | base | UInt128 | Decimal(10, 2) | refused rows: invalid series dtype: expected `String`, got `u128` for series with name `a`
+Expr.str.to_integer | base | UInt128 | Duration(us) | refused rows: invalid series dtype: expected `String`, got `u128` for series with name `a`
+Expr.str.to_integer | base | UInt128 | Float16 | refused rows: invalid series dtype: expected `String`, got `u128` for series with name `a`
+Expr.str.to_integer | base | UInt128 | Float32 | refused rows: invalid series dtype: expected `String`, got `u128` for series with name `a`
+Expr.str.to_integer | base | UInt128 | Float64 | refused rows: invalid series dtype: expected `String`, got `u128` for series with name `a`
+Expr.str.to_integer | base | UInt128 | Int128 | refused rows: invalid series dtype: expected `String`, got `u128` for series with name `a`
+Expr.str.to_integer | base | UInt128 | Int16 | refused rows: invalid series dtype: expected `String`, got `u128` for series with name `a`
+Expr.str.to_integer | base | UInt128 | Int32 | refused rows: invalid series dtype: expected `String`, got `u128` for series with name `a`
+Expr.str.to_integer | base | UInt128 | Int64 | refused rows: invalid series dtype: expected `String`, got `u128` for series with name `a`
+Expr.str.to_integer | base | UInt128 | Int8 | refused rows: invalid series dtype: expected `String`, got `u128` for series with name `a`
+Expr.str.to_integer | base | UInt128 | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | UInt128 | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | UInt128 | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [10]
+Expr.str.to_integer | base | UInt128 | String | refused rows: invalid series dtype: expected `String`, got `u128` for series with name `a`
+Expr.str.to_integer | base | UInt128 | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.str.to_integer | base | UInt128 | Time | refused rows: invalid series dtype: expected `String`, got `u128` for series with name `a`
+Expr.str.to_integer | base | UInt128 | UInt128 | refused rows: invalid series dtype: expected `String`, got `u128` for series with name `a`
+Expr.str.to_integer | base | UInt128 | UInt16 | refused rows: invalid series dtype: expected `String`, got `u128` for series with name `a`
+Expr.str.to_integer | base | UInt128 | UInt32 | refused rows: invalid series dtype: expected `String`, got `u128` for series with name `a`
+Expr.str.to_integer | base | UInt128 | UInt64 | refused rows: invalid series dtype: expected `String`, got `u128` for series with name `a`
+Expr.str.to_integer | base | UInt128 | UInt8 | refused rows: invalid series dtype: expected `String`, got `u128` for series with name `a`
+Expr.str.to_integer | base | UInt16 | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.str.to_integer | base | UInt16 | Boolean | refused rows: invalid series dtype: expected `String`, got `u16` for series with name `a`
+Expr.str.to_integer | base | UInt16 | Date | refused rows: invalid series dtype: expected `String`, got `u16` for series with name `a`
+Expr.str.to_integer | base | UInt16 | Datetime(us) | refused rows: invalid series dtype: expected `String`, got `u16` for series with name `a`
+Expr.str.to_integer | base | UInt16 | Datetime(us, UTC) | refused rows: invalid series dtype: expected `String`, got `u16` for series with name `a`
+Expr.str.to_integer | base | UInt16 | Decimal(10, 2) | refused rows: invalid series dtype: expected `String`, got `u16` for series with name `a`
+Expr.str.to_integer | base | UInt16 | Duration(us) | refused rows: invalid series dtype: expected `String`, got `u16` for series with name `a`
+Expr.str.to_integer | base | UInt16 | Float16 | refused rows: invalid series dtype: expected `String`, got `u16` for series with name `a`
+Expr.str.to_integer | base | UInt16 | Float32 | refused rows: invalid series dtype: expected `String`, got `u16` for series with name `a`
+Expr.str.to_integer | base | UInt16 | Float64 | refused rows: invalid series dtype: expected `String`, got `u16` for series with name `a`
+Expr.str.to_integer | base | UInt16 | Int128 | refused rows: invalid series dtype: expected `String`, got `u16` for series with name `a`
+Expr.str.to_integer | base | UInt16 | Int16 | refused rows: invalid series dtype: expected `String`, got `u16` for series with name `a`
+Expr.str.to_integer | base | UInt16 | Int32 | refused rows: invalid series dtype: expected `String`, got `u16` for series with name `a`
+Expr.str.to_integer | base | UInt16 | Int64 | refused rows: invalid series dtype: expected `String`, got `u16` for series with name `a`
+Expr.str.to_integer | base | UInt16 | Int8 | refused rows: invalid series dtype: expected `String`, got `u16` for series with name `a`
+Expr.str.to_integer | base | UInt16 | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | UInt16 | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | UInt16 | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [10]
+Expr.str.to_integer | base | UInt16 | String | refused rows: invalid series dtype: expected `String`, got `u16` for series with name `a`
+Expr.str.to_integer | base | UInt16 | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.str.to_integer | base | UInt16 | Time | refused rows: invalid series dtype: expected `String`, got `u16` for series with name `a`
+Expr.str.to_integer | base | UInt16 | UInt128 | refused rows: invalid series dtype: expected `String`, got `u16` for series with name `a`
+Expr.str.to_integer | base | UInt16 | UInt16 | refused rows: invalid series dtype: expected `String`, got `u16` for series with name `a`
+Expr.str.to_integer | base | UInt16 | UInt32 | refused rows: invalid series dtype: expected `String`, got `u16` for series with name `a`
+Expr.str.to_integer | base | UInt16 | UInt64 | refused rows: invalid series dtype: expected `String`, got `u16` for series with name `a`
+Expr.str.to_integer | base | UInt16 | UInt8 | refused rows: invalid series dtype: expected `String`, got `u16` for series with name `a`
+Expr.str.to_integer | base | UInt32 | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.str.to_integer | base | UInt32 | Boolean | refused rows: invalid series dtype: expected `String`, got `u32` for series with name `a`
+Expr.str.to_integer | base | UInt32 | Date | refused rows: invalid series dtype: expected `String`, got `u32` for series with name `a`
+Expr.str.to_integer | base | UInt32 | Datetime(us) | refused rows: invalid series dtype: expected `String`, got `u32` for series with name `a`
+Expr.str.to_integer | base | UInt32 | Datetime(us, UTC) | refused rows: invalid series dtype: expected `String`, got `u32` for series with name `a`
+Expr.str.to_integer | base | UInt32 | Decimal(10, 2) | refused rows: invalid series dtype: expected `String`, got `u32` for series with name `a`
+Expr.str.to_integer | base | UInt32 | Duration(us) | refused rows: invalid series dtype: expected `String`, got `u32` for series with name `a`
+Expr.str.to_integer | base | UInt32 | Float16 | refused rows: invalid series dtype: expected `String`, got `u32` for series with name `a`
+Expr.str.to_integer | base | UInt32 | Float32 | refused rows: invalid series dtype: expected `String`, got `u32` for series with name `a`
+Expr.str.to_integer | base | UInt32 | Float64 | refused rows: invalid series dtype: expected `String`, got `u32` for series with name `a`
+Expr.str.to_integer | base | UInt32 | Int128 | refused rows: invalid series dtype: expected `String`, got `u32` for series with name `a`
+Expr.str.to_integer | base | UInt32 | Int16 | refused rows: invalid series dtype: expected `String`, got `u32` for series with name `a`
+Expr.str.to_integer | base | UInt32 | Int32 | refused rows: invalid series dtype: expected `String`, got `u32` for series with name `a`
+Expr.str.to_integer | base | UInt32 | Int64 | refused rows: invalid series dtype: expected `String`, got `u32` for series with name `a`
+Expr.str.to_integer | base | UInt32 | Int8 | refused rows: invalid series dtype: expected `String`, got `u32` for series with name `a`
+Expr.str.to_integer | base | UInt32 | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | UInt32 | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | UInt32 | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [10]
+Expr.str.to_integer | base | UInt32 | String | refused rows: invalid series dtype: expected `String`, got `u32` for series with name `a`
+Expr.str.to_integer | base | UInt32 | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.str.to_integer | base | UInt32 | Time | refused rows: invalid series dtype: expected `String`, got `u32` for series with name `a`
+Expr.str.to_integer | base | UInt32 | UInt128 | refused rows: invalid series dtype: expected `String`, got `u32` for series with name `a`
+Expr.str.to_integer | base | UInt32 | UInt16 | refused rows: invalid series dtype: expected `String`, got `u32` for series with name `a`
+Expr.str.to_integer | base | UInt32 | UInt32 | refused rows: invalid series dtype: expected `String`, got `u32` for series with name `a`
+Expr.str.to_integer | base | UInt32 | UInt64 | refused rows: invalid series dtype: expected `String`, got `u32` for series with name `a`
+Expr.str.to_integer | base | UInt32 | UInt8 | refused rows: invalid series dtype: expected `String`, got `u32` for series with name `a`
+Expr.str.to_integer | base | UInt64 | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.str.to_integer | base | UInt64 | Boolean | refused rows: invalid series dtype: expected `String`, got `u64` for series with name `a`
+Expr.str.to_integer | base | UInt64 | Date | refused rows: invalid series dtype: expected `String`, got `u64` for series with name `a`
+Expr.str.to_integer | base | UInt64 | Datetime(us) | refused rows: invalid series dtype: expected `String`, got `u64` for series with name `a`
+Expr.str.to_integer | base | UInt64 | Datetime(us, UTC) | refused rows: invalid series dtype: expected `String`, got `u64` for series with name `a`
+Expr.str.to_integer | base | UInt64 | Decimal(10, 2) | refused rows: invalid series dtype: expected `String`, got `u64` for series with name `a`
+Expr.str.to_integer | base | UInt64 | Duration(us) | refused rows: invalid series dtype: expected `String`, got `u64` for series with name `a`
+Expr.str.to_integer | base | UInt64 | Float16 | refused rows: invalid series dtype: expected `String`, got `u64` for series with name `a`
+Expr.str.to_integer | base | UInt64 | Float32 | refused rows: invalid series dtype: expected `String`, got `u64` for series with name `a`
+Expr.str.to_integer | base | UInt64 | Float64 | refused rows: invalid series dtype: expected `String`, got `u64` for series with name `a`
+Expr.str.to_integer | base | UInt64 | Int128 | refused rows: invalid series dtype: expected `String`, got `u64` for series with name `a`
+Expr.str.to_integer | base | UInt64 | Int16 | refused rows: invalid series dtype: expected `String`, got `u64` for series with name `a`
+Expr.str.to_integer | base | UInt64 | Int32 | refused rows: invalid series dtype: expected `String`, got `u64` for series with name `a`
+Expr.str.to_integer | base | UInt64 | Int64 | refused rows: invalid series dtype: expected `String`, got `u64` for series with name `a`
+Expr.str.to_integer | base | UInt64 | Int8 | refused rows: invalid series dtype: expected `String`, got `u64` for series with name `a`
+Expr.str.to_integer | base | UInt64 | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | UInt64 | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | UInt64 | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [10]
+Expr.str.to_integer | base | UInt64 | String | refused rows: invalid series dtype: expected `String`, got `u64` for series with name `a`
+Expr.str.to_integer | base | UInt64 | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.str.to_integer | base | UInt64 | Time | refused rows: invalid series dtype: expected `String`, got `u64` for series with name `a`
+Expr.str.to_integer | base | UInt64 | UInt128 | refused rows: invalid series dtype: expected `String`, got `u64` for series with name `a`
+Expr.str.to_integer | base | UInt64 | UInt16 | refused rows: invalid series dtype: expected `String`, got `u64` for series with name `a`
+Expr.str.to_integer | base | UInt64 | UInt32 | refused rows: invalid series dtype: expected `String`, got `u64` for series with name `a`
+Expr.str.to_integer | base | UInt64 | UInt64 | refused rows: invalid series dtype: expected `String`, got `u64` for series with name `a`
+Expr.str.to_integer | base | UInt64 | UInt8 | refused rows: invalid series dtype: expected `String`, got `u64` for series with name `a`
+Expr.str.to_integer | base | UInt8 | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.str.to_integer | base | UInt8 | Boolean | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
+Expr.str.to_integer | base | UInt8 | Date | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
+Expr.str.to_integer | base | UInt8 | Datetime(us) | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
+Expr.str.to_integer | base | UInt8 | Datetime(us, UTC) | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
+Expr.str.to_integer | base | UInt8 | Decimal(10, 2) | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
+Expr.str.to_integer | base | UInt8 | Duration(us) | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
+Expr.str.to_integer | base | UInt8 | Float16 | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
+Expr.str.to_integer | base | UInt8 | Float32 | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
+Expr.str.to_integer | base | UInt8 | Float64 | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
+Expr.str.to_integer | base | UInt8 | Int128 | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
+Expr.str.to_integer | base | UInt8 | Int16 | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
+Expr.str.to_integer | base | UInt8 | Int32 | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
+Expr.str.to_integer | base | UInt8 | Int64 | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
+Expr.str.to_integer | base | UInt8 | Int8 | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
+Expr.str.to_integer | base | UInt8 | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | UInt8 | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.str.to_integer | base | UInt8 | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [10]
+Expr.str.to_integer | base | UInt8 | String | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
+Expr.str.to_integer | base | UInt8 | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.str.to_integer | base | UInt8 | Time | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
+Expr.str.to_integer | base | UInt8 | UInt128 | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
+Expr.str.to_integer | base | UInt8 | UInt16 | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
+Expr.str.to_integer | base | UInt8 | UInt32 | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
+Expr.str.to_integer | base | UInt8 | UInt64 | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
+Expr.str.to_integer | base | UInt8 | UInt8 | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
 Expr.str.to_lowercase | - | Array(Int64, 2) | - | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
 Expr.str.to_lowercase | - | Boolean | - | refused rows: invalid series dtype: expected `String`, got `bool` for series with name `a`
 Expr.str.to_lowercase | - | Date | - | refused rows: invalid series dtype: expected `String`, got `date` for series with name `a`
@@ -173246,6 +174052,32 @@ Expr.str.to_lowercase | - | UInt16 | - | refused rows: invalid series dtype: exp
 Expr.str.to_lowercase | - | UInt32 | - | refused rows: invalid series dtype: expected `String`, got `u32` for series with name `a`
 Expr.str.to_lowercase | - | UInt64 | - | refused rows: invalid series dtype: expected `String`, got `u64` for series with name `a`
 Expr.str.to_lowercase | - | UInt8 | - | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
+Expr.str.to_time | - | Array(Int64, 2) | - | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
+Expr.str.to_time | - | Boolean | - | refused rows: invalid series dtype: expected `String`, got `bool` for series with name `a`
+Expr.str.to_time | - | Date | - | refused rows: invalid series dtype: expected `String`, got `date` for series with name `a`
+Expr.str.to_time | - | Datetime(us) | - | refused rows: invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`
+Expr.str.to_time | - | Datetime(us, UTC) | - | refused rows: invalid series dtype: expected `String`, got `datetime[μs, UTC]` for series with name `a`
+Expr.str.to_time | - | Decimal(10, 2) | - | refused rows: invalid series dtype: expected `String`, got `decimal[10,2]` for series with name `a`
+Expr.str.to_time | - | Duration(us) | - | refused rows: invalid series dtype: expected `String`, got `duration[μs]` for series with name `a`
+Expr.str.to_time | - | Float16 | - | refused rows: invalid series dtype: expected `String`, got `f16` for series with name `a`
+Expr.str.to_time | - | Float32 | - | refused rows: invalid series dtype: expected `String`, got `f32` for series with name `a`
+Expr.str.to_time | - | Float64 | - | refused rows: invalid series dtype: expected `String`, got `f64` for series with name `a`
+Expr.str.to_time | - | Int128 | - | refused rows: invalid series dtype: expected `String`, got `i128` for series with name `a`
+Expr.str.to_time | - | Int16 | - | refused rows: invalid series dtype: expected `String`, got `i16` for series with name `a`
+Expr.str.to_time | - | Int32 | - | refused rows: invalid series dtype: expected `String`, got `i32` for series with name `a`
+Expr.str.to_time | - | Int64 | - | refused rows: invalid series dtype: expected `String`, got `i64` for series with name `a`
+Expr.str.to_time | - | Int8 | - | refused rows: invalid series dtype: expected `String`, got `i8` for series with name `a`
+Expr.str.to_time | - | List(Int64) | - | refused rows: invalid series dtype: expected `String`, got `list[i64]` for series with name `a`
+Expr.str.to_time | - | List(String) | - | refused rows: invalid series dtype: expected `String`, got `list[str]` for series with name `a`
+Expr.str.to_time | - | Null | - | refused rows: invalid series dtype: expected `String`, got `null` for series with name `a`
+Expr.str.to_time | - | String | - | allowed Time many
+Expr.str.to_time | - | Struct(x: Int64, y: String) | - | refused rows: invalid series dtype: expected `String`, got `struct[2]` for series with name `a`
+Expr.str.to_time | - | Time | - | refused rows: invalid series dtype: expected `String`, got `time` for series with name `a`
+Expr.str.to_time | - | UInt128 | - | refused rows: invalid series dtype: expected `String`, got `u128` for series with name `a`
+Expr.str.to_time | - | UInt16 | - | refused rows: invalid series dtype: expected `String`, got `u16` for series with name `a`
+Expr.str.to_time | - | UInt32 | - | refused rows: invalid series dtype: expected `String`, got `u32` for series with name `a`
+Expr.str.to_time | - | UInt64 | - | refused rows: invalid series dtype: expected `String`, got `u64` for series with name `a`
+Expr.str.to_time | - | UInt8 | - | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
 Expr.str.to_titlecase | - | Array(Int64, 2) | - | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
 Expr.str.to_titlecase | - | Boolean | - | refused rows: invalid series dtype: expected `String`, got `bool` for series with name `a`
 Expr.str.to_titlecase | - | Date | - | refused rows: invalid series dtype: expected `String`, got `date` for series with name `a`

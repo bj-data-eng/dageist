@@ -10931,6 +10931,155 @@
       ]
     },
     {
+      "id": "Expr.str.strptime",
+      "applies": "expression",
+      "grouped": null,
+      "family": "conversion",
+      "name": "str.strptime",
+      "hint": "text read as a date, a moment or a time of day, by a format",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "dtype",
+          "shown": "dtype",
+          "label": "as",
+          "kind": {
+            "kind": "dtype"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "format",
+          "shown": "format",
+          "label": "as formatted by",
+          "kind": {
+            "kind": "value",
+            "type": "string"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "strict",
+          "shown": "strict",
+          "label": "refuse text that does not read",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": true
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "exact",
+          "shown": "exact",
+          "label": "the whole text must match",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": true
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "cache",
+          "shown": "cache",
+          "label": "remember what it converted",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": true
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "ambiguous",
+          "shown": "ambiguous",
+          "label": "a clock read twice is",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "earliest",
+                "shown": "earliest"
+              },
+              {
+                "word": "latest",
+                "shown": "latest"
+              },
+              {
+                "word": "raise",
+                "shown": "raise"
+              },
+              {
+                "word": "null",
+                "shown": "null"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "text",
+            "value": "raise"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "raise"
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.str.tail",
       "applies": "expression",
       "grouped": null,
@@ -10960,6 +11109,385 @@
       ]
     },
     {
+      "id": "Expr.str.to_date",
+      "applies": "expression",
+      "grouped": null,
+      "family": "conversion",
+      "name": "str.to_date",
+      "hint": "text read as a date",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "format",
+          "shown": "format",
+          "label": "as formatted by",
+          "kind": {
+            "kind": "value",
+            "type": "string"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "strict",
+          "shown": "strict",
+          "label": "refuse text that does not read",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": true
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "exact",
+          "shown": "exact",
+          "label": "the whole text must match",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": true
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "cache",
+          "shown": "cache",
+          "label": "remember what it converted",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": true
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.str.to_datetime",
+      "applies": "expression",
+      "grouped": null,
+      "family": "conversion",
+      "name": "str.to_datetime",
+      "hint": "text read as a moment",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "format",
+          "shown": "format",
+          "label": "as formatted by",
+          "kind": {
+            "kind": "value",
+            "type": "string"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "time_unit",
+          "shown": "time_unit",
+          "label": "unit",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "ns",
+                "shown": "ns"
+              },
+              {
+                "word": "us",
+                "shown": "us"
+              },
+              {
+                "word": "ms",
+                "shown": "ms"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "time_zone",
+          "shown": "time_zone",
+          "label": "in",
+          "kind": {
+            "kind": "timeZone",
+            "none": {
+              "shown": "None",
+              "hint": "reads the moments with no time zone, or in UTC where the format holds an offset"
+            }
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "strict",
+          "shown": "strict",
+          "label": "refuse text that does not read",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": true
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "exact",
+          "shown": "exact",
+          "label": "the whole text must match",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": true
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "cache",
+          "shown": "cache",
+          "label": "remember what it converted",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": true
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "ambiguous",
+          "shown": "ambiguous",
+          "label": "a clock read twice is",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "earliest",
+                "shown": "earliest"
+              },
+              {
+                "word": "latest",
+                "shown": "latest"
+              },
+              {
+                "word": "raise",
+                "shown": "raise"
+              },
+              {
+                "word": "null",
+                "shown": "null"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "text",
+            "value": "raise"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "raise"
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.str.to_decimal",
+      "applies": "expression",
+      "grouped": null,
+      "family": "conversion",
+      "name": "str.to_decimal",
+      "hint": "text read as a decimal of 38 digits",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "scale",
+          "shown": "scale",
+          "label": "digits after the point",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.str.to_integer",
+      "applies": "expression",
+      "grouped": null,
+      "family": "conversion",
+      "name": "str.to_integer",
+      "hint": "text read as a whole number in a base",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "base",
+          "shown": "base",
+          "label": "in base",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 10
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 10,
+            "shown": "10"
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "dtype",
+          "shown": "dtype",
+          "label": "as",
+          "kind": {
+            "kind": "dtype"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "other"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "strict",
+          "shown": "strict",
+          "label": "refuse text that does not read",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": true
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.str.to_lowercase",
       "applies": "expression",
       "grouped": null,
@@ -10969,6 +11497,78 @@
       "head": null,
       "lazy": true,
       "parameters": []
+    },
+    {
+      "id": "Expr.str.to_time",
+      "applies": "expression",
+      "grouped": null,
+      "family": "conversion",
+      "name": "str.to_time",
+      "hint": "text read as a time of day",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "format",
+          "shown": "format",
+          "label": "as formatted by",
+          "kind": {
+            "kind": "value",
+            "type": "string"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "strict",
+          "shown": "strict",
+          "label": "refuse text that does not read",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": true
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "cache",
+          "shown": "cache",
+          "label": "remember what it converted",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": true
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
     },
     {
       "id": "Expr.str.to_titlecase",

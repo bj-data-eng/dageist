@@ -187,6 +187,8 @@ fn specimen(entry: &Entry, name: &str, kind: Kind, frames: &Frames) -> Argument 
         Kind::Value(ValueType::Date) => panic!("{id}.{name} needs a built date specimen"),
         Kind::Flag => Argument::Flag(Some(false)),
         Kind::Choice(words) => Argument::Choice(words[0].to_owned()),
+        // `strptime` reads the text as a date, a moment or a time of day, and refuses any other dtype.
+        Kind::Dtype if id == "Expr.str.strptime" => Argument::Dtype(DataType::Date),
         Kind::Dtype => Argument::Dtype(DataType::Int64),
         Kind::Duration => Argument::Duration(
             match id {

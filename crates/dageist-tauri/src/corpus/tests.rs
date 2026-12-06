@@ -405,6 +405,22 @@ const NOT_HELD: &[(&str, &str)] = &[
         "no document the corpus plans gives the key of an exponentially weighted method of a length of time as one value beside many values or many beside one; the grid of the keys holds each cell of it to Polars",
     ),
     (
+        "decimal-scale-is-in-range",
+        "no document the corpus plans reads text as a decimal of a scale below nothing or past the 38 digits; the grid of the settings holds each cell of it to Polars and to Python's own refusal",
+    ),
+    (
+        "integer-base-fits-thirty-two-bits",
+        "no document the corpus plans reads text as a whole number in a base typed in below nothing or past 32 bits; the grid of the bases holds each cell of it to Polars",
+    ),
+    (
+        "strptime-dtype-is-a-time",
+        "no document the corpus plans gives `strptime` a dtype that is no date, moment or time of day; the grid of the dtypes holds each cell of it to Python's own refusal",
+    ),
+    (
+        "time-format-is-readable",
+        "no document the corpus plans gives a method that reads text as a date or a moment a format of hours without minutes, seconds without hours or a 12-hour clock without its meridiem; the grid of the formats holds each cell of it to Polars",
+    ),
+    (
         "rolling-key-matches-the-values",
         "no document the corpus plans gives the key of a rolling window of a length of time as one value beside many values or many beside one; the grid of the keys holds each cell of it to Polars",
     ),

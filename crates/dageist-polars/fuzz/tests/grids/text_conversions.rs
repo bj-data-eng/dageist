@@ -610,7 +610,51 @@ impl Point {
 }
 
 fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
-    question.judge(point.spec().and_then(|spec| case_of(&spec)))
+    let spec = point.spec();
+    let held = spec.as_ref().is_ok_and(|spec| spec.stand == select());
+    let case = spec.and_then(|spec| case_of(&spec));
+    let held_to_polars = case
+        .as_ref()
+        .ok()
+        .filter(|_| held)
+        .map(unit_and_zone_polars_gives);
+    let judged = question.judge(case);
+    match (judged.outcome(), held_to_polars.flatten()) {
+        (Outcome::BothAllow, Some(difference)) => Judged::new(Outcome::DtypeDiffers(difference)),
+        _ => judged,
+    }
+}
+
+/// Where the walk and Polars give a different dtype to what a conversion of text makes, in the
+/// words of how: the class the grid holds a dtype to does not tell a unit or a zone apart, so the
+/// dtype the call makes is held to the dtype Polars plans for it, as its name says it, where both
+/// allow the step.
+fn unit_and_zone_polars_gives(case: &Case) -> Option<String> {
+    let step = &case.document.steps()[0];
+    let dageist_engine_contract::Value::Many(items) = step.call().argument("exprs")? else {
+        return None;
+    };
+    let dageist_engine_contract::Value::Expression(expression) = items.first()? else {
+        return None;
+    };
+    let made = expression.links().last()?;
+    let claimed = dageist_catalog::call::read_as(made, dageist_polars_fuzz::entry_of(made))?;
+    let no_tables = |_: &str| None;
+    let planned = dageist_polars_fuzz::panics::watch(|| {
+        dageist_polars_fuzz::ask::plan(
+            step,
+            0,
+            &case.working,
+            dageist_polars_fuzz::ask::Connected::tables(&no_tables),
+        )
+    })
+    .ok()??;
+    let dageist_polars_fuzz::ask::Said::Dtype(_, said, _) = planned.traces.last()?.links.last()?
+    else {
+        return None;
+    };
+    let claimed = dageist_catalog::allowed::dtype_name(&claimed);
+    (claimed != *said).then(|| format!("the call makes {claimed}, Polars plans {said}"))
 }
 
 /// Why the grids that cross the arguments stand in a select only.
@@ -1275,7 +1319,7 @@ fn base_labels() -> BaseLabels {
     };
     for (label, base) in bases("base").iter() {
         match base {
-            Base::Literal(Written::Integer(_), Some(word)) => {
+            Base::Literal(Written::Integer(number), Some(word)) => {
                 let dtype = word.as_str();
                 if ["Date", "Time", "Float16", "String"].contains(&dtype)
                     || dtype.starts_with("Datetime")
@@ -1283,7 +1327,13 @@ fn base_labels() -> BaseLabels {
                 {
                     labels.cast_by_polars.push(label.to_owned());
                 }
-                if ["Date", "Time", "Int8", "UInt8"].contains(&dtype) {
+                // The walk reads a whole number typed as a whole number, and refuses one outside 32
+                // bits by a rule of its own, so that the build's refusal there is no line's to
+                // name; it reads none typed as a date or a time of day.
+                if ["Date", "Time"].contains(&dtype)
+                    || (["Int8", "UInt8"].contains(&dtype)
+                        && (0..=i64::from(u32::MAX)).contains(number))
+                {
                     labels.cast_by_the_build.push(label.to_owned());
                 }
             }

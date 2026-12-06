@@ -179,6 +179,13 @@ pub fn left_out() -> &'static [LeftOut] {
 // - `polars.concat` takes several tables, which are no receiver of a step: a step is a method
 //   of the table before it, and a function that gives a table from a list of them is not an
 //   entry of any applies-to the catalogue has.
+//
+// Forms of a catalogued parameter that wait:
+//
+// - `ambiguous` of `Expr.str.strptime` and `to_datetime`, as of `Expr.dt.replace`, `replace_time_zone`
+//   and `polars.datetime`, takes in Python one of its words or an expression, which reads a word
+//   for each row. The catalogue takes the word, a choice, and the expression waits for a way to give
+//   a column of words where a choice stands.
 const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.__abs__", Reason::NeverOffered),
     LeftOut::new("Expr.__add__", Reason::NeverOffered),
@@ -350,12 +357,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.str.json_path_match", Reason::NotYetCatalogued),
     LeftOut::new("Expr.str.normalize", Reason::NotYetCatalogued),
     LeftOut::new("Expr.str.replace_many", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.str.strptime", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.str.to_date", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.str.to_datetime", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.str.to_decimal", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.str.to_integer", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.str.to_time", Reason::NotYetCatalogued),
     LeftOut::new("Expr.struct.__getitem__", Reason::NotYetCatalogued),
     LeftOut::new("Expr.struct.eval", Reason::NotYetCatalogued),
     LeftOut::new("Expr.struct.with_fields", Reason::NotYetCatalogued),

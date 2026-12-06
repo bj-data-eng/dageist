@@ -142,12 +142,14 @@ fn every_default_the_catalogue_writes_is_read_as_the_value_its_kind_holds() {
             let context = format!("{} {}", entry.id().as_str(), parameter.name());
             let value = parameter.default().value();
             match (parameter.kind(), &value) {
-                // The dtype that `int_range` gives is the name Python writes, `Int64`, which is no
-                // value the engine reads: the build gives it where the parameter is not.
+                // The dtype that `int_range` and `to_integer` give is the name Python writes, `Int64`,
+                // which is no value the engine reads: the build gives it where the parameter is not.
                 (Kind::Dtype, DefaultValue::Other) => {
-                    assert_eq!(
-                        (entry.id().as_str(), parameter.name()),
-                        ("polars.int_range", "dtype"),
+                    assert!(
+                        matches!(
+                            (entry.id().as_str(), parameter.name()),
+                            ("polars.int_range" | "Expr.str.to_integer", "dtype")
+                        ),
                         "{context}"
                     );
                 }
@@ -279,7 +281,7 @@ fn every_default_of_the_inventory_that_python_writes_as_a_literal_is_read() {
 }
 
 #[test]
-fn only_the_rows_a_method_counts_and_the_base_of_log_are_expressions_with_a_default_that_is_a_value()
+fn only_the_rows_a_method_counts_and_the_bases_of_log_and_to_integer_are_expressions_with_a_default_that_is_a_value()
  {
     // The document judges an expression to be at its default only for a parameter that counts
     // rows and has a whole number for its default (`Role::Count`), which is `shift(n=1)`. The
@@ -348,6 +350,12 @@ fn only_the_rows_a_method_counts_and_the_base_of_log_are_expressions_with_a_defa
                 DefaultValue::Integer(1)
             ),
             ("Expr.shift", "n", Role::Count, DefaultValue::Integer(1)),
+            (
+                "Expr.str.to_integer",
+                "base",
+                Role::Plain,
+                DefaultValue::Integer(10)
+            ),
             ("Expr.tail", "n", Role::Count, DefaultValue::Integer(10)),
             ("Expr.top_k", "k", Role::Count, DefaultValue::Integer(5)),
             (

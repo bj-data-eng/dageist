@@ -186,7 +186,7 @@ fn from_polars_value(dtype: Dtype, value: &AnyValue<'_>) -> Result<Scalar, Scala
     Scalar::new(dtype, payload)
 }
 
-const fn from_polars_unit(unit: PolarsTimeUnit) -> TimeUnit {
+pub(crate) const fn from_polars_unit(unit: PolarsTimeUnit) -> TimeUnit {
     match unit {
         PolarsTimeUnit::Nanoseconds => TimeUnit::Nanoseconds,
         PolarsTimeUnit::Microseconds => TimeUnit::Microseconds,
@@ -194,7 +194,7 @@ const fn from_polars_unit(unit: PolarsTimeUnit) -> TimeUnit {
     }
 }
 
-const fn to_polars_unit(unit: TimeUnit) -> PolarsTimeUnit {
+pub(crate) const fn to_polars_unit(unit: TimeUnit) -> PolarsTimeUnit {
     match unit {
         TimeUnit::Nanoseconds => PolarsTimeUnit::Nanoseconds,
         TimeUnit::Microseconds => PolarsTimeUnit::Microseconds,

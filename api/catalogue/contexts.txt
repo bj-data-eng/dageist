@@ -57,6 +57,7 @@
 #   array-cut-keeps-its-dtype: the first values, the last values and a part of an array of moments, dates, times, lengths of time or decimals are not cut as an array, with `as_array` set: Polars gives the schema of the array it makes the dtype of its elements, and the rows of it the whole numbers they are stored as.
 #   arrays-meet-at-one-width: arrays that meet, as the operands of a method or the values of a condition, and give an array, or that one is looked up in, must be of one width, which must be known: Polars refuses to add arrays of two widths or to look one up in the other, and gives a list where it fills one with the other or takes one for a value of a condition and the other for another.
 #   condition-predicate-is-boolean: a condition's predicate must be Boolean.
+#   decimal-scale-is-in-range: the scale `to_decimal` is given is a whole number from nothing to 38, the digits of the decimal it makes: Python cannot pass a scale below nothing on as the unsigned whole number Polars asks for and refuses it before asking Polars, and Polars refuses a scale above the 38 digits of the decimal it makes, whatever the text, in both its engines, on a table with rows or none.
 #   duration-is-valid: a duration typed in must be a duration string Polars reads.
 #   element-dtype-is-implemented: a method of lists and arrays must be given an element dtype that Polars implements it for: it panics for the others where the rows run, on a thread of its own that its streaming executor may not recover from.
 #   element-dtype-is-measured: a method whose answer depends on the element dtype of a list or an array must be given one the tables measure it on, the whole numbers, the floats, text, booleans, dates and datetimes: Polars is not asked of another, which it may panic on.
@@ -72,6 +73,7 @@
 #   grouped-names-are-distinct: the columns a group by gives must be named differently: a key is named by the column it reads or the name it is given, an aggregate by the column its chain reads or the name it is given, and Polars refuses two that are named alike, as a key and an aggregate of the same column are.
 #   having-casts-to-boolean: a having's predicate must be a value Polars casts to a Boolean to keep a group or not: a Boolean, a number, or null where it stands alone, and not text, a date, a list or a struct, which it refuses when it runs the rows; beside another predicate, which Polars combines it with as the predicates of a filter are, it must be a Boolean.
 #   having-gives-one-value: a having's predicate must give one value for each group: the values of the group, as a column or a method that keeps some of them gives, are a list that Polars cannot cast to a Boolean when it runs the rows, so give an aggregate such as the sum, the first value, whether all are true, or a count compared with a number.
+#   integer-base-fits-thirty-two-bits: the base `to_integer` is given, where it is typed in, is a whole number that an unsigned whole number of 32 bits holds, from nothing to 4294967295: Polars casts it to one, strictly, and refuses a base below nothing or past that, whatever the text, in both its engines, on a table with rows or none; a base that is no base of a number, as 0, 1 and one above 36 are, it refuses only where it reads a text, which the rows decide.
 #   is-in-takes-a-list: is_in must be given a list or an array to look the value up in, or a collection imploded, and not a collection nested as deeply as the value it follows, as a column of its own dtype is: Polars deprecates that form as ambiguous (pola-rs/polars#22149) and panics on one value looked up in another, so give a list, or the collection imploded.
 #   join-key-names-are-not-repeated: a join may not pair the same two output column names twice: where two keys on one side are named alike, the keys they are paired with must be named differently.
 #   kept-order-needs-keys-of-the-rows: where `maintain_order` keeps the order of the groups, a key must give one value or as many as the table has rows: Polars refuses a key that takes some of the values, as head, filter and drop_nulls do, for lengths that differ where the arguments or the data make it fewer, so give the key as a column, or leave the order unset.
@@ -92,11 +94,13 @@
 #   rolling-key-matches-the-values: the key a rolling window of a length of time follows must be given as many values as the values the window follows: where the values the window follows hold any, Polars refuses a key of one value beside many values, of many beside one, and of none beside any, as of another length, in both its engines, on a table with rows or none; where they hold none, as on a table with no rows or after a condition that keeps no row, it takes a key of any number of values, which it does not read; a key whose count of values that the data or the arguments decide is not known to be theirs is refused too.
 #   rolling-min-samples-fits-the-window: the samples a rolling window needs to give a value may be no more than the window holds: Polars refuses a `min_samples` above the `window_size` of the sum, the smallest, the largest, the mean, the median, the standard deviation, the variance, a quantile and a rank of a window of a count of values, whatever the values, in its in-memory engine, and in its streaming engine where the values the window follows hold any, as one value or the rows of a table with rows do; where they hold none, as on a table with no rows or after a condition that keeps no row, its streaming engine gives nothing; the skew and the kurtosis give nothing for it and are not refused.
 #   rolling-values-are-not-a-struct: the mean, the median, a quantile, the standard deviation and the variance of the values in a window may not be asked of a struct: Polars casts the struct to numbers field by field, and panics where it reads the rows, whatever the window, the key and the fields, in both its engines; take the statistic of a field of the struct.
+#   strptime-dtype-is-a-time: the dtype `strptime` is given is `Date`, `Datetime` or `Time`: Python reads it to choose the method it calls and refuses any other before it asks Polars, whatever the text, saying that `dtype` must be of type {Date, Datetime, Time}.
 #   struct-arithmetic-needs-numbers: arithmetic with a struct needs its fields to be numbers: Polars refuses the absolute value, the negation, the sign, a clip and a power of a struct whatever its fields are, and the sum, the difference, the product and the quotients of one that has a field of text, a date, a moment or a time.
 #   struct-is-filled-forward-or-backward: a struct is filled by a strategy only forward or backward: Polars refuses the smallest, the largest, the mean, zero and one where the struct holds a null, which a pivot's missing cells make, and does nothing where it holds none.
 #   struct-is-no-bound-of-a-literal: a struct may not be the bound of the clip of a literal: Polars reads the struct as the bound of the number it clips through a kernel that borrows the number's series from it, and panics, in both its engines, where the literal is a number, and refuses the clip of a text, a flag or a null; clip a field of the struct, or clip a column.
 #   struct-key-is-not-filled-with-a-number: a struct may not be filled with a number typed without a dtype, or one that the calls that keep it open make of it, where it is a key of a group by: Polars fills it with a struct of the number, and its streaming engine panics where the filled struct is a key of the groups, or refuses the cast of the number to a text field of the struct; fill the struct with a struct, or fill its fields.
-#   time-zone-is-valid: a time zone must be one Polars reads.
+#   time-format-is-readable: the format given to a method that reads text as a date or a moment, where it is exact, is one Polars can compile: it refuses a format with the hours or the minutes without the other, with the seconds and no hours, or with a 12-hour clock without a meridiem or a meridiem without a 12-hour clock, whatever the text, in both its engines, on a table with rows or none; it compiles no such format for a time of day, nor for a method that is not exact, which reads the text the rows hold.
+#   time-zone-is-valid: a time zone must be one Polars reads: a name of the time zone database or a fixed offset, and not, for the moment a method of text reads by a format that holds no offset, the selector `*`, which stands for every zone in a dtype and is no zone a moment is made in. Where the format is given, Polars refuses it, in both its engines, whatever the text, on a table with rows or none. Where it infers the format it refuses it as soon as it reads a row, but for a call that is not strict, whose moments are all null: in both engines for `earliest` and `latest` and in the in-memory engine for `raise` and `null`, whose streaming engine refuses them, and for a table with no rows, which both give an empty column. The walk refuses it there too, as a moment of no zone gives nothing a later step can read.
 #   to-struct-names-are-distinct: no two names given to the fields of a struct that a list or an array is made may be alike: Polars 2.2.0 accepts them and builds a struct that disagrees with itself, as its dtype and its series hold two fields of one name, and refuses the same names for a struct made of columns or renamed.
 #   values-meet-in-count: the values a call meets must be one value, which meets each of the others, or as many as one another: a count of values that the data or the arguments decide, as the first values of a column or the values that differ are, is not the table's rows and not another count it is not known to equal, and a replacement's new values and default are not a count of more than one value beside the one value they are met by: Polars' in-memory engine broadcasts the one value to them and not they to it, and refuses them as of another length, where its streaming engine, which a step runs on, runs a default of the rows beside one value, which the rule refuses for both.
 #   window-input-is-not-counted: a window takes a value as long as its group, and a count of values that the data or the arguments decide is not, nor is the one value that a method took of one value, unless the window joins the values of a group into a list or explodes them.
@@ -112,7 +116,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 29880 combinations: 20650 allowed; 4024 refused when Polars resolved the schema, 5206 when it ran the rows, 0 when it ran the empty table.
+# 30420 combinations: 21034 allowed; 4084 refused when Polars resolved the schema, 5302 when it ran the rows, 0 when it ran the empty table.
 #
 ChainedThen.otherwise | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed -
 ChainedThen.otherwise | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed -
@@ -26214,6 +26218,96 @@ Expr.str.strip_suffix | sort > over.partition_by | continues | String | String |
 Expr.str.strip_suffix | sort > over.partition_by | ends | String | String | - | allowed String many
 Expr.str.strip_suffix | sort | continues | String | String | - | allowed String many
 Expr.str.strip_suffix | sort | ends | String | String | - | allowed String many
+Expr.str.strptime | aggregate > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Date many
+Expr.str.strptime | aggregate > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `date` for series with name `a`
+Expr.str.strptime | aggregate > condition.value | continues | String | - | - | allowed Date many
+Expr.str.strptime | aggregate > condition.value | ends | String | - | - | allowed Date many
+Expr.str.strptime | aggregate > over.order_by | continues | String | - | key-is-elementwise | allowed Date many
+Expr.str.strptime | aggregate > over.order_by | ends | String | - | key-is-elementwise | allowed Date many
+Expr.str.strptime | aggregate > over.partition_by | continues | String | - | key-is-elementwise | allowed Date many
+Expr.str.strptime | aggregate > over.partition_by | ends | String | - | key-is-elementwise | allowed Date many
+Expr.str.strptime | aggregate | continues | String | - | - | allowed Date many
+Expr.str.strptime | aggregate | ends | String | - | - | allowed Date many
+Expr.str.strptime | filter > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Date many
+Expr.str.strptime | filter > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `date` for series with name `a`
+Expr.str.strptime | filter > condition.value | continues | String | - | filter-predicate-is-boolean | allowed Date many
+Expr.str.strptime | filter > condition.value | ends | String | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Date`
+Expr.str.strptime | filter > over.order_by | continues | String | - | - | allowed Date many
+Expr.str.strptime | filter > over.order_by | ends | String | - | - | allowed Date many
+Expr.str.strptime | filter > over.partition_by | continues | String | - | - | allowed Date many
+Expr.str.strptime | filter > over.partition_by | ends | String | - | - | allowed Date many
+Expr.str.strptime | filter | continues | String | - | filter-predicate-is-boolean | allowed Date many
+Expr.str.strptime | filter | ends | String | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Date`
+Expr.str.strptime | group_key > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Date many
+Expr.str.strptime | group_key > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `date` for series with name `a`
+Expr.str.strptime | group_key > condition.value | continues | String | - | - | allowed Date many
+Expr.str.strptime | group_key > condition.value | ends | String | - | - | allowed Date many
+Expr.str.strptime | group_key > over.order_by | continues | String | - | - | allowed Date many
+Expr.str.strptime | group_key > over.order_by | ends | String | - | - | allowed Date many
+Expr.str.strptime | group_key > over.partition_by | continues | String | - | - | allowed Date many
+Expr.str.strptime | group_key > over.partition_by | ends | String | - | - | allowed Date many
+Expr.str.strptime | group_key | continues | String | - | - | allowed Date many
+Expr.str.strptime | group_key | ends | String | - | - | allowed Date many
+Expr.str.strptime | having > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Date many
+Expr.str.strptime | having > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `date` for series with name `a`
+Expr.str.strptime | having > condition.value | continues | String | - | having-casts-to-boolean | allowed Date many
+Expr.str.strptime | having > condition.value | ends | String | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Date', to: 'Boolean')
+Expr.str.strptime | having > over.order_by | continues | String | - | key-is-elementwise | allowed Date many
+Expr.str.strptime | having > over.order_by | ends | String | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.str.strptime | having > over.partition_by | continues | String | - | key-is-elementwise | allowed Date many
+Expr.str.strptime | having > over.partition_by | ends | String | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.str.strptime | having | continues | String | - | having-casts-to-boolean,having-gives-one-value | allowed Date many
+Expr.str.strptime | having | ends | String | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Date', to: 'Boolean')
+Expr.str.strptime | join_left > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Date many
+Expr.str.strptime | join_left > condition.predicate | ends | String | - | condition-predicate-is-boolean | allowed Date many
+Expr.str.strptime | join_left > condition.value | continues | String | - | - | allowed Date many
+Expr.str.strptime | join_left > condition.value | ends | String | - | - | allowed Date many
+Expr.str.strptime | join_left > over.order_by | continues | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.strptime | join_left > over.order_by | ends | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.strptime | join_left > over.partition_by | continues | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.strptime | join_left > over.partition_by | ends | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.strptime | join_left | continues | String | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Date many
+Expr.str.strptime | join_left | ends | String | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Date many
+Expr.str.strptime | join_right > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Date many
+Expr.str.strptime | join_right > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `date` for series with name `ra`
+Expr.str.strptime | join_right > condition.value | continues | String | - | - | allowed Date many
+Expr.str.strptime | join_right > condition.value | ends | String | - | - | allowed Date many
+Expr.str.strptime | join_right > over.order_by | continues | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.strptime | join_right > over.order_by | ends | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.strptime | join_right > over.partition_by | continues | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.strptime | join_right > over.partition_by | ends | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.strptime | join_right | continues | String | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Date many
+Expr.str.strptime | join_right | ends | String | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Date many
+Expr.str.strptime | pivot_aggregate > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Date many
+Expr.str.strptime | pivot_aggregate > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `date` for series with name `a`
+Expr.str.strptime | pivot_aggregate > condition.value | continues | String | - | - | allowed Date many
+Expr.str.strptime | pivot_aggregate > condition.value | ends | String | - | - | allowed Date many
+Expr.str.strptime | pivot_aggregate > over.order_by | continues | String | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.strptime | pivot_aggregate > over.order_by | ends | String | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.strptime | pivot_aggregate > over.partition_by | continues | String | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.strptime | pivot_aggregate > over.partition_by | ends | String | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.strptime | pivot_aggregate | continues | String | - | pivot-aggregate-gives-one-value | allowed Date many
+Expr.str.strptime | pivot_aggregate | ends | String | - | pivot-aggregate-gives-one-value | allowed Date many
+Expr.str.strptime | select > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Date many
+Expr.str.strptime | select > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `date` for series with name `a`
+Expr.str.strptime | select > condition.value | continues | String | - | - | allowed Date many
+Expr.str.strptime | select > condition.value | ends | String | - | - | allowed Date many
+Expr.str.strptime | select > over.order_by | continues | String | - | - | allowed Date many
+Expr.str.strptime | select > over.order_by | ends | String | - | - | allowed Date many
+Expr.str.strptime | select > over.partition_by | continues | String | - | - | allowed Date many
+Expr.str.strptime | select > over.partition_by | ends | String | - | - | allowed Date many
+Expr.str.strptime | select | continues | String | - | - | allowed Date many
+Expr.str.strptime | select | ends | String | - | - | allowed Date many
+Expr.str.strptime | sort > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Date many
+Expr.str.strptime | sort > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `date` for series with name `a`
+Expr.str.strptime | sort > condition.value | continues | String | - | - | allowed Date many
+Expr.str.strptime | sort > condition.value | ends | String | - | - | allowed Date many
+Expr.str.strptime | sort > over.order_by | continues | String | - | - | allowed Date many
+Expr.str.strptime | sort > over.order_by | ends | String | - | - | allowed Date many
+Expr.str.strptime | sort > over.partition_by | continues | String | - | - | allowed Date many
+Expr.str.strptime | sort > over.partition_by | ends | String | - | - | allowed Date many
+Expr.str.strptime | sort | continues | String | - | - | allowed Date many
+Expr.str.strptime | sort | ends | String | - | - | allowed Date many
 Expr.str.tail | aggregate > condition.predicate | continues | String | Int8 | condition-predicate-is-boolean | allowed String many
 Expr.str.tail | aggregate > condition.predicate | ends | String | Int8 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `str` for series with name `a`
 Expr.str.tail | aggregate > condition.value | continues | String | Int8 | - | allowed String many
@@ -26304,6 +26398,366 @@ Expr.str.tail | sort > over.partition_by | continues | String | Int8 | - | allow
 Expr.str.tail | sort > over.partition_by | ends | String | Int8 | - | allowed String many
 Expr.str.tail | sort | continues | String | Int8 | - | allowed String many
 Expr.str.tail | sort | ends | String | Int8 | - | allowed String many
+Expr.str.to_date | aggregate > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Date many
+Expr.str.to_date | aggregate > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `date` for series with name `a`
+Expr.str.to_date | aggregate > condition.value | continues | String | - | - | allowed Date many
+Expr.str.to_date | aggregate > condition.value | ends | String | - | - | allowed Date many
+Expr.str.to_date | aggregate > over.order_by | continues | String | - | key-is-elementwise | allowed Date many
+Expr.str.to_date | aggregate > over.order_by | ends | String | - | key-is-elementwise | allowed Date many
+Expr.str.to_date | aggregate > over.partition_by | continues | String | - | key-is-elementwise | allowed Date many
+Expr.str.to_date | aggregate > over.partition_by | ends | String | - | key-is-elementwise | allowed Date many
+Expr.str.to_date | aggregate | continues | String | - | - | allowed Date many
+Expr.str.to_date | aggregate | ends | String | - | - | allowed Date many
+Expr.str.to_date | filter > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Date many
+Expr.str.to_date | filter > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `date` for series with name `a`
+Expr.str.to_date | filter > condition.value | continues | String | - | filter-predicate-is-boolean | allowed Date many
+Expr.str.to_date | filter > condition.value | ends | String | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Date`
+Expr.str.to_date | filter > over.order_by | continues | String | - | - | allowed Date many
+Expr.str.to_date | filter > over.order_by | ends | String | - | - | allowed Date many
+Expr.str.to_date | filter > over.partition_by | continues | String | - | - | allowed Date many
+Expr.str.to_date | filter > over.partition_by | ends | String | - | - | allowed Date many
+Expr.str.to_date | filter | continues | String | - | filter-predicate-is-boolean | allowed Date many
+Expr.str.to_date | filter | ends | String | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Date`
+Expr.str.to_date | group_key > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Date many
+Expr.str.to_date | group_key > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `date` for series with name `a`
+Expr.str.to_date | group_key > condition.value | continues | String | - | - | allowed Date many
+Expr.str.to_date | group_key > condition.value | ends | String | - | - | allowed Date many
+Expr.str.to_date | group_key > over.order_by | continues | String | - | - | allowed Date many
+Expr.str.to_date | group_key > over.order_by | ends | String | - | - | allowed Date many
+Expr.str.to_date | group_key > over.partition_by | continues | String | - | - | allowed Date many
+Expr.str.to_date | group_key > over.partition_by | ends | String | - | - | allowed Date many
+Expr.str.to_date | group_key | continues | String | - | - | allowed Date many
+Expr.str.to_date | group_key | ends | String | - | - | allowed Date many
+Expr.str.to_date | having > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Date many
+Expr.str.to_date | having > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `date` for series with name `a`
+Expr.str.to_date | having > condition.value | continues | String | - | having-casts-to-boolean | allowed Date many
+Expr.str.to_date | having > condition.value | ends | String | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Date', to: 'Boolean')
+Expr.str.to_date | having > over.order_by | continues | String | - | key-is-elementwise | allowed Date many
+Expr.str.to_date | having > over.order_by | ends | String | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.str.to_date | having > over.partition_by | continues | String | - | key-is-elementwise | allowed Date many
+Expr.str.to_date | having > over.partition_by | ends | String | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.str.to_date | having | continues | String | - | having-casts-to-boolean,having-gives-one-value | allowed Date many
+Expr.str.to_date | having | ends | String | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Date', to: 'Boolean')
+Expr.str.to_date | join_left > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Date many
+Expr.str.to_date | join_left > condition.predicate | ends | String | - | condition-predicate-is-boolean | allowed Date many
+Expr.str.to_date | join_left > condition.value | continues | String | - | - | allowed Date many
+Expr.str.to_date | join_left > condition.value | ends | String | - | - | allowed Date many
+Expr.str.to_date | join_left > over.order_by | continues | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_date | join_left > over.order_by | ends | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_date | join_left > over.partition_by | continues | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_date | join_left > over.partition_by | ends | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_date | join_left | continues | String | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Date many
+Expr.str.to_date | join_left | ends | String | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Date many
+Expr.str.to_date | join_right > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Date many
+Expr.str.to_date | join_right > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `date` for series with name `ra`
+Expr.str.to_date | join_right > condition.value | continues | String | - | - | allowed Date many
+Expr.str.to_date | join_right > condition.value | ends | String | - | - | allowed Date many
+Expr.str.to_date | join_right > over.order_by | continues | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_date | join_right > over.order_by | ends | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_date | join_right > over.partition_by | continues | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_date | join_right > over.partition_by | ends | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_date | join_right | continues | String | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Date many
+Expr.str.to_date | join_right | ends | String | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Date many
+Expr.str.to_date | pivot_aggregate > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Date many
+Expr.str.to_date | pivot_aggregate > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `date` for series with name `a`
+Expr.str.to_date | pivot_aggregate > condition.value | continues | String | - | - | allowed Date many
+Expr.str.to_date | pivot_aggregate > condition.value | ends | String | - | - | allowed Date many
+Expr.str.to_date | pivot_aggregate > over.order_by | continues | String | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.to_date | pivot_aggregate > over.order_by | ends | String | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.to_date | pivot_aggregate > over.partition_by | continues | String | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.to_date | pivot_aggregate > over.partition_by | ends | String | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.to_date | pivot_aggregate | continues | String | - | pivot-aggregate-gives-one-value | allowed Date many
+Expr.str.to_date | pivot_aggregate | ends | String | - | pivot-aggregate-gives-one-value | allowed Date many
+Expr.str.to_date | select > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Date many
+Expr.str.to_date | select > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `date` for series with name `a`
+Expr.str.to_date | select > condition.value | continues | String | - | - | allowed Date many
+Expr.str.to_date | select > condition.value | ends | String | - | - | allowed Date many
+Expr.str.to_date | select > over.order_by | continues | String | - | - | allowed Date many
+Expr.str.to_date | select > over.order_by | ends | String | - | - | allowed Date many
+Expr.str.to_date | select > over.partition_by | continues | String | - | - | allowed Date many
+Expr.str.to_date | select > over.partition_by | ends | String | - | - | allowed Date many
+Expr.str.to_date | select | continues | String | - | - | allowed Date many
+Expr.str.to_date | select | ends | String | - | - | allowed Date many
+Expr.str.to_date | sort > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Date many
+Expr.str.to_date | sort > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `date` for series with name `a`
+Expr.str.to_date | sort > condition.value | continues | String | - | - | allowed Date many
+Expr.str.to_date | sort > condition.value | ends | String | - | - | allowed Date many
+Expr.str.to_date | sort > over.order_by | continues | String | - | - | allowed Date many
+Expr.str.to_date | sort > over.order_by | ends | String | - | - | allowed Date many
+Expr.str.to_date | sort > over.partition_by | continues | String | - | - | allowed Date many
+Expr.str.to_date | sort > over.partition_by | ends | String | - | - | allowed Date many
+Expr.str.to_date | sort | continues | String | - | - | allowed Date many
+Expr.str.to_date | sort | ends | String | - | - | allowed Date many
+Expr.str.to_datetime | aggregate > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Datetime(us) many
+Expr.str.to_datetime | aggregate > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `datetime[μs]` for series with name `a`
+Expr.str.to_datetime | aggregate > condition.value | continues | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | aggregate > condition.value | ends | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | aggregate > over.order_by | continues | String | - | key-is-elementwise | allowed Datetime(us) many
+Expr.str.to_datetime | aggregate > over.order_by | ends | String | - | key-is-elementwise | allowed Datetime(us) many
+Expr.str.to_datetime | aggregate > over.partition_by | continues | String | - | key-is-elementwise | allowed Datetime(us) many
+Expr.str.to_datetime | aggregate > over.partition_by | ends | String | - | key-is-elementwise | allowed Datetime(us) many
+Expr.str.to_datetime | aggregate | continues | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | aggregate | ends | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | filter > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Datetime(us) many
+Expr.str.to_datetime | filter > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `datetime[μs]` for series with name `a`
+Expr.str.to_datetime | filter > condition.value | continues | String | - | filter-predicate-is-boolean | allowed Datetime(us) many
+Expr.str.to_datetime | filter > condition.value | ends | String | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Datetime('μs')`
+Expr.str.to_datetime | filter > over.order_by | continues | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | filter > over.order_by | ends | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | filter > over.partition_by | continues | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | filter > over.partition_by | ends | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | filter | continues | String | - | filter-predicate-is-boolean | allowed Datetime(us) many
+Expr.str.to_datetime | filter | ends | String | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Datetime('μs')`
+Expr.str.to_datetime | group_key > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Datetime(us) many
+Expr.str.to_datetime | group_key > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `datetime[μs]` for series with name `a`
+Expr.str.to_datetime | group_key > condition.value | continues | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | group_key > condition.value | ends | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | group_key > over.order_by | continues | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | group_key > over.order_by | ends | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | group_key > over.partition_by | continues | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | group_key > over.partition_by | ends | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | group_key | continues | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | group_key | ends | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | having > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Datetime(us) many
+Expr.str.to_datetime | having > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `datetime[μs]` for series with name `a`
+Expr.str.to_datetime | having > condition.value | continues | String | - | having-casts-to-boolean | allowed Datetime(us) many
+Expr.str.to_datetime | having > condition.value | ends | String | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Boolean')
+Expr.str.to_datetime | having > over.order_by | continues | String | - | key-is-elementwise | allowed Datetime(us) many
+Expr.str.to_datetime | having > over.order_by | ends | String | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.str.to_datetime | having > over.partition_by | continues | String | - | key-is-elementwise | allowed Datetime(us) many
+Expr.str.to_datetime | having > over.partition_by | ends | String | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.str.to_datetime | having | continues | String | - | having-casts-to-boolean,having-gives-one-value | allowed Datetime(us) many
+Expr.str.to_datetime | having | ends | String | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Datetime('μs')', to: 'Boolean')
+Expr.str.to_datetime | join_left > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Datetime(us) many
+Expr.str.to_datetime | join_left > condition.predicate | ends | String | - | condition-predicate-is-boolean | allowed Datetime(us) many
+Expr.str.to_datetime | join_left > condition.value | continues | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | join_left > condition.value | ends | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | join_left > over.order_by | continues | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_datetime | join_left > over.order_by | ends | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_datetime | join_left > over.partition_by | continues | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_datetime | join_left > over.partition_by | ends | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_datetime | join_left | continues | String | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Datetime(us) many
+Expr.str.to_datetime | join_left | ends | String | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Datetime(us) many
+Expr.str.to_datetime | join_right > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Datetime(us) many
+Expr.str.to_datetime | join_right > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `datetime[μs]` for series with name `ra`
+Expr.str.to_datetime | join_right > condition.value | continues | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | join_right > condition.value | ends | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | join_right > over.order_by | continues | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_datetime | join_right > over.order_by | ends | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_datetime | join_right > over.partition_by | continues | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_datetime | join_right > over.partition_by | ends | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_datetime | join_right | continues | String | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Datetime(us) many
+Expr.str.to_datetime | join_right | ends | String | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Datetime(us) many
+Expr.str.to_datetime | pivot_aggregate > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Datetime(us) many
+Expr.str.to_datetime | pivot_aggregate > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `datetime[μs]` for series with name `a`
+Expr.str.to_datetime | pivot_aggregate > condition.value | continues | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | pivot_aggregate > condition.value | ends | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | pivot_aggregate > over.order_by | continues | String | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.to_datetime | pivot_aggregate > over.order_by | ends | String | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.to_datetime | pivot_aggregate > over.partition_by | continues | String | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.to_datetime | pivot_aggregate > over.partition_by | ends | String | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.to_datetime | pivot_aggregate | continues | String | - | pivot-aggregate-gives-one-value | allowed Datetime(us) many
+Expr.str.to_datetime | pivot_aggregate | ends | String | - | pivot-aggregate-gives-one-value | allowed Datetime(us) many
+Expr.str.to_datetime | select > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Datetime(us) many
+Expr.str.to_datetime | select > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `datetime[μs]` for series with name `a`
+Expr.str.to_datetime | select > condition.value | continues | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | select > condition.value | ends | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | select > over.order_by | continues | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | select > over.order_by | ends | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | select > over.partition_by | continues | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | select > over.partition_by | ends | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | select | continues | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | select | ends | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | sort > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Datetime(us) many
+Expr.str.to_datetime | sort > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `datetime[μs]` for series with name `a`
+Expr.str.to_datetime | sort > condition.value | continues | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | sort > condition.value | ends | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | sort > over.order_by | continues | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | sort > over.order_by | ends | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | sort > over.partition_by | continues | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | sort > over.partition_by | ends | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | sort | continues | String | - | - | allowed Datetime(us) many
+Expr.str.to_datetime | sort | ends | String | - | - | allowed Datetime(us) many
+Expr.str.to_decimal | aggregate > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Decimal(38, 2) many
+Expr.str.to_decimal | aggregate > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `decimal[38,2]` for series with name `a`
+Expr.str.to_decimal | aggregate > condition.value | continues | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | aggregate > condition.value | ends | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | aggregate > over.order_by | continues | String | - | key-is-elementwise | allowed Decimal(38, 2) many
+Expr.str.to_decimal | aggregate > over.order_by | ends | String | - | key-is-elementwise | allowed Decimal(38, 2) many
+Expr.str.to_decimal | aggregate > over.partition_by | continues | String | - | key-is-elementwise | allowed Decimal(38, 2) many
+Expr.str.to_decimal | aggregate > over.partition_by | ends | String | - | key-is-elementwise | allowed Decimal(38, 2) many
+Expr.str.to_decimal | aggregate | continues | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | aggregate | ends | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | filter > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Decimal(38, 2) many
+Expr.str.to_decimal | filter > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `decimal[38,2]` for series with name `a`
+Expr.str.to_decimal | filter > condition.value | continues | String | - | filter-predicate-is-boolean | allowed Decimal(38, 2) many
+Expr.str.to_decimal | filter > condition.value | ends | String | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Decimal(38, 2)`
+Expr.str.to_decimal | filter > over.order_by | continues | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | filter > over.order_by | ends | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | filter > over.partition_by | continues | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | filter > over.partition_by | ends | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | filter | continues | String | - | filter-predicate-is-boolean | allowed Decimal(38, 2) many
+Expr.str.to_decimal | filter | ends | String | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Decimal(38, 2)`
+Expr.str.to_decimal | group_key > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Decimal(38, 2) many
+Expr.str.to_decimal | group_key > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `decimal[38,2]` for series with name `a`
+Expr.str.to_decimal | group_key > condition.value | continues | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | group_key > condition.value | ends | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | group_key > over.order_by | continues | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | group_key > over.order_by | ends | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | group_key > over.partition_by | continues | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | group_key > over.partition_by | ends | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | group_key | continues | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | group_key | ends | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | having > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Decimal(38, 2) many
+Expr.str.to_decimal | having > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `decimal[38,2]` for series with name `a`
+Expr.str.to_decimal | having > condition.value | continues | String | - | having-casts-to-boolean | allowed Decimal(38, 2) many
+Expr.str.to_decimal | having > condition.value | ends | String | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Decimal(38, 2)', to: 'Boolean')
+Expr.str.to_decimal | having > over.order_by | continues | String | - | key-is-elementwise | allowed Decimal(38, 2) many
+Expr.str.to_decimal | having > over.order_by | ends | String | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.str.to_decimal | having > over.partition_by | continues | String | - | key-is-elementwise | allowed Decimal(38, 2) many
+Expr.str.to_decimal | having > over.partition_by | ends | String | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.str.to_decimal | having | continues | String | - | having-casts-to-boolean,having-gives-one-value | allowed Decimal(38, 2) many
+Expr.str.to_decimal | having | ends | String | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Decimal(38, 2)', to: 'Boolean')
+Expr.str.to_decimal | join_left > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Decimal(38, 2) many
+Expr.str.to_decimal | join_left > condition.predicate | ends | String | - | condition-predicate-is-boolean | allowed Decimal(38, 2) many
+Expr.str.to_decimal | join_left > condition.value | continues | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | join_left > condition.value | ends | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | join_left > over.order_by | continues | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_decimal | join_left > over.order_by | ends | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_decimal | join_left > over.partition_by | continues | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_decimal | join_left > over.partition_by | ends | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_decimal | join_left | continues | String | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Decimal(38, 2) many
+Expr.str.to_decimal | join_left | ends | String | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Decimal(38, 2) many
+Expr.str.to_decimal | join_right > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Decimal(38, 2) many
+Expr.str.to_decimal | join_right > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `decimal[38,2]` for series with name `ra`
+Expr.str.to_decimal | join_right > condition.value | continues | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | join_right > condition.value | ends | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | join_right > over.order_by | continues | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_decimal | join_right > over.order_by | ends | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_decimal | join_right > over.partition_by | continues | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_decimal | join_right > over.partition_by | ends | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_decimal | join_right | continues | String | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Decimal(38, 2) many
+Expr.str.to_decimal | join_right | ends | String | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Decimal(38, 2) many
+Expr.str.to_decimal | pivot_aggregate > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Decimal(38, 2) many
+Expr.str.to_decimal | pivot_aggregate > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `decimal[38,2]` for series with name `a`
+Expr.str.to_decimal | pivot_aggregate > condition.value | continues | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | pivot_aggregate > condition.value | ends | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | pivot_aggregate > over.order_by | continues | String | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.to_decimal | pivot_aggregate > over.order_by | ends | String | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.to_decimal | pivot_aggregate > over.partition_by | continues | String | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.to_decimal | pivot_aggregate > over.partition_by | ends | String | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.to_decimal | pivot_aggregate | continues | String | - | pivot-aggregate-gives-one-value | allowed Decimal(38, 2) many
+Expr.str.to_decimal | pivot_aggregate | ends | String | - | pivot-aggregate-gives-one-value | allowed Decimal(38, 2) many
+Expr.str.to_decimal | select > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Decimal(38, 2) many
+Expr.str.to_decimal | select > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `decimal[38,2]` for series with name `a`
+Expr.str.to_decimal | select > condition.value | continues | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | select > condition.value | ends | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | select > over.order_by | continues | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | select > over.order_by | ends | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | select > over.partition_by | continues | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | select > over.partition_by | ends | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | select | continues | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | select | ends | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | sort > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Decimal(38, 2) many
+Expr.str.to_decimal | sort > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `decimal[38,2]` for series with name `a`
+Expr.str.to_decimal | sort > condition.value | continues | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | sort > condition.value | ends | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | sort > over.order_by | continues | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | sort > over.order_by | ends | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | sort > over.partition_by | continues | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | sort > over.partition_by | ends | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | sort | continues | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_decimal | sort | ends | String | - | - | allowed Decimal(38, 2) many
+Expr.str.to_integer | aggregate > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.str.to_integer | aggregate > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `a`
+Expr.str.to_integer | aggregate > condition.value | continues | String | - | - | allowed Int64 many
+Expr.str.to_integer | aggregate > condition.value | ends | String | - | - | allowed Int64 many
+Expr.str.to_integer | aggregate > over.order_by | continues | String | - | key-is-elementwise | allowed Int64 many
+Expr.str.to_integer | aggregate > over.order_by | ends | String | - | key-is-elementwise | allowed Int64 many
+Expr.str.to_integer | aggregate > over.partition_by | continues | String | - | key-is-elementwise | allowed Int64 many
+Expr.str.to_integer | aggregate > over.partition_by | ends | String | - | key-is-elementwise | allowed Int64 many
+Expr.str.to_integer | aggregate | continues | String | - | - | allowed Int64 many
+Expr.str.to_integer | aggregate | ends | String | - | - | allowed Int64 many
+Expr.str.to_integer | filter > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.str.to_integer | filter > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `a`
+Expr.str.to_integer | filter > condition.value | continues | String | - | filter-predicate-is-boolean | allowed Int64 many
+Expr.str.to_integer | filter > condition.value | ends | String | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Int64`
+Expr.str.to_integer | filter > over.order_by | continues | String | - | - | allowed Int64 many
+Expr.str.to_integer | filter > over.order_by | ends | String | - | - | allowed Int64 many
+Expr.str.to_integer | filter > over.partition_by | continues | String | - | - | allowed Int64 many
+Expr.str.to_integer | filter > over.partition_by | ends | String | - | - | allowed Int64 many
+Expr.str.to_integer | filter | continues | String | - | filter-predicate-is-boolean | allowed Int64 many
+Expr.str.to_integer | filter | ends | String | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Int64`
+Expr.str.to_integer | group_key > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.str.to_integer | group_key > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `a`
+Expr.str.to_integer | group_key > condition.value | continues | String | - | - | allowed Int64 many
+Expr.str.to_integer | group_key > condition.value | ends | String | - | - | allowed Int64 many
+Expr.str.to_integer | group_key > over.order_by | continues | String | - | - | allowed Int64 many
+Expr.str.to_integer | group_key > over.order_by | ends | String | - | - | allowed Int64 many
+Expr.str.to_integer | group_key > over.partition_by | continues | String | - | - | allowed Int64 many
+Expr.str.to_integer | group_key > over.partition_by | ends | String | - | - | allowed Int64 many
+Expr.str.to_integer | group_key | continues | String | - | - | allowed Int64 many
+Expr.str.to_integer | group_key | ends | String | - | - | allowed Int64 many
+Expr.str.to_integer | having > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.str.to_integer | having > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `a`
+Expr.str.to_integer | having > condition.value | continues | String | - | having-casts-to-boolean | allowed Int64 many
+Expr.str.to_integer | having > condition.value | ends | String | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Int64', to: 'Boolean')
+Expr.str.to_integer | having > over.order_by | continues | String | - | key-is-elementwise | allowed Int64 many
+Expr.str.to_integer | having > over.order_by | ends | String | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.str.to_integer | having > over.partition_by | continues | String | - | key-is-elementwise | allowed Int64 many
+Expr.str.to_integer | having > over.partition_by | ends | String | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.str.to_integer | having | continues | String | - | having-casts-to-boolean,having-gives-one-value | allowed Int64 many
+Expr.str.to_integer | having | ends | String | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Int64', to: 'Boolean')
+Expr.str.to_integer | join_left > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.str.to_integer | join_left > condition.predicate | ends | String | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.str.to_integer | join_left > condition.value | continues | String | - | - | allowed Int64 many
+Expr.str.to_integer | join_left > condition.value | ends | String | - | - | allowed Int64 many
+Expr.str.to_integer | join_left > over.order_by | continues | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_integer | join_left > over.order_by | ends | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_integer | join_left > over.partition_by | continues | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_integer | join_left > over.partition_by | ends | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_integer | join_left | continues | String | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.str.to_integer | join_left | ends | String | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.str.to_integer | join_right > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.str.to_integer | join_right > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `ra`
+Expr.str.to_integer | join_right > condition.value | continues | String | - | - | allowed Int64 many
+Expr.str.to_integer | join_right > condition.value | ends | String | - | - | allowed Int64 many
+Expr.str.to_integer | join_right > over.order_by | continues | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_integer | join_right > over.order_by | ends | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_integer | join_right > over.partition_by | continues | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_integer | join_right > over.partition_by | ends | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_integer | join_right | continues | String | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.str.to_integer | join_right | ends | String | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.str.to_integer | pivot_aggregate > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.str.to_integer | pivot_aggregate > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `a`
+Expr.str.to_integer | pivot_aggregate > condition.value | continues | String | - | - | allowed Int64 many
+Expr.str.to_integer | pivot_aggregate > condition.value | ends | String | - | - | allowed Int64 many
+Expr.str.to_integer | pivot_aggregate > over.order_by | continues | String | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.to_integer | pivot_aggregate > over.order_by | ends | String | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.to_integer | pivot_aggregate > over.partition_by | continues | String | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.to_integer | pivot_aggregate > over.partition_by | ends | String | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.to_integer | pivot_aggregate | continues | String | - | pivot-aggregate-gives-one-value | allowed Int64 many
+Expr.str.to_integer | pivot_aggregate | ends | String | - | pivot-aggregate-gives-one-value | allowed Int64 many
+Expr.str.to_integer | select > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.str.to_integer | select > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `a`
+Expr.str.to_integer | select > condition.value | continues | String | - | - | allowed Int64 many
+Expr.str.to_integer | select > condition.value | ends | String | - | - | allowed Int64 many
+Expr.str.to_integer | select > over.order_by | continues | String | - | - | allowed Int64 many
+Expr.str.to_integer | select > over.order_by | ends | String | - | - | allowed Int64 many
+Expr.str.to_integer | select > over.partition_by | continues | String | - | - | allowed Int64 many
+Expr.str.to_integer | select > over.partition_by | ends | String | - | - | allowed Int64 many
+Expr.str.to_integer | select | continues | String | - | - | allowed Int64 many
+Expr.str.to_integer | select | ends | String | - | - | allowed Int64 many
+Expr.str.to_integer | sort > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.str.to_integer | sort > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `a`
+Expr.str.to_integer | sort > condition.value | continues | String | - | - | allowed Int64 many
+Expr.str.to_integer | sort > condition.value | ends | String | - | - | allowed Int64 many
+Expr.str.to_integer | sort > over.order_by | continues | String | - | - | allowed Int64 many
+Expr.str.to_integer | sort > over.order_by | ends | String | - | - | allowed Int64 many
+Expr.str.to_integer | sort > over.partition_by | continues | String | - | - | allowed Int64 many
+Expr.str.to_integer | sort > over.partition_by | ends | String | - | - | allowed Int64 many
+Expr.str.to_integer | sort | continues | String | - | - | allowed Int64 many
+Expr.str.to_integer | sort | ends | String | - | - | allowed Int64 many
 Expr.str.to_lowercase | aggregate > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed String many
 Expr.str.to_lowercase | aggregate > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `str` for series with name `a`
 Expr.str.to_lowercase | aggregate > condition.value | continues | String | - | - | allowed String many
@@ -26394,6 +26848,96 @@ Expr.str.to_lowercase | sort > over.partition_by | continues | String | - | - | 
 Expr.str.to_lowercase | sort > over.partition_by | ends | String | - | - | allowed String many
 Expr.str.to_lowercase | sort | continues | String | - | - | allowed String many
 Expr.str.to_lowercase | sort | ends | String | - | - | allowed String many
+Expr.str.to_time | aggregate > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Time many
+Expr.str.to_time | aggregate > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `time` for series with name `a`
+Expr.str.to_time | aggregate > condition.value | continues | String | - | - | allowed Time many
+Expr.str.to_time | aggregate > condition.value | ends | String | - | - | allowed Time many
+Expr.str.to_time | aggregate > over.order_by | continues | String | - | key-is-elementwise | allowed Time many
+Expr.str.to_time | aggregate > over.order_by | ends | String | - | key-is-elementwise | allowed Time many
+Expr.str.to_time | aggregate > over.partition_by | continues | String | - | key-is-elementwise | allowed Time many
+Expr.str.to_time | aggregate > over.partition_by | ends | String | - | key-is-elementwise | allowed Time many
+Expr.str.to_time | aggregate | continues | String | - | - | allowed Time many
+Expr.str.to_time | aggregate | ends | String | - | - | allowed Time many
+Expr.str.to_time | filter > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Time many
+Expr.str.to_time | filter > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `time` for series with name `a`
+Expr.str.to_time | filter > condition.value | continues | String | - | filter-predicate-is-boolean | allowed Time many
+Expr.str.to_time | filter > condition.value | ends | String | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Time`
+Expr.str.to_time | filter > over.order_by | continues | String | - | - | allowed Time many
+Expr.str.to_time | filter > over.order_by | ends | String | - | - | allowed Time many
+Expr.str.to_time | filter > over.partition_by | continues | String | - | - | allowed Time many
+Expr.str.to_time | filter > over.partition_by | ends | String | - | - | allowed Time many
+Expr.str.to_time | filter | continues | String | - | filter-predicate-is-boolean | allowed Time many
+Expr.str.to_time | filter | ends | String | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Time`
+Expr.str.to_time | group_key > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Time many
+Expr.str.to_time | group_key > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `time` for series with name `a`
+Expr.str.to_time | group_key > condition.value | continues | String | - | - | allowed Time many
+Expr.str.to_time | group_key > condition.value | ends | String | - | - | allowed Time many
+Expr.str.to_time | group_key > over.order_by | continues | String | - | - | allowed Time many
+Expr.str.to_time | group_key > over.order_by | ends | String | - | - | allowed Time many
+Expr.str.to_time | group_key > over.partition_by | continues | String | - | - | allowed Time many
+Expr.str.to_time | group_key > over.partition_by | ends | String | - | - | allowed Time many
+Expr.str.to_time | group_key | continues | String | - | - | allowed Time many
+Expr.str.to_time | group_key | ends | String | - | - | allowed Time many
+Expr.str.to_time | having > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Time many
+Expr.str.to_time | having > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `time` for series with name `a`
+Expr.str.to_time | having > condition.value | continues | String | - | having-casts-to-boolean | allowed Time many
+Expr.str.to_time | having > condition.value | ends | String | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Time', to: 'Boolean')
+Expr.str.to_time | having > over.order_by | continues | String | - | key-is-elementwise | allowed Time many
+Expr.str.to_time | having > over.order_by | ends | String | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.str.to_time | having > over.partition_by | continues | String | - | key-is-elementwise | allowed Time many
+Expr.str.to_time | having > over.partition_by | ends | String | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.str.to_time | having | continues | String | - | having-casts-to-boolean,having-gives-one-value | allowed Time many
+Expr.str.to_time | having | ends | String | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Time', to: 'Boolean')
+Expr.str.to_time | join_left > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Time many
+Expr.str.to_time | join_left > condition.predicate | ends | String | - | condition-predicate-is-boolean | allowed Time many
+Expr.str.to_time | join_left > condition.value | continues | String | - | - | allowed Time many
+Expr.str.to_time | join_left > condition.value | ends | String | - | - | allowed Time many
+Expr.str.to_time | join_left > over.order_by | continues | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_time | join_left > over.order_by | ends | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_time | join_left > over.partition_by | continues | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_time | join_left > over.partition_by | ends | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_time | join_left | continues | String | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Time many
+Expr.str.to_time | join_left | ends | String | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Time many
+Expr.str.to_time | join_right > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Time many
+Expr.str.to_time | join_right > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `time` for series with name `ra`
+Expr.str.to_time | join_right > condition.value | continues | String | - | - | allowed Time many
+Expr.str.to_time | join_right > condition.value | ends | String | - | - | allowed Time many
+Expr.str.to_time | join_right > over.order_by | continues | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_time | join_right > over.order_by | ends | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_time | join_right > over.partition_by | continues | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_time | join_right > over.partition_by | ends | String | - | - | refused schema: all join key expressions must be elementwise.
+Expr.str.to_time | join_right | continues | String | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Time many
+Expr.str.to_time | join_right | ends | String | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Time many
+Expr.str.to_time | pivot_aggregate > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Time many
+Expr.str.to_time | pivot_aggregate > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `time` for series with name `a`
+Expr.str.to_time | pivot_aggregate > condition.value | continues | String | - | - | allowed Time many
+Expr.str.to_time | pivot_aggregate > condition.value | ends | String | - | - | allowed Time many
+Expr.str.to_time | pivot_aggregate > over.order_by | continues | String | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.to_time | pivot_aggregate > over.order_by | ends | String | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.to_time | pivot_aggregate > over.partition_by | continues | String | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.to_time | pivot_aggregate > over.partition_by | ends | String | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.to_time | pivot_aggregate | continues | String | - | pivot-aggregate-gives-one-value | allowed Time many
+Expr.str.to_time | pivot_aggregate | ends | String | - | pivot-aggregate-gives-one-value | allowed Time many
+Expr.str.to_time | select > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Time many
+Expr.str.to_time | select > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `time` for series with name `a`
+Expr.str.to_time | select > condition.value | continues | String | - | - | allowed Time many
+Expr.str.to_time | select > condition.value | ends | String | - | - | allowed Time many
+Expr.str.to_time | select > over.order_by | continues | String | - | - | allowed Time many
+Expr.str.to_time | select > over.order_by | ends | String | - | - | allowed Time many
+Expr.str.to_time | select > over.partition_by | continues | String | - | - | allowed Time many
+Expr.str.to_time | select > over.partition_by | ends | String | - | - | allowed Time many
+Expr.str.to_time | select | continues | String | - | - | allowed Time many
+Expr.str.to_time | select | ends | String | - | - | allowed Time many
+Expr.str.to_time | sort > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed Time many
+Expr.str.to_time | sort > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `time` for series with name `a`
+Expr.str.to_time | sort > condition.value | continues | String | - | - | allowed Time many
+Expr.str.to_time | sort > condition.value | ends | String | - | - | allowed Time many
+Expr.str.to_time | sort > over.order_by | continues | String | - | - | allowed Time many
+Expr.str.to_time | sort > over.order_by | ends | String | - | - | allowed Time many
+Expr.str.to_time | sort > over.partition_by | continues | String | - | - | allowed Time many
+Expr.str.to_time | sort > over.partition_by | ends | String | - | - | allowed Time many
+Expr.str.to_time | sort | continues | String | - | - | allowed Time many
+Expr.str.to_time | sort | ends | String | - | - | allowed Time many
 Expr.str.to_titlecase | aggregate > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed String many
 Expr.str.to_titlecase | aggregate > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `str` for series with name `a`
 Expr.str.to_titlecase | aggregate > condition.value | continues | String | - | - | allowed String many

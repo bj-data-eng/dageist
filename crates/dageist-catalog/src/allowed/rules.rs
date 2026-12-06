@@ -16,7 +16,8 @@ use super::context::{Context, Nested, Outer};
 use super::dtype::{Representative, ResultDtype};
 use super::table::{Shape, dtype_name};
 use crate::call::Constant;
-use crate::{Decay, alpha_of};
+use crate::parsing::{forbids_base, forbids_scale, has_an_offset};
+use crate::{Decay, Reading, alpha_of};
 
 /// What the rule says, as the reason a step that breaks it is refused.
 #[must_use]
@@ -112,11 +113,25 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::StructKeyIsNotFilledWithANumber => {
             "a struct may not be filled with a number typed without a dtype, or one that the calls that keep it open make of it, where it is a key of a group by: Polars fills it with a struct of the number, and its streaming engine panics where the filled struct is a key of the groups, or refuses the cast of the number to a text field of the struct; fill the struct with a struct, or fill its fields"
         }
+        Rule::DecimalScaleIsInRange => {
+            "the scale `to_decimal` is given is a whole number from nothing to 38, the digits of the decimal it makes: Python cannot pass a scale below nothing on as the unsigned whole number Polars asks for and refuses it before asking Polars, and Polars refuses a scale above the 38 digits of the decimal it makes, whatever the text, in both its engines, on a table with rows or none"
+        }
+        Rule::IntegerBaseFitsThirtyTwoBits => {
+            "the base `to_integer` is given, where it is typed in, is a whole number that an unsigned whole number of 32 bits holds, from nothing to 4294967295: Polars casts it to one, strictly, and refuses a base below nothing or past that, whatever the text, in both its engines, on a table with rows or none; a base that is no base of a number, as 0, 1 and one above 36 are, it refuses only where it reads a text, which the rows decide"
+        }
+        Rule::StrptimeDtypeIsATime => {
+            "the dtype `strptime` is given is `Date`, `Datetime` or `Time`: Python reads it to choose the method it calls and refuses any other before it asks Polars, whatever the text, saying that `dtype` must be of type {Date, Datetime, Time}"
+        }
+        Rule::TimeFormatIsReadable => {
+            "the format given to a method that reads text as a date or a moment, where it is exact, is one Polars can compile: it refuses a format with the hours or the minutes without the other, with the seconds and no hours, or with a 12-hour clock without a meridiem or a meridiem without a 12-hour clock, whatever the text, in both its engines, on a table with rows or none; it compiles no such format for a time of day, nor for a method that is not exact, which reads the text the rows hold"
+        }
         Rule::DurationIsValid => "a duration typed in must be a duration string Polars reads",
         Rule::ElementDtypeIsImplemented => {
             "a method of lists and arrays must be given an element dtype that Polars implements it for: it panics for the others where the rows run, on a thread of its own that its streaming executor may not recover from"
         }
-        Rule::TimeZoneIsValid => "a time zone must be one Polars reads",
+        Rule::TimeZoneIsValid => {
+            "a time zone must be one Polars reads: a name of the time zone database or a fixed offset, and not, for the moment a method of text reads by a format that holds no offset, the selector `*`, which stands for every zone in a dtype and is no zone a moment is made in. Where the format is given, Polars refuses it, in both its engines, whatever the text, on a table with rows or none. Where it infers the format it refuses it as soon as it reads a row, but for a call that is not strict, whose moments are all null: in both engines for `earliest` and `latest` and in the in-memory engine for `raise` and `null`, whose streaming engine refuses them, and for a table with no rows, which both give an empty column. The walk refuses it there too, as a moment of no zone gives nothing a later step can read"
+        }
         Rule::ToStructNamesAreDistinct => {
             "no two names given to the fields of a struct that a list or an array is made may be alike: Polars 2.2.0 accepts them and builds a struct that disagrees with itself, as its dtype and its series hold two fields of one name, and refuses the same names for a struct made of columns or renamed"
         }
@@ -210,13 +225,17 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::PatternIsValid
         | Rule::RangeIsValid
         | Rule::ReplacementValuesMatchInNumber
+        | Rule::DecimalScaleIsInRange
         | Rule::EwmDecayIsValid
         | Rule::EwmKeyMatchesTheValues
+        | Rule::IntegerBaseFitsThirtyTwoBits
         | Rule::RollingKeyMatchesTheValues
         | Rule::RollingMinSamplesFitsTheWindow
         | Rule::RollingValuesAreNotAStruct
+        | Rule::StrptimeDtypeIsATime
         | Rule::StructArithmeticNeedsNumbers
         | Rule::StructIsFilledForwardOrBackward
+        | Rule::TimeFormatIsReadable
         | Rule::TimeZoneIsValid
         | Rule::ToStructNamesAreDistinct
         | Rule::ValuesMeetInCount
@@ -365,6 +384,91 @@ pub fn forbids_decay(entry: &str, floats: Option<&[(&str, f64)]>) -> Option<(Rul
     alpha_of(&given)
         .err()
         .map(|said| (Rule::EwmDecayIsValid, said))
+}
+
+/// The rule that forbids `entry` what it is given to read text as a time, a decimal or a whole
+/// number, if one does, with the words that say why. Each holds whatever the text is, on a table
+/// with rows or none, or is Python's own, made before Polars is asked:
+///
+/// - the format of a date or a moment that is exact, which Polars compiles before it reads a row;
+/// - the dtype `strptime` is given, which Python reads to choose the method it calls, and the format
+///   it passes to that method;
+/// - the scale of a decimal, which Python passes on as an unsigned whole number and Polars holds to
+///   the 38 digits of the decimal it makes;
+/// - the base of a whole number, where it is typed in, which Polars casts to an unsigned whole number
+///   of 32 bits;
+/// - the selector `*` as the time zone of a moment read by a format that holds no offset, which Polars
+///   refuses, whatever the text, on a table with rows or none where the format is given, and
+///   where it reads a row if it infers the format.
+///
+/// `options` are the words of the flags and of the dtype, by their parameters, as the walk reads them
+/// of the call, where a flag not given is its default.
+#[must_use]
+pub fn forbids_conversion(
+    entry: &str,
+    names: &[(&str, &str)],
+    numbers: &[(&str, i64)],
+    constants: &[(&str, Constant)],
+    options: &[(&str, &str)],
+    time_zones: &[(&str, Option<&str>)],
+) -> Option<(Rule, String)> {
+    let word = |name: &str| {
+        options
+            .iter()
+            .find(|(given, _)| *given == name)
+            .map(|(_, word)| *word)
+    };
+    let of_a_format = |reading: Reading| {
+        let format = names.iter().find(|(name, _)| *name == "format")?.1;
+        reading
+            .forbids_format(format, word("exact") != Some("false"))
+            .map(|said| (Rule::TimeFormatIsReadable, said.to_owned()))
+    };
+    match entry {
+        "Expr.str.to_date" => of_a_format(Reading::Date),
+        "Expr.str.to_datetime" => {
+            let format = names
+                .iter()
+                .find(|(name, _)| *name == "format")
+                .map(|(_, f)| *f);
+            time_zones
+                .iter()
+                .any(|(_, zone)| *zone == Some("*"))
+                .then(|| format.is_none_or(|format| !has_an_offset(format)))
+                .filter(|refused| *refused)
+                .map(|_| {
+                    (
+                        Rule::TimeZoneIsValid,
+                        "the selector `*` is the spelling of a dtype that stands for every time \
+                         zone, and no zone a moment is made in, which Polars refuses where the \
+                         text is read by a format that holds no offset"
+                            .to_owned(),
+                    )
+                })
+                .or_else(|| of_a_format(Reading::moment(None, None)))
+        }
+        "Expr.str.strptime" => {
+            let dtype = Representative::from_name(word("dtype")?)
+                .map_or(Dtype::Null, Representative::example_dtype);
+            match Reading::of_dtype(&dtype) {
+                Ok(reading) => of_a_format(reading),
+                Err(said) => Some((Rule::StrptimeDtypeIsATime, said)),
+            }
+        }
+        "Expr.str.to_decimal" => {
+            let scale = numbers.iter().find(|(name, _)| *name == "scale")?.1;
+            forbids_scale(scale).map(|said| (Rule::DecimalScaleIsInRange, said))
+        }
+        "Expr.str.to_integer" => {
+            let base = constants
+                .iter()
+                .find(|(name, _)| *name == "base")?
+                .1
+                .whole()?;
+            forbids_base(base).map(|said| (Rule::IntegerBaseFitsThirtyTwoBits, said))
+        }
+        _ => None,
+    }
 }
 
 /// The rule that says a key a method follows must be given as many values as the values the
@@ -686,11 +790,15 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::PatternIsValid
         | Rule::RangeIsValid
         | Rule::ReplacementValuesMatchInNumber
+        | Rule::DecimalScaleIsInRange
         | Rule::EwmDecayIsValid
         | Rule::EwmKeyMatchesTheValues
+        | Rule::IntegerBaseFitsThirtyTwoBits
         | Rule::RollingKeyMatchesTheValues
         | Rule::RollingMinSamplesFitsTheWindow
         | Rule::RollingValuesAreNotAStruct
+        | Rule::StrptimeDtypeIsATime
+        | Rule::TimeFormatIsReadable
         | Rule::MomentsShareAZone
         | Rule::NanosecondMomentIsHeld
         | Rule::FieldIsOfTheStruct
