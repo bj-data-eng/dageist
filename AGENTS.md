@@ -268,8 +268,8 @@ No blanket workspace tests. Cargo commands keep Cargo's default parallelism,
 also when several run at the same time, while only this repository's work is
 using the machine; when other sessions or projects are building too, give each
 concurrent Cargo command one build job with `-j 1`. Monitor `pisct host status`
-and follow coordination's pressure guidance. Check free disk (`df -h /`) before
-a heavy build or campaign, and start none while less than about 100 GB is free.
+and follow coordination's pressure guidance. Its disk reading gives the free
+space: start no heavy build or campaign while less than about 120 GB is free.
 Use separate targets for concurrent worktrees changing the same packages; reuse
 an existing target when source/context permit. Keep default test parallelism
 unless host status recommends a limit.
