@@ -31,7 +31,7 @@ use super::reduce::candidates;
 
 /// The named rules that are stricter than Polars by design, each with why. A
 /// rule that refuses what Polars allows and is not here is a disagreement.
-const STRICTER_BY_DESIGN: [(&str, &str); 9] = [
+const STRICTER_BY_DESIGN: [(&str, &str); 10] = [
     (
         "pivot-aggregate-gives-one-value",
         "a pivot's aggregate gives one value for each group, though Polars lets a running value stand",
@@ -63,6 +63,10 @@ const STRICTER_BY_DESIGN: [(&str, &str); 9] = [
     (
         "nanosecond-moment-is-held",
         "a moment made in nanoseconds of a part that the rows decide is not made, though Polars makes it where the rows hold only moments that nanoseconds hold",
+    ),
+    (
+        "nanosecond-moment-has-a-year",
+        "a moment read as text in nanoseconds by a format that holds no year is not made, though Polars makes it where no text of the rows is one the format reads",
     ),
     (
         "element-dtype-is-implemented",

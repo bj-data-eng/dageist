@@ -311,6 +311,11 @@ pub enum Rule {
     /// that the rows decide: Polars converts the parts with chrono, and unwraps the conversion of a
     /// moment that an `i64` of nanoseconds does not hold, which panics in every build.
     NanosecondMomentIsHeld,
+    /// A moment that text is read as in nanoseconds, by a format Polars reads with its own parser,
+    /// holds a year: that parser starts at the year 1 and sets another only for `%Y` and `%y`, a
+    /// moment 64 bits of nanoseconds do not hold, which a build that checks overflow panics on and
+    /// the release wraps into another, whatever the text.
+    NanosecondMomentHasAYear,
     /// A text is padded with zeros to no more characters than Polars writes: it writes the zeros
     /// through a formatting width of 16 bits, and panics where the padding is wider than 65,535
     /// characters, in every build.
@@ -361,7 +366,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 55] = [
+    pub const ALL: [Self; 56] = [
         Self::ArrayCutIsOfAConstant,
         Self::ArrayPlaceIsInTheWidth,
         Self::ArrayCutKeepsItsDtype,
@@ -393,6 +398,7 @@ impl Rule {
         Self::MomentIsNotShiftedInAnOpenNumber,
         Self::MomentsShareAZone,
         Self::NanosecondMomentIsHeld,
+        Self::NanosecondMomentHasAYear,
         Self::OneColumnIsNeeded,
         Self::OpenNumberIsNotFloorDividedByANull,
         Self::ParameterTakesOneValue,
@@ -455,6 +461,7 @@ impl Rule {
             Self::LookupListIsTyped => "lookup-list-is-typed",
             Self::MomentsShareAZone => "moments-share-a-zone",
             Self::NanosecondMomentIsHeld => "nanosecond-moment-is-held",
+            Self::NanosecondMomentHasAYear => "nanosecond-moment-has-a-year",
             Self::OneColumnIsNeeded => "one-column-is-needed",
             Self::ParameterTakesOneValue => "parameter-takes-one-value",
             Self::PatternIsValid => "pattern-is-valid",

@@ -617,6 +617,10 @@
       "statement": "a moment made in nanoseconds of parts typed in must be one that nanoseconds hold, from 1677-09-21 00:12:43.145224192 to 2262-04-11 23:47:16.854775807, and of no part that the rows decide: Polars converts the parts with chrono and unwraps the conversion of a moment that an i64 of nanoseconds does not hold, and panics on it when it runs the rows, in every build"
     },
     {
+      "name": "nanosecond-moment-has-a-year",
+      "statement": "a moment that text is read as in nanoseconds must be read by a format that holds a year, where Polars reads the format with its own parser, which reads only the directives of the year, the month, the day and the clock and a fraction of 3, 6 or 9 digits: that parser starts every moment at the first of January of the year 1 and sets another year only for `%Y` and `%y`, and 64 bits of nanoseconds hold no moment of the year 1, so that for each text it reads, a build of Polars that checks overflow panics, and the release wraps the moment into another, in both its engines and whatever the rows; a format that Polars hands to chrono, as one with a fraction after a point or a day of the year, and a call that is not exact, make no such moment; give the format a year, or read the moment in microseconds or milliseconds"
+    },
+    {
       "name": "one-column-is-needed",
       "statement": "a filter's only predicate must be one column: an expression that gives several, as the unnest of a struct of several fields does, is ambiguous, and one that gives none, as the unnest of a struct of no field does, is empty, and Polars refuses both; beside another predicate each expression it expands to is a predicate of its own, which it takes"
     },

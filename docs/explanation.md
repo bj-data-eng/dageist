@@ -1265,9 +1265,16 @@ grids hold them to Polars 2.2.0 both ways. What Polars does with them, and what 
   `earliest` and `latest` of `ambiguous`, and in the in-memory engine only for `raise` and `null`, whose streaming
   engine refuses, and a table with no rows gives an empty column in both. The walk keeps the refusal there, as a
   moment of no zone gives nothing a later step can read, so the grids name those cells.
-- A format of a time of day alone is read as the first of January of the year 1, a moment that 64 bits of nanoseconds do
-  not hold, which a build of Polars with overflow checks panics on where it reads a text, and one without wraps into
-  another moment; the grids name it, and the rows decide it.
+- A format that holds no year, read in nanoseconds, is refused by the rule `nanosecond-moment-has-a-year`. Polars reads
+  a format made of the directives of the year, the month, the day and the clock, and of a fraction of 3, 6 or 9
+  digits, with a parser of its own that starts at the first of January of the year 1 and sets another year only for
+  `%Y` and `%y`, so that `%H:%M:%S`, `%m-%d`, `%d` and `%H:%M:%S%9f` give a moment of the year 1, which 64 bits of
+  nanoseconds do not hold: a build of Polars with overflow checks panics where it reads a text, and one without wraps
+  it into another moment, `10:00:00` into one of 1754. The unit is the one given, an inferred one for `%9f`, or the
+  one of the dtype of `strptime`. A format that Polars hands to chrono, as one with a fraction after a point or a day
+  of the year, and a call that is not exact, give a null in every unit, and a moment in
+  microseconds or milliseconds holds the year 1, so that the rule leaves them to the other rules. It is the format
+  and the unit that decide it, and not the rows.
 
 `implode` is an aggregate of its own kind: it gathers the values into one list of their dtype, and gives that one
 value for every dtype, a list and a struct included, whose own dtype has no class of its own, so the value that

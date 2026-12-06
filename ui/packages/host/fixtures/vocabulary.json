@@ -43,6 +43,7 @@
     "moment-is-not-shifted-in-an-open-number",
     "moments-share-a-zone",
     "nanosecond-moment-is-held",
+    "nanosecond-moment-has-a-year",
     "one-column-is-needed",
     "open-number-is-not-floor-divided-by-a-null",
     "parameter-takes-one-value",

@@ -16,7 +16,9 @@ use super::context::{Context, Nested, Outer};
 use super::dtype::{Representative, ResultDtype};
 use super::table::{Shape, dtype_name};
 use crate::call::Constant;
-use crate::parsing::{forbids_base, forbids_scale, has_an_offset};
+use crate::parsing::{
+    forbids_base, forbids_nanoseconds_without_a_year, forbids_scale, has_an_offset,
+};
 use crate::{Decay, Reading, alpha_of};
 
 /// What the rule says, as the reason a step that breaks it is refused.
@@ -160,6 +162,9 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::NanosecondMomentIsHeld => {
             "a moment made in nanoseconds of parts typed in must be one that nanoseconds hold, from 1677-09-21 00:12:43.145224192 to 2262-04-11 23:47:16.854775807, and of no part that the rows decide: Polars converts the parts with chrono and unwraps the conversion of a moment that an i64 of nanoseconds does not hold, and panics on it when it runs the rows, in every build"
         }
+        Rule::NanosecondMomentHasAYear => {
+            "a moment that text is read as in nanoseconds must be read by a format that holds a year, where Polars reads the format with its own parser, which reads only the directives of the year, the month, the day and the clock and a fraction of 3, 6 or 9 digits: that parser starts every moment at the first of January of the year 1 and sets another year only for `%Y` and `%y`, and 64 bits of nanoseconds hold no moment of the year 1, so that for each text it reads, a build of Polars that checks overflow panics, and the release wraps the moment into another, in both its engines and whatever the rows; a format that Polars hands to chrono, as one with a fraction after a point or a day of the year, and a call that is not exact, make no such moment; give the format a year, or read the moment in microseconds or milliseconds"
+        }
         Rule::ZfillWidthFits => {
             "a text is padded with zeros to no more than 65535 characters: Polars writes the zeros through a formatting width of 16 bits and panics where the padding, the width less the characters of the text, is wider, in every build, so that a text of enough characters padded to a width past 65535 is still written; the engine holds the width, which it can tell, and not the padding, which the texts of the rows decide, so that it refuses a width past 65535 that Polars could write, and a width that the rows decide is held to the same most where the call is built"
         }
@@ -207,6 +212,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::ArraysMeetAtOneWidth
         | Rule::MomentsShareAZone
         | Rule::NanosecondMomentIsHeld
+        | Rule::NanosecondMomentHasAYear
         | Rule::FieldIsOfTheStruct
         | Rule::FieldNamesFitTheStruct
         | Rule::GroupKeysDependOnTheTable
@@ -411,6 +417,7 @@ pub fn forbids_conversion(
     constants: &[(&str, Constant)],
     options: &[(&str, &str)],
     time_zones: &[(&str, Option<&str>)],
+    read_as: Option<&Dtype>,
 ) -> Option<(Rule, String)> {
     let word = |name: &str| {
         options
@@ -423,6 +430,12 @@ pub fn forbids_conversion(
         reading
             .forbids_format(format, word("exact") != Some("false"))
             .map(|said| (Rule::TimeFormatIsReadable, said.to_owned()))
+    };
+    // A moment in nanoseconds that a format with no year makes, which Polars reads as the year 1.
+    let in_nanoseconds = || {
+        let format = names.iter().find(|(name, _)| *name == "format")?.1;
+        forbids_nanoseconds_without_a_year(read_as?, format, word("exact") != Some("false"))
+            .map(|said| (Rule::NanosecondMomentHasAYear, said.to_owned()))
     };
     match entry {
         "Expr.str.to_date" => of_a_format(Reading::Date),
@@ -446,12 +459,13 @@ pub fn forbids_conversion(
                     )
                 })
                 .or_else(|| of_a_format(Reading::moment(None, None)))
+                .or_else(in_nanoseconds)
         }
         "Expr.str.strptime" => {
             let dtype = Representative::from_name(word("dtype")?)
                 .map_or(Dtype::Null, Representative::example_dtype);
             match Reading::of_dtype(&dtype) {
-                Ok(reading) => of_a_format(reading),
+                Ok(reading) => of_a_format(reading).or_else(in_nanoseconds),
                 Err(said) => Some((Rule::StrptimeDtypeIsATime, said)),
             }
         }
@@ -801,6 +815,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::TimeFormatIsReadable
         | Rule::MomentsShareAZone
         | Rule::NanosecondMomentIsHeld
+        | Rule::NanosecondMomentHasAYear
         | Rule::FieldIsOfTheStruct
         | Rule::FieldNamesFitTheStruct
         | Rule::GroupedNamesAreDistinct

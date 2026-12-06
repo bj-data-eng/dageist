@@ -102,6 +102,59 @@ impl Reading {
     }
 }
 
+/// The words of why a moment that a call reads as `read_as` by `format` is refused whatever the text
+/// is, where it is, for a call that is `exact`: Polars reads a format of directives of the year, the
+/// month, the day, the clock and a fraction of a second of 3, 6 or 9 digits with a parser of its own,
+/// which starts every moment at the first of January of the year 1 and sets another year only where
+/// the format holds `%Y` or `%y`. A moment of the year 1 is none that 64 bits of nanoseconds hold:
+/// a build of Polars that checks overflow panics where it reads a row, and the release wraps the
+/// moment into another. A format that parser does not read, and a call that is not exact, are read
+/// by chrono, which needs a year.
+#[must_use]
+pub(crate) fn forbids_nanoseconds_without_a_year(
+    read_as: &Dtype,
+    format: &str,
+    exact: bool,
+) -> Option<&'static str> {
+    (exact
+        && matches!(read_as, Dtype::Datetime(TimeUnit::Nanoseconds, _))
+        && reads_with_no_year(format))
+    .then_some(
+        "Polars reads this format with its own parser, which starts every moment at the first of \
+         January of the year 1 and sets another year only for `%Y` and `%y`, and 64 bits of \
+         nanoseconds hold no moment of the year 1",
+    )
+}
+
+/// Whether Polars reads `format` with its own parser, after it expands `%D`, `%R`, `%T`, `%X` and
+/// `%F`, and the format sets no year: it holds only the directives that parser reads, and neither
+/// `%Y` nor `%y`.
+fn reads_with_no_year(format: &str) -> bool {
+    let expanded = format
+        .replace("%D", "%m/%d/%y")
+        .replace("%R", "%H:%M")
+        .replace("%T", "%H:%M:%S")
+        .replace("%X", "%H:%M:%S")
+        .replace("%F", "%Y-%m-%d");
+    let bytes = expanded.as_bytes();
+    let mut at = 0;
+    let mut has_a_year = false;
+    while at < bytes.len() {
+        if bytes[at] != b'%' {
+            at += 1;
+            continue;
+        }
+        match bytes.get(at + 1) {
+            Some(b'Y' | b'y') => has_a_year = true,
+            Some(b'd' | b'm' | b'b' | b'B' | b'H' | b'M' | b'S') => {}
+            Some(b'3' | b'6' | b'9') if bytes.get(at + 2) == Some(&b'f') => at += 1,
+            _ => return false,
+        }
+        at += 2;
+    }
+    !has_a_year
+}
+
 /// Whether the format holds a directive of one of `letters`, with a flag of `_` or `-` between it
 /// and the percent sign or none, as Polars looks for one.
 fn has_a_directive(format: &str, letters: &str) -> bool {
@@ -187,7 +240,7 @@ pub fn reads_text_as_a_time(entry: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Reading, forbids_base, forbids_scale};
+    use super::{Reading, forbids_base, forbids_nanoseconds_without_a_year, forbids_scale};
     use dageist_engine_contract::{Dtype, TimeUnit};
 
     #[test]
@@ -272,5 +325,68 @@ mod tests {
         assert!(forbids_base(1).is_none());
         assert!(forbids_base(4_294_967_295).is_none());
         assert!(forbids_base(4_294_967_296).is_some());
+    }
+
+    #[test]
+    fn a_format_with_no_year_that_polars_reads_itself_is_refused_in_nanoseconds_alone() {
+        let ns = Dtype::Datetime(TimeUnit::Nanoseconds, None);
+        // Formats the probes of Polars 2.2.0 read as the year 1: nanoseconds wrap them.
+        for format in [
+            "%H:%M:%S",
+            "%H:%M",
+            "%T",
+            "%R",
+            "%X",
+            "%m-%d",
+            "%d",
+            "%m",
+            "%b %d",
+            "%B %d",
+            "%H%M%S",
+            "%H:%M:%S%9f",
+            "%H:%M:%S%6f",
+            "%H:%M:%S%3f",
+            "Y %H:%M",
+            "a",
+            "abc",
+            "-",
+        ] {
+            assert!(
+                forbids_nanoseconds_without_a_year(&ns, format, true).is_some(),
+                "{format}"
+            );
+        }
+        // Formats with a year, and formats Polars hands to chrono, which needs one.
+        for format in [
+            "%Y-%m-%d",
+            "%Y %H:%M",
+            "%y",
+            "%F",
+            "%D",
+            "%F %T",
+            "%Y%j",
+            "%j",
+            "%H:%M:%S%.9f",
+            "%H:%M:%S%.f",
+            "%I:%M %p",
+            "%%H",
+            "%a %H:%M",
+            "%H:%M:%S%z",
+            "%+",
+        ] {
+            assert!(
+                forbids_nanoseconds_without_a_year(&ns, format, true).is_none(),
+                "{format}"
+            );
+        }
+        // The other units hold the year 1, and a call that is not exact reads by chrono.
+        for unit in [TimeUnit::Microseconds, TimeUnit::Milliseconds] {
+            assert!(
+                forbids_nanoseconds_without_a_year(&Dtype::Datetime(unit, None), "%H:%M:%S", true)
+                    .is_none()
+            );
+        }
+        assert!(forbids_nanoseconds_without_a_year(&ns, "%H:%M:%S", false).is_none());
+        assert!(forbids_nanoseconds_without_a_year(&Dtype::Date, "%H:%M:%S", true).is_none());
     }
 }

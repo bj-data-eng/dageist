@@ -1893,7 +1893,7 @@ pub(super) fn option_line(
         .iter()
         .map(|(name, text, _)| (*name, text.as_str()))
         .collect();
-    if let Some((rule, said)) = forbids_conversion(id, &[], &[], &[], &words, &[]) {
+    if let Some((rule, said)) = forbids_conversion(id, &[], &[], &[], &words, &[], None) {
         return OptionLine {
             entry: id,
             receiver,
