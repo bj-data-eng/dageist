@@ -18,7 +18,7 @@ pub fn check_duration(
     on: &MomentDtype,
 ) -> Result<(), DurationError> {
     // A key that is not known reads a window of any length that a whole number or a moment does.
-    if using == DurationUse::Window && *on == MomentDtype::Unknown {
+    if using.follows_a_key() && *on == MomentDtype::Unknown {
         return check_native(text, using, &counted_key())
             .or_else(|_| check_native(text, using, &any_moment()));
     }

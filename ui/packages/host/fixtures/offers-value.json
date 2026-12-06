@@ -1883,6 +1883,102 @@
       "slots": []
     },
     {
+      "entry": "Expr.ewm_mean",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "rows"
+          },
+          "reason": "the schema says Datetime(us) and the rows give Float64"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.ewm_mean_by",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "rows"
+          },
+          "reason": "expected series to be Float64, Float32, Float16, Int64, Int32, UInt64, UInt32, and `by` to be Date, Datetime, Int64, Int32, UInt64, or UInt32 (got series of type datetime[μs] and `by` of type i8)"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.ewm_std",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "rows"
+          },
+          "reason": "the schema says Datetime(us) and the rows give Float64"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.ewm_sum",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "rows"
+          },
+          "reason": "the schema says Datetime(us) and the rows give Float64"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.ewm_sum_by",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "rows"
+          },
+          "reason": "expected series to be Float64, Float32, Float16, Int64, Int32, UInt64, UInt32, and `by` to be Date, Datetime, Int64, Int32, UInt64, or UInt32 (got series of type datetime[μs] and `by` of type i8)"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.ewm_var",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "rows"
+          },
+          "reason": "the schema says Datetime(us) and the rows give Float64"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.exp",
       "verdict": {
         "kind": "refused",

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use dageist_catalog::allowed::{self, Context, Outer, Position};
 use dageist_catalog::call::{durations, patterns};
 use dageist_catalog::{Entry, Finish, GroupValues, Kind};
-use dageist_engine_contract::polars::{DurationUse, MomentDtype, QueryError, QuestionContext};
+use dageist_engine_contract::polars::{MomentDtype, QueryError, QuestionContext};
 use dageist_engine_contract::{
     AllowedStep, BuildError, Call, Change, ColumnChange, ColumnValues, Counted, DocumentExecution,
     DocumentGate, DocumentMode, Dtype, EngineError, Expression, ExpressionDtypes, InputBinding,
@@ -982,10 +982,7 @@ impl Builder<'_> {
             // through, and of a run that is not traced.
             let (link_entry, build) = self.operation(link)?;
             let durations = durations(link, link_entry);
-            if durations
-                .iter()
-                .any(|(.., using)| *using != DurationUse::Window)
-            {
+            if durations.iter().any(|(.., using)| !using.follows_a_key()) {
                 let moment = match self.resolve(&state, from_element) {
                     Some(NativeResolution::Dtype(DataType::Date)) => MomentDtype::Date,
                     Some(NativeResolution::Dtype(dtype @ DataType::Datetime(..))) => {
@@ -997,7 +994,7 @@ impl Builder<'_> {
                     _ => MomentDtype::Unknown,
                 };
                 for &(parameter, text, using) in &durations {
-                    if using == DurationUse::Window {
+                    if using.follows_a_key() {
                         continue;
                     }
                     self.checked(
@@ -1043,7 +1040,7 @@ impl Builder<'_> {
             // The length of a window follows the key it is given, which the arguments are built to
             // tell: a key that is none is no matter of its length.
             for &(parameter, text, using) in &durations {
-                if using != DurationUse::Window {
+                if !using.follows_a_key() {
                     continue;
                 }
                 let key = self

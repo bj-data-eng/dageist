@@ -41,6 +41,11 @@ fn only_the_duration_of_a_method_that_reads_a_text_as_one_is_a_duration_string()
             .into_iter()
             .map(|id| (id, "window_size", DurationUse::Window)),
     );
+    expected.extend(
+        ["Expr.ewm_mean_by", "Expr.ewm_sum_by"]
+            .into_iter()
+            .map(|id| (id, "half_life", DurationUse::HalfLife)),
+    );
     expected.sort_by_key(|(id, _, _)| *id);
     assert_eq!(named, expected);
 }

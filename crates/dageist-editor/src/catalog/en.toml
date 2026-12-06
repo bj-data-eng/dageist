@@ -609,6 +609,162 @@ hint = "error function"
 name = "erfc"
 hint = "complementary error function"
 
+[entries."Expr.ewm_mean"]
+name = "ewm_mean"
+hint = "moving average that weighs the latest values most"
+
+[entries."Expr.ewm_mean".parameters.com]
+name = "com"
+label = "centre of mass"
+
+[entries."Expr.ewm_mean".parameters.span]
+name = "span"
+label = "span"
+
+[entries."Expr.ewm_mean".parameters.half_life]
+name = "half_life"
+label = "rows to fall to a half"
+
+[entries."Expr.ewm_mean".parameters.alpha]
+name = "alpha"
+label = "smoothing factor, above 0 to 1"
+
+[entries."Expr.ewm_mean".parameters.adjust]
+name = "adjust"
+label = "divide the weights by their sum"
+
+[entries."Expr.ewm_mean".parameters.min_samples]
+name = "min_samples"
+label = "values needed"
+
+[entries."Expr.ewm_mean".parameters.ignore_nulls]
+name = "ignore_nulls"
+label = "weigh by the places of the values that are not null"
+
+[entries."Expr.ewm_mean_by"]
+name = "ewm_mean_by"
+hint = "moving average over a length of time that weighs the latest values most"
+
+[entries."Expr.ewm_mean_by".parameters.by]
+name = "by"
+label = "key the weights follow"
+
+[entries."Expr.ewm_mean_by".parameters.half_life]
+name = "half_life"
+label = "length to fall to a half"
+
+[entries."Expr.ewm_sum"]
+name = "ewm_sum"
+hint = "moving sum that weighs the latest values most"
+
+[entries."Expr.ewm_sum".parameters.com]
+name = "com"
+label = "centre of mass"
+
+[entries."Expr.ewm_sum".parameters.span]
+name = "span"
+label = "span"
+
+[entries."Expr.ewm_sum".parameters.half_life]
+name = "half_life"
+label = "rows to fall to a half"
+
+[entries."Expr.ewm_sum".parameters.alpha]
+name = "alpha"
+label = "smoothing factor, above 0 to 1"
+
+[entries."Expr.ewm_sum".parameters.min_samples]
+name = "min_samples"
+label = "values needed"
+
+[entries."Expr.ewm_sum".parameters.ignore_nulls]
+name = "ignore_nulls"
+label = "weigh by the places of the values that are not null"
+
+[entries."Expr.ewm_sum_by"]
+name = "ewm_sum_by"
+hint = "moving sum over a length of time that weighs the latest values most"
+
+[entries."Expr.ewm_sum_by".parameters.by]
+name = "by"
+label = "key the weights follow"
+
+[entries."Expr.ewm_sum_by".parameters.half_life]
+name = "half_life"
+label = "length to fall to a half"
+
+[entries."Expr.ewm_std"]
+name = "ewm_std"
+hint = "moving standard deviation that weighs the latest values most"
+
+[entries."Expr.ewm_std".parameters.com]
+name = "com"
+label = "centre of mass"
+
+[entries."Expr.ewm_std".parameters.span]
+name = "span"
+label = "span"
+
+[entries."Expr.ewm_std".parameters.half_life]
+name = "half_life"
+label = "rows to fall to a half"
+
+[entries."Expr.ewm_std".parameters.alpha]
+name = "alpha"
+label = "smoothing factor, above 0 to 1"
+
+[entries."Expr.ewm_std".parameters.adjust]
+name = "adjust"
+label = "divide the weights by their sum"
+
+[entries."Expr.ewm_std".parameters.bias]
+name = "bias"
+label = "not corrected for few values"
+
+[entries."Expr.ewm_std".parameters.min_samples]
+name = "min_samples"
+label = "values needed"
+
+[entries."Expr.ewm_std".parameters.ignore_nulls]
+name = "ignore_nulls"
+label = "weigh by the places of the values that are not null"
+
+[entries."Expr.ewm_var"]
+name = "ewm_var"
+hint = "moving variance that weighs the latest values most"
+
+[entries."Expr.ewm_var".parameters.com]
+name = "com"
+label = "centre of mass"
+
+[entries."Expr.ewm_var".parameters.span]
+name = "span"
+label = "span"
+
+[entries."Expr.ewm_var".parameters.half_life]
+name = "half_life"
+label = "rows to fall to a half"
+
+[entries."Expr.ewm_var".parameters.alpha]
+name = "alpha"
+label = "smoothing factor, above 0 to 1"
+
+[entries."Expr.ewm_var".parameters.adjust]
+name = "adjust"
+label = "divide the weights by their sum"
+
+[entries."Expr.ewm_var".parameters.bias]
+name = "bias"
+label = "not corrected for few values"
+
+[entries."Expr.ewm_var".parameters.min_samples]
+name = "min_samples"
+label = "values needed"
+
+[entries."Expr.ewm_var".parameters.ignore_nulls]
+name = "ignore_nulls"
+label = "weigh by the places of the values that are not null"
+
 [entries."Expr.exp"]
 name = "exp"
 hint = "e raised to the value"

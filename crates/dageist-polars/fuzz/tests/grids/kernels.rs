@@ -607,6 +607,10 @@ const ROLLING_BY: [&str; 9] = [
     "Expr.rolling_var_by(by)",
 ];
 
+/// The exponentially weighted methods that follow a key, as the grid labels the parameter that
+/// gives it.
+const EWM_BY: [&str; 2] = ["Expr.ewm_mean_by(by)", "Expr.ewm_sum_by(by)"];
+
 fn given_known() -> Vec<Known<Kind>> {
     let paired = || Pattern::new().is("stands", "as an operand");
     vec![
@@ -725,6 +729,30 @@ fn given_known() -> Vec<Known<Kind>> {
              methods hold beside a receiver of a known dtype",
         )
         .saying("duration must be a parsed integer"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            paired()
+                .one_of("method", EWM_BY)
+                .one_of("argument", ["column", "literal", "aggregate"]),
+            "the key of a method that follows a key is as many values as the values it follows, \
+             and a time or an index; a number typed in without a dtype beside a column, or a column \
+             beside a literal receiver, is one value beside many, which Polars refuses; the walk \
+             leaves a number typed in without a dtype not known (#227), and does not meet the \
+             count of the key with the values' as it does for a key that is a column of a known \
+             class, which the grids of the exponentially weighted methods hold",
+        )
+        .saying("arguments for `ewm_"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            paired()
+                .one_of("method", EWM_BY)
+                .is("argument", "null"),
+            "a null literal typed in no dtype is a key that Polars cannot read as time or as an \
+             index; the walk takes an untyped null for a value of any dtype, where it tells the \
+             dtype of a key that is a column of a known class, which the grid of the keys of the \
+             exponentially weighted methods holds for each dtype of the world (#374)",
+        )
+        .saying("expected series to be Float64, Float32, Float16"),
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()

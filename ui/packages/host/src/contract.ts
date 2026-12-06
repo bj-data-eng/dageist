@@ -709,6 +709,8 @@ export const RULE_NAMES = [
   'rolling-key-matches-the-values',
   'rolling-min-samples-fits-the-window',
   'rolling-values-are-not-a-struct',
+  'ewm-decay-is-valid',
+  'ewm-key-matches-the-values',
 ] as const;
 
 /** The name of a rule the engine holds that Polars does not. */

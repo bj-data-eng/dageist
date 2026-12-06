@@ -61,6 +61,8 @@
 #   element-dtype-is-implemented: a method of lists and arrays must be given an element dtype that Polars implements it for: it panics for the others where the rows run, on a thread of its own that its streaming executor may not recover from.
 #   element-dtype-is-measured: a method whose answer depends on the element dtype of a list or an array must be given one the tables measure it on, the whole numbers, the floats, text, booleans, dates and datetimes: Polars is not asked of another, which it may panic on.
 #   element-only-in-pivot-aggregate: `polars.element` stands only in a pivot's aggregate.
+#   ewm-decay-is-valid: an exponentially weighted method over the rows is given exactly one of `com`, `span`, `half_life` and `alpha`, in its range: `com` of nothing or more, `span` of one or more, `half_life` above nothing and `alpha` above nothing and at most one: Python refuses none given, more than one and a number outside its range before Polars is asked, whatever the values, and turns the one given into the smoothing factor Polars is asked with.
+#   ewm-key-matches-the-values: the key an exponentially weighted method of a length of time follows must be given as many values as the values the method follows: Polars refuses a key of one value beside many values, of many beside one, and of none beside any, as of another length, in both its engines, on a table with rows or none, and takes a key of a count the values have; a key whose count of values that the data or the arguments decide is not known to be theirs is refused too.
 #   field-is-of-the-struct: a field that a method reads or drops must be one of the fields of the struct it follows: Polars refuses a name that is none, as one that was renamed or dropped before is.
 #   field-names-fit-the-struct: the names given to the fields of a struct must be as many as its fields where it is renamed, or as the places of the array it is made of, and no two fields of a struct may be named alike: Polars refuses names of another number and two fields of one name.
 #   filter-predicate-is-boolean: a filter's predicate must be Boolean.
@@ -87,8 +89,8 @@
 #   place-is-not-a-struct: the place that `get` reads of each list or array is a whole number, or what Polars casts to one, and not a struct: Polars panics on one where the rows run, unwrapping the cast that failed.
 #   range-is-valid: a range or a repeat typed in must be one Polars can make and cut: a step other than nothing, an interval above nothing that its bounds are read in, bounds the dtype holds, a number of values that is not below nothing, and, of it, no length below nothing to cut any value by.
 #   replacement-values-match-in-number: a replacement takes as many new values as old ones, or one, and a strict one a default of as many values as what it follows, or one.
-#   rolling-key-matches-the-values: the key a rolling window of a length of time follows must be given as many values as the values the window follows: Polars refuses a key of one value beside many values, and of many beside one, as of another length, in both its engines on a table with rows; on a table with no rows it refuses, in both, the values of one value beside a key of none, and takes a key of one value beside values of none, which it does not read; a key whose count of values that the data or the arguments decide is not known to be theirs is refused too.
-#   rolling-min-samples-fits-the-window: the samples a rolling window needs to give a value may be no more than the window holds: Polars refuses a `min_samples` above the `window_size` of the sum, the smallest, the largest, the mean, the median, the standard deviation, the variance, a quantile and a rank of a window of a count of values, whatever the values: on a table with rows in both its engines, and on a table with no rows in its in-memory engine only, since its streaming engine gives nothing there; the skew and the kurtosis give nothing for it and are not refused.
+#   rolling-key-matches-the-values: the key a rolling window of a length of time follows must be given as many values as the values the window follows: where the values the window follows hold any, Polars refuses a key of one value beside many values, of many beside one, and of none beside any, as of another length, in both its engines, on a table with rows or none; where they hold none, as on a table with no rows or after a condition that keeps no row, it takes a key of any number of values, which it does not read; a key whose count of values that the data or the arguments decide is not known to be theirs is refused too.
+#   rolling-min-samples-fits-the-window: the samples a rolling window needs to give a value may be no more than the window holds: Polars refuses a `min_samples` above the `window_size` of the sum, the smallest, the largest, the mean, the median, the standard deviation, the variance, a quantile and a rank of a window of a count of values, whatever the values, in its in-memory engine, and in its streaming engine where the values the window follows hold any, as one value or the rows of a table with rows do; where they hold none, as on a table with no rows or after a condition that keeps no row, its streaming engine gives nothing; the skew and the kurtosis give nothing for it and are not refused.
 #   rolling-values-are-not-a-struct: the mean, the median, a quantile, the standard deviation and the variance of the values in a window may not be asked of a struct: Polars casts the struct to numbers field by field, and panics where it reads the rows, whatever the window, the key and the fields, in both its engines; take the statistic of a field of the struct.
 #   struct-arithmetic-needs-numbers: arithmetic with a struct needs its fields to be numbers: Polars refuses the absolute value, the negation, the sign, a clip and a power of a struct whatever its fields are, and the sum, the difference, the product and the quotients of one that has a field of text, a date, a moment or a time.
 #   struct-is-filled-forward-or-backward: a struct is filled by a strategy only forward or backward: Polars refuses the smallest, the largest, the mean, zero and one where the struct holds a null, which a pivot's missing cells make, and does nothing where it holds none.
@@ -110,7 +112,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 29340 combinations: 20378 allowed; 3892 refused when Polars resolved the schema, 5070 when it ran the rows, 0 when it ran the empty table.
+# 29880 combinations: 20650 allowed; 4024 refused when Polars resolved the schema, 5206 when it ran the rows, 0 when it ran the empty table.
 #
 ChainedThen.otherwise | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed -
 ChainedThen.otherwise | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed -
@@ -11182,6 +11184,546 @@ Expr.erfc | sort > over.partition_by | continues | Int64 | - | - | allowed Float
 Expr.erfc | sort > over.partition_by | ends | Int64 | - | - | allowed Float64 many
 Expr.erfc | sort | continues | Int64 | - | - | allowed Float64 many
 Expr.erfc | sort | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_mean | aggregate > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `a`
+Expr.ewm_mean | aggregate > condition.value | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | aggregate > condition.value | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | aggregate > over.order_by | continues | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_mean | aggregate > over.order_by | ends | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_mean | aggregate > over.partition_by | continues | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_mean | aggregate > over.partition_by | ends | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_mean | aggregate | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | aggregate | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | filter > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_mean | filter > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `_POLARS_TMP_PHYS_`
+Expr.ewm_mean | filter > condition.value | continues | Int64 | - | filter-predicate-is-boolean | allowed Float64 many
+Expr.ewm_mean | filter > condition.value | ends | Int64 | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Float64`
+Expr.ewm_mean | filter > over.order_by | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | filter > over.order_by | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | filter > over.partition_by | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | filter > over.partition_by | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | filter | continues | Int64 | - | filter-predicate-is-boolean | allowed Float64 many
+Expr.ewm_mean | filter | ends | Int64 | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Float64`
+Expr.ewm_mean | group_key > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_mean | group_key > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `_POLARS_TMP_PHYS_`
+Expr.ewm_mean | group_key > condition.value | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | group_key > condition.value | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | group_key > over.order_by | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | group_key > over.order_by | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | group_key > over.partition_by | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | group_key > over.partition_by | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | group_key | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | group_key | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | having > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_mean | having > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `a`
+Expr.ewm_mean | having > condition.value | continues | Int64 | - | having-casts-to-boolean | allowed Float64 many
+Expr.ewm_mean | having > condition.value | ends | Int64 | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Float64', to: 'Boolean')
+Expr.ewm_mean | having > over.order_by | continues | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_mean | having > over.order_by | ends | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_mean | having > over.partition_by | continues | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_mean | having > over.partition_by | ends | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_mean | having | continues | Int64 | - | having-casts-to-boolean,having-gives-one-value | allowed Float64 many
+Expr.ewm_mean | having | ends | Int64 | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Float64', to: 'Boolean')
+Expr.ewm_mean | join_left > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean | join_left > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean | join_left > condition.value | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean | join_left > condition.value | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean | join_left > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean | join_left > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean | join_left > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean | join_left > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean | join_left | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean | join_left | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean | join_right > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean | join_right > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean | join_right > condition.value | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean | join_right > condition.value | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean | join_right > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean | join_right > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean | join_right > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean | join_right > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean | join_right | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean | join_right | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean | pivot_aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_mean | pivot_aggregate > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `a`
+Expr.ewm_mean | pivot_aggregate > condition.value | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | pivot_aggregate > condition.value | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | pivot_aggregate > over.order_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_mean | pivot_aggregate > over.order_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_mean | pivot_aggregate > over.partition_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_mean | pivot_aggregate > over.partition_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_mean | pivot_aggregate | continues | Int64 | - | pivot-aggregate-gives-one-value | allowed Float64 many
+Expr.ewm_mean | pivot_aggregate | ends | Int64 | - | pivot-aggregate-gives-one-value | allowed Float64 many
+Expr.ewm_mean | select > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_mean | select > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `_POLARS_TMP_PHYS_`
+Expr.ewm_mean | select > condition.value | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | select > condition.value | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | select > over.order_by | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | select > over.order_by | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | select > over.partition_by | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | select > over.partition_by | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | select | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | select | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | sort > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_mean | sort > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `_POLARS_TMP_PHYS_`
+Expr.ewm_mean | sort > condition.value | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | sort > condition.value | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | sort > over.order_by | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | sort > over.order_by | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | sort > over.partition_by | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | sort > over.partition_by | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | sort | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean | sort | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_mean_by | aggregate > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_mean_by | aggregate > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `a`
+Expr.ewm_mean_by | aggregate > condition.value | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_mean_by | aggregate > condition.value | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_mean_by | aggregate > over.order_by | continues | Int64 | Int64 | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_mean_by | aggregate > over.order_by | ends | Int64 | Int64 | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_mean_by | aggregate > over.partition_by | continues | Int64 | Int64 | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_mean_by | aggregate > over.partition_by | ends | Int64 | Int64 | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_mean_by | aggregate | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_mean_by | aggregate | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_mean_by | filter > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_mean_by | filter > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `_POLARS_TMP_PHYS_`
+Expr.ewm_mean_by | filter > condition.value | continues | Int64 | Int64 | filter-predicate-is-boolean | allowed Float64 many
+Expr.ewm_mean_by | filter > condition.value | ends | Int64 | Int64 | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Float64`
+Expr.ewm_mean_by | filter > over.order_by | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_mean_by | filter > over.order_by | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_mean_by | filter > over.partition_by | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_mean_by | filter > over.partition_by | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_mean_by | filter | continues | Int64 | Int64 | filter-predicate-is-boolean | allowed Float64 many
+Expr.ewm_mean_by | filter | ends | Int64 | Int64 | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Float64`
+Expr.ewm_mean_by | group_key > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_mean_by | group_key > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `_POLARS_TMP_PHYS_`
+Expr.ewm_mean_by | group_key > condition.value | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_mean_by | group_key > condition.value | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_mean_by | group_key > over.order_by | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_mean_by | group_key > over.order_by | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_mean_by | group_key > over.partition_by | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_mean_by | group_key > over.partition_by | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_mean_by | group_key | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_mean_by | group_key | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_mean_by | having > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_mean_by | having > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `a`
+Expr.ewm_mean_by | having > condition.value | continues | Int64 | Int64 | having-casts-to-boolean | allowed Float64 many
+Expr.ewm_mean_by | having > condition.value | ends | Int64 | Int64 | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Float64', to: 'Boolean')
+Expr.ewm_mean_by | having > over.order_by | continues | Int64 | Int64 | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_mean_by | having > over.order_by | ends | Int64 | Int64 | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_mean_by | having > over.partition_by | continues | Int64 | Int64 | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_mean_by | having > over.partition_by | ends | Int64 | Int64 | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_mean_by | having | continues | Int64 | Int64 | having-casts-to-boolean,having-gives-one-value | allowed Float64 many
+Expr.ewm_mean_by | having | ends | Int64 | Int64 | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Float64', to: 'Boolean')
+Expr.ewm_mean_by | join_left > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean_by | join_left > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean_by | join_left > condition.value | continues | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean_by | join_left > condition.value | ends | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean_by | join_left > over.order_by | continues | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean_by | join_left > over.order_by | ends | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean_by | join_left > over.partition_by | continues | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean_by | join_left > over.partition_by | ends | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean_by | join_left | continues | Int64 | Int64 | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean_by | join_left | ends | Int64 | Int64 | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean_by | join_right > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean_by | join_right > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean_by | join_right > condition.value | continues | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean_by | join_right > condition.value | ends | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean_by | join_right > over.order_by | continues | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean_by | join_right > over.order_by | ends | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean_by | join_right > over.partition_by | continues | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean_by | join_right > over.partition_by | ends | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean_by | join_right | continues | Int64 | Int64 | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean_by | join_right | ends | Int64 | Int64 | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.ewm_mean_by | pivot_aggregate > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | refused rows: lengths don't match: arguments for `ewm_mean_by` have different lengths
+Expr.ewm_mean_by | pivot_aggregate > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: lengths don't match: arguments for `ewm_mean_by` have different lengths
+Expr.ewm_mean_by | pivot_aggregate > condition.value | continues | Int64 | Int64 | - | refused rows: lengths don't match: arguments for `ewm_mean_by` have different lengths
+Expr.ewm_mean_by | pivot_aggregate > condition.value | ends | Int64 | Int64 | - | refused rows: lengths don't match: arguments for `ewm_mean_by` have different lengths
+Expr.ewm_mean_by | pivot_aggregate > over.order_by | continues | Int64 | Int64 | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_mean_by | pivot_aggregate > over.order_by | ends | Int64 | Int64 | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_mean_by | pivot_aggregate > over.partition_by | continues | Int64 | Int64 | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_mean_by | pivot_aggregate > over.partition_by | ends | Int64 | Int64 | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_mean_by | pivot_aggregate | continues | Int64 | Int64 | pivot-aggregate-gives-one-value | refused rows: lengths don't match: arguments for `ewm_mean_by` have different lengths
+Expr.ewm_mean_by | pivot_aggregate | ends | Int64 | Int64 | pivot-aggregate-gives-one-value | refused rows: lengths don't match: arguments for `ewm_mean_by` have different lengths
+Expr.ewm_mean_by | select > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_mean_by | select > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `_POLARS_TMP_PHYS_`
+Expr.ewm_mean_by | select > condition.value | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_mean_by | select > condition.value | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_mean_by | select > over.order_by | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_mean_by | select > over.order_by | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_mean_by | select > over.partition_by | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_mean_by | select > over.partition_by | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_mean_by | select | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_mean_by | select | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_mean_by | sort > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_mean_by | sort > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `_POLARS_TMP_PHYS_`
+Expr.ewm_mean_by | sort > condition.value | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_mean_by | sort > condition.value | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_mean_by | sort > over.order_by | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_mean_by | sort > over.order_by | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_mean_by | sort > over.partition_by | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_mean_by | sort > over.partition_by | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_mean_by | sort | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_mean_by | sort | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_std | aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_std | aggregate > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `a`
+Expr.ewm_std | aggregate > condition.value | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_std | aggregate > condition.value | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_std | aggregate > over.order_by | continues | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_std | aggregate > over.order_by | ends | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_std | aggregate > over.partition_by | continues | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_std | aggregate > over.partition_by | ends | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_std | aggregate | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_std | aggregate | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_std | filter > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_std | filter > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `_POLARS_TMP_PHYS_`
+Expr.ewm_std | filter > condition.value | continues | Int64 | - | filter-predicate-is-boolean | allowed Float64 many
+Expr.ewm_std | filter > condition.value | ends | Int64 | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Float64`
+Expr.ewm_std | filter > over.order_by | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_std | filter > over.order_by | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_std | filter > over.partition_by | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_std | filter > over.partition_by | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_std | filter | continues | Int64 | - | filter-predicate-is-boolean | allowed Float64 many
+Expr.ewm_std | filter | ends | Int64 | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Float64`
+Expr.ewm_std | group_key > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_std | group_key > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `_POLARS_TMP_PHYS_`
+Expr.ewm_std | group_key > condition.value | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_std | group_key > condition.value | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_std | group_key > over.order_by | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_std | group_key > over.order_by | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_std | group_key > over.partition_by | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_std | group_key > over.partition_by | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_std | group_key | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_std | group_key | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_std | having > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_std | having > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `a`
+Expr.ewm_std | having > condition.value | continues | Int64 | - | having-casts-to-boolean | allowed Float64 many
+Expr.ewm_std | having > condition.value | ends | Int64 | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Float64', to: 'Boolean')
+Expr.ewm_std | having > over.order_by | continues | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_std | having > over.order_by | ends | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_std | having > over.partition_by | continues | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_std | having > over.partition_by | ends | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_std | having | continues | Int64 | - | having-casts-to-boolean,having-gives-one-value | allowed Float64 many
+Expr.ewm_std | having | ends | Int64 | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Float64', to: 'Boolean')
+Expr.ewm_std | join_left > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.ewm_std | join_left > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.ewm_std | join_left > condition.value | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_std | join_left > condition.value | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_std | join_left > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_std | join_left > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_std | join_left > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_std | join_left > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_std | join_left | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.ewm_std | join_left | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.ewm_std | join_right > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.ewm_std | join_right > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.ewm_std | join_right > condition.value | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_std | join_right > condition.value | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_std | join_right > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_std | join_right > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_std | join_right > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_std | join_right > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_std | join_right | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.ewm_std | join_right | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.ewm_std | pivot_aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_std | pivot_aggregate > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `a`
+Expr.ewm_std | pivot_aggregate > condition.value | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_std | pivot_aggregate > condition.value | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_std | pivot_aggregate > over.order_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_std | pivot_aggregate > over.order_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_std | pivot_aggregate > over.partition_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_std | pivot_aggregate > over.partition_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_std | pivot_aggregate | continues | Int64 | - | pivot-aggregate-gives-one-value | allowed Float64 many
+Expr.ewm_std | pivot_aggregate | ends | Int64 | - | pivot-aggregate-gives-one-value | allowed Float64 many
+Expr.ewm_std | select > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_std | select > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `_POLARS_TMP_PHYS_`
+Expr.ewm_std | select > condition.value | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_std | select > condition.value | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_std | select > over.order_by | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_std | select > over.order_by | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_std | select > over.partition_by | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_std | select > over.partition_by | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_std | select | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_std | select | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_std | sort > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_std | sort > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `_POLARS_TMP_PHYS_`
+Expr.ewm_std | sort > condition.value | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_std | sort > condition.value | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_std | sort > over.order_by | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_std | sort > over.order_by | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_std | sort > over.partition_by | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_std | sort > over.partition_by | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_std | sort | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_std | sort | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_sum | aggregate > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `a`
+Expr.ewm_sum | aggregate > condition.value | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | aggregate > condition.value | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | aggregate > over.order_by | continues | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_sum | aggregate > over.order_by | ends | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_sum | aggregate > over.partition_by | continues | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_sum | aggregate > over.partition_by | ends | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_sum | aggregate | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | aggregate | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | filter > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_sum | filter > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `_POLARS_TMP_PHYS_`
+Expr.ewm_sum | filter > condition.value | continues | Int64 | - | filter-predicate-is-boolean | allowed Float64 many
+Expr.ewm_sum | filter > condition.value | ends | Int64 | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Float64`
+Expr.ewm_sum | filter > over.order_by | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | filter > over.order_by | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | filter > over.partition_by | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | filter > over.partition_by | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | filter | continues | Int64 | - | filter-predicate-is-boolean | allowed Float64 many
+Expr.ewm_sum | filter | ends | Int64 | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Float64`
+Expr.ewm_sum | group_key > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_sum | group_key > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `_POLARS_TMP_PHYS_`
+Expr.ewm_sum | group_key > condition.value | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | group_key > condition.value | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | group_key > over.order_by | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | group_key > over.order_by | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | group_key > over.partition_by | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | group_key > over.partition_by | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | group_key | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | group_key | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | having > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_sum | having > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `a`
+Expr.ewm_sum | having > condition.value | continues | Int64 | - | having-casts-to-boolean | allowed Float64 many
+Expr.ewm_sum | having > condition.value | ends | Int64 | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Float64', to: 'Boolean')
+Expr.ewm_sum | having > over.order_by | continues | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_sum | having > over.order_by | ends | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_sum | having > over.partition_by | continues | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_sum | having > over.partition_by | ends | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_sum | having | continues | Int64 | - | having-casts-to-boolean,having-gives-one-value | allowed Float64 many
+Expr.ewm_sum | having | ends | Int64 | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Float64', to: 'Boolean')
+Expr.ewm_sum | join_left > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum | join_left > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum | join_left > condition.value | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum | join_left > condition.value | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum | join_left > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum | join_left > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum | join_left > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum | join_left > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum | join_left | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum | join_left | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum | join_right > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum | join_right > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum | join_right > condition.value | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum | join_right > condition.value | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum | join_right > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum | join_right > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum | join_right > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum | join_right > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum | join_right | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum | join_right | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum | pivot_aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_sum | pivot_aggregate > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `a`
+Expr.ewm_sum | pivot_aggregate > condition.value | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | pivot_aggregate > condition.value | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | pivot_aggregate > over.order_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_sum | pivot_aggregate > over.order_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_sum | pivot_aggregate > over.partition_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_sum | pivot_aggregate > over.partition_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_sum | pivot_aggregate | continues | Int64 | - | pivot-aggregate-gives-one-value | allowed Float64 many
+Expr.ewm_sum | pivot_aggregate | ends | Int64 | - | pivot-aggregate-gives-one-value | allowed Float64 many
+Expr.ewm_sum | select > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_sum | select > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `_POLARS_TMP_PHYS_`
+Expr.ewm_sum | select > condition.value | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | select > condition.value | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | select > over.order_by | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | select > over.order_by | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | select > over.partition_by | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | select > over.partition_by | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | select | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | select | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | sort > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_sum | sort > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `_POLARS_TMP_PHYS_`
+Expr.ewm_sum | sort > condition.value | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | sort > condition.value | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | sort > over.order_by | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | sort > over.order_by | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | sort > over.partition_by | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | sort > over.partition_by | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | sort | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum | sort | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_sum_by | aggregate > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_sum_by | aggregate > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `a`
+Expr.ewm_sum_by | aggregate > condition.value | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_sum_by | aggregate > condition.value | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_sum_by | aggregate > over.order_by | continues | Int64 | Int64 | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_sum_by | aggregate > over.order_by | ends | Int64 | Int64 | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_sum_by | aggregate > over.partition_by | continues | Int64 | Int64 | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_sum_by | aggregate > over.partition_by | ends | Int64 | Int64 | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_sum_by | aggregate | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_sum_by | aggregate | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_sum_by | filter > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_sum_by | filter > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `_POLARS_TMP_PHYS_`
+Expr.ewm_sum_by | filter > condition.value | continues | Int64 | Int64 | filter-predicate-is-boolean | allowed Float64 many
+Expr.ewm_sum_by | filter > condition.value | ends | Int64 | Int64 | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Float64`
+Expr.ewm_sum_by | filter > over.order_by | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_sum_by | filter > over.order_by | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_sum_by | filter > over.partition_by | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_sum_by | filter > over.partition_by | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_sum_by | filter | continues | Int64 | Int64 | filter-predicate-is-boolean | allowed Float64 many
+Expr.ewm_sum_by | filter | ends | Int64 | Int64 | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Float64`
+Expr.ewm_sum_by | group_key > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_sum_by | group_key > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `_POLARS_TMP_PHYS_`
+Expr.ewm_sum_by | group_key > condition.value | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_sum_by | group_key > condition.value | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_sum_by | group_key > over.order_by | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_sum_by | group_key > over.order_by | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_sum_by | group_key > over.partition_by | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_sum_by | group_key > over.partition_by | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_sum_by | group_key | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_sum_by | group_key | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_sum_by | having > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_sum_by | having > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `a`
+Expr.ewm_sum_by | having > condition.value | continues | Int64 | Int64 | having-casts-to-boolean | allowed Float64 many
+Expr.ewm_sum_by | having > condition.value | ends | Int64 | Int64 | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Float64', to: 'Boolean')
+Expr.ewm_sum_by | having > over.order_by | continues | Int64 | Int64 | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_sum_by | having > over.order_by | ends | Int64 | Int64 | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_sum_by | having > over.partition_by | continues | Int64 | Int64 | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_sum_by | having > over.partition_by | ends | Int64 | Int64 | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_sum_by | having | continues | Int64 | Int64 | having-casts-to-boolean,having-gives-one-value | allowed Float64 many
+Expr.ewm_sum_by | having | ends | Int64 | Int64 | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Float64', to: 'Boolean')
+Expr.ewm_sum_by | join_left > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum_by | join_left > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum_by | join_left > condition.value | continues | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum_by | join_left > condition.value | ends | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum_by | join_left > over.order_by | continues | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum_by | join_left > over.order_by | ends | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum_by | join_left > over.partition_by | continues | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum_by | join_left > over.partition_by | ends | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum_by | join_left | continues | Int64 | Int64 | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum_by | join_left | ends | Int64 | Int64 | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum_by | join_right > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum_by | join_right > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum_by | join_right > condition.value | continues | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum_by | join_right > condition.value | ends | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum_by | join_right > over.order_by | continues | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum_by | join_right > over.order_by | ends | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum_by | join_right > over.partition_by | continues | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum_by | join_right > over.partition_by | ends | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum_by | join_right | continues | Int64 | Int64 | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum_by | join_right | ends | Int64 | Int64 | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.ewm_sum_by | pivot_aggregate > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | refused rows: lengths don't match: arguments for `ewm_sum_by` have different lengths
+Expr.ewm_sum_by | pivot_aggregate > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: lengths don't match: arguments for `ewm_sum_by` have different lengths
+Expr.ewm_sum_by | pivot_aggregate > condition.value | continues | Int64 | Int64 | - | refused rows: lengths don't match: arguments for `ewm_sum_by` have different lengths
+Expr.ewm_sum_by | pivot_aggregate > condition.value | ends | Int64 | Int64 | - | refused rows: lengths don't match: arguments for `ewm_sum_by` have different lengths
+Expr.ewm_sum_by | pivot_aggregate > over.order_by | continues | Int64 | Int64 | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_sum_by | pivot_aggregate > over.order_by | ends | Int64 | Int64 | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_sum_by | pivot_aggregate > over.partition_by | continues | Int64 | Int64 | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_sum_by | pivot_aggregate > over.partition_by | ends | Int64 | Int64 | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_sum_by | pivot_aggregate | continues | Int64 | Int64 | pivot-aggregate-gives-one-value | refused rows: lengths don't match: arguments for `ewm_sum_by` have different lengths
+Expr.ewm_sum_by | pivot_aggregate | ends | Int64 | Int64 | pivot-aggregate-gives-one-value | refused rows: lengths don't match: arguments for `ewm_sum_by` have different lengths
+Expr.ewm_sum_by | select > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_sum_by | select > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `_POLARS_TMP_PHYS_`
+Expr.ewm_sum_by | select > condition.value | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_sum_by | select > condition.value | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_sum_by | select > over.order_by | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_sum_by | select > over.order_by | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_sum_by | select > over.partition_by | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_sum_by | select > over.partition_by | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_sum_by | select | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_sum_by | select | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_sum_by | sort > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_sum_by | sort > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `_POLARS_TMP_PHYS_`
+Expr.ewm_sum_by | sort > condition.value | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_sum_by | sort > condition.value | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_sum_by | sort > over.order_by | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_sum_by | sort > over.order_by | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_sum_by | sort > over.partition_by | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_sum_by | sort > over.partition_by | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_sum_by | sort | continues | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_sum_by | sort | ends | Int64 | Int64 | - | allowed Float64 many
+Expr.ewm_var | aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_var | aggregate > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `a`
+Expr.ewm_var | aggregate > condition.value | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_var | aggregate > condition.value | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_var | aggregate > over.order_by | continues | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_var | aggregate > over.order_by | ends | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_var | aggregate > over.partition_by | continues | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_var | aggregate > over.partition_by | ends | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_var | aggregate | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_var | aggregate | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_var | filter > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_var | filter > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `_POLARS_TMP_PHYS_`
+Expr.ewm_var | filter > condition.value | continues | Int64 | - | filter-predicate-is-boolean | allowed Float64 many
+Expr.ewm_var | filter > condition.value | ends | Int64 | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Float64`
+Expr.ewm_var | filter > over.order_by | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_var | filter > over.order_by | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_var | filter > over.partition_by | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_var | filter > over.partition_by | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_var | filter | continues | Int64 | - | filter-predicate-is-boolean | allowed Float64 many
+Expr.ewm_var | filter | ends | Int64 | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Float64`
+Expr.ewm_var | group_key > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_var | group_key > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `_POLARS_TMP_PHYS_`
+Expr.ewm_var | group_key > condition.value | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_var | group_key > condition.value | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_var | group_key > over.order_by | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_var | group_key > over.order_by | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_var | group_key > over.partition_by | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_var | group_key > over.partition_by | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_var | group_key | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_var | group_key | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_var | having > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_var | having > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `a`
+Expr.ewm_var | having > condition.value | continues | Int64 | - | having-casts-to-boolean | allowed Float64 many
+Expr.ewm_var | having > condition.value | ends | Int64 | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Float64', to: 'Boolean')
+Expr.ewm_var | having > over.order_by | continues | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_var | having > over.order_by | ends | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_var | having > over.partition_by | continues | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_var | having > over.partition_by | ends | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_var | having | continues | Int64 | - | having-casts-to-boolean,having-gives-one-value | allowed Float64 many
+Expr.ewm_var | having | ends | Int64 | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Float64', to: 'Boolean')
+Expr.ewm_var | join_left > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.ewm_var | join_left > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.ewm_var | join_left > condition.value | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_var | join_left > condition.value | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_var | join_left > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_var | join_left > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_var | join_left > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_var | join_left > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_var | join_left | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.ewm_var | join_left | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.ewm_var | join_right > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.ewm_var | join_right > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.ewm_var | join_right > condition.value | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_var | join_right > condition.value | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_var | join_right > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_var | join_right > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_var | join_right > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_var | join_right > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.ewm_var | join_right | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.ewm_var | join_right | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.ewm_var | pivot_aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_var | pivot_aggregate > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `a`
+Expr.ewm_var | pivot_aggregate > condition.value | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_var | pivot_aggregate > condition.value | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_var | pivot_aggregate > over.order_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_var | pivot_aggregate > over.order_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_var | pivot_aggregate > over.partition_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_var | pivot_aggregate > over.partition_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.ewm_var | pivot_aggregate | continues | Int64 | - | pivot-aggregate-gives-one-value | allowed Float64 many
+Expr.ewm_var | pivot_aggregate | ends | Int64 | - | pivot-aggregate-gives-one-value | allowed Float64 many
+Expr.ewm_var | select > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_var | select > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `_POLARS_TMP_PHYS_`
+Expr.ewm_var | select > condition.value | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_var | select > condition.value | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_var | select > over.order_by | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_var | select > over.order_by | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_var | select > over.partition_by | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_var | select > over.partition_by | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_var | select | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_var | select | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_var | sort > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Float64 many
+Expr.ewm_var | sort > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `_POLARS_TMP_PHYS_`
+Expr.ewm_var | sort > condition.value | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_var | sort > condition.value | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_var | sort > over.order_by | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_var | sort > over.order_by | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_var | sort > over.partition_by | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_var | sort > over.partition_by | ends | Int64 | - | - | allowed Float64 many
+Expr.ewm_var | sort | continues | Int64 | - | - | allowed Float64 many
+Expr.ewm_var | sort | ends | Int64 | - | - | allowed Float64 many
 Expr.exp | aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Float64 many
 Expr.exp | aggregate > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `f64` for series with name `a`
 Expr.exp | aggregate > condition.value | continues | Int64 | - | - | allowed Float64 many

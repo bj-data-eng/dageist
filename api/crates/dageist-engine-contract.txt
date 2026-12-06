@@ -48,9 +48,12 @@ pub fn dageist_engine_contract::limits::check_working_rows(rows: usize) -> core:
 pub mod dageist_engine_contract::polars
 pub enum dageist_engine_contract::polars::DurationUse
 pub dageist_engine_contract::polars::DurationUse::Cut
+pub dageist_engine_contract::polars::DurationUse::HalfLife
 pub dageist_engine_contract::polars::DurationUse::Offset
 pub dageist_engine_contract::polars::DurationUse::Round
 pub dageist_engine_contract::polars::DurationUse::Window
+impl dageist_engine_contract::polars::DurationUse
+pub const fn dageist_engine_contract::polars::DurationUse::follows_a_key(self) -> bool
 impl core::convert::From<dageist_engine_contract::polars::DurationUse> for dageist_engine_contract::wire::WireDurationUse
 pub fn dageist_engine_contract::wire::WireDurationUse::from(using: dageist_engine_contract::polars::DurationUse) -> Self
 impl core::convert::From<dageist_engine_contract::wire::WireDurationUse> for dageist_engine_contract::polars::DurationUse
@@ -514,6 +517,7 @@ pub dageist_engine_contract::wire::WireDocumentMode::Preview::limit: u64
 pub dageist_engine_contract::wire::WireDocumentMode::Preview::source: dageist_engine_contract::wire::WireHandle
 pub enum dageist_engine_contract::wire::WireDurationUse
 pub dageist_engine_contract::wire::WireDurationUse::Cut
+pub dageist_engine_contract::wire::WireDurationUse::HalfLife
 pub dageist_engine_contract::wire::WireDurationUse::Offset
 pub dageist_engine_contract::wire::WireDurationUse::Round
 pub dageist_engine_contract::wire::WireDurationUse::Window
@@ -1354,6 +1358,8 @@ pub dageist_engine_contract::Rule::DurationIsValid
 pub dageist_engine_contract::Rule::ElementDtypeIsImplemented
 pub dageist_engine_contract::Rule::ElementDtypeIsMeasured
 pub dageist_engine_contract::Rule::ElementOnlyInPivotAggregate
+pub dageist_engine_contract::Rule::EwmDecayIsValid
+pub dageist_engine_contract::Rule::EwmKeyMatchesTheValues
 pub dageist_engine_contract::Rule::FieldIsOfTheStruct
 pub dageist_engine_contract::Rule::FieldNamesFitTheStruct
 pub dageist_engine_contract::Rule::FilterPredicateIsBoolean
@@ -1395,7 +1401,7 @@ pub dageist_engine_contract::Rule::WindowInputIsNotWidened
 pub dageist_engine_contract::Rule::WrittenNamesAreDistinct
 pub dageist_engine_contract::Rule::ZfillWidthFits
 impl dageist_engine_contract::Rule
-pub const dageist_engine_contract::Rule::ALL: [Self; 49]
+pub const dageist_engine_contract::Rule::ALL: [Self; 51]
 pub fn dageist_engine_contract::Rule::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::Rule::name(self) -> &'static str
 impl core::fmt::Display for dageist_engine_contract::Rule

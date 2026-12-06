@@ -401,6 +401,10 @@ const NOT_HELD: &[(&str, &str)] = &[
         "no document the corpus plans reads a place of each list by a struct; the grid of struct places in `lists.rs` holds each cell of it to Polars, which panics on one where the rows run, as its panic watch records",
     ),
     (
+        "ewm-key-matches-the-values",
+        "no document the corpus plans gives the key of an exponentially weighted method of a length of time as one value beside many values or many beside one; the grid of the keys holds each cell of it to Polars",
+    ),
+    (
         "rolling-key-matches-the-values",
         "no document the corpus plans gives the key of a rolling window of a length of time as one value beside many values or many beside one; the grid of the keys holds each cell of it to Polars",
     ),

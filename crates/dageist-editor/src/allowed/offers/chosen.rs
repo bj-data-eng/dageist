@@ -58,6 +58,9 @@ pub struct Chosen<'a> {
     pub(in crate::allowed) names: &'a [(&'a str, &'a str)],
     /// The whole numbers the call is given, each by the parameter that holds it.
     pub(in crate::allowed) numbers: &'a [(&'a str, i64)],
+    /// The numbers with a fraction the call is given, each by the parameter that holds it, where the
+    /// call is a call of a document; none where the call is an offer, which is given none yet.
+    pub(in crate::allowed) floats: Option<&'a [(&'a str, f64)]>,
     /// What Polars reads of each expression the call is given, each by the parameter that holds it:
     /// the places and the counts, as constant whole numbers or as what is none.
     pub(in crate::allowed) constants: &'a [(&'a str, Constant)],
@@ -234,6 +237,14 @@ impl<'a> Chosen<'a> {
     #[must_use]
     pub const fn with_numbers(mut self, numbers: &'a [(&'a str, i64)]) -> Self {
         self.numbers = numbers;
+        self
+    }
+
+    /// The numbers with a fraction a call of a document is given, each as `(parameter, number)`: the
+    /// decay of an exponentially weighted method.
+    #[must_use]
+    pub const fn with_floats(mut self, floats: &'a [(&'a str, f64)]) -> Self {
+        self.floats = Some(floats);
         self
     }
 

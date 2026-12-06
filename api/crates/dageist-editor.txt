@@ -107,6 +107,7 @@ pub const fn dageist_editor::allowed::Chosen<'a>::with_argument_fields(self, fie
 pub const fn dageist_editor::allowed::Chosen<'a>::with_arguments(self, arguments: &'a [(&'a str, dageist_catalog::allowed::dtype::Representative)]) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_constants(self, constants: &'a [(&'a str, dageist_catalog::call::Constant)]) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_durations(self, durations: &'a [(&'a str, &'a str, dageist_engine_contract::polars::duration::DurationUse)]) -> Self
+pub const fn dageist_editor::allowed::Chosen<'a>::with_floats(self, floats: &'a [(&'a str, f64)]) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_inputs(self, inputs: &'a [dageist_editor::allowed::Input<'a>]) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_moment(self, moment: core::option::Option<dageist_catalog::moment::Parts>) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_names(self, names: &'a [(&'a str, &'a str)]) -> Self

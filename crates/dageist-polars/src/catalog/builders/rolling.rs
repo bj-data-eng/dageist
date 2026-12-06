@@ -13,7 +13,7 @@ use super::aggregates::ddof;
 
 /// A whole number that Python passes on as an unsigned one of the width of a pointer: a negative
 /// number is refused, as Python's binding refuses it.
-fn count(parameter: &'static str, argument: &Argument) -> Result<usize, BuildError> {
+pub(super) fn count(parameter: &'static str, argument: &Argument) -> Result<usize, BuildError> {
     match argument {
         Argument::Integer(value) => usize::try_from(*value).map_err(|_| BuildError::OutOfRange {
             parameter: parameter.into(),

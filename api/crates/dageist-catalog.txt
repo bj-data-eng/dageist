@@ -101,7 +101,7 @@ pub const dageist_catalog::allowed::table::COUNTS: &str
 pub const dageist_catalog::allowed::table::DTYPES: &str
 pub const dageist_catalog::allowed::table::NOT_MEASURED: [(&str, &str); 6]
 pub const dageist_catalog::allowed::table::OPTIONS: &str
-pub const dageist_catalog::allowed::table::SENSITIVE: [&str; 27]
+pub const dageist_catalog::allowed::table::SENSITIVE: [&str; 29]
 pub fn dageist_catalog::allowed::table::dtype_name(dtype: &dageist_engine_contract::types::Dtype) -> alloc::string::String
 pub fn dageist_catalog::allowed::table::has_a_subject(entry: &dageist_catalog::Entry) -> bool
 pub fn dageist_catalog::allowed::table::is_method(entry: &dageist_catalog::Entry) -> bool
@@ -301,6 +301,7 @@ pub fn dageist_catalog::allowed::forbids_a_folded_function_in_a_key(context: dag
 pub fn dageist_catalog::allowed::forbids_an_array_cut_of(entry: &str, options: &[(&str, &str)], receiver: &dageist_engine_contract::types::Dtype) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_argument(entry: &str, parameter: &str, receiver: &dageist_engine_contract::types::Dtype, argument: &dageist_engine_contract::types::Dtype) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_constants(entry: &str, constants: &[(&str, dageist_catalog::call::Constant)], options: &[(&str, &str)], width: core::option::Option<usize>) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
+pub fn dageist_catalog::allowed::forbids_decay(entry: &str, floats: core::option::Option<&[(&str, f64)]>) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_end(context: dageist_catalog::allowed::Context, result: core::option::Option<&dageist_catalog::allowed::ResultDtype>, shape: dageist_catalog::allowed::table::Shape, among_others: usize) -> core::option::Option<dageist_engine_contract::refusal::Rule>
 pub fn dageist_catalog::allowed::forbids_non_elementwise_key(context: dageist_catalog::allowed::Context) -> core::option::Option<dageist_engine_contract::refusal::Rule>
 pub fn dageist_catalog::allowed::forbids_numbers(entry: &str, numbers: &[(&str, i64)]) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
@@ -313,6 +314,7 @@ pub fn dageist_catalog::allowed::is_left_unresolved(entry: &dageist_catalog::Ent
 pub fn dageist_catalog::allowed::is_refused_as_a_count(entry: &dageist_catalog::Entry, name: &str, number: dageist_catalog::allowed::Loose) -> bool
 pub fn dageist_catalog::allowed::is_required(entry: &dageist_catalog::Entry, name: &str) -> bool
 pub fn dageist_catalog::allowed::keeps_its_dtype(entry: &dageist_catalog::Entry, name: &str) -> bool
+pub fn dageist_catalog::allowed::key_count_rule(entry: &str) -> dageist_engine_contract::refusal::Rule
 pub fn dageist_catalog::allowed::on_receiver(entry: &'static dageist_catalog::Entry, receiver: core::option::Option<dageist_catalog::allowed::Representative>, arguments: &[(&str, dageist_catalog::allowed::Representative)], unclassed: &[&str], options: &[(&str, &str)]) -> core::result::Result<dageist_catalog::allowed::ReceiverFit, dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::operand_adapts(entry: &dageist_catalog::Entry, name: &str) -> bool
 pub fn dageist_catalog::allowed::options(entry: &dageist_catalog::Entry, chosen: &[(&str, &str)]) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
@@ -388,6 +390,7 @@ pub const fn dageist_catalog::call::GroupStage::name(self) -> &'static str
 pub fn dageist_catalog::call::constants(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, dageist_catalog::call::Constant)>
 pub fn dageist_catalog::call::durations<'a>(call: &'a dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, &'a str, dageist_engine_contract::polars::duration::DurationUse)>
 pub fn dageist_catalog::call::first_non_finite(given: &[dageist_engine_contract::call::Given]) -> core::option::Option<alloc::vec::Vec<dageist_engine_contract::location::Segment>>
+pub fn dageist_catalog::call::floats(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, f64)>
 pub fn dageist_catalog::call::moment_parts(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<dageist_catalog::moment::Parts>
 pub fn dageist_catalog::call::names<'a>(call: &'a dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, &'a str)>
 pub fn dageist_catalog::call::numbers(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, i64)>
@@ -501,6 +504,17 @@ pub dageist_catalog::Counting::TheData
 pub dageist_catalog::Counting::TheRowsLess(&'static str)
 impl dageist_catalog::Counting
 pub fn dageist_catalog::Counting::of(entry: &dageist_catalog::Entry, options: &[(&str, &str)]) -> core::option::Option<Self>
+pub enum dageist_catalog::Decay
+pub dageist_catalog::Decay::Alpha
+pub dageist_catalog::Decay::Com
+pub dageist_catalog::Decay::HalfLife
+pub dageist_catalog::Decay::Span
+impl dageist_catalog::Decay
+pub const dageist_catalog::Decay::ALL: [Self; 4]
+pub fn dageist_catalog::Decay::alpha(self, number: f64) -> core::result::Result<f64, alloc::string::String>
+pub const fn dageist_catalog::Decay::is_given_where_none_is(self) -> bool
+pub fn dageist_catalog::Decay::of_parameter(name: &str) -> core::option::Option<Self>
+pub const fn dageist_catalog::Decay::parameter(self) -> &'static str
 pub enum dageist_catalog::DefaultValue
 pub dageist_catalog::DefaultValue::Empty
 pub dageist_catalog::DefaultValue::Flag(bool)
@@ -682,6 +696,7 @@ pub const fn dageist_catalog::Parameter::as_many_as(&self) -> core::option::Opti
 pub const fn dageist_catalog::Parameter::broadcasts(&self) -> bool
 pub const fn dageist_catalog::Parameter::broadcasts_in_a_window(&self) -> bool
 pub const fn dageist_catalog::Parameter::converts(&self) -> &'static [&'static str]
+pub const fn dageist_catalog::Parameter::decay(&self) -> core::option::Option<dageist_catalog::Decay>
 pub const fn dageist_catalog::Parameter::default(&self) -> dageist_catalog::ParameterDefault
 pub const fn dageist_catalog::Parameter::duration_string(&self) -> core::option::Option<dageist_engine_contract::polars::duration::DurationUse>
 pub const fn dageist_catalog::Parameter::in_place_of(&self) -> core::option::Option<&'static str>
@@ -704,10 +719,12 @@ pub trait dageist_catalog::ArgumentValue: core::marker::Sized
 pub fn dageist_catalog::ArgumentValue::view(&self) -> dageist_catalog::ArgumentView<'_, Self>
 impl dageist_catalog::ArgumentValue for dageist_engine_contract::call::Value
 pub fn dageist_engine_contract::call::Value::view(&self) -> dageist_catalog::ArgumentView<'_, Self>
+pub fn dageist_catalog::alpha_of(given: &[(dageist_catalog::Decay, f64)]) -> core::result::Result<f64, alloc::string::String>
 pub fn dageist_catalog::compatibility_digest() -> dageist_engine_contract::wire::compatibility::CompatibilityDigest
 pub fn dageist_catalog::entries() -> &'static [dageist_catalog::Entry]
 pub fn dageist_catalog::entry(id: &str) -> core::option::Option<&'static dageist_catalog::Entry>
 pub fn dageist_catalog::left_out() -> &'static [dageist_catalog::LeftOut]
 pub fn dageist_catalog::omitted_forms() -> &'static [dageist_catalog::OmittedForm]
+pub fn dageist_catalog::python_repr(number: f64) -> alloc::string::String
 pub fn dageist_catalog::validate_argument(entry: &dageist_catalog::Entry, name: &str, argument: &impl dageist_catalog::ArgumentValue, seen: impl core::ops::function::FnOnce(&'static str) -> bool) -> core::result::Result<&'static str, dageist_catalog::ArgumentError>
 pub fn dageist_catalog::validate_arguments(entry: &dageist_catalog::Entry, given: &[(&str, impl dageist_catalog::ArgumentValue)]) -> core::result::Result<(), dageist_catalog::ArgumentError>

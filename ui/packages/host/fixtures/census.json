@@ -529,6 +529,14 @@
       "statement": "`polars.element` stands only in a pivot's aggregate"
     },
     {
+      "name": "ewm-decay-is-valid",
+      "statement": "an exponentially weighted method over the rows is given exactly one of `com`, `span`, `half_life` and `alpha`, in its range: `com` of nothing or more, `span` of one or more, `half_life` above nothing and `alpha` above nothing and at most one: Python refuses none given, more than one and a number outside its range before Polars is asked, whatever the values, and turns the one given into the smoothing factor Polars is asked with"
+    },
+    {
+      "name": "ewm-key-matches-the-values",
+      "statement": "the key an exponentially weighted method of a length of time follows must be given as many values as the values the method follows: Polars refuses a key of one value beside many values, of many beside one, and of none beside any, as of another length, in both its engines, on a table with rows or none, and takes a key of a count the values have; a key whose count of values that the data or the arguments decide is not known to be theirs is refused too"
+    },
+    {
       "name": "field-is-of-the-struct",
       "statement": "a field that a method reads or drops must be one of the fields of the struct it follows: Polars refuses a name that is none, as one that was renamed or dropped before is"
     },
@@ -634,11 +642,11 @@
     },
     {
       "name": "rolling-key-matches-the-values",
-      "statement": "the key a rolling window of a length of time follows must be given as many values as the values the window follows: Polars refuses a key of one value beside many values, and of many beside one, as of another length, in both its engines on a table with rows; on a table with no rows it refuses, in both, the values of one value beside a key of none, and takes a key of one value beside values of none, which it does not read; a key whose count of values that the data or the arguments decide is not known to be theirs is refused too"
+      "statement": "the key a rolling window of a length of time follows must be given as many values as the values the window follows: where the values the window follows hold any, Polars refuses a key of one value beside many values, of many beside one, and of none beside any, as of another length, in both its engines, on a table with rows or none; where they hold none, as on a table with no rows or after a condition that keeps no row, it takes a key of any number of values, which it does not read; a key whose count of values that the data or the arguments decide is not known to be theirs is refused too"
     },
     {
       "name": "rolling-min-samples-fits-the-window",
-      "statement": "the samples a rolling window needs to give a value may be no more than the window holds: Polars refuses a `min_samples` above the `window_size` of the sum, the smallest, the largest, the mean, the median, the standard deviation, the variance, a quantile and a rank of a window of a count of values, whatever the values: on a table with rows in both its engines, and on a table with no rows in its in-memory engine only, since its streaming engine gives nothing there; the skew and the kurtosis give nothing for it and are not refused"
+      "statement": "the samples a rolling window needs to give a value may be no more than the window holds: Polars refuses a `min_samples` above the `window_size` of the sum, the smallest, the largest, the mean, the median, the standard deviation, the variance, a quantile and a rank of a window of a count of values, whatever the values, in its in-memory engine, and in its streaming engine where the values the window follows hold any, as one value or the rows of a table with rows do; where they hold none, as on a table with no rows or after a condition that keeps no row, its streaming engine gives nothing; the skew and the kurtosis give nothing for it and are not refused"
     },
     {
       "name": "rolling-values-are-not-a-struct",

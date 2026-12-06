@@ -143,6 +143,34 @@ fn known_a_float_key(axis: &'static str) -> Known<Kind> {
     ])
 }
 
+/// The exponentially weighted methods that follow a key.
+const EWM_BY: [&str; 2] = ["Expr.ewm_mean_by", "Expr.ewm_sum_by"];
+
+/// The key of an exponentially weighted method that follows a key, which the filler gives as a
+/// number typed in without a dtype: one value beside the values the method follows, which Polars
+/// refuses as a key of another length, or, for a number with a fraction, as no time or index.
+fn known_a_key_typed_in_beside_a_weighted_method(axis: &'static str) -> Known<Kind> {
+    Known::new(
+        Kind::PolarsRefusesOnly,
+        methods(axis, &EWM_BY).one_of(
+            "class",
+            classes_given_a_key_that_is(|number| {
+                matches!(number, Written::Integer(_) | Written::Float(_))
+            }),
+        ),
+        "the key the filler gives for a class of numbers is a number typed in without a dtype, \
+         which is one value beside the values the method follows, and Polars refuses a key of \
+         another length, or a float, which it reads neither as time nor as an index; the walk \
+         leaves a number typed in without a dtype not known (#227), so that it neither meets its \
+         count with the values' nor refuses it as a float, as it does for a key that is a column \
+         of a known class, which the grids of the exponentially weighted methods hold",
+    )
+    .saying_one_of(&[
+        "arguments for `ewm_",
+        "expected series to be Float64, Float32, Float16",
+    ])
+}
+
 /// A number typed without a dtype, which the grid gives a method's other arguments, beside a list,
 /// an array or a struct.
 fn known_a_number_beside_what_nests(axis: &'static str) -> Known<Kind> {
@@ -502,6 +530,7 @@ fn keys_known() -> Vec<Known<Kind>> {
         known_reverse_of_non_numeric_arrays("form"),
         known_a_window_of_time_beside_a_whole_number_key("form"),
         known_a_float_key("form"),
+        known_a_key_typed_in_beside_a_weighted_method("form"),
         known_cast_target_the_document_cannot_write("form"),
         Known::new(
             Kind::WalkRefusesOnly,
@@ -771,6 +800,7 @@ fn what_does_not_aggregate_in_agg_is_what_polars_says_and_gives_a_list_of_its_dt
         known_reverse_of_non_numeric_arrays("then"),
         known_a_window_of_time_beside_a_whole_number_key("then"),
         known_a_float_key("then"),
+        known_a_key_typed_in_beside_a_weighted_method("then"),
         Known::new(
             Kind::DtypeDiffers,
             Pattern::new().has_one_of("then", ["Expr.arg_unique"]),
@@ -1258,6 +1288,7 @@ fn predicates_known() -> Vec<Known<Kind>> {
         known_cast_target_the_document_cannot_write("predicate"),
         known_a_window_of_time_beside_a_whole_number_key("predicate"),
         known_a_float_key("predicate"),
+        known_a_key_typed_in_beside_a_weighted_method("predicate"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().starts("predicate", "a null of"),

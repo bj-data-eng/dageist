@@ -167,11 +167,13 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                 {
                     expression_arg(lit(0))
                 }
-                // The key a rolling window of a length of time follows: a moment of the table, which
-                // rises, whatever the values are.
+                // The key a rolling window of a length of time, or an exponentially weighted method
+                // that follows time, follows: a moment of the table, which rises, whatever the
+                // values are.
                 Kind::Expression(_)
                     if parameter.name() == "by"
-                        && entry.id().as_str().starts_with("Expr.rolling_") =>
+                        && (entry.id().as_str().starts_with("Expr.rolling_")
+                            || entry.id().as_str().starts_with("Expr.ewm_")) =>
                 {
                     expression_arg(col("ts"))
                 }
