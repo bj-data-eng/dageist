@@ -184,10 +184,11 @@ Source remains authoritative; never hand-edit generated artifacts.
 | `ui/package-lock.json` | npm, from [ui/package.json](ui/package.json) |
 | `ui/dist/` (ignored) | `npm --prefix ui run build` |
 | `ui/packages/host/fixtures/catalogue.json` | the host's catalogue view, written by its snapshot test; [refresh procedure](docs/how-to.md#refresh-the-catalogue-snapshot) |
+| `ui/packages/host/fixtures/table-{window,result,block-window,block-result}.json` | the host's views of an opened working window and of a stored result, and a block of each as its frame, written by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-table-snapshots) |
 | `ui/packages/host/fixtures/{node-inputs,node-document,step-report,step-report-refused,step-report-incomplete,step-report-variants,step-rows,vocabulary}.json` | the host's node commands' views, written by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-step-report-snapshots) |
 | `ui/packages/host/fixtures/graph.json` | the host's graph view of the timing corpus, `crates/dageist-test-support/corpus/timing`, written by its snapshot test; [refresh procedure](docs/how-to.md#refresh-the-graph-snapshot) |
 | `ui/packages/host/fixtures/{edit-edited,edit-refused}.json` | the host's answers to an edit that was made and one the engine refused, written by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-edit-snapshots) |
-| `ui/packages/host/fixtures/{offers-start,offers-value,offers-condition,fits-start,fits-argument,options,offers-grid}.json` | the host's offers commands' views, and the grid of every call at every place from which the view lists what it cannot offer, written by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-offers-snapshots) |
+| `ui/packages/host/fixtures/{offers-start,offers-value,offers-condition,fits-start,fits-argument,typed-expression,typed-start-and-argument,typed-whole,typed-date,typed-unread,typed-sample-values,options,step-starts,offers-grid}.json` | the host's offers commands' views, the typed text it reads back, the starts of a step, and the grid of every call at every place from which the view lists what it cannot offer, written by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-offers-snapshots) |
 | `ui/packages/host/fixtures/memory.json` | the host's views of the machine's and the engine worker's memory, written from readings its snapshot test builds by hand; [refresh procedure](docs/how-to.md#refresh-the-memory-snapshot) |
 | `ui/packages/host/fixtures/census.json` | the host's census of every variant the step editor has to handle, written from the Rust types by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-census-snapshot) |
 | `ui/packages/host/fixtures/corpus-{starts,methods,parameters,steps,refused}.json` | the corpus of step documents the engine made by its own edits, each with the report the host gives it, written by the host's snapshot test; [refresh procedure](docs/how-to.md#refresh-the-corpus-snapshot) |
@@ -363,6 +364,9 @@ choice of every axis and take the longest;
 and the campaign target's fixed seed and kept cases (`allowed_fuzz`); the
 grids that ask the rows of every cell and the campaigns are ignored and run on
 request, as [the how-to](docs/how-to.md#hold-a-rule-to-polars-with-a-grid)
+says. `python_builder_oracle` runs generated documents through the released
+Python Polars; it is ignored and runs on request in a verified Python
+environment, as [the how-to](docs/how-to.md#check-builder-results-against-python-polars)
 says. The campaign target's fixed seed and kept cases run in the profile
 `measure` too, and the debug run is a stricter pass, as
 [the how-to](docs/how-to.md#check-the-tables-against-polars) says:
@@ -376,7 +380,7 @@ cargo clippy --offline --locked -p dageist-polars-fuzz --all-targets --no-deps -
 
 A grid's cells can also be judged a second time by the real worker, the process the application runs, which
 `DAGEIST_GRID_WORKER` asks for and names by absolute path: an optional check on request, which no change requires.
-57 of the 82 grids have it; the tally of the other 25 says `worker parity: not wired into this grid`. The walk is to
+A grid not wired for it says `worker parity: not wired into this grid` in its tally. The walk is to
 refuse a chain that makes Polars panic or crash whatever its values, by a rule, and does not refuse a value that makes
 an otherwise valid chain fail; some such chains are not refused yet, and the explanation lists them. What a value
 sets off is the cell's outcome, which a `Known` line names with its reason like any other: the worker answers a panic
