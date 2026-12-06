@@ -60,6 +60,8 @@ pub dageist_engine_contract::polars::MomentDtype::Counted
 pub dageist_engine_contract::polars::MomentDtype::Date
 pub dageist_engine_contract::polars::MomentDtype::Datetime(dageist_engine_contract::TimeUnit, core::option::Option<alloc::string::String>)
 pub dageist_engine_contract::polars::MomentDtype::Unknown
+impl dageist_engine_contract::polars::MomentDtype
+pub fn dageist_engine_contract::polars::MomentDtype::of_a_window_key(key: core::option::Option<&dageist_engine_contract::Dtype>) -> core::option::Option<Self>
 impl core::convert::From<&dageist_engine_contract::polars::MomentDtype> for dageist_engine_contract::wire::WireMomentDtype
 pub fn dageist_engine_contract::wire::WireMomentDtype::from(moment: &dageist_engine_contract::polars::MomentDtype) -> Self
 impl core::convert::From<dageist_engine_contract::wire::WireMomentDtype> for dageist_engine_contract::polars::MomentDtype

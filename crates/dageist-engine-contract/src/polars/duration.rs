@@ -2,19 +2,40 @@
 
 use std::fmt;
 
-use crate::TimeUnit;
+use crate::{Dtype, TimeUnit};
 
-/// The receiver of a duration, with its unit and zone when known.
+/// What a duration is read against: the receiver of a method that moves, cuts or rounds a moment,
+/// with its unit and zone when known, or the key a rolling window follows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MomentDtype {
     /// A date without a time of day.
     Date,
     /// A datetime in the given unit and optional time zone.
     Datetime(TimeUnit, Option<String>),
-    /// A whole number of 32 or 64 bits, which a window counts rows of, as `2i` does.
+    /// A key that is a whole number of 32 or 64 bits, no moment, whose window counts rows, as `2i`
+    /// does.
     Counted,
     /// Use a nanosecond datetime where the receiver is unknown.
     Unknown,
+}
+
+impl MomentDtype {
+    /// What the length of a rolling window is read against, by the dtype of the key it follows:
+    /// none where the key is known and is no whole number of 32 or 64 bits, no date and no moment,
+    /// which no length is asked of, since the tables refuse every such key whatever the length is;
+    /// the unknown receiver where the key is not known.
+    #[must_use]
+    pub fn of_a_window_key(key: Option<&Dtype>) -> Option<Self> {
+        match key {
+            None => Some(Self::Unknown),
+            Some(Dtype::Int32 | Dtype::Int64 | Dtype::UInt32 | Dtype::UInt64) => {
+                Some(Self::Counted)
+            }
+            Some(Dtype::Date) => Some(Self::Date),
+            Some(Dtype::Datetime(unit, zone)) => Some(Self::Datetime(*unit, zone.clone())),
+            Some(_) => None,
+        }
+    }
 }
 
 /// Why a text is no duration, in the words Polars gives.

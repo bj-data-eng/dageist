@@ -1051,14 +1051,8 @@ impl Builder<'_> {
                     .iter()
                     .find(|(name, _)| name == "by")
                     .map(|(_, dtype)| dtype);
-                let on = match key {
-                    None => MomentDtype::Unknown,
-                    Some(Dtype::Int32 | Dtype::Int64 | Dtype::UInt32 | Dtype::UInt64) => {
-                        MomentDtype::Counted
-                    }
-                    Some(Dtype::Date) => MomentDtype::Date,
-                    Some(Dtype::Datetime(unit, zone)) => MomentDtype::Datetime(*unit, zone.clone()),
-                    Some(_) => continue,
+                let Some(on) = MomentDtype::of_a_window_key(key) else {
+                    continue;
                 };
                 self.checked(
                     self.questions

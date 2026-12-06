@@ -131,27 +131,12 @@ pub(super) fn by_rules(
 /// time is asked of it: the tables refuse every key that is no whole number of 32 or 64 bits, no
 /// date and no moment, whatever the length. A key that is not known is read by any of them.
 fn key_of_a_window(chosen: &Chosen<'_>) -> Option<MomentDtype> {
-    let class = chosen
+    let key = chosen
         .arguments
         .iter()
         .find(|(name, _)| *name == "by")
-        .map(|(_, class)| *class);
-    match class {
-        None => Some(MomentDtype::Unknown),
-        Some(
-            Representative::Int32
-            | Representative::Int64
-            | Representative::UInt32
-            | Representative::UInt64,
-        ) => Some(MomentDtype::Counted),
-        Some(Representative::Date) => Some(MomentDtype::Date),
-        Some(Representative::Datetime) => Some(MomentDtype::Datetime(TimeUnit::Microseconds, None)),
-        Some(Representative::DatetimeZoned) => Some(MomentDtype::Datetime(
-            TimeUnit::Microseconds,
-            Some("UTC".to_owned()),
-        )),
-        Some(_) => None,
-    }
+        .map(|(_, class)| class.example_dtype());
+    MomentDtype::of_a_window_key(key.as_ref())
 }
 
 /// The refusal of a call that is given a pattern, a length of time or a time zone that Polars does

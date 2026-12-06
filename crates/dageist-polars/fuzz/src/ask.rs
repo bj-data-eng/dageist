@@ -22,7 +22,7 @@ use dageist_catalog::allowed::{Context, Position, Representative};
 use dageist_catalog::{DefaultValue, EntryKind, Kind};
 use dageist_editor::allowed;
 use dageist_editor::document::{Step, WalkedExpression};
-use dageist_engine_contract::polars::{DurationUse, PatternError};
+use dageist_engine_contract::polars::{DurationUse, MomentDtype, PatternError};
 use dageist_engine_contract::{BuildError, EngineError};
 use dageist_engine_contract::{Call, Expression, Place, Segment, Start, Value};
 use dageist_polars::catalog::{
@@ -746,14 +746,15 @@ impl<'a> Asking<'a> {
                     .iter()
                     .find(|(name, _)| name == "by")
                     .map(|(_, dtype)| dtype);
-                let moment = match key {
-                    Some(DataType::Date) => DataType::Date,
-                    Some(dtype @ DataType::Datetime(..)) => dtype.clone(),
-                    Some(
-                        DataType::Int32 | DataType::Int64 | DataType::UInt32 | DataType::UInt64,
-                    ) => counted_key(),
-                    Some(_) => continue,
-                    None => {
+                let moment = match (
+                    key,
+                    MomentDtype::of_a_window_key(key.map(from_polars_dtype).as_ref()),
+                ) {
+                    (_, None) => continue,
+                    (_, Some(MomentDtype::Counted)) => counted_key(),
+                    // A date or a moment is asked as it is given.
+                    (Some(dtype), Some(_)) => dtype.clone(),
+                    (None, Some(_)) => {
                         // The key is not known: the text is refused only where none reads it.
                         if check_duration(text, using, &counted_key()).is_ok() {
                             continue;
