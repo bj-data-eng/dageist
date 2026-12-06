@@ -15,7 +15,7 @@ use dageist_editor::document::{Document, Outcome, Report, RowsError, RunError, S
 use dageist_engine_contract::RefusalSource;
 use dageist_engine_contract::{Dtype, Schema as EditorSchema};
 use dageist_engine_contract::{Inputs, Resolution, RunCause, Segment, StepId, StepRows};
-use dageist_fuzz::grid::{self, Choices, Grid, Judged, Known, Pattern};
+use dageist_fuzz::grid::{self, Choices, Grid, Judged, Known, Pattern, Scale};
 use dageist_polars::polars_types::{from_polars_dtype, from_polars_schema};
 use dageist_polars_fuzz::doc::{
     self, call, chain, column as field, column_call as col_call, document, many, named, step, whole,
@@ -2532,6 +2532,45 @@ fn thinned_words() -> Choices<Option<String>> {
     })
 }
 
+/// The calls of a grid at the run's [`Scale`]: a quick run keeps one call of each method and
+/// parameter, its options at their first setting, and every method the catalogue lacks. The grid
+/// of the ways to give a value in a select crosses every option of every parameter at every scale.
+fn calls_of_run(calls: Choices<ValueCall>) -> Choices<ValueCall> {
+    calls.one_of_each(
+        Scale::of_run(),
+        "method and parameter, its first setting of the options standing for the others",
+        |label, call| match call {
+            ValueCall::Parameter {
+                entry, parameter, ..
+            } => Ok((entry.id().as_str(), parameter.name())),
+            ValueCall::NotCatalogued(_) => Err(label.to_owned()),
+        },
+    )
+}
+
+/// The whole numbers a parameter of a typed number is given, at the run's [`Scale`]: a quick run
+/// keeps the default and of the edges one number of each sign and of each smallest class of whole
+/// numbers that holds it, the first of each.
+fn numbers_of_run() -> Choices<Option<Written>> {
+    let numbers = literals::edge_integers();
+    Choices::of(
+        "value",
+        std::iter::once(("left to its default".to_owned(), None)).chain(
+            numbers
+                .iter()
+                .map(|(label, value)| (label.to_owned(), Some(value.clone()))),
+        ),
+    )
+    .one_of_each(
+        Scale::of_run(),
+        "sign and smallest class of whole numbers that holds it",
+        |label, value| match value {
+            Some(Written::Integer(number)) => Ok(literals::kind_of_whole_number(*number)),
+            _ => Err(label.to_owned()),
+        },
+    )
+}
+
 #[test]
 fn each_method_that_takes_a_value_is_what_polars_says_in_a_select() {
     let calls = value_calls(|need| need != Need::Number);
@@ -2563,7 +2602,7 @@ fn each_method_that_takes_a_value_is_what_polars_says_in_each_place() {
         &places,
         sampled_columns(),
         &Receiver::ALL,
-        calls,
+        calls_of_run(calls),
         givings(PLAIN_GIVINGS),
     )
     .judge(judge_value)
@@ -2580,7 +2619,7 @@ fn each_literal_a_list_method_takes_is_what_polars_says_in_a_select() {
         &[Place::Select],
         held(every_list_column()),
         &[Receiver::Column],
-        calls,
+        calls_of_run(calls),
         literals::values_of_run(8),
         literals::dtype_words_of_run(),
     )
@@ -2602,7 +2641,7 @@ fn each_literal_a_list_method_takes_is_what_polars_says_in_each_place() {
         &places,
         sampled_columns(),
         &Receiver::ALL,
-        calls,
+        calls_of_run(calls),
         thinned_values(),
         thinned_words(),
     )
@@ -2626,15 +2665,6 @@ fn each_number_a_list_method_takes_is_what_polars_says() {
         .saying(WIDTH_TOO_WIDE),
     );
     known.extend(known_values());
-    let numbers = literals::edge_integers();
-    let values = Choices::of(
-        "value",
-        std::iter::once(("left to its default".to_owned(), None)).chain(
-            numbers
-                .iter()
-                .map(|(label, value)| (label.to_owned(), Some(value.clone()))),
-        ),
-    );
     value_grid(
         "list-and-array-numbers",
         &Place::ALL,
@@ -2642,7 +2672,9 @@ fn each_number_a_list_method_takes_is_what_polars_says() {
         &Receiver::ALL,
         calls,
     )
-    .axis(values, |point, value| point.literal.value.clone_from(value))
+    .axis(numbers_of_run(), |point, value| {
+        point.literal.value.clone_from(value);
+    })
     .judge(judge_value)
     .assert_agree(&known, 45_870);
 }

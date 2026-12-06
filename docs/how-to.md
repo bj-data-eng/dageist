@@ -1497,8 +1497,9 @@ framework, and what an axis leaves out it names, with why:
 3. Keep every choice: a full run keeps every cell of the grid it replaces, or more, and a grid that grows
    takes longer to run, which is what its coverage costs. Say how a quick run thins a large axis with
    `thin(Scale::of_run(), every)` or `one_of_each(Scale::of_run(), rule, kind)`, or the run-scale axes
-   `literals::values_of_run`, `literals::dtype_words_of_run` and `axes::calls_of_run`, so that a quick run
-   still meets every kind of choice.
+   `literals::values_of_run`, `literals::dtype_words_of_run`, `World::columns_of_run` and
+   `axes::calls_of_run`, and for an axis of a grid's own `literals::of_run`, `literals::words_of_run`,
+   `literals::kind_of_whole_number` and `Column::kind`, so that a quick run still meets every kind of choice.
 4. Judge every cell with `grid.judge(|point| question.judge(build(point)))`, where `build` returns the
    `Case` of the point or the words of why it cannot be built. The `Question` says which refusals answer
    it; ask `Depth::Rows` where the outcome depends on the rows (a strict cast of a value, a length, a

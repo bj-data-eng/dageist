@@ -49,12 +49,12 @@
 //!   `new` gives whatever its shape is.
 
 use dageist_catalog::allowed::{Context, Outer, Representative};
-use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Verdicts};
+use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Scale, Verdicts};
 use dageist_polars_fuzz::doc::{call, chain, column, column_call, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Literal};
 use dageist_polars_fuzz::places;
-use dageist_polars_fuzz::world::{Column, World};
+use dageist_polars_fuzz::world::{Column, KIND_OF_COLUMN, World};
 use polars::prelude::df;
 use serde_json::{Value, json};
 
@@ -435,7 +435,7 @@ fn question() -> Question {
 }
 
 fn receivers() -> Choices<Column> {
-    World::get().columns("receiver")
+    World::get().columns_of_run("receiver")
 }
 
 /// What a grid asks of a call, besides the receiver: which call, and the three arguments.
@@ -758,7 +758,12 @@ fn chained_grid(name: &'static str, strict: bool) -> Verdicts<Outcome> {
             World::get()
                 .columns("first old")
                 .map(Some)
-                .and(Choices::of("first old", [("the receiver's column", None)])),
+                .and(Choices::of("first old", [("the receiver's column", None)]))
+                .one_of_each(Scale::of_run(), KIND_OF_COLUMN, |label, column| {
+                    column
+                        .as_ref()
+                        .map_or_else(|| label.to_owned(), Column::kind)
+                }),
             |point, old| point.first_old.clone_from(old),
         )
         .axis(scenarios(), |point, scenario| {
@@ -815,7 +820,7 @@ fn column_grid(name: &'static str, strict: bool, places: Choices<Stand>) -> Verd
             point.param = Some(*param)
         })
         .axis(
-            World::get().columns("other").leave_out(
+            World::get().columns_of_run("other").leave_out(
                 "two columns of other classes together",
                 "a column of another class is given as one argument at a time, with the receiver's \
                  own column beside it, and no scenario gives two",

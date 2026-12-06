@@ -871,7 +871,12 @@ fn a_method_given_values_beside_what_it_follows_in_a_group_is_what_polars_says()
         .axis(contexts(true), |point, context| {
             point.context = Some(*context)
         })
-        .axis(methods(), |point, param| point.method = Some(*param))
+        .axis(
+            axes::calls_of_run(methods(), |param| {
+                Some((param.parameter.name(), param.entry))
+            }),
+            |point, param| point.method = Some(*param),
+        )
         .axis(operands("receiver", true), |point, receiver| {
             point.receiver = Some(*receiver);
         })

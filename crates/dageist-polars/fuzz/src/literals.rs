@@ -323,6 +323,25 @@ pub fn edge_integers() -> Choices<Written> {
     )
 }
 
+/// The kind of a whole number a quick run keeps one of: its sign and the smallest class of whole
+/// numbers that holds it.
+#[must_use]
+pub fn kind_of_whole_number(number: i64) -> (i64, &'static str) {
+    let classes = [
+        ("Int8", i64::from(i8::MIN), i64::from(i8::MAX)),
+        ("UInt8", 0, i64::from(u8::MAX)),
+        ("Int16", i64::from(i16::MIN), i64::from(i16::MAX)),
+        ("UInt16", 0, i64::from(u16::MAX)),
+        ("Int32", i64::from(i32::MIN), i64::from(i32::MAX)),
+        ("UInt32", 0, i64::from(u32::MAX)),
+    ];
+    let class = classes
+        .iter()
+        .find(|(_, lowest, highest)| (*lowest..=*highest).contains(&number))
+        .map_or("Int64", |(class, _, _)| class);
+    (number.signum(), class)
+}
+
 /// The numbers with a fraction a document writes at an edge: zero and minus zero, whole floats,
 /// fractions that round to a whole number either way, the edges of every class of whole numbers as
 /// floats, the limits of exactness of every class of floats and the numbers beside them, the
@@ -451,8 +470,15 @@ pub fn every_value() -> Choices<Written> {
 /// of each kind, the first of each among them, so that no kind is skipped.
 #[must_use]
 pub fn values_of_run(every: usize) -> Choices<Written> {
+    of_run(every_value(), every)
+}
+
+/// The values of `values` at the run's [`Scale`]: a quick run keeps one value in `every` of each
+/// kind, the first of each among them, so that no kind is skipped.
+#[must_use]
+pub fn of_run(values: Choices<Written>, every: usize) -> Choices<Written> {
     let seen = std::cell::RefCell::new(std::collections::BTreeMap::<&str, usize>::new());
-    every_value().one_of_each(
+    values.one_of_each(
         Scale::of_run(),
         &format!("one value in every {every} of each kind"),
         |_, written| {
@@ -476,7 +502,14 @@ pub fn values_of_run(every: usize) -> Choices<Written> {
 /// kind of class.
 #[must_use]
 pub fn dtype_words_of_run() -> Choices<Option<String>> {
-    dtype_words().one_of_each(Scale::of_run(), "kind of class", |label, _| {
+    words_of_run(dtype_words())
+}
+
+/// The dtype words of `words` at the run's [`Scale`]: a quick run keeps none and one of each kind
+/// of class.
+#[must_use]
+pub fn words_of_run(words: Choices<Option<String>>) -> Choices<Option<String>> {
+    words.one_of_each(Scale::of_run(), "kind of class", |label, _| {
         Representative::from_name(label).map_or("none", crate::axes::kind_of_class)
     })
 }

@@ -10,7 +10,7 @@
 
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::{Context, Inner, Representative};
-use dageist_fuzz::grid::{Choices, Judged, Known, Pattern};
+use dageist_fuzz::grid::{Choices, Judged, Known, Pattern, Scale};
 use dageist_polars_fuzz::axes::{self, Does, Effect};
 use dageist_polars_fuzz::doc::{
     call, chain, column, column_then, dtype, fraction, many, text, then, whole,
@@ -43,9 +43,9 @@ fn typed(number: i64, word: &str) -> Value {
     )
 }
 
-/// Calls written for an axis, and the calls the axis leaves out with why.
+/// Calls written for an axis, each with its entry, and the calls the axis leaves out with why.
 struct Called {
-    calls: Vec<(String, Value)>,
+    calls: Vec<(String, Value, &'static Entry)>,
     left_out: Vec<(String, String)>,
 }
 
@@ -60,8 +60,9 @@ impl Called {
             .map(|left| (left.label.clone(), left.reason.clone()))
             .collect();
         for (label, item) in axis.iter() {
-            match axes::call_of(entry_of(item), None) {
-                Ok(called) => calls.push((label.to_owned(), called)),
+            let entry = entry_of(item);
+            match axes::call_of(entry, None) {
+                Ok(called) => calls.push((label.to_owned(), called, entry)),
                 Err(why) => left_out.push((
                     label.to_owned(),
                     format!("its call cannot be written: {why}"),
@@ -77,6 +78,31 @@ impl Called {
             axis = axis.leave_out(name(label), reason.clone());
         }
         axis
+    }
+}
+
+/// The forms an axis writes of each call, by the label of the choice, which a quick run keeps one
+/// call of each behaviour of.
+#[derive(Default)]
+struct Forms(std::collections::BTreeMap<String, (&'static str, &'static Entry)>);
+
+impl Forms {
+    /// `label` writes `entry` in the form `form`.
+    fn add(&mut self, label: &str, form: &'static str, entry: &'static Entry) {
+        self.0.insert(label.to_owned(), (form, entry));
+    }
+
+    /// `axis` at the run's [`Scale`]: a quick run keeps one call of each family and behaviour the
+    /// tables measure within each form, and every choice that writes no call.
+    fn of_run(self, axis: Choices<Value>) -> Choices<Value> {
+        axis.one_of_each(
+            Scale::of_run(),
+            "call family and table behaviour within each form, and every choice that writes no call",
+            move |label, _| match self.0.get(label) {
+                Some((form, entry)) => Ok((*form, axes::behaviour(entry))),
+                None => Err(label.to_owned()),
+            },
+        )
     }
 }
 
@@ -141,26 +167,25 @@ fn values() -> Choices<Value> {
             ),
         ],
     );
+    let mut forms = Forms::default();
     let kept = kept();
-    for (label, called) in &kept.calls {
-        axis = axis.with(
-            format!("a whole number typed in, then {label}"),
-            then(whole(1), [called.clone()]),
-        );
+    for (label, called, entry) in &kept.calls {
+        let label = format!("a whole number typed in, then {label}");
+        forms.add(&label, "a number typed in, then", entry);
+        axis = axis.with(label, then(whole(1), [called.clone()]));
     }
     axis = kept.leave_out(axis, |label| {
         format!("a whole number typed in, then {label}")
     });
     let aggregates = aggregates();
-    for (label, called) in &aggregates.calls {
-        axis = axis.with(
-            format!("a column of whole numbers, then {label}"),
-            column_then("n", vec![called.clone()]),
-        );
+    for (label, called, entry) in &aggregates.calls {
+        let label = format!("a column of whole numbers, then {label}");
+        forms.add(&label, "a column, then", entry);
+        axis = axis.with(label, column_then("n", vec![called.clone()]));
     }
-    aggregates.leave_out(axis, |label| {
+    forms.of_run(aggregates.leave_out(axis, |label| {
         format!("a column of whole numbers, then {label}")
-    })
+    }))
 }
 
 /// The calls that take one value of a column of whole numbers and give a number: what the column is
@@ -271,17 +296,19 @@ fn lists() -> Choices<Value> {
             ("a column of whole numbers, gathered", gathered(column("n"))),
         ],
     );
+    let mut forms = Forms::default();
     let kept = kept();
-    for (label, called) in &kept.calls {
+    for (label, called, entry) in &kept.calls {
+        let repeated = format!("a whole number repeated, then {label}, gathered");
+        let typed_in = format!("a whole number typed in, then {label}, gathered");
+        forms.add(&repeated, "repeated, then, gathered", entry);
+        forms.add(&typed_in, "typed in, then, gathered", entry);
         axis = axis
             .with(
-                format!("a whole number repeated, then {label}, gathered"),
+                repeated,
                 gathered(then(repeat(whole(1), None), [called.clone()])),
             )
-            .with(
-                format!("a whole number typed in, then {label}, gathered"),
-                gathered(then(whole(1), [called.clone()])),
-            );
+            .with(typed_in, gathered(then(whole(1), [called.clone()])));
     }
     axis = kept.leave_out(axis, |label| {
         format!("a whole number repeated, then {label}, gathered")
@@ -290,18 +317,21 @@ fn lists() -> Choices<Value> {
         format!("a whole number typed in, then {label}, gathered")
     });
     let after = after_a_list();
-    for (label, called) in &after.calls {
+    for (label, called, entry) in &after.calls {
+        let repeated = format!("a whole number repeated, gathered, then {label}");
+        let typed_in = format!("a whole number typed in, gathered, then {label}");
+        let typed = format!("a whole number repeated as Int64, gathered, then {label}");
+        forms.add(&repeated, "repeated, gathered, then", entry);
+        forms.add(&typed_in, "typed in, gathered, then", entry);
+        forms.add(&typed, "repeated as Int64, gathered, then", entry);
         axis = axis
             .with(
-                format!("a whole number repeated, gathered, then {label}"),
+                repeated,
                 then(gathered(repeat(whole(1), None)), [called.clone()]),
             )
+            .with(typed_in, then(gathered(whole(1)), [called.clone()]))
             .with(
-                format!("a whole number typed in, gathered, then {label}"),
-                then(gathered(whole(1)), [called.clone()]),
-            )
-            .with(
-                format!("a whole number repeated as Int64, gathered, then {label}"),
+                typed,
                 then(gathered(repeat(whole(1), Some("Int64"))), [called.clone()]),
             );
     }
@@ -312,7 +342,7 @@ fn lists() -> Choices<Value> {
     ] {
         axis = after.leave_out(axis, |label| format!("{start}, then {label}"));
     }
-    axis
+    forms.of_run(axis)
 }
 
 /// The calls the tables say keep a list of whole numbers, or take one of the lists they follow,
@@ -353,7 +383,7 @@ fn following() -> Choices<Option<Value>> {
     let mut axis = Choices::of("then", [("nothing", None)]);
     // The window is partitioned by a column of the table, the one that groups it, for a number
     // typed in that a grid gives it alone would give one partition of the whole table.
-    for (label, _) in window.calls {
+    for (label, _, _) in window.calls {
         axis = axis.with(
             format!("then {label}"),
             Some(call(
