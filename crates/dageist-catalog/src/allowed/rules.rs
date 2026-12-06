@@ -148,13 +148,13 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
             "a replacement takes as many new values as old ones, or one, and a strict one a default of as many values as what it follows, or one"
         }
         Rule::RollingMinSamplesFitsTheWindow => {
-            "the samples a rolling window needs to give a value may be no more than the window holds: Polars refuses a `min_samples` above the `window_size` of the sum, the smallest, the largest, the mean, the median, the standard deviation, the variance, a quantile and a rank of a window of a count of values, in both its engines, whatever the values; the skew and the kurtosis give nothing for it and are not refused"
+            "the samples a rolling window needs to give a value may be no more than the window holds: Polars refuses a `min_samples` above the `window_size` of the sum, the smallest, the largest, the mean, the median, the standard deviation, the variance, a quantile and a rank of a window of a count of values, whatever the values: on a table with rows in both its engines, and on a table with no rows in its in-memory engine only, since its streaming engine gives nothing there; the skew and the kurtosis give nothing for it and are not refused"
         }
         Rule::RollingValuesAreNotAStruct => {
             "the mean, the median, a quantile, the standard deviation and the variance of the values in a window may not be asked of a struct: Polars casts the struct to numbers field by field, and panics where it reads the rows, whatever the window, the key and the fields, in both its engines; take the statistic of a field of the struct"
         }
         Rule::RollingKeyMatchesTheValues => {
-            "the key a rolling window of a length of time follows must be given as many values as the values the window follows: Polars refuses a key of one value beside many values, and of many beside one, as of another length, in both its engines, and a key whose count of values that the data or the arguments decide is not known to be theirs"
+            "the key a rolling window of a length of time follows must be given as many values as the values the window follows: Polars refuses a key of one value beside many values, and of many beside one, as of another length, in both its engines on a table with rows; on a table with no rows it refuses, in both, the values of one value beside a key of none, and takes a key of one value beside values of none, which it does not read; a key whose count of values that the data or the arguments decide is not known to be theirs is refused too"
         }
     }
 }

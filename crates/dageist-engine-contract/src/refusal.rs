@@ -245,12 +245,15 @@ pub enum Rule {
     ReplacementValuesMatchInNumber,
     /// The key a rolling window of a length of time follows is given as many values as the values
     /// the window follows: Polars refuses a key of one value beside many values and of many beside
-    /// one, as of another length, in both its engines.
+    /// one, as of another length, in both its engines on a table with rows; on a table with no rows
+    /// it refuses, in both, the values of one value beside a key of none, and takes a key of one
+    /// value beside values of none, which it does not read.
     RollingKeyMatchesTheValues,
     /// The values a window must hold for it to give one are no more than the window's own: Polars
     /// refuses a `min_samples` above the `window_size` for the sum, the smallest, the largest, the
     /// mean, the median, the standard deviation, the variance, a quantile and a rank, whatever the
-    /// values, and gives nothing for it for the skew and the kurtosis.
+    /// values, on a table with rows in both its engines and on a table with no rows in its
+    /// in-memory engine only, and gives nothing for it for the skew and the kurtosis.
     RollingMinSamplesFitsTheWindow,
     /// The mean, the median, a quantile, the standard deviation and the variance of the values in a
     /// window are not asked of a struct: Polars casts the struct to numbers field by field and
