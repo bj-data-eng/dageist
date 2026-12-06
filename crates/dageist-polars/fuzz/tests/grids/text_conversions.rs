@@ -1201,14 +1201,7 @@ fn a_conversion_of_text_is_what_polars_says_in_every_place() {
 
 #[test]
 fn every_format_of_a_conversion_into_a_time_is_what_polars_says() {
-    let mut known = known();
-    // The unit of a moment is the one its format sets: nanoseconds for a fraction of nine digits.
-    known.push(known_a_moment_without_a_year_in_nanoseconds(
-        Pattern::new()
-            .is("call", "Expr.str.to_datetime exact true")
-            .is("format", "%H:%M:%S%9f"),
-    ));
-    formats_grid().assert_agree(&known, 1_800);
+    formats_grid().assert_agree(&known(), 1_800);
 }
 
 /// What the grid of the moments says apart: a moment of a format Polars infers is made in the
@@ -1239,61 +1232,12 @@ fn known_moments() -> Vec<Known<Kind>> {
 
 #[test]
 fn every_unit_zone_and_word_of_ambiguous_of_a_moment_is_what_polars_says() {
-    let mut known = known_moments();
-    known.push(known_a_moment_without_a_year_in_nanoseconds(
-        Pattern::new()
-            .is("method", "Expr.str.to_datetime")
-            .is("time unit", "ns")
-            .is("exact", "not given")
-            .one_of("format", FORMATS_WITHOUT_A_YEAR),
-    ));
-    known.push(known_a_moment_without_a_year_in_nanoseconds(
-        Pattern::new()
-            .is("method", "Expr.str.to_datetime")
-            .is("time unit", "none")
-            .is("exact", "not given")
-            .one_of("format", ["%H:%M:%S%9f"]),
-    ));
-    moments_grid().assert_agree(&known, 40_000);
-}
-
-/// The formats Polars reads with its own parser that hold no year, which it reads as the first of
-/// January of the year 1, a moment that 64 bits of nanoseconds do not hold, which release builds of
-/// Polars wrap into another moment and a build that checks overflow panics on, where it reads a
-/// text. A format with a fraction after a point, and a day of the year, it reads no row of.
-const FORMATS_WITHOUT_A_YEAR: [&str; 9] = [
-    "%H:%M",
-    "%H:%M:%S",
-    "%T",
-    "%R",
-    "%m-%d",
-    "%d",
-    "%b %d",
-    "%H:%M:%S%9f",
-    "%H:%M:%S%3f",
-];
-
-fn known_a_moment_without_a_year_in_nanoseconds(pattern: Pattern) -> Known<Kind> {
-    Known::new(
-        Kind::PolarsPanicked,
-        pattern,
-        "a format that holds no year is read as a moment of the year 1, which 64 bits of \
-         nanoseconds do not hold: Polars wraps it into another moment where it is built without \
-         overflow checks, and this build panics on it, where it reads a text",
-    )
-    .saying("attempt to multiply with overflow")
+    moments_grid().assert_agree(&known_moments(), 40_000);
 }
 
 #[test]
 fn every_dtype_of_strptime_and_of_to_integer_is_what_python_and_polars_say() {
-    let mut known = known();
-    known.push(known_a_moment_without_a_year_in_nanoseconds(
-        Pattern::new()
-            .is("method", "Expr.str.strptime Date")
-            .one_of("dtype", ["Datetime(ns)", "Datetime(ns, UTC)"])
-            .one_of("format", FORMATS_WITHOUT_A_YEAR),
-    ));
-    dtypes_grid().assert_agree(&known, 1_000);
+    dtypes_grid().assert_agree(&known(), 1_000);
 }
 
 /// The labels of the bases a line of the grid of the bases is scoped by.
