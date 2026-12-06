@@ -12,17 +12,10 @@ Keep guides as concise discovery maps. Detailed contracts belong with their
 owning documentation/source; load only material relevant to the current task.
 
 Use [dageist-admin](.agents/skills/dageist-admin/SKILL.md) for issues and labels,
-pull requests, local working material and pause/resume handoffs. PISCT owns
-engineering methods. Apply `$pisct:invariants` to engineering and
-`$pisct:rust-modeling` to Rust models and APIs. Dageist-owned Rust prohibits
-executable `unsafe` without exception. TypeScript follows the Pragmatic
-TypeScript Guidelines (`pragmatic-typescript`); its type check, lint and
-format check are required gates for every change under `ui/`. The view is
-built with React, Tailwind CSS and Vite.
-
-The coordinator owns issue and label updates, staging, commits, integration and
-publication within the authorized scope. Use `$pisct:holistic-review` for final
-independent integration review.
+pull requests, local working material and pause/resume handoffs. TypeScript
+follows the Pragmatic TypeScript Guidelines (`pragmatic-typescript`); its type
+check, lint and format check are required gates for every change under `ui/`.
+The view is built with React, Tailwind CSS and Vite.
 
 ## Repository Identity And Ownership
 
@@ -175,14 +168,11 @@ Windows.
 Before the root `dageist` public API reaches v1.x.x, do not add or retain
 compatibility/migration shims or machinery in any crate, the IPC protocol or
 the view. Reaching v1 permits consideration, not automatic authorization.
-Apply `$pisct:invariants` for semantic API naming.
 
 ## Subagent Models
 
-Use a GPT-6.x Sol model for the coordinator and every subagent. Select an
-available Sol version explicitly for each subagent launch. Follow
-`$pisct:coordination` for assignment-specific reasoning effort and review
-independence.
+Use a GPT-6.x Sol model, in any available version, for the coordinator and
+every subagent.
 
 ## Generated Artifacts
 
@@ -247,9 +237,8 @@ in every brief, whatever a brief leaves out.
   suite of each changed package, the host, the view and the API checks once,
   after the last code change.
 - **Reviews judge the grid.** A reviewer reads whether the grid's axes cover
-  the rule and whether each `Known` line and limit is true and narrow, probes
-  Polars where in doubt, and reruns a checkpoint only when its evidence is
-  missing, stale or contradictory. A small fix after an accepted review gets a
+  the rule and whether each `Known` line and limit is true and narrow, and
+  probes Polars where in doubt. A small fix after an accepted review gets a
   review of that fix alone.
 - **The engine stays strict where Polars skips a part.** A refusal of a part
   Polars does not evaluate is stricter by design, not a gap to close;
@@ -263,16 +252,12 @@ in every brief, whatever a brief leaves out.
 `default-members = ["."]` limits unqualified Cargo commands to the core.
 Product packages share the root lockfile.
 
-Select focused checks through `$pisct:testing`; execute through `$pisct:process`.
 No blanket workspace tests. Cargo commands keep Cargo's default parallelism,
 also when several run at the same time, while only this repository's work is
 using the machine; when other sessions or projects are building too, give each
-concurrent Cargo command one build job with `-j 1`. Monitor `pisct host status`
-and follow coordination's pressure guidance. Its disk reading gives the free
-space: start no heavy build or campaign while less than about 120 GB is free.
-Use separate targets for concurrent worktrees changing the same packages; reuse
-an existing target when source/context permit. Keep default test parallelism
-unless host status recommends a limit.
+concurrent Cargo command one build job with `-j 1`. Start no heavy build or
+campaign while `pisct host status` reports less than about 120 GB of free disk.
+Keep default test parallelism unless host status recommends a limit.
 
 The root manifest's profiles: a debug build is optimised lightly, with debug
 assertions and overflow checks on, and runs the tests about as fast as a
