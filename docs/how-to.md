@@ -1216,9 +1216,11 @@ most of the time of a sampled run is theirs:
 | `DAGEIST_GRID_SCALE=quick` | about 2.25 million | 76 s | about 95 min, from the cost of a cell: a run was stopped after 12 min with 22 of the 73 grids done |
 | every cell | about 26.7 million | 885 s, the grids' test target in the debug profile | about 17 h, from the same cost, not run whole |
 
+The table was measured before the five grids that ask the rows of every cell ran with the rest, which add about
+1.3 million cells at quick scale.
+
 The cells the worker is not given are those of the 25 grids with no parity, and the cells a table of which does not
-come back from Parquet as it went. The ignored grids of the literals at the rows fail with or without the worker,
-on cells that Polars refuses and the walk allows and that no line names; they are not the worker's.
+come back from Parquet as it went.
 
 A cell takes about 20 milliseconds of a thread's time with the worker, where Polars in this process takes from a
 fraction of a millisecond to a few, since the worker's share is a round trip over pipes and a Parquet scan and the
@@ -1439,13 +1441,12 @@ cargo test --offline --locked -p dageist-polars-fuzz --test grids
 cargo test --offline --locked -p dageist-polars-fuzz --test grids literal::
 ```
 
-The grids of a literal by its role and of a comparison with a literal are asked the rows of every cell as
-well, where the normal run asks the schema and the rows only where the walk refuses. Those two are ignored in
-the normal run, as a campaign is; run them alone:
+Five grids of the literals, whose tests are named `at_the_rows`, ask the rows of every cell, where the other
+grids ask the schema and the rows only where the walk refuses. They run with the rest; to run them alone:
 
 ```sh
-cargo test --offline --locked -p dageist-polars-fuzz --test grids literal::at_the_rows \
-  -- --ignored --nocapture --test-threads 1
+DAGEIST_GRID_SCALE=quick cargo test --offline --locked -p dageist-polars-fuzz --test grids \
+  literal::at_the_rows -- --nocapture --test-threads 1
 ```
 
 A run can be smaller where a full one is not needed. `DAGEIST_GRID_SCALE=quick` keeps of each thinned axis the
