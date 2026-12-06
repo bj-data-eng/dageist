@@ -156,9 +156,12 @@ fn forms() -> Choices<Form> {
         if entry.family() == dageist_catalog::Family::Rolling && label.ends_with("_by") {
             axis = axis.leave_out(
                 format!("a literal of Int64 then {label}, imploded"),
-                "the filler gives a rolling method that follows a key the window 1d, which Polars \
-                 refuses beside the whole numbers it is given, after its check of the membership; \
-                 the grids of the rolling methods cross each key class with its window",
+                "the filler gives a rolling method that follows a key the window 1d and a whole \
+                 number typed in without a dtype as the key, which Polars reads as a whole number \
+                 of 32 bits and refuses the length beside, after its check of the membership; the \
+                 walk leaves the dtype of such a key not known and does not tell the kind of window \
+                 from it, as it does for a key that is a column of a known class, which the grids \
+                 of the rolling methods hold (#374)",
             );
             continue;
         }

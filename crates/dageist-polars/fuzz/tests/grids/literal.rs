@@ -734,9 +734,11 @@ fn known_integers() -> Vec<Known<Kind>> {
             ),
             "the window of a method that follows a key is a count of rows (2i) where the key is a \
              whole number and a length of time (2d) where it is a date or a moment, and the filler \
-             gives every call the length 1d, which Polars refuses beside the whole numbers of the \
-             column; the walk does not tell the kind of window from the dtype of the key, which \
-             the grids of the rolling methods cross for every class",
+             gives every call the length 1d and, for the column of whole numbers, a whole number \
+             typed in without a dtype as the key, which Polars reads as a whole number of 32 bits \
+             and refuses the length beside; the walk leaves the dtype of such a key not known and \
+             does not tell the kind of window from it, as it does for a key that is a column of a \
+             known class, which the grids of the rolling methods hold (#374)",
         )
         .saying("duration must be a parsed integer"),
         Known::new(

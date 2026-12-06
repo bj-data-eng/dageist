@@ -89,32 +89,53 @@ const ROLLING_BY: [&str; 9] = [
     "Expr.rolling_var_by",
 ];
 
+/// The labels of the classes whose column the filler follows with a key of the kind `is_the_kind`
+/// says: the filler gives a method that follows a key the literal of the kind of the column's
+/// dtype, a whole number for every class but the floats, the text and the flags.
+fn classes_given_a_key_that_is(is_the_kind: fn(&Written) -> bool) -> Vec<String> {
+    classes()
+        .iter()
+        .filter(|&(_, held)| is_the_kind(&axes::companion(Some(held))))
+        .map(|(label, _)| label.to_owned())
+        .collect()
+}
+
 /// The window of a rolling method that follows a key, which the common filler gives as the length
-/// 1d for every class.
+/// 1d, beside the key it gives for a class whose companion is a whole number: a whole number typed
+/// in without a dtype, which Polars reads as a whole number of 32 bits.
 fn known_a_window_of_time_beside_a_whole_number_key(axis: &'static str) -> Known<Kind> {
     Known::new(
         Kind::PolarsRefusesOnly,
-        methods(axis, &ROLLING_BY),
+        methods(axis, &ROLLING_BY).one_of(
+            "class",
+            classes_given_a_key_that_is(|number| matches!(number, Written::Integer(_))),
+        ),
         "the window of a method that follows a key is a count of rows (2i) where the key is a \
          whole number and a length of time (2d) where it is a date or a moment, and the filler \
-         gives every call the length 1d, which Polars refuses beside a whole number; the walk \
-         does not tell the kind of window from the dtype of the key, which the grids of the \
-         rolling methods cross for every class",
+         gives every call the length 1d and, for these classes, a whole number typed in without \
+         a dtype as the key, which Polars reads as a whole number of 32 bits and refuses the \
+         length beside; the walk leaves the dtype of such a key not known and does not tell the \
+         kind of window from it, as it does for a key that is a column of a known class, which \
+         the grids of the rolling methods hold (#374)",
     )
     .saying("duration must be a parsed integer")
 }
 
 /// The key of a rolling method that follows a key, which the filler gives for a class of floats
-/// as a number typed in without a dtype.
+/// as a number with a fraction typed in without a dtype.
 fn known_a_float_key(axis: &'static str) -> Known<Kind> {
     Known::new(
         Kind::PolarsRefusesOnly,
-        methods(axis, &ROLLING_BY).one_of("class", ["Float16", "Float32", "Float64"]),
-        "the key the filler gives for a class of floats is a number typed in without a dtype, \
-         which is one value beside the values the window follows, or a float, which Polars \
-         reads neither as time nor as an index; the walk takes a number typed in without a dtype \
-         for a value of any dtype the call takes, which the grids of the rolling methods cross \
-         for each class",
+        methods(axis, &ROLLING_BY).one_of(
+            "class",
+            classes_given_a_key_that_is(|number| matches!(number, Written::Float(_))),
+        ),
+        "the key the filler gives for a class of floats is a number with a fraction typed in \
+         without a dtype, which is one value beside the values the window follows, or a float, \
+         which Polars reads neither as time nor as an index; the walk leaves the dtype of a \
+         number typed in without a dtype not known (#227), so that it neither counts such a key \
+         as one value nor refuses it as a float, as it does for a key that is a column of a known \
+         class, which the grids of the rolling methods hold (#374)",
     )
     .saying_one_of(&[
         "must be the same length as values column",
