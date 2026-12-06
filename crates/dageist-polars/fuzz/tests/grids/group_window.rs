@@ -20,9 +20,9 @@
 use std::sync::{LazyLock, Mutex, PoisonError};
 
 use dageist_catalog::allowed::{Context, Outer};
-use dageist_catalog::{Applies, Entry, EntryKind};
+use dageist_catalog::{Applies, Counting, Entry, EntryKind};
 use dageist_editor::document::Document;
-use dageist_fuzz::grid::{Choices, Judged, Known, Pattern};
+use dageist_fuzz::grid::{Choices, Judged, Known, Pattern, Scale};
 use dageist_polars_fuzz::axes::{self, Does};
 use dageist_polars_fuzz::doc::{
     call, chain, column, column_then, document, grouping, many, named, then, whole,
@@ -330,6 +330,70 @@ fn windows_at() -> Choices<usize> {
             .iter()
             .enumerate()
             .map(|(at, (label, _))| (label.clone(), at)),
+    )
+}
+
+/// The keys at the run's [`Scale`]: a quick run keeps the first call that makes a count of values
+/// alone, beside a column and added to one, and every key that makes no call. The calls make three
+/// values each, which is what the rules read of them.
+fn keys_of_run() -> Choices<usize> {
+    let calls = call_labels();
+    keys_at().one_of_each(
+        Scale::of_run(),
+        "way a call that makes a count of values stands as a key, and every key that makes none",
+        move |label, _| {
+            if calls.iter().any(|call| call == label) {
+                "a call alone".to_owned()
+            } else if label
+                .strip_prefix("a column and ")
+                .is_some_and(|call| calls.iter().any(|each| each == call))
+            {
+                "a call beside a column".to_owned()
+            } else if label
+                .strip_suffix(" added to a column")
+                .is_some_and(|call| calls.iter().any(|each| each == call))
+            {
+                "a call added to a column".to_owned()
+            } else {
+                label.to_owned()
+            }
+        },
+    )
+}
+
+/// The windows at the run's [`Scale`]: a quick run keeps, each of a number over a number, the first
+/// function that aggregates, the first that keeps the values and the first that gives a count of
+/// values of its own, and every other window, each of which stands for a way a window reads or
+/// sizes the rows.
+fn windows_of_run() -> Choices<usize> {
+    let aggregates: Vec<String> =
+        axes::calls_that_do("call", Does::Aggregates, &literals::FALLBACKS)
+            .iter()
+            .map(|(label, _)| label.to_owned())
+            .collect();
+    let functions: Vec<(String, &'static str)> = functions()
+        .iter()
+        .map(|(label, entry)| {
+            let kind = if aggregates.iter().any(|each| each == label) {
+                "a function that aggregates"
+            } else if Counting::of(entry, &[]).is_some() {
+                "a function that gives a count of values of its own"
+            } else {
+                "a function that keeps the values"
+            };
+            (label.to_owned(), kind)
+        })
+        .collect();
+    windows_at().one_of_each(
+        Scale::of_run(),
+        "function that aggregates, keeps the values or gives a count of its own, and every other \
+         window",
+        move |label, _| {
+            label
+                .strip_suffix(" of a number, over a number")
+                .and_then(|function| functions.iter().find(|(each, _)| each == function))
+                .map_or_else(|| label.to_owned(), |(_, kind)| (*kind).to_owned())
+        },
     )
 }
 
@@ -680,8 +744,10 @@ fn polars_ends_where_the_keys_make_more_groups_than_the_table_has_rows() {
 fn a_window_in_the_aggregates_of_a_group_by_is_held_to_polars_over_every_count_of_groups() {
     let verdicts = CELLS
         .grid::<Point>()
-        .axis(keys_at(), |point, keys| point.keys = Some(*keys))
-        .axis(windows_at(), |point, window| point.window = Some(*window))
+        .axis(keys_of_run(), |point, keys| point.keys = Some(*keys))
+        .axis(windows_of_run(), |point, window| {
+            point.window = Some(*window)
+        })
         .axis(standings(), |point, standing| {
             point.standing = Some(*standing);
         })
@@ -694,7 +760,7 @@ fn a_window_in_the_aggregates_of_a_group_by_is_held_to_polars_over_every_count_o
 fn a_window_in_the_condition_of_having_is_held_to_polars_over_every_finish_and_count_of_groups() {
     let verdicts = HAVING_CELLS
         .grid::<Point>()
-        .axis(keys_at(), |point, keys| point.keys = Some(*keys))
+        .axis(keys_of_run(), |point, keys| point.keys = Some(*keys))
         .axis(windows_of_having(), |point, window| {
             point.window = Some(*window)
         })

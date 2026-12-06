@@ -8,7 +8,7 @@ use crate::polars_example_dtype;
 use std::sync::LazyLock;
 
 use dageist_catalog::allowed::{Inner, Representative};
-use dageist_fuzz::grid::{Choices, LeftOut};
+use dageist_fuzz::grid::{Choices, LeftOut, Scale};
 use dageist_polars::polars_types::from_polars_dtype;
 use polars::prelude::{
     Categories, Column as FrameColumn, DataFrame, DataType, FrozenCategories, IntoSeries,
@@ -46,7 +46,28 @@ impl Column {
         }
         depth(&self.dtype)
     }
+
+    /// The kind of the column a quick run keeps one of: the kind of its class, that of a list or
+    /// an array by the kind of class of its elements, and its own label where the tables have no
+    /// class of its dtype.
+    #[must_use]
+    pub fn kind(&self) -> String {
+        match self.class {
+            Some(Representative::List(inner)) => {
+                format!("a list of {}", crate::axes::kind_of_class(inner.class()))
+            }
+            Some(Representative::Array(inner)) => {
+                format!("an array of {}", crate::axes::kind_of_class(inner.class()))
+            }
+            Some(class) => crate::axes::kind_of_class(class).to_owned(),
+            None => self.label.clone(),
+        }
+    }
 }
+
+/// What a quick run keeps one column of, as [`Column::kind`] says.
+pub const KIND_OF_COLUMN: &str =
+    "kind of class, of the elements of a list or an array, and every dtype with no class";
 
 /// The name of the column `label`: `c_` and the label, with what a name cannot hold made `_`.
 #[must_use]
@@ -334,6 +355,14 @@ impl World {
             axis = axis.leave_out(left.label.clone(), left.reason.clone());
         }
         axis
+    }
+
+    /// Every column of [`columns`](Self::columns) at the run's [`Scale`]: a quick run keeps the
+    /// first column of each [`Column::kind`].
+    #[must_use]
+    pub fn columns_of_run(&self, name: &'static str) -> Choices<Column> {
+        self.columns(name)
+            .one_of_each(Scale::of_run(), KIND_OF_COLUMN, |_, column| column.kind())
     }
 
     /// A list of the values of `class` connected as an input, as the run builds it, named

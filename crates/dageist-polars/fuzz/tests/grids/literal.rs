@@ -408,8 +408,8 @@ fn same_branch_comparison_grid(depth: Depth) -> Verdicts<dageist_polars_fuzz::ju
         default_argument_columns(),
         parameters,
         axes::orders("order"),
-        default_argument_values(),
-        default_argument_words(),
+        literals::of_run(default_argument_values(), 8),
+        literals::words_of_run(default_argument_words()),
     );
     let question = Question::any_refusal().at(depth);
     grid.judge(|point| {
