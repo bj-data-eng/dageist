@@ -204,7 +204,7 @@ preserve unresolved findings and limitations with enough context for the next
 action. Review applies only to the issue's scope, independently of its resolved
 or unplanned outcome.
 
-Use `$pisct:planning` only when explicitly requested. A local Markdown plan is
+Use `pisct:planning` only when explicitly requested. A local Markdown plan is
 useful when the issue needs design detail; it is not a prerequisite for every
 issue. Use one plan home and link it when needed. Accepted product decisions
 must remain discoverable in the owning issue or tracked source, not solely in a

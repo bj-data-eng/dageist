@@ -1,6 +1,6 @@
 # Dageist Repository Guide
 
-Use `$pisct:coordination` for delivery coordination and the task-appropriate
+Use `pisct:coordination` for delivery coordination and the task-appropriate
 focused PISCT skill. Follow higher-priority instructions.
 
 ## Authority Split
@@ -12,17 +12,10 @@ Keep guides as concise discovery maps. Detailed contracts belong with their
 owning documentation/source; load only material relevant to the current task.
 
 Use [dageist-admin](.agents/skills/dageist-admin/SKILL.md) for issues and labels,
-pull requests, local working material and pause/resume handoffs. PISCT owns
-engineering methods. Apply `$pisct:invariants` to engineering and
-`$pisct:rust-modeling` to Rust models and APIs. Dageist-owned Rust prohibits
-executable `unsafe` without exception. TypeScript follows the Pragmatic
-TypeScript Guidelines (`pragmatic-typescript`); its type check, lint and
-format check are required gates for every change under `ui/`. The view is
-built with React, Tailwind CSS and Vite.
-
-The coordinator owns issue and label updates, staging, commits, integration and
-publication within the authorized scope. Use `$pisct:holistic-review` for final
-independent integration review.
+pull requests, local working material and pause/resume handoffs. TypeScript
+follows the Pragmatic TypeScript Guidelines (`pisct:pragmatic-typescript`);
+its type check, lint and format check are required gates for every change
+under `ui/`. The view is built with React, Tailwind CSS and Vite.
 
 ## Repository Identity And Ownership
 
@@ -175,14 +168,11 @@ Windows.
 Before the root `dageist` public API reaches v1.x.x, do not add or retain
 compatibility/migration shims or machinery in any crate, the IPC protocol or
 the view. Reaching v1 permits consideration, not automatic authorization.
-Apply `$pisct:invariants` for semantic API naming.
 
 ## Subagent Models
 
-Use a GPT-6.x Sol model for the coordinator and every subagent. Select an
-available Sol version explicitly for each subagent launch. Follow
-`$pisct:coordination` for assignment-specific reasoning effort and review
-independence.
+Use a GPT-6.x Sol model, in any available version, for the coordinator and
+every subagent.
 
 ## Generated Artifacts
 
@@ -194,10 +184,11 @@ Source remains authoritative; never hand-edit generated artifacts.
 | `ui/package-lock.json` | npm, from [ui/package.json](ui/package.json) |
 | `ui/dist/` (ignored) | `npm --prefix ui run build` |
 | `ui/packages/host/fixtures/catalogue.json` | the host's catalogue view, written by its snapshot test; [refresh procedure](docs/how-to.md#refresh-the-catalogue-snapshot) |
+| `ui/packages/host/fixtures/table-{window,result,block-window,block-result}.json` | the host's views of an opened working window and of a stored result, and a block of each as its frame, written by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-table-snapshots) |
 | `ui/packages/host/fixtures/{node-inputs,node-document,step-report,step-report-refused,step-report-incomplete,step-report-variants,step-rows,vocabulary}.json` | the host's node commands' views, written by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-step-report-snapshots) |
 | `ui/packages/host/fixtures/graph.json` | the host's graph view of the timing corpus, `crates/dageist-test-support/corpus/timing`, written by its snapshot test; [refresh procedure](docs/how-to.md#refresh-the-graph-snapshot) |
 | `ui/packages/host/fixtures/{edit-edited,edit-refused}.json` | the host's answers to an edit that was made and one the engine refused, written by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-edit-snapshots) |
-| `ui/packages/host/fixtures/{offers-start,offers-value,offers-condition,fits-start,fits-argument,options,offers-grid}.json` | the host's offers commands' views, and the grid of every call at every place from which the view lists what it cannot offer, written by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-offers-snapshots) |
+| `ui/packages/host/fixtures/{offers-start,offers-value,offers-condition,fits-start,fits-argument,typed-expression,typed-start-and-argument,typed-whole,typed-date,typed-unread,typed-sample-values,options,step-starts,offers-grid}.json` | the host's offers commands' views, the typed text it reads back, the starts of a step, and the grid of every call at every place from which the view lists what it cannot offer, written by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-offers-snapshots) |
 | `ui/packages/host/fixtures/memory.json` | the host's views of the machine's and the engine worker's memory, written from readings its snapshot test builds by hand; [refresh procedure](docs/how-to.md#refresh-the-memory-snapshot) |
 | `ui/packages/host/fixtures/census.json` | the host's census of every variant the step editor has to handle, written from the Rust types by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-census-snapshot) |
 | `ui/packages/host/fixtures/corpus-{starts,methods,parameters,steps,refused}.json` | the corpus of step documents the engine made by its own edits, each with the report the host gives it, written by the host's snapshot test; [refresh procedure](docs/how-to.md#refresh-the-corpus-snapshot) |
@@ -218,8 +209,11 @@ maintenance, separate from normal product checks.
 
 ## Verifying A Change
 
-These hold for every change to what the engine allows, refuses or reports,
-in every brief, whatever a brief leaves out.
+The goal now is a complete catalogue. Grids run at quick scale so that each
+catalogue batch lands, and edge cases wait for their own work. Verification
+has no time limit: each check runs to its end. These hold for every change to
+what the engine allows, refuses or reports, in every brief, whatever a brief
+leaves out.
 
 - **A grid judged by Polars is the evidence.** Every rule, and every context
   in which the walk judges a call, is held by a grid in
@@ -235,21 +229,26 @@ in every brief, whatever a brief leaves out.
   what it names. A change to a grid keeps or widens its coverage, shown by
   its tally before and after. How to write one is in
   [the how-to](docs/how-to.md#hold-a-rule-to-polars-with-a-grid).
-- **Campaigns feed the grid.** A fuzz campaign explores how calls combine. Each
-  disagreement it finds becomes a grid axis or cell first, then a walk fix or
-  a `Known` line. A fuzz limit is only for what a grid cannot hold (what the
-  data decide on rows, refusals Polars names in no fixed order, a cause in
-  the harness), and always has a Polars control, never a match of the
-  refusal's words alone. Campaigns run once at the end of a change, not in
-  each round of review.
-- **Run what the change touches while working.** Between edits, run the grid
-  being extended and the focused tests of the code changed. Run the whole
-  suite of each changed package, the host, the view and the API checks once,
-  after the last code change.
+- **Grids run quick, never full.** Every run of the grids during a batch,
+  between edits and at its end, is at `DAGEIST_GRID_SCALE=quick`, the grids
+  that ask the rows of every cell included. A full run of every cell runs
+  only when the user asks for one.
+- **Fuzz campaigns run only when the user asks.** A disagreement a campaign
+  finds becomes a grid axis or cell first, then a walk fix or a `Known`
+  line. A fuzz limit is only for what a grid cannot hold (what the data
+  decide on rows, refusals Polars names in no fixed order, a cause in the
+  harness), and always has a Polars control, never a match of the
+  refusal's words alone.
+- **Edge cases wait.** A batch fixes what its own entries need. A
+  disagreement beyond them gets a `Known` line that cites the issue
+  tracking it, and the batch goes on; the fix is later work.
+- **Run what the change touches.** Between edits, run the grid being
+  extended and the focused tests of the code changed. After the last code
+  change, run the checks of each changed package, the host, the view and
+  the API once, with quick grids.
 - **Reviews judge the grid.** A reviewer reads whether the grid's axes cover
-  the rule and whether each `Known` line and limit is true and narrow, probes
-  Polars where in doubt, and reruns a checkpoint only when its evidence is
-  missing, stale or contradictory. A small fix after an accepted review gets a
+  the rule and whether each `Known` line and limit is true and narrow, and
+  probes Polars where in doubt. A small fix after an accepted review gets a
   review of that fix alone.
 - **The engine stays strict where Polars skips a part.** A refusal of a part
   Polars does not evaluate is stricter by design, not a gap to close;
@@ -263,16 +262,12 @@ in every brief, whatever a brief leaves out.
 `default-members = ["."]` limits unqualified Cargo commands to the core.
 Product packages share the root lockfile.
 
-Select focused checks through `$pisct:testing`; execute through `$pisct:process`.
 No blanket workspace tests. Cargo commands keep Cargo's default parallelism,
 also when several run at the same time, while only this repository's work is
 using the machine; when other sessions or projects are building too, give each
-concurrent Cargo command one build job with `-j 1`. Monitor `pisct host status`
-and follow coordination's pressure guidance. Check free disk (`df -h /`) before
-a heavy build or campaign, and start none while less than about 100 GB is free.
-Use separate targets for concurrent worktrees changing the same packages; reuse
-an existing target when source/context permit. Keep default test parallelism
-unless host status recommends a limit.
+concurrent Cargo command one build job with `-j 1`. Start no heavy build or
+campaign while `pisct host status` reports less than about 120 GB of free disk.
+Keep default test parallelism unless host status recommends a limit.
 
 The root manifest's profiles: a debug build is optimised lightly, with debug
 assertions and overflow checks on, and runs the tests about as fast as a
@@ -372,18 +367,21 @@ The engine's native test harness, from the repository root. The package
 it; it builds Polars. The editor, adapter and text integration targets are
 `adapter_clients`, `document`, `editor_queries` and `text_execution`. The
 `tables` target owns the measured artifacts. The other targets cover questions
-(`ask`), framework contracts (`framework`), the grids (`grids`, which run every
-choice of every axis and take the longest;
-`DAGEIST_GRID_SAMPLE` projects their time, `DAGEIST_GRID_SCALE=quick` thins them)
-and the campaign target's fixed seed and kept cases (`allowed_fuzz`); the
-grids that ask the rows of every cell and the campaigns are ignored and run on
-request, as [the how-to](docs/how-to.md#hold-a-rule-to-polars-with-a-grid)
+(`ask`), framework contracts (`framework`), the grids (`grids`, run at
+`DAGEIST_GRID_SCALE=quick` unless the user asks for every cell, which takes
+the longest; `DAGEIST_GRID_SAMPLE` projects a full run's time) and the
+campaign target's fixed seed and kept cases (`allowed_fuzz`); the
+campaigns are ignored and run on request, as
+[the how-to](docs/how-to.md#hold-a-rule-to-polars-with-a-grid) says.
+`python_builder_oracle` runs generated documents through the released
+Python Polars; it is ignored and runs on request in a verified Python
+environment, as [the how-to](docs/how-to.md#check-builder-results-against-python-polars)
 says. The campaign target's fixed seed and kept cases run in the profile
 `measure` too, and the debug run is a stricter pass, as
 [the how-to](docs/how-to.md#check-the-tables-against-polars) says:
 
 ```sh
-cargo test --offline --locked -p dageist-polars-fuzz
+DAGEIST_GRID_SCALE=quick cargo test --offline --locked -p dageist-polars-fuzz
 cargo test --offline --locked --profile measure -p dageist-polars-fuzz --test allowed_fuzz
 cargo test --offline --locked --profile measure -p dageist-polars-fuzz --test tables the_committed_tables_are_what_polars_gives
 cargo clippy --offline --locked -p dageist-polars-fuzz --all-targets --no-deps -- -F unsafe-code -D warnings
@@ -391,7 +389,7 @@ cargo clippy --offline --locked -p dageist-polars-fuzz --all-targets --no-deps -
 
 A grid's cells can also be judged a second time by the real worker, the process the application runs, which
 `DAGEIST_GRID_WORKER` asks for and names by absolute path: an optional check on request, which no change requires.
-57 of the 82 grids have it; the tally of the other 25 says `worker parity: not wired into this grid`. The walk is to
+A grid not wired for it says `worker parity: not wired into this grid` in its tally. The walk is to
 refuse a chain that makes Polars panic or crash whatever its values, by a rule, and does not refuse a value that makes
 an otherwise valid chain fail; some such chains are not refused yet, and the explanation lists them. What a value
 sets off is the cell's outcome, which a `Known` line names with its reason like any other: the worker answers a panic
