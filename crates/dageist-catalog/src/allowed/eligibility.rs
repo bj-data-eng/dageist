@@ -263,6 +263,7 @@ fn is_about_counts(refusal: &Refusal) -> bool {
         RefusalSource::Rule(rule) => matches!(
             rule,
             Rule::ValuesMeetInCount
+                | Rule::RollingKeyMatchesTheValues
                 | Rule::PivotAggregateGivesOneValue
                 | Rule::WindowInputIsNotCounted
         ),

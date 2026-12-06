@@ -401,6 +401,14 @@ const NOT_HELD: &[(&str, &str)] = &[
         "no document the corpus plans reads a place of each list by a struct; the grid of struct places in `lists.rs` holds each cell of it to Polars, which panics on one where the rows run, as its panic watch records",
     ),
     (
+        "rolling-key-matches-the-values",
+        "no document the corpus plans gives the key of a rolling window of a length of time as one value beside many values or many beside one; the grid of the keys holds each cell of it to Polars",
+    ),
+    (
+        "rolling-min-samples-fits-the-window",
+        "no document the corpus plans asks a rolling window of more samples than it holds; the grid of the settings holds each cell of it to Polars",
+    ),
+    (
         "literal-beside-values-in-a-group",
         "no document the corpus plans gives a method that maps a literal, or replaces the values of one, the values of a group or one value of an aggregate beside it; the grid of the kernels of a group holds each cell of it to Polars",
     ),

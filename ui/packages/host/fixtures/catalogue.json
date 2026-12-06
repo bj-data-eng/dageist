@@ -17,6 +17,10 @@
       "title": "Cumulative"
     },
     {
+      "key": "rolling",
+      "title": "Rolling · statistics of a sliding window"
+    },
+    {
       "key": "arithmetic",
       "title": "Arithmetic"
     },
@@ -6197,6 +6201,2293 @@
       "head": null,
       "lazy": true,
       "parameters": []
+    },
+    {
+      "id": "Expr.rolling_kurtosis",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rolling",
+      "name": "rolling_kurtosis",
+      "hint": "how heavy the tails of the values in the window are",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "window_size",
+          "shown": "window_size",
+          "label": "values in the window",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "fisher",
+          "shown": "fisher",
+          "label": "less 3, as for a bell curve",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": true
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "bias",
+          "shown": "bias",
+          "label": "not corrected for few values",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": true
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "min_samples",
+          "shown": "min_samples",
+          "label": "values needed",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "center",
+          "shown": "center",
+          "label": "result in the middle of the window",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.rolling_max",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rolling",
+      "name": "rolling_max",
+      "hint": "highest of the values in the window",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "window_size",
+          "shown": "window_size",
+          "label": "values in the window",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "weights",
+          "shown": "weights",
+          "label": "weights of the values",
+          "kind": {
+            "kind": "value",
+            "type": "float"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": false
+        },
+        {
+          "name": "min_samples",
+          "shown": "min_samples",
+          "label": "values needed",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "center",
+          "shown": "center",
+          "label": "result in the middle of the window",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.rolling_max_by",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rolling",
+      "name": "rolling_max_by",
+      "hint": "highest of the values within a length of time",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "by",
+          "shown": "by",
+          "label": "key the window follows",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "window_size",
+          "shown": "window_size",
+          "label": "length of the window",
+          "kind": {
+            "kind": "duration"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "min_samples",
+          "shown": "min_samples",
+          "label": "values needed",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 1
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 1,
+            "shown": "1"
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "closed",
+          "shown": "closed",
+          "label": "bounds included",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "both",
+                "shown": "both"
+              },
+              {
+                "word": "left",
+                "shown": "left"
+              },
+              {
+                "word": "right",
+                "shown": "right"
+              },
+              {
+                "word": "none",
+                "shown": "none"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "text",
+            "value": "right"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "right"
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.rolling_mean",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rolling",
+      "name": "rolling_mean",
+      "hint": "average of the values in the window",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "window_size",
+          "shown": "window_size",
+          "label": "values in the window",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "weights",
+          "shown": "weights",
+          "label": "weights of the values",
+          "kind": {
+            "kind": "value",
+            "type": "float"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": false
+        },
+        {
+          "name": "min_samples",
+          "shown": "min_samples",
+          "label": "values needed",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "center",
+          "shown": "center",
+          "label": "result in the middle of the window",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.rolling_mean_by",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rolling",
+      "name": "rolling_mean_by",
+      "hint": "average of the values within a length of time",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "by",
+          "shown": "by",
+          "label": "key the window follows",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "window_size",
+          "shown": "window_size",
+          "label": "length of the window",
+          "kind": {
+            "kind": "duration"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "min_samples",
+          "shown": "min_samples",
+          "label": "values needed",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 1
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 1,
+            "shown": "1"
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "closed",
+          "shown": "closed",
+          "label": "bounds included",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "both",
+                "shown": "both"
+              },
+              {
+                "word": "left",
+                "shown": "left"
+              },
+              {
+                "word": "right",
+                "shown": "right"
+              },
+              {
+                "word": "none",
+                "shown": "none"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "text",
+            "value": "right"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "right"
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.rolling_median",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rolling",
+      "name": "rolling_median",
+      "hint": "middle of the values in the window",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "window_size",
+          "shown": "window_size",
+          "label": "values in the window",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "weights",
+          "shown": "weights",
+          "label": "weights of the values",
+          "kind": {
+            "kind": "value",
+            "type": "float"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": false
+        },
+        {
+          "name": "min_samples",
+          "shown": "min_samples",
+          "label": "values needed",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "center",
+          "shown": "center",
+          "label": "result in the middle of the window",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.rolling_median_by",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rolling",
+      "name": "rolling_median_by",
+      "hint": "middle of the values within a length of time",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "by",
+          "shown": "by",
+          "label": "key the window follows",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "window_size",
+          "shown": "window_size",
+          "label": "length of the window",
+          "kind": {
+            "kind": "duration"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "min_samples",
+          "shown": "min_samples",
+          "label": "values needed",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 1
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 1,
+            "shown": "1"
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "closed",
+          "shown": "closed",
+          "label": "bounds included",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "both",
+                "shown": "both"
+              },
+              {
+                "word": "left",
+                "shown": "left"
+              },
+              {
+                "word": "right",
+                "shown": "right"
+              },
+              {
+                "word": "none",
+                "shown": "none"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "text",
+            "value": "right"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "right"
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.rolling_min",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rolling",
+      "name": "rolling_min",
+      "hint": "lowest of the values in the window",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "window_size",
+          "shown": "window_size",
+          "label": "values in the window",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "weights",
+          "shown": "weights",
+          "label": "weights of the values",
+          "kind": {
+            "kind": "value",
+            "type": "float"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": false
+        },
+        {
+          "name": "min_samples",
+          "shown": "min_samples",
+          "label": "values needed",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "center",
+          "shown": "center",
+          "label": "result in the middle of the window",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.rolling_min_by",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rolling",
+      "name": "rolling_min_by",
+      "hint": "lowest of the values within a length of time",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "by",
+          "shown": "by",
+          "label": "key the window follows",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "window_size",
+          "shown": "window_size",
+          "label": "length of the window",
+          "kind": {
+            "kind": "duration"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "min_samples",
+          "shown": "min_samples",
+          "label": "values needed",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 1
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 1,
+            "shown": "1"
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "closed",
+          "shown": "closed",
+          "label": "bounds included",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "both",
+                "shown": "both"
+              },
+              {
+                "word": "left",
+                "shown": "left"
+              },
+              {
+                "word": "right",
+                "shown": "right"
+              },
+              {
+                "word": "none",
+                "shown": "none"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "text",
+            "value": "right"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "right"
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.rolling_quantile",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rolling",
+      "name": "rolling_quantile",
+      "hint": "the value a share of the values in the window fall below",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "quantile",
+          "shown": "quantile",
+          "label": "share, from 0 to 1",
+          "kind": {
+            "kind": "value",
+            "type": "float"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "interpolation",
+          "shown": "interpolation",
+          "label": "between two values",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "nearest",
+                "shown": "nearest"
+              },
+              {
+                "word": "higher",
+                "shown": "higher"
+              },
+              {
+                "word": "lower",
+                "shown": "lower"
+              },
+              {
+                "word": "midpoint",
+                "shown": "midpoint"
+              },
+              {
+                "word": "linear",
+                "shown": "linear"
+              },
+              {
+                "word": "equiprobable",
+                "shown": "equiprobable"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "text",
+            "value": "nearest"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "nearest"
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "window_size",
+          "shown": "window_size",
+          "label": "values in the window",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 2
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 2,
+            "shown": "2"
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "weights",
+          "shown": "weights",
+          "label": "weights of the values",
+          "kind": {
+            "kind": "value",
+            "type": "float"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": false
+        },
+        {
+          "name": "min_samples",
+          "shown": "min_samples",
+          "label": "values needed",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "center",
+          "shown": "center",
+          "label": "result in the middle of the window",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.rolling_quantile_by",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rolling",
+      "name": "rolling_quantile_by",
+      "hint": "the value a share of the values within a length of time fall below",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "by",
+          "shown": "by",
+          "label": "key the window follows",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "window_size",
+          "shown": "window_size",
+          "label": "length of the window",
+          "kind": {
+            "kind": "duration"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "quantile",
+          "shown": "quantile",
+          "label": "share, from 0 to 1",
+          "kind": {
+            "kind": "value",
+            "type": "float"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "interpolation",
+          "shown": "interpolation",
+          "label": "between two values",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "nearest",
+                "shown": "nearest"
+              },
+              {
+                "word": "higher",
+                "shown": "higher"
+              },
+              {
+                "word": "lower",
+                "shown": "lower"
+              },
+              {
+                "word": "midpoint",
+                "shown": "midpoint"
+              },
+              {
+                "word": "linear",
+                "shown": "linear"
+              },
+              {
+                "word": "equiprobable",
+                "shown": "equiprobable"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "text",
+            "value": "nearest"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "nearest"
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "min_samples",
+          "shown": "min_samples",
+          "label": "values needed",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 1
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 1,
+            "shown": "1"
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "closed",
+          "shown": "closed",
+          "label": "bounds included",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "both",
+                "shown": "both"
+              },
+              {
+                "word": "left",
+                "shown": "left"
+              },
+              {
+                "word": "right",
+                "shown": "right"
+              },
+              {
+                "word": "none",
+                "shown": "none"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "text",
+            "value": "right"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "right"
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.rolling_rank",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rolling",
+      "name": "rolling_rank",
+      "hint": "the place of each value among those in the window",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "window_size",
+          "shown": "window_size",
+          "label": "values in the window",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "method",
+          "shown": "method",
+          "label": "ties",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "average",
+                "shown": "average"
+              },
+              {
+                "word": "min",
+                "shown": "min"
+              },
+              {
+                "word": "max",
+                "shown": "max"
+              },
+              {
+                "word": "dense",
+                "shown": "dense"
+              },
+              {
+                "word": "random",
+                "shown": "random"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "text",
+            "value": "average"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "average"
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "seed",
+          "shown": "seed",
+          "label": "random seed",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "min_samples",
+          "shown": "min_samples",
+          "label": "values needed",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "center",
+          "shown": "center",
+          "label": "result in the middle of the window",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.rolling_rank_by",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rolling",
+      "name": "rolling_rank_by",
+      "hint": "the place of each value among those within a length of time",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "by",
+          "shown": "by",
+          "label": "key the window follows",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "window_size",
+          "shown": "window_size",
+          "label": "length of the window",
+          "kind": {
+            "kind": "duration"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "method",
+          "shown": "method",
+          "label": "ties",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "average",
+                "shown": "average"
+              },
+              {
+                "word": "min",
+                "shown": "min"
+              },
+              {
+                "word": "max",
+                "shown": "max"
+              },
+              {
+                "word": "dense",
+                "shown": "dense"
+              },
+              {
+                "word": "random",
+                "shown": "random"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "text",
+            "value": "average"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "average"
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "seed",
+          "shown": "seed",
+          "label": "random seed",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "min_samples",
+          "shown": "min_samples",
+          "label": "values needed",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 1
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 1,
+            "shown": "1"
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "closed",
+          "shown": "closed",
+          "label": "bounds included",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "both",
+                "shown": "both"
+              },
+              {
+                "word": "left",
+                "shown": "left"
+              },
+              {
+                "word": "right",
+                "shown": "right"
+              },
+              {
+                "word": "none",
+                "shown": "none"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "text",
+            "value": "right"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "right"
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.rolling_skew",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rolling",
+      "name": "rolling_skew",
+      "hint": "how lopsided the values in the window are",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "window_size",
+          "shown": "window_size",
+          "label": "values in the window",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "bias",
+          "shown": "bias",
+          "label": "not corrected for few values",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": true
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "min_samples",
+          "shown": "min_samples",
+          "label": "values needed",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "center",
+          "shown": "center",
+          "label": "result in the middle of the window",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.rolling_std",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rolling",
+      "name": "rolling_std",
+      "hint": "how far the values in the window spread from their average",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "window_size",
+          "shown": "window_size",
+          "label": "values in the window",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "weights",
+          "shown": "weights",
+          "label": "weights of the values",
+          "kind": {
+            "kind": "value",
+            "type": "float"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": false
+        },
+        {
+          "name": "min_samples",
+          "shown": "min_samples",
+          "label": "values needed",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "center",
+          "shown": "center",
+          "label": "result in the middle of the window",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "ddof",
+          "shown": "ddof",
+          "label": "count less",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 1
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 1,
+            "shown": "1"
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.rolling_std_by",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rolling",
+      "name": "rolling_std_by",
+      "hint": "how far the values within a length of time spread from their average",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "by",
+          "shown": "by",
+          "label": "key the window follows",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "window_size",
+          "shown": "window_size",
+          "label": "length of the window",
+          "kind": {
+            "kind": "duration"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "min_samples",
+          "shown": "min_samples",
+          "label": "values needed",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 1
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 1,
+            "shown": "1"
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "closed",
+          "shown": "closed",
+          "label": "bounds included",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "both",
+                "shown": "both"
+              },
+              {
+                "word": "left",
+                "shown": "left"
+              },
+              {
+                "word": "right",
+                "shown": "right"
+              },
+              {
+                "word": "none",
+                "shown": "none"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "text",
+            "value": "right"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "right"
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "ddof",
+          "shown": "ddof",
+          "label": "count less",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 1
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 1,
+            "shown": "1"
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.rolling_sum",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rolling",
+      "name": "rolling_sum",
+      "hint": "sum of the values in the window",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "window_size",
+          "shown": "window_size",
+          "label": "values in the window",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "weights",
+          "shown": "weights",
+          "label": "weights of the values",
+          "kind": {
+            "kind": "value",
+            "type": "float"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": false
+        },
+        {
+          "name": "min_samples",
+          "shown": "min_samples",
+          "label": "values needed",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "center",
+          "shown": "center",
+          "label": "result in the middle of the window",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.rolling_sum_by",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rolling",
+      "name": "rolling_sum_by",
+      "hint": "sum of the values within a length of time",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "by",
+          "shown": "by",
+          "label": "key the window follows",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "window_size",
+          "shown": "window_size",
+          "label": "length of the window",
+          "kind": {
+            "kind": "duration"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "min_samples",
+          "shown": "min_samples",
+          "label": "values needed",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 0
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 0,
+            "shown": "0"
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "closed",
+          "shown": "closed",
+          "label": "bounds included",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "both",
+                "shown": "both"
+              },
+              {
+                "word": "left",
+                "shown": "left"
+              },
+              {
+                "word": "right",
+                "shown": "right"
+              },
+              {
+                "word": "none",
+                "shown": "none"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "text",
+            "value": "right"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "right"
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.rolling_var",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rolling",
+      "name": "rolling_var",
+      "hint": "square of how far the values in the window spread from their average",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "window_size",
+          "shown": "window_size",
+          "label": "values in the window",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "weights",
+          "shown": "weights",
+          "label": "weights of the values",
+          "kind": {
+            "kind": "value",
+            "type": "float"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": false
+        },
+        {
+          "name": "min_samples",
+          "shown": "min_samples",
+          "label": "values needed",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "center",
+          "shown": "center",
+          "label": "result in the middle of the window",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "ddof",
+          "shown": "ddof",
+          "label": "count less",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 1
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 1,
+            "shown": "1"
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.rolling_var_by",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rolling",
+      "name": "rolling_var_by",
+      "hint": "square of how far the values within a length of time spread from their average",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "by",
+          "shown": "by",
+          "label": "key the window follows",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "window_size",
+          "shown": "window_size",
+          "label": "length of the window",
+          "kind": {
+            "kind": "duration"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "min_samples",
+          "shown": "min_samples",
+          "label": "values needed",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 1
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 1,
+            "shown": "1"
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "closed",
+          "shown": "closed",
+          "label": "bounds included",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "both",
+                "shown": "both"
+              },
+              {
+                "word": "left",
+                "shown": "left"
+              },
+              {
+                "word": "right",
+                "shown": "right"
+              },
+              {
+                "word": "none",
+                "shown": "none"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "text",
+            "value": "right"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "right"
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "ddof",
+          "shown": "ddof",
+          "label": "count less",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 1
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 1,
+            "shown": "1"
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
     },
     {
       "id": "Expr.round",

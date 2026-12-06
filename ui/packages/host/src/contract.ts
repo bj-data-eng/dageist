@@ -706,6 +706,9 @@ export const RULE_NAMES = [
   'place-is-not-a-struct',
   'array-place-is-in-the-width',
   'array-cut-keeps-its-dtype',
+  'rolling-key-matches-the-values',
+  'rolling-min-samples-fits-the-window',
+  'rolling-values-are-not-a-struct',
 ] as const;
 
 /** The name of a rule the engine holds that Polars does not. */

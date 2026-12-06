@@ -100,6 +100,10 @@ pub enum Family {
     Order,
     /// Running values: `cum_sum`, `cum_count`, `cum_max`, `cum_min`, `cum_prod`.
     Cumulative,
+    /// A statistic of the values in a window that slides along a column: the last `window_size`
+    /// values, as `rolling_sum` and `rolling_median` take, or the values within a duration of a
+    /// key column, as `rolling_mean_by` and `rolling_rank_by` take.
+    Rolling,
     /// Arithmetic on values: `add`, `sub`, `mul`, `neg`, `abs`, `sign`, `clip`, and the like.
     Arithmetic,
     /// Roots, logarithms and the exponential: `sqrt`, `log`, `exp`, and the like, which give a
@@ -154,11 +158,12 @@ pub enum Family {
 
 impl Family {
     /// Every family, in the order they are offered.
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 24] = [
         Self::Steps,
         Self::Rows,
         Self::Order,
         Self::Cumulative,
+        Self::Rolling,
         Self::Arithmetic,
         Self::Maths,
         Self::Trigonometry,
@@ -188,6 +193,7 @@ impl Family {
             Self::Rows => "rows",
             Self::Order => "order",
             Self::Cumulative => "cumulative",
+            Self::Rolling => "rolling",
             Self::Arithmetic => "arithmetic",
             Self::Maths => "maths",
             Self::Trigonometry => "trigonometry",
@@ -451,8 +457,11 @@ pub enum OneValue {
 /// What a parameter that gives a number of values is given as many of as.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AsManyAs {
-    /// The values of the value the method follows.
+    /// The values of the value the method follows, or one value, which Polars meets with each.
     TheReceiver,
+    /// Exactly the values of the value the method follows, and as many as they: one value is not
+    /// met with each of many, nor many with one, as a rolling window's key is not.
+    ExactlyTheReceiver,
     /// The values of the named parameter of the same entry.
     Parameter(&'static str),
 }
@@ -580,6 +589,13 @@ impl Parameter {
         self
     }
 
+    /// The same parameter, which gives exactly as many values as the value the method follows:
+    /// Polars refuses a rolling window's key of one value beside many values, and many beside one.
+    const fn given_exactly_as_many_as_the_receiver(mut self) -> Self {
+        self.as_many_as = Some(AsManyAs::ExactlyTheReceiver);
+        self
+    }
+
     /// The same parameter, whose value meets the one the expression parameter `other` holds in a
     /// dtype that is the supertype of both, as `replace_strict`'s `default` meets its `new`, and
     /// `is_between`'s upper bound its lower one and the receiver. Polars refuses two dtypes that
@@ -641,13 +657,14 @@ impl Parameter {
     }
 
     /// The same parameter, an expression that holds a duration string where it is text typed in,
-    /// as `truncate`'s `every` and `offset_by`'s `by` do: Polars reads it as one when it runs
+    /// as `truncate`'s `every` and `offset_by`'s `by` do, or a duration, as a rolling window's
+    /// length is: Polars reads it as one when it runs
     /// the rows, and the editor refuses the text it does not read at the parameter, with Polars'
     /// words, where it is built.
     const fn holding_a_duration_string(mut self, using: DurationUse) -> Self {
         assert!(
-            matches!(self.kind, Kind::Expression(_)),
-            "only an expression may hold a duration string typed in"
+            matches!(self.kind, Kind::Expression(_) | Kind::Duration),
+            "only an expression or a duration may hold a duration string typed in"
         );
         self.duration_string = Some(using);
         self

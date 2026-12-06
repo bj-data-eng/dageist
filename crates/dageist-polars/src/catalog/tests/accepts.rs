@@ -167,6 +167,14 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                 {
                     expression_arg(lit(0))
                 }
+                // The key a rolling window of a length of time follows: a moment of the table, which
+                // rises, whatever the values are.
+                Kind::Expression(_)
+                    if parameter.name() == "by"
+                        && entry.id().as_str().starts_with("Expr.rolling_") =>
+                {
+                    expression_arg(col("ts"))
+                }
                 // What is looked for among the elements of the sample's lists, which are whole numbers.
                 Kind::Expression(_) if matches!(parameter.role(), Role::Element | Role::Member) => {
                     expression_arg(lit(1))
@@ -186,6 +194,8 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                     expression_arg(col(operand))
                 }
                 Kind::Expression(_) => expression_arg(col(column)),
+                // A rolling quantile's share: the middle.
+                Kind::Value(ValueType::Float) => Argument::Float(0.5),
                 // `round_sig_figs`'s `digits`: any whole number it takes will do.
                 Kind::Value(ValueType::Integer) => Argument::Integer(2),
                 // The name of a field of the struct of the sample: its first.
@@ -199,6 +209,8 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                         Argument::String("b".to_owned()),
                     ])
                 }
+                // The length of a window that follows a moment: a day.
+                Kind::Duration => Argument::Duration("1d".to_owned()),
                 // `cast`'s `dtype`: the dtype the column has, which converts to itself.
                 Kind::Dtype => Argument::Dtype(dtype_of(column)),
                 // The format that every dtype of a date or a time takes.

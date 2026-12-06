@@ -20,6 +20,9 @@ title = "Order · sort, reverse, rank"
 [families.cumulative]
 title = "Cumulative"
 
+[families.rolling]
+title = "Rolling · statistics of a sliding window"
+
 [families.arithmetic]
 title = "Arithmetic"
 
@@ -3261,3 +3264,535 @@ label = "name of the count"
 [entries."Expr.value_counts".parameters.normalize]
 name = "normalize"
 label = "as a share of all"
+
+[entries."Expr.rolling_sum"]
+name = "rolling_sum"
+hint = "sum of the values in the window"
+
+[entries."Expr.rolling_sum".parameters.window_size]
+name = "window_size"
+label = "values in the window"
+
+[entries."Expr.rolling_sum".parameters.weights]
+name = "weights"
+label = "weights of the values"
+
+[entries."Expr.rolling_sum".parameters.min_samples]
+name = "min_samples"
+label = "values needed"
+
+[entries."Expr.rolling_sum".parameters.center]
+name = "center"
+label = "result in the middle of the window"
+
+[entries."Expr.rolling_sum_by"]
+name = "rolling_sum_by"
+hint = "sum of the values within a length of time"
+
+[entries."Expr.rolling_sum_by".parameters.by]
+name = "by"
+label = "key the window follows"
+
+[entries."Expr.rolling_sum_by".parameters.window_size]
+name = "window_size"
+label = "length of the window"
+
+[entries."Expr.rolling_sum_by".parameters.min_samples]
+name = "min_samples"
+label = "values needed"
+
+[entries."Expr.rolling_sum_by".parameters.closed]
+name = "closed"
+label = "bounds included"
+
+[entries."Expr.rolling_sum_by".parameters.closed.choices]
+both = "both"
+left = "left"
+right = "right"
+none = "none"
+
+[entries."Expr.rolling_min"]
+name = "rolling_min"
+hint = "lowest of the values in the window"
+
+[entries."Expr.rolling_min".parameters.window_size]
+name = "window_size"
+label = "values in the window"
+
+[entries."Expr.rolling_min".parameters.weights]
+name = "weights"
+label = "weights of the values"
+
+[entries."Expr.rolling_min".parameters.min_samples]
+name = "min_samples"
+label = "values needed"
+
+[entries."Expr.rolling_min".parameters.center]
+name = "center"
+label = "result in the middle of the window"
+
+[entries."Expr.rolling_min_by"]
+name = "rolling_min_by"
+hint = "lowest of the values within a length of time"
+
+[entries."Expr.rolling_min_by".parameters.by]
+name = "by"
+label = "key the window follows"
+
+[entries."Expr.rolling_min_by".parameters.window_size]
+name = "window_size"
+label = "length of the window"
+
+[entries."Expr.rolling_min_by".parameters.min_samples]
+name = "min_samples"
+label = "values needed"
+
+[entries."Expr.rolling_min_by".parameters.closed]
+name = "closed"
+label = "bounds included"
+
+[entries."Expr.rolling_min_by".parameters.closed.choices]
+both = "both"
+left = "left"
+right = "right"
+none = "none"
+
+[entries."Expr.rolling_max"]
+name = "rolling_max"
+hint = "highest of the values in the window"
+
+[entries."Expr.rolling_max".parameters.window_size]
+name = "window_size"
+label = "values in the window"
+
+[entries."Expr.rolling_max".parameters.weights]
+name = "weights"
+label = "weights of the values"
+
+[entries."Expr.rolling_max".parameters.min_samples]
+name = "min_samples"
+label = "values needed"
+
+[entries."Expr.rolling_max".parameters.center]
+name = "center"
+label = "result in the middle of the window"
+
+[entries."Expr.rolling_max_by"]
+name = "rolling_max_by"
+hint = "highest of the values within a length of time"
+
+[entries."Expr.rolling_max_by".parameters.by]
+name = "by"
+label = "key the window follows"
+
+[entries."Expr.rolling_max_by".parameters.window_size]
+name = "window_size"
+label = "length of the window"
+
+[entries."Expr.rolling_max_by".parameters.min_samples]
+name = "min_samples"
+label = "values needed"
+
+[entries."Expr.rolling_max_by".parameters.closed]
+name = "closed"
+label = "bounds included"
+
+[entries."Expr.rolling_max_by".parameters.closed.choices]
+both = "both"
+left = "left"
+right = "right"
+none = "none"
+
+[entries."Expr.rolling_mean"]
+name = "rolling_mean"
+hint = "average of the values in the window"
+
+[entries."Expr.rolling_mean".parameters.window_size]
+name = "window_size"
+label = "values in the window"
+
+[entries."Expr.rolling_mean".parameters.weights]
+name = "weights"
+label = "weights of the values"
+
+[entries."Expr.rolling_mean".parameters.min_samples]
+name = "min_samples"
+label = "values needed"
+
+[entries."Expr.rolling_mean".parameters.center]
+name = "center"
+label = "result in the middle of the window"
+
+[entries."Expr.rolling_mean_by"]
+name = "rolling_mean_by"
+hint = "average of the values within a length of time"
+
+[entries."Expr.rolling_mean_by".parameters.by]
+name = "by"
+label = "key the window follows"
+
+[entries."Expr.rolling_mean_by".parameters.window_size]
+name = "window_size"
+label = "length of the window"
+
+[entries."Expr.rolling_mean_by".parameters.min_samples]
+name = "min_samples"
+label = "values needed"
+
+[entries."Expr.rolling_mean_by".parameters.closed]
+name = "closed"
+label = "bounds included"
+
+[entries."Expr.rolling_mean_by".parameters.closed.choices]
+both = "both"
+left = "left"
+right = "right"
+none = "none"
+
+[entries."Expr.rolling_median"]
+name = "rolling_median"
+hint = "middle of the values in the window"
+
+[entries."Expr.rolling_median".parameters.window_size]
+name = "window_size"
+label = "values in the window"
+
+[entries."Expr.rolling_median".parameters.weights]
+name = "weights"
+label = "weights of the values"
+
+[entries."Expr.rolling_median".parameters.min_samples]
+name = "min_samples"
+label = "values needed"
+
+[entries."Expr.rolling_median".parameters.center]
+name = "center"
+label = "result in the middle of the window"
+
+[entries."Expr.rolling_median_by"]
+name = "rolling_median_by"
+hint = "middle of the values within a length of time"
+
+[entries."Expr.rolling_median_by".parameters.by]
+name = "by"
+label = "key the window follows"
+
+[entries."Expr.rolling_median_by".parameters.window_size]
+name = "window_size"
+label = "length of the window"
+
+[entries."Expr.rolling_median_by".parameters.min_samples]
+name = "min_samples"
+label = "values needed"
+
+[entries."Expr.rolling_median_by".parameters.closed]
+name = "closed"
+label = "bounds included"
+
+[entries."Expr.rolling_median_by".parameters.closed.choices]
+both = "both"
+left = "left"
+right = "right"
+none = "none"
+
+[entries."Expr.rolling_std"]
+name = "rolling_std"
+hint = "how far the values in the window spread from their average"
+
+[entries."Expr.rolling_std".parameters.window_size]
+name = "window_size"
+label = "values in the window"
+
+[entries."Expr.rolling_std".parameters.weights]
+name = "weights"
+label = "weights of the values"
+
+[entries."Expr.rolling_std".parameters.ddof]
+name = "ddof"
+label = "count less"
+
+[entries."Expr.rolling_std".parameters.min_samples]
+name = "min_samples"
+label = "values needed"
+
+[entries."Expr.rolling_std".parameters.center]
+name = "center"
+label = "result in the middle of the window"
+
+[entries."Expr.rolling_std_by"]
+name = "rolling_std_by"
+hint = "how far the values within a length of time spread from their average"
+
+[entries."Expr.rolling_std_by".parameters.by]
+name = "by"
+label = "key the window follows"
+
+[entries."Expr.rolling_std_by".parameters.window_size]
+name = "window_size"
+label = "length of the window"
+
+[entries."Expr.rolling_std_by".parameters.min_samples]
+name = "min_samples"
+label = "values needed"
+
+[entries."Expr.rolling_std_by".parameters.closed]
+name = "closed"
+label = "bounds included"
+
+[entries."Expr.rolling_std_by".parameters.closed.choices]
+both = "both"
+left = "left"
+right = "right"
+none = "none"
+
+[entries."Expr.rolling_std_by".parameters.ddof]
+name = "ddof"
+label = "count less"
+
+[entries."Expr.rolling_var"]
+name = "rolling_var"
+hint = "square of how far the values in the window spread from their average"
+
+[entries."Expr.rolling_var".parameters.window_size]
+name = "window_size"
+label = "values in the window"
+
+[entries."Expr.rolling_var".parameters.weights]
+name = "weights"
+label = "weights of the values"
+
+[entries."Expr.rolling_var".parameters.ddof]
+name = "ddof"
+label = "count less"
+
+[entries."Expr.rolling_var".parameters.min_samples]
+name = "min_samples"
+label = "values needed"
+
+[entries."Expr.rolling_var".parameters.center]
+name = "center"
+label = "result in the middle of the window"
+
+[entries."Expr.rolling_var_by"]
+name = "rolling_var_by"
+hint = "square of how far the values within a length of time spread from their average"
+
+[entries."Expr.rolling_var_by".parameters.by]
+name = "by"
+label = "key the window follows"
+
+[entries."Expr.rolling_var_by".parameters.window_size]
+name = "window_size"
+label = "length of the window"
+
+[entries."Expr.rolling_var_by".parameters.min_samples]
+name = "min_samples"
+label = "values needed"
+
+[entries."Expr.rolling_var_by".parameters.closed]
+name = "closed"
+label = "bounds included"
+
+[entries."Expr.rolling_var_by".parameters.closed.choices]
+both = "both"
+left = "left"
+right = "right"
+none = "none"
+
+[entries."Expr.rolling_var_by".parameters.ddof]
+name = "ddof"
+label = "count less"
+
+[entries."Expr.rolling_quantile"]
+name = "rolling_quantile"
+hint = "the value a share of the values in the window fall below"
+
+[entries."Expr.rolling_quantile".parameters.quantile]
+name = "quantile"
+label = "share, from 0 to 1"
+
+[entries."Expr.rolling_quantile".parameters.interpolation]
+name = "interpolation"
+label = "between two values"
+
+[entries."Expr.rolling_quantile".parameters.interpolation.choices]
+nearest = "nearest"
+higher = "higher"
+lower = "lower"
+midpoint = "midpoint"
+linear = "linear"
+equiprobable = "equiprobable"
+
+[entries."Expr.rolling_quantile".parameters.window_size]
+name = "window_size"
+label = "values in the window"
+
+[entries."Expr.rolling_quantile".parameters.weights]
+name = "weights"
+label = "weights of the values"
+
+[entries."Expr.rolling_quantile".parameters.min_samples]
+name = "min_samples"
+label = "values needed"
+
+[entries."Expr.rolling_quantile".parameters.center]
+name = "center"
+label = "result in the middle of the window"
+
+[entries."Expr.rolling_quantile_by"]
+name = "rolling_quantile_by"
+hint = "the value a share of the values within a length of time fall below"
+
+[entries."Expr.rolling_quantile_by".parameters.by]
+name = "by"
+label = "key the window follows"
+
+[entries."Expr.rolling_quantile_by".parameters.window_size]
+name = "window_size"
+label = "length of the window"
+
+[entries."Expr.rolling_quantile_by".parameters.quantile]
+name = "quantile"
+label = "share, from 0 to 1"
+
+[entries."Expr.rolling_quantile_by".parameters.interpolation]
+name = "interpolation"
+label = "between two values"
+
+[entries."Expr.rolling_quantile_by".parameters.interpolation.choices]
+nearest = "nearest"
+higher = "higher"
+lower = "lower"
+midpoint = "midpoint"
+linear = "linear"
+equiprobable = "equiprobable"
+
+[entries."Expr.rolling_quantile_by".parameters.min_samples]
+name = "min_samples"
+label = "values needed"
+
+[entries."Expr.rolling_quantile_by".parameters.closed]
+name = "closed"
+label = "bounds included"
+
+[entries."Expr.rolling_quantile_by".parameters.closed.choices]
+both = "both"
+left = "left"
+right = "right"
+none = "none"
+
+[entries."Expr.rolling_rank"]
+name = "rolling_rank"
+hint = "the place of each value among those in the window"
+
+[entries."Expr.rolling_rank".parameters.window_size]
+name = "window_size"
+label = "values in the window"
+
+[entries."Expr.rolling_rank".parameters.method]
+name = "method"
+label = "ties"
+
+[entries."Expr.rolling_rank".parameters.method.choices]
+average = "average"
+min = "min"
+max = "max"
+dense = "dense"
+random = "random"
+
+[entries."Expr.rolling_rank".parameters.seed]
+name = "seed"
+label = "random seed"
+
+[entries."Expr.rolling_rank".parameters.min_samples]
+name = "min_samples"
+label = "values needed"
+
+[entries."Expr.rolling_rank".parameters.center]
+name = "center"
+label = "result in the middle of the window"
+
+[entries."Expr.rolling_rank_by"]
+name = "rolling_rank_by"
+hint = "the place of each value among those within a length of time"
+
+[entries."Expr.rolling_rank_by".parameters.by]
+name = "by"
+label = "key the window follows"
+
+[entries."Expr.rolling_rank_by".parameters.window_size]
+name = "window_size"
+label = "length of the window"
+
+[entries."Expr.rolling_rank_by".parameters.method]
+name = "method"
+label = "ties"
+
+[entries."Expr.rolling_rank_by".parameters.method.choices]
+average = "average"
+min = "min"
+max = "max"
+dense = "dense"
+random = "random"
+
+[entries."Expr.rolling_rank_by".parameters.seed]
+name = "seed"
+label = "random seed"
+
+[entries."Expr.rolling_rank_by".parameters.min_samples]
+name = "min_samples"
+label = "values needed"
+
+[entries."Expr.rolling_rank_by".parameters.closed]
+name = "closed"
+label = "bounds included"
+
+[entries."Expr.rolling_rank_by".parameters.closed.choices]
+both = "both"
+left = "left"
+right = "right"
+none = "none"
+
+[entries."Expr.rolling_skew"]
+name = "rolling_skew"
+hint = "how lopsided the values in the window are"
+
+[entries."Expr.rolling_skew".parameters.window_size]
+name = "window_size"
+label = "values in the window"
+
+[entries."Expr.rolling_skew".parameters.bias]
+name = "bias"
+label = "not corrected for few values"
+
+[entries."Expr.rolling_skew".parameters.min_samples]
+name = "min_samples"
+label = "values needed"
+
+[entries."Expr.rolling_skew".parameters.center]
+name = "center"
+label = "result in the middle of the window"
+
+[entries."Expr.rolling_kurtosis"]
+name = "rolling_kurtosis"
+hint = "how heavy the tails of the values in the window are"
+
+[entries."Expr.rolling_kurtosis".parameters.window_size]
+name = "window_size"
+label = "values in the window"
+
+[entries."Expr.rolling_kurtosis".parameters.fisher]
+name = "fisher"
+label = "less 3, as for a bell curve"
+
+[entries."Expr.rolling_kurtosis".parameters.bias]
+name = "bias"
+label = "not corrected for few values"
+
+[entries."Expr.rolling_kurtosis".parameters.min_samples]
+name = "min_samples"
+label = "values needed"
+
+[entries."Expr.rolling_kurtosis".parameters.center]
+name = "center"
+label = "result in the middle of the window"

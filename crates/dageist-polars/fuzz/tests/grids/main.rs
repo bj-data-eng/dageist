@@ -26,6 +26,7 @@ mod range_counts;
 mod ranges;
 mod repeat_count;
 mod replace;
+mod rolling;
 mod round_every;
 mod round_receivers;
 mod shift_fill;

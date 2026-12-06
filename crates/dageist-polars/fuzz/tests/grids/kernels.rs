@@ -594,6 +594,19 @@ fn given_case(point: &Given) -> Result<Case, String> {
     }
 }
 
+/// The rolling methods that follow a key, as the grid labels the parameter that gives it.
+const ROLLING_BY: [&str; 9] = [
+    "Expr.rolling_max_by(by)",
+    "Expr.rolling_mean_by(by)",
+    "Expr.rolling_median_by(by)",
+    "Expr.rolling_min_by(by)",
+    "Expr.rolling_quantile_by(by)",
+    "Expr.rolling_rank_by(by)",
+    "Expr.rolling_std_by(by)",
+    "Expr.rolling_sum_by(by)",
+    "Expr.rolling_var_by(by)",
+];
+
 fn given_known() -> Vec<Known<Kind>> {
     let paired = || Pattern::new().is("stands", "as an operand");
     vec![
@@ -683,6 +696,46 @@ fn given_known() -> Vec<Known<Kind>> {
             "Polars refuses a null shift count on the untyped literal",
         )
         .saying("must not be null"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            paired()
+                .one_of("method", ROLLING_BY)
+                .is("argument", "literal"),
+            "the window of a method that follows a key is a count of rows (2i) where the key is a \
+             whole number and a length of time (2d) where it is a date or a moment, and the filler \
+             gives every call the length 1d; a literal beside an operand is a whole number typed \
+             in without a dtype, which Polars reads as a whole number of 32 bits and refuses the \
+             length beside, where the walk leaves the dtype of such a key not known and does not \
+             tell the kind of window from it, as it does for a key that is a column of a known \
+             class, which the grids of the rolling methods hold (#374)",
+        )
+        .saying("duration must be a parsed integer"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            paired()
+                .one_of("method", ROLLING_BY)
+                .is("receiver", "literal")
+                .one_of("argument", ["column", "aggregate"]),
+            "the window of a method that follows a key is a count of rows (2i) where the key is a \
+             whole number and a length of time (2d) where it is a date or a moment, and the filler \
+             gives every call the length 1d; the receiver, a literal beside an operand, is a whole \
+             number typed in without a dtype, whose dtype the walk leaves not known (#227) and \
+             does not reach the check of the arguments of a call beside, the kind of window of a \
+             key that is a column of a known class included, which the grids of the rolling \
+             methods hold beside a receiver of a known dtype",
+        )
+        .saying("duration must be a parsed integer"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .one_of("method", ROLLING_BY)
+                .is("argument", "null"),
+            "a null literal typed in no dtype is a key that Polars cannot read as time or as an \
+             index; the walk takes an untyped null for a value of any dtype, where it tells the \
+             dtype of a key that is a column of a known class, which the grid of the keys of the \
+             rolling methods holds for each dtype of the world (#374)",
+        )
+        .saying("unsupported data type: null for temporal/index column"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("method", "Expr.is_in(other)"),

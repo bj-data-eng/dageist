@@ -22,11 +22,11 @@ use dageist_catalog::allowed::{Context, Position, Representative};
 use dageist_catalog::{DefaultValue, EntryKind, Kind};
 use dageist_editor::allowed;
 use dageist_editor::document::{Step, WalkedExpression};
-use dageist_engine_contract::polars::{DurationUse, PatternError};
+use dageist_engine_contract::polars::{DurationUse, MomentDtype, PatternError};
 use dageist_engine_contract::{BuildError, EngineError};
 use dageist_engine_contract::{Call, Expression, Place, Segment, Start, Value};
 use dageist_polars::catalog::{
-    Argument, Arguments, Build, Conditional, any_moment, builder, check_duration,
+    Argument, Arguments, Build, Conditional, any_moment, builder, check_duration, counted_key,
 };
 use dageist_polars::polars_types::{from_polars_dtype, try_to_polars_dtype};
 use polars::prelude::{
@@ -410,6 +410,8 @@ struct Asking<'a> {
     /// The keys of the group by the step makes, once its call is built: an aggregate and a predicate
     /// after it are evaluated on the rows of each group.
     grouping: Option<Vec<Expr>>,
+    /// The dtypes of the expressions the call built last was given, by the names of its parameters.
+    given: Vec<(String, DataType)>,
 }
 
 impl<'a> Asking<'a> {
@@ -428,6 +430,7 @@ impl<'a> Asking<'a> {
             positions: Vec::new(),
             traces: Vec::new(),
             grouping: None,
+            given: Vec::new(),
         }
     }
 
@@ -563,6 +566,7 @@ impl<'a> Asking<'a> {
     fn arguments(&mut self, call: &Call) -> Result<Arguments, Stop> {
         let entry = call.entry_id();
         let mut given: Vec<(&str, Argument)> = Vec::new();
+        let mut dtypes_given: Vec<(String, DataType)> = Vec::new();
         for argument in call.arguments() {
             self.path
                 .push(Segment::Parameter(argument.parameter().to_owned()));
@@ -590,12 +594,19 @@ impl<'a> Asking<'a> {
                 }
                 None => self.argument(argument.value())?,
             };
+            if let Argument::Expression(expression) = &built
+                && let Some(Said::Dtype(dtype, ..)) =
+                    self.resolve(&Built::Expr(expression.clone()), false)
+            {
+                dtypes_given.push((argument.parameter().to_owned(), dtype));
+            }
             given.push((argument.parameter(), built));
             if position.is_some() {
                 self.positions.pop();
             }
             self.path.pop();
         }
+        self.given = dtypes_given;
         // A separator typed in is a pattern where the call takes it so, and is asked of Polars as
         // one: Polars would refuse it only when the rows run.
         for (parameter, text) in patterns_of(call) {
@@ -701,14 +712,20 @@ impl<'a> Asking<'a> {
             // A duration typed in is a duration string where the call takes it so, and is asked
             // of Polars for the moment it is given to.
             let durations = durations_of(link);
-            if !durations.is_empty() {
+            if durations
+                .iter()
+                .any(|(.., using)| *using != DurationUse::Window)
+            {
                 let moment = match self.resolve(&state, from_element) {
                     Some(Said::Dtype(dtype @ (DataType::Datetime(..) | DataType::Date), ..)) => {
                         dtype
                     }
                     _ => any_moment(),
                 };
-                for (parameter, text, using) in durations {
+                for &(parameter, text, using) in &durations {
+                    if using == DurationUse::Window {
+                        continue;
+                    }
                     if let Err(error) = check_duration(text, using, &moment) {
                         return self.built(Err(BuildError::NotADuration {
                             parameter: parameter.into(),
@@ -718,6 +735,40 @@ impl<'a> Asking<'a> {
                 }
             }
             let arguments = self.arguments(link)?;
+            // The length of a window follows the key it is given, which is no matter of its length
+            // unless it is a whole number, a date or a moment.
+            for &(parameter, text, using) in &durations {
+                if using != DurationUse::Window {
+                    continue;
+                }
+                let key = self
+                    .given
+                    .iter()
+                    .find(|(name, _)| name == "by")
+                    .map(|(_, dtype)| dtype);
+                let moment = match (
+                    key,
+                    MomentDtype::of_a_window_key(key.map(from_polars_dtype).as_ref()),
+                ) {
+                    (_, None) => continue,
+                    (_, Some(MomentDtype::Counted)) => counted_key(),
+                    // A date or a moment is asked as it is given.
+                    (Some(dtype), Some(_)) => dtype.clone(),
+                    (None, Some(_)) => {
+                        // The key is not known: the text is refused only where none reads it.
+                        if check_duration(text, using, &counted_key()).is_ok() {
+                            continue;
+                        }
+                        any_moment()
+                    }
+                };
+                if let Err(error) = check_duration(text, using, &moment) {
+                    return self.built(Err(BuildError::NotADuration {
+                        parameter: parameter.into(),
+                        error,
+                    }));
+                }
+            }
             let entry = entry_of(link);
             state = match (entry.kind(), builder(&entry.id()), state) {
                 (EntryKind::Expression, Some(Build::Expression(build)), Built::Expr(receiver)) => {
@@ -901,6 +952,7 @@ fn durations_of(call: &Call) -> Vec<(&'static str, &str, DurationUse)> {
                 Value::Expression(expression) => {
                     Some((parameter.name(), typed_text(expression)?.as_str(), using))
                 }
+                Value::Duration(text) => Some((parameter.name(), text.as_str(), using)),
                 _ => None,
             }
         })

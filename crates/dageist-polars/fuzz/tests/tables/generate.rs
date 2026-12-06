@@ -213,7 +213,12 @@ fn argument_expression(
     scope: Scope,
 ) -> Result<Expr, BuildError> {
     if scope.group {
-        if NOT_NULL_FOR_A_GROUP.contains(&(entry, parameter)) {
+        if parameter == "by" && entry.starts_with("Expr.rolling_") && entry.ends_with("_by") {
+            // The key of a window is the values of the group, cast to the dtype of the argument:
+            // a key of one value beside the values of a group is a count Polars refuses for one
+            // group and not for another, and names whichever it meets first.
+            Ok(element().cast(polars_example_dtype(dtype)))
+        } else if NOT_NULL_FOR_A_GROUP.contains(&(entry, parameter)) {
             one_of(&polars_example_dtype(dtype)).or_else(|_| null_of(&polars_example_dtype(dtype)))
         } else {
             null_of(&polars_example_dtype(dtype))
@@ -246,6 +251,19 @@ fn argument_expression(
         one_of(&polars_example_dtype(dtype))
     } else {
         Ok(column(scope.argument))
+    }
+}
+
+/// A window of two values of a key of the class: counted in rows where the key is a whole number
+/// of 32 or 64 bits, the only whole numbers Polars reads a window of rows of, and a length of time
+/// otherwise.
+fn window_over(key: Representative) -> &'static str {
+    match key {
+        Representative::Int32
+        | Representative::Int64
+        | Representative::UInt32
+        | Representative::UInt64 => "2i",
+        _ => "2d",
     }
 }
 
@@ -358,6 +376,14 @@ fn companions(
         // A place past the end of a list or an array is a null, as it is of `gather`: the lists of
         // the sample have no third value, and the data decide whether a place is past the end.
         ("Expr.list.get" | "Expr.arr.get", _) => vec![("null_on_oob", Argument::Flag(Some(true)))],
+        // A window of a length of time is of the unit its key counts in: two rows of a whole
+        // number of 32 or 64 bits, and two days of a date or a moment.
+        (rolling, _) if rolling.starts_with("Expr.rolling_") && rolling.ends_with("_by") => {
+            vec![(
+                "window_size",
+                Argument::Duration(window_over(argument).to_owned()),
+            )]
+        }
         ("Expr.is_between", Some("lower_bound")) => vec![("upper_bound", own())],
         ("Expr.is_between", Some("upper_bound")) => vec![("lower_bound", own())],
         _ => Vec::new(),

@@ -49,8 +49,13 @@ use super::probe::{counts_alone, is_a_count_that_may_not_end, is_a_refusal_of_le
 pub const STRICTER_BY_DESIGN: &str = "stricter by design where a count is the rows by chance";
 
 /// The rules that refuse values that meet in other counts than they take, where Polars allows the
-/// case if the counts are by chance the ones it takes.
-const COUNT_RULES: [&str; 2] = ["values-meet-in-count", "window-input-is-not-counted"];
+/// case if the counts are by chance the ones it takes. The key of a rolling window of a length of
+/// time is one: a key of one value beside the values of a group that holds one row.
+const COUNT_RULES: [&str; 3] = [
+    "values-meet-in-count",
+    "window-input-is-not-counted",
+    "rolling-key-matches-the-values",
+];
 
 /// How often the case on more rows is run again while Polars names no refusal of lengths: which
 /// of two refusals it names depends on which thread gets there first.
@@ -196,7 +201,16 @@ fn is_counting(call: &Call) -> bool {
             _ => None,
         })
         .collect();
-    Counting::of(entry_of(call), &options).is_some() || call.entry_id() == "Expr.is_in"
+    Counting::of(entry_of(call), &options).is_some()
+        || call.entry_id() == "Expr.is_in"
+        || is_a_rolling_window_of_a_key(call)
+}
+
+/// Whether the call is a rolling method that follows a key, whose values are as many as the
+/// values the window follows: the count of the key meets the count the data decide.
+fn is_a_rolling_window_of_a_key(call: &Call) -> bool {
+    let id = call.entry_id();
+    id.starts_with("Expr.rolling_") && id.ends_with("_by")
 }
 
 /// The expressions a value holds, at any depth of lists and pairs.

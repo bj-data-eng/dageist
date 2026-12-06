@@ -289,7 +289,9 @@ pub enum Limit {
     /// which a probe of the call on a column in the key may show refused as well, and
     /// then settles it. The tables refusing, with the reason that the schema says one
     /// dtype and the rows give another, at a call that is not the last of the step's
-    /// own expression or in a key that no probe settles, which Polars allows.
+    /// own expression or in a key that no probe settles, which Polars allows. A filter's predicate
+    /// is no output of the step either, and Polars allows predicates that are no `Boolean` where
+    /// it is given more than one.
     AHiddenSchema,
     /// Polars casts a bound of `clip` to the dtype it clips, and the values `replace` and
     /// `replace_strict` list to the dtype they replace in, as strictly as it can, and refuses
@@ -4892,12 +4894,12 @@ fn applies(
             refused.reason.starts_with(SCHEMA_SAYS)
                 && (locus.inside.len() > 1
                     || locus.index.is_some_and(|at| Some(at + 1) != last)
-                    // A sort key is no output of the step, unless a probe of the call on a
-                    // column in the key settles it, which is asked of a case the limits do
-                    // not excuse.
+                    // A sort key, a join's key and a filter's predicate are no output of the
+                    // step, unless a probe of the call on a column in the position settles it,
+                    // which is asked of a case the limits do not excuse.
                     || (matches!(
                         step.entry_id(),
-                        "LazyFrame.sort" | "LazyFrame.join"
+                        "LazyFrame.sort" | "LazyFrame.join" | "LazyFrame.filter"
                     ) && settle_in_the_position(case, refused, prediction, observed).is_none()))
         }
         (Limit::ABoundTheDtypeCannotHold, Disagreement::PolarsRefuses(refusal)) => {
@@ -10738,6 +10740,21 @@ mod tests {
         assert_eq!(
             tables_refuse(&sorted(divided), link_of("by", 0, 0), ROWS, "no"),
             vec![]
+        );
+    }
+
+    #[test]
+    fn a_hidden_schema_is_excused_at_the_end_of_a_filters_predicate_which_is_no_output_of_the_step()
+    {
+        let reason = "the schema says Null and the rows give Float64";
+        let divided = chain_of(column("a"), vec![compared_with("Expr.truediv", whole(1))]);
+        let filtered = case_of(call(
+            "LazyFrame.filter",
+            vec![("predicates", many(vec![divided]))],
+        ));
+        assert_eq!(
+            tables_refuse(&filtered, link_of("predicates", 0, 0), ROWS, reason),
+            vec![Limit::AHiddenSchema]
         );
     }
 

@@ -2690,6 +2690,7 @@ impl Gen<'_> {
         given.extend(self.dtype_arguments(entry));
         given.extend(self.struct_arguments(entry, receiver_fields));
         given.extend(self.numbers(entry, &given));
+        given.extend(self.windows(entry));
         given.extend(self.texts(entry));
         given.extend(self.patterns(entry));
         given.extend(self.time_zones(entry));
@@ -2752,6 +2753,9 @@ impl Gen<'_> {
             if kind != Kind::Value(ValueType::Integer) && kind != Kind::Value(ValueType::Float) {
                 continue;
             }
+            if !parameter.offered() {
+                continue;
+            }
             if !parameter.is_needed() && !self.draw.chance(40) {
                 continue;
             }
@@ -2793,6 +2797,18 @@ impl Gen<'_> {
                 // The delta degrees of freedom of a variance: none, the default, and counts that
                 // leave no value to divide by, up to the largest an unsigned byte holds.
                 "ddof" => Value::Integer(self.draw.pick(&[0, 1, 1, 2, 3, 255])),
+                // The count of values of a rolling window: one value or more, which Polars takes
+                // for every statistic. The rank of a window of no values panics where the values
+                // hold a null, which the grid of the settings holds, so it is not drawn here.
+                "window_size" if entry.id().as_str() == "Expr.rolling_rank" => {
+                    Value::Integer(self.draw.pick(&[1, 2, 2, 3, 5]))
+                }
+                "window_size" => Value::Integer(self.draw.pick(&[0, 1, 2, 2, 3, 5])),
+                // The samples a window needs to give a value: none, some, and more than a short
+                // window holds, which Polars refuses and the rule of the samples names.
+                "min_samples" => Value::Integer(self.draw.pick(&[0, 1, 1, 2, 3, 5])),
+                // The share a rolling quantile takes, from 0 to 1.
+                "quantile" => Value::Float(self.draw.pick(&[0.0, 0.25, 0.5, 0.9, 1.0])),
                 // The base of an entropy's logarithm.
                 "base" => Value::Float(self.draw.pick(&[2.0, 10.0, std::f64::consts::E, 0.5])),
                 // The rank error of an approximate quantile, as a share of the rows: Polars takes
@@ -2803,6 +2819,25 @@ impl Gen<'_> {
             numbers.push((name, value));
         }
         numbers
+    }
+
+    /// The length of the window of a rolling method of a key: a count of rows, which the key of a
+    /// whole number takes, and a length of time, which a date and a moment take, and a text that
+    /// is no length. The key decides which Polars reads, and the draw does not know the key's class.
+    fn windows(&mut self, entry: &'static Entry) -> Vec<(&'static str, Value)> {
+        entry
+            .parameters()
+            .iter()
+            .filter(|parameter| {
+                parameter.kind() == Kind::Duration && parameter.name() == "window_size"
+            })
+            .map(|parameter| {
+                let text = self.draw.pick(&[
+                    "1i", "2i", "2i", "3i", "1d", "2d", "2d", "1h", "1w", "1mo", "0d", "xyz",
+                ]);
+                (parameter.name(), Value::Duration(text.to_owned()))
+            })
+            .collect()
     }
 
     /// The texts a method is given for the parameters that take one: what `join` puts between the

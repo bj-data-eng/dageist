@@ -320,6 +320,7 @@ pub fn durations<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, &'a st
                 Value::Expression(expression) => {
                     Some((parameter.name(), typed_text(expression)?.as_str(), using))
                 }
+                Value::Duration(text) => Some((parameter.name(), text.as_str(), using)),
                 _ => None,
             }
         })

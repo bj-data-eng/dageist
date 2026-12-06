@@ -34,6 +34,11 @@ pub(super) fn required_values(entry: &Entry) -> Vec<(&'static str, Argument)> {
         .filter_map(|parameter| {
             let one = match parameter.kind() {
                 Kind::Value(dageist_catalog::ValueType::Integer) => Argument::Integer(2),
+                // The share of a rolling quantile: the middle.
+                Kind::Value(dageist_catalog::ValueType::Float) => Argument::Float(0.5),
+                // The window of a rolling method of a length of time: two days, which the key of a
+                // date or a moment counts in.
+                Kind::Duration => Argument::Duration("2d".to_owned()),
                 Kind::Field => Argument::Field("x".to_owned()),
                 Kind::Value(dageist_catalog::ValueType::String) => match parameter.shape() {
                     dageist_catalog::Shape::Many => {

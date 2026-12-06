@@ -55,6 +55,7 @@ describe('the catalogue the host sends', () => {
       'rows',
       'order',
       'cumulative',
+      'rolling',
       'arithmetic',
       'maths',
       'trigonometry',
