@@ -38,5 +38,6 @@ mod taken;
 mod text_conversions;
 mod timezone;
 mod untyped;
+mod value_methods;
 mod window_keys;
 mod zfill_width;
