@@ -138,6 +138,14 @@ impl LocalPolarsQuestions for FixtureEngine {
         self.questions.check_pattern(context, text)
     }
 
+    fn check_json_path(
+        &self,
+        context: &RequestContext,
+        text: &str,
+    ) -> Result<(), QueryError<PatternError>> {
+        self.questions.check_json_path(context, text)
+    }
+
     fn pattern_groups(
         &self,
         context: &RequestContext,

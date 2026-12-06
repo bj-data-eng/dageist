@@ -105,6 +105,13 @@ pub trait LocalPolarsQuestions {
         text: &str,
     ) -> Result<(), QueryError<PatternError>>;
 
+    /// Checks the JSONPath text in the engine, as `json_path_match` reads it.
+    fn check_json_path(
+        &self,
+        context: &RequestContext,
+        text: &str,
+    ) -> Result<(), QueryError<PatternError>>;
+
     /// Reads capture group names in schema order.
     fn pattern_groups(
         &self,

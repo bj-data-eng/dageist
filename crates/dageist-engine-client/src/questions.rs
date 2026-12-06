@@ -20,6 +20,7 @@ pub(crate) enum Answer {
     TypedLiteral(Result<Scalar, QueryError<LiteralError>>),
     ReadDate(Result<String, QueryError<DateReadError>>),
     CheckPattern(Result<(), QueryError<PatternError>>),
+    CheckJsonPath(Result<(), QueryError<PatternError>>),
     PatternGroups(Result<Vec<String>, QueryError<PatternError>>),
     CheckDuration(Result<(), QueryError<DurationError>>),
     RangeCount(Result<RangeCount, QueryError<RangeError>>),
@@ -39,6 +40,7 @@ impl Answer {
             Self::TypedLiteral(outcome) => engine_error(outcome),
             Self::ReadDate(outcome) => engine_error(outcome),
             Self::CheckPattern(outcome) => engine_error(outcome),
+            Self::CheckJsonPath(outcome) => engine_error(outcome),
             Self::PatternGroups(outcome) => engine_error(outcome),
             Self::CheckDuration(outcome) => engine_error(outcome),
             Self::RangeCount(outcome) => engine_error(outcome),
@@ -65,6 +67,10 @@ impl Answer {
             WireQueryAnswer::CheckPattern(outcome) => checked(
                 outcome.into_query(Ok, |error| Ok(error.into_model())),
                 Self::CheckPattern,
+            ),
+            WireQueryAnswer::CheckJsonPath(outcome) => checked(
+                outcome.into_query(Ok, |error| Ok(error.into_model())),
+                Self::CheckJsonPath,
             ),
             WireQueryAnswer::PatternGroups(outcome) => checked(
                 outcome.into_query(Ok, |error| Ok(error.into_model())),
@@ -184,6 +190,19 @@ macro_rules! use_polars_questions {
                     Ok(WireQuery::CheckPattern { text: text.into() })
                 })? {
                     Answer::CheckPattern(outcome) => outcome,
+                    _ => Err(wrong_answer()),
+                }
+            }
+
+            fn check_json_path(
+                &self,
+                context: &RequestContext,
+                text: &str,
+            ) -> Result<(), QueryError<PatternError>> {
+                match self.question(context, || {
+                    Ok(WireQuery::CheckJsonPath { text: text.into() })
+                })? {
+                    Answer::CheckJsonPath(outcome) => outcome,
                     _ => Err(wrong_answer()),
                 }
             }
