@@ -3,8 +3,8 @@
 //! A rolling method takes a statistic of the values in a window that slides along a column: the
 //! last `window_size` values, or, for a method of `_by`, the values of the rows that lie within a
 //! duration of the row's own key. The methods are the catalogue's entries whose names start with
-//! `Expr.rolling_`, and, until an entry is catalogued, the items of the left-out list that wait for
-//! one: a method that has no entry is an unbuildable cell, so that a grid fails for it.
+//! `Expr.rolling_`. A rolling method the left-out list still waits to catalogue fails the grids as
+//! they are built, so that none is missed.
 //!
 //! What the grids cross:
 //!
@@ -35,8 +35,8 @@
 //! - a window of more than 70,000 values: Polars reserves a buffer of the width of the window for
 //!   the median, a quantile and a rank, so a width of millions asks it for memory, which the
 //!   worker's settings bound and no grid asks;
-//! - a number with a fraction typed into the share of a quantile is given as a float only, which
-//!   a whole number typed there is the number it names;
+//! - the share of a quantile is crossed with the numbers with a fraction at the edges of the
+//!   floats only: a whole number typed there is the float it names, so it adds no setting;
 //! - the settings are crossed with the key of a `_by` method of one class, the moment `Datetime(us)`:
 //!   a setting reads no dtype of the key, which the grid of the keys holds, each method with its
 //!   defaults;
@@ -64,19 +64,13 @@ use serde_json::{Map, Value, json};
 /// quantile and a rank, so a width of millions asks it for memory.
 const MOST_WINDOW: i64 = 70_000;
 
-/// A rolling method: an entry, or the word that it waits for one.
+/// A rolling method: an entry of the catalogue.
 #[derive(Debug, Clone)]
-enum Method {
-    Entry(&'static Entry),
-    NotCatalogued(&'static str),
-}
+struct Method(&'static Entry);
 
 impl Method {
     fn id(&self) -> &'static str {
-        match self {
-            Self::Entry(entry) => entry.id().as_str(),
-            Self::NotCatalogued(id) => id,
-        }
+        self.0.id().as_str()
     }
 
     /// Whether it reads the window as a duration of a key.
@@ -85,8 +79,12 @@ impl Method {
     }
 }
 
-/// The methods of one kind, as an axis named `name`: every entry that starts `Expr.rolling_`, and
-/// every item of the left-out list that waits for one.
+/// The methods of one kind, as an axis named `name`: every entry that starts `Expr.rolling_`.
+///
+/// # Panics
+///
+/// When the left-out list still waits for a rolling method to be catalogued, which no cell could be
+/// built of.
 fn methods(name: &'static str, by: bool) -> Choices<Method> {
     let mut axis = Choices::new(name);
     let other = if by {
@@ -98,7 +96,7 @@ fn methods(name: &'static str, by: bool) -> Choices<Method> {
         .iter()
         .filter(|entry| entry.id().as_str().starts_with("Expr.rolling_"))
     {
-        let method = Method::Entry(entry);
+        let method = Method(entry);
         axis = if method.is_by() == by {
             axis.with(method.id(), method)
         } else {
@@ -119,12 +117,7 @@ fn methods(name: &'static str, by: bool) -> Choices<Method> {
                 axis.leave_out(id, "it takes a Python function")
             }
             (_, LeftOutReason::NotYetCatalogued) => {
-                let method = Method::NotCatalogued(id);
-                if method.is_by() == by {
-                    axis.with(id, method)
-                } else {
-                    axis.leave_out(id, other)
-                }
+                panic!("{id} waits to be catalogued: catalogue it, so that these grids hold it")
             }
             (_, _) => axis.leave_out(id, "the catalogue never offers it"),
         };
@@ -143,15 +136,11 @@ struct Call {
 /// The classes of whole numbers a window of a count of rows is read of.
 const COUNTED_KEYS: [&str; 4] = ["Int32", "Int64", "UInt32", "UInt64"];
 
-/// The settings of the parameters of `entry`, one at a time, as calls, and the settings left out
-/// with why.
 /// The settings of a method as calls, and those left out with why.
 type Settings = (Vec<(String, Call)>, Vec<(String, &'static str)>);
 
 fn settings_of(method: &Method) -> Settings {
-    let Method::Entry(entry) = method else {
-        return (Vec::new(), Vec::new());
-    };
+    let entry = method.0;
     let mut calls: Vec<(String, Call)> = Vec::new();
     let mut left_out: Vec<(String, &'static str)> = Vec::new();
     let settings = axes::settings(entry, None).expect("a method of parameters a grid can give");
@@ -217,31 +206,18 @@ const PAIRS: [i64; 5] = [0, 1, 2, 3, 5];
 fn calls(name: &'static str, by: bool) -> Choices<Call> {
     let mut axis = Choices::new(name);
     for (_, method) in methods("method", by).iter() {
-        match method {
-            Method::NotCatalogued(id) => {
-                axis = axis.with(
-                    *id,
-                    Call {
-                        method: method.clone(),
-                        arguments: Map::new(),
-                    },
-                );
-            }
-            Method::Entry(_) => {
-                let (calls, left_out) = settings_of(method);
-                for (label, call) in calls {
+        let (calls, left_out) = settings_of(method);
+        for (label, call) in calls {
+            axis = axis.with(label, call);
+        }
+        for (label, reason) in left_out {
+            axis = axis.leave_out(label, reason);
+        }
+        if !by {
+            for window in PAIRS {
+                for samples in PAIRS {
+                    let (label, call) = pair(method, window, samples);
                     axis = axis.with(label, call);
-                }
-                for (label, reason) in left_out {
-                    axis = axis.leave_out(label, reason);
-                }
-                if !by {
-                    for window in PAIRS {
-                        for samples in PAIRS {
-                            let (label, call) = pair(method, window, samples);
-                            axis = axis.with(label, call);
-                        }
-                    }
                 }
             }
         }
@@ -270,11 +246,9 @@ fn pair(method: &Method, window: i64, samples: i64) -> (String, Call) {
 /// What a method is given where a cell varies nothing: each parameter that must be given what a
 /// grid gives it, and a window of two values for a method that follows a column.
 fn defaults_of(method: &Method) -> Map<String, Value> {
-    let Method::Entry(entry) = method else {
-        return Map::new();
-    };
     let mut arguments = Map::new();
-    for parameter in entry
+    for parameter in method
+        .0
         .parameters()
         .iter()
         .filter(|parameter| parameter.is_needed())
@@ -493,9 +467,6 @@ fn expression(spec: &Spec) -> Result<Value, String> {
 
 /// The case of the cell: the expression at its place, on a table of the columns the cell holds.
 fn case_of(spec: &Spec) -> Result<Case, String> {
-    if let Method::NotCatalogued(id) = &spec.call.method {
-        return Err(format!("the catalogue holds no entry for {id} yet"));
-    }
     let held = expression(spec)?;
     let mut labels = vec![spec.receiver.label.as_str()];
     if let Some((key, _)) = &spec.by {
@@ -855,7 +826,7 @@ fn known() -> Vec<Known<Kind>> {
                 "a rolling method of a literal, or of one value, that gives a null where a window \
                  holds too few values is a null whatever its dtype is, which Polars takes as the \
                  predicate of a `having`, where the walk reads the dtype of what it gives and \
-                 refuses text, a date or a time (#228)",
+                 refuses text, a date or a time, as it does a null kept through a fill (#257)",
             )
             .saying("rule having-casts-to-boolean"),
         ]
