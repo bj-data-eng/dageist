@@ -209,8 +209,11 @@ maintenance, separate from normal product checks.
 
 ## Verifying A Change
 
-These hold for every change to what the engine allows, refuses or reports,
-in every brief, whatever a brief leaves out.
+The goal now is a complete catalogue. Grids run at quick scale so that each
+catalogue batch lands, and edge cases wait for their own work. Verification
+has no time limit: each check runs to its end. These hold for every change to
+what the engine allows, refuses or reports, in every brief, whatever a brief
+leaves out.
 
 - **A grid judged by Polars is the evidence.** Every rule, and every context
   in which the walk judges a call, is held by a grid in
@@ -226,17 +229,23 @@ in every brief, whatever a brief leaves out.
   what it names. A change to a grid keeps or widens its coverage, shown by
   its tally before and after. How to write one is in
   [the how-to](docs/how-to.md#hold-a-rule-to-polars-with-a-grid).
-- **Campaigns feed the grid.** A fuzz campaign explores how calls combine. Each
-  disagreement it finds becomes a grid axis or cell first, then a walk fix or
-  a `Known` line. A fuzz limit is only for what a grid cannot hold (what the
-  data decide on rows, refusals Polars names in no fixed order, a cause in
-  the harness), and always has a Polars control, never a match of the
-  refusal's words alone. Campaigns run once at the end of a change, not in
-  each round of review.
-- **Run what the change touches while working.** Between edits, run the grid
-  being extended and the focused tests of the code changed. Run the whole
-  suite of each changed package, the host, the view and the API checks once,
-  after the last code change.
+- **Grids run quick, never full.** Every run of the grids during a batch,
+  between edits and at its end, is at `DAGEIST_GRID_SCALE=quick`. A full
+  run of every cell, and the grids that are ignored, run only when the user
+  asks for one.
+- **Fuzz campaigns run only when the user asks.** A disagreement a campaign
+  finds becomes a grid axis or cell first, then a walk fix or a `Known`
+  line. A fuzz limit is only for what a grid cannot hold (what the data
+  decide on rows, refusals Polars names in no fixed order, a cause in the
+  harness), and always has a Polars control, never a match of the
+  refusal's words alone.
+- **Edge cases wait.** A batch fixes what its own entries need. A
+  disagreement beyond them gets a `Known` line that cites the issue
+  tracking it, and the batch goes on; the fix is later work.
+- **Run what the change touches.** Between edits, run the grid being
+  extended and the focused tests of the code changed. After the last code
+  change, run the checks of each changed package, the host, the view and
+  the API once, with quick grids.
 - **Reviews judge the grid.** A reviewer reads whether the grid's axes cover
   the rule and whether each `Known` line and limit is true and narrow, and
   probes Polars where in doubt. A small fix after an accepted review gets a
@@ -358,10 +367,10 @@ The engine's native test harness, from the repository root. The package
 it; it builds Polars. The editor, adapter and text integration targets are
 `adapter_clients`, `document`, `editor_queries` and `text_execution`. The
 `tables` target owns the measured artifacts. The other targets cover questions
-(`ask`), framework contracts (`framework`), the grids (`grids`, which run every
-choice of every axis and take the longest;
-`DAGEIST_GRID_SAMPLE` projects their time, `DAGEIST_GRID_SCALE=quick` thins them)
-and the campaign target's fixed seed and kept cases (`allowed_fuzz`); the
+(`ask`), framework contracts (`framework`), the grids (`grids`, run at
+`DAGEIST_GRID_SCALE=quick` unless the user asks for every cell, which takes
+the longest; `DAGEIST_GRID_SAMPLE` projects a full run's time) and the
+campaign target's fixed seed and kept cases (`allowed_fuzz`); the
 grids that ask the rows of every cell and the campaigns are ignored and run on
 request, as [the how-to](docs/how-to.md#hold-a-rule-to-polars-with-a-grid)
 says. `python_builder_oracle` runs generated documents through the released
@@ -372,7 +381,7 @@ says. The campaign target's fixed seed and kept cases run in the profile
 [the how-to](docs/how-to.md#check-the-tables-against-polars) says:
 
 ```sh
-cargo test --offline --locked -p dageist-polars-fuzz
+DAGEIST_GRID_SCALE=quick cargo test --offline --locked -p dageist-polars-fuzz
 cargo test --offline --locked --profile measure -p dageist-polars-fuzz --test allowed_fuzz
 cargo test --offline --locked --profile measure -p dageist-polars-fuzz --test tables the_committed_tables_are_what_polars_gives
 cargo clippy --offline --locked -p dageist-polars-fuzz --all-targets --no-deps -- -F unsafe-code -D warnings
