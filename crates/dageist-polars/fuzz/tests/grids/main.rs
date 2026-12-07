@@ -14,6 +14,7 @@ mod floor_division;
 mod group;
 mod group_keys;
 mod group_window;
+mod horizontal;
 mod join_keys;
 mod kernels;
 mod lists;
