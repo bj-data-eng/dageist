@@ -977,11 +977,12 @@ fn known_operands() -> Vec<Known<Kind>> {
                 .is("method", "Expr.truncdiv")
                 .contains_one_of("receiver", ["Boolean"])
                 .contains_one_of("operand", ["Boolean"]),
-            "Polars plans the division of a list or an array of Booleans by a Boolean as Booleans \
-             and divides them as whole numbers of 32 bits, so that its plan and its rows disagree, \
-             as they do for `floordiv`, which the walk reports as the refusal at the rows, as it \
-             does where Polars works out a schema of another dtype than the rows give: stricter by \
-             design, and a candidate to report to Polars",
+            "Polars plans the division of a list or an array of Booleans by a Boolean, of a \
+             Boolean by a list or an array of Booleans, or of a list or an array of Booleans by \
+             another, as Booleans and divides them as whole numbers of 32 bits, so that its plan and its rows disagree, as they do for \
+             `floordiv`, which the walk reports as the refusal at the rows, as it does where \
+             Polars works out a schema of another dtype than the rows give: stricter by design \
+             (a Polars bug candidate)",
         )
         .saying("and the rows give"),
         Known::new(

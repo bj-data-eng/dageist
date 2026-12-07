@@ -1165,7 +1165,8 @@ fn known_panics_the_walk_does_not_refuse_yet() -> Vec<Known<Kind>> {
                 .is("order", "the literal first"),
             "a number with a fraction floor divided, or divided with the quotient rounded toward \
              zero, by a column of `Boolean`, which Polars panics on where its kernel borrows the \
-             column as a series of floats, in every cell, which the walk does not refuse yet",
+             column as a series of floats, in every cell, which the walk does not refuse yet \
+             (#370)",
         )
         .saying("cannot get ref Float64 from Boolean")
         .shared(),
