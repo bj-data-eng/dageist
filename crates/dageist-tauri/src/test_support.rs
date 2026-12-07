@@ -9,15 +9,26 @@ use dageist_engine_client::{EngineClient, WorkerLaunch};
 use dageist_engine_contract::TimeZonePolicy;
 use serde_json::Value;
 
+/// The origin of the application's local page for a mock IPC request.
+pub(crate) fn invoke_origin() -> tauri::Url {
+    let origin = if cfg!(any(windows, target_os = "android")) {
+        "http://tauri.localhost"
+    } else {
+        "tauri://localhost"
+    };
+    origin.parse().expect("the application origin is a URL")
+}
+
 /// A supervised engine launched under `policy`, as the host launches its worker. Its worker is
 /// started on demand and no test here asks it for anything, so it reports the policy it was
 /// launched under and is never started.
 pub(crate) fn engine_under(policy: TimeZonePolicy) -> EngineClient {
+    let scratch = std::env::temp_dir().join("dageist-engine-under-policy");
     EngineClient::new(WorkerLaunch {
-        executable: std::path::PathBuf::from("/nonexistent/dageist-engine"),
+        executable: scratch.join("unlaunched-worker"),
         arguments: Vec::new(),
         environment: Vec::new(),
-        spill_root: std::env::temp_dir().join("dageist-engine-under-policy"),
+        spill_root: scratch,
         compatibility: dageist_catalog::compatibility_digest(),
         time_zone_policy: policy,
     })

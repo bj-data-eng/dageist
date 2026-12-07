@@ -42,7 +42,7 @@ const OUTPUT: &str = "00000000-0000-7000-8000-000000000007";
 
 /// A folder of its own for each workspace a test makes, so that tests running at once do not
 /// write each other's tables.
-fn folder() -> PathBuf {
+pub(crate) fn folder() -> PathBuf {
     static NEXT: AtomicUsize = AtomicUsize::new(0);
     std::env::temp_dir().join(format!(
         "dageist-graph-test-{}-{}",
@@ -164,7 +164,7 @@ pub(crate) fn invoke(
         cmd: command.into(),
         callback: CallbackFn(0),
         error: CallbackFn(1),
-        url: "tauri://localhost".parse().expect("a valid origin"),
+        url: crate::test_support::invoke_origin(),
         body: InvokeBody::Json(arguments),
         headers: tauri::http::HeaderMap::default(),
         invoke_key: INVOKE_KEY.to_owned(),
