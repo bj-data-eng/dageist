@@ -5,8 +5,8 @@ use dageist_fuzz::execution::*;
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
+use std::sync::atomic::AtomicBool;
+use std::time::Duration;
 
 fn limits(timeout: Duration) -> WorkerLimits {
     WorkerLimits::new(
@@ -31,22 +31,6 @@ fn spec(args: &[&str], input: Vec<u8>, limits: WorkerLimits) -> WorkerSpec {
     )
     .unwrap()
 }
-fn run(args: &[&str], input: Vec<u8>, limit: WorkerLimits) -> ProcessOutcome {
-    execute(&spec(args, input, limit), &AtomicBool::new(false)).unwrap()
-}
-fn gone(outcome: &ProcessOutcome) {
-    assert_eq!(outcome.cleanup, CleanupStatus::Complete, "{outcome:?}");
-    #[cfg(unix)]
-    {
-        let group =
-            rustix::process::Pid::from_raw(i32::try_from(outcome.process_group).unwrap()).unwrap();
-        assert_eq!(
-            rustix::process::test_kill_process_group(group),
-            Err(rustix::io::Errno::SRCH)
-        );
-    }
-}
-
 #[test]
 fn input_and_deadlines_are_admitted_before_spawn() {
     assert!(matches!(
@@ -112,9 +96,37 @@ fn unsupported_hosts_fail_before_starting_worker() {
     ));
 }
 
+#[cfg(not(unix))]
+#[test]
+fn the_campaign_command_reports_its_unsupported_host() {
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_dageist-fuzz"))
+        .output()
+        .expect("run the campaign command");
+    assert_eq!(output.status.code(), Some(2));
+    assert!(output.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("requires Apple-Silicon macOS"));
+}
+
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 mod supported {
     use super::*;
+    use std::sync::atomic::Ordering;
+    use std::time::Instant;
+
+    fn run(args: &[&str], input: Vec<u8>, limit: WorkerLimits) -> ProcessOutcome {
+        execute(&spec(args, input, limit), &AtomicBool::new(false)).unwrap()
+    }
+
+    fn gone(outcome: &ProcessOutcome) {
+        assert_eq!(outcome.cleanup, CleanupStatus::Complete, "{outcome:?}");
+        let group =
+            rustix::process::Pid::from_raw(i32::try_from(outcome.process_group).unwrap()).unwrap();
+        assert_eq!(
+            rustix::process::test_kill_process_group(group),
+            Err(rustix::io::Errno::SRCH)
+        );
+    }
+
     #[test]
     fn exact_binary_input_and_both_streams_survive_pipe_capacity() {
         let input: Vec<_> = (0..300_000).map(|i| (i % 256) as u8).collect();
