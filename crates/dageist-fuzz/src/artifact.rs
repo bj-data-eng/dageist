@@ -6,14 +6,16 @@ use crate::{
     Result, Sha256Digest, SourceRevision, TargetDescriptor,
 };
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
+#[cfg(unix)]
 use std::{
-    collections::BTreeSet,
     fs::File,
     io::{Read, Write},
     path::{Component, Path, PathBuf},
 };
 
 const SCHEMA: u32 = 1;
+#[cfg(unix)]
 const NAMESPACES: [&str; 7] = [
     "failures",
     "captures",
@@ -29,9 +31,11 @@ const MAX_INPUT: u64 = 64 * 1024 * 1024;
 fn invalid(detail: impl Into<String>) -> FuzzError {
     FuzzError::new(FuzzErrorKind::Artifact, "fuzz artifact", detail)
 }
+#[cfg(unix)]
 fn resource(detail: impl Into<String>) -> FuzzError {
     FuzzError::new(FuzzErrorKind::Resource, "fuzz artifact quota", detail)
 }
+#[cfg(unix)]
 fn io_error(error: impl std::error::Error + Send + Sync + 'static) -> FuzzError {
     FuzzError::with_source(
         FuzzErrorKind::Io,
@@ -57,6 +61,7 @@ where
     T::deserialize(d)
 }
 
+#[cfg(unix)]
 fn bounded_metadata<T: Serialize>(value: &T, ceiling: u64) -> Result<Vec<u8>> {
     struct Buffer {
         bytes: Vec<u8>,
@@ -1326,6 +1331,7 @@ impl ArtifactStore {
     }
 }
 
+#[cfg(unix)]
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CorpusMetadata {
@@ -1339,6 +1345,7 @@ struct CorpusMetadata {
     input_digest: Sha256Digest,
     input_bytes: u64,
 }
+#[cfg(unix)]
 impl CorpusMetadata {
     fn new(target: &TargetDescriptor, providers: Vec<ContentIdentity>, input: &[u8]) -> Self {
         Self {
