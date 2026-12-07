@@ -1,0 +1,1200 @@
+//! Nine methods that follow another column, look for a value or ask what a dtype holds, held to
+//! Polars over grids, both ways.
+//!
+//! The methods are `Expr.min_by` and `max_by`, which give the value of one column where another is
+//! least or greatest, `top_k_by` and `bottom_k_by`, which give the `k` values that another column
+//! ranks highest or lowest, `dot`, which gives the dot product of two columns, `index_of`, which
+//! gives the place of the first row that holds a value, `is_empty`, which says whether a column
+//! holds no rows, and `lower_bound` and `upper_bound`, which give the least and the greatest value a
+//! dtype holds.
+//!
+//! Python refuses nothing of these before Polars is asked, as `expr.py` reads: `by` of the four
+//! methods that follow another column is one expression or a list of them, and a list of flags for
+//! `reverse` is extended to the keys. The catalogue holds `by` as one expression and `reverse` as
+//! one flag, so that no list of either is crossed, and the list form waits for a typed list kind.
+//! Polars refuses, whatever the values, a `by` of another length than what it follows, an `element`
+//! that is not one value, one that is no dtype the values hold, and the receivers that hold no
+//! bound.
+//!
+//! What the grids cross:
+//!
+//! - the receiver of each method: a column of every class and dtype of the world, lists, arrays
+//!   and structs included, and how it is given: the column, one value of it, its first row, which
+//!   runs on a table of no rows and has no null among its values, and a literal of the class;
+//! - the key `by` of the four methods that follow one, and the `other` of `dot`: a column of every
+//!   class and dtype of the world in each form, a typed null of the class, a number typed in at the
+//!   edges of the whole numbers and of the numbers with a fraction given each dtype or none, and a
+//!   null given each dtype or none, beside a receiver of each class in every form;
+//! - the `element` of `index_of`: the same, beside a receiver of every class, with the value of
+//!   the class of the receiver as the one it is held to;
+//! - the count `k` of `top_k_by` and `bottom_k_by`: the same forms, at the edges of the whole numbers
+//!   and the numbers with a fraction;
+//! - each class of `other` beside each class of receiver of `dot`, a column in each of the forms;
+//! - each flag, `reverse` and `ignore_nulls`, set each way;
+//! - every place an expression stands: those of the tables, a window that does not join and one
+//!   that does, and a pivot's aggregate;
+//! - a bound of a bound, with nothing, an absolute value, a sum or the first value between the
+//!   two, in every place, beside a column of a whole number, of text, of a float and of a date;
+//! - a number typed in, with or without a dtype, as the bound's receiver, after the calls that keep
+//!   it open, give it a dtype or are not followed.
+//!
+//! Polars is asked as a step, in the rows of a table of three and of a table of none, as the tables
+//! count a combination. A cell is agreed on where the walk and Polars both allow it with the dtype
+//! Polars gives, the full name of it where both allow the call in a select, or both refuse it, and
+//! the dtype of the schema is compared even where the rows then fail.
+//!
+//! What the axes leave out, and why:
+//!
+//! - the keys, the others, the elements and the counts are crossed in a select only, and with the
+//!   receivers that the rule of each reads: a place does not read an argument differently, and the
+//!   grid of every place crosses each method with the arguments it is given where a cell varies
+//!   nothing;
+//! - the flags are crossed in a select only, for the same reason;
+//! - the bound of a number typed in is crossed with the calls that come between, the number given a
+//!   dtype or not, in a select only: the grids of the open numbers hold it at every place, and a
+//!   quick run keeps one number of each sign and class;
+//! - the classes of `other` of `dot` and the classes of receiver of `index_of` are crossed with a
+//!   column alone, and the forms of each with a receiver of a few classes: the class decides which
+//!   pairs Polars multiplies and which values it looks up, and the form decides how many.
+
+use dageist_catalog::allowed::{Context, Outer};
+use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
+use dageist_polars_fuzz::doc::{self, call, chain, column, many, then};
+use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
+use dageist_polars_fuzz::literals::{self, Written};
+use dageist_polars_fuzz::places;
+use dageist_polars_fuzz::world::{Column, World};
+use polars::prelude::df;
+use serde_json::{Map, Value, json};
+
+use super::rolling::{Form, KEYS, NO_CLASS, Stand, given, known_unbuildable, select};
+use super::value_methods::{Operand, dtype_polars_gives, operand_forms, operands};
+
+/// A method of the batch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Which {
+    MinBy,
+    MaxBy,
+    TopKBy,
+    BottomKBy,
+    Dot,
+    IndexOf,
+    IsEmpty,
+    LowerBound,
+    UpperBound,
+}
+
+impl Which {
+    const ALL: [Self; 9] = [
+        Self::MinBy,
+        Self::MaxBy,
+        Self::TopKBy,
+        Self::BottomKBy,
+        Self::Dot,
+        Self::IndexOf,
+        Self::IsEmpty,
+        Self::LowerBound,
+        Self::UpperBound,
+    ];
+
+    const fn id(self) -> &'static str {
+        match self {
+            Self::MinBy => "Expr.min_by",
+            Self::MaxBy => "Expr.max_by",
+            Self::TopKBy => "Expr.top_k_by",
+            Self::BottomKBy => "Expr.bottom_k_by",
+            Self::Dot => "Expr.dot",
+            Self::IndexOf => "Expr.index_of",
+            Self::IsEmpty => "Expr.is_empty",
+            Self::LowerBound => "Expr.lower_bound",
+            Self::UpperBound => "Expr.upper_bound",
+        }
+    }
+
+    /// The name of the parameter that is a key the values follow, where the method has one.
+    const fn key(self) -> Option<&'static str> {
+        match self {
+            Self::MinBy | Self::MaxBy | Self::TopKBy | Self::BottomKBy => Some("by"),
+            _ => None,
+        }
+    }
+
+    /// The name of the parameter that is another expression the values meet, where it is none of
+    /// the key, the count and the element.
+    const fn other(self) -> Option<&'static str> {
+        match self {
+            Self::Dot => Some("other"),
+            _ => None,
+        }
+    }
+
+    /// Whether the method takes a count `k`.
+    const fn counts(self) -> bool {
+        matches!(self, Self::TopKBy | Self::BottomKBy)
+    }
+
+    /// Whether the method looks for an element.
+    const fn looks_for_one(self) -> bool {
+        matches!(self, Self::IndexOf)
+    }
+
+    /// The flag the method takes, where it takes one.
+    const fn flag(self) -> Option<&'static str> {
+        match self {
+            Self::TopKBy | Self::BottomKBy => Some("reverse"),
+            Self::IsEmpty => Some("ignore_nulls"),
+            _ => None,
+        }
+    }
+}
+
+/// Every method as an axis named `name`, with `keep` of them.
+fn methods(name: &'static str, keep: impl Fn(Which) -> bool) -> Choices<Which> {
+    let mut axis = Choices::new(name);
+    for which in Which::ALL {
+        axis = if keep(which) {
+            axis.with(which.id(), which)
+        } else {
+            axis.leave_out(
+                which.id(),
+                "the grid crosses what the method reads; the other grids of the file hold the rest",
+            )
+        };
+    }
+    axis
+}
+
+/// What a parameter that is an expression is given: an operand of the value grids, or the value of
+/// the receiver's own class, which an `index_of` is held to.
+#[derive(Debug, Clone)]
+enum Given {
+    Operand(Operand),
+    /// A literal of the class of the receiver where the editor types one in, else a null given its
+    /// dtype, else the first value of the receiver, which is one value of its own dtype.
+    OfReceiver,
+}
+
+/// How the key is given where a cell varies nothing: a column of whole numbers of 64 bits.
+fn base_key() -> Given {
+    Given::Operand(Operand::Column(
+        World::get().column("Int64").clone(),
+        Form::Column,
+    ))
+}
+
+/// What `k` is given where a cell varies nothing: a whole number typed in as the dtype of a whole
+/// number of 64 bits.
+fn base_count() -> Given {
+    Given::Operand(Operand::Literal(
+        Written::Integer(2),
+        Some("Int64".to_owned()),
+    ))
+}
+
+/// What a cell asks: one call of a method, at a place, on a column.
+#[derive(Debug, Clone)]
+struct Spec {
+    which: Which,
+    /// The flags and the choices a call is given.
+    arguments: Map<String, Value>,
+    receiver: Column,
+    form: Form,
+    /// The key, the other expression, the element or the count that the cell gives, and the name of
+    /// the parameter it is given as.
+    operands: Vec<(&'static str, Given)>,
+    stand: Stand,
+    /// The calls that stand between the receiver and the call: none, or a bound and what follows it.
+    before: Vec<Value>,
+}
+
+/// The expression of an operand given as the parameter `name` of the call at `stand`.
+fn operand_expression(spec: &Spec, given_as: &Given) -> Result<Value, String> {
+    match given_as {
+        Given::Operand(Operand::Column(column, form)) => {
+            let (start, links) = given(column, *form, spec.stand, "as the operand")?;
+            Ok(chain(start, links))
+        }
+        Given::Operand(Operand::Literal(written, word)) => Ok(written.expression(word.as_deref())),
+        Given::OfReceiver => {
+            let own = spec
+                .receiver
+                .class
+                .and_then(|class| literals::one_of(class).or_else(|| literals::null_of(class)));
+            match own {
+                Some(literal) => Ok(literal.expression()),
+                None => {
+                    let (start, links) =
+                        given(&spec.receiver, Form::OneValue, spec.stand, "as the element")?;
+                    Ok(chain(start, links))
+                }
+            }
+        }
+    }
+}
+
+/// The expression the cell asks.
+fn expression(spec: &Spec) -> Result<Value, String> {
+    let (start, mut links) = given(&spec.receiver, spec.form, spec.stand, "as the receiver")?;
+    links.extend(spec.before.iter().cloned());
+    let mut arguments = spec.arguments.clone();
+    for (name, given_as) in &spec.operands {
+        let held = operand_expression(spec, given_as)?;
+        arguments.insert((*name).to_owned(), held);
+    }
+    links.push(call(spec.which.id(), Value::Object(arguments)));
+    Ok(chain(start, links))
+}
+
+/// The case of the cell: the expression at its place, on a table of the columns the cell holds.
+fn case_of(spec: &Spec) -> Result<Case, String> {
+    let held = expression(spec)?;
+    let mut labels = vec![spec.receiver.label.as_str()];
+    for (_, given_as) in &spec.operands {
+        if let Given::Operand(Operand::Column(operand, _)) = given_as {
+            labels.push(operand.label.as_str());
+        }
+    }
+    let working = World::get().of(&labels);
+    match spec.stand {
+        Stand::Context(context) => places::at(context, held, working),
+        Stand::Window | Stand::WindowThatJoins => {
+            let mut over = json!({ "partition_by": many(vec![column("k")]) });
+            if spec.stand == Stand::WindowThatJoins {
+                over["mapping_strategy"] = json!({ "choice": "join" });
+            }
+            Case::of_step(
+                "LazyFrame.select",
+                json!({ "exprs": many(vec![then(held, [call("Expr.over", over)])]) }),
+                working,
+                Connections::new(),
+            )
+        }
+        Stand::PivotAggregate => Case::of_step(
+            "LazyFrame.pivot",
+            json!({
+                "on": { "columns": ["k"] },
+                "on_columns": { "table": "on_k" },
+                "index": { "columns": ["n"] },
+                "values": { "columns": [spec.receiver.name] },
+                "aggregate_function": held,
+            }),
+            working,
+            Connections::new().table("on_k", df!("k" => ["a", "b"]).expect("the values")),
+        ),
+    }
+}
+
+fn question() -> Question {
+    Question::any_refusal()
+        .at(Depth::Rows)
+        .with_the_empty_table()
+        .with_dtypes_beyond_the_rows()
+        .cannot_tell(|_| true)
+}
+
+fn receivers() -> Choices<Column> {
+    World::get().columns_of_run("receiver")
+}
+
+/// The columns that stand as the receiver where a grid crosses an argument: one of a whole number,
+/// of text, of a float and of a date, so that a receiver a bound is held for, one it is refused for
+/// and one it gives another dtype for are each met. The grid of the receivers crosses the rest.
+fn own_receivers() -> Choices<Column> {
+    let mut axis = Choices::new("receiver");
+    for label in ["Int64", "String", "Float64", "Date"] {
+        axis = axis.with(label, World::get().column(label).clone());
+    }
+    axis.leave_out(
+        "every other class",
+        "the grid crosses an argument with a whole number, a text, a float and a date: the grid of \
+         the receivers crosses every class",
+    )
+}
+
+/// One cell of the grids.
+#[derive(Default)]
+struct Point {
+    which: Option<Which>,
+    arguments: Map<String, Value>,
+    receiver: Option<Column>,
+    form: Option<Form>,
+    operands: Vec<(&'static str, Given)>,
+    stand: Option<Stand>,
+    before: Vec<Value>,
+}
+
+impl Point {
+    fn spec(&self) -> Result<Spec, String> {
+        Ok(Spec {
+            which: self.which.ok_or("no method")?,
+            arguments: self.arguments.clone(),
+            receiver: self.receiver.clone().ok_or("no receiver")?,
+            form: self.form.ok_or("no form")?,
+            operands: self.operands.clone(),
+            stand: self.stand.unwrap_or_else(select),
+            before: self.before.clone(),
+        })
+    }
+
+    /// The method is the one given, with what it is given where a cell varies nothing: a key of
+    /// whole numbers, another expression of whole numbers, the value of the receiver's own class
+    /// as the element, and the count of two.
+    fn call(&mut self, which: Which) {
+        self.which = Some(which);
+        self.arguments = Map::new();
+        self.operands.clear();
+        if let Some(name) = which.key() {
+            self.operands.push((name, base_key()));
+        }
+        if let Some(name) = which.other() {
+            self.operands.push((name, base_key()));
+        }
+        if which.counts() {
+            self.operands.push(("k", base_count()));
+        }
+        if which.looks_for_one() {
+            self.operands.push(("element", Given::OfReceiver));
+        }
+    }
+
+    /// The parameter `name` is given `given_as`, in place of what it was given.
+    fn give(&mut self, name: &'static str, given_as: Given) {
+        match self.operands.iter_mut().find(|(held, _)| *held == name) {
+            Some(held) => held.1 = given_as,
+            None => self.operands.push((name, given_as)),
+        }
+    }
+}
+
+fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
+    let spec = point.spec();
+    let held = spec.as_ref().is_ok_and(|spec| spec.stand == select());
+    let case = spec.and_then(|spec| case_of(&spec));
+    let held_to_polars = case.as_ref().ok().filter(|_| held).map(dtype_polars_gives);
+    let judged = question.judge(case);
+    match (judged.outcome(), held_to_polars.flatten()) {
+        (Outcome::BothAllow, Some(difference)) => Judged::new(Outcome::DtypeDiffers(difference)),
+        _ => judged,
+    }
+}
+
+/// Why the grids that cross an argument stand in a select only.
+const SELECT_ONLY_ARGUMENTS: &str = "every argument is crossed in a select only: a place does not \
+     read an argument differently, except that Polars may not evaluate a call at a place, and the \
+     refusals of the keys, the others, the elements and the counts are Polars', whatever the \
+     place; the grid of every place crosses each method with the arguments it is given where a \
+     cell varies nothing";
+
+fn forms() -> Choices<Form> {
+    Form::axis("form")
+}
+
+/// The grid of every class of receiver in every form, for each method with its base arguments.
+fn receivers_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("by-and-bounds-receivers")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(methods("method", |_| true), |point, which| {
+            point.call(*which)
+        })
+        .axis(receivers(), |point, receiver| {
+            point.receiver = Some(receiver.clone());
+        })
+        .axis(forms(), |point, form| point.form = Some(*form))
+        .judge(|point| judged(point, &question))
+}
+
+/// The grid of every place, for each method with its base arguments, over a column of a whole
+/// number, of text, of a float and of a date.
+fn places_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("by-and-bounds-places")
+        .axis(Stand::axis("place"), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(methods("method", |_| true), |point, which| {
+            point.call(*which)
+        })
+        .axis(own_receivers(), |point, receiver| {
+            point.receiver = Some(receiver.clone());
+        })
+        .axis(forms(), |point, form| point.form = Some(*form))
+        .judge(|point| judged(point, &question))
+}
+
+/// What stands between a value and the bound that is asked of it.
+#[derive(Debug, Clone, Copy)]
+enum Between {
+    Nothing,
+    Absolute,
+    Running,
+    RunningThenAbsolute,
+    RunningProduct,
+    RunningGreatest,
+    SumWithNumber,
+    FilledWithNumber,
+    FilledForward,
+    FilledForwardThenAbsolute,
+    CastToInt64,
+    Summed,
+    First,
+}
+
+impl Between {
+    fn links(self) -> Vec<Value> {
+        match self {
+            Self::Nothing => Vec::new(),
+            Self::Absolute => vec![call("Expr.abs", json!({}))],
+            Self::Running => vec![call("Expr.cum_sum", json!({}))],
+            Self::RunningThenAbsolute => {
+                vec![call("Expr.cum_sum", json!({})), call("Expr.abs", json!({}))]
+            }
+            Self::RunningProduct => vec![call("Expr.cum_prod", json!({}))],
+            Self::RunningGreatest => vec![call("Expr.cum_max", json!({}))],
+            Self::SumWithNumber => vec![call(
+                "Expr.add",
+                json!({ "other": Written::Integer(1).expression(None) }),
+            )],
+            Self::FilledWithNumber => vec![call(
+                "Expr.fill_null",
+                json!({ "value": Written::Integer(0).expression(None) }),
+            )],
+            Self::FilledForward => vec![call(
+                "Expr.fill_null",
+                json!({ "strategy": doc::choice("forward") }),
+            )],
+            Self::FilledForwardThenAbsolute => vec![
+                call(
+                    "Expr.fill_null",
+                    json!({ "strategy": doc::choice("forward") }),
+                ),
+                call("Expr.abs", json!({})),
+            ],
+            Self::CastToInt64 => vec![call("Expr.cast", json!({ "dtype": doc::dtype("Int64") }))],
+            Self::Summed => vec![call("Expr.sum", json!({}))],
+            Self::First => vec![call("Expr.first", json!({}))],
+        }
+    }
+}
+
+/// What stands between a number typed in and the bound that is asked of it: the calls that keep the
+/// number open, the ones that give it a dtype and the ones the walk does not follow.
+fn betweens() -> Choices<Between> {
+    Choices::of(
+        "between",
+        [
+            ("nothing", Between::Nothing),
+            ("its absolute value", Between::Absolute),
+            ("a running sum", Between::Running),
+            (
+                "a running sum, then its absolute value",
+                Between::RunningThenAbsolute,
+            ),
+            ("a running product", Between::RunningProduct),
+            ("a running greatest", Between::RunningGreatest),
+            ("a sum with a number typed in", Between::SumWithNumber),
+            ("a fill with a number typed in", Between::FilledWithNumber),
+            ("a fill from the row before", Between::FilledForward),
+            (
+                "a fill from the row before, then its absolute value",
+                Between::FilledForwardThenAbsolute,
+            ),
+            ("a cast to Int64", Between::CastToInt64),
+        ],
+    )
+}
+
+/// What stands between a bound and the bound of it: nothing, a call of one value that Polars
+/// evaluates, a call of the rows, and a call that gives the first value.
+fn betweens_of_a_bound() -> Choices<Between> {
+    Choices::of(
+        "between",
+        [
+            ("nothing", Between::Nothing),
+            ("its absolute value", Between::Absolute),
+            ("its sum", Between::Summed),
+            ("its first value", Between::First),
+        ],
+    )
+}
+
+/// One cell of the grid of the bounds of a number typed in.
+#[derive(Default)]
+struct UntypedPoint {
+    which: Option<Which>,
+    number: Option<Written>,
+    typed: bool,
+    between: Option<Between>,
+    stand: Option<Stand>,
+}
+
+/// Why the grid of the bound of a number typed in stands in a select only.
+const SELECT_ONLY_NUMBERS: &str = "a number typed in is crossed in a select only: the grids of the open numbers hold the \
+     bound of such a number at every place it stands, and a place does not read a bound differently";
+
+/// The grid of the bound of a number, typed in with or without a dtype, after what stands between
+/// it and the bound.
+fn untyped_grid() -> Verdicts<Outcome> {
+    let question = question();
+    // At a quick run, one number of each kind the walk and Polars tell apart: a whole number by its
+    // sign and the smallest class of whole numbers that holds it, and a number with a fraction by its
+    // sign and by whether it has a fraction or is zero.
+    let numbers = literals::edge_integers()
+        .and(literals::edge_floats())
+        .named("number")
+        .one_of_each(
+            Scale::of_run(),
+            "the sign and class of a whole number, and the sign, fraction and zero of a float",
+            |_, written| match written {
+                Written::Integer(number) => {
+                    format!("{:?}", literals::kind_of_whole_number(*number))
+                }
+                Written::Float(number) => format!(
+                    "float {} {} {}",
+                    number.is_sign_negative(),
+                    number.fract() != 0.0,
+                    *number == 0.0
+                ),
+                other => other.label(),
+            },
+        );
+    Grid::<UntypedPoint>::new("by-and-bounds-untyped")
+        .axis(Stand::select_only(SELECT_ONLY_NUMBERS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(
+            methods("method", |which| {
+                matches!(which, Which::LowerBound | Which::UpperBound)
+            }),
+            |point, which| point.which = Some(*which),
+        )
+        .axis(numbers, |point, number| point.number = Some(number.clone()))
+        .axis(
+            Choices::of(
+                "dtype",
+                [("without a dtype", false), ("as its own dtype", true)],
+            ),
+            |point, typed| point.typed = *typed,
+        )
+        .axis(betweens(), |point, between| point.between = Some(*between))
+        .judge(|point| {
+            let (Some(which), Some(number), Some(between), Some(Stand::Context(context))) =
+                (point.which, &point.number, point.between, point.stand)
+            else {
+                return Judged::new(Outcome::Unbuildable("a cell holds no choice".to_owned()));
+            };
+            let word = point.typed.then_some(match number {
+                Written::Float(_) => "Float64",
+                _ => "Int64",
+            });
+            let mut links = between.links();
+            links.push(call(which.id(), json!({})));
+            let held = chain(number.call(word), links);
+            let case = places::at(context, held, World::get().of(&["Int64"]));
+            let in_a_select = context == Context::step(Outer::Select);
+            let held_to_polars = case
+                .as_ref()
+                .ok()
+                .filter(|_| in_a_select)
+                .map(dtype_polars_gives);
+            let judged = question.judge(case);
+            match (judged.outcome(), held_to_polars.flatten()) {
+                (Outcome::BothAllow, Some(difference)) => {
+                    Judged::new(Outcome::DtypeDiffers(difference))
+                }
+                _ => judged,
+            }
+        })
+}
+
+/// The grid of a bound of a bound: a bound that follows a bound, with nothing, a call of one value or
+/// a call of the rows between them, at every place. Polars plans the last bound as a literal and drops
+/// everything before it, so that what stands between the two is not evaluated, wherever the chain
+/// stands.
+fn chained_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("by-and-bounds-chained")
+        .axis(Stand::axis("place"), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(
+            methods("outer bound", |which| {
+                matches!(which, Which::LowerBound | Which::UpperBound)
+            }),
+            |point, which| point.call(*which),
+        )
+        .axis(
+            Choices::of(
+                "inner bound",
+                [
+                    (Which::LowerBound.id(), Which::LowerBound),
+                    (Which::UpperBound.id(), Which::UpperBound),
+                ],
+            ),
+            |point, which| point.before = vec![call(which.id(), json!({}))],
+        )
+        .axis(betweens_of_a_bound(), |point, between| {
+            point.before.extend(between.links());
+        })
+        .axis(own_receivers(), |point, receiver| {
+            point.receiver = Some(receiver.clone());
+        })
+        .axis(
+            Choices::of("form", [("a column", Form::Column)]).leave_out(
+                "every other form",
+                "the bound drops what it follows, whatever form that is: the grid of the places \
+                 crosses every form with one bound",
+            ),
+            |point, form| point.form = Some(*form),
+        )
+        .judge(|point| judged(point, &question))
+}
+
+/// The grid of each flag, set each way, beside every form of the receiver.
+fn flags_grid() -> Verdicts<Outcome> {
+    let question = question();
+    let mut settings = Choices::new("setting");
+    for which in Which::ALL {
+        if let Some(flag) = which.flag() {
+            for set in [true, false] {
+                settings =
+                    settings.with(format!("{} {flag}={set}", which.id()), (which, flag, set));
+            }
+        }
+    }
+    Grid::<Point>::new("by-and-bounds-flags")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(settings, |point, (which, flag, set)| {
+            point.call(*which);
+            point.arguments.insert((*flag).to_owned(), doc::flag(*set));
+        })
+        .axis(own_receivers(), |point, receiver| {
+            point.receiver = Some(receiver.clone());
+        })
+        .axis(forms(), |point, form| point.form = Some(*form))
+        .judge(|point| judged(point, &question))
+}
+
+/// Every operand as an axis named `name`: the columns of the world in each form, a number typed in
+/// at the edges and a null, each given each dtype or none, as the grid of `truncdiv` crosses them.
+fn given_operands(name: &'static str, parameter: &'static str) -> Choices<(&'static str, Given)> {
+    let mut axis = Choices::new(name);
+    for (label, operand) in operands(name).iter() {
+        axis = axis.with(
+            label.to_owned(),
+            (parameter, Given::Operand(operand.clone())),
+        );
+    }
+    axis
+}
+
+/// What the key of the four methods, the other expression of `dot`, the element of `index_of` and
+/// the count of `top_k_by` and `bottom_k_by` are, one grid for each parameter, crossed with a
+/// receiver of every form and of the classes of `own_receivers`.
+fn operands_grid(
+    name: &'static str,
+    keep: fn(Which) -> bool,
+    parameter: &'static str,
+) -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new(name)
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(methods("method", keep), |point, which| point.call(*which))
+        .axis(
+            given_operands("operand", parameter),
+            |point, (name, operand)| {
+                point.give(name, operand.clone());
+            },
+        )
+        .axis(own_receivers(), |point, receiver| {
+            point.receiver = Some(receiver.clone());
+        })
+        .axis(forms(), |point, form| point.form = Some(*form))
+        .judge(|point| judged(point, &question))
+}
+
+/// The grid of the key of the four methods that follow another column.
+fn keys_grid() -> Verdicts<Outcome> {
+    operands_grid("by-and-bounds-keys", |which| which.key().is_some(), "by")
+}
+
+/// The grid of the other expression of `dot`.
+fn others_grid() -> Verdicts<Outcome> {
+    operands_grid(
+        "by-and-bounds-others",
+        |which| which.other().is_some(),
+        "other",
+    )
+}
+
+/// The grid of the count of `top_k_by` and `bottom_k_by`.
+fn counts_grid() -> Verdicts<Outcome> {
+    operands_grid("by-and-bounds-counts", |which| which.counts(), "k")
+}
+
+/// The grid of the element of `index_of`, beside a receiver of every class: the dtype the values
+/// hold decides what Polars looks up, so every class is crossed with every operand, as a column.
+fn elements_grid() -> Verdicts<Outcome> {
+    let question = question();
+    let mut operands = given_operands("operand", "element");
+    operands = operands.with("the value of the receiver", ("element", Given::OfReceiver));
+    Grid::<Point>::new("by-and-bounds-elements")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(
+            methods("method", |which| which.looks_for_one()),
+            |point, which| point.call(*which),
+        )
+        .axis(operands, |point, (name, operand)| {
+            point.give(name, operand.clone());
+        })
+        .axis(receivers(), |point, receiver| {
+            point.receiver = Some(receiver.clone());
+        })
+        .axis(
+            Choices::of("form", [("a column", Form::Column)]).leave_out(
+                "every other form",
+                "the form of the receiver does not change which dtype Polars looks a value up \
+                 in: the grid of the receivers crosses every form",
+            ),
+            |point, form| point.form = Some(*form),
+        )
+        .judge(|point| judged(point, &question))
+}
+
+/// The grid of every class of receiver beside every class of the other expression of `dot`, each a
+/// column.
+fn pairs_grid() -> Verdicts<Outcome> {
+    let question = question();
+    let mut others = Choices::new("operand");
+    for (label, column) in World::get().columns("other").iter() {
+        others = others.with(
+            label.to_owned(),
+            Given::Operand(Operand::Column(column.clone(), Form::Column)),
+        );
+    }
+    Grid::<Point>::new("by-and-bounds-pairs")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(
+            methods("method", |which| which.other().is_some()),
+            |point, which| point.call(*which),
+        )
+        .axis(others, |point, operand| {
+            point.give("other", operand.clone())
+        })
+        .axis(World::get().columns("receiver"), |point, receiver| {
+            point.receiver = Some(receiver.clone());
+        })
+        .axis(
+            Choices::of("form", [("a column", Form::Column)]).leave_out(
+                "every other form",
+                "the form of the receiver does not change which pairs Polars multiplies: the grid \
+                 of the others crosses every form",
+            ),
+            |point, form| point.form = Some(*form),
+        )
+        .judge(|point| judged(point, &question))
+}
+
+/// The forms of a column as the key, the other expression or the element beside a receiver of every
+/// form, for a receiver of a whole number: how many values each is decides how Polars meets them.
+fn forms_grid() -> Verdicts<Outcome> {
+    let question = question();
+    let mut operands = Choices::new("operand");
+    for (label, column) in World::get().columns_of_run("operand").iter() {
+        for (form_label, form) in operand_forms().iter() {
+            operands = operands.with(
+                format!("{label} {form_label}"),
+                Given::Operand(Operand::Column(column.clone(), *form)),
+            );
+        }
+    }
+    Grid::<Point>::new("by-and-bounds-forms")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(
+            methods("method", |which| {
+                which.key().is_some() || which.other().is_some()
+            }),
+            |point, which| point.call(*which),
+        )
+        .axis(operands, |point, operand| {
+            let name = point
+                .which
+                .and_then(|which| which.key().or_else(|| which.other()))
+                .expect("a method that is given a key or another expression");
+            point.give(name, operand.clone());
+        })
+        .axis(
+            Choices::of(
+                "receiver",
+                [("Int64", World::get().column("Int64").clone())],
+            )
+            .leave_out(
+                "every other class",
+                "the form of an operand does not change with the class of the receiver: the \
+                 grids of the keys and the others cross a few classes, and the grid of the \
+                 receivers every class",
+            ),
+            |point, receiver| point.receiver = Some(receiver.clone()),
+        )
+        .axis(forms(), |point, form| point.form = Some(*form))
+        .judge(|point| judged(point, &question))
+}
+
+/// What the grids that cross every method of the catalogue leave apart of the methods of this one,
+/// where `axis` is the axis that names the method or the parameter of it that is given: an element
+/// typed in without a dtype beside a receiver Polars cannot cast it to, a number typed in as what
+/// `dot` multiplies by, and the values of a group as the keys that rank one value.
+pub(super) fn known_in_the_grids_of_every_method(axis: &'static str) -> Vec<Known<Kind>> {
+    [
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().contains_one_of(axis, ["Expr.index_of"]),
+            "Polars casts the element of index_of to the dtype of the receiver without a loss, and \
+             refuses a number typed in without a dtype that the dtype cannot hold when it plans \
+             the step, which the walk does not read (#225)",
+        )
+        .saying_one_of(&[
+            "losslessly to i",
+            "losslessly to u",
+            "losslessly to f",
+            "losslessly to decimal",
+        ]),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().contains_one_of(axis, ["Expr.index_of"]),
+            "Polars casts the element of index_of to the dtype of the receiver without a loss, and \
+             refuses a number typed in without a dtype beside a Boolean, text, nulls, a list, an \
+             array or a struct, or a value of another dtype beside a number typed in as the \
+             receiver, or a number with a fraction beside floats of fewer than 64 bits, where the \
+             walk allows it beside another dtype (#227)",
+        )
+        .saying_one_of(&[
+            "losslessly to bool",
+            "losslessly to str",
+            "losslessly to null",
+            "losslessly to list",
+            "losslessly to array",
+            "losslessly to struct",
+            "to dyn",
+            "from dyn",
+        ]),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().contains_one_of(axis, ["Expr.dot"]),
+            "Polars multiplies a list, an array or text by a number typed in without a dtype and \
+             refuses the sum of the product, as it refuses the sum of the product of two of them, \
+             which the walk allows beside a number typed in (#227)",
+        )
+        .saying("operation not supported for dtype"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().contains_one_of(axis, ["Expr.bottom_k_by", "Expr.top_k_by"]),
+            "a literal, one value or an aggregate that the values of a group rank is as long as one \
+             value, which Polars refuses in a group as of another length than the values it ranks, \
+             and takes in a select: the walk does not follow the length a call of one value gives \
+             where it meets the values of a group (#252)",
+        )
+        .saying("should have the same length as the source column length"),
+    ]
+    .map(Known::shared)
+    .into()
+}
+
+/// What the walk and Polars say apart, which each test names as it settles it.
+fn known() -> Vec<Known<Kind>> {
+    let mut known = known_unbuildable();
+    known.extend(
+        [
+            Known::new(
+                Kind::CannotTellPolarsAllows,
+                Pattern::new().one_of("receiver", NO_CLASS),
+                "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
+                 what a call gives of one or whether it takes it, and does not offer it (#237)",
+            )
+            .saying("is not known"),
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new().is("place", "pivot aggregate"),
+                "Polars lets an aggregate that gives a value for each row of its group stand in a \
+                 pivot where the walk refuses it: stricter by design",
+            )
+            .saying("rule pivot-aggregate-gives-one-value"),
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new().is("form", "the first row"),
+                "the first row is one row on every table that has one, which Polars meets with each of \
+                 the rows of the others or takes as one value, and the walk reads it as a count the \
+                 data decide, which is neither one value nor the table's rows, and refuses it \
+                 beside other values: stricter by design (#232)",
+            )
+            .saying_one_of(&[
+                "rule values-meet-in-count",
+                "which is neither one value nor the table's rows, may not end an expression in",
+            ]),
+            // A key that is wholly one value is taken whole by Polars and not evaluated.
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new()
+                    .one_of("place", KEYS)
+                    .one_of("form", ["one value", "a literal"]),
+                "a key that is wholly one value, a literal or the one value of a column, is taken \
+                 whole by Polars whatever calls it holds, as a sort key or an order key of a \
+                 window, and is not evaluated: the walk refuses a call of such a key by what it \
+                 refuses when it is run (the limit of a key that is wholly one value)",
+            ),
+        ]
+        .map(Known::shared),
+    );
+    known.extend(
+        [
+            Known::new(
+                Kind::CannotTellPolarsAllows,
+                Pattern::new().contains_one_of("operand", NO_CLASS),
+                "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
+                 what a call gives of one or whether it takes it as a key, a count or an element, \
+                 and does not offer it (#237)",
+            )
+            .saying("is not known"),
+            Known::new(
+                Kind::PolarsRefusesOnly,
+                Pattern::new().one_of("method", ["Expr.bottom_k_by", "Expr.top_k_by"]),
+                "Polars reads the count of top_k_by and bottom_k_by as it reads that of top_k and \
+                 bottom_k, as an index of 32 bits: a count below nothing, a null, a text or a number \
+                 its dtype cannot hold is refused when the rows run, and the walk reads no value of \
+                 a count (#229)",
+            )
+            .saying("invalid value of 'k' in top_k"),
+            Known::new(
+                Kind::PolarsRefusesOnly,
+                Pattern::new()
+                    .one_of("method", ["Expr.bottom_k_by", "Expr.top_k_by"])
+                    .contains_one_of("operand", [" one value"]),
+                "the first value of a column of a table with no rows is a null, which is no count \
+                 Polars reads when the rows run: the rows decide, and the walk reads one value of a \
+                 column as the count it is on a table that has a row",
+            )
+            .saying("the table with no rows: invalid value of 'k' in top_k"),
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new()
+                    .one_of("method", ["Expr.bottom_k_by", "Expr.top_k_by"])
+                    .is("place", "aggregate > condition.value"),
+                "the call gives as many values as it is given a count of, which Polars takes beside \
+                 the values of a group where the group has as many, as the sample's groups do, and \
+                 the walk refuses a count of values that the arguments decide beside another by the \
+                 rule values-meet-in-count, whatever the count is: stricter by design",
+            )
+            .saying("rule values-meet-in-count"),
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new()
+                    .one_of("method", ["Expr.bottom_k_by", "Expr.top_k_by"])
+                    .is("place", "window"),
+                "the walk refuses a window whose input is a count of values that the arguments \
+                 decide, by the rule window-input-is-not-counted, whatever the partition is: \
+                 stricter by design",
+            )
+            .saying("rule window-input-is-not-counted"),
+            Known::new(
+                Kind::PolarsRefusesOnly,
+                Pattern::new()
+                    .one_of("method", ["Expr.bottom_k_by", "Expr.top_k_by"])
+                    .one_of("place", ["aggregate", "window that joins"])
+                    .one_of("form", ["a literal", "one value"]),
+                "a literal or one value that a group's values rank is as long as one value, which \
+                 Polars refuses in a group as of another length than the values it ranks, and takes \
+                 in a select: the walk does not follow the length a call of one value gives where it \
+                 meets the values of a group (#252)",
+            )
+            .saying("should have the same length as the source column length"),
+            Known::new(
+                Kind::PolarsRefusesOnly,
+                Pattern::new()
+                    .one_of("method", ["Expr.max_by", "Expr.min_by"])
+                    .one_of(
+                        "place",
+                        [
+                            "aggregate",
+                            "aggregate > condition.value",
+                            "having",
+                            "window",
+                            "window that joins",
+                        ],
+                    )
+                    .is("form", "the first row"),
+                "the first row is one row on every table that has one, which Polars takes beside the \
+                 others in a select and refuses beside the values of a group that has more rows, as \
+                 of another length than they; the walk reads it as a count the data decide and does \
+                 not meet it with the values of a group (#232)",
+            )
+            .saying("matching group lengths"),
+            Known::new(
+                Kind::PolarsRefusesOnly,
+                Pattern::new()
+                    .is("method", "Expr.index_of")
+                    .is("receiver", "Float16")
+                    .contains_one_of("operand", [" as none"]),
+                "Polars casts an element typed in without a dtype to the dtype of the receiver, \
+                 without a loss, and refuses a number that 16 bit floats cannot hold so: any number \
+                 written with a fraction, and the whole numbers 32768 and -32768, which the walk \
+                 does not read and allows (#225)",
+            )
+            .saying("losslessly"),
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new()
+                    .one_of("method", ["Expr.lower_bound", "Expr.upper_bound"])
+                    .is("place", "aggregate > over.partition_by")
+                    .one_of("form", ["one value", "the first row"]),
+                "Polars plans the bound of a dtype as a literal of it and drops the one value it \
+                 follows before it checks the partition of a window in a group, and the walk refuses \
+                 the key by what the tables say of the call before the bound, the one value that \
+                 Polars no longer evaluates (#278)",
+            )
+            .saying("non-elementwise `partition_by`"),
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new()
+                    .is("place", "aggregate > over.partition_by")
+                    .one_of("between", ["its first value", "its sum"]),
+                "Polars plans the bound of a dtype as a literal of it and drops what it follows, a \
+                 value of the group among it, before it checks the partition of a window in a \
+                 group, and the walk refuses the key by what the tables say of the call before the \
+                 bound, which Polars no longer evaluates (#278)",
+            )
+            .saying("non-elementwise `partition_by`"),
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new()
+                    .is("method", "Expr.dot")
+                    .one_of("place", KEYS)
+                    .is("receiver", "Date"),
+                "a key that is one value, as the dot product is, is taken whole by Polars and not \
+                 evaluated in what orders the rows, so what it multiplies is not met, where the \
+                 walk refuses the product of a date by a whole number as it does where it is \
+                 evaluated: stricter by design",
+            )
+            .saying("not allowed on"),
+            Known::new(
+                Kind::CannotTellPolarsAllows,
+                Pattern::new()
+                    .is("dtype", "without a dtype")
+                    .is("between", "a fill with a number typed in"),
+                "a number typed in without a dtype that is filled with another number typed in is \
+                 the supertype of the two, which Polars gives a dtype and the walk leaves not \
+                 known, as it leaves the dtype of such a number beside another operand (#227)",
+            )
+            .saying("the dtype before Expr.fill_null is not known"),
+            Known::new(
+                Kind::CannotTellPolarsAllows,
+                Pattern::new().is("dtype", "as its own dtype").one_of(
+                    "between",
+                    [
+                        "a fill from the row before",
+                        "a fill from the row before, then its absolute value",
+                        "a cast to Int64",
+                    ],
+                ),
+                "the walk does not say what a literal gives after a fill that carries the last \
+                 value along or a cast to a dtype other than its own, as the tables read a literal \
+                 as a column of its dtype and not as the one value it is (#258)",
+            )
+            .saying("the dtype before"),
+            Known::new(
+                Kind::DtypeDiffers,
+                Pattern::new()
+                    .is("dtype", "without a dtype")
+                    .is("between", "a running product"),
+                "Polars plans the running product of a number written with a fraction and typed \
+                 without a dtype as Int64 and gives Float64 where the rows run, so the bound of the \
+                 planned dtype is that of Int64, where the walk gives the Float64 of the rows (a \
+                 Polars bug candidate, #292)",
+            )
+            .saying("Polars gives Int64"),
+        ]
+        .map(Known::shared),
+    );
+    known.extend(super::value_methods::known_arguments());
+    known.extend(super::value_methods::known_operands());
+    if cfg!(debug_assertions) {
+        known.push(
+            Known::new(
+                Kind::PolarsPanicked,
+                Pattern::new().is("method", "Expr.dot"),
+                "Polars panics in a debug build where the sum of the products of two values typed \
+                 in overflows: a check that only a debug build makes, which a release build does \
+                 not",
+            )
+            .saying("attempt to add with overflow")
+            .shared(),
+        );
+    }
+    known
+}
+
+#[test]
+fn every_receiver_of_a_by_or_a_bound_is_what_polars_says() {
+    receivers_grid().assert_agree(&known(), 1_000);
+}
+
+#[test]
+fn a_by_or_a_bound_is_what_polars_says_in_every_place() {
+    places_grid().assert_agree(&known(), 1_000);
+}
+
+#[test]
+fn every_flag_of_a_by_or_a_bound_is_what_polars_says() {
+    flags_grid().assert_agree(&known(), 96);
+}
+
+#[test]
+fn every_key_is_what_polars_says() {
+    keys_grid().assert_agree(&known(), 1_000);
+}
+
+#[test]
+fn every_other_of_dot_is_what_polars_says() {
+    others_grid().assert_agree(&known(), 1_000);
+}
+
+#[test]
+fn every_count_of_a_top_k_by_is_what_polars_says() {
+    counts_grid().assert_agree(&known(), 1_000);
+}
+
+#[test]
+fn every_element_of_index_of_is_what_polars_says() {
+    elements_grid().assert_agree(&known(), 1_000);
+}
+
+#[test]
+fn every_pair_of_classes_of_dot_is_what_polars_says() {
+    pairs_grid().assert_agree(&known(), 1_000);
+}
+
+#[test]
+fn every_form_of_a_key_and_an_other_is_what_polars_says() {
+    forms_grid().assert_agree(&known(), 1_000);
+}
+
+#[test]
+fn a_bound_of_a_bound_is_what_polars_says_in_every_place() {
+    chained_grid().assert_agree(&known(), 1_000);
+}
+
+#[test]
+fn the_bound_of_a_number_typed_in_is_what_polars_says_at_every_place() {
+    untyped_grid().assert_agree(&known(), 1_000);
+}

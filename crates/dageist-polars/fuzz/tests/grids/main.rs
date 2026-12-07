@@ -5,6 +5,7 @@ dageist_polars::declare_polars_allocator!();
 
 use dageist_test_support::process as support;
 
+mod by_and_bounds;
 mod child;
 mod datetime_constants;
 mod durations;

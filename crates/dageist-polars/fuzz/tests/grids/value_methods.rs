@@ -159,7 +159,7 @@ fn methods(name: &'static str, keep: impl Fn(Which) -> bool) -> Choices<Which> {
 
 /// What the other expression of a method that has one is.
 #[derive(Debug, Clone)]
-enum Operand {
+pub(super) enum Operand {
     /// A column of the world, and how it is given.
     Column(Column, Form),
     /// A value typed in, and the dtype it is given where it has one.
@@ -174,7 +174,7 @@ fn base_operand() -> Operand {
 
 /// The forms of a column as an operand: the four forms of a column, and a null of the dtype of its
 /// class.
-fn operand_forms() -> Choices<Form> {
+pub(super) fn operand_forms() -> Choices<Form> {
     Choices::of(
         "form",
         [
@@ -190,7 +190,7 @@ fn operand_forms() -> Choices<Form> {
 /// The whole numbers a call is given beside another value, at a quick run one of each kind the code
 /// tells apart: the sign of the number, and the smallest class of whole numbers that holds it, so
 /// that zero, each side of each class's edges and each sign are kept.
-fn whole_numbers() -> Choices<Written> {
+pub(super) fn whole_numbers() -> Choices<Written> {
     literals::edge_integers().one_of_each(
         Scale::of_run(),
         "the sign of the number and the smallest class of whole numbers that holds it",
@@ -204,7 +204,7 @@ fn whole_numbers() -> Choices<Written> {
 /// Every operand as an axis named `name`: a column of every class in each form, a number typed in
 /// at the edges of the whole numbers and the numbers with a fraction given each dtype or none, and
 /// a null given each dtype or none.
-fn operands(name: &'static str) -> Choices<Operand> {
+pub(super) fn operands(name: &'static str) -> Choices<Operand> {
     let mut axis = Choices::new(name);
     for (label, column) in World::get().columns_of_run("operand").iter() {
         for (form_label, form) in operand_forms().iter() {
@@ -325,7 +325,7 @@ fn receivers() -> Choices<Column> {
 
 /// The column of the class a method takes as its own, as the one receiver of the grids that cross
 /// an argument.
-fn own_receiver() -> Choices<Column> {
+pub(super) fn own_receiver() -> Choices<Column> {
     let mut axis = Choices::new("receiver");
     for label in ["String", "Int64", "Float64"] {
         axis = axis.with(label, World::get().column(label).clone());
@@ -394,7 +394,7 @@ impl Point {
 /// class the grid holds a dtype to does not tell a width, a unit or a shape apart, so the dtype the
 /// call makes is held to the dtype Polars plans for it, as its name says it, where both allow the
 /// step.
-fn dtype_polars_gives(case: &Case) -> Option<String> {
+pub(super) fn dtype_polars_gives(case: &Case) -> Option<String> {
     let step = &case.document.steps()[0];
     let dageist_engine_contract::Value::Many(items) = step.call().argument("exprs")? else {
         return None;
@@ -877,7 +877,7 @@ fn float_seeds() -> Vec<String> {
 
 /// What the document cannot write of the arguments, and what a place does to a call that the call
 /// is not why of.
-fn known_arguments() -> Vec<Known<Kind>> {
+pub(super) fn known_arguments() -> Vec<Known<Kind>> {
     [
         Known::new(
             Kind::Unbuildable,
@@ -921,7 +921,7 @@ fn known_arguments() -> Vec<Known<Kind>> {
 
 /// The operands, a number typed in at an edge and the other expression of a method, that the walk
 /// and Polars read apart.
-fn known_operands() -> Vec<Known<Kind>> {
+pub(super) fn known_operands() -> Vec<Known<Kind>> {
     [
         Known::new(
             Kind::BuildRefusesOnly,
