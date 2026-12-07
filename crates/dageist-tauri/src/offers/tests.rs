@@ -58,7 +58,7 @@ fn invoke(command: &str, arguments: Value) -> Result<Value, Value> {
         cmd: command.into(),
         callback: CallbackFn(0),
         error: CallbackFn(1),
-        url: "tauri://localhost".parse().expect("a valid origin"),
+        url: crate::test_support::invoke_origin(),
         body: InvokeBody::Json(arguments),
         headers: tauri::http::HeaderMap::default(),
         invoke_key: INVOKE_KEY.to_owned(),
