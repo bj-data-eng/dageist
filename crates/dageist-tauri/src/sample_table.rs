@@ -267,13 +267,13 @@ pub fn sample_result_view(
     show(engine, &request, open, table, started.elapsed())
 }
 
-#[cfg(all(test, unix))]
+#[cfg(all(test, any(unix, windows)))]
 thread_local! {
     static BEFORE_BLOCK_PUBLICATION: std::cell::RefCell<Option<Box<dyn FnOnce()>>> =
         const { std::cell::RefCell::new(None) };
 }
 
-#[cfg(all(test, unix))]
+#[cfg(all(test, any(unix, windows)))]
 pub(crate) fn before_next_block_publication(action: impl FnOnce() + 'static) {
     BEFORE_BLOCK_PUBLICATION.with(|slot| {
         assert!(slot.replace(Some(Box::new(action))).is_none());
@@ -303,7 +303,7 @@ pub fn table_block_bytes(
         .map_err(ErrorView::from)?;
     let built = started.elapsed();
     let bytes = frame(offset, &block, built)?;
-    #[cfg(all(test, unix))]
+    #[cfg(all(test, any(unix, windows)))]
     if let Some(action) = BEFORE_BLOCK_PUBLICATION.with(std::cell::RefCell::take) {
         action();
     }
