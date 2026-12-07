@@ -206,18 +206,21 @@ pub enum Limit {
     /// Polars raises an integer to a power by taking the exponent as a `UInt32`, so
     /// it refuses a negative whole number as the exponent of an integer when the rows
     /// run: the number is a value, which the tables measured as the dtype and the
-    /// number 1. A whole number typed past 4294967295 fails the same way. Polars refusing the
-    /// rows with a failed conversion to `u32`, which
+    /// number 1. Polars refusing the rows with a failed conversion to `u32`, which
     /// has no place, in a case that holds a `pow` whose exponent is a whole number
-    /// typed below zero or past 32 bits, or holds a subtraction, a negation, a not or a difference, which can
+    /// typed below zero, or holds a subtraction, a negation, a not or a difference, which can
     /// take the values of a column below zero; the sample's rows are 1, a null and 3, which a
-    /// sum or a product of them does not.
+    /// sum or a product of them does not. A whole number typed in past 4294967295 fails the same
+    /// way, which the walk does not refuse because it reads no value typed in, as #224 says: the
+    /// cases of the fixed seed that hold one are excused here until that issue lands, and a
+    /// number typed past the width is a gap of the walk and not one the data decide.
     ANegativeExponent,
     /// Polars reads the base `to_integer` is given as a number from 2 to 36 when it reads a text,
-    /// and refuses one that is none, as 0 and 1 are, with the rows it reads: the rows decide, for
-    /// the base of a call or a column is a value of each row, and the tables measured it with a
-    /// base of 10 and a text of digits. Polars refusing the rows, with no place, in the words of an
-    /// invalid base, in a case that holds a `to_integer` given a base.
+    /// and refuses one that is none, as 0 and 1 are, with the rows it reads: the rows decide where
+    /// the base is read from them, for the base of a call or a column is a value of each row, and the
+    /// tables measured it with a base of 10 and a text of digits. Polars refusing the rows, with no
+    /// place, in the words of an invalid base, in a case that holds a `to_integer` given a base that
+    /// reads a column. A base typed in is no value of the rows, and is not excused by this limit.
     ABaseThatIsNoBase,
     /// Polars reads how many values `top_k` and `bottom_k` keep, and the step and the offset
     /// of a list's `gather_every`, as an index of 32 bits, so it refuses a count below zero or
@@ -700,10 +703,10 @@ impl Limit {
                 "a debug build of Polars panics on an overflow of the values, which the tables measured on one sample"
             }
             Self::ANegativeExponent => {
-                "Polars takes the exponent of an integer as a UInt32, so a negative one, or one past 4294967295, fails when the rows run, which the tables measured with the number 1"
+                "Polars takes the exponent of an integer as a UInt32, so a negative one fails when the rows run, which the tables measured with the number 1, and so does one typed in past 4294967295, which the walk does not read (#224)"
             }
             Self::ABaseThatIsNoBase => {
-                "Polars refuses, when it reads the text of the rows, a base that is no base of a number, as 0, 1 and those above 36 are, which a call or a column can give for some row, where the tables measured a base of 10"
+                "Polars refuses, when it reads the text of the rows, a base that is no base of a number, as 0, 1 and those above 36 are, which a column or a call of one can give for some row, where the tables measured a base of 10"
             }
             Self::ACountNoIndexHolds => {
                 "Polars reads the count of top_k and bottom_k, and the step and the offset of a list's gather_every, as an index of 32 bits and refuses a number below zero or beyond it where the rows are run, saying of a plain column that a count below zero is an invalid value of k and elsewhere that its conversion to u32 failed, which the tables measured with the number 1"
@@ -1371,6 +1374,14 @@ fn refused_with_valid_index_counts(case: &Case, named: i64, refusal: &Refusal) -
 fn is_a_whole_number_past_32_bits(call: &Call) -> bool {
     is(call, "polars.lit")
         && matches!(call.argument("value"), Some(Value::Integer(number)) if *number > i64::from(u32::MAX))
+}
+
+/// Whether `call` is a `to_integer` given a base that reads a column, which holds a value for each row
+/// and may hold one that is no base, where a base typed in is a value the walk could read.
+fn is_a_base_read_from_the_rows(call: &Call) -> bool {
+    is(call, "Expr.str.to_integer")
+        && matches!(call.argument("base"), Some(Value::Expression(base))
+            if any_call(base, &|inner| is(inner, "polars.col")))
 }
 
 /// Whether `call` is a `pow` whose exponent holds a value that may be below zero or past 32 bits: a
@@ -4791,11 +4802,9 @@ fn applies(
                 && refusal
                     .reason
                     .contains("`to_integer` called with invalid base")
-                && held.iter().any(|(_, held)| {
-                    any_call(held, &|call| {
-                        is(call, "Expr.str.to_integer") && call.argument("base").is_some()
-                    })
-                })
+                && held
+                    .iter()
+                    .any(|(_, held)| any_call(held, &is_a_base_read_from_the_rows))
         }
         (Limit::ACountNoIndexHolds, Disagreement::PolarsRefuses(refusal)) => {
             unplaced(refusal)
@@ -8254,10 +8263,29 @@ mod tests {
     }
 
     #[test]
-    fn an_invalid_base_of_to_integer_is_excused_where_the_rows_hold_it() {
+    fn an_invalid_base_of_to_integer_is_excused_where_the_rows_hold_it_and_not_where_it_is_typed_in()
+     {
         assert_eq!(
             excused_by_kept("uncovered-a-base-that-is-no-base.case"),
             vec![Limit::ABaseThatIsNoBase]
+        );
+        const INVALID_BASE: &str = "`to_integer` called with invalid base";
+        let to_integer = |base: Expression| {
+            let call = call(
+                "Expr.str.to_integer",
+                vec![("base", Value::Expression(base))],
+            );
+            select(vec![chain_of(column("a"), vec![call])])
+        };
+        let read = to_integer(chain_of(column("k"), Vec::new()));
+        assert_eq!(
+            polars_refuses(&read, None, Stage::Rows, INVALID_BASE, Vec::new()),
+            vec![Limit::ABaseThatIsNoBase]
+        );
+        let typed = to_integer(whole(1));
+        assert_eq!(
+            polars_refuses(&typed, None, Stage::Rows, INVALID_BASE, Vec::new()),
+            Vec::<Limit>::new()
         );
     }
 
