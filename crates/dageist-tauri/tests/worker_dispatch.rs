@@ -94,6 +94,28 @@ fn exact_engine_polars_names_the_external_worker_when_embedding_is_off() {
     }
 }
 
+#[cfg(not(feature = "embedded-polars"))]
+#[test]
+fn desktop_and_bridge_refuse_a_relative_worker_override() {
+    let relative_paths = [
+        Path::new("worker.exe"),
+        #[cfg(windows)]
+        Path::new(r"C:worker.exe"),
+        #[cfg(windows)]
+        Path::new(r"\worker.exe"),
+    ];
+    for arguments in [&[][..], &["bridge", "--port", "0"][..]] {
+        for path in relative_paths {
+            let (status, text) = invoke(arguments, Some(path));
+            assert_eq!(status.code(), Some(1), "{arguments:?}, {path:?}: {text}");
+            assert!(
+                text.contains("DAGEIST_POLARS_ENGINE must be an absolute path"),
+                "{arguments:?}, {path:?}: {text}"
+            );
+        }
+    }
+}
+
 #[test]
 fn other_internal_spellings_and_invalid_bridge_arguments_use_ordinary_usage() {
     let malformed: &[&[&str]] = &[
