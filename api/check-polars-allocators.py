@@ -67,7 +67,7 @@ def resolved_targets():
             kind = target["kind"][0]
             slot = (kind, target["name"])
             source = Path(target["src_path"])
-            if INVOCATION.search(source.read_text()):
+            if INVOCATION.search(source.read_text(encoding="utf-8")):
                 result[(package["id"], *slot)] = (name, source)
             elif kind in EXECUTABLE_KINDS or (name, kind) in TESTED_LIBRARIES:
                 if (name, *slot) not in EXEMPT:
@@ -119,7 +119,7 @@ def check_declarations(expected):
             continue
         items = [
             line.strip()
-            for line in source.read_text().splitlines()
+            for line in source.read_text(encoding="utf-8").splitlines()
             if line.strip()
             and not line.lstrip().startswith("//")
             and line.strip() not in CRATE_ATTRIBUTES
@@ -143,7 +143,7 @@ def check_probes(expected, probes):
         run = subprocess.run(
             [probes[key], "--ignored", "--exact", PROBE, "--test-threads=1"],
             cwd=ROOT,
-            text=True,
+            encoding="utf-8",
             capture_output=True,
             timeout=120,
         )
