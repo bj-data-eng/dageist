@@ -1197,6 +1197,7 @@ version = "0.1.0"
 dependencies = [
  "dageist-graph",
  "dageist-pack",
+ "dunce",
  "gix",
  "serde",
  "serde_json",
