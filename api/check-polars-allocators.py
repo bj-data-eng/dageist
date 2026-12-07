@@ -45,7 +45,7 @@ def resolved_targets():
         [*CARGO, "metadata", *FLAGS, "--format-version", "1", "--no-deps"],
         cwd=ROOT,
         check=True,
-        text=True,
+        encoding="utf-8",
         stdout=subprocess.PIPE,
     )
     packages = json.loads(metadata.stdout)["packages"]
@@ -88,7 +88,7 @@ def build_probes(expected):
     for package in packages:
         command.extend(("-p", package))
     probes = {}
-    with subprocess.Popen(command, cwd=ROOT, text=True, stdout=subprocess.PIPE) as build:
+    with subprocess.Popen(command, cwd=ROOT, encoding="utf-8", stdout=subprocess.PIPE) as build:
         for line in build.stdout:
             try:
                 record = json.loads(line)

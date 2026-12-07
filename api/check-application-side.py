@@ -41,7 +41,7 @@ def metadata():
             command,
             cwd=ROOT,
             check=True,
-            text=True,
+            encoding="utf-8",
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
         )
