@@ -1426,8 +1426,8 @@ says it does not know what they meet in, and the grid leaves the call to Polars 
 [#384](https://github.com/bj-data-eng/dageist/issues/384). The same holds for an expression whose class the tables do
 not hold (a number typed without a dtype, a binary, a categorical, an enum), for arrays of widths that differ, which
 `coalesce` gives a list of and `sum_horizontal` refuses, and for structs of fields that differ, which Polars refuses.
-Moments in two time zones are refused for the five functions that meet them in a supertype, by
-`moments-share-a-zone`; `concat_str` casts them to text, whatever the zones are, and the tables say what
+Moments in two time zones are refused for the five functions that meet them in a supertype and for the two
+expressions of `rolling_corr` and `rolling_cov`, by `moments-share-a-zone`; `concat_str` casts them to text, whatever the zones are, and the tables say what
 `all_horizontal` and `any_horizontal` do of a moment.
 
 The value of each is named as its first expression is, and `cum_sum_horizontal` is named `cum_sum`; a select that
@@ -1454,6 +1454,34 @@ Polars plans the mean of one decimal as a float and gives the decimal in its row
 tables record as a refusal of the rows. In the predicate of a filter Polars reads the dtype of an `all_horizontal` or an `any_horizontal` of numbers before it
 casts them, and refuses it, where it takes the same call under a condition: the walk allows the call wherever it
 stands, and the grid names the disagreement ([#292](https://github.com/bj-data-eng/dageist/issues/292)).
+
+### Statistics Of Two Expressions, And The Methods That Change The Length
+
+`polars.corr` and `polars.cov` read two expressions together and give one `Float64`; `rolling_corr` and `rolling_cov` give
+a `Float64` for each row of a window over them, `arctan2` the angle of a point from its `y` and its `x`, a `Float64` for each
+row. Each meets its two expressions in a count, which are as many as one another or one of them is one value, by
+`values-meet-in-count`, and `rolling_corr` and `rolling_cov` refuse moments of two time zones as the five functions that
+meet a supertype do. The value of each is named as the first expression is, which is `a`, or `y` for the angle, whatever
+order a document writes its arguments in: the walk meets them in the order the entry declares its parameters. `eager` is
+not offered. The correlation takes a `method` word and a flag `propagate_nans`; the covariances take `ddof`, a whole number
+of a byte; the rolling ones take a required `window_size` and an optional `min_samples`, and the correlation has no `ddof`.
+Polars' streaming engine refuses a flag beside a flag, text and the moments for `corr` and `cov`, which the tables hold. The
+angle of a struct is refused by `angle-is-not-of-a-struct`: as the `y` it overflows Polars' stack in both engines and ends
+the process, and as the `x` it panics where the cast of the struct is unwrapped. The grids of [two_expressions.rs](../crates/dageist-polars/fuzz/tests/grids/two_expressions.rs)
+hold each both ways.
+
+`Expr.append`, `Expr.extend_constant` and `Expr.arg_true` give a column of another length than the one they follow: the
+values and then the values of another expression, the values and then a value repeated, and the places of the true values.
+Each gives a count the data decide, which a place that takes one value or the rows refuses, and the grids of `lengths.rs`
+hold them. `append` meets the dtypes of its two expressions in their supertype, unless `upcast` is set to false, which joins
+two columns of one dtype: the rule `append-without-upcast-meets-one-dtype` refuses a class, a unit, a width, a precision and a
+number typed without a dtype that differ, and the zones of two moments are refused by `moments-share-a-zone` before it is
+asked. `extend_constant` casts its value to the dtype of the receiver, as a filler is, and reads its count as an unsigned
+whole number: a null, a number below minus one and a text that is no whole number are refused by `range-is-valid` where they
+are typed in, and where a column gives them the builder reads the first value as the streaming engine does and refuses it
+in the in-memory engine's words, which the streaming engine would panic on. A number with a fraction is cut toward nothing,
+and a text of a number with a fraction is read by the streaming engine and refused by the in-memory one, so the walk follows
+the stricter. `arg_true` takes a `Boolean` and gives `UInt32`.
 
 ### Ranges And Repeats
 
@@ -1557,8 +1585,9 @@ What no arguments make a range of is refused by the rule `range-is-valid`, with 
 of nothing, a bound that the dtype does not hold, an interval that is no duration, is not whole days for a date, has a unit
 of days, weeks, months or years for a time of day, or is shorter than the unit it is counted in, bounds that are no
 dates, moments or times, a date that is no day of a calendar, a clock time that a zone has none of or two of, a number of
-samples or times below nothing, and, for a linear space, bounds of dtypes that have none in common. Two moments in different
-time zones are refused by `moments-share-a-zone`.
+samples or times below nothing, a number of values `extend_constant` adds that is no whole number from nothing up (a null, a
+number below minus one, a text that is no whole number), and, for a linear space, bounds of dtypes that have none in common.
+Two moments in different time zones are refused by `moments-share-a-zone`.
 
 Some of what the editor refuses Polars takes, on purpose:
 
@@ -1606,6 +1635,12 @@ names the part the view can name and no worker is replaced for it:
   integer, and the integer dtype the in-memory engine expects for a count of another dtype that is no size. A count the
   streaming engine reads, a float that is a size among them, is given on unchanged, so nothing Polars takes is refused. A
   count typed in is left to Polars, which reads a literal before it plans the repeat, and to the rule `range-is-valid`.
+- **An `extend_constant` count the rows decide that is null, below nothing or no number.** Polars' streaming engine unwraps the
+  conversion of the count to a size, so it panics (`crates/polars-stream/src/nodes/repeat.rs`) where the in-memory engine
+  refuses with an error. The builder wraps a count that is no literal in a check that reads its first value as an unsigned
+  whole number of 64 bits and refuses what it cannot read, a null as `n can not be None for extend_constant.` and a number
+  below minus one or a text that is no whole number as the failed conversion; a number with a fraction above minus one is
+  cut toward nothing, as in both engines. A count typed in is left to the rule `range-is-valid`.
 - **A group by that counts its groups, where no key depends on the table and one is not one value.** The streaming
   engine sizes the groups from a column of the table, and where every key is independent of the input and every aggregate
   reads no column, as `len` does, the table has been pruned to no column and the plan panics. The engine does not guess
@@ -2517,10 +2552,11 @@ does not read:
   parameter the engine offers is given in a document that calls its entry;
 - every kind of start, outcome, state of the rows and cause that the census lists is held;
 - every source of a refusal the tables give a call at a place is held, and every rule is
-  held or declared as not held with its reason: three are not held, because the corpus's
-  arrays are of one width, because the one date tried in a join's key is refused by Polars
-  first, as the tables record it, and because no document it plans gives a window a value that a
-  part widens, which was not tried;
+  held or declared as not held with its reason: 31 are not held, each with its reason in the
+  test, as that the corpus's arrays are of one width, that the one date tried in a join's key is
+  refused by Polars first, as the tables record it, that no document it plans gives a window a
+  value that a part widens, which was not tried, or that no document it plans takes the form the
+  rule refuses, which a grid holds to Polars;
 - what the walk says of each call is what the tables say at the place it reports.
 
 The view's test reads the committed files alone and repeats the check of what they hold, so
@@ -3097,6 +3133,8 @@ and referenced from the lines of the context table they govern:
 | `lookup-list-is-typed` | A value made of literals alone, or that reads a whole number other than an `Int32`, is not looked up with `is_in` in a list gathered from numbers typed without a dtype, as a repeat of one is, or what the calls that keep it open make of it, nor in what the calls that keep a list make of such a list. Polars makes the set to look a value of literals in as a series of the open dtype, which it cannot make, and panics in both engines; it folds some of such values into a literal first and the walk cannot tell which, so it refuses every one. The open numbers fall back to an `Int32`, which a whole number of another dtype is refused beside, or panics beside in the engine that runs a group by or a window in memory. Give the numbers a dtype, or cast the column to an `Int32`. |
 | `open-number-is-not-floor-divided-by-a-null` | A number typed without a dtype, or one that the calls that keep it open make of it, is not divided by a null that has no dtype of a number with `floordiv` or `truncdiv`: typed in without a dtype, given the dtype `Null`, or made of such nulls. Polars divides it through a kernel that borrows the null as a series of the dtype the open number falls back to, and panics where it is none, in both its engines. Give the number a dtype, divide a column or an aggregate, or give the null a dtype. |
 | `bound-needs-a-dtype` | `lower_bound` and `upper_bound` are not asked of a number typed without a dtype, or one that the calls that keep it open make of it: Polars cannot say the bound of the open dtype it keeps such a number as, and refuses it when it plans the step, whatever the values, in both its engines, on a table with rows or none. Give the number a dtype, or ask a column. |
+| `angle-is-not-of-a-struct` | The angle of a point, `arctan2`, is not asked of a struct, as the `y` or as the `x`. Polars reads the `y` as numbers and overflows its stack where a row of a struct holds a value, which ends the process in both its engines whatever the fields, and panics where it unwraps the cast of a struct given as the `x`, in both its engines. A table with no row, and a struct that is null in every row, give nothing, which the rule refuses as well. Take the angle of a field of the struct, or of a column. |
+| `append-without-upcast-meets-one-dtype` | An append that is told not to upcast, `upcast` set to false, is given the dtype of the values it follows. Polars joins two columns of one dtype and refuses two that differ, as a whole number beside a float, a moment in a unit beside another, or a number typed without a dtype beside any, whatever the values, in both its engines, on a table with rows or none; with `upcast` at true it meets the two in the dtype that holds both. |
 | `moment-is-not-shifted-in-an-open-number` | A date, a moment, a length of time or a time of day is not shifted with a fill that is a number typed without a dtype, or one that the calls that keep it open make of it. Polars plans the shift as the dtype of what it shifts and builds the fill as another, and its streaming engine panics where it reads the values it built, in some places and not in others, so the fill is required to have a dtype wherever the shift stands. Give the fill a dtype, as `pl.lit(1, dtype=pl.Int64)` does, or leave it out. |
 | `struct-is-no-bound-of-a-literal` | A struct is not the bound of the clip of a literal. Polars reads the struct as the bound of the number it clips through a kernel that borrows the number's series from it, and panics, in both its engines, where the literal is a number, and refuses the clip of a text, a flag or a null. Clip a field of the struct, or clip a column. |
 | `struct-key-is-not-filled-with-a-number` | A struct is not filled with a number typed without a dtype, or one that the calls that keep it open make of it, where it is a key of a group by. Polars fills it with a struct of the number, and its streaming engine panics where the filled struct is a key of the groups, or refuses the cast of the number to a text field of the struct. Fill the struct with a struct, or fill its fields. |

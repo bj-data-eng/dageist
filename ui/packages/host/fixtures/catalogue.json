@@ -399,6 +399,56 @@
       ]
     },
     {
+      "id": "Expr.append",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rows",
+      "name": "append",
+      "hint": "the values, then the values of another expression",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "other",
+          "shown": "other",
+          "label": "followed by",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "upcast",
+          "shown": "upcast",
+          "label": "meet different types in one",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": true
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.approx_n_unique",
       "applies": "expression",
       "grouped": null,
@@ -676,6 +726,17 @@
           "offered": true
         }
       ]
+    },
+    {
+      "id": "Expr.arg_true",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rows",
+      "name": "arg_true",
+      "hint": "the place of each value that is true",
+      "head": null,
+      "lazy": true,
+      "parameters": []
     },
     {
       "id": "Expr.arg_unique",
@@ -4204,6 +4265,52 @@
       "head": null,
       "lazy": true,
       "parameters": []
+    },
+    {
+      "id": "Expr.extend_constant",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rows",
+      "name": "extend_constant",
+      "hint": "the values, then one value repeated n times",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "value",
+          "shown": "value",
+          "label": "followed by",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "n",
+          "shown": "n",
+          "label": "times",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
     },
     {
       "id": "Expr.fill_nan",
@@ -14766,6 +14873,52 @@
       ]
     },
     {
+      "id": "polars.arctan2",
+      "applies": "function",
+      "grouped": null,
+      "family": "start",
+      "name": "arctan2",
+      "hint": "the angle of the point x, y in radians, row by row",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "y",
+          "shown": "y",
+          "label": "up",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "x",
+          "shown": "x",
+          "label": "across",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "polars.coalesce",
       "applies": "function",
       "grouped": null,
@@ -14965,6 +15118,215 @@
           },
           "position": null,
           "offered": true
+        }
+      ]
+    },
+    {
+      "id": "polars.corr",
+      "applies": "function",
+      "grouped": null,
+      "family": "start",
+      "name": "corr",
+      "hint": "how far two sets of values rise and fall together, as one value",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "a",
+          "shown": "a",
+          "label": "first values",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "b",
+          "shown": "b",
+          "label": "second values",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "method",
+          "shown": "method",
+          "label": "of",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "pearson",
+                "shown": "pearson"
+              },
+              {
+                "word": "spearman",
+                "shown": "spearman"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "text",
+            "value": "pearson"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "pearson"
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "propagate_nans",
+          "shown": "propagate_nans",
+          "label": "keep not-a-number values",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "eager",
+          "shown": "eager",
+          "label": "as a series",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": false
+        }
+      ]
+    },
+    {
+      "id": "polars.cov",
+      "applies": "function",
+      "grouped": null,
+      "family": "start",
+      "name": "cov",
+      "hint": "how much two sets of values vary together, as one value",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "a",
+          "shown": "a",
+          "label": "first values",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "b",
+          "shown": "b",
+          "label": "second values",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "ddof",
+          "shown": "ddof",
+          "label": "count less",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 1
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 1,
+            "shown": "1"
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "eager",
+          "shown": "eager",
+          "label": "as a series",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": false
         }
       ]
     },
@@ -16348,6 +16710,193 @@
           },
           "position": null,
           "offered": false
+        }
+      ]
+    },
+    {
+      "id": "polars.rolling_corr",
+      "applies": "function",
+      "grouped": null,
+      "family": "start",
+      "name": "rolling_corr",
+      "hint": "how far two sets of values rise and fall together, over a sliding window",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "a",
+          "shown": "a",
+          "label": "first values",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "b",
+          "shown": "b",
+          "label": "second values",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "window_size",
+          "shown": "window_size",
+          "label": "values in the window",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "min_samples",
+          "shown": "min_samples",
+          "label": "values needed",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "polars.rolling_cov",
+      "applies": "function",
+      "grouped": null,
+      "family": "start",
+      "name": "rolling_cov",
+      "hint": "how much two sets of values vary together, over a sliding window",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "a",
+          "shown": "a",
+          "label": "first values",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "b",
+          "shown": "b",
+          "label": "second values",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "window_size",
+          "shown": "window_size",
+          "label": "values in the window",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "min_samples",
+          "shown": "min_samples",
+          "label": "values needed",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "ddof",
+          "shown": "ddof",
+          "label": "count less",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 1
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 1,
+            "shown": "1"
+          },
+          "position": null,
+          "offered": true
         }
       ]
     },

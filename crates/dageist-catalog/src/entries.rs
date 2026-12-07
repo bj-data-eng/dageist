@@ -5,10 +5,10 @@
 //! `()`. A double-starred parameter (`**named_exprs`) has kind pairs and default `{}`.
 
 use crate::choices::{
-    AMBIGUOUS, APPROX_QUANTILE_METHOD, BUILD_SIDE, CLOSED, COLUMN_NAMING, EPOCH_UNIT,
-    ERROR_TIGHTNESS, FILL_STRATEGY, HOW, MAINTAIN_ORDER, MAPPING_STRATEGY, NON_EXISTENT,
-    NULL_BEHAVIOR, QUANTILE_METHOD, RANK_METHOD, ROLLING_RANK_METHOD, ROUND_MODE, SEARCH_SIDE,
-    TEXT_ENCODING, TIME_UNIT, UNICODE_FORM, VALIDATE,
+    AMBIGUOUS, APPROX_QUANTILE_METHOD, BUILD_SIDE, CLOSED, COLUMN_NAMING, CORRELATION_METHOD,
+    EPOCH_UNIT, ERROR_TIGHTNESS, FILL_STRATEGY, HOW, MAINTAIN_ORDER, MAPPING_STRATEGY,
+    NON_EXISTENT, NULL_BEHAVIOR, QUANTILE_METHOD, RANK_METHOD, ROLLING_RANK_METHOD, ROUND_MODE,
+    SEARCH_SIDE, TEXT_ENCODING, TIME_UNIT, UNICODE_FORM, VALIDATE,
 };
 
 use super::{
@@ -523,6 +523,19 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.append"),
+        family: Family::Rows,
+        accepts: ANY,
+        parameters: &[
+            required("other", EXPRESSION, Shape::One)
+                .with_role(Role::Operand)
+                .not_broadcasting(),
+            flag("upcast", "True").keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.approx_n_unique"),
         family: Family::Aggregate,
         accepts: CUM_MAX,
@@ -630,6 +643,14 @@ pub(super) const ENTRIES: &[Entry] = &[
             flag("descending", "False").keyword_only(),
             flag("nulls_last", "False").keyword_only(),
         ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.arg_true"),
+        family: Family::Rows,
+        accepts: BOOLEAN,
+        parameters: &[],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -1482,6 +1503,23 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Maths,
         accepts: NUMERIC_OR_BOOLEAN,
         parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.extend_constant"),
+        family: Family::Rows,
+        accepts: ANY,
+        parameters: &[
+            required("value", EXPRESSION, Shape::One)
+                .with_role(Role::Filler)
+                .not_broadcasting()
+                .reading_one_value(OneValue::Scalar),
+            required("n", Kind::Expression(INTEGER), Shape::One)
+                .with_role(Role::Count)
+                .not_broadcasting()
+                .reading_one_value(OneValue::Scalar),
+        ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -3911,6 +3949,17 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Function,
     },
     Entry {
+        id: EntryId("polars.arctan2"),
+        family: Family::Start,
+        accepts: &[],
+        parameters: &[
+            required("y", EXPRESSION, Shape::One),
+            required("x", EXPRESSION, Shape::One),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Function,
+    },
+    Entry {
         id: EntryId("polars.coalesce"),
         family: Family::Start,
         accepts: &[],
@@ -3948,6 +3997,39 @@ pub(super) const ENTRIES: &[Entry] = &[
             )
             .keyword_only(),
             flag("ignore_nulls", "False").keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Function,
+    },
+    Entry {
+        id: EntryId("polars.corr"),
+        family: Family::Start,
+        accepts: &[],
+        parameters: &[
+            required("a", EXPRESSION, Shape::One),
+            required("b", EXPRESSION, Shape::One),
+            optional(
+                "method",
+                Kind::Choice(CORRELATION_METHOD),
+                Shape::One,
+                "'pearson'",
+            )
+            .keyword_only(),
+            flag("propagate_nans", "False").keyword_only(),
+            flag("eager", "False").keyword_only().not_offered(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Function,
+    },
+    Entry {
+        id: EntryId("polars.cov"),
+        family: Family::Start,
+        accepts: &[],
+        parameters: &[
+            required("a", EXPRESSION, Shape::One),
+            required("b", EXPRESSION, Shape::One),
+            ROLLING_DDOF,
+            flag("eager", "False").keyword_only().not_offered(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Function,
@@ -4138,6 +4220,33 @@ pub(super) const ENTRIES: &[Entry] = &[
             required("n", EXPRESSION, Shape::One).reading_one_value(OneValue::Scalar),
             optional("dtype", Kind::Dtype, Shape::One, "None").keyword_only(),
             flag("eager", "False").keyword_only().not_offered(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Function,
+    },
+    Entry {
+        id: EntryId("polars.rolling_corr"),
+        family: Family::Start,
+        accepts: &[],
+        parameters: &[
+            required("a", EXPRESSION, Shape::One),
+            required("b", EXPRESSION, Shape::One),
+            WINDOW_SIZE.keyword_only(),
+            MIN_SAMPLES,
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Function,
+    },
+    Entry {
+        id: EntryId("polars.rolling_cov"),
+        family: Family::Start,
+        accepts: &[],
+        parameters: &[
+            required("a", EXPRESSION, Shape::One),
+            required("b", EXPRESSION, Shape::One),
+            WINDOW_SIZE.keyword_only(),
+            MIN_SAMPLES,
+            ROLLING_DDOF,
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Function,

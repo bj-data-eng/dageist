@@ -24,6 +24,7 @@ fn only_the_operands_the_fill_the_row_count_the_power_the_divisors_and_the_share
         [
             ("Expr.add", "other", Role::Operand),
             ("Expr.and_", "others", Role::Operand),
+            ("Expr.append", "other", Role::Operand),
             ("Expr.approx_quantile", "quantile", Role::Share),
             ("Expr.arr.contains", "item", Role::Member),
             ("Expr.arr.count_matches", "element", Role::Element),
@@ -41,6 +42,8 @@ fn only_the_operands_the_fill_the_row_count_the_power_the_divisors_and_the_share
             ("Expr.dot", "other", Role::Operand),
             ("Expr.eq", "other", Role::Operand),
             ("Expr.eq_missing", "other", Role::Operand),
+            ("Expr.extend_constant", "n", Role::Count),
+            ("Expr.extend_constant", "value", Role::Filler),
             ("Expr.fill_nan", "value", Role::Filler),
             ("Expr.fill_null", "value", Role::Filler),
             ("Expr.floordiv", "other", Role::RoundedDivisor),
@@ -238,6 +241,8 @@ fn only_the_parameters_polars_reads_as_one_value_say_how_they_must_be_given_it()
             ("Expr.bottom_k", "k", catalog::OneValue::Scalar),
             ("Expr.bottom_k_by", "k", catalog::OneValue::Scalar),
             ("Expr.diff", "n", catalog::OneValue::Scalar),
+            ("Expr.extend_constant", "n", catalog::OneValue::Scalar),
+            ("Expr.extend_constant", "value", catalog::OneValue::Scalar),
             ("Expr.index_of", "element", catalog::OneValue::Scalar),
             (
                 "Expr.list.count_matches",

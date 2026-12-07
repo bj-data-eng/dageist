@@ -14,7 +14,10 @@ fn every_method_the_walk_counts_as_one_value_gives_one_value_in_the_tables() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let engine = FixtureQuestions::default();
     let questions = QuestionContext::new(&engine, &request);
-    for id in ONE_VALUE {
+    // The functions stand at the start of an expression, not after a value; the tests of lengths hold
+    // what they give.
+    for id in ONE_VALUE.iter().filter(|id| !id.starts_with("polars.")) {
+        let id = *id;
         let entry = dageist_catalog::entry(id).expect("the walk names an entry of the catalogue");
         // A method of text takes text, and the others take a whole number.
         let gives = [Representative::Int64, Representative::String]

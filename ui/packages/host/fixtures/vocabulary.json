@@ -12,6 +12,8 @@
   ],
   "nested": ["over.partition_by", "over.order_by", "condition.predicate", "condition.value"],
   "rules": [
+    "angle-is-not-of-a-struct",
+    "append-without-upcast-meets-one-dtype",
     "array-cut-is-of-a-constant",
     "array-place-is-in-the-width",
     "array-cut-keeps-its-dtype",

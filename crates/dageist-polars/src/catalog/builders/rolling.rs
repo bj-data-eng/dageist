@@ -25,7 +25,10 @@ pub(super) fn count(parameter: &'static str, argument: &Argument) -> Result<usiz
 
 /// The count of values of a window, which a rolling method must be given, or `default` where the
 /// method has one.
-fn window_size(arguments: &Arguments, default: Option<usize>) -> Result<usize, BuildError> {
+pub(super) fn window_size(
+    arguments: &Arguments,
+    default: Option<usize>,
+) -> Result<usize, BuildError> {
     match (arguments.get("window_size"), default) {
         (Some(argument), _) => count("window_size", argument),
         (None, Some(default)) => Ok(default),
@@ -36,7 +39,7 @@ fn window_size(arguments: &Arguments, default: Option<usize>) -> Result<usize, B
 }
 
 /// How many values of a window must be given for it to give one, where it was set.
-fn min_samples(arguments: &Arguments) -> Result<Option<usize>, BuildError> {
+pub(super) fn min_samples(arguments: &Arguments) -> Result<Option<usize>, BuildError> {
     match arguments.get("min_samples") {
         None | Some(Argument::Flag(None)) => Ok(None),
         Some(argument) => count("min_samples", argument).map(Some),

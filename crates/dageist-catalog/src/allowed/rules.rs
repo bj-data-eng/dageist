@@ -137,6 +137,12 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
             "the format given to a method that reads text as a date or a moment, where it is exact, is one Polars can compile: it refuses a format with the hours or the minutes without the other, with the seconds and no hours, or with a 12-hour clock without a meridiem or a meridiem without a 12-hour clock, whatever the text, in both its engines, on a table with rows or none; it compiles no such format for a time of day, nor for a method that is not exact, which reads the text the rows hold"
         }
         Rule::DurationIsValid => "a duration typed in must be a duration string Polars reads",
+        Rule::AngleIsNotOfAStruct => {
+            "the angle of a point, `arctan2`, is not asked of a struct, as the `y` or as the `x`: Polars reads the `y` as numbers and overflows its stack where a row of a struct holds a value, which ends the process in both its engines, whatever the fields, and panics where it unwraps the cast of a struct given as the `x`, in both its engines; a table with no row, and a struct that is null in every row, give nothing, which the rule refuses as well. Take the angle of a field of the struct, or of a column"
+        }
+        Rule::AppendWithoutUpcastMeetsOneDtype => {
+            "an append that is told not to upcast, `upcast` set to false, is given the dtype of the values it follows: Polars joins two columns of one dtype and refuses two that differ, as a whole number beside a float, a moment in a unit beside another, or a number typed in without a dtype beside any, in both its engines, whatever the values; leave `upcast` at true, which meets the two in the dtype that holds both"
+        }
         Rule::ElementDtypeIsImplemented => {
             "a method of lists and arrays must be given an element dtype that Polars implements it for: it panics for the others where the rows run, on a thread of its own that its streaming executor may not recover from"
         }
@@ -162,7 +168,7 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
             "a window takes a value as long as its input, and a value of one row that a part widens, as dt.replace's parts do, is not: Polars refuses the length of its output"
         }
         Rule::MomentsShareAZone => {
-            "moments that are compared, subtracted, filled, bound by one another, met by the least, the greatest, the sum, the mean or the first that is not null of several expressions, or given as the values of a condition or as a replacement's new values and default, must be in one time zone: Polars finds no dtype that two zones have in common, and fails where a shift is filled with a moment of another zone"
+            "moments that are compared, subtracted, filled, bound by one another, met by the least, the greatest, the sum, the mean or the first that is not null of several expressions, the two expressions of a rolling correlation or covariance, or given as the values of a condition or as a replacement's new values and default, must be in one time zone: Polars finds no dtype that two zones have in common, and fails where a shift is filled with a moment of another zone"
         }
         Rule::ParameterTakesOneValue => {
             "a parameter that Polars reads as one value must be given one: not the rows, nor a count of values that the data or the arguments decide, and, for the count of rows that `shift` and `diff` look back by and the value `shift` fills with, not the one value that a method took of one value either, which Polars cannot tell is one before the rows run"
@@ -178,13 +184,13 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
             "a text is padded with zeros to no more than 65535 characters: Polars writes the zeros through a formatting width of 16 bits and panics where the padding, the width less the characters of the text, is wider, in every build, so that a text of enough characters padded to a width past 65535 is still written; the engine holds the width, which it can tell, and not the padding, which the texts of the rows decide, so that it refuses a width past 65535 that Polars could write, and a width that the rows decide is held to the same most where the call is built"
         }
         Rule::RangeIsValid => {
-            "a range or a repeat typed in must be one Polars can make and cut: a step other than nothing, an interval above nothing that its bounds are read in, bounds the dtype holds, a number of values that is not below nothing, and, of it, no length below nothing to cut any value by"
+            "a range or a repeat typed in must be one Polars can make and cut: a step other than nothing, an interval above nothing that its bounds are read in, bounds the dtype holds, a number of values that is not below nothing, and, of it, no length below nothing to cut any value by; and the number of values that `extend_constant` adds, typed in, must be read as a whole number from 0 to 2^64 less 1: a whole number from nothing up, a float above minus one and below 2^64, which is cut toward nothing, or a text of digits of such a whole number, and no null, no number of minus one or less or of 2^64 or more and no other text: Polars casts it to an unsigned whole number of 64 bits, refuses it in its in-memory engine and panics on it in its streaming engine, whatever the values are"
         }
         Rule::ReplacementValuesMatchInNumber => {
             "a replacement takes as many new values as old ones, or one, and a strict one a default of as many values as what it follows, or one"
         }
         Rule::RollingMinSamplesFitsTheWindow => {
-            "the samples a rolling window needs to give a value may be no more than the window holds: Polars refuses a `min_samples` above the `window_size` of the sum, the smallest, the largest, the mean, the median, the standard deviation, the variance, a quantile and a rank of a window of a count of values, whatever the values, in its in-memory engine, and in its streaming engine where the values the window follows hold any, as one value or the rows of a table with rows do; where they hold none, as on a table with no rows or after a condition that keeps no row, its streaming engine gives nothing; the skew and the kurtosis give nothing for it and are not refused"
+            "the samples a rolling window needs to give a value may be no more than the window holds: Polars refuses a `min_samples` above the `window_size` of the sum, the smallest, the largest, the mean, the median, the standard deviation, the variance, a quantile and a rank of a window of a count of values, and the correlation and the covariance of two such windows, whatever the values, in its in-memory engine, and in its streaming engine where the values the window follows hold any, as one value or the rows of a table with rows do; where they hold none, as on a table with no rows or after a condition that keeps no row, its streaming engine gives nothing; the skew and the kurtosis give nothing for it and are not refused"
         }
         Rule::RollingValuesAreNotAStruct => {
             "the mean, the median, a quantile, the standard deviation and the variance of the values in a window may not be asked of a struct: Polars casts the struct to numbers field by field, and panics where it reads the rows, whatever the window, the key and the fields, in both its engines; take the statistic of a field of the struct"
@@ -211,7 +217,9 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
                 && matches!(entry, "polars.datetime" | "polars.duration")
         }
         // A matter of the values a call is given, whatever context it stands in.
-        Rule::DurationIsValid
+        Rule::AngleIsNotOfAStruct
+        | Rule::AppendWithoutUpcastMeetsOneDtype
+        | Rule::DurationIsValid
         | Rule::ElementDtypeIsImplemented
         | Rule::ElementDtypeIsMeasured
         | Rule::ArrayCutIsOfAConstant
@@ -341,7 +349,7 @@ pub fn forbids_receiver(entry: &str, receiver: &Dtype) -> Option<(Rule, String)>
 /// The rule that forbids `entry` the whole numbers it is given, if one does, with the words that say
 /// why: a rolling window that needs more samples than it holds, which Polars refuses for the sum,
 /// the smallest, the largest, the mean, the median, the standard deviation, the variance, a quantile
-/// and a rank of a count of values. A quantile's window is 2 values where it is not given. The skew
+/// and a rank of a count of values, and the correlation and the covariance of two such windows. A quantile's window is 2 values where it is not given. The skew
 /// and the kurtosis are given nothing for it. The seed of `hash` is a whole number from nothing, which
 /// Python passes on as an unsigned one.
 #[must_use]
@@ -367,7 +375,9 @@ pub fn forbids_numbers(entry: &str, numbers: &[(&str, i64)]) -> Option<(Rule, St
         | "Expr.rolling_median"
         | "Expr.rolling_std"
         | "Expr.rolling_var"
-        | "Expr.rolling_rank" => None,
+        | "Expr.rolling_rank"
+        | "polars.rolling_corr"
+        | "polars.rolling_cov" => None,
         _ => return None,
     };
     let given = |name: &str| {
@@ -546,6 +556,22 @@ pub fn forbids_argument(
                 "{} is read at a place that is {}, which Polars panics on",
                 dtype_name(receiver),
                 dtype_name(argument)
+            ),
+        ));
+    }
+    // The angle of a point is asked of the two values it is given: the first stands as the receiver
+    // and the second as the argument, and the first alone is judged beside one of its own dtype.
+    if entry == "polars.arctan2"
+        && matches!(parameter, "y" | "x")
+        && let Some(struct_) = [receiver, argument]
+            .into_iter()
+            .find(|dtype| matches!(dtype, Dtype::Struct(_)))
+    {
+        return Some((
+            Rule::AngleIsNotOfAStruct,
+            format!(
+                "the angle of a point is asked of {}, which Polars cannot read as numbers",
+                dtype_name(struct_)
             ),
         ));
     }
@@ -819,6 +845,8 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::MomentIsNotShiftedInAnOpenNumber
         | Rule::BoundNeedsADtype
         | Rule::OpenNumberIsNotFloorDividedByANull
+        | Rule::AngleIsNotOfAStruct
+        | Rule::AppendWithoutUpcastMeetsOneDtype
         | Rule::DurationIsValid
         | Rule::ElementDtypeIsImplemented
         | Rule::ElementDtypeIsMeasured

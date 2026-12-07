@@ -752,9 +752,10 @@ pub fn has_a_subject(entry: &catalog::Entry) -> bool {
 /// elements with the value they are given. A test that runs Polars on every class holds this list
 /// to the methods that need it: a method that is not here judges a list or an array as the class
 /// that stands for it does, and one that is here is measured on [`CORE_NESTED`] as well.
-pub const SENSITIVE: [&str; 36] = [
+pub const SENSITIVE: [&str; 42] = [
     "Expr.add",
     "Expr.and_",
+    "Expr.append",
     "Expr.approx_quantile",
     "Expr.cast",
     "Expr.diff",
@@ -762,6 +763,7 @@ pub const SENSITIVE: [&str; 36] = [
     "Expr.eq_missing",
     "Expr.ewm_std",
     "Expr.ewm_var",
+    "Expr.extend_constant",
     "Expr.fill_nan",
     "Expr.fill_null",
     "Expr.floordiv",
@@ -785,9 +787,13 @@ pub const SENSITIVE: [&str; 36] = [
     "Expr.truncdiv",
     "Expr.xor",
     "polars.coalesce",
+    "polars.corr",
+    "polars.cov",
     "polars.max_horizontal",
     "polars.mean_horizontal",
     "polars.min_horizontal",
+    "polars.rolling_corr",
+    "polars.rolling_cov",
     "polars.sum_horizontal",
 ];
 
@@ -799,15 +805,20 @@ pub const SENSITIVE: [&str; 36] = [
 /// the dtype of the first as the receiver and that of the second as the argument. A call of more
 /// than two is judged only of expressions of one class, as a pair of it: Polars meets three or
 /// more by the supertype of one after another, to which it casts each, which the pairs do not say.
-pub const MEETING: [&str; 9] = [
+pub const MEETING: [&str; 14] = [
     "polars.all_horizontal",
     "polars.any_horizontal",
+    "polars.arctan2",
     "polars.coalesce",
     "polars.concat_str",
+    "polars.corr",
+    "polars.cov",
     "polars.cum_sum_horizontal",
     "polars.max_horizontal",
     "polars.mean_horizontal",
     "polars.min_horizontal",
+    "polars.rolling_corr",
+    "polars.rolling_cov",
     "polars.sum_horizontal",
 ];
 
@@ -819,7 +830,8 @@ pub fn meets(entry: &str) -> bool {
 
 /// Whether the function `entry` that [meets](MEETING) its expressions casts them to the supertype of
 /// their dtypes, which it finds for none of moments in two time zones: the least, the greatest, the
-/// sum, the mean and the first value that is not null. `all_horizontal` and `any_horizontal` cast
+/// sum, the mean and the first value that is not null, and the rolling correlation and covariance of two
+/// expressions, which Polars casts to a supertype before it slides the window. `all_horizontal` and `any_horizontal` cast
 /// to `Boolean` and `concat_str` to text, and moments of any zones are cast to either as they are.
 #[must_use]
 pub fn meets_by_supertype(entry: &str) -> bool {
@@ -829,6 +841,8 @@ pub fn meets_by_supertype(entry: &str) -> bool {
             | "polars.max_horizontal"
             | "polars.mean_horizontal"
             | "polars.min_horizontal"
+            | "polars.rolling_corr"
+            | "polars.rolling_cov"
             | "polars.sum_horizontal"
     )
 }
@@ -1064,8 +1078,14 @@ pub fn subject_of(entry: &catalog::Entry) -> Option<&'static str> {
 /// `array-cut-is-of-a-constant` refuses those. `strict` of the methods that read text as a time or
 /// a whole number is whether text that does not read is refused or is a null, which the text of the
 /// rows decides: the tables measure those methods with it unset, as they measure the text of the
-/// sample, which reads as none of them.
-pub const NOT_MEASURED: [(&str, &str); 11] = [
+/// sample, which reads as none of them. `method` and `propagate_nans` of `corr` are read with the
+/// pair it is given: the tables measure an option of a function that meets its expressions beside
+/// the first's own dtype, which says nothing of a first beside another, so the walk reads the
+/// pairs, and for `spearman`, which ranks each expression, lifts what only a pair of `pearson`
+/// refuses.
+pub const NOT_MEASURED: [(&str, &str); 13] = [
+    ("polars.corr", "method"),
+    ("polars.corr", "propagate_nans"),
     ("Expr.str.strptime", "strict"),
     ("Expr.str.to_date", "strict"),
     ("Expr.str.to_datetime", "strict"),

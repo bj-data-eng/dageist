@@ -13,6 +13,7 @@ mod ordering;
 mod parsing;
 pub(super) mod reading;
 mod rolling;
+mod statistics;
 mod strings;
 mod unary;
 mod values;
@@ -110,6 +111,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("Expr.all", Build::Expression(aggregates::all_values)),
     ("Expr.and_", Build::Expression(arithmetic::and_)),
     ("Expr.any", Build::Expression(aggregates::any_value)),
+    ("Expr.append", Build::Expression(statistics::append)),
     (
         "Expr.approx_n_unique",
         Build::Expression(unary::approx_n_unique),
@@ -127,6 +129,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("Expr.arg_max", Build::Expression(unary::arg_max)),
     ("Expr.arg_min", Build::Expression(unary::arg_min)),
     ("Expr.arg_sort", Build::Expression(ordering::arg_sort)),
+    ("Expr.arg_true", Build::Expression(statistics::arg_true)),
     ("Expr.arg_unique", Build::Expression(ordering::arg_unique)),
     ("Expr.arr.all", Build::Expression(nested::arr_all)),
     ("Expr.arr.any", Build::Expression(nested::arr_any)),
@@ -357,6 +360,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("Expr.ewm_sum_by", Build::Expression(ewm::ewm_sum_by)),
     ("Expr.ewm_var", Build::Expression(ewm::ewm_var)),
     ("Expr.exp", Build::Expression(unary::exp)),
+    (
+        "Expr.extend_constant",
+        Build::Expression(statistics::extend_constant),
+    ),
     ("Expr.fill_nan", Build::Expression(values::fill_nan)),
     ("Expr.fill_null", Build::Expression(values::fill_null)),
     ("Expr.filter", Build::Expression(ordering::expr_filter)),
@@ -835,6 +842,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         Build::Function(horizontal::polars_any_horizontal),
     ),
     (
+        "polars.arctan2",
+        Build::Function(statistics::polars_arctan2),
+    ),
+    (
         "polars.coalesce",
         Build::Function(horizontal::polars_coalesce),
     ),
@@ -843,6 +854,8 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         "polars.concat_str",
         Build::Function(horizontal::polars_concat_str),
     ),
+    ("polars.corr", Build::Function(statistics::polars_corr)),
+    ("polars.cov", Build::Function(statistics::polars_cov)),
     (
         "polars.cum_sum_horizontal",
         Build::Function(horizontal::polars_cum_sum_horizontal),
@@ -891,6 +904,14 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         Build::Function(horizontal::polars_min_horizontal),
     ),
     ("polars.repeat", Build::Function(functions::polars_repeat)),
+    (
+        "polars.rolling_corr",
+        Build::Function(statistics::polars_rolling_corr),
+    ),
+    (
+        "polars.rolling_cov",
+        Build::Function(statistics::polars_rolling_cov),
+    ),
     ("polars.struct", Build::Function(structs::polars_struct)),
     (
         "polars.sum_horizontal",

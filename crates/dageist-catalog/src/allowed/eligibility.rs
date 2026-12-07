@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use dageist_engine_contract::{Dtype, Refusal, RefusalSource, Rule};
+use dageist_engine_contract::{Dtype, Refusal, RefusalSource, Rule, Stage};
 
 use crate::{self as catalog, DefaultValue, Entry, Kind};
 
@@ -671,7 +671,7 @@ pub fn on_receiver(
     // What two expressions meet in is what the pair says: the lines of one alone say nothing of a
     // pair, which Polars may refuse where each runs alone.
     if receiver.is_none() && meets(id) && (arguments.len() > 1 || !unclassed.is_empty()) {
-        return meet(entry, arguments, unclassed);
+        return meet(entry, arguments, unclassed, options);
     }
     let stood_in_for = stood_in_for(entry, options);
     let missing = || match receiver {
@@ -720,6 +720,9 @@ pub fn on_receiver(
         // What `is_in` is given and has no class is not judged by the tables, which say nothing of
         // it: Polars judges it as it builds.
         .filter(|parameter| !(id == "Expr.is_in" && unclassed.contains(parameter)))
+        // The expression after the first of a function that meets them is measured beside the
+        // first, as a pair, and not alone: the first alone is judged beside one of its own dtype.
+        .filter(|parameter| !is_met_after_the_first(entry, receiver, parameter))
         .collect();
     // What the method is refused for with none of its arguments, which it is measured with where
     // it needs none. Where arguments are given, the lines of the calls that have them say what
@@ -740,6 +743,11 @@ pub fn on_receiver(
             .map(catalog::Parameter::name)
             .find(|parameter| parameter == name)
             .ok_or_else(|| Refusal::structure(format!("{id} has no parameter {name}")))?;
+        // What stands after the first of a function that meets its expressions is judged with the
+        // first, as a pair, where both are given.
+        if is_met_after_the_first(entry, receiver, parameter) {
+            continue;
+        }
         given_fits.push(line(Some(parameter), Some(*dtype))?);
     }
     if let Some(alone) = alone {
@@ -817,6 +825,19 @@ pub fn on_receiver(
     }
 }
 
+/// Whether `parameter` holds the expression after the first of a function that
+/// [meets](super::table::MEETING) its expressions and gives the first a parameter of its own,
+/// which has no line of its own where the first is not given beside it.
+fn is_met_after_the_first(
+    entry: &Entry,
+    receiver: Option<Representative>,
+    parameter: &str,
+) -> bool {
+    receiver.is_none()
+        && super::table::later_expressions_of(entry) == Some(parameter)
+        && super::table::subject_of(entry) != Some(parameter)
+}
+
 /// What a function that [meets](super::table::MEETING) the expressions it is given says of them, the
 /// dtypes of two or more by the names of the parameters that hold them, in the order they are
 /// written: what the first and the second meet in, as the pairs of the dtype table say. Of more than
@@ -831,6 +852,7 @@ fn meet(
     entry: &'static Entry,
     arguments: &[(&str, Representative)],
     unclassed: &[&str],
+    options: &[(&str, &str)],
 ) -> Result<ReceiverFit, Refusal> {
     let tables = Tables::committed();
     let id = entry.id().as_str();
@@ -863,9 +885,49 @@ fn meet(
         Looked::Missing => Err(Refusal::structure(format!(
             "the tables hold nothing for {id} on {met} beside {class}"
         ))),
+        // The correlation of ranks, which `spearman` takes of each expression, is of any dtype that
+        // ranks: the dtype `pearson` does not take is not refused, and what it gives of it is not
+        // known, where a cast of one to the other that fails is still refused. A list, an array, a
+        // struct and a duration rank, and Polars 2.2.0 takes them of every rows tried: none, one,
+        // nulls, ties, lists of other lengths, and the edges of their values.
+        Looked::Line(Outcome::Refused(reason))
+            if id == "polars.corr"
+                && reason.stage == Stage::Rows
+                && reason
+                    .text
+                    .starts_with("`corr` operation not supported for dtype")
+                && !the_ranks_are_of_a_cast_that_fails(met, class)
+                && options.contains(&("method", "spearman")) =>
+        {
+            Ok(ReceiverFit::of(None))
+        }
         Looked::Line(Outcome::Refused(reason)) => Err(recorded_refusal(&reason)),
         Looked::Line(Outcome::Allowed(produces)) => Ok(ReceiverFit::of(produces.as_ref())),
     }
+}
+
+/// Whether the correlation of ranks of two expressions of the classes `met` and `class` casts one
+/// to the supertype of both, which Polars 2.2.0 cannot: a list, an array, a struct or a duration to
+/// text, a duration to a date or a moment, and a number to a struct. A number is cast to a struct of
+/// one field alone, which the class does not tell, so a struct beside one is refused.
+fn the_ranks_are_of_a_cast_that_fails(met: Representative, class: Representative) -> bool {
+    let a_cast_to_text_fails = |held: Representative| {
+        held.is_nested() || matches!(held, Representative::Struct | Representative::Duration)
+    };
+    let a_moment = |held: Representative| {
+        matches!(
+            held,
+            Representative::Date | Representative::Datetime | Representative::DatetimeZoned
+        )
+    };
+    [(met, class), (class, met)]
+        .into_iter()
+        .any(|(held, beside)| {
+            (held == Representative::String && a_cast_to_text_fails(beside))
+                || (held == Representative::Duration && a_moment(beside))
+                || (held == Representative::Struct
+                    && !matches!(beside, Representative::Struct | Representative::Null))
+        })
 }
 
 /// What `is_in` gives where the tables do not judge what it looks up in: a `Boolean` for each value.

@@ -719,6 +719,8 @@ export const RULE_NAMES = [
   'hash-seed-is-unsigned',
   'json-path-is-valid',
   'bound-needs-a-dtype',
+  'angle-is-not-of-a-struct',
+  'append-without-upcast-meets-one-dtype',
 ] as const;
 
 /** The name of a rule the engine holds that Polars does not. */

@@ -400,4 +400,76 @@ mod tests {
             whole(1)
         ))));
     }
+
+    #[test]
+    fn a_count_that_holds_a_call_of_extend_constant_is_read_after_that_call() {
+        // The count of the outer call is the last value of a column that the inner call extends,
+        // and the inner call extends it by 90,000: that is the count that is past what is asked, and
+        // the outer count, which is 80,000,000, is never worked out.
+        let inner = chain(
+            column_call("a"),
+            vec![
+                extended(
+                    chain(
+                        call("polars.lit", json!({ "value": { "integer": 80_000_000 } })),
+                        Vec::new(),
+                    ),
+                    product(300, 300),
+                ),
+                call("Expr.last", json!({})),
+            ],
+        );
+        assert_eq!(
+            asked(&selecting(extended(whole(1), inner))),
+            Some(Held::Past(90_000.0))
+        );
+        // An inner call that is asked, and an outer count that its value makes past what is asked,
+        // which the count calculates and no number written in it says.
+        let inner = chain(
+            column_call("a"),
+            vec![
+                extended(product(300, 400), whole(3)),
+                call("Expr.last", json!({})),
+            ],
+        );
+        assert_eq!(
+            asked(&selecting(extended(whole(1), inner))),
+            Some(Held::Past(120_000.0))
+        );
+    }
+
+    #[test]
+    fn the_walk_allows_a_count_that_depends_on_its_group_and_the_case_is_not_made() {
+        use dageist_engine_contract::Inputs;
+        use dageist_polars::polars_types::from_polars_schema;
+
+        use crate::judge::{Case, Connections};
+        for count in [sum_of_the_difference(1_000_000_000), square_of_the_sum()] {
+            let text = grouping(extended(one(), count.clone()));
+            let document = Document::read(&text, crate::asked_policy()).expect("a document");
+            let walked = crate::with_engine(|context| {
+                document.steps()[0].walk(
+                    0,
+                    &from_polars_schema(table().schema()),
+                    &Inputs::new().facts(context.engine, context.request),
+                    context.questions(),
+                )
+            })
+            .expect("a walk");
+            assert!(walked.refusal().is_none(), "the walk allows {text}");
+            let made = Case::of_grouping(
+                json!({ "by": many(vec![column("n")]) }),
+                vec![call(
+                    "LazyGroupBy.agg",
+                    json!({ "named_aggs": named(vec![(
+                        "out",
+                        chain(column_call("a"), vec![extended(one(), count)]),
+                    )]) }),
+                )],
+                table(),
+                Connections::new(),
+            );
+            assert_eq!(made.err().as_deref(), Some(doc::EXTENSION_NOT_ASKED));
+        }
+    }
 }

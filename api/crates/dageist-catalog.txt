@@ -99,10 +99,10 @@ pub const dageist_catalog::allowed::table::CONTEXTS: &str
 pub const dageist_catalog::allowed::table::CORE_NESTED: [dageist_catalog::allowed::Representative; 9]
 pub const dageist_catalog::allowed::table::COUNTS: &str
 pub const dageist_catalog::allowed::table::DTYPES: &str
-pub const dageist_catalog::allowed::table::MEETING: [&str; 9]
-pub const dageist_catalog::allowed::table::NOT_MEASURED: [(&str, &str); 11]
+pub const dageist_catalog::allowed::table::MEETING: [&str; 14]
+pub const dageist_catalog::allowed::table::NOT_MEASURED: [(&str, &str); 13]
 pub const dageist_catalog::allowed::table::OPTIONS: &str
-pub const dageist_catalog::allowed::table::SENSITIVE: [&str; 36]
+pub const dageist_catalog::allowed::table::SENSITIVE: [&str; 42]
 pub fn dageist_catalog::allowed::table::dtype_name(dtype: &dageist_engine_contract::types::Dtype) -> alloc::string::String
 pub fn dageist_catalog::allowed::table::has_a_subject(entry: &dageist_catalog::Entry) -> bool
 pub fn dageist_catalog::allowed::table::is_method(entry: &dageist_catalog::Entry) -> bool
@@ -127,6 +127,7 @@ pub dageist_catalog::allowed::Count::NotKnown
 impl dageist_catalog::allowed::Count
 pub const fn dageist_catalog::allowed::Count::meeting(self, other: Self) -> core::option::Option<Self>
 pub const fn dageist_catalog::allowed::Count::most(self) -> core::option::Option<u64>
+pub const fn dageist_catalog::allowed::Count::plus(self, other: Self) -> Self
 impl core::fmt::Display for dageist_catalog::allowed::Count
 pub fn dageist_catalog::allowed::Count::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum dageist_catalog::allowed::Inner
@@ -413,6 +414,7 @@ pub const dageist_catalog::choices::APPROX_QUANTILE_METHOD: &[&str]
 pub const dageist_catalog::choices::BUILD_SIDE: &[&str]
 pub const dageist_catalog::choices::CLOSED: &[&str]
 pub const dageist_catalog::choices::COLUMN_NAMING: &[&str]
+pub const dageist_catalog::choices::CORRELATION_METHOD: &[&str]
 pub const dageist_catalog::choices::EPOCH_UNIT: &[&str]
 pub const dageist_catalog::choices::ERROR_TIGHTNESS: &[&str]
 pub const dageist_catalog::choices::FILL_STRATEGY: &[&str]
@@ -506,6 +508,8 @@ pub fn dageist_catalog::Comparison::of_entry(id: &str) -> core::option::Option<S
 pub enum dageist_catalog::Counting
 pub dageist_catalog::Counting::AtMost(&'static str)
 pub dageist_catalog::Counting::EveryNth
+pub dageist_catalog::Counting::Extended(&'static str)
+pub dageist_catalog::Counting::Followed(&'static str)
 pub dageist_catalog::Counting::FromAPlace
 pub dageist_catalog::Counting::TheArgument(&'static str)
 pub dageist_catalog::Counting::TheArguments

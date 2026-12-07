@@ -1522,15 +1522,19 @@ fn gives_one_value_of_literals(expression: &Expression, upto: usize) -> bool {
 /// does not stand in for: the literal, and the ones that make a date, a time, a moment, a length
 /// of time or a moment from a count since 1970, and the ones that make a struct of values, give the
 /// running sums of them, take the first that is not null, join text, or give the least, the
-/// greatest, the sum, the mean or whether all or any is true of values, which are one value where
-/// each is. A function is no value of literals alone until it is named here; the catalogue's
+/// greatest, the sum, the mean or whether all or any is true of values, or read two of them
+/// together, as an angle, a correlation, a covariance or their rolling forms do, which are one value
+/// where each is. A function is no value of literals alone until it is named here; the catalogue's
 /// functions are checked against this list, so that a new one is decided when it is added and not
 /// excused for what it gives many values of.
-const FUNCTIONS_OF_LITERALS: [&str; 16] = [
+const FUNCTIONS_OF_LITERALS: [&str; 21] = [
     "polars.all_horizontal",
     "polars.any_horizontal",
+    "polars.arctan2",
     "polars.coalesce",
     "polars.concat_str",
+    "polars.corr",
+    "polars.cov",
     "polars.cum_sum_horizontal",
     "polars.date",
     "polars.datetime",
@@ -1540,6 +1544,8 @@ const FUNCTIONS_OF_LITERALS: [&str; 16] = [
     "polars.max_horizontal",
     "polars.mean_horizontal",
     "polars.min_horizontal",
+    "polars.rolling_corr",
+    "polars.rolling_cov",
     "polars.struct",
     "polars.sum_horizontal",
     "polars.time",

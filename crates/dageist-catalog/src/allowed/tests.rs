@@ -605,6 +605,8 @@ const fn next_nested(nested: Nested) -> Option<Nested> {
 
 const fn next_rule(rule: Rule) -> Option<Rule> {
     match rule {
+        Rule::AngleIsNotOfAStruct => Some(Rule::AppendWithoutUpcastMeetsOneDtype),
+        Rule::AppendWithoutUpcastMeetsOneDtype => Some(Rule::ArrayCutIsOfAConstant),
         Rule::ArrayCutIsOfAConstant => Some(Rule::ArrayPlaceIsInTheWidth),
         Rule::ArrayPlaceIsInTheWidth => Some(Rule::ArrayCutKeepsItsDtype),
         Rule::ArrayCutKeepsItsDtype => Some(Rule::ArraysMeetAtOneWidth),
@@ -696,7 +698,7 @@ fn the_position_lists_are_every_variant_in_order() {
 
 #[test]
 fn the_rule_list_is_every_variant_in_order() {
-    assert_eq!(chain(Rule::ArrayCutIsOfAConstant, next_rule), Rule::ALL);
+    assert_eq!(chain(Rule::AngleIsNotOfAStruct, next_rule), Rule::ALL);
 }
 
 #[test]

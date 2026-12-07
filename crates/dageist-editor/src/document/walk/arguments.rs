@@ -157,6 +157,15 @@ impl Walker<'_> {
             }
             self.path.pop();
         }
+        // The expressions are met in the order the entry declares its parameters, as Python's call
+        // takes them, whatever order the document writes the arguments in.
+        let declared = admitted_entry(call).parameters();
+        found.sort_by_key(|(name, _)| {
+            declared
+                .iter()
+                .position(|parameter| parameter.name() == name)
+                .unwrap_or(declared.len())
+        });
         Ok(found)
     }
 

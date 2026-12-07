@@ -130,6 +130,21 @@
       "slots": []
     },
     {
+      "entry": "Expr.append",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method needs the value it applies to before it"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.approx_n_unique",
       "verdict": {
         "kind": "refused",
@@ -281,6 +296,21 @@
     },
     {
       "entry": "Expr.arg_sort",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method needs the value it applies to before it"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.arg_true",
       "verdict": {
         "kind": "refused",
         "refusal": {
@@ -1976,6 +2006,21 @@
     },
     {
       "entry": "Expr.exp",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method needs the value it applies to before it"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.extend_constant",
       "verdict": {
         "kind": "refused",
         "refusal": {
@@ -5048,6 +5093,20 @@
       "slots": []
     },
     {
+      "entry": "polars.arctan2",
+      "verdict": {
+        "kind": "allowed",
+        "result": null,
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "polars.coalesce",
       "verdict": {
         "kind": "allowed",
@@ -5081,6 +5140,34 @@
         "kind": "allowed",
         "result": "String",
         "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "polars.corr",
+      "verdict": {
+        "kind": "allowed",
+        "result": null,
+        "shape": "one",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "polars.cov",
+      "verdict": {
+        "kind": "allowed",
+        "result": null,
+        "shape": "one",
         "ending": {
           "kind": "allowed"
         }
@@ -5300,6 +5387,34 @@
         "kind": "allowed",
         "result": null,
         "shape": "counted",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "polars.rolling_corr",
+      "verdict": {
+        "kind": "allowed",
+        "result": null,
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "polars.rolling_cov",
+      "verdict": {
+        "kind": "allowed",
+        "result": null,
+        "shape": "many",
         "ending": {
           "kind": "allowed"
         }

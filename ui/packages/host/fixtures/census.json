@@ -29,11 +29,23 @@
     },
     {
       "kind": "function",
+      "entry": "polars.arctan2"
+    },
+    {
+      "kind": "function",
       "entry": "polars.coalesce"
     },
     {
       "kind": "function",
       "entry": "polars.concat_str"
+    },
+    {
+      "kind": "function",
+      "entry": "polars.corr"
+    },
+    {
+      "kind": "function",
+      "entry": "polars.cov"
     },
     {
       "kind": "function",
@@ -90,6 +102,14 @@
     {
       "kind": "function",
       "entry": "polars.repeat"
+    },
+    {
+      "kind": "function",
+      "entry": "polars.rolling_corr"
+    },
+    {
+      "kind": "function",
+      "entry": "polars.rolling_cov"
     },
     {
       "kind": "function",
@@ -529,6 +549,14 @@
   "stages": ["schema", "rows", "empty"],
   "rules": [
     {
+      "name": "angle-is-not-of-a-struct",
+      "statement": "the angle of a point, `arctan2`, is not asked of a struct, as the `y` or as the `x`: Polars reads the `y` as numbers and overflows its stack where a row of a struct holds a value, which ends the process in both its engines, whatever the fields, and panics where it unwraps the cast of a struct given as the `x`, in both its engines; a table with no row, and a struct that is null in every row, give nothing, which the rule refuses as well. Take the angle of a field of the struct, or of a column"
+    },
+    {
+      "name": "append-without-upcast-meets-one-dtype",
+      "statement": "an append that is told not to upcast, `upcast` set to false, is given the dtype of the values it follows: Polars joins two columns of one dtype and refuses two that differ, as a whole number beside a float, a moment in a unit beside another, or a number typed in without a dtype beside any, in both its engines, whatever the values; leave `upcast` at true, which meets the two in the dtype that holds both"
+    },
+    {
       "name": "array-cut-is-of-a-constant",
       "statement": "the offset and the length of the first values, the last values and a part of an array cut as an array, with `as_array` set, are constant whole numbers: Polars reads them from the expressions as they are typed, refuses a column, a number with a fraction typed in without a whole number dtype, a text or a null when it builds the expression, saying that the offset or the length must be a constant whole number, and panics where one is a calculation, a sum or a product of numbers typed in, or a difference past the whole numbers"
     },
@@ -658,7 +686,7 @@
     },
     {
       "name": "moments-share-a-zone",
-      "statement": "moments that are compared, subtracted, filled, bound by one another, met by the least, the greatest, the sum, the mean or the first that is not null of several expressions, or given as the values of a condition or as a replacement's new values and default, must be in one time zone: Polars finds no dtype that two zones have in common, and fails where a shift is filled with a moment of another zone"
+      "statement": "moments that are compared, subtracted, filled, bound by one another, met by the least, the greatest, the sum, the mean or the first that is not null of several expressions, the two expressions of a rolling correlation or covariance, or given as the values of a condition or as a replacement's new values and default, must be in one time zone: Polars finds no dtype that two zones have in common, and fails where a shift is filled with a moment of another zone"
     },
     {
       "name": "nanosecond-moment-is-held",
@@ -694,7 +722,7 @@
     },
     {
       "name": "range-is-valid",
-      "statement": "a range or a repeat typed in must be one Polars can make and cut: a step other than nothing, an interval above nothing that its bounds are read in, bounds the dtype holds, a number of values that is not below nothing, and, of it, no length below nothing to cut any value by"
+      "statement": "a range or a repeat typed in must be one Polars can make and cut: a step other than nothing, an interval above nothing that its bounds are read in, bounds the dtype holds, a number of values that is not below nothing, and, of it, no length below nothing to cut any value by; and the number of values that `extend_constant` adds, typed in, must be read as a whole number from 0 to 2^64 less 1: a whole number from nothing up, a float above minus one and below 2^64, which is cut toward nothing, or a text of digits of such a whole number, and no null, no number of minus one or less or of 2^64 or more and no other text: Polars casts it to an unsigned whole number of 64 bits, refuses it in its in-memory engine and panics on it in its streaming engine, whatever the values are"
     },
     {
       "name": "replacement-values-match-in-number",
@@ -706,7 +734,7 @@
     },
     {
       "name": "rolling-min-samples-fits-the-window",
-      "statement": "the samples a rolling window needs to give a value may be no more than the window holds: Polars refuses a `min_samples` above the `window_size` of the sum, the smallest, the largest, the mean, the median, the standard deviation, the variance, a quantile and a rank of a window of a count of values, whatever the values, in its in-memory engine, and in its streaming engine where the values the window follows hold any, as one value or the rows of a table with rows do; where they hold none, as on a table with no rows or after a condition that keeps no row, its streaming engine gives nothing; the skew and the kurtosis give nothing for it and are not refused"
+      "statement": "the samples a rolling window needs to give a value may be no more than the window holds: Polars refuses a `min_samples` above the `window_size` of the sum, the smallest, the largest, the mean, the median, the standard deviation, the variance, a quantile and a rank of a window of a count of values, and the correlation and the covariance of two such windows, whatever the values, in its in-memory engine, and in its streaming engine where the values the window follows hold any, as one value or the rows of a table with rows do; where they hold none, as on a table with no rows or after a condition that keeps no row, its streaming engine gives nothing; the skew and the kurtosis give nothing for it and are not refused"
     },
     {
       "name": "rolling-values-are-not-a-struct",

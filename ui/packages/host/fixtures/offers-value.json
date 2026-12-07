@@ -135,6 +135,20 @@
       "slots": []
     },
     {
+      "entry": "Expr.append",
+      "verdict": {
+        "kind": "allowed",
+        "result": null,
+        "shape": "counted",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.approx_n_unique",
       "verdict": {
         "kind": "allowed",
@@ -294,6 +308,22 @@
         "shape": "many",
         "ending": {
           "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.arg_true",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "rows"
+          },
+          "reason": "filter predicate must be of type `Boolean`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -2023,6 +2053,20 @@
       "argument": null,
       "leftOut": null,
       "slots": []
+    },
+    {
+      "entry": "Expr.extend_constant",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Datetime(us)",
+        "shape": "counted",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": ["n"]
     },
     {
       "entry": "Expr.fill_nan",
@@ -5164,6 +5208,21 @@
       "slots": []
     },
     {
+      "entry": "polars.arctan2",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "an expression starts here only once: a start cannot follow a value"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "polars.coalesce",
       "verdict": {
         "kind": "refused",
@@ -5195,6 +5254,36 @@
     },
     {
       "entry": "polars.concat_str",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "an expression starts here only once: a start cannot follow a value"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "polars.corr",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "an expression starts here only once: a start cannot follow a value"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "polars.cov",
       "verdict": {
         "kind": "refused",
         "refusal": {
@@ -5420,6 +5509,36 @@
     },
     {
       "entry": "polars.repeat",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "an expression starts here only once: a start cannot follow a value"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "polars.rolling_corr",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "an expression starts here only once: a start cannot follow a value"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "polars.rolling_cov",
       "verdict": {
         "kind": "refused",
         "refusal": {

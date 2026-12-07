@@ -33,6 +33,9 @@ pub const CLOSED: &[&str] = &["both", "left", "right", "none"];
 pub const FILL_STRATEGY: &[&str] = &["forward", "backward", "min", "max", "mean", "zero", "one"];
 /// The words Python's `rank` takes for `method`, which the binding reads.
 pub const RANK_METHOD: &[&str] = &["average", "min", "max", "dense", "ordinal", "random"];
+/// The words Python's `corr` takes for `method`, which Python checks: the correlation of the values
+/// or of their ranks.
+pub const CORRELATION_METHOD: &[&str] = &["pearson", "spearman"];
 /// The words Python's `rolling_rank` takes for `method`, which the binding reads: the ties of
 /// `rank` but `ordinal`, which a window does not rank by.
 pub const ROLLING_RANK_METHOD: &[&str] = &["average", "min", "max", "dense", "random"];

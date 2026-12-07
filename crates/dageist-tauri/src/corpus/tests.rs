@@ -385,6 +385,14 @@ fn the_corpus_holds_each_outcome_of_a_step_each_state_of_its_rows_and_each_cause
 /// allowed. These are the rest.
 const NOT_HELD: &[(&str, &str)] = &[
     (
+        "angle-is-not-of-a-struct",
+        "no document the corpus plans takes the angle of a struct, for it edits the documents that are allowed and offers the angle only a number; the grid of the angle of a struct in `struct_angle.rs` holds each cell of it to Polars, which overflows its stack on a struct as the first argument and panics on one as the second",
+    ),
+    (
+        "append-without-upcast-meets-one-dtype",
+        "no document the corpus plans appends a column to a column of another dtype with the flag to upcast off; the grids of the lengths hold each cell of it to Polars",
+    ),
+    (
         "array-cut-is-of-a-constant",
         "no document the corpus plans cuts an array as an array by a column or a calculation, for it gives the flag as the cut that makes a list, as Polars panics on a null array cut as one; the grids of the cuts by a column or a calculation hold each cell of it to Polars",
     ),

@@ -47,6 +47,23 @@ impl Count {
         }
     }
 
+    /// How many values two columns hold that are put one after the other: the numbers added where
+    /// both are fixed, the most they can add up to where either is only a bound, and not known where
+    /// either is not.
+    #[must_use]
+    pub const fn plus(self, other: Self) -> Self {
+        match (self, other) {
+            (Self::Exactly(first), Self::Exactly(second)) => {
+                Self::Exactly(first.saturating_add(second))
+            }
+            (
+                Self::Exactly(first) | Self::AtMost(first),
+                Self::Exactly(second) | Self::AtMost(second),
+            ) => Self::AtMost(first.saturating_add(second)),
+            _ => Self::NotKnown,
+        }
+    }
+
     /// The most values it can give, where that is known.
     #[must_use]
     pub const fn most(self) -> Option<u64> {
@@ -70,6 +87,24 @@ impl fmt::Display for Count {
 #[cfg(test)]
 mod tests {
     use super::Count;
+
+    #[test]
+    fn two_counts_put_one_after_the_other_are_added_where_they_are_known() {
+        use Count::{AtMost, Exactly, NotKnown};
+        let cases = [
+            (Exactly(2), Exactly(3), Exactly(5)),
+            (Exactly(2), AtMost(3), AtMost(5)),
+            (AtMost(2), Exactly(3), AtMost(5)),
+            (AtMost(2), AtMost(3), AtMost(5)),
+            (Exactly(2), NotKnown, NotKnown),
+            (NotKnown, AtMost(3), NotKnown),
+            (Exactly(u64::MAX), Exactly(1), Exactly(u64::MAX)),
+        ];
+        for (first, second, added) in cases {
+            assert_eq!(first.plus(second), added, "{first:?} and {second:?}");
+            assert_eq!(second.plus(first), added, "{second:?} and {first:?}");
+        }
+    }
 
     #[test]
     fn two_counts_that_meet_are_the_number_they_both_fix() {

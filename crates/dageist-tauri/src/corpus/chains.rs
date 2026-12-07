@@ -205,6 +205,17 @@ fn long_chain(
         if added > MOST_LINKS {
             break;
         }
+        // The values of a column that holds the lists of a `list.diff` are not read by Polars'
+        // streaming engine once a method takes a value out of each list, on the all-null columns
+        // the corpus runs on, though the walk allows it: any reduction of them panics at the check
+        // of the dtype of its values, or at an `Option::unwrap` (a Polars bug candidate, #292). The
+        // chain ends at that method.
+        if links.iter().any(|(link, _)| *link == "Expr.list.diff")
+            && !gives_class.name().starts_with("List")
+            && !gives_class.name().starts_with("Array")
+        {
+            break;
+        }
         // The next method: the first the engine allows here that no chain holds yet.
         let at = planner.grid.after_at(after);
         next = (0..planner.grid.entries.len()).find(|candidate| {

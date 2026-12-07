@@ -4433,8 +4433,14 @@ mod tests {
                 let named = start["arguments"]["name"]["columns"][0]
                     .as_str()
                     .unwrap_or("");
+                // Or a literal given the dtype of a list or an array, which is one such value.
+                let typed = start["entry"] == "polars.lit"
+                    && start["arguments"]["dtype"]["dtype"]
+                        .as_str()
+                        .and_then(Representative::from_name)
+                        .is_some_and(Representative::is_nested);
                 assert!(
-                    imploded || (column && nested(named)),
+                    imploded || typed || (column && nested(named)),
                     "is_in looks up in a collection that is neither imploded nor a list or an array: {arguments}"
                 );
                 asked += 1;

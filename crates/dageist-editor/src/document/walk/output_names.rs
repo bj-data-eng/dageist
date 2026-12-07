@@ -156,6 +156,18 @@ pub(super) fn start_name(
             Some(first) => key_name(first, questions)?,
             None => None,
         },
+        // What reads two expressions together is named as the first of them, which Python's
+        // function takes as `a`, or as `y` for an angle.
+        "polars.corr" | "polars.cov" | "polars.rolling_corr" | "polars.rolling_cov" => {
+            match start.argument("a") {
+                Some(Value::Expression(first)) => key_name(first, questions)?,
+                _ => None,
+            }
+        }
+        "polars.arctan2" => match start.argument("y") {
+            Some(Value::Expression(first)) => key_name(first, questions)?,
+            _ => None,
+        },
         "polars.when" => match links
             .iter()
             .find(|link| link.entry_id() == "When.then")
