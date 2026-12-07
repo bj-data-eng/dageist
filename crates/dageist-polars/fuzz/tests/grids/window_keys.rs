@@ -278,6 +278,44 @@ fn judged(point: &Point) -> Judged<Verdict> {
 }
 
 fn known() -> Vec<Known<Kind>> {
+    let no_column_finish = Pattern::new().one_of(
+        "finish",
+        [
+            "LazyGroupBy.len",
+            "LazyGroupBy.agg",
+            "LazyGroupBy.agg, a number by name",
+            "LazyGroupBy.agg, a number by position",
+        ],
+    );
+    let (window_without_a_column, window_reason) = if cfg!(windows) {
+        // The zero- and one-row cells also hold this line when every multi-row comparison
+        // shows differing keys.
+        let scalar_windows = KEYS.iter().map(|key| key.label.as_str()).filter(|label| {
+            matches!(
+                *label,
+                "the maximum of the call over a number"
+                    | "the first of the call over a number"
+                    | "the sum of the call over a number, given by position"
+            ) || (label.starts_with("the sum of the call over a number, with ")
+                && !label.ends_with("mapping_strategy explode"))
+        });
+        (
+            no_column_finish
+                .one_of("keys", scalar_windows)
+                .one_of("table", ["no rows", "1 row", "2 rows", "3 rows"]),
+            "zero or one row gives no key or the single key Polars writes. With more rows, the \
+             unwritten keys in this window sometimes match the reference keys on Windows (#345). \
+             The engine refuses the same counted reduction without a column at every row count",
+        )
+    } else {
+        (
+            no_column_finish.one_of("table", ["no rows", "1 row"]),
+            "a table of no rows makes no group, and one of one row makes one, whose key is the one value \
+             the window gives its row, which Polars writes. The rows are the table's and are not known \
+             where the group by is built, so the engine refuses the window whatever they are: stricter \
+             by design",
+        )
+    };
     vec![
         Known::new(
             Kind::Stricter,
@@ -305,21 +343,8 @@ fn known() -> Vec<Known<Kind>> {
         .saying("values-meet-in-count"),
         Known::new(
             Kind::Stricter,
-            Pattern::new()
-                .one_of("table", ["no rows", "1 row"])
-                .one_of(
-                    "finish",
-                    [
-                        "LazyGroupBy.len",
-                        "LazyGroupBy.agg",
-                        "LazyGroupBy.agg, a number by name",
-                        "LazyGroupBy.agg, a number by position",
-                    ],
-                ),
-            "a table of no rows makes no group, and one of one row makes one, whose key is the one value \
-             the window gives its row, which Polars writes; the rows are the table's and are not known \
-             where the group by is built, so the engine refuses the window whatever they are: stricter \
-             by design",
+            window_without_a_column,
+            window_reason,
         )
         .saying("group-window-reads-the-table"),
     ]
