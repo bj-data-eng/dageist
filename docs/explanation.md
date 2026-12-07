@@ -799,8 +799,9 @@ as "Polars panicked", and the grids hold the cells in a `Known` line that names 
 - `is_in` with a literal receiver and a literal argument, both numbers typed without a dtype, where the call is an
   operand of a select, an aggregate or a condition: Polars tries to make a series of the scalar to look up and unwraps
   the failure to convert the two open literals (`called Result::unwrap()`), whatever the values are;
-- a number with a fraction floor divided by a column of `Boolean`: the kernel borrows the column as a series of
-  floats (`cannot get ref Float64 from Boolean`), as `pl.lit(5e-324).floordiv(pl.col("b"))` does in both its engines;
+- a number with a fraction floor divided, or divided with the quotient rounded toward zero (`truncdiv`), by a column of
+  `Boolean`: the kernel borrows the column as a series of floats (`cannot get ref Float64 from Boolean`), as
+  `pl.lit(5e-324).floordiv(pl.col("b"))` and `pl.lit(5e-324).truncdiv(pl.col("b"))` do in both its engines;
 - the product or the cumulative product of a number with a fraction typed without a dtype: Polars plans it as an
   `Int64` and runs it as a `Float64`, and panics where a kernel reads the planned dtype, as a floor division in a
   select does by anything planned as a whole number, and every group by or window that holds it, in its in-memory
@@ -1302,7 +1303,9 @@ and the grids of `value_methods.rs` hold them to Polars and to Python's own chec
 - `peak_max` and `peak_min` give a `Boolean` for each value, whether it is higher or lower than the values beside
   it, and take what the rolling extremes take.
 - `hash` takes a `seed`, a whole number from nothing, which Python passes on as an unsigned whole number of 64 bits
-  and refuses below nothing before it asks Polars (`hash-seed-is-unsigned`), and gives a `UInt64` for every dtype.
+  and refuses below nothing before it asks Polars (`hash-seed-is-unsigned`), and gives a `UInt64` for every dtype. A
+  document writes a whole number of 64 bits with a sign, so the seed it holds reaches `9223372036854775807` and no
+  further, though Python and Polars take one up to `18446744073709551615`; the grid leaves those seeds out.
 
 `implode` is an aggregate of its own kind: it gathers the values into one list of their dtype, and gives that one
 value for every dtype, a list and a struct included, whose own dtype has no class of its own, so the value that
