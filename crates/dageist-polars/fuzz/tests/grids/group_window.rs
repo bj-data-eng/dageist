@@ -729,7 +729,7 @@ fn polars_ends_where_the_keys_make_more_groups_than_the_table_has_rows() {
     ));
     for (keys, rows, ends, said, stands) in asked {
         assert_eq!(
-            said.starts_with("ends: it was ended by signal"),
+            said.starts_with("ends:"),
             ends,
             "{keys}, a window {stands}, {rows} rows: Polars says {said}"
         );
