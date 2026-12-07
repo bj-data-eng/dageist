@@ -203,7 +203,7 @@ impl Preparations {
         Instant::now()
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     fn set_test_hooks(&self, hooks: TestHooks) {
         *self.hooks.lock().unwrap_or_else(PoisonError::into_inner) = Some(hooks);
     }
@@ -247,7 +247,7 @@ impl Preparations {
     }
 
     /// The caller holds the session lock across replacing the workspace and its inputs.
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     fn replace_workspace(&self, enabled: bool) {
         self.replace_worked_workspace(enabled, Arc::default());
     }
@@ -514,7 +514,7 @@ impl Preparations {
         })
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     fn complete(
         &self,
         session: &SessionLock,
