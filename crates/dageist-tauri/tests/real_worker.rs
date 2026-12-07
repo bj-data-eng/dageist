@@ -64,6 +64,11 @@ impl Host {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(File::create(folder.join("stderr")).expect("a file for the host's log"));
+        #[cfg(windows)]
+        command.env(
+            "SystemRoot",
+            std::env::var_os("SystemRoot").expect("Windows system root"),
+        );
         let mut child = command.spawn().expect("start the host's bridge");
         let output = child.stdout.take().expect("the host's output");
         let (sent, received) = mpsc::channel();
@@ -132,8 +137,8 @@ impl Host {
     }
 
     /// The processes the host started, which here is the engine worker alone.
-    #[cfg(unix)]
-    fn workers(&self) -> Vec<u32> {
+    #[cfg(any(unix, windows))]
+    fn workers(&self) -> Vec<WorkerProcess> {
         children_of(self.child.id())
     }
 }
@@ -164,7 +169,7 @@ impl Reply {
 
 /// The processes whose parent is `parent`, from the system's process table.
 #[cfg(unix)]
-fn children_of(parent: u32) -> Vec<u32> {
+fn children_of(parent: u32) -> Vec<WorkerProcess> {
     let table = Command::new("ps")
         .args(["-A", "-o", "pid=", "-o", "ppid="])
         .output()
@@ -181,9 +186,12 @@ fn children_of(parent: u32) -> Vec<u32> {
         .collect()
 }
 
+#[cfg(unix)]
+type WorkerProcess = u32;
+
 /// Whether the process `process` is still there.
 #[cfg(unix)]
-fn is_running(process: u32) -> bool {
+fn is_running(process: WorkerProcess) -> bool {
     Command::new("kill")
         .args(["-0", &process.to_string()])
         .stderr(Stdio::null())
@@ -191,7 +199,135 @@ fn is_running(process: u32) -> bool {
         .is_ok_and(|status| status.success())
 }
 
+#[cfg(unix)]
+fn stop_worker(host: &Host, worker: WorkerProcess) {
+    assert_eq!(host.workers(), [worker], "the worker belongs to this host");
+    let killed = Command::new("kill")
+        .args(["-KILL", &worker.to_string()])
+        .status()
+        .expect("run kill");
+    assert!(killed.success(), "the worker was killed");
+}
+
+#[cfg(windows)]
+use windows_process::{WorkerProcess, children_of, is_running, stop_worker};
+
+#[cfg(windows)]
+mod windows_process {
+    use super::{Command, Duration, Host, Instant, PathBuf, Stdio, thread};
+
+    /// The start time distinguishes the observed process from later reuse of its PID.
+    #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+    pub(super) struct WorkerProcess {
+        pid: u32,
+        created: u64,
+    }
+
+    const OWNED_WORKERS: &str = r#"
+        function Get-OwnedWorker {
+            $parent = [uint32]$env:DAGEIST_TEST_PARENT
+            $owner = Get-CimInstance Win32_Process -Filter "ProcessId = $parent"
+            if (-not $owner.ExecutablePath) { throw 'Cannot identify the host executable' }
+            Get-CimInstance Win32_Process -Filter "ParentProcessId = $parent" |
+                Where-Object { $_.ExecutablePath -eq $owner.ExecutablePath -and
+                    $_.CommandLine -match '\sengine\s+polars\s*$' }
+        }
+    "#;
+
+    pub(super) fn children_of(parent: u32) -> Vec<WorkerProcess> {
+        let output = probe(
+            "list the host's workers",
+            &format!(
+                "{OWNED_WORKERS}\nGet-OwnedWorker | ForEach-Object {{ \
+                    '{{0}} {{1}}' -f $_.ProcessId, $_.CreationDate.ToUniversalTime().Ticks }}"
+            ),
+            &[("DAGEIST_TEST_PARENT", parent.to_string())],
+        );
+        output
+            .lines()
+            .map(|line| {
+                let (pid, created) = line.split_once(' ').expect("worker PID and start time");
+                WorkerProcess {
+                    pid: pid.parse().expect("numeric worker PID"),
+                    created: created.parse().expect("numeric worker start time"),
+                }
+            })
+            .collect()
+    }
+
+    pub(super) fn is_running(worker: WorkerProcess) -> bool {
+        let output = probe(
+            "find the observed worker",
+            r#"
+                $pidToCheck = [uint32]$env:DAGEIST_TEST_WORKER
+                $process = Get-CimInstance Win32_Process -Filter "ProcessId = $pidToCheck"
+                if ($process -and $process.CreationDate.ToUniversalTime().Ticks -eq
+                    [long]$env:DAGEIST_TEST_CREATED) { 'running' }
+            "#,
+            &[
+                ("DAGEIST_TEST_WORKER", worker.pid.to_string()),
+                ("DAGEIST_TEST_CREATED", worker.created.to_string()),
+            ],
+        );
+        output.trim() == "running"
+    }
+
+    pub(super) fn stop_worker(host: &Host, worker: WorkerProcess) {
+        probe(
+            "stop the observed worker",
+            &format!(
+                r#"{OWNED_WORKERS}
+                $process = Get-Process -Id ([uint32]$env:DAGEIST_TEST_WORKER)
+                # Hold the process handle across the ownership check and termination.
+                $null = $process.SafeHandle
+                $owned = Get-OwnedWorker | Where-Object {{ $_.ProcessId -eq $process.Id -and
+                    $_.CreationDate.ToUniversalTime().Ticks -eq [long]$env:DAGEIST_TEST_CREATED }}
+                if (-not $owned) {{ throw 'The observed process no longer belongs to the host' }}
+                $process.Kill()
+                "#
+            ),
+            &[
+                ("DAGEIST_TEST_PARENT", host.child.id().to_string()),
+                ("DAGEIST_TEST_WORKER", worker.pid.to_string()),
+                ("DAGEIST_TEST_CREATED", worker.created.to_string()),
+            ],
+        );
+    }
+
+    fn probe(what: &str, script: &str, variables: &[(&str, String)]) -> String {
+        const PROBE_BUDGET: Duration = Duration::from_secs(10);
+        let powershell =
+            PathBuf::from(std::env::var_os("SystemRoot").expect("Windows system root"))
+                .join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
+        let mut child = Command::new(powershell)
+            .args(["-NoLogo", "-NoProfile", "-NonInteractive", "-Command"])
+            .arg(format!("$ErrorActionPreference = 'Stop'\n{script}"))
+            .envs(variables.iter().map(|(name, value)| (*name, value)))
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap_or_else(|error| panic!("{what}: {error}"));
+        let deadline = Instant::now() + PROBE_BUDGET;
+        loop {
+            match child.try_wait() {
+                Ok(Some(status)) => {
+                    assert!(status.success(), "{what}: PowerShell exited with {status}");
+                    let output = child.wait_with_output().expect("read the process probe");
+                    return String::from_utf8(output.stdout).expect("ASCII process probe output");
+                }
+                Ok(None) if Instant::now() < deadline => thread::sleep(Duration::from_millis(20)),
+                result => {
+                    let _ = child.kill();
+                    child.wait().expect("reap the process probe");
+                    panic!("{what} did not finish within {PROBE_BUDGET:?}: {result:?}");
+                }
+            }
+        }
+    }
+}
+
 /// Waits for `ended` to hold, and says so with `what` when it does not within [`ENDING`].
+#[cfg(any(unix, windows))]
 fn wait_until(what: &str, mut ended: impl FnMut() -> bool) {
     let deadline = Instant::now() + ENDING;
     while !ended() {
@@ -288,7 +424,7 @@ fn the_host_works_out_a_document_through_its_embedded_worker() {
     assert_nine_lines(&rows_after_last_step(&host, revision), &host);
 
     // The worker answered it all as one process, which the host did not start twice.
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     assert_eq!(host.workers().len(), 1);
 }
 
@@ -380,7 +516,7 @@ fn the_host_reads_the_tables_of_the_sample_through_its_embedded_worker() {
 /// A worker that is killed is no loss to the person: the host's next read starts the worker that
 /// replaces it, and the same document is served from that one. The view's Retry starts no worker
 /// where one is healthy, before the worker is killed and after.
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 #[test]
 fn the_host_serves_the_same_rows_from_a_new_worker_when_the_worker_is_killed() {
     let host = Host::start("recovery");
@@ -394,11 +530,7 @@ fn the_host_serves_the_same_rows_from_a_new_worker_when_the_worker_is_killed() {
     assert_eq!(host.call("retry_engine", &json!({})).status, 200);
     assert_eq!(host.workers(), [first]);
 
-    let killed = Command::new("kill")
-        .args(["-KILL", &first.to_string()])
-        .status()
-        .expect("run kill");
-    assert!(killed.success(), "the worker was killed");
+    stop_worker(&host, first);
     wait_until("the killed worker is gone", || !is_running(first));
 
     assert_nine_lines(&rows_after_last_step(&host, revision), &host);
@@ -418,7 +550,7 @@ fn the_host_serves_the_same_rows_from_a_new_worker_when_the_worker_is_killed() {
 
 /// The worker lives and ends with the host that started it: where the host ends without asking,
 /// as a crash does, the worker finds its input closed and ends too.
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 #[test]
 fn the_worker_ends_when_the_host_that_started_it_does() {
     let mut host = Host::start("ending");
