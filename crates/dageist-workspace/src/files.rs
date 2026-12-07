@@ -5,6 +5,7 @@
 //! checks an edit on the canvas passes, and no file can hold a graph no edit could make.
 
 use std::collections::BTreeMap;
+use std::ffi::OsStr;
 use std::marker::PhantomData;
 use std::path::{Component, Path};
 
@@ -240,6 +241,29 @@ fn reference_file(reference: &Reference) -> ReferenceFile {
     }
 }
 
+fn is_plain_path_component(part: &OsStr) -> bool {
+    matches!(Path::new(part).components().next(), Some(Component::Normal(name)) if name == part)
+}
+
+/// Returns the ordinary spelling of a Windows path when its names keep their meaning.
+#[cfg(windows)]
+fn ordinary_windows_path(path: &Path) -> std::borrow::Cow<'_, Path> {
+    use std::borrow::Cow;
+
+    if let Some(unc) = path
+        .to_str()
+        .and_then(|text| text.strip_prefix(r"\\?\UNC\"))
+    {
+        // Dunce checks the legacy Win32 name rules only for verbatim drive paths. Apply
+        // the same checks to the UNC tail before converting its server and share prefix.
+        let drive_form = std::path::PathBuf::from(format!(r"\\?\C:\{unc}"));
+        if dunce::simplified(&drive_form) != drive_form {
+            return Cow::Owned(format!(r"\\{unc}").into());
+        }
+    }
+    Cow::Borrowed(dunce::simplified(path))
+}
+
 /// `path` relative to `root`, with `/` between folders, when it lies inside it as plain folder
 /// names, and as it is otherwise. A relative path is refused: it would be read back against the
 /// workspace, which is not what it means.
@@ -256,16 +280,16 @@ fn path_in(root: &Path, node: &NodeId, path: &str) -> Result<String, WorkspaceEr
     let inside = inside.or_else(|| {
         // A picker can use Win32 paths while the workspace root uses a verbatim path.
         // Compare the full path before changing how names such as `NUL` are resolved.
-        let inside = given.strip_prefix(dunce::simplified(root)).ok()?;
+        let inside = given.strip_prefix(ordinary_windows_path(root)).ok()?;
         let rebased = root.join(inside);
-        (dunce::simplified(&rebased) == given).then_some(inside)
+        (ordinary_windows_path(&rebased).as_ref() == given).then_some(inside)
     });
     Ok(match inside {
         Some(inside)
             if !inside.as_os_str().is_empty()
-                && inside
-                    .components()
-                    .all(|part| matches!(part, Component::Normal(_))) =>
+                && inside.components().all(
+                    |part| matches!(part, Component::Normal(name) if is_plain_path_component(name)),
+                ) =>
         {
             inside
                 .components()
@@ -433,8 +457,7 @@ fn chosen_file(root: &Path, path: &str, file: FileFile) -> Result<File, Workspac
     } else {
         let mut at = root.to_path_buf();
         for part in written.split('/') {
-            if !matches!(Path::new(part).components().next(), Some(Component::Normal(name)) if name == part)
-            {
+            if !is_plain_path_component(part.as_ref()) {
                 return Err(refused(
                     path,
                     format!("{written:?} is not a path inside the workspace"),
@@ -922,6 +945,36 @@ mod tests {
             panic!("no file");
         };
         assert_eq!(file.path, r"\\?\D:\moved\data\x.csv");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_picked_unc_path_moves_with_its_workspace() {
+        let root = Path::new(r"\\?\UNC\server\share\workspace");
+        let picked = with_source_file(r"\\server\share\workspace\data\x.csv");
+        let written = files_of(&picked, root).unwrap();
+        let source: serde_json::Value = serde_json::from_slice(&written[&node(SOURCE)]).unwrap();
+        assert_eq!(source["file"]["path"], "data/x.csv");
+
+        let moved = saved_of(&written, Path::new(r"\\?\UNC\server\other\moved")).unwrap();
+        let dageist_graph::Body::Source { file: Some(file) } =
+            moved.graph.node(&id(SOURCE)).unwrap().body()
+        else {
+            panic!("no file");
+        };
+        assert_eq!(file.path, r"\\?\UNC\server\other\moved\data\x.csv");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_colon_in_a_path_component_does_not_write_a_drive_relative_path() {
+        let root = Path::new(r"\\?\C:\workspace");
+        let whole = r"\\?\C:\workspace\data\D:x.csv";
+        let saved = with_source_file(whole);
+        let written = files_of(&saved, root).unwrap();
+        let source: serde_json::Value = serde_json::from_slice(&written[&node(SOURCE)]).unwrap();
+        assert_eq!(source["file"]["path"], whole);
+        assert_eq!(saved_of(&written, root).unwrap(), saved);
     }
 
     #[cfg(windows)]
