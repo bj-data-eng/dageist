@@ -23,6 +23,7 @@ enum FailAt {
     Date,
     Duration,
     Pattern,
+    JsonPath,
     Groups,
 }
 
@@ -89,6 +90,7 @@ impl LocalPolarsQuestions for FailingQuestion {
         context: &RequestContext,
         text: &str,
     ) -> Result<(), QueryError<PatternError>> {
+        self.check(FailAt::JsonPath)?;
         fixture_engine().check_json_path(context, text)
     }
 
@@ -273,6 +275,34 @@ fn offers_keep_pattern_and_duration_refusals_separate_from_engine_failure() {
         &chosen_invalid,
         QuestionContext::new(&failing, &request),
     ));
+
+    let json = dageist_catalog::entry("Expr.str.json_path_match").unwrap();
+    for path in ["$", "$.a", "$.a.b", "$..a", "$.a[0]", "$['a']"] {
+        let paths = [("json_path", path)];
+        let chosen = Chosen::default().with_json_paths(&paths);
+        let read = allowed::offer(json, &text, &chosen, normal).unwrap();
+        assert!(read.refusal().is_none(), "{path}");
+    }
+    for path in ["", "a", "$.", "$.a[", "$$"] {
+        let paths = [("json_path", path)];
+        let chosen = Chosen::default().with_json_paths(&paths);
+        let refused = allowed::offer(json, &text, &chosen, normal).unwrap();
+        let refused = refused.refusal().expect(path);
+        assert_eq!(refused.source(), RefusalSource::Rule(Rule::JsonPathIsValid));
+        assert!(refused.reason().contains("the path is not read"), "{path}");
+    }
+    // An engine that fails to answer is no refusal of the path, whether the path is read or not.
+    let failing = FailingQuestion(FailAt::JsonPath);
+    for path in ["$.a", "$."] {
+        let paths = [("json_path", path)];
+        let chosen = Chosen::default().with_json_paths(&paths);
+        assert_failed(allowed::offer(
+            json,
+            &text,
+            &chosen,
+            QuestionContext::new(&failing, &request),
+        ));
+    }
 
     let offset = dageist_catalog::entry("Expr.dt.offset_by").unwrap();
     let moment = after(Representative::Datetime);

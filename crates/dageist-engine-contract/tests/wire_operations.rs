@@ -229,6 +229,7 @@ fn a_question_accepts_only_an_answer_of_its_own_type() {
                 text: "2026-03-12".into(),
             },
             WireQuery::CheckPattern { text: "(x)".into() },
+            WireQuery::CheckJsonPath { text: "$.a".into() },
             WireQuery::PatternGroups { text: "(x)".into() },
             WireQuery::CheckDuration {
                 text: "3h".into(),
@@ -249,8 +250,9 @@ fn a_question_accepts_only_an_answer_of_its_own_type() {
     let answers = || {
         vec![
             WireQueryAnswer::ReadDate(WireResult::Value("2026-03-12".into())),
-            // Both of these return unit, so only the tag tells one from the other.
+            // These return unit, so only the tag tells one from the other.
             WireQueryAnswer::CheckPattern(WireResult::Value(())),
+            WireQueryAnswer::CheckJsonPath(WireResult::Value(())),
             WireQueryAnswer::PatternGroups(WireResult::Value(vec!["1".into()])),
             WireQueryAnswer::CheckDuration(WireResult::Value(())),
             WireQueryAnswer::RangeCount(WireResult::Value(WireRangeCount::Exact(3))),
