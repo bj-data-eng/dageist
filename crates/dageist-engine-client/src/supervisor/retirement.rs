@@ -12,7 +12,7 @@ impl Retirement {
     pub(super) fn generation(cause: Failure) -> Self {
         Self {
             cause,
-            permit: None,
+            reply: None,
             popped_ready: None,
             replay: false,
         }
