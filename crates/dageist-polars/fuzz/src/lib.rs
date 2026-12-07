@@ -38,6 +38,7 @@ use std::sync::OnceLock;
 pub mod ask;
 pub mod axes;
 pub mod doc;
+pub mod extension;
 pub mod judge;
 pub mod literals;
 pub mod panics;

@@ -690,14 +690,28 @@ fn given_known() -> Vec<Known<Kind>> {
                     [
                         "Expr.approx_quantile(quantile)",
                         "Expr.quantile(quantile)",
+                        "Expr.extend_constant(n)",
+                        "Expr.extend_constant(value)",
                         "Expr.shift(n)",
                         "Expr.shift(fill_value)",
                     ],
                 )
                 .is("receiver", "literal")
                 .is("argument", "column"),
-            "Polars requires a scalar quantile, shift count or fill value. The walk does not \
-             reach the scalar check where the receiver is an untyped literal",
+            "Polars requires a scalar quantile, shift count, fill value or the value and the \
+             count that extend_constant adds. The walk does not reach the scalar check where \
+             the receiver is an untyped literal",
+        )
+        .saying("must be a scalar value"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("method", "Expr.extend_constant(n)")
+                .is("receiver", "null")
+                .is("argument", "column"),
+            "Polars requires a scalar count of the values that extend_constant adds. The walk \
+             does not reach the scalar check where the receiver is a null typed in without a \
+             dtype (#252)",
         )
         .saying("must be a scalar value"),
         Known::new(

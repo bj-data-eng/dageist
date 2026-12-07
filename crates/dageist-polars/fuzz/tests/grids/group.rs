@@ -580,6 +580,28 @@ fn keys_known() -> Vec<Known<Kind>> {
         )
         .saying("kept-order-needs-keys-of-the-rows"),
         Known::new(
+            Kind::PolarsRefusesOnly,
+            methods("form", &["Expr.append"]),
+            "the other values of an append are a number typed in without a dtype, which Polars \
+             cannot meet with a date, a moment, a time of day, a length of time or a nested \
+             column, and the walk gives such a number no class to meet them with, so it allows \
+             it (#227)",
+        )
+        .saying_one_of(&[
+            "invalid or ambiguous dtypes",
+            "is incompatible with expected type",
+        ]),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            methods("form", &["Expr.append"]).one_of("class", ["Decimal(10, 2)", "Null"]),
+            "the other values of an append are a number typed in without a dtype, whose dtype the \
+             walk does not know beside a decimal or a null, so it cannot count the values of the \
+             key, which are one more than the rows, as it does beside the other classes, and \
+             Polars refuses a key that is not as long as the table where the order is kept or \
+             beside another key (#227)",
+        )
+        .saying("zip node received non-equal length inputs"),
+        Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("maintain_order", "true"),
             "the walk cannot know how many values a key gives where the data decide it, a filter, \
@@ -1364,6 +1386,18 @@ fn predicates_known() -> Vec<Known<Kind>> {
              scalar that holds a list or an array. The walk lets these results through (#257)",
         )
         .saying_one_of(&["cannot cast List type", "cannot cast Array type"]),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            methods("predicate", &["Expr.append"]).is("predicates", "one"),
+            "append gives the values of a group followed by the values it is given, a list for \
+             each group, which Polars cannot cast to the Boolean that having needs, or it refuses \
+             first where they are not of one dtype in a group. The walk lets these results \
+             through (#257)",
+        )
+        .saying_one_of(&[
+            "cannot cast List type",
+            "is incompatible with expected type",
+        ]),
         Known::new(
             Kind::PolarsRefusesOnly,
             methods("predicate", &["Expr.search_sorted"]).is("predicates", "one"),

@@ -163,6 +163,27 @@ impl Case {
     ) -> Result<Self, String> {
         let document = Document::read(text, crate::asked_policy())
             .map_err(|error| format!("not a document: {error}"))?;
+        // A count of `extend_constant` that Polars reads, written or calculated, as more than the
+        // grids and the campaigns ask it to make is no cell to run.
+        let tables = |name: &str| {
+            connections
+                .tables
+                .iter()
+                .find(|(held, _)| held == name)
+                .map(|(_, table)| table.clone().lazy())
+        };
+        let literals = |name: &str| {
+            connections
+                .lists
+                .iter()
+                .find(|(held, _)| held == name)
+                .map(|(_, list)| polars::prelude::lit(list.clone()).implode(true))
+        };
+        if crate::extension::past_what_is_asked(text, &working, Connected::new(&tables, &literals))
+            .is_some()
+        {
+            return Err(crate::doc::EXTENSION_NOT_ASKED.to_owned());
+        }
         Ok(Self {
             document,
             working,

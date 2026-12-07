@@ -155,3 +155,242 @@ pub fn grouping(id: &str, arguments: Value, then: Vec<Value>) -> Value {
 pub fn document(steps: Vec<Value>) -> String {
     json!({ "version": 1, "steps": steps }).to_string()
 }
+
+/// The most values `extend_constant` is asked to add: Polars builds the column of its count at once
+/// and refuses no size first, so a count it can read of more than this asks it for memory that the
+/// worker's settings bound and no grid or campaign asks.
+pub const MOST_EXTENSION: f64 = 70_000.0;
+
+/// The first whole number that no count of `extend_constant` reads: 2^64, which is cast to null.
+pub const PAST_COUNTS: f64 = 18_446_744_073_709_551_616.0;
+
+/// The words of why a case is not asked: it holds a count of `extend_constant` that Polars reads
+/// as more than [`MOST_EXTENSION`], written or calculated, or one that calculates in a group or a
+/// window, which no count is worked out for.
+pub const EXTENSION_NOT_ASKED: &str = "Polars builds a column of the count `extend_constant` adds at once, so a count it reads, or calculates, of more than 70,000 values, or one that calculates in a group or a window, is no cell to run";
+
+/// Whether `count` is a number that Polars reads as a count of more than [`MOST_EXTENSION`]: from
+/// there to below 2^64, for a float is cut toward nothing and one of 2^64 and past is cast to null,
+/// and a number below nothing, or no number, is refused before any value is made.
+#[must_use]
+pub fn is_past_what_is_asked(count: f64) -> bool {
+    count > MOST_EXTENSION && count < PAST_COUNTS
+}
+
+/// The count of each call of `extend_constant` in the document `text`, or in the lines of a case,
+/// as the argument the document gives it. A call that is inside a count comes before the call whose
+/// count it is in, so that each count can be read once those inside it are known to be asked.
+#[must_use]
+pub fn counts_of_extension(text: &str) -> Vec<Value> {
+    fn scan(value: &Value, found: &mut Vec<Value>) {
+        match value {
+            Value::Object(map) => {
+                map.values().for_each(|item| scan(item, found));
+                if map.get("entry").and_then(Value::as_str) == Some("Expr.extend_constant")
+                    && let Some(count) = map.get("arguments").and_then(|given| given.get("n"))
+                {
+                    found.push(count.clone());
+                }
+            }
+            Value::Array(items) => items.iter().for_each(|item| scan(item, found)),
+            _ => {}
+        }
+    }
+    let mut found = Vec::new();
+    if text.contains("Expr.extend_constant") {
+        for line in text.lines() {
+            if let Ok(parsed) = serde_json::from_str::<Value>(line) {
+                scan(&parsed, &mut found);
+            }
+        }
+    }
+    found
+}
+
+/// Every number that `value` writes, a text of one included.
+#[must_use]
+pub fn numbers_written(value: &Value) -> Vec<f64> {
+    fn numbers(value: &Value, found: &mut Vec<f64>) {
+        match value {
+            Value::Number(number) => found.extend(number.as_f64()),
+            Value::String(text) => found.extend(text.trim().parse::<f64>().ok()),
+            Value::Array(items) => items.iter().for_each(|item| numbers(item, found)),
+            Value::Object(map) => map.values().for_each(|item| numbers(item, found)),
+            _ => {}
+        }
+    }
+    let mut found = Vec::new();
+    numbers(value, &mut found);
+    found
+}
+
+/// Whether the document `text` has a call for which `is` holds of its entry.
+fn calls_any(text: &str, is: fn(&str) -> bool) -> bool {
+    fn scan(value: &Value, is: fn(&str) -> bool) -> bool {
+        match value {
+            Value::Object(map) => {
+                map.get("entry").and_then(Value::as_str).is_some_and(is)
+                    || map.values().any(|item| scan(item, is))
+            }
+            Value::Array(items) => items.iter().any(|item| scan(item, is)),
+            _ => false,
+        }
+    }
+    text.lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .any(|parsed| scan(&parsed, is))
+}
+
+/// Whether `entry` makes the expressions after it read the rows of a group.
+fn is_a_group_by(entry: &str) -> bool {
+    entry == "LazyFrame.group_by" || entry.starts_with("LazyGroupBy.")
+}
+
+/// Whether `entry` makes an expression read other rows than a `select` does, and than the rows of
+/// the groups of a group by: a `pivot`, an `over`, the `element` of a list, a rolling or dynamic
+/// group.
+fn is_another_context(entry: &str) -> bool {
+    matches!(entry, "Expr.over" | "LazyFrame.pivot" | "polars.element")
+        || (entry.starts_with("LazyFrame.group_by") && entry != "LazyFrame.group_by")
+        || entry.starts_with("LazyFrame.rolling")
+}
+
+/// Whether the document `text` calls something that makes an expression read other rows than a
+/// `select` does: a group by or a rolling step and the aggregates after it, a `pivot`, an `over`,
+/// or the `element` of a list. A count of `extend_constant` that calls more than a literal is as
+/// large as those rows make it.
+#[must_use]
+pub fn changes_what_a_count_reads(text: &str) -> bool {
+    calls_any(text, |entry| {
+        is_a_group_by(entry) || is_another_context(entry)
+    })
+}
+
+/// Whether the document `text` calls something that makes an expression read other rows than a
+/// `select` does and than the groups of a group by do.
+#[must_use]
+pub fn changes_it_beyond_a_group_by(text: &str) -> bool {
+    calls_any(text, is_another_context)
+}
+
+/// Whether the document `text` has more than one step. A count of `extend_constant` is read over
+/// the table the document starts from, which only its first step reads: a step after it reads what
+/// the steps before it leave, rows filtered or a column changed.
+#[must_use]
+pub fn has_several_steps(text: &str) -> bool {
+    text.lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .find_map(|parsed| parsed.get("steps")?.as_array().map(Vec::len))
+        .is_some_and(|steps| steps > 1)
+}
+
+/// Whether `value` calls nothing but `polars.lit`, `polars.col` and `Expr.cast`: what it is worth
+/// is then a number it writes or a value of a column, and a cast keeps the size of both, so it is
+/// worth the same wherever it stands, in a group or in a window as in a `select`.
+#[must_use]
+pub fn is_worth_the_same_wherever_it_stands(value: &Value) -> bool {
+    match value {
+        Value::Object(map) => {
+            map.get("entry")
+                .and_then(Value::as_str)
+                .is_none_or(|entry| matches!(entry, "polars.lit" | "polars.col" | "Expr.cast"))
+                && map.values().all(is_worth_the_same_wherever_it_stands)
+        }
+        Value::Array(items) => items.iter().all(is_worth_the_same_wherever_it_stands),
+        _ => true,
+    }
+}
+
+/// Whether `value` calls nothing but `polars.lit`: what it is worth is then what it writes, and no
+/// Polars is needed to read it.
+#[must_use]
+pub fn calls_only_literals(value: &Value) -> bool {
+    match value {
+        Value::Object(map) => {
+            map.get("entry")
+                .and_then(Value::as_str)
+                .is_none_or(|entry| entry == "polars.lit")
+                && map.values().all(calls_only_literals)
+        }
+        Value::Array(items) => items.iter().all(calls_only_literals),
+        _ => true,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn extended_by(count: &Value) -> String {
+        let step = json!({ "entry": "Expr.extend_constant", "arguments": { "value": whole(1), "n": count } });
+        json!({ "version": 1, "steps": [{ "id": "s", "call": chain(column_call("a"), vec![step]) }] })
+            .to_string()
+    }
+
+    #[test]
+    fn the_counts_of_extension_come_inner_first_and_a_number_elsewhere_is_none() {
+        let inner = extended_by(&whole(3));
+        let inner_call = json!({ "entry": "Expr.extend_constant", "arguments": { "value": whole(1), "n": whole(3) } });
+        let outer = json!({ "entry": "Expr.extend_constant", "arguments": {
+            "value": whole(2), "n": chain(column_call("a"), vec![inner_call]) } });
+        let text =
+            json!({ "steps": [{ "call": chain(column_call("a"), vec![outer]) }] }).to_string();
+        let counts = counts_of_extension(&text);
+        assert_eq!(counts.len(), 2);
+        assert_eq!(counts[0], whole(3));
+        assert_ne!(counts[1], whole(3));
+        assert_eq!(counts_of_extension(&inner), vec![whole(3)]);
+        let elsewhere = json!({ "entry": "Expr.shift", "arguments": { "n": whole(9_000_000) } });
+        let text =
+            json!({ "steps": [{ "call": chain(column_call("a"), vec![elsewhere]) }] }).to_string();
+        assert!(counts_of_extension(&text).is_empty());
+    }
+
+    #[test]
+    fn a_count_is_past_what_is_asked_from_70001_to_below_2_to_the_64() {
+        assert!(is_past_what_is_asked(70_001.0));
+        assert!(is_past_what_is_asked(i64::MAX as f64));
+        assert!(is_past_what_is_asked(4_294_967_295.5));
+        assert!(!is_past_what_is_asked(70_000.0));
+        assert!(!is_past_what_is_asked(0.0));
+        // What Polars cannot read as a count is refused before any value is made.
+        assert!(!is_past_what_is_asked(-9_000_000.0));
+        assert!(!is_past_what_is_asked(18_446_744_073_709_551_616.0));
+        assert!(!is_past_what_is_asked(f64::MAX));
+        assert!(!is_past_what_is_asked(f64::NAN));
+    }
+
+    #[test]
+    fn a_count_of_literals_columns_and_casts_is_worth_the_same_wherever_it_stands() {
+        assert!(is_worth_the_same_wherever_it_stands(&whole(5)));
+        assert!(is_worth_the_same_wherever_it_stands(&column("a")));
+        assert!(is_worth_the_same_wherever_it_stands(&then(
+            column("a"),
+            [call("Expr.cast", json!({ "dtype": dtype("Int64") }))]
+        )));
+        for entry in ["Expr.sum", "Expr.len", "Expr.mul", "Expr.first"] {
+            assert!(
+                !is_worth_the_same_wherever_it_stands(&then(column("a"), [call(entry, json!({}))])),
+                "{entry}"
+            );
+        }
+    }
+
+    #[test]
+    fn what_a_count_writes_is_read_without_polars_only_where_it_calls_nothing_but_a_literal() {
+        assert!(calls_only_literals(&whole(5)));
+        assert!(calls_only_literals(&integer(5)));
+        assert!(calls_only_literals(&fraction(1e19)));
+        assert!(!calls_only_literals(&column("a")));
+        assert!(!calls_only_literals(&then(
+            whole(5),
+            [call("Expr.cast", json!({ "dtype": dtype("Int64") }))]
+        )));
+        assert_eq!(
+            numbers_written(&string("4294967295")),
+            vec![4_294_967_295.0]
+        );
+        assert_eq!(numbers_written(&string("many")), Vec::<f64>::new());
+        assert_eq!(numbers_written(&whole(70_001)), vec![70_001.0]);
+    }
+}

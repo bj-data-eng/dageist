@@ -24,6 +24,25 @@
 //!     literal::at_the_rows -- --nocapture --test-threads 1
 //! ```
 //!
+//! What the axes leave out, and why: a count of `extend_constant` that Polars reads, from nothing to
+//! below 2^64, and that is more than 70,000 values, whether the case writes it or calculates it,
+//! and a count that calculates where the rows are a group's or a window's. Polars builds the column
+//! of the count at once and refuses no size first, so every case a grid asks is made by `Case`,
+//! which reads each count of `extend_constant` before the case is asked
+//! ([`dageist_polars_fuzz::extension::past_what_is_asked`]): a number the count writes that is past
+//! the bound holds the case back wherever it stands; a count that calls more than a literal holds it
+//! back where the document has a group by, a `pivot`, an `over` or an `element`, whatever it
+//! would be, for its value is that of the rows of each group or window; and any other count that
+//! calls more is asked of Polars alone in a `select` of the same rows, those inside it first. A
+//! cell held back is unbuildable. The grids of the literals by their role (at both depths), of the
+//! counts and of a number beside a moment cross `extend_constant`'s count with the edges of every
+//! class and name those cells with a line; the grids of the lengths bound the count on their axis,
+//! and no other grid gives `extend_constant` a count past 70,000. A count that Polars cannot read,
+//! one below nothing, a null, a text that is no number, or of 2^64 and past, is refused before any
+//! value is made and is asked, as is a count that Polars refuses alone: the grid of the counts holds
+//! the rule's bound at 2^64 with a float of 2^64 and past, and what the walk allows below it is
+//! asked only up to 70,000.
+//!
 //! A line of a test that names cells says why the walk and Polars part there; a reason that ends in
 //! an issue is a difference this repository has not settled, and one that names a Polars bug
 //! candidate is Polars' own.
@@ -772,7 +791,86 @@ fn known_function_parts() -> Vec<Known<Kind>> {
     ];
     known.extend(known_datetime_function_parts());
     known.extend(known_meeting_function_parts());
+    known.extend(known_pair_function_parts());
     known
+}
+
+/// The methods that give a column of another length, `append` and `extend_constant`, each parameter
+/// held to the literal typed in beside the column of a class, on the plan and on the rows.
+fn known_length_methods() -> Vec<Known<Kind>> {
+    const NESTED: [&str; 4] = [
+        "Array(Int64, 2)",
+        "List(Int64)",
+        "List(String)",
+        "Struct(x: Int64, y: String)",
+    ];
+    vec![
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("parameter", "Expr.append(other)")
+                .is("dtype", "none"),
+            "the other values of an append are a number typed in without a dtype, which Polars \
+             cannot meet with a date, a moment, a time of day, a length of time or a nested \
+             column, and the walk gives such a number no class to meet them with, so it allows \
+             it (#227)",
+        )
+        .saying_one_of(&[
+            "invalid or ambiguous dtypes",
+            "is incompatible with expected type",
+        ]),
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new()
+                .one_of(
+                    "parameter",
+                    ["Expr.append(other)", "Expr.extend_constant(value)"],
+                )
+                .is("column", "String")
+                .one_of("dtype", ["Datetime(us)", "Datetime(us, UTC)"])
+                .is("value", "-9223372036854775808"),
+            "Polars panics where it formats a moment at the edge of the whole numbers of 64 bits \
+             to meet a text (#292)",
+        )
+        .saying("invalid or out-of-range datetime"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().is("parameter", "Expr.extend_constant(n)"),
+            "Polars' streaming engine reads a text of a number with a fraction, or of minus \
+             nothing, as a count where its in-memory engine refuses it as a text that is no \
+             whole number of values; the walk follows the in-memory engine (#292)",
+        )
+        .saying("rule range-is-valid"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .one_of("column", NESTED)
+                .one_of(
+                    "parameter",
+                    ["Expr.extend_constant(n)", "Expr.extend_constant(value)"],
+                )
+                .is("order", "the column first"),
+            "Polars casts the value that extend_constant adds to the list, the array or the \
+             struct it follows, which it cannot do for a number or a text, and refuses it when the \
+             rows run, which the walk allows (#370)",
+        )
+        .saying_one_of(&[
+            "to list type is not supported",
+            "to FixedSizeList(",
+            "must specify one field in the struct",
+        ]),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("column", "Decimal(10, 2)")
+                .is("parameter", "Expr.extend_constant(value)")
+                .is("dtype", "none"),
+            "Polars casts the value that extend_constant adds to the decimal it follows strictly \
+             and refuses a number with more digits than its precision holds when the rows run, \
+             which the walk does not read (#225)",
+        )
+        .saying("decimal precision"),
+    ]
 }
 
 /// The functions that meet the expressions they are given, each part held to the number typed in
@@ -817,6 +915,49 @@ fn known_meeting_function_parts() -> Vec<Known<Kind>> {
              what is beside it (#292)",
         )
         .saying_one_of(&["out-of-range date", "invalid or out-of-range datetime"]),
+    ]
+}
+
+/// The statistics of two expressions, each part held to the number typed in beside it.
+fn known_pair_function_parts() -> Vec<Known<Kind>> {
+    const STATISTICS: [&str; 4] = [
+        "polars.corr(a)",
+        "polars.corr(b)",
+        "polars.cov(a)",
+        "polars.cov(b)",
+    ];
+    const ROLLING: [&str; 4] = [
+        "polars.rolling_corr(a)",
+        "polars.rolling_corr(b)",
+        "polars.rolling_cov(a)",
+        "polars.rolling_cov(b)",
+    ];
+    vec![
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().one_of("part", ROLLING),
+            "the tables measured the rolling correlation and covariance of two columns, which a \
+             join's key may not hold as they are no elementwise call, where Polars takes the \
+             rolling statistic of literals alone as a key, as it does the rolling window of one \
+             literal",
+        )
+        .saying("all join key expressions must be elementwise"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().one_of("part", STATISTICS),
+            "the other expression of the call is a number typed in without a dtype, which Polars \
+             cannot meet with a date, a moment, a time of day or a length of time (\"invalid or \
+             ambiguous dtypes\"), and the walk gives such a number no class to meet them with, so \
+             it cannot tell and allows it (#227)",
+        )
+        .saying("invalid or ambiguous dtypes"),
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new().one_of("part", STATISTICS),
+            "Polars panics where a date typed in is past the dates it holds, when it makes the \
+             value to meet what is beside it (#292)",
+        )
+        .saying("out-of-range date"),
     ]
 }
 
@@ -2523,9 +2664,27 @@ fn the_walk_takes_a_literal_by_the_role_of_its_parameter_as_polars_does() {
     literal_grid(Depth::Plan).assert_agree(&known_literal_grid(), 100_000);
 }
 
+/// The counts of `extend_constant` that Polars reads and builds a column of at once, which no grid
+/// asks it: the cell is judged from its number by the walk's rule, and not asked.
+fn known_extension_not_asked() -> Known<Kind> {
+    Known::new(
+        Kind::Unbuildable,
+        Pattern::new().is("parameter", "Expr.extend_constant(n)"),
+        "a count of more than 70,000 values that `extend_constant` is given, written or calculated, \
+         or one that calculates where the rows are a group's or a window's, and Polars reads is a \
+         column it builds at once and refuses no size of first, which asks it for memory the \
+         worker's settings bound, so the cell is not asked; a count that Polars cannot read, one \
+         below nothing, a null, a text that is no number, or one of 2^64 and past, is refused \
+         before any value is made, and is asked",
+    )
+    .saying(dageist_polars_fuzz::doc::EXTENSION_NOT_ASKED)
+    .shared()
+}
+
 /// Every line of the grid of the literals by their role.
 fn known_literal_grid() -> Vec<Known<Kind>> {
     let mut known = known_casts();
+    known.push(known_extension_not_asked());
     // The counts are read when the rows run, which this grid asks only where the walk refuses.
     known.extend(known_counts().into_iter().map(Known::shared));
     known.push(known_zfill_width_built());
@@ -2538,6 +2697,7 @@ fn known_literal_grid() -> Vec<Known<Kind>> {
     known.extend(known_shares());
     known.extend(known_numbers_beside_what_is_no_number());
     known.extend(known_moments().into_iter().map(Known::shared));
+    known.extend(known_length_methods().into_iter().map(Known::shared));
     known.extend(known_panics_the_walk_does_not_refuse_yet());
     known.extend(known_interval_with_duration());
     known.extend(known_text_bounded_by_other_temporal_literals());
@@ -2557,19 +2717,23 @@ fn known_literal_grid() -> Vec<Known<Kind>> {
 #[test]
 fn the_walk_takes_a_count_or_a_length_typed_in_as_polars_does_when_the_rows_run() {
     let mut known = known_casts();
+    known.push(known_extension_not_asked());
     known.extend(known_counts());
     known.extend(known_overflows());
     known.push(known_one_value_given_the_column());
     known.push(known_date_past_its_range().shared());
+    known.extend(known_length_methods().into_iter().map(Known::shared));
     count_grid().assert_agree(&known, 1_000);
 }
 
 #[test]
 fn a_number_typed_without_a_dtype_beside_a_moment_is_taken_as_polars_takes_it_when_the_rows_run() {
     let mut known = known_moments();
+    known.push(known_extension_not_asked());
     known.extend(known_counts().into_iter().map(Known::shared));
     known.extend(known_overflows());
     known.push(known_one_value_given_the_column());
+    known.extend(known_length_methods().into_iter().map(Known::shared));
     moment_grid().assert_agree(&known, 1_000);
 }
 
