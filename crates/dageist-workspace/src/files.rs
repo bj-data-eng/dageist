@@ -251,8 +251,17 @@ fn path_in(root: &Path, node: &NodeId, path: &str) -> Result<String, WorkspaceEr
             path: path.to_owned(),
         });
     }
-    Ok(match given.strip_prefix(root) {
-        Ok(inside)
+    let inside = given.strip_prefix(root).ok();
+    #[cfg(windows)]
+    let inside = inside.or_else(|| {
+        // A picker can use Win32 paths while the workspace root uses a verbatim path.
+        // Compare the full path before changing how names such as `NUL` are resolved.
+        let inside = given.strip_prefix(dunce::simplified(root)).ok()?;
+        let rebased = root.join(inside);
+        (dunce::simplified(&rebased) == given).then_some(inside)
+    });
+    Ok(match inside {
+        Some(inside)
             if !inside.as_os_str().is_empty()
                 && inside
                     .components()
@@ -424,7 +433,8 @@ fn chosen_file(root: &Path, path: &str, file: FileFile) -> Result<File, Workspac
     } else {
         let mut at = root.to_path_buf();
         for part in written.split('/') {
-            if part.is_empty() || part == "." || part == ".." {
+            if !matches!(Path::new(part).components().next(), Some(Component::Normal(name)) if name == part)
+            {
                 return Err(refused(
                     path,
                     format!("{written:?} is not a path inside the workspace"),
@@ -893,6 +903,43 @@ mod tests {
                 serde_json::from_slice(&written[&node(SOURCE)]).unwrap();
             assert_eq!(source["file"]["path"], whole);
             assert_eq!(saved_of(&written, root).unwrap(), saved);
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_picked_drive_path_moves_with_its_workspace() {
+        let root = Path::new(r"\\?\C:\workspace");
+        let picked = with_source_file(r"C:\workspace\data\x.csv");
+        let written = files_of(&picked, root).unwrap();
+        let source: serde_json::Value = serde_json::from_slice(&written[&node(SOURCE)]).unwrap();
+        assert_eq!(source["file"]["path"], "data/x.csv");
+
+        let moved = saved_of(&written, Path::new(r"\\?\D:\moved")).unwrap();
+        let dageist_graph::Body::Source { file: Some(file) } =
+            moved.graph.node(&id(SOURCE)).unwrap().body()
+        else {
+            panic!("no file");
+        };
+        assert_eq!(file.path, r"\\?\D:\moved\data\x.csv");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_relative_workspace_path_cannot_switch_drives_or_use_backslashes() {
+        for path in [r"D:x.csv", r"data\..\x.csv", r"\outside.csv"] {
+            let source = serde_json::json!({
+                "kind": "source",
+                "name": "Documents",
+                "file": { "path": path, "format": "csv" },
+            });
+            let files = with(&node(SOURCE), &source.to_string());
+            assert!(
+                refusal(&files)
+                    .1
+                    .contains("not a path inside the workspace"),
+                "{path}"
+            );
         }
     }
 
