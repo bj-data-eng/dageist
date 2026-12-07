@@ -206,12 +206,19 @@ pub enum Limit {
     /// Polars raises an integer to a power by taking the exponent as a `UInt32`, so
     /// it refuses a negative whole number as the exponent of an integer when the rows
     /// run: the number is a value, which the tables measured as the dtype and the
-    /// number 1. Polars refusing the rows with a failed conversion to `u32`, which
+    /// number 1. A whole number typed past 4294967295 fails the same way. Polars refusing the
+    /// rows with a failed conversion to `u32`, which
     /// has no place, in a case that holds a `pow` whose exponent is a whole number
-    /// typed below zero or holds a subtraction, a negation, a not or a difference, which can
+    /// typed below zero or past 32 bits, or holds a subtraction, a negation, a not or a difference, which can
     /// take the values of a column below zero; the sample's rows are 1, a null and 3, which a
     /// sum or a product of them does not.
     ANegativeExponent,
+    /// Polars reads the base `to_integer` is given as a number from 2 to 36 when it reads a text,
+    /// and refuses one that is none, as 0 and 1 are, with the rows it reads: the rows decide, for
+    /// the base of a call or a column is a value of each row, and the tables measured it with a
+    /// base of 10 and a text of digits. Polars refusing the rows, with no place, in the words of an
+    /// invalid base, in a case that holds a `to_integer` given a base.
+    ABaseThatIsNoBase,
     /// Polars reads how many values `top_k` and `bottom_k` keep, and the step and the offset
     /// of a list's `gather_every`, as an index of 32 bits, so it refuses a count below zero or
     /// beyond that when the rows run, in some of the places a step puts them and not in others,
@@ -562,7 +569,7 @@ pub enum Limit {
 
 impl Limit {
     /// Every limit, which the kept cases cover each by one.
-    pub const ALL: [Self; 45] = [
+    pub const ALL: [Self; 46] = [
         Self::AnExplodeChangesTheLengths,
         Self::ALiteral,
         Self::AGroupAggregate,
@@ -572,6 +579,7 @@ impl Limit {
         Self::TheLengthsOfTheRows,
         Self::AnOverflow,
         Self::ANegativeExponent,
+        Self::ABaseThatIsNoBase,
         Self::ACountNoIndexHolds,
         Self::ALiteralThatDoesNotCast,
         Self::ABitwiseCallOnANull,
@@ -629,6 +637,7 @@ impl Limit {
             Self::TheLengthsOfTheRows => "the-lengths-of-the-rows",
             Self::AnOverflow => "an-overflow",
             Self::ANegativeExponent => "a-negative-exponent",
+            Self::ABaseThatIsNoBase => "a-base-that-is-no-base",
             Self::ACountNoIndexHolds => "a-count-no-index-holds",
             Self::ALiteralThatDoesNotCast => "a-literal-that-does-not-cast",
             Self::ABitwiseCallOnANull => "a-bitwise-call-on-a-null",
@@ -691,7 +700,10 @@ impl Limit {
                 "a debug build of Polars panics on an overflow of the values, which the tables measured on one sample"
             }
             Self::ANegativeExponent => {
-                "Polars takes the exponent of an integer as a UInt32, so a negative one fails when the rows run, which the tables measured with the number 1"
+                "Polars takes the exponent of an integer as a UInt32, so a negative one, or one past 4294967295, fails when the rows run, which the tables measured with the number 1"
+            }
+            Self::ABaseThatIsNoBase => {
+                "Polars refuses, when it reads the text of the rows, a base that is no base of a number, as 0, 1 and those above 36 are, which a call or a column can give for some row, where the tables measured a base of 10"
             }
             Self::ACountNoIndexHolds => {
                 "Polars reads the count of top_k and bottom_k, and the step and the offset of a list's gather_every, as an index of 32 bits and refuses a number below zero or beyond it where the rows are run, saying of a plain column that a count below zero is an invalid value of k and elsewhere that its conversion to u32 failed, which the tables measured with the number 1"
@@ -1355,14 +1367,21 @@ fn refused_with_valid_index_counts(case: &Case, named: i64, refusal: &Refusal) -
     })
 }
 
-/// Whether `call` is a `pow` whose exponent holds a value that may be below zero: a whole number
-/// typed below zero, or a call that can take the values of a column there, as the sample's own
-/// values are not.
+/// Whether `call` is a whole number typed past the largest of an unsigned number of 32 bits.
+fn is_a_whole_number_past_32_bits(call: &Call) -> bool {
+    is(call, "polars.lit")
+        && matches!(call.argument("value"), Some(Value::Integer(number)) if *number > i64::from(u32::MAX))
+}
+
+/// Whether `call` is a `pow` whose exponent holds a value that may be below zero or past 32 bits: a
+/// whole number typed below zero or past them, or a call that can take the values of a column
+/// below zero, as the sample's own values are not.
 fn is_a_power_that_may_be_given_a_value_below_zero(call: &Call) -> bool {
     is(call, "Expr.pow")
         && matches!(call.argument("exponent"), Some(Value::Expression(exponent))
         if any_call(exponent, &|inner| {
             is_a_whole_number_below_zero(inner)
+                || is_a_whole_number_past_32_bits(inner)
                 || matches!(
                     inner.entry_id(),
                     "Expr.sub" | "Expr.neg" | "Expr.not_" | "Expr.diff"
@@ -4763,6 +4782,19 @@ fn applies(
                 && refusal.reason.contains("` to `u32` failed")
                 && held.iter().any(|(_, held)| {
                     any_call(held, &is_a_power_that_may_be_given_a_value_below_zero)
+                })
+        }
+        (Limit::ABaseThatIsNoBase, Disagreement::PolarsRefuses(refusal)) => {
+            // The rows hold the text and the base; a table with no rows reads none.
+            unplaced(refusal)
+                && refusal.stage == Stage::Rows
+                && refusal
+                    .reason
+                    .contains("`to_integer` called with invalid base")
+                && held.iter().any(|(_, held)| {
+                    any_call(held, &|call| {
+                        is(call, "Expr.str.to_integer") && call.argument("base").is_some()
+                    })
                 })
         }
         (Limit::ACountNoIndexHolds, Disagreement::PolarsRefuses(refusal)) => {
@@ -8200,6 +8232,32 @@ mod tests {
         assert_eq!(
             refused(literal_of(Value::String("1".to_owned()), D::Int32)),
             Vec::<Limit>::new()
+        );
+    }
+
+    #[test]
+    fn a_failed_conversion_to_a_u32_is_excused_where_a_power_is_given_a_number_past_32_bits() {
+        assert_eq!(
+            excused_by_kept("uncovered-a-negative-exponent--a-value-past-32-bits.case"),
+            vec![Limit::ANegativeExponent]
+        );
+        let refused = |exponent: i64| {
+            let case = select(vec![chain_of(column("a"), vec![pow_of(whole(exponent))])]);
+            polars_refuses(&case, None, Stage::Rows, NEGATIVE_EXPONENT, Vec::new())
+        };
+        // The largest number of 32 bits is no failed conversion, and the one after it is.
+        assert_eq!(
+            refused(i64::from(u32::MAX) + 1),
+            vec![Limit::ANegativeExponent]
+        );
+        assert_eq!(refused(i64::from(u32::MAX)), Vec::<Limit>::new());
+    }
+
+    #[test]
+    fn an_invalid_base_of_to_integer_is_excused_where_the_rows_hold_it() {
+        assert_eq!(
+            excused_by_kept("uncovered-a-base-that-is-no-base.case"),
+            vec![Limit::ABaseThatIsNoBase]
         );
     }
 
