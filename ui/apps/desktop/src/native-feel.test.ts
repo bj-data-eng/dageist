@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { isBrowserKey } from './native-feel';
+import { isBrowserKey, listenForSidebarShortcut, windowChrome } from './native-feel';
 import type { KeyPress } from './native-feel';
 
 /** A press of `key` with the modifiers named. */
@@ -51,5 +51,59 @@ describe('the browser keys the application window turns off', () => {
   it('leave letters typed without Command or Control alone', () => {
     expect(isBrowserKey(press('r'), true)).toBe(false);
     expect(isBrowserKey(press('ArrowLeft'), true)).toBe(false);
+  });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('the shell window chrome', () => {
+  it.each([
+    { platform: 'Macintosh', applicationWindow: true, chrome: 'mac-overlay' },
+    { platform: 'Windows NT 10.0', applicationWindow: true, chrome: 'native-title-bar' },
+    { platform: 'Macintosh', applicationWindow: false, chrome: 'browser' },
+    { platform: 'Windows NT 10.0', applicationWindow: false, chrome: 'browser' },
+  ])('selects $chrome on $platform with native window $applicationWindow', (row) => {
+    vi.stubGlobal('navigator', { userAgent: `Mozilla/5.0 (${row.platform})` });
+    expect(windowChrome(row.applicationWindow)).toBe(row.chrome);
+  });
+});
+
+describe('the shell sidebar shortcut', () => {
+  it.each([
+    { platform: 'Macintosh', shortcut: { metaKey: true }, other: { ctrlKey: true } },
+    { platform: 'Windows NT 10.0', shortcut: { ctrlKey: true }, other: { metaKey: true } },
+  ])('uses the platform modifier on $platform and removes its listener', (row) => {
+    const target = new EventTarget();
+    vi.stubGlobal('window', target);
+    vi.stubGlobal('navigator', { userAgent: `Mozilla/5.0 (${row.platform})` });
+    const toggle = vi.fn<() => void>();
+    const unlisten = listenForSidebarShortcut(toggle);
+
+    const allowed = Object.assign(
+      new Event('keydown', { cancelable: true }),
+      press('b', row.shortcut),
+    );
+    const ignored = Object.assign(
+      new Event('keydown', { cancelable: true }),
+      press('b', row.other),
+    );
+    const withAlt = Object.assign(
+      new Event('keydown', { cancelable: true }),
+      press('b', { ...row.shortcut, altKey: true }),
+    );
+    expect(target.dispatchEvent(allowed)).toBe(false);
+    expect(target.dispatchEvent(ignored)).toBe(true);
+    expect(target.dispatchEvent(withAlt)).toBe(true);
+    expect(toggle).toHaveBeenCalledTimes(1);
+
+    unlisten();
+    const afterCleanup = Object.assign(
+      new Event('keydown', { cancelable: true }),
+      press('b', row.shortcut),
+    );
+    expect(target.dispatchEvent(afterCleanup)).toBe(true);
+    expect(toggle).toHaveBeenCalledTimes(1);
   });
 });

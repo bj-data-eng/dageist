@@ -6,6 +6,8 @@
  * and hides it too.
  */
 
+import { useEffect } from 'react';
+
 import {
   Sidebar,
   SidebarContent,
@@ -17,21 +19,14 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSkeleton,
+  SidebarTrigger,
   cx,
+  useSidebar,
 } from '@dageist/design';
 
-/**
- * The room left at the left of the top row for the window's own controls.
- * macOS draws them over the page where `trafficLightPosition` in
- * crates/dageist-tauri/tauri.conf.json puts them: 20 from the left, and with
- * a y of 28, which seen on screen puts them level with the middle of a row 52
- * high. They end about 74 from the left, and the toggle stands clear of them.
- * A browser has no such controls, and the shell shows the application's name
- * there instead.
- */
-export const CONTROLS_ROOM = 'pl-[88px]';
+import { listenForSidebarShortcut } from './native-feel';
 
-/** The height of the top row, whose middle the window's controls are level with. */
+/** The top row height aligns the toggle with the macOS traffic lights. */
 export const TOP_ROW = 'h-[52px]';
 
 /** A workspace the side panel lists. */
@@ -56,6 +51,15 @@ export interface AppSidebarProps<Id extends string> {
   readonly onOpenWorkspace: (() => void) | null;
   /** Why the last workspace asked for was not opened, or `null`. */
   readonly openProblem: string | null;
+  /** Lets the empty top row move a window with an overlaid title bar. */
+  readonly dragWindow: boolean;
+}
+
+/** Renders the toggle and registers the shell's keyboard shortcut. */
+export function SidebarToggle(): React.JSX.Element {
+  const { toggleSidebar } = useSidebar();
+  useEffect(() => listenForSidebarShortcut(toggleSidebar), [toggleSidebar]);
+  return <SidebarTrigger className="text-muted" />;
 }
 
 /** The number of stand-ins in the list of nodes, which the panel does not have yet. */
@@ -74,15 +78,18 @@ export function AppSidebar<Id extends string>({
   status,
   onOpenWorkspace,
   openProblem,
+  dragWindow,
 }: AppSidebarProps<Id>): React.JSX.Element {
   return (
     <Sidebar collapsible="offcanvas">
       {/*
        * The top row is left empty for the window's controls and the toggle,
        * which the shell draws above the panel so they do not slide with it.
-       * The row still moves the window when dragged.
        */}
-      <SidebarHeader data-tauri-drag-region className={cx('shrink-0 p-0', TOP_ROW)} />
+      <SidebarHeader
+        data-tauri-drag-region={dragWindow || undefined}
+        className={cx('shrink-0 p-0', TOP_ROW)}
+      />
       <SidebarContent>
         <SidebarGroup>
           <SidebarMenu>

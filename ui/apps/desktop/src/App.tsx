@@ -7,15 +7,15 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import { FlowCanvas } from '@dageist/canvas';
-import { Panel, SidebarProvider, SidebarTrigger, cx } from '@dageist/design';
+import { Panel, SidebarProvider, cx } from '@dageist/design';
 import type { GraphView, Host } from '@dageist/host';
 import { bridgeHost, tauriHost } from '@dageist/host';
 import { StepsWindow, StepsWorkspace } from '@dageist/steps';
 import { TableViewer } from '@dageist/table';
 
 import { MemoryStatus } from './MemoryStatus';
-import { behaveLikeAnApplication } from './native-feel';
-import { AppSidebar, CONTROLS_ROOM, TOP_ROW } from './Sidebar';
+import { behaveLikeAnApplication, windowChrome } from './native-feel';
+import { AppSidebar, SidebarToggle, TOP_ROW } from './Sidebar';
 
 /** A feature the shell can put on screen. */
 type Workspace = 'steps' | 'flow' | 'table' | 'pieces';
@@ -79,9 +79,14 @@ const IS_STEPS_WINDOW = new URLSearchParams(window.location.search).get('window'
 /**
  * Whether the page is drawn in the application's own window, which has the
  * Tauri host, and not in a browser, which reaches the host through the
- * bridge. The window draws its own controls at the top left; a browser does not.
+ * bridge.
  */
 const IN_APPLICATION_WINDOW = tauriHost() !== null;
+const WINDOW_CHROME = windowChrome(IN_APPLICATION_WINDOW);
+const HAS_OVERLAID_CONTROLS = WINDOW_CHROME === 'mac-overlay';
+
+// The traffic lights in tauri.conf.json end about 74 px from the left.
+const CONTROLS_ROOM = 'pl-[88px]';
 
 /** The transform whose steps are edited: its id, the name it shows, and the graph's revision. */
 interface Editing {
@@ -309,6 +314,7 @@ export function App(): React.JSX.Element {
         status={statusLine}
         onOpenWorkspace={host === null || opening ? null : openWorkspace}
         openProblem={openProblem}
+        dragWindow={HAS_OVERLAID_CONTROLS}
       />
       {/*
        * The toggle has one place, fixed beside the window's controls and drawn
@@ -316,18 +322,18 @@ export function App(): React.JSX.Element {
        * out beneath it. The workspaces are chosen in the panel only.
        */}
       <div
-        data-tauri-drag-region
+        data-tauri-drag-region={HAS_OVERLAID_CONTROLS || undefined}
         className={cx(
           'fixed top-0 left-0 z-20 flex items-center gap-1',
           TOP_ROW,
-          IN_APPLICATION_WINDOW ? CONTROLS_ROOM : 'pl-4',
+          HAS_OVERLAID_CONTROLS ? CONTROLS_ROOM : 'pl-4',
         )}
       >
-        {/* A browser draws no window controls here, so the application's name takes their place. */}
-        {!IN_APPLICATION_WINDOW && (
+        {/* The browser preview has no native application title bar. */}
+        {WINDOW_CHROME === 'browser' && (
           <span className="mr-2 text-[14px] font-semibold text-ink">dageist</span>
         )}
-        <SidebarTrigger className="text-muted" />
+        <SidebarToggle />
       </div>
       <div className="relative min-w-0 flex-1 bg-dots">
         {/* Under another workspace the canvas takes no keys, clicks or focus. */}
