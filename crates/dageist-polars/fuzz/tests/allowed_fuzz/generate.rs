@@ -2900,7 +2900,7 @@ impl Gen<'_> {
             }
             let name = parameter.name();
             let value = match name {
-                "delimiter" => self.draw.pick(&["", "-", ", ", "é", "ab"]),
+                "delimiter" | "separator" => self.draw.pick(&["", "-", ", ", "é", "ab"]),
                 "fill_char" => self.draw.pick(&["*", "0", " ", "é", "-"]),
                 // How a moment is written: ISO in its two forms, and the formats of the calendar
                 // and of the clock, some of which a date or a time of day has no part for.

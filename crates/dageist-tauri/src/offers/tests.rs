@@ -296,7 +296,12 @@ fn what_may_start_an_expression_depends_on_where_it_stands() {
     assert_eq!(
         allowed(&select),
         [
+            "polars.all_horizontal",
+            "polars.any_horizontal",
+            "polars.coalesce",
             "polars.col",
+            "polars.concat_str",
+            "polars.cum_sum_horizontal",
             "polars.date",
             "polars.date_range",
             "polars.datetime",
@@ -306,8 +311,12 @@ fn what_may_start_an_expression_depends_on_where_it_stands() {
             "polars.int_range",
             "polars.linear_space",
             "polars.lit",
+            "polars.max_horizontal",
+            "polars.mean_horizontal",
+            "polars.min_horizontal",
             "polars.repeat",
             "polars.struct",
+            "polars.sum_horizontal",
             "polars.time",
             "polars.time_range",
             "polars.when"
@@ -317,6 +326,11 @@ fn what_may_start_an_expression_depends_on_where_it_stands() {
     assert_eq!(
         allowed(&pivot),
         [
+            "polars.all_horizontal",
+            "polars.any_horizontal",
+            "polars.coalesce",
+            "polars.concat_str",
+            "polars.cum_sum_horizontal",
             "polars.date",
             "polars.date_range",
             "polars.datetime",
@@ -327,8 +341,12 @@ fn what_may_start_an_expression_depends_on_where_it_stands() {
             "polars.int_range",
             "polars.linear_space",
             "polars.lit",
+            "polars.max_horizontal",
+            "polars.mean_horizontal",
+            "polars.min_horizontal",
             "polars.repeat",
             "polars.struct",
+            "polars.sum_horizontal",
             "polars.time",
             "polars.time_range",
             "polars.when"
@@ -1147,8 +1165,8 @@ fn the_grid_holds_a_cell_for_every_place_and_sets_a_bit_for_every_entry_that_may
         rows.iter()
             .all(|row| row.as_array().expect("a row").len() == afters)
     );
-    // A select start is `col`, `lit` and `when`, and the functions that make a moment, and nothing
-    // else.
+    // A select start is `col`, `lit` and `when`, and the functions that make a moment or meet
+    // expressions, and nothing else.
     let entries = grid["entries"].as_array().expect("entries");
     let at = |id: &str| {
         entries
@@ -1157,7 +1175,12 @@ fn the_grid_holds_a_cell_for_every_place_and_sets_a_bit_for_every_entry_that_may
             .expect("an entry")
     };
     let starts = [
+        at("polars.all_horizontal"),
+        at("polars.any_horizontal"),
+        at("polars.coalesce"),
         at("polars.col"),
+        at("polars.concat_str"),
+        at("polars.cum_sum_horizontal"),
         at("polars.date"),
         at("polars.date_range"),
         at("polars.datetime"),
@@ -1167,8 +1190,12 @@ fn the_grid_holds_a_cell_for_every_place_and_sets_a_bit_for_every_entry_that_may
         at("polars.int_range"),
         at("polars.linear_space"),
         at("polars.lit"),
+        at("polars.max_horizontal"),
+        at("polars.mean_horizontal"),
+        at("polars.min_horizontal"),
         at("polars.repeat"),
         at("polars.struct"),
+        at("polars.sum_horizontal"),
         at("polars.time"),
         at("polars.time_range"),
         at("polars.when"),

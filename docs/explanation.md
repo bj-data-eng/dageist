@@ -1401,6 +1401,60 @@ What Polars does with each is what the tables say, and some of it is not what a 
   it is for, to find that a table holds one row, is no shape, and the editor, which is strict where the data decide,
   would refuse it there, so what it would accept is a call that gives back what it is given. `left_out.rs` says so.
 
+### Functions Of Several Expressions
+
+Nine functions take expressions as Python's `*exprs` do, and give one value for each row of what they are given:
+`polars.all_horizontal` and `any_horizontal` (a `Boolean`), `min_horizontal`, `max_horizontal`, `sum_horizontal` and
+`mean_horizontal` (the numbers or moments they meet), `coalesce` (the first value that is not null), `concat_str`
+(text) and `cum_sum_horizontal` (the running sum along each row, a struct). The grids of `horizontal.rs` hold each to
+Polars. A call gives at least one expression, as `polars.struct`
+does: Polars refuses a call of none whatever the function, with a compute error that it names no fixed place for, and
+the catalogue refuses it where the step is built (`exprs` is needed). `coalesce` and `concat_str` take a first
+expression of their own and the others after it; the other seven take them all as one starred parameter.
+`ignore_nulls` is a flag, true unless it is not, for `sum_horizontal` and `mean_horizontal`, and false unless it is not
+for `concat_str`, which also takes a `separator`, text that is empty unless one is given. `coalesce` has an `eager` flag
+in Python that the catalogue does not offer.
+
+What the expressions give together is not what each gives alone, so the tables hold a function that meets them as a
+pair: a line for each dtype of the first expression with none beside it, and a line for each dtype of the first with
+each dtype of the second, where the first is the receiver and the second the argument of the parameter that holds the
+others. Polars casts every expression to the supertype of them all (to `Boolean` for `all_horizontal` and
+`any_horizontal`, to text for `concat_str`), which it finds by folding the supertype of two at a time. A call of more
+than two expressions is judged by the pair only where they are of one class; of more than one class Polars' fold is
+not what the pairs say (`[Date, Duration, Float64]` is taken and `[Boolean, Int8, Decimal]` is refused), so the walk
+says it does not know what they meet in, and the grid leaves the call to Polars with a `Known` line that cites
+[#384](https://github.com/bj-data-eng/dageist/issues/384). The same holds for an expression whose class the tables do
+not hold (a number typed without a dtype, a binary, a categorical, an enum), for arrays of widths that differ, which
+`coalesce` gives a list of and `sum_horizontal` refuses, and for structs of fields that differ, which Polars refuses.
+Moments in two time zones are refused for the five functions that meet them in a supertype, by
+`moments-share-a-zone`; `concat_str` casts them to text, whatever the zones are, and the tables say what
+`all_horizontal` and `any_horizontal` do of a moment.
+
+The value of each is named as its first expression is, and `cum_sum_horizontal` is named `cum_sum`; a select that
+holds two items named alike is refused by `written-names-are-distinct` where one of them reads a field, which the grid
+of the names crosses for every function. Its dtype is the one the pair gives, in full where the walk follows what the
+tables measured on one dtype of a class: a moment or a length of time meets another in the coarser of the units they
+are counted in, in the zone they share, and decimals meet in the scale of the one that has the most, with as many
+digits before the point as the one that has the most, to 38 (a sum has 38 digits). The grid of the units crosses every
+unit, zone and precision beside each other and holds the dtype of the call, which the harness plans, to Polars in full.
+A decimal beside another class, whose precision Polars finds by rules of its own, is said as a decimal and no more.
+
+`cum_sum_horizontal` gives a struct with a field for each expression, named as the expression is, and Polars refuses a
+name given twice: the walk names the fields as it names those of `polars.struct`, refuses a name that two expressions
+write by `field-names-fit-the-struct`, and does not follow the dtype of each field, which is the sum of the dtypes the
+expressions meet in. Where the values of a pivot's group make the struct the walk does not know what they are named,
+and the grid names the call there as one it cannot tell.
+
+`sum_horizontal` of a list, an array or a struct fills the nulls it skips where it ignores them, which Polars refuses
+("fill null strategy not yet supported") only where the values hold a null: the tables measure a column of rows that
+do, and the grid names the one value and the first row of a column on a table whose rows hold none
+([#258](https://github.com/bj-data-eng/dageist/issues/258)). A sum that does not ignore nulls fills none and takes
+them, which the walk allows where the call sets `ignore_nulls` to false, as the tables measured the default only.
+Polars plans the mean of one decimal as a float and gives the decimal in its rows, a disagreement of its own that the
+tables record as a refusal of the rows. In the predicate of a filter Polars reads the dtype of an `all_horizontal` or an `any_horizontal` of numbers before it
+casts them, and refuses it, where it takes the same call under a condition: the walk allows the call wherever it
+stands, and the grid names the disagreement ([#292](https://github.com/bj-data-eng/dageist/issues/292)).
+
 ### Ranges And Repeats
 
 `polars.int_range`, `date_range`, `datetime_range`, `time_range`, `linear_space` and `repeat` start an expression
@@ -1971,7 +2025,8 @@ meant, which is not about the text.
   zone of a moment along its chain, from the column or the literal to each call that gives one or keeps it,
   and of each value of a condition, and refuses an operand that is in another zone than what it is met with,
   by the named rule `moments-share-a-zone`, with the two zones. What an operand is met with is the value
-  the method follows for a comparison, a difference, a fill and the bounds of an interval, and the new values
+  the method follows for a comparison, a difference, a fill and the bounds of an interval, the expression beside it for
+  `min_horizontal`, `max_horizontal`, `sum_horizontal`, `mean_horizontal` and `coalesce`, and the new values
   for the default of a replacement, whose own receiver is no matter: its zone is the new values'. `clip`,
   `replace`, `is_in` and a fill by a strategy are not refused it: Polars keeps the zone of what they follow.
 - `base_utc_offset` and `dst_offset` read the offsets of the zone a moment has, so Polars refuses

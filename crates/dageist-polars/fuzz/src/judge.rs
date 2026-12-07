@@ -706,6 +706,61 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
     }
 }
 
+/// Where the dtype the walk gives at the start of the expression a case's step holds itself, of a
+/// case that connects no table, in full, with its unit, its zone, its width and its precision, is
+/// not the dtype Polars plans there, as the tables write it: the words of how. Both are asked of the
+/// case alone and nothing is said of a case the walk refuses or cannot tell, or of a place either
+/// gives no dtype of or gives a dtype with a part it does not know.
+#[must_use]
+pub fn exact_start_dtype_difference(case: &Case) -> Option<String> {
+    let step = &case.document.steps()[0];
+    let inputs = case.connections.inputs();
+    let walk = with_engine(|context| {
+        step.walk(
+            0,
+            &from_polars_schema(case.working.schema()),
+            &inputs.facts(context.engine, context.request),
+            context.questions(),
+        )
+    })
+    .ok()?;
+    if walk.refusal().is_some() || walk.not_known().is_some() {
+        return None;
+    }
+    // The expression the step holds itself, the one whose place is the shortest: the expressions
+    // its arguments hold are walked before it and stand deeper.
+    let expression = walk
+        .expressions()
+        .iter()
+        .min_by_key(|expression| expression.place().path().len())?;
+    let claimed = expression
+        .calls()
+        .first()?
+        .verdict()?
+        .allowance()?
+        .result()?
+        .dtype()?;
+    let claimed = dageist_catalog::allowed::dtype_name(claimed);
+    // A part of the dtype the walk does not know, which the tables write `?`, is not claimed.
+    if claimed.contains('?') {
+        return None;
+    }
+    let no_tables = |_: &str| None;
+    let planned =
+        panics::watch(|| ask::plan(step, 0, &case.working, Connected::tables(&no_tables)))
+            .ok()??;
+    let trace = planned
+        .traces
+        .iter()
+        .find(|trace| trace.place == *expression.place())?;
+    match &trace.start {
+        ask::Said::Dtype(_, said, _) if *said != claimed => {
+            Some(format!("the walk gives {claimed}, Polars plans {said}"))
+        }
+        _ => None,
+    }
+}
+
 /// Where the class the walk gives at the start of an expression or after a link is not the dtype
 /// Polars gives there, as the fuzz harness compares them: the words of the first place that
 /// differs. A place the walk gives no class of, or Polars no dtype of, is not compared, and what the

@@ -13,6 +13,11 @@ fn a_method_that_depends_on_the_element_is_refused_by_a_rule_after_a_class_it_is
     let mut allowed = Vec::new();
     for id in SENSITIVE {
         let entry = dageist_catalog::entry(id).expect("an entry");
+        // A function starts an expression and follows no value: what it meets is judged by the
+        // class of each expression it is given, which the walk reads.
+        if entry.applies() != dageist_catalog::Applies::Expression {
+            continue;
+        }
         for class in Representative::ALL
             .into_iter()
             .filter(|class| class.is_nested() && !measured_classes(id).contains(class))

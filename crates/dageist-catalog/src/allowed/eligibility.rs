@@ -11,7 +11,7 @@ use super::dtype::{Representative, ResultDtype};
 use super::rules;
 use super::table::{
     Looked, NOT_MEASURED, OptionValue, Outcome, Produces, Reason, SENSITIVE, Shape, Tables,
-    dtype_name, has_a_subject, is_of_nested_dtypes, measured_classes, read_as,
+    dtype_name, has_a_subject, is_of_nested_dtypes, measured_classes, meets, read_as,
 };
 
 /// How the words of the refusal of a count of values begin, before the context it may not end.
@@ -668,6 +668,11 @@ pub fn on_receiver(
             &format!("{id} is not measured on {class}"),
         ));
     }
+    // What two expressions meet in is what the pair says: the lines of one alone say nothing of a
+    // pair, which Polars may refuse where each runs alone.
+    if receiver.is_none() && meets(id) && (arguments.len() > 1 || !unclassed.is_empty()) {
+        return meet(entry, arguments, unclassed);
+    }
     let stood_in_for = stood_in_for(entry, options);
     let missing = || match receiver {
         Some(receiver) => {
@@ -809,6 +814,57 @@ pub fn on_receiver(
         // What it is looked up in has no class, which Polars judges as it builds.
         None if id == "Expr.is_in" && !unclassed.is_empty() => Ok(is_in_gives()),
         None => Err(missing()),
+    }
+}
+
+/// What a function that [meets](super::table::MEETING) the expressions it is given says of them, the
+/// dtypes of two or more by the names of the parameters that hold them, in the order they are
+/// written: what the first and the second meet in, as the pairs of the dtype table say. Of more than
+/// two, only those of one class are judged, as a pair of it; of more classes, what they meet in is
+/// not said. Where an expression's dtype is not known, no pair is judged and what the call gives is
+/// not known.
+///
+/// # Errors
+///
+/// The first refusal of a pair, in the order they are written.
+fn meet(
+    entry: &'static Entry,
+    arguments: &[(&str, Representative)],
+    unclassed: &[&str],
+) -> Result<ReceiverFit, Refusal> {
+    let tables = Tables::committed();
+    let id = entry.id().as_str();
+    let alike = arguments.iter().all(|(_, class)| *class == arguments[0].1);
+    // Three expressions or more are met by the supertype of one after another, to which each is
+    // cast, which is not the pairs folded: of one class they are what a pair of it is, of more
+    // they are not said.
+    if !unclassed.is_empty() || (arguments.len() > 2 && !alike) {
+        return Ok(ReceiverFit::of(None));
+    }
+    let met = arguments[0].1;
+    let (name, class) = arguments[1];
+    let parameter = entry
+        .parameters()
+        .iter()
+        .map(catalog::Parameter::name)
+        .find(|parameter| *parameter == name)
+        .ok_or_else(|| Refusal::structure(format!("{id} has no parameter {name}")))?;
+    match tables.dtype(id, Some(parameter), Some(met), Some(class)) {
+        Looked::NotJudged => {
+            let unmeasured = [met, class]
+                .into_iter()
+                .find(|class| read_as(id, *class).is_none())
+                .map_or_else(String::new, |class| class.to_string());
+            Err(rule_refusal_because(
+                Rule::ElementDtypeIsMeasured,
+                &format!("{id} is not measured on {unmeasured}"),
+            ))
+        }
+        Looked::Missing => Err(Refusal::structure(format!(
+            "the tables hold nothing for {id} on {met} beside {class}"
+        ))),
+        Looked::Line(Outcome::Refused(reason)) => Err(recorded_refusal(&reason)),
+        Looked::Line(Outcome::Allowed(produces)) => Ok(ReceiverFit::of(produces.as_ref())),
     }
 }
 

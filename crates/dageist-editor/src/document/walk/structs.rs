@@ -86,7 +86,10 @@ impl Walker<'_> {
         start: &Call,
         operands: &[(String, Operand)],
     ) -> Vec<StructInput> {
-        if start.entry_id() != "polars.struct" {
+        // The fields of the running sum of the values of each row are named as the values are, and
+        // are of the dtype that the sum has, which the tables say and the fields here do not.
+        let sums = start.entry_id() == "polars.cum_sum_horizontal";
+        if start.entry_id() != "polars.struct" && !sums {
             return Vec::new();
         }
         let listed = operands.iter().filter(|(name, _)| name == "exprs");
@@ -96,10 +99,13 @@ impl Walker<'_> {
             .zip(listed.chain(named))
             .map(|((name, _), (_, operand))| StructInput {
                 name: name.or_else(|| operand.name.map(|at| self.names[at.0].clone())),
-                class: operand.dtype,
-                fields: operand.fields.map(|at| self.fieldsets[at.0].clone()),
-                loose: operand.loose.is_some() || operand.open,
-                width: operand.width,
+                class: operand.dtype.filter(|_| !sums),
+                fields: operand
+                    .fields
+                    .map(|at| self.fieldsets[at.0].clone())
+                    .filter(|_| !sums),
+                loose: !sums && (operand.loose.is_some() || operand.open),
+                width: operand.width.filter(|_| !sums),
             })
             .collect()
     }
@@ -143,6 +149,59 @@ impl Walker<'_> {
         operand
             .and_then(|operand| operand.fields)
             .map(|at| self.fieldsets[at.0].clone())
+    }
+
+    /// Why what a function that meets its expressions gives is not known of `arguments`, where
+    /// the pairs of the tables do not say it: three expressions or more of different classes,
+    /// which Polars meets by the supertypes of one after another and casts each to the last, and
+    /// arrays or structs whose width or fields are not all one that is known, which the tables
+    /// write as one.
+    pub(super) fn meeting_not_known(
+        &self,
+        arguments: &[(String, Operand)],
+    ) -> Option<&'static str> {
+        let classes: Vec<Representative> = arguments
+            .iter()
+            .filter_map(|(_, operand)| operand.dtype)
+            .collect();
+        if classes.len() > 2 && classes.iter().any(|class| *class != classes[0]) {
+            return Some(
+                "what three expressions or more of different classes meet in is not known",
+            );
+        }
+        let widths: Vec<Option<usize>> = arguments
+            .iter()
+            .filter(|(_, operand)| matches!(operand.dtype, Some(Representative::Array(_))))
+            .map(|(_, operand)| operand.width)
+            .collect();
+        if widths.len() > 1
+            && !widths
+                .iter()
+                .all(|width| width.is_some() && *width == widths[0])
+        {
+            return Some("the width that arrays of other widths meet at is not known");
+        }
+        let fields: Vec<Option<Fields>> = arguments
+            .iter()
+            .filter(|(_, operand)| operand.dtype == Some(Representative::Struct))
+            .map(|(_, operand)| self.fields_of(Some(operand)))
+            .collect();
+        if fields.len() > 1
+            && !fields
+                .iter()
+                .all(|held| held.is_some() && *held == fields[0])
+        {
+            return Some("the fields that structs of other fields meet at are not known");
+        }
+        None
+    }
+
+    /// The precision and the scale of the decimal a start gives, where its arguments decide them.
+    pub(super) fn start_decimal(&self, start: &Call) -> Option<(usize, usize)> {
+        match self.start_dtype(start)?.as_ref() {
+            Dtype::Decimal(precision, scale) => Some((*precision, *scale)),
+            _ => None,
+        }
     }
 
     /// The width of the array a start gives, where its arguments decide it.

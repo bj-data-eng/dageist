@@ -17,7 +17,7 @@ use super::nulls::{
 };
 use super::output_names::{name_after, start_name};
 use super::structs::{StructInput, width_after};
-use super::time::{incompatible_bounds, is_folded_into_a_literal, range_class, unit_after};
+use super::time::{Met, incompatible_bounds, is_folded_into_a_literal, range_class, unit_after};
 use super::whole_numbers::{Fold, fold_of_a_missing_comparison};
 use super::{
     Around, Cur, FieldsAt, NameAt, Operand, Standing, Taken, Valued, WalkedExpression, Walker, Zone,
@@ -28,6 +28,7 @@ use crate::allowed::{
 };
 use crate::document::model::admitted_entry;
 use crate::document::ranges::{Made, made_by};
+use dageist_catalog::allowed::table::{meets, meets_by_supertype};
 use dageist_catalog::allowed::{
     Context, Count, Loose, Nested, Outer, Receiver, Representative, ResultDtype, Shape,
     adapted_dtype, adapts_numbers_only, could_be_taken_by_a_number, is_count, is_left_unresolved,
@@ -82,7 +83,9 @@ impl Walker<'_> {
             known: false,
             reliable: false,
             zone: None,
+            unit: None,
             width: None,
+            decimal: None,
             fields: None,
             name: None,
         };
@@ -93,6 +96,10 @@ impl Walker<'_> {
         let mut last_end: Option<Ending> = None;
         let mut cur = Cur::Dead;
         let mut start_given: Option<String> = None;
+        // What a function that meets its expressions gives, which is not what the start itself
+        // says: the dtype they meet in, and the unit, the zone and the width that dtype has where
+        // the expressions agree on one.
+        let mut start_met: Option<Met> = None;
         let mut start_arguments: Vec<(String, Operand)> = Vec::new();
         match expression.start() {
             Start::Call(start) => {
@@ -129,6 +136,8 @@ impl Walker<'_> {
                     "polars.datetime_range" | "polars.linear_space"
                 ) {
                     self.bounds_clash(&start_arguments)
+                } else if meets_by_supertype(start.entry_id()) {
+                    self.meeting_clash(&start_arguments)
                 } else {
                     None
                 };
@@ -150,13 +159,20 @@ impl Walker<'_> {
                 self.blind_to_a_missing_column(start);
                 // A function that takes expressions is judged for what it is given, and gives as
                 // many values as its widest argument.
+                // A number typed in without a dtype, alone or through the calls that keep it open, is
+                // not told by the tables, which hold the dtypes
+                // of columns: Polars keeps it open beside what it meets, and meets a moment with it
+                // in none, so what it meets is left not known where the function meets its
+                // expressions (#227).
+                let kept_open = |operand: &Operand| meets(start.entry_id()) && operand.open;
                 let given: Vec<(&str, Representative)> = start_arguments
                     .iter()
+                    .filter(|(_, operand)| !kept_open(operand))
                     .filter_map(|(name, operand)| operand.dtype.map(|dtype| (name.as_str(), dtype)))
                     .collect();
                 let unclassed: Vec<&str> = start_arguments
                     .iter()
-                    .filter(|(_, operand)| operand.dtype.is_none())
+                    .filter(|(_, operand)| operand.dtype.is_none() || kept_open(operand))
                     .map(|(name, _)| name.as_str())
                     .collect();
                 let (words, _) = option_words(start, entry);
@@ -238,6 +254,20 @@ impl Walker<'_> {
                         self.questions,
                     )?,
                 };
+                // The tables measured what a call that meets its expressions gives on one dtype of
+                // a class, and the unit, the zone and the precision of what it is given decide it
+                // in full.
+                let exact = match &verdict {
+                    Verdict::Allowed(allowance) if meets(start.entry_id()) => {
+                        Met::of(allowance.result(), &start_arguments).and_then(|met| {
+                            met.dtype(start.entry_id(), &start_arguments, &self.zones)
+                        })
+                    }
+                    _ => None,
+                };
+                if let (Verdict::Allowed(allowance), Some(exact)) = (&verdict, exact) {
+                    verdict = Verdict::Allowed(allowance.clone().with_result_dtype(exact));
+                }
                 // A range or a repeat reads each argument it takes as one value, and refuses what
                 // no arguments typed in make a range of.
                 let made = if counted_by_arguments {
@@ -283,6 +313,17 @@ impl Walker<'_> {
                         if Self::names_several(start) && last_end == Some(Ending::Allowed) {
                             last_end = Some(Ending::NotKnown(Unknown::TheStartsDtype));
                         }
+                        if meets(start.entry_id())
+                            && unclassed.is_empty()
+                            && let Some(reason) = self.meeting_not_known(&start_arguments)
+                        {
+                            self.blind(reason);
+                            last_end = None;
+                        } else {
+                            start_met = meets(start.entry_id())
+                                .then(|| Met::of(allowance.result(), &start_arguments))
+                                .flatten();
+                        }
                         cur = if start.entry_id() == "polars.when" {
                             Cur::Condition {
                                 state: ConditionState::When,
@@ -310,7 +351,7 @@ impl Walker<'_> {
                             }
                         } else {
                             Cur::Value {
-                                dtype: class,
+                                dtype: class.or(start_met.as_ref().map(|met| met.class)),
                                 shape: allowance.shape(),
                                 count: match made {
                                     Some(Made::Counts(count)) => count,
@@ -379,15 +420,21 @@ impl Walker<'_> {
                 .all(|statement| wholly_single(statement, statement.links().len(), true));
         let mut widened = false;
         let mut unit = match expression.start() {
-            Start::Call(start) => self.start_unit(start),
+            Start::Call(start) => self
+                .start_unit(start)
+                .or_else(|| start_met.as_ref().and_then(|met| met.unit)),
             _ => None,
         };
         let mut width = match expression.start() {
-            Start::Call(start) => self.start_width(start),
+            Start::Call(start) => self
+                .start_width(start)
+                .or_else(|| start_met.as_ref().and_then(|met| met.width)),
             _ => None,
         };
         let mut zone = match expression.start() {
-            Start::Call(start) => self.start_zone(start),
+            Start::Call(start) => self
+                .start_zone(start)
+                .or_else(|| start_met.as_ref().and_then(|met| met.zone)),
             _ => None,
         };
         let mut held_fields: Vec<Option<FieldsAt>> = Vec::new();
@@ -806,6 +853,10 @@ impl Walker<'_> {
             self.blind("an unnest of a struct that has no field gives no expression");
             return Ok(unsaid);
         }
+        let decimal = match expression.start() {
+            Start::Call(start) if expression.links().is_empty() => self.start_decimal(start),
+            _ => None,
+        };
         let operand = match cur {
             Cur::Value {
                 dtype,
@@ -829,7 +880,9 @@ impl Walker<'_> {
                 known: dtype.is_some(),
                 reliable: dtype.is_some() && !branches_are_one,
                 zone,
+                unit,
                 width,
+                decimal,
                 fields,
                 name: name_at,
             },
@@ -866,6 +919,8 @@ impl Walker<'_> {
                 known: true,
                 reliable: !branches_are_one,
                 zone: None,
+                unit: None,
+                decimal: None,
                 fields: None,
                 name: None,
                 // The width the arrays among the values share, where they are of one.

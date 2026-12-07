@@ -67,6 +67,18 @@ pub(super) fn name_after(
     }
 }
 
+/// The first expression a call is given as `exprs`, a list of them or one.
+fn first_expression(start: &Call) -> Option<&Expression> {
+    match start.argument("exprs")? {
+        Value::Expression(first) => Some(first),
+        Value::Many(items) => items.iter().find_map(|item| match item {
+            Value::Expression(first) => Some(first),
+            _ => None,
+        }),
+        _ => None,
+    }
+}
+
 /// The name that the start of an expression gives it, which `links` tell where a condition's
 /// first value is one of them.
 pub(super) fn start_name(
@@ -128,6 +140,20 @@ pub(super) fn start_name(
         "polars.struct" => match struct_inputs(start).into_iter().next() {
             Some((None, value)) => key_name(value, questions)?,
             Some((name, _)) => name,
+            None => None,
+        },
+        // The running sums are one struct of the values, named so by Python.
+        "polars.cum_sum_horizontal" => Some("cum_sum".to_owned()),
+        // What meets several expressions is named as the first of them.
+        "polars.all_horizontal"
+        | "polars.any_horizontal"
+        | "polars.min_horizontal"
+        | "polars.max_horizontal"
+        | "polars.sum_horizontal"
+        | "polars.mean_horizontal"
+        | "polars.coalesce"
+        | "polars.concat_str" => match first_expression(start) {
+            Some(first) => key_name(first, questions)?,
             None => None,
         },
         "polars.when" => match links

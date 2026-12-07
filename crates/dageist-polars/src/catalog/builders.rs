@@ -8,6 +8,7 @@ mod ewm;
 mod frames;
 pub(super) mod functions;
 pub(super) mod groups;
+mod horizontal;
 mod ordering;
 mod parsing;
 pub(super) mod reading;
@@ -825,7 +826,27 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ),
     ("Then.when", Build::ConditionStep(conditions::then_when)),
     ("When.then", Build::ConditionStep(conditions::when_then)),
+    (
+        "polars.all_horizontal",
+        Build::Function(horizontal::polars_all_horizontal),
+    ),
+    (
+        "polars.any_horizontal",
+        Build::Function(horizontal::polars_any_horizontal),
+    ),
+    (
+        "polars.coalesce",
+        Build::Function(horizontal::polars_coalesce),
+    ),
     ("polars.col", Build::Function(functions::polars_col)),
+    (
+        "polars.concat_str",
+        Build::Function(horizontal::polars_concat_str),
+    ),
+    (
+        "polars.cum_sum_horizontal",
+        Build::Function(horizontal::polars_cum_sum_horizontal),
+    ),
     ("polars.date", Build::Function(functions::polars_date)),
     (
         "polars.date_range",
@@ -857,8 +878,24 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         Build::Function(functions::polars_linear_space),
     ),
     ("polars.lit", Build::Function(functions::polars_lit)),
+    (
+        "polars.max_horizontal",
+        Build::Function(horizontal::polars_max_horizontal),
+    ),
+    (
+        "polars.mean_horizontal",
+        Build::Function(horizontal::polars_mean_horizontal),
+    ),
+    (
+        "polars.min_horizontal",
+        Build::Function(horizontal::polars_min_horizontal),
+    ),
     ("polars.repeat", Build::Function(functions::polars_repeat)),
     ("polars.struct", Build::Function(structs::polars_struct)),
+    (
+        "polars.sum_horizontal",
+        Build::Function(horizontal::polars_sum_horizontal),
+    ),
     ("polars.time", Build::Function(functions::polars_time)),
     (
         "polars.time_range",

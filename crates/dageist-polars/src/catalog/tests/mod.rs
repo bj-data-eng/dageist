@@ -10,6 +10,7 @@ mod dates;
 mod durations;
 mod ewm;
 mod grouping;
+mod horizontal;
 mod maths;
 mod nulls;
 mod parsing;

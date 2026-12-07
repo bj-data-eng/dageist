@@ -168,6 +168,12 @@ fn the_dtype_table_has_a_line_for_every_method_receiver_and_argument() {
             .iter()
             .any(|p| p.is_needed() && matches!(p.kind(), Kind::Expression(_)));
         let n = measured_classes(entry.id().as_str()).len();
+        // A function that meets its expressions has a line for its first alone and one for each
+        // pair of dtypes, the first as the receiver and the second as the argument.
+        if table::meets(entry.id().as_str()) {
+            expected += n + n * n;
+            continue;
+        }
         let receivers = if entry.applies() == Applies::Expression {
             n
         } else {

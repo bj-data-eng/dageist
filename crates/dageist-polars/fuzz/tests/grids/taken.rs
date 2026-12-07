@@ -693,6 +693,10 @@ fn fill_known() -> Vec<Known<VerdictKind>> {
                 "polars.struct(exprs)",
                 "the call produces a struct, and the walk refuses the control at the struct fill",
             ),
+            (
+                "polars.cum_sum_horizontal(exprs)",
+                "the call produces a struct, and the walk refuses the control at the struct fill",
+            ),
         ]
         .map(|(parameter, reason)| {
             Known::new(
@@ -702,6 +706,31 @@ fn fill_known() -> Vec<Known<VerdictKind>> {
             )
             .saying("the walk refuses the call of one value as a fill")
         }),
+    );
+    known.push(
+        Known::new(
+            VerdictKind::Disagrees,
+            Pattern::new().one_of(
+                "parameter",
+                [
+                    "polars.all_horizontal(exprs)",
+                    "polars.any_horizontal(exprs)",
+                    "polars.coalesce(exprs)",
+                    "polars.coalesce(more_exprs)",
+                    "polars.concat_str(exprs)",
+                    "polars.concat_str(more_exprs)",
+                    "polars.max_horizontal(exprs)",
+                    "polars.mean_horizontal(exprs)",
+                    "polars.min_horizontal(exprs)",
+                    "polars.sum_horizontal(exprs)",
+                ],
+            ),
+            "the filler of the call is a number typed in without a dtype, which a function that \
+             meets its expressions gives no class and so no shape the walk counts on, so it cannot \
+             tell that the one value taken of it is no scalar for the fill of a shift, which Polars \
+             refuses (#227)",
+        )
+        .saying("must be a scalar value"),
     );
     known.push(known_no_key_to_follow());
     known.push(known_no_text_to_read());

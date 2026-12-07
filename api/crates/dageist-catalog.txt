@@ -99,15 +99,19 @@ pub const dageist_catalog::allowed::table::CONTEXTS: &str
 pub const dageist_catalog::allowed::table::CORE_NESTED: [dageist_catalog::allowed::Representative; 9]
 pub const dageist_catalog::allowed::table::COUNTS: &str
 pub const dageist_catalog::allowed::table::DTYPES: &str
+pub const dageist_catalog::allowed::table::MEETING: [&str; 9]
 pub const dageist_catalog::allowed::table::NOT_MEASURED: [(&str, &str); 11]
 pub const dageist_catalog::allowed::table::OPTIONS: &str
-pub const dageist_catalog::allowed::table::SENSITIVE: [&str; 31]
+pub const dageist_catalog::allowed::table::SENSITIVE: [&str; 36]
 pub fn dageist_catalog::allowed::table::dtype_name(dtype: &dageist_engine_contract::types::Dtype) -> alloc::string::String
 pub fn dageist_catalog::allowed::table::has_a_subject(entry: &dageist_catalog::Entry) -> bool
 pub fn dageist_catalog::allowed::table::is_method(entry: &dageist_catalog::Entry) -> bool
 pub fn dageist_catalog::allowed::table::is_of_nested_dtypes(entry: &str) -> bool
+pub fn dageist_catalog::allowed::table::later_expressions_of(entry: &dageist_catalog::Entry) -> core::option::Option<&'static str>
 pub fn dageist_catalog::allowed::table::lines<T>(text: &'static str, parse: impl core::ops::function::Fn(&str) -> core::result::Result<T, alloc::string::String>) -> core::result::Result<alloc::vec::Vec<T>, dageist_catalog::allowed::table::TableError>
 pub fn dageist_catalog::allowed::table::measured_classes(entry: &str) -> &'static [dageist_catalog::allowed::Representative]
+pub fn dageist_catalog::allowed::table::meets(entry: &str) -> bool
+pub fn dageist_catalog::allowed::table::meets_by_supertype(entry: &str) -> bool
 pub fn dageist_catalog::allowed::table::read_as(entry: &str, class: dageist_catalog::allowed::Representative) -> core::option::Option<dageist_catalog::allowed::Representative>
 pub fn dageist_catalog::allowed::table::restored(outcome: &dageist_catalog::allowed::table::Outcome, asked: &[core::option::Option<dageist_catalog::allowed::Representative>], read: &[core::option::Option<dageist_catalog::allowed::Representative>]) -> dageist_catalog::allowed::table::Outcome
 pub fn dageist_catalog::allowed::table::subject_of(entry: &dageist_catalog::Entry) -> core::option::Option<&'static str>
@@ -278,6 +282,7 @@ pub fn dageist_catalog::allowed::ResultDtype::into_dtype(self) -> core::option::
 pub const fn dageist_catalog::allowed::ResultDtype::is_a_moment(&self) -> bool
 pub fn dageist_catalog::allowed::ResultDtype::made_an_array_of_width(&self, width: usize) -> core::option::Option<Self>
 pub fn dageist_catalog::allowed::ResultDtype::of_class(class: dageist_catalog::allowed::Representative) -> Self
+pub const fn dageist_catalog::allowed::ResultDtype::of_class_alone(class: dageist_catalog::allowed::Representative) -> Self
 pub const fn dageist_catalog::allowed::ResultDtype::of_dtype(dtype: dageist_engine_contract::types::Dtype) -> Self
 pub fn dageist_catalog::allowed::ResultDtype::of_width(&self, width: usize) -> Self
 pub const fn dageist_catalog::allowed::ResultDtype::struct_of_unknown_fields() -> Self

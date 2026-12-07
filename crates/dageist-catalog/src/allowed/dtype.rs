@@ -378,8 +378,9 @@ enum Form {
     /// A dtype, read as its class unless it is open. It is open only where it has a class to
     /// lose, so that two results that have none are equal when their dtypes are.
     Dtype { dtype: Dtype, open: bool },
-    /// A `Struct` whose fields are not known: the class [`Representative::Struct`] and no dtype.
-    StructOfUnknownFields,
+    /// A class and no dtype: a struct whose fields are not known, or a moment, a length of time
+    /// or a decimal whose unit, zone or precision the walk does not follow.
+    OfClass(Representative),
 }
 
 impl ResultDtype {
@@ -400,8 +401,16 @@ impl ResultDtype {
     /// The result that is a struct whose fields are not known.
     #[must_use]
     pub const fn struct_of_unknown_fields() -> Self {
+        Self::of_class_alone(Representative::Struct)
+    }
+
+    /// The result that is of `class` and whose dtype is not known: where the class is one whose
+    /// dtype holds a unit, a zone or a precision that the walk does not follow, or the fields of a
+    /// struct.
+    #[must_use]
+    pub const fn of_class_alone(class: Representative) -> Self {
         Self {
-            form: Form::StructOfUnknownFields,
+            form: Form::OfClass(class),
         }
     }
 
@@ -417,25 +426,25 @@ impl ResultDtype {
                     dtype,
                 },
             },
-            Form::StructOfUnknownFields => self,
+            Form::OfClass(_) => self,
         }
     }
 
-    /// The dtype, none where it is a struct whose fields are not known.
+    /// The dtype, none where only its class is known.
     #[must_use]
     pub const fn dtype(&self) -> Option<&Dtype> {
         match &self.form {
             Form::Dtype { dtype, .. } => Some(dtype),
-            Form::StructOfUnknownFields => None,
+            Form::OfClass(_) => None,
         }
     }
 
-    /// The dtype held, none where it is a struct whose fields are not known.
+    /// The dtype held, none where only its class is known.
     #[must_use]
     pub fn into_dtype(self) -> Option<Dtype> {
         match self.form {
             Form::Dtype { dtype, .. } => Some(dtype),
-            Form::StructOfUnknownFields => None,
+            Form::OfClass(_) => None,
         }
     }
 
@@ -445,7 +454,7 @@ impl ResultDtype {
     pub fn class(&self) -> Option<Representative> {
         match &self.form {
             Form::Dtype { dtype, open } => (!open).then(|| Representative::of(dtype)).flatten(),
-            Form::StructOfUnknownFields => Some(Representative::Struct),
+            Form::OfClass(class) => Some(*class),
         }
     }
 

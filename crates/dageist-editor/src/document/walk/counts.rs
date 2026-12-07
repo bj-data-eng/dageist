@@ -792,7 +792,9 @@ pub(super) fn imploded(values: Operand) -> Operand {
         known: values.known && listed.is_some(),
         reliable: values.reliable && listed.is_some(),
         zone: None,
+        unit: None,
         width: None,
+        decimal: None,
         fields: None,
         ..values
     }

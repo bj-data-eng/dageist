@@ -619,3 +619,42 @@ fn min_by_of_a_column_beside_a_column_is_an_aggregate_of_a_key_as_polars_takes_i
         "min_by of a column is an aggregate beside one"
     );
 }
+
+#[test]
+fn a_key_that_meets_expressions_is_named_by_the_first_of_them() {
+    // Polars names the sum of `k` and `a` `k`, so pairing it with the plain column `k` makes the
+    // pair of `k` and `rk` twice, as `k.first()` does.
+    let sum = |first: &str, second: &str| {
+        chain(
+            call(
+                "polars.sum_horizontal",
+                json!({ "exprs": many(vec![field(first), field(second)]) }),
+            ),
+            vec![],
+        )
+    };
+    let walked = join_of(
+        left(),
+        right(),
+        keys(
+            vec![field("k"), sum("k", "a")],
+            vec![field("rk"), sum("rk", "ra")],
+        ),
+    );
+    let (place, source) = refused(&walked).expect("the tables refuse it");
+    assert_eq!(place, item("left_on", 1));
+    assert!(
+        source == RefusalSource::Rule(Rule::JoinKeyNamesAreNotRepeated),
+        "{source:?}"
+    );
+    // Named by the second of them it is a key of its own.
+    let walked = join_of(
+        left(),
+        right(),
+        keys(
+            vec![field("k"), sum("a", "k")],
+            vec![field("rk"), sum("ra", "rk")],
+        ),
+    );
+    assert_eq!(refused(&walked), None);
+}

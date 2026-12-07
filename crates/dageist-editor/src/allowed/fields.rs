@@ -499,7 +499,7 @@ pub(super) fn gives(
             },
             None => Gives::Columns(None),
         }),
-        "polars.struct" => {
+        "polars.struct" | "polars.cum_sum_horizontal" => {
             let made: Option<Vec<Field>> = chosen
                 .inputs
                 .iter()

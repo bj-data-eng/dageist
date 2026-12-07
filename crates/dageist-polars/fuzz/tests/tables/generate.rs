@@ -14,7 +14,7 @@ use polars::prelude::{DataType, Expr, IntoLazy, LazyFrame};
 use dageist_catalog::allowed::default_word;
 use dageist_catalog::allowed::table::{
     Chain, ContextLine, CountLine, DtypeKey, DtypeLine, OptionLine, OptionValue, Outcome, Produces,
-    Reason, Shape, measured_classes, subject_of,
+    Reason, Shape, later_expressions_of, measured_classes, meets, subject_of,
 };
 use dageist_catalog::allowed::{
     Context, Nested, Outer, forbids_argument, forbids_conversion, forbids_receiver, governing,
@@ -492,6 +492,30 @@ pub(super) fn dtype_jobs_over(
         } else {
             vec![None]
         };
+        // A function that meets its expressions is measured on its first alone, which has no
+        // receiver, and on each pair of dtypes, the first as the receiver and the second as the
+        // argument of the parameter that holds the ones after it.
+        if let (Some(subject), Some(later)) = (subject_of(entry), later_expressions_of(entry)) {
+            for argument in classes(entry) {
+                jobs.push(DtypeJob {
+                    entry,
+                    parameter: Some(subject),
+                    receiver: None,
+                    argument: Some(argument),
+                });
+            }
+            for receiver in classes(entry) {
+                for argument in classes(entry) {
+                    jobs.push(DtypeJob {
+                        entry,
+                        parameter: Some(later),
+                        receiver: Some(receiver),
+                        argument: Some(argument),
+                    });
+                }
+            }
+            continue;
+        }
         let parameters = expression_parameters(entry);
         let required: Vec<_> = parameters
             .iter()
@@ -606,6 +630,23 @@ fn refused_by_a_rule(
     }))
 }
 
+/// A function that meets its expressions, given a column of the dtype of the receiver and one of
+/// the dtype of the argument.
+fn meeting(entry: &'static Entry) -> Result<Expr, BuildError> {
+    let first = subject_of(entry).expect("a function with a subject");
+    let later = later_expressions_of(entry).expect("a function that meets its expressions");
+    let (receiver, argument) = (column(LEFT.receiver), column(LEFT.argument));
+    let given = if first == later {
+        vec![(first, expressions(vec![receiver, argument]))]
+    } else {
+        vec![
+            (first, expression(receiver)),
+            (later, expressions(vec![argument])),
+        ]
+    };
+    function(entry.id().as_str(), given)
+}
+
 pub(super) fn dtype_line(job: &DtypeJob) -> DtypeLine {
     let given: Vec<(&str, Representative)> = job.parameter.zip(job.argument).into_iter().collect();
     if let Some(outcome) = refused_by_a_rule(job.entry.id().as_str(), job.receiver, &given) {
@@ -634,7 +675,9 @@ pub(super) fn dtype_line(job: &DtypeJob) -> DtypeLine {
             let value = argument_expression(job.entry.id().as_str(), parameter, dtype, LEFT)?;
             given.push((parameter, argument_for(job.entry, parameter, value)));
         }
-        let call = if job.entry.applies() == Applies::Function {
+        let call = if let (true, Some(_)) = (meets(job.entry.id().as_str()), job.receiver) {
+            meeting(job.entry)?
+        } else if job.entry.applies() == Applies::Function {
             function(job.entry.id().as_str(), given)?
         } else {
             method(job.entry, column("a"), given)?
@@ -1464,8 +1507,22 @@ fn context_line(
                 "polars.time" => function(id, vec![("hour", expression(scope.start()))]),
                 "polars.duration" => function(id, vec![("days", expression(scope.start()))]),
                 "polars.from_epoch" => function(id, vec![("column", expression(scope.start()))]),
-                // A struct of the column, or of the values of a group, which names its one field.
-                "polars.struct" => function(id, vec![("exprs", expressions(vec![scope.start()]))]),
+                // A struct of the column, or of the values of a group, which names its one field,
+                // and the running sums of it, which are one.
+                "polars.struct"
+                | "polars.cum_sum_horizontal"
+                | "polars.all_horizontal"
+                | "polars.any_horizontal"
+                | "polars.max_horizontal"
+                | "polars.mean_horizontal"
+                | "polars.min_horizontal"
+                | "polars.sum_horizontal" => {
+                    function(id, vec![("exprs", expressions(vec![scope.start()]))])
+                }
+                // A function that takes a first expression of its own, of the column.
+                "polars.coalesce" | "polars.concat_str" => {
+                    function(id, vec![("exprs", expression(scope.start()))])
+                }
                 // A range or a repeat gives a count, which a place takes where what it goes on
                 // to, one value, may: it is measured with arguments typed in, and one value of the
                 // dtype of a bound where the dtype is one of the bounds.
@@ -2010,11 +2067,11 @@ fn option_lines(index: &DtypeIndex) -> Vec<OptionLine> {
                 .map(|receiver| Some(option_candidate(entry, *receiver, index)))
                 .collect()
         } else if entry.applies() == Applies::Function {
-            Representative::MEASURED
-                .into_iter()
+            measured_classes(entry.id().as_str())
+                .iter()
                 .map(|receiver| {
                     Some(Candidate {
-                        receiver,
+                        receiver: *receiver,
                         arguments: Vec::new(),
                         produces: None,
                     })
