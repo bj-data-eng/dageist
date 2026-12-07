@@ -3,3 +3,8 @@ ui/** text=auto eol=lf
 
 # API and catalogue checks compare generated LF text with these artifacts.
 api/**/*.txt text eol=lf
+
+# The worker compatibility digest hashes source bytes from these packages.
+crates/dageist-catalog/src/**/*.rs text eol=lf
+crates/dageist-engine-contract/src/**/*.rs text eol=lf
+crates/dageist-engine-contract/Cargo.toml text eol=lf
