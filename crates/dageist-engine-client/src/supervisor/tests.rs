@@ -431,42 +431,40 @@ async fn stalled_release_observes_eof_and_its_own_budget() {
     assert!(matches!(event, Event::Changed));
 }
 
-/// A launch whose worker ends at once, and writes a line for each time it was started.
-fn failing_launch(root: &std::path::Path) -> WorkerLaunch {
-    WorkerLaunch {
-        executable: "/bin/sh".into(),
-        arguments: vec![
-            "-c".into(),
-            format!(
-                "echo started >> '{}'; exit 1",
-                root.join("starts").display()
-            )
-            .into(),
-        ],
-        spill_root: root.join("spill"),
-        environment: Vec::new(),
-        compatibility: dageist_engine_contract::wire::CompatibilityDigest::from_bytes([0; 32]),
-        time_zone_policy: dageist_engine_contract::TimeZonePolicy::Validate,
-    }
-}
-
 #[test]
 fn a_question_of_the_memory_with_no_worker_and_a_failure_latched_starts_none() {
+    use std::error::Error as _;
+    use std::io::ErrorKind;
+
     use dageist_engine_contract::RequestContext;
 
     let root = std::env::temp_dir().join(format!("dageist-client-probe-{}", std::process::id()));
     std::fs::create_dir(&root).unwrap();
-    let client = crate::EngineClient::new(failing_launch(&root)).unwrap();
+    let spill = root.join("spill");
+    let client = crate::EngineClient::new(WorkerLaunch {
+        executable: root.join("missing-worker"),
+        arguments: Vec::new(),
+        spill_root: spill.clone(),
+        environment: Vec::new(),
+        compatibility: dageist_engine_contract::wire::CompatibilityDigest::from_bytes([0; 32]),
+        time_zone_policy: dageist_engine_contract::TimeZonePolicy::Validate,
+    })
+    .unwrap();
     let context = || RequestContext::new(std::time::Instant::now() + Duration::from_secs(5));
     // The first start fails, which is latched until a retry.
-    assert!(client.readiness(&context()).is_err());
-    assert_eq!(
-        std::fs::read_to_string(root.join("starts"))
-            .unwrap()
-            .lines()
-            .count(),
-        1
+    let error = client.readiness(&context()).unwrap_err();
+    let failure = error
+        .source()
+        .unwrap()
+        .downcast_ref::<Arc<WorkerFailure>>()
+        .unwrap();
+    assert!(
+        matches!(failure.underlying(), WorkerFailure::Io("launch engine worker", cause)
+            if cause.kind() == ErrorKind::NotFound),
+        "expected the missing worker to fail at launch: {error:?}"
     );
+    // Each launch attempt creates the spill directory before trying to spawn the worker.
+    std::fs::remove_dir(&spill).expect("the initial launch created the spill directory");
 
     let started = std::time::Instant::now();
     // The actor has no worker to ask, and answers at once without starting one.
@@ -474,13 +472,10 @@ fn a_question_of_the_memory_with_no_worker_and_a_failure_latched_starts_none() {
     assert!(started.elapsed() < Duration::from_secs(2));
     // Its slot is free again.
     assert!(crate::request::probe(&client, &context()).is_none());
-    assert_eq!(
-        std::fs::read_to_string(root.join("starts"))
-            .unwrap()
-            .lines()
-            .count(),
-        1
-    );
     client.shutdown().unwrap();
-    std::fs::remove_dir_all(&root).unwrap();
+    assert!(
+        !spill.try_exists().unwrap(),
+        "a probe tried to start a worker"
+    );
+    std::fs::remove_dir(&root).unwrap();
 }
