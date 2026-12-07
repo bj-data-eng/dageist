@@ -43,9 +43,12 @@ struct SpillRoot(PathBuf);
 
 impl SpillRoot {
     fn new(test: &str) -> Self {
-        let path =
-            std::env::temp_dir().join(format!("dageist-worker-{test}-{}", std::process::id()));
-        fs::create_dir(&path).expect("a new private worker spill directory");
+        Self::under(&std::env::temp_dir(), test)
+    }
+
+    fn under(root: &Path, test: &str) -> Self {
+        let path = root.join(format!("dageist-worker-{test}-{}", std::process::id()));
+        fs::create_dir(&path).expect("a new private worker test directory");
         Self(path)
     }
 }
@@ -1335,14 +1338,38 @@ fn connected_descriptions(cutoff: InputDescription) -> Vec<InputDescription> {
 #[test]
 fn native_worker_loads_windows_and_stored_tables_with_exact_metadata() {
     let spill = SpillRoot::new("table-metadata");
-    let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
+    assert_window_and_stored_metadata(&spill, &spill.0);
+}
+
+#[cfg(windows)]
+#[test]
+#[ignore = "requires DAGEIST_TEST_UNC_ROOT to name an existing writable UNC directory"]
+fn native_worker_loads_windows_and_stored_tables_from_unc_paths() {
+    use std::path::{Component, Prefix};
+
+    let root = PathBuf::from(
+        std::env::var_os("DAGEIST_TEST_UNC_ROOT").expect("an existing writable UNC directory"),
+    );
+    assert!(
+        root.is_absolute()
+            && matches!(root.components().next(), Some(Component::Prefix(prefix))
+                if matches!(prefix.kind(), Prefix::UNC(..) | Prefix::VerbatimUNC(..))),
+        "DAGEIST_TEST_UNC_ROOT must be an absolute UNC path"
+    );
+    let data = SpillRoot::under(&root, "unc-tables");
+    let spill = SpillRoot::new("unc-spill");
+    assert_window_and_stored_metadata(&spill, &data.0);
+}
+
+fn assert_window_and_stored_metadata(spill: &SpillRoot, data: &Path) {
+    let worker = launch_worker(spill, dageist_catalog::compatibility_digest());
     let startup = RequestContext::new(Instant::now() + Duration::from_secs(5));
     let ready = worker.readiness(&startup).expect("a verified Welcome");
     assert!(ready.welcome.capabilities.contains(&Capability::Tables));
     let local = InProcessEngine::new();
     let request = RequestContext::new(Instant::now() + Duration::from_secs(60));
 
-    let parts = spill.0.join("parts");
+    let parts = data.join("parts");
     fs::create_dir(&parts).expect("the table directory");
     write_key_part(
         &parts.join("part-00000.parquet"),
@@ -1352,7 +1379,7 @@ fn native_worker_loads_windows_and_stored_tables_with_exact_metadata() {
         &parts.join("part-00001.parquet"),
         &[Some(45), Some(100), Some(5), Some(200), None],
     );
-    let nulls = spill.0.join("null-keys");
+    let nulls = data.join("null-keys");
     fs::create_dir(&nulls).expect("the null-key directory");
     write_key_part(&nulls.join("part-00000.parquet"), &[None, None]);
 
@@ -1392,8 +1419,8 @@ fn native_worker_loads_windows_and_stored_tables_with_exact_metadata() {
         );
     }
 
-    let missing = spill.0.join("absent-directory");
-    let invalid = spill.0.join("invalid-parquet");
+    let missing = data.join("absent-directory");
+    let invalid = data.join("invalid-parquet");
     fs::create_dir(&invalid).expect("the malformed table directory");
     fs::write(invalid.join("part-00000.parquet"), b"PAR1")
         .expect("write a header without a footer");
@@ -1415,8 +1442,8 @@ fn native_worker_loads_windows_and_stored_tables_with_exact_metadata() {
     );
     assert!(error.to_string().contains("absent_key"), "{error}");
 
-    #[cfg(unix)]
-    non_utf8_table_path(&spill.0, &local, &worker, &request);
+    #[cfg(any(unix, windows))]
+    non_utf8_table_path(data, &local, &worker, &request);
 
     assert_eq!(
         worker
@@ -1654,23 +1681,52 @@ fn table_refusal<T: Debug>(
     worker
 }
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 fn non_utf8_table_path(
     root: &Path,
     local: &InProcessEngine,
     worker: &EngineClient,
     request: &RequestContext,
 ) {
-    use std::ffi::OsStr;
-    use std::os::unix::ffi::OsStrExt;
-
     use dageist_engine_contract::wire::{NativePath, WireOperation};
 
     // Polars validates the path text before filesystem lookup. The local filesystem need not
-    // allow a directory entry with these bytes.
-    let directory = root.join(OsStr::from_bytes(b"keys-\xff"));
+    // permit the native units, but on Windows try the path with actual Parquet data too.
+    #[cfg(unix)]
+    let (directory, native_path) = {
+        use std::ffi::OsStr;
+        use std::os::unix::ffi::OsStrExt;
+
+        let directory = root.join(OsStr::from_bytes(b"keys-\xff"));
+        let native_path = NativePath::Unix(directory.as_os_str().as_bytes().to_vec());
+        (directory, native_path)
+    };
+    #[cfg(windows)]
+    let (directory, native_path) = {
+        use std::ffi::OsString;
+        use std::io::ErrorKind;
+        use std::os::windows::ffi::{OsStrExt, OsStringExt};
+
+        const ERROR_INVALID_NAME: i32 = 123;
+        const ERROR_NO_UNICODE_TRANSLATION: i32 = 1113;
+        let name: Vec<u16> = "keys-".encode_utf16().chain([0xd800]).collect();
+        let directory = root.join(OsString::from_wide(&name));
+        match fs::create_dir(&directory) {
+            Ok(()) => write_key_part(&directory.join("part-00000.parquet"), &[Some(1)]),
+            // Different filesystems can refuse names with unpaired UTF-16 units.
+            Err(error)
+                if error.kind() == ErrorKind::InvalidInput
+                    || matches!(
+                        error.raw_os_error(),
+                        Some(ERROR_INVALID_NAME | ERROR_NO_UNICODE_TRANSLATION)
+                    ) => {}
+            Err(error) => panic!("create the table path with an unpaired UTF-16 unit: {error}"),
+        }
+        let native_path = NativePath::Windows(directory.as_os_str().encode_wide().collect());
+        (directory, native_path)
+    };
     let operation = WireOperation::OpenParquet {
-        directory: NativePath::from_path(&directory).expect("capture the raw Unix bytes"),
+        directory: NativePath::from_path(&directory).expect("capture the original path units"),
     };
     let encoded = serde_json::to_vec(&operation).expect("encode the table request");
     let WireOperation::OpenParquet { directory: decoded } =
@@ -1678,10 +1734,7 @@ fn non_utf8_table_path(
     else {
         panic!("expected an OpenParquet request");
     };
-    let NativePath::Unix(bytes) = &decoded else {
-        panic!("expected Unix path bytes");
-    };
-    assert_eq!(bytes.as_slice(), directory.as_os_str().as_bytes());
+    assert_eq!(decoded, native_path);
     assert_eq!(
         decoded.into_path().expect("construct the native path"),
         directory
