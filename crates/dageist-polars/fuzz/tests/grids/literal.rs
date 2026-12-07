@@ -1161,11 +1161,11 @@ fn known_panics_the_walk_does_not_refuse_yet() -> Vec<Known<Kind>> {
             Kind::PolarsPanicked,
             Pattern::new()
                 .is("column", "Boolean")
-                .is("parameter", "Expr.floordiv(other)")
+                .one_of("parameter", ["Expr.floordiv(other)", "Expr.truncdiv(other)"])
                 .is("order", "the literal first"),
-            "a number with a fraction floor divided by a column of `Boolean`, which Polars panics on \
-             where its kernel borrows the column as a series of floats, in every cell, which the \
-             walk does not refuse yet",
+            "a number with a fraction floor divided, or divided with the quotient rounded toward \
+             zero, by a column of `Boolean`, which Polars panics on where its kernel borrows the \
+             column as a series of floats, in every cell, which the walk does not refuse yet",
         )
         .saying("cannot get ref Float64 from Boolean")
         .shared(),
@@ -1330,6 +1330,21 @@ fn known_ambiguous_dtypes() -> Known<Kind> {
          array, in is_close on either side or in fill_null, which the walk allows (#227)",
     )
     .saying("got invalid or ambiguous dtypes")
+}
+
+fn known_x_log_y_beside_a_number() -> Known<Kind> {
+    Known::new(
+        Kind::PolarsRefusesOnly,
+        Pattern::new()
+            .is("parameter", "Expr.x_log_y(y)")
+            .is("dtype", "none")
+            .is("order", "the literal first"),
+        "Polars refuses a column that is no number, a text, a list, an array, a struct or nulls, as \
+         the exponent of a number typed without a dtype, which the walk leaves not known beside \
+         other dtypes, as it does the arithmetic of text (#227)",
+    )
+    .saying("as argument")
+    .shared()
 }
 
 fn known_bitwise_flags() -> Known<Kind> {
@@ -1658,6 +1673,7 @@ fn known_struct_met_by_other_temporal_literals() -> [Known<Kind>; 2] {
                     "Expr.sub(other)",
                     "Expr.mul(other)",
                     "Expr.floordiv(other)",
+                    "Expr.truncdiv(other)",
                     "Expr.mod(other)",
                 ],
             ),
@@ -1734,6 +1750,7 @@ fn known_strict_default_of_the_column() -> Known<Kind> {
 fn known_numbers_beside_what_is_no_number() -> Vec<Known<Kind>> {
     vec![
         known_ambiguous_dtypes(),
+        known_x_log_y_beside_a_number(),
         known_bitwise_flags(),
         known_text_arithmetic(),
         known_text_division(),
@@ -2067,15 +2084,17 @@ fn known_arithmetic_refused_on_the_rows() -> Vec<Known<Kind>> {
                         "Expr.mul(other)",
                         "Expr.mod(other)",
                         "Expr.floordiv(other)",
+                        "Expr.truncdiv(other)",
                     ],
                 ),
-            "Polars refuses to subtract, multiply, take the remainder of or floor divide a struct \
-             with a field of text by a text, a text of a number or a null given a dtype, on either \
-             side, when the rows run, which the walk allows (#370)",
+            "Polars refuses to subtract, multiply, take the remainder of or divide a struct with a \
+             field of text by a text, a text of a number or a null given a dtype, on either side, \
+             when the rows run, which the walk allows (#370)",
         )
         .saying_one_of(&[
             "operation not supported for dtypes `str` and `str`",
             "floor_div operation not supported for dtype `str`",
+            "trunc_div operation not supported for dtype `str`",
         ]),
         Known::new(
             Kind::PolarsRefusesOnly,
@@ -2089,6 +2108,7 @@ fn known_arithmetic_refused_on_the_rows() -> Vec<Known<Kind>> {
                         "Expr.mul(other)",
                         "Expr.mod(other)",
                         "Expr.floordiv(other)",
+                        "Expr.truncdiv(other)",
                     ],
                 )
                 .is("order", "the literal first"),
@@ -2100,19 +2120,27 @@ fn known_arithmetic_refused_on_the_rows() -> Vec<Known<Kind>> {
             Kind::PolarsRefusesOnly,
             Pattern::new()
                 .is("column", "Null")
-                .is("parameter", "Expr.floordiv(other)")
+                .one_of("parameter", ["Expr.floordiv(other)", "Expr.truncdiv(other)"])
                 .is("order", "the column first"),
-            "Polars refuses to floor divide a column of the dtype Null when the rows run, which the \
-             walk allows (#370)",
+            "Polars refuses to divide a column of the dtype Null when the rows run, which the walk \
+             allows (#370)",
         )
-        .saying("floor_div operation not supported for dtype `null`"),
+        .saying_one_of(&[
+            "floor_div operation not supported for dtype `null`",
+            "trunc_div operation not supported for dtype `null`",
+        ]),
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
                 .starts("column", "Decimal(")
                 .one_of(
                     "parameter",
-                    ["Expr.floordiv(other)", "Expr.mod(other)", "Expr.truediv(other)"],
+                    [
+                        "Expr.floordiv(other)",
+                        "Expr.truncdiv(other)",
+                        "Expr.mod(other)",
+                        "Expr.truediv(other)",
+                    ],
                 )
                 .is("order", "the column first"),
             "Polars refuses to divide a decimal by zero when the rows run. The value decides, which \

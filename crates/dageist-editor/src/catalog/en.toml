@@ -4091,3 +4091,81 @@ label = "values needed"
 [entries."Expr.rolling_kurtosis".parameters.center]
 name = "center"
 label = "result in the middle of the window"
+
+[entries."Expr.str.normalize"]
+name = "str.normalize"
+hint = "text in a Unicode normal form"
+
+[entries."Expr.str.normalize".parameters.form]
+name = "form"
+label = "form"
+
+[entries."Expr.str.normalize".parameters.form.choices]
+NFC = "NFC"
+NFKC = "NFKC"
+NFD = "NFD"
+NFKD = "NFKD"
+
+[entries."Expr.str.encode"]
+name = "str.encode"
+hint = "text written in hexadecimal or base64"
+
+[entries."Expr.str.encode".parameters.encoding]
+name = "encoding"
+label = "written in"
+
+[entries."Expr.str.encode".parameters.encoding.choices]
+hex = "hex"
+base64 = "base64"
+
+[entries."Expr.str.from_code_point"]
+name = "str.from_code_point"
+hint = "the character of each Unicode code point"
+
+[entries."Expr.str.json_path_match"]
+name = "str.json_path_match"
+hint = "the value at a JSON path in text"
+
+[entries."Expr.str.json_path_match".parameters.json_path]
+name = "json_path"
+label = "path"
+
+[entries."Expr.log10"]
+name = "log10"
+hint = "logarithm to the base 10"
+
+[entries."Expr.x_log_y"]
+name = "x_log_y"
+hint = "the value times the logarithm of another, to a base"
+
+[entries."Expr.x_log_y".parameters.y]
+name = "y"
+label = "times the logarithm of"
+
+[entries."Expr.x_log_y".parameters.base]
+name = "base"
+label = "to the base"
+
+[entries."Expr.truncdiv"]
+name = "truncdiv"
+hint = "divided by another value, rounded toward zero"
+
+[entries."Expr.truncdiv".parameters.other]
+name = "other"
+label = "divided by"
+
+[entries."Expr.peak_max"]
+name = "peak_max"
+hint = "true where a value is higher than the ones beside it"
+
+[entries."Expr.peak_min"]
+name = "peak_min"
+hint = "true where a value is lower than the ones beside it"
+
+[entries."Expr.hash"]
+name = "hash"
+hint = "a whole number made of each value"
+
+[entries."Expr.hash".parameters.seed]
+name = "seed"
+label = "seed"

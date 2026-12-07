@@ -421,7 +421,7 @@ impl Constant {
 
 /// The operators that Polars builds a binary expression of, whose result it cannot read as a
 /// constant: it panics on each but the difference.
-const CALCULATIONS: [&str; 16] = [
+const CALCULATIONS: [&str; 17] = [
     "Expr.add",
     "Expr.and_",
     "Expr.eq",
@@ -437,6 +437,7 @@ const CALCULATIONS: [&str; 16] = [
     "Expr.ne_missing",
     "Expr.or_",
     "Expr.truediv",
+    "Expr.truncdiv",
     "Expr.xor",
 ];
 
@@ -665,6 +666,18 @@ pub fn names<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, &'a str)> 
         }
     }
     names
+}
+
+/// The JSON paths the call was given, each by its parameter's name and the text as typed: the path
+/// `json_path_match` reads, which Polars compiles before it reads a row.
+pub fn json_paths<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, &'a str)> {
+    if entry.id().as_str() != "Expr.str.json_path_match" {
+        return Vec::new();
+    }
+    names(call, entry)
+        .into_iter()
+        .filter(|(name, _)| *name == "json_path")
+        .collect()
 }
 
 /// The whole numbers the call was given, each by its parameter's name.

@@ -369,6 +369,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("Expr.ge", Build::Expression(arithmetic::ge)),
     ("Expr.gt", Build::Expression(arithmetic::gt)),
     ("Expr.has_nulls", Build::Expression(unary::has_nulls)),
+    ("Expr.hash", Build::Expression(values::hash)),
     ("Expr.head", Build::Expression(ordering::head)),
     ("Expr.implode", Build::Expression(ordering::implode)),
     ("Expr.is_between", Build::Expression(arithmetic::is_between)),
@@ -472,6 +473,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("Expr.list.unique", Build::Expression(nested::list_unique)),
     ("Expr.list.var", Build::Expression(nested::list_var)),
     ("Expr.log", Build::Expression(arithmetic::log)),
+    ("Expr.log10", Build::Expression(arithmetic::log10)),
     ("Expr.log1p", Build::Expression(unary::log1p)),
     ("Expr.lt", Build::Expression(arithmetic::lt)),
     ("Expr.max", Build::Expression(aggregates::max)),
@@ -492,6 +494,8 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("Expr.or_", Build::Expression(arithmetic::or_)),
     ("Expr.over", Build::Expression(ordering::over)),
     ("Expr.pct_change", Build::Expression(ordering::pct_change)),
+    ("Expr.peak_max", Build::Expression(unary::peak_max)),
+    ("Expr.peak_min", Build::Expression(unary::peak_min)),
     ("Expr.pow", Build::Expression(arithmetic::pow)),
     ("Expr.product", Build::Expression(unary::product)),
     ("Expr.quantile", Build::Expression(aggregates::quantile)),
@@ -596,6 +600,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         "Expr.str.count_matches",
         Build::Expression(strings::str_count_matches),
     ),
+    ("Expr.str.encode", Build::Expression(strings::str_encode)),
     (
         "Expr.str.ends_with",
         Build::Expression(strings::str_ends_with),
@@ -614,8 +619,16 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         Build::Expression(strings::str_extract_groups),
     ),
     ("Expr.str.find", Build::Expression(strings::str_find)),
+    (
+        "Expr.str.from_code_point",
+        Build::Expression(unary::str_from_code_point),
+    ),
     ("Expr.str.head", Build::Expression(strings::str_head)),
     ("Expr.str.join", Build::Expression(strings::str_join)),
+    (
+        "Expr.str.json_path_match",
+        Build::Expression(strings::str_json_path_match),
+    ),
     (
         "Expr.str.len_bytes",
         Build::Expression(unary::str_len_bytes),
@@ -623,6 +636,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     (
         "Expr.str.len_chars",
         Build::Expression(unary::str_len_chars),
+    ),
+    (
+        "Expr.str.normalize",
+        Build::Expression(strings::str_normalize),
     ),
     ("Expr.str.pad_end", Build::Expression(strings::str_pad_end)),
     (
@@ -723,6 +740,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("Expr.top_k", Build::Expression(ordering::top_k)),
     ("Expr.truediv", Build::Expression(arithmetic::truediv)),
     ("Expr.truncate", Build::Expression(arithmetic::truncate)),
+    ("Expr.truncdiv", Build::Expression(arithmetic::truncdiv)),
     ("Expr.unique", Build::Expression(ordering::unique)),
     (
         "Expr.unique_counts",
@@ -733,6 +751,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         Build::Expression(structs::value_counts),
     ),
     ("Expr.var", Build::Expression(aggregates::variance)),
+    ("Expr.x_log_y", Build::Expression(arithmetic::x_log_y)),
     ("Expr.xor", Build::Expression(arithmetic::xor)),
     ("LazyFrame.drop", Build::Frame(frames::frame_drop)),
     ("LazyFrame.drop_nans", Build::Frame(frames::frame_drop_nans)),

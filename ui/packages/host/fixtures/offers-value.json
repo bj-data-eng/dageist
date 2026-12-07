@@ -2169,6 +2169,20 @@
       "slots": []
     },
     {
+      "entry": "Expr.hash",
+      "verdict": {
+        "kind": "allowed",
+        "result": "UInt64",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.head",
       "verdict": {
         "kind": "allowed",
@@ -2983,6 +2997,22 @@
       "slots": []
     },
     {
+      "entry": "Expr.log10",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "schema"
+          },
+          "reason": "`log` operation not supported for dtype `datetime[μs]` as argument 0"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.log1p",
       "verdict": {
         "kind": "refused",
@@ -3278,6 +3308,34 @@
           "shown": "1"
         }
       },
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.peak_max",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Boolean",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.peak_min",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Boolean",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
       "leftOut": null,
       "slots": []
     },
@@ -3945,6 +4003,22 @@
       "slots": []
     },
     {
+      "entry": "Expr.str.encode",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "rows"
+          },
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.str.ends_with",
       "verdict": {
         "kind": "refused",
@@ -4041,6 +4115,22 @@
       "slots": []
     },
     {
+      "entry": "Expr.str.from_code_point",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "rows"
+          },
+          "reason": "expected an integer code point, got datetime[μs]"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.str.head",
       "verdict": {
         "kind": "refused",
@@ -4071,6 +4161,22 @@
       "slots": []
     },
     {
+      "entry": "Expr.str.json_path_match",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "rows"
+          },
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.str.len_bytes",
       "verdict": {
         "kind": "refused",
@@ -4088,6 +4194,22 @@
     },
     {
       "entry": "Expr.str.len_chars",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "rows"
+          },
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.str.normalize",
       "verdict": {
         "kind": "refused",
         "refusal": {
@@ -4733,6 +4855,22 @@
       "slots": []
     },
     {
+      "entry": "Expr.truncdiv",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "schema"
+          },
+          "reason": "trunc_div not allowed on datetime[μs] and i8"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.unique",
       "verdict": {
         "kind": "allowed",
@@ -4784,6 +4922,22 @@
             "stage": "schema"
           },
           "reason": "`var` operation not supported for dtype `datetime[μs]`"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.x_log_y",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "schema"
+          },
+          "reason": "`x_log_y` operation not supported for dtype `datetime[μs]` as argument 0"
         }
       },
       "argument": null,

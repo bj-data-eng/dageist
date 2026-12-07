@@ -2895,6 +2895,9 @@ impl Gen<'_> {
                 // How a moment is written: ISO in its two forms, and the formats of the calendar
                 // and of the clock, some of which a date or a time of day has no part for.
                 "format" => self.draw.pick(&FORMATS),
+                // The path of a JSON match: paths Polars reads, and some it cannot compile, which
+                // it refuses whatever the text.
+                "json_path" => self.draw.pick(&["$.a", "$", "$[0]", "$..a", "a", "", "$."]),
                 other => panic!("the generator does not know what to give {other}"),
             };
             texts.push((name, Value::String(value.to_owned())));

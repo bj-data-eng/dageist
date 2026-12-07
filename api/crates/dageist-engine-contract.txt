@@ -1372,11 +1372,13 @@ pub dageist_engine_contract::Rule::FoldedFunctionIsNoJoinKey
 pub dageist_engine_contract::Rule::GroupKeysDependOnTheTable
 pub dageist_engine_contract::Rule::GroupWindowReadsTheTable
 pub dageist_engine_contract::Rule::GroupedNamesAreDistinct
+pub dageist_engine_contract::Rule::HashSeedIsUnsigned
 pub dageist_engine_contract::Rule::HavingCastsToBoolean
 pub dageist_engine_contract::Rule::HavingGivesOneValue
 pub dageist_engine_contract::Rule::IntegerBaseFitsThirtyTwoBits
 pub dageist_engine_contract::Rule::IsInTakesAList
 pub dageist_engine_contract::Rule::JoinKeyNamesAreNotRepeated
+pub dageist_engine_contract::Rule::JsonPathIsValid
 pub dageist_engine_contract::Rule::KeptOrderNeedsKeysOfTheRows
 pub dageist_engine_contract::Rule::KeyIsElementwise
 pub dageist_engine_contract::Rule::LiteralBesideValuesInAGroup
@@ -1410,7 +1412,7 @@ pub dageist_engine_contract::Rule::WindowInputIsNotWidened
 pub dageist_engine_contract::Rule::WrittenNamesAreDistinct
 pub dageist_engine_contract::Rule::ZfillWidthFits
 impl dageist_engine_contract::Rule
-pub const dageist_engine_contract::Rule::ALL: [Self; 56]
+pub const dageist_engine_contract::Rule::ALL: [Self; 58]
 pub fn dageist_engine_contract::Rule::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::Rule::name(self) -> &'static str
 impl core::fmt::Display for dageist_engine_contract::Rule

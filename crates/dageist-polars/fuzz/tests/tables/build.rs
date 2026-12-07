@@ -50,6 +50,8 @@ pub(super) fn required_values(entry: &Entry) -> Vec<(&'static str, Argument)> {
                             ]),
                         ));
                     }
+                    // The path of a JSON match, which any text reads as one: the value at the key `a`.
+                    _ if parameter.name() == "json_path" => Argument::String("$.a".to_owned()),
                     _ => return None,
                 },
                 _ => return None,

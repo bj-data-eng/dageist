@@ -175,6 +175,16 @@ pub(super) fn in_polars_words(
             Err(QueryError::Engine(error)) => return Err(error),
         }
     }
+    // A JSON path Polars cannot compile is refused in Polars' words, whatever follows it.
+    for (_, text) in chosen.json_paths {
+        match questions.engine.check_json_path(questions.request, text) {
+            Ok(()) => {}
+            Err(QueryError::Rejected(said)) => {
+                return Ok(Some(rule_refusal_because(Rule::JsonPathIsValid, &said)));
+            }
+            Err(QueryError::Engine(error)) => return Err(error),
+        }
+    }
     // A duration Polars does not read is refused in Polars' words, whatever follows it.
     if !chosen.durations.is_empty() || chosen.unread_rounds {
         let unit = chosen.unit.unwrap_or(TimeUnit::Microseconds);

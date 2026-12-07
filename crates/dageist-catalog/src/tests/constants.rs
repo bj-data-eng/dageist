@@ -65,6 +65,7 @@ fn a_calculation_by_any_other_operator_is_what_polars_panics_on() {
         "Expr.add",
         "Expr.mul",
         "Expr.floordiv",
+        "Expr.truncdiv",
         "Expr.mod",
         "Expr.eq",
         "Expr.lt",

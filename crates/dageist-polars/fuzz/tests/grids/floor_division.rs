@@ -1,12 +1,12 @@
-//! A floor division by a null, with the receiver a number typed without a dtype, which Polars keeps
-//! open, and every other receiver beside it.
+//! A floor division, and a division that rounds toward zero, by a null, with the receiver a number
+//! typed without a dtype, which Polars keeps open, and every other receiver beside it.
 //!
 //! Polars divides an open number by a null through a kernel that borrows the null as a series
 //! of the dtype the open number falls back to, and panics where it is none, in both of its
 //! engines, so that the engine that asks it ends its process. A number that a call settles, a
 //! typed number, a column and an aggregate are divided by the same null and give a null. The
-//! grid crosses every receiver with every divisor in a select and in the aggregates of a group
-//! by, and holds the walk to what Polars does with each.
+//! grid crosses every receiver with every divisor, for `floordiv` and for `truncdiv`, in a select
+//! and in the aggregates of a group by, and holds the walk to what Polars does with each.
 
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Grid, Known};
@@ -27,8 +27,35 @@ enum Place {
     Aggregate,
 }
 
+/// The two divisions: the one that rounds toward minus infinity and the one that rounds toward zero.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Division {
+    Floor,
+    Truncate,
+}
+
+impl Division {
+    const fn id(self) -> &'static str {
+        match self {
+            Self::Floor => "Expr.floordiv",
+            Self::Truncate => "Expr.truncdiv",
+        }
+    }
+}
+
+fn divisions() -> Choices<Division> {
+    Choices::of(
+        "division",
+        [
+            ("Expr.floordiv", Division::Floor),
+            ("Expr.truncdiv", Division::Truncate),
+        ],
+    )
+}
+
 #[derive(Default)]
 struct Point {
+    division: Option<Division>,
     place: Option<Place>,
     receiver: Option<Value>,
     divisor: Option<Value>,
@@ -165,10 +192,11 @@ fn divisors() -> Choices<Value> {
 
 fn case(point: &Point) -> Result<Case, String> {
     let place = point.place.ok_or("no place")?;
+    let by = point.division.ok_or("no division")?;
     let division = then(
         point.receiver.clone().ok_or("no receiver")?,
         [call(
-            "Expr.floordiv",
+            by.id(),
             json!({ "other": point.divisor.clone().ok_or("no divisor")? }),
         )],
     );
@@ -199,6 +227,9 @@ fn known() -> Vec<Known<Kind>> {
 fn a_floor_division_by_a_null_is_what_polars_says_for_every_receiver() {
     let question = Question::any_refusal().at(Depth::Rows);
     Grid::<Point>::new("floor-division-by-a-null")
+        .axis(divisions(), |point, division| {
+            point.division = Some(*division)
+        })
         .axis(places(), |point, place| point.place = Some(*place))
         .axis(receivers(), |point, receiver| {
             point.receiver = Some(receiver.clone());
@@ -207,5 +238,5 @@ fn a_floor_division_by_a_null_is_what_polars_says_for_every_receiver() {
             point.divisor = Some(divisor.clone());
         })
         .judge(|point| question.judge(case(point)))
-        .assert_agree(&known(), 200);
+        .assert_agree(&known(), 6_000);
 }

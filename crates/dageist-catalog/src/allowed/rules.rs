@@ -103,8 +103,14 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::LookupListIsTyped => {
             "a value made of literals alone, or that reads a whole number other than an Int32, may not be looked up with is_in in a list gathered from numbers typed without a dtype, as a repeat of one is, or what the calls that keep it open make of it, nor in what the calls that keep a list make of such a list: Polars makes the set to look in as a series of the open dtype, which it cannot make, and panics, for a value of literals; the open numbers fall back to an Int32, which a whole number of another dtype is refused beside, or panics beside where a group by or a window runs it in memory, so give the numbers a dtype, or cast the column to an Int32"
         }
+        Rule::HashSeedIsUnsigned => {
+            "the seed `hash` is given, where it is typed in, is a whole number from nothing: Python passes it to Polars as an unsigned whole number of 64 bits and refuses a seed below nothing before it asks Polars, whatever the values, on a table with rows or none"
+        }
+        Rule::JsonPathIsValid => {
+            "a JSON path typed in must be one Polars can compile, as `$.a` and `$[0]` are and `a`, an empty text and `$.` are not: Polars compiles the path before it reads a row and refuses one it cannot, whatever the values, on a table with rows or none, in both its engines; a text that is no JSON, or holds nothing at a path that compiles, gives a null where the rows are read"
+        }
         Rule::OpenNumberIsNotFloorDividedByANull => {
-            "a number typed without a dtype, or one that the calls that keep it open make of it, may not be floor divided by a null typed without a dtype, given the dtype Null or made of such nulls: Polars divides it through a kernel that borrows the null as a series of the dtype the open number falls back to, and panics where it is none, in both its engines; divide a number of a dtype of its own, a column or an aggregate, or give the null a dtype"
+            "a number typed without a dtype, or one that the calls that keep it open make of it, may not be divided by a null typed without a dtype with `floordiv` or `truncdiv`, given the dtype Null or made of such nulls: Polars divides it through a kernel that borrows the null as a series of the dtype the open number falls back to, and panics where it is none, in both its engines; divide a number of a dtype of its own, a column or an aggregate, or give the null a dtype"
         }
         Rule::MomentIsNotShiftedInAnOpenNumber => {
             "a date, a moment, a length of time or a time of day may not be shifted with a fill that is a number typed without a dtype, or one that the calls that keep it open make of it: Polars plans the shift as the dtype of what it shifts and builds the fill as another, and its streaming engine panics where it reads the values it built, in some places and not in others, so the fill is required to have a dtype wherever the shift stands; give the fill a dtype, as `pl.lit(1, dtype=pl.Int64)` does, or leave the fill out"
@@ -213,6 +219,8 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::MomentsShareAZone
         | Rule::NanosecondMomentIsHeld
         | Rule::NanosecondMomentHasAYear
+        | Rule::HashSeedIsUnsigned
+        | Rule::JsonPathIsValid
         | Rule::FieldIsOfTheStruct
         | Rule::FieldNamesFitTheStruct
         | Rule::GroupKeysDependOnTheTable
@@ -330,9 +338,22 @@ pub fn forbids_receiver(entry: &str, receiver: &Dtype) -> Option<(Rule, String)>
 /// why: a rolling window that needs more samples than it holds, which Polars refuses for the sum,
 /// the smallest, the largest, the mean, the median, the standard deviation, the variance, a quantile
 /// and a rank of a count of values. A quantile's window is 2 values where it is not given. The skew
-/// and the kurtosis are given nothing for it.
+/// and the kurtosis are given nothing for it. The seed of `hash` is a whole number from nothing, which
+/// Python passes on as an unsigned one.
 #[must_use]
 pub fn forbids_numbers(entry: &str, numbers: &[(&str, i64)]) -> Option<(Rule, String)> {
+    if entry == "Expr.hash" {
+        let seed = numbers.iter().find(|(name, _)| *name == "seed")?.1;
+        return (seed < 0).then(|| {
+            (
+                Rule::HashSeedIsUnsigned,
+                format!(
+                    "the seed {seed} is below nothing, which Python cannot convert to the \
+                     unsigned whole number it passes to Polars"
+                ),
+            )
+        });
+    }
     let default = match entry {
         "Expr.rolling_quantile" => Some(2),
         "Expr.rolling_sum"
@@ -816,6 +837,8 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::MomentsShareAZone
         | Rule::NanosecondMomentIsHeld
         | Rule::NanosecondMomentHasAYear
+        | Rule::HashSeedIsUnsigned
+        | Rule::JsonPathIsValid
         | Rule::FieldIsOfTheStruct
         | Rule::FieldNamesFitTheStruct
         | Rule::GroupedNamesAreDistinct

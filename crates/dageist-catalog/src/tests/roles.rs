@@ -88,6 +88,8 @@ fn only_the_operands_the_fill_the_row_count_the_power_the_divisors_and_the_share
             ("Expr.tail", "n", Role::Count),
             ("Expr.top_k", "k", Role::Count),
             ("Expr.truediv", "other", Role::Divisor),
+            ("Expr.truncdiv", "other", Role::FloorDivisor),
+            ("Expr.x_log_y", "y", Role::Operand),
             ("Expr.xor", "other", Role::Operand),
         ]
     );

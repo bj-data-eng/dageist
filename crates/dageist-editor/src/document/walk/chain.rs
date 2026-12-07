@@ -38,8 +38,8 @@ use dageist_catalog::allowed::{
     rule_refusal,
 };
 use dageist_catalog::call::{
-    constants, durations, floats, moment_parts, names, numbers, patterns, read_as, time_zones,
-    unread_rounds, zfill_too_wide,
+    constants, durations, floats, json_paths, moment_parts, names, numbers, patterns, read_as,
+    time_zones, unread_rounds, zfill_too_wide,
 };
 use dageist_catalog::{Applies, Counting};
 use dageist_engine_contract::{
@@ -1207,6 +1207,7 @@ impl Walker<'_> {
             .map(|(name, word)| (name.as_str(), word.as_str()))
             .collect();
         let patterns = patterns(link, entry);
+        let json_paths = json_paths(link, entry);
         let durations = durations(link, entry);
         let unread_rounds = unread_rounds(link, entry);
         let moment = moment_parts(link, entry);
@@ -1301,6 +1302,7 @@ impl Walker<'_> {
                     .with_unclassed(&unjudged)
                     .with_options(&words)
                     .with_patterns(&patterns)
+                    .with_json_paths(&json_paths)
                     .with_durations(&durations)
                     .with_unread_rounds(unread_rounds)
                     .with_moment(moment)
@@ -1477,6 +1479,7 @@ impl Walker<'_> {
             .with_unclassed(&unclassed)
             .with_options(&words)
             .with_patterns(&patterns)
+            .with_json_paths(&json_paths)
             .with_durations(&durations)
             .with_unread_rounds(unread_rounds)
             .with_moment(moment)

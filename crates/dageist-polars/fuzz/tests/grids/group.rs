@@ -1370,6 +1370,17 @@ fn predicates_known() -> Vec<Known<Kind>> {
         .saying("cannot cast List type (inner: 'UInt32', to: 'Boolean')"),
         Known::new(
             Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("class", "Decimal(10, 2)")
+                .is("predicate", "the values, Expr.x_log_y")
+                .is("predicates", "one"),
+            "the logarithm of the values of a group of decimals beside the values is a list of \
+             floats for each group, which Polars cannot cast to the Boolean that having needs; the \
+             walk lets it through (#257)",
+        )
+        .saying("cannot cast List type (inner: 'Float64', to: 'Boolean')"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
             one.clone(),
             "Polars cannot cast a non-null text or temporal result of a single predicate to a \
              flag; the walk lets these results through (#257)",

@@ -3,7 +3,8 @@
 use super::super::refusals::zfill_width;
 use super::super::{Arguments, BuildError, PatternMeans, backend_error};
 use super::reading::{index, one_character, pattern_with_literal, whole};
-use polars::prelude::{Expr, NULL, lit};
+use dageist_catalog::choices::{TEXT_ENCODING, UNICODE_FORM};
+use polars::prelude::{Expr, NULL, UnicodeForm, lit};
 
 /// The characters a trim takes off, which Python makes the null literal where none are given, and
 /// then Polars trims whitespace.
@@ -182,4 +183,39 @@ pub(super) fn str_extract_groups(expr: Expr, arguments: &Arguments) -> Result<Ex
 
 pub(super) fn str_escape_regex(expr: Expr, _arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(expr.str().escape_regex())
+}
+
+/// The Unicode normal form named by Python's `form`, `NFC` where none is given.
+pub(super) fn str_normalize(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let form = match arguments.choice("form", UNICODE_FORM, "NFC")? {
+        "NFKC" => UnicodeForm::NFKC,
+        "NFD" => UnicodeForm::NFD,
+        "NFKD" => UnicodeForm::NFKD,
+        _ => UnicodeForm::NFC,
+    };
+    Ok(expr.str().normalize(form))
+}
+
+/// Python's `encode`, which dispatches on its required `encoding` to the method of Polars that writes
+/// hexadecimal or base64, and refuses any other word before it asks Polars.
+pub(super) fn str_encode(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    if arguments.get("encoding").is_none() {
+        return Err(BuildError::Missing {
+            parameter: "encoding".into(),
+        });
+    }
+    Ok(match arguments.choice("encoding", TEXT_ENCODING, "hex")? {
+        "base64" => expr.str().base64_encode(),
+        _ => expr.str().hex_encode(),
+    })
+}
+
+/// The value at the path, a text typed in, as Python's `json_path_match` takes it.
+pub(super) fn str_json_path_match(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let path = arguments
+        .string("json_path")?
+        .ok_or_else(|| BuildError::Missing {
+            parameter: "json_path".into(),
+        })?;
+    Ok(expr.str().json_path_match(lit(path)))
 }

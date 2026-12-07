@@ -23,6 +23,9 @@ pub struct Chosen<'a> {
     pub(in crate::allowed) options: &'a [(&'a str, &'a str)],
     pub(super) unclassed: &'a [&'a str],
     pub(in crate::allowed) patterns: &'a [(&'a str, &'a str)],
+    /// The JSON paths given to the parameters that hold one, each by the parameter's name and the text
+    /// as typed.
+    pub(in crate::allowed) json_paths: &'a [(&'a str, &'a str)],
     pub(super) durations: &'a [(&'a str, &'a str, DurationUse)],
     /// A round is given a length that is no text typed in, which Polars reads when it runs the rows.
     pub(super) unread_rounds: bool,
@@ -108,6 +111,14 @@ impl<'a> Chosen<'a> {
     #[must_use]
     pub const fn with_patterns(mut self, patterns: &'a [(&'a str, &'a str)]) -> Self {
         self.patterns = patterns;
+        self
+    }
+
+    /// The JSON paths given to the parameters that hold one, each by the parameter's name and the text
+    /// as typed. A path Polars cannot compile is refused in Polars' words.
+    #[must_use]
+    pub const fn with_json_paths(mut self, json_paths: &'a [(&'a str, &'a str)]) -> Self {
+        self.json_paths = json_paths;
         self
     }
 

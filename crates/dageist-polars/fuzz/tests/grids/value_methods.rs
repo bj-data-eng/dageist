@@ -38,6 +38,9 @@
 //!
 //! What the axes leave out, and why:
 //!
+//! - a seed above the largest whole number of 64 bits with a sign is left out of the seeds, which a
+//!   document cannot write, and a whole number that a float of 64 bits does not hold exactly is left
+//!   out of the bases, which a document writes as the nearest float;
 //! - the words, the paths, the operands, the bases and the seeds are crossed with the receiver that
 //!   the method takes, and with the forms that read it, only where the cell varies them: the grid
 //!   of the receivers crosses every class and every form;
@@ -664,15 +667,16 @@ fn operands_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The bases and seeds a bound lies between: each side of zero, one, and the edges of 64 bits.
+/// The seeds a bound lies between: each side of nothing, and the edges of the whole numbers of 64 bits.
 const SEED_EDGES: [i64; 6] = [i64::MIN, -1, 0, 1, i64::MAX - 1, i64::MAX];
 
-/// The seeds `hash` is given: the framework's edges of the whole numbers at the run's scale, and
-/// the edges of a seed, which that thinning may drop.
+/// The seeds `hash` is given: the whole numbers a quick run keeps one of each kind of, the edges of a
+/// seed, which are each side of nothing and of the largest whole number of 64 bits, and the numbers
+/// with a fraction at the run's scale, which a document holds no seed as.
 fn seeds() -> Choices<Written> {
     let mut axis = Choices::new("seed");
     let mut kept: Vec<Written> = Vec::new();
-    for (label, written) in literals::of_run(literals::edge_integers(), 4).iter() {
+    for (label, written) in whole_numbers().iter() {
         kept.push(written.clone());
         axis = axis.with(label.to_owned(), written.clone());
     }
@@ -685,21 +689,51 @@ fn seeds() -> Choices<Written> {
     for (label, written) in literals::of_run(literals::edge_floats(), 4).iter() {
         axis = axis.with(label.to_owned(), written.clone());
     }
-    axis
+    axis.leave_out(
+        "9223372036854775808 to 18446744073709551615",
+        "Python and Polars take a seed up to the largest unsigned whole number of 64 bits, and a \
+         document holds a whole number of 64 bits with a sign, so a seed above its largest cannot \
+         be written",
+    )
 }
 
-/// The bases `x_log_y` is given: the framework's edges of the numbers with a fraction and of the
-/// whole numbers at the run's scale, and the bases a logarithm reads differently, which that
-/// thinning may drop: zero, one, below zero and between zero and one.
+/// A whole number as the number with a fraction a document writes it as for a parameter that takes
+/// a number, which is the same value where a float of 64 bits holds it exactly.
+fn written_as_a_number(number: i64) -> Option<Written> {
+    let float = number as f64;
+    // `as i128` does not saturate, as `as i64` does at the top.
+    (float as i128 == i128::from(number)).then_some(Written::Float(float))
+}
+
+/// The bases `x_log_y` is given: the framework's edges of the numbers with a fraction at the run's
+/// scale, the whole numbers a quick run keeps one of each kind of, written as numbers, and the bases
+/// a logarithm reads differently, which that thinning may drop: zero, one, below zero, between zero
+/// and one, and the bases of a decimal logarithm, of a binary one and of a natural one.
 fn bases() -> Choices<Written> {
     let mut axis = Choices::new("base");
     let mut kept: Vec<Written> = Vec::new();
-    for (label, written) in literals::of_run(literals::edge_floats(), 4)
-        .iter()
-        .chain(literals::of_run(literals::edge_integers(), 4).iter())
-    {
+    for (label, written) in literals::of_run(literals::edge_floats(), 4).iter() {
         kept.push(written.clone());
         axis = axis.with(label.to_owned(), written.clone());
+    }
+    for (label, written) in whole_numbers().iter() {
+        let Written::Integer(number) = written else {
+            continue;
+        };
+        match written_as_a_number(*number) {
+            Some(float) if !kept.contains(&float) => {
+                axis = axis.with(format!("{label} as a number"), float.clone());
+                kept.push(float);
+            }
+            Some(_) => {}
+            None => {
+                axis = axis.leave_out(
+                    label.to_owned(),
+                    "a whole number that a float of 64 bits does not hold exactly is written as the \
+                     nearest float, which the edges of the numbers with a fraction hold",
+                );
+            }
+        }
     }
     for number in [0.0, 1.0, -1.0, 0.5, 2.0, 10.0, std::f64::consts::E] {
         let written = Written::Float(number);
@@ -814,6 +848,160 @@ fn settings_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
+/// The labels of the words of the grid of the words that Python refuses: the words of
+/// [`form_words`] and [`encoding_words`] that are not among those Python's own message lists,
+/// `NFC`, `NFKC`, `NFD` and `NFKD` for `form` and `hex` and `base64` for `encoding`.
+fn words_python_refuses() -> Vec<String> {
+    let mut refused = Vec::new();
+    for (label, word) in form_words().iter() {
+        if !["NFC", "NFKC", "NFD", "NFKD"].contains(word) {
+            refused.push(format!("form {label}"));
+        }
+    }
+    for (label, word) in encoding_words().iter() {
+        if !["hex", "base64"].contains(word) {
+            refused.push(format!("encoding {label}"));
+        }
+    }
+    refused
+}
+
+/// The labels of the seeds that are numbers with a fraction, or floats of any value.
+fn float_seeds() -> Vec<String> {
+    seeds()
+        .iter()
+        .filter(|(_, written)| matches!(written, Written::Float(_)))
+        .map(|(label, _)| label.to_owned())
+        .collect()
+}
+
+/// What the document cannot write of the arguments, and what a place does to a call that the call
+/// is not why of.
+fn known_arguments() -> Vec<Known<Kind>> {
+    [
+        Known::new(
+            Kind::Unbuildable,
+            Pattern::new().one_of("word", words_python_refuses()),
+            "a choice holds the words Python reads and no other, so a document cannot write a word \
+             in another case, an empty word, a word with a space beside it or the word of another \
+             method, which Python refuses with a ValueError before it asks Polars",
+        )
+        .saying("has no choice"),
+        Known::new(
+            Kind::Unbuildable,
+            Pattern::new().one_of("seed", float_seeds()),
+            "the seed of `hash` is a whole number in the document, so a number with a fraction, or \
+             a float of any value, is no seed it can write; Python refuses a float as a seed with a \
+             TypeError",
+        )
+        .saying("seed takes a whole number"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().is("place", "filter > condition.value"),
+            "the walk refuses a condition that gives the predicate of a filter and a null for the \
+             other rows by the rule filter-predicate-is-boolean, whatever the call is: Polars takes \
+             the condition as a Boolean, and the call is not why it is refused",
+        )
+        .saying("rule filter-predicate-is-boolean"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("place", "having")
+                .is("method", "Expr.str.json_path_match"),
+            "a text typed in that holds no JSON gives a null at a path whatever the path is, which \
+             Polars takes as the predicate of a `having`, where the walk reads the dtype of what \
+             the call gives and refuses text; a text that holds JSON gives text at the path, which \
+             Polars refuses when it casts it, so the data decide (#257)",
+        )
+        .saying("rule having-casts-to-boolean"),
+    ]
+    .map(Known::shared)
+    .into()
+}
+
+/// The operands, a number typed in at an edge and the other expression of a method, that the walk
+/// and Polars read apart.
+fn known_operands() -> Vec<Known<Kind>> {
+    [
+        Known::new(
+            Kind::BuildRefusesOnly,
+            Pattern::new(),
+            "the value does not cast to the dtype it is given: a whole number past its edges, a \
+             float that overflows it or a number given the dtype Null. The step engine refuses the \
+             step when it builds the literal, as Python's lit does, and the walk allows it, though it \
+             could foretell it by casting the value as the catalogue does (#225)",
+        )
+        .saying_one_of(&["conversion from `", "casting from ", "cannot cast "]),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new().is("receiver", "an open whole number"),
+            "a whole number typed in without a dtype is a receiver whose dtype the walk leaves not \
+             known beside an operand of another dtype, where Polars reads it as a whole number of \
+             32 bits and settles the pair (#227)",
+        )
+        .saying("the dtype before"),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new().contains_one_of("operand", [" as none"]),
+            "a number typed in without a dtype is an operand whose dtype the walk leaves not known, \
+             where Polars settles it beside the receiver (#227)",
+        )
+        .saying("the dtype of an argument of"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().contains_one_of("receiver", ["List(", "Array("]),
+            "the tables do not measure the method on a list or an array of that element dtype, \
+             which Polars may panic on, so the rule element-dtype-is-measured leaves it out: \
+             stricter by design",
+        )
+        .saying("rule element-dtype-is-measured"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().contains_one_of("operand", ["List(", "Array("]),
+            "the tables do not measure the method on a list or an array of that element dtype, \
+             which Polars may panic on, so the rule element-dtype-is-measured leaves it out: \
+             stricter by design",
+        )
+        .saying("rule element-dtype-is-measured"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().contains_one_of("operand", [" the first row"]),
+            "the first row is one value on every table that has a row, which Polars meets with each \
+             of the rows of the others or takes as one value, and the walk reads it as a count the \
+             data decide, which is neither one value nor the table's rows: stricter by design",
+        )
+        .saying("rule values-meet-in-count"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().is("method", "Expr.truncdiv"),
+            "Polars plans the division of a list or an array of Booleans by a Boolean as Booleans \
+             and divides them as whole numbers of 32 bits, so that its plan and its rows disagree, \
+             as they do for `floordiv`, which the walk reports as the refusal at the rows, as it \
+             does where Polars works out a schema of another dtype than the rows give: stricter by \
+             design, and a candidate to report to Polars",
+        )
+        .saying("and the rows give"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().starts("receiver", "Decimal("),
+            "Polars refuses to divide a decimal by zero when the rows run. The value decides, which \
+             the walk does not read: a zero typed in, or a fraction that the whole dtype it is given \
+             reads as zero (#370)",
+        )
+        .saying("division by zero Decimal"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().contains_one_of("receiver", ["List("]),
+            "Polars divides two lists of a row by one another elementwise and refuses lists of \
+             different lengths when the rows run: the lengths the data hold decide, and a list typed \
+             in as one value is a list of the length of its own",
+        )
+        .saying("list lengths differed"),
+    ]
+    .map(Known::shared)
+    .into()
+}
+
 /// What the walk and Polars say apart, which each test names as it settles it.
 fn known() -> Vec<Known<Kind>> {
     let mut known = known_unbuildable();
@@ -848,6 +1036,8 @@ fn known() -> Vec<Known<Kind>> {
         ]
         .map(Known::shared),
     );
+    known.extend(known_arguments());
+    known.extend(known_operands());
     // A key that is wholly one value is taken whole by Polars and not evaluated.
     known.push(
         Known::new(
@@ -867,17 +1057,17 @@ fn known() -> Vec<Known<Kind>> {
 
 #[test]
 fn every_receiver_of_a_value_method_is_what_polars_says() {
-    receivers_grid().assert_agree(&known(), 1_000);
+    receivers_grid().assert_agree(&known(), 1_600);
 }
 
 #[test]
 fn a_value_method_is_what_polars_says_in_every_place() {
-    places_grid().assert_agree(&known(), 1_000);
+    places_grid().assert_agree(&known(), 4_560);
 }
 
 #[test]
 fn every_word_of_form_and_encoding_is_what_python_and_polars_say() {
-    words_grid().assert_agree(&known(), 100);
+    words_grid().assert_agree(&known(), 72);
 }
 
 #[test]
@@ -887,17 +1077,17 @@ fn every_json_path_is_what_polars_says() {
 
 #[test]
 fn every_operand_of_x_log_y_and_truncdiv_is_what_polars_says() {
-    operands_grid().assert_agree(&known(), 1_000);
+    operands_grid().assert_agree(&known(), 32_210);
 }
 
 #[test]
 fn every_base_of_x_log_y_is_what_polars_says() {
-    bases_grid().assert_agree(&known(), 100);
+    bases_grid().assert_agree(&known(), 96);
 }
 
 #[test]
 fn every_seed_of_hash_is_what_python_and_polars_say() {
-    seeds_grid().assert_agree(&known(), 100);
+    seeds_grid().assert_agree(&known(), 45);
 }
 
 #[test]

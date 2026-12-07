@@ -8,7 +8,7 @@ use crate::choices::{
     AMBIGUOUS, APPROX_QUANTILE_METHOD, BUILD_SIDE, CLOSED, COLUMN_NAMING, EPOCH_UNIT,
     ERROR_TIGHTNESS, FILL_STRATEGY, HOW, MAINTAIN_ORDER, MAPPING_STRATEGY, NON_EXISTENT,
     NULL_BEHAVIOR, QUANTILE_METHOD, RANK_METHOD, ROLLING_RANK_METHOD, ROUND_MODE, SEARCH_SIDE,
-    TIME_UNIT, VALIDATE,
+    TEXT_ENCODING, TIME_UNIT, UNICODE_FORM, VALIDATE,
 };
 
 use super::{
@@ -330,6 +330,10 @@ const DIVISOR: Parameter = required("other", EXPRESSION, Shape::One).with_role(R
 /// The parameter `floordiv` takes, which is floor divided by.
 const FLOOR_DIVISOR: Parameter =
     required("other", EXPRESSION, Shape::One).with_role(Role::FloorDivisor);
+
+/// The parameter `truncdiv` takes, which is divided by with the quotient rounded toward zero. A number
+/// typed without a dtype adapts, and a null with no dtype beside it is refused, as `floordiv`'s are.
+const TRUNC_DIVISOR: Parameter = FLOOR_DIVISOR;
 
 /// A bound of `clip`: one of two, of which a step gives at least one, as a clip with neither is
 /// the expression as it was.
@@ -1551,6 +1555,19 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.hash"),
+        family: Family::Conversion,
+        accepts: ANY,
+        parameters: &[optional(
+            "seed",
+            Kind::Value(ValueType::Integer),
+            Shape::One,
+            "0",
+        )],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.head"),
         family: Family::Rows,
         accepts: ANY,
@@ -2026,6 +2043,14 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.log10"),
+        family: Family::Maths,
+        accepts: NUMERIC_OR_BOOLEAN,
+        parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.log1p"),
         family: Family::Maths,
         accepts: NUMERIC_OR_BOOLEAN,
@@ -2200,6 +2225,22 @@ pub(super) const ENTRIES: &[Entry] = &[
             .with_role(Role::Count)
             .not_broadcasting()
             .reading_one_value(OneValue::Scalar)],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.peak_max"),
+        family: Family::Checks,
+        accepts: ROLLING_EXTREME,
+        parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.peak_min"),
+        family: Family::Checks,
+        accepts: ROLLING_EXTREME,
+        parameters: &[],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -2722,6 +2763,18 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.str.encode"),
+        family: Family::Conversion,
+        accepts: STRING,
+        parameters: &[required(
+            "encoding",
+            Kind::Choice(TEXT_ENCODING),
+            Shape::One,
+        )],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.str.ends_with"),
         family: Family::Compare,
         accepts: STRING,
@@ -2778,6 +2831,14 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.str.from_code_point"),
+        family: Family::Conversion,
+        accepts: INTEGER,
+        parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.str.head"),
         family: Family::Pieces,
         accepts: STRING,
@@ -2802,6 +2863,18 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.str.json_path_match"),
+        family: Family::Pieces,
+        accepts: STRING,
+        parameters: &[required(
+            "json_path",
+            Kind::Value(ValueType::String),
+            Shape::One,
+        )],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.str.len_bytes"),
         family: Family::Pieces,
         accepts: STRING,
@@ -2814,6 +2887,19 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Pieces,
         accepts: STRING,
         parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.str.normalize"),
+        family: Family::Text,
+        accepts: STRING,
+        parameters: &[optional(
+            "form",
+            Kind::Choice(UNICODE_FORM),
+            Shape::One,
+            "'NFC'",
+        )],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -3202,6 +3288,14 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.truncdiv"),
+        family: Family::Arithmetic,
+        accepts: DIVISIBLE,
+        parameters: &[TRUNC_DIVISOR],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.unique"),
         family: Family::Rows,
         accepts: ANY,
@@ -3235,6 +3329,17 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Aggregate,
         accepts: NUMERIC_OR_BOOLEAN,
         parameters: &[DDOF],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.x_log_y"),
+        family: Family::Maths,
+        accepts: NUMERIC_OR_BOOLEAN,
+        parameters: &[
+            required("y", EXPRESSION, Shape::One).with_role(Role::Operand),
+            optional("base", Kind::Value(ValueType::Float), Shape::One, "math.e"),
+        ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },

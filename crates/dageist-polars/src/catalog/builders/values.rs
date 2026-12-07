@@ -1,7 +1,7 @@
 //! Builders of the methods that fill, cast and replace the values of an expression.
 
 use super::super::{Arguments, BuildError};
-use super::reading::{optional_dtype, optional_unsigned, refused};
+use super::reading::{optional_dtype, optional_unsigned, refused, whole};
 use dageist_catalog::choices::FILL_STRATEGY;
 use polars::chunked_array::cast::CastOptions;
 use polars::prelude::{Expr, FillNullStrategy};
@@ -93,4 +93,15 @@ pub(super) fn replace_strict(expr: Expr, arguments: &Arguments) -> Result<Expr, 
         arguments.expression("default")?,
         optional_dtype(arguments, "return_dtype")?,
     ))
+}
+
+/// Python's `hash`, whose `seed` its binding takes as an unsigned 64-bit whole number: a negative
+/// seed is refused as the binding refuses it, and the seed is 0 where none was given.
+pub(super) fn hash(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let seed = whole(arguments, "seed", 0)?;
+    let seed = u64::try_from(seed).map_err(|_| BuildError::OutOfRange {
+        parameter: "seed".into(),
+        expected: "a whole number from 0".into(),
+    })?;
+    Ok(expr.hash(seed))
 }
