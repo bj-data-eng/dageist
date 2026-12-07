@@ -8,12 +8,12 @@ use super::chosen::Chosen;
 use super::outcome::{Allowance, Ending, Unknown};
 use super::place::{After, ConditionState, OfferPlace};
 use dageist_catalog::allowed::table::{
-    Outcome, Produces, Shape, Tables, is_method, restored, subject_of,
+    Outcome, Produces, Shape, Tables, is_method, meets, restored, subject_of,
 };
 use dageist_catalog::allowed::{
-    Outer, Representative, ResultDtype, boolean_needed, check_conversions, check_options,
-    count_refusal, default_word, forbids_end, on_receiver, options, read_as_of, recorded_refusal,
-    rule_refusal, rule_refusal_because, width_of_an_array_cut,
+    Inner, Outer, ReceiverFit, Representative, ResultDtype, boolean_needed, check_conversions,
+    check_options, count_refusal, default_word, forbids_end, on_receiver, options, read_as_of,
+    recorded_refusal, rule_refusal, rule_refusal_because, width_of_an_array_cut,
 };
 use dageist_catalog::moment::nanosecond_refusal;
 use dageist_catalog::{Applies, Entry, Kind};
@@ -53,6 +53,63 @@ enum OptionsGive {
     Gives(Produces),
     /// The lines that bear on them give different results.
     Unknown,
+}
+
+/// What a function that meets its expressions and fills their nulls gives where it is told not to:
+/// the tables measured each pair of dtypes with the fill, which Polars refuses for a list, an array
+/// and a struct, so that a refusal by the fill says nothing of a call that does not make it. Polars
+/// then adds the values as they are, which it does for a list or an array of numbers or Booleans and
+/// refuses for one of any other element, so that a refusal stands where one of the expressions is
+/// such a list or array. What the option table says of the one dtype that the expressions share is
+/// what they give then; of expressions of more than one class, the walk does not know the dtype.
+fn skipped_fill(
+    entry: &Entry,
+    lines: &[(&str, Representative)],
+    options: &[(&str, &str)],
+    refusal: &Refusal,
+) -> Option<ReceiverFit> {
+    if !options.contains(&("ignore_nulls", "false"))
+        || !refusal
+            .reason()
+            .contains("fill null strategy not yet supported")
+        || lines.iter().any(|(_, class)| !is_added_as_it_is(*class))
+    {
+        return None;
+    }
+    let first = lines.first()?.1;
+    let alike = lines.iter().all(|(_, class)| *class == first);
+    match read_options(entry, Some(first), options) {
+        OptionsGive::Gives(produces) => Some(ReceiverFit {
+            result: alike.then_some(produces.result),
+            shape: produces.shape,
+        }),
+        _ => None,
+    }
+}
+
+/// Whether Polars adds a value of `class` as it is, where it does not fill its nulls first: all but
+/// a list or an array whose element is not a number or a Boolean.
+const fn is_added_as_it_is(class: Representative) -> bool {
+    match class {
+        Representative::List(element) | Representative::Array(element) => matches!(
+            element,
+            Inner::Int8
+                | Inner::Int16
+                | Inner::Int32
+                | Inner::Int64
+                | Inner::Int128
+                | Inner::UInt8
+                | Inner::UInt16
+                | Inner::UInt32
+                | Inner::UInt64
+                | Inner::UInt128
+                | Inner::Float16
+                | Inner::Float32
+                | Inner::Float64
+                | Inner::Boolean
+        ),
+        _ => true,
+    }
 }
 
 /// What the option table says the options `chosen` of `entry` give. An option
@@ -262,10 +319,16 @@ pub(super) fn judge(
         let lines_of: Vec<(&str, Representative)> = chosen
             .arguments
             .iter()
-            .filter(|(name, _)| chosen.options.is_empty() || *name != subject)
+            .filter(|(name, _)| chosen.options.is_empty() || *name != subject || meets(id))
             .copied()
             .collect();
-        let fit = on_receiver(entry, None, &lines_of, chosen.unclassed, chosen.options)?;
+        let fit = match on_receiver(entry, None, &lines_of, chosen.unclassed, chosen.options) {
+            Ok(fit) => fit,
+            Err(refusal) => match skipped_fill(entry, &lines_of, chosen.options, &refusal) {
+                Some(fit) => fit,
+                None => return Err(refusal.into()),
+            },
+        };
         if id == "polars.datetime" && chosen.options.contains(&("time_unit", "ns")) {
             // The table measured the constructor in nanoseconds with a moment they do not hold, which
             // Polars panics on for every class and every choice of its options, so that it says
@@ -292,7 +355,11 @@ pub(super) fn judge(
             }
         }
         let (mut result, mut shape) = (fit.result.clone(), fit.shape);
+        // What a function that meets its expressions gives is what they meet in: its flags were
+        // measured beside one expression of one dtype, which say nothing of the dtype of what two
+        // of them meet in.
         match read_options(entry, subject_class, chosen.options) {
+            _ if meets(id) => {}
             OptionsGive::Nothing => {}
             OptionsGive::Unknown => result = None,
             OptionsGive::Gives(produces) => {
@@ -624,7 +691,11 @@ pub(super) fn judge(
         // it, the rules above have judged it; not told, the table speaks only
         // where the dtype does not matter, and a refusal it recorded may be one
         // that another argument does not meet.
-        if chosen.gives.is_some() {
+        // What a function that meets its expressions gives is what the tables say of them, a class
+        // of its own that the rules have judged.
+        if chosen.gives.is_some()
+            || (meets(id) && result.as_ref().is_some_and(|given| given.class().is_some()))
+        {
             Ending::Allowed
         } else if boolean_needed || matches!(ends, Outcome::Refused(_)) {
             Ending::NotKnown(Unknown::TheStartsDtype)

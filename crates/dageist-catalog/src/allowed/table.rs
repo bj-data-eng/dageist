@@ -752,7 +752,7 @@ pub fn has_a_subject(entry: &catalog::Entry) -> bool {
 /// elements with the value they are given. A test that runs Polars on every class holds this list
 /// to the methods that need it: a method that is not here judges a list or an array as the class
 /// that stands for it does, and one that is here is measured on [`CORE_NESTED`] as well.
-pub const SENSITIVE: [&str; 31] = [
+pub const SENSITIVE: [&str; 36] = [
     "Expr.add",
     "Expr.and_",
     "Expr.approx_quantile",
@@ -784,7 +784,71 @@ pub const SENSITIVE: [&str; 31] = [
     "Expr.truediv",
     "Expr.truncdiv",
     "Expr.xor",
+    "polars.coalesce",
+    "polars.max_horizontal",
+    "polars.mean_horizontal",
+    "polars.min_horizontal",
+    "polars.sum_horizontal",
 ];
+
+/// The functions that start an expression from several expressions that Polars meets in one dtype
+/// before it combines them: the values of a row of a table are compared, summed, joined, filled
+/// from one another or summed up to each, and what comes of a pair of dtypes is not what each gives alone, as a whole
+/// number beside a float is a float and text beside a whole number is refused by a sum. The tables
+/// hold their lines for the first expression alone, with no receiver, and for each pair of dtypes,
+/// the dtype of the first as the receiver and that of the second as the argument. A call of more
+/// than two is judged only of expressions of one class, as a pair of it: Polars meets three or
+/// more by the supertype of one after another, to which it casts each, which the pairs do not say.
+pub const MEETING: [&str; 9] = [
+    "polars.all_horizontal",
+    "polars.any_horizontal",
+    "polars.coalesce",
+    "polars.concat_str",
+    "polars.cum_sum_horizontal",
+    "polars.max_horizontal",
+    "polars.mean_horizontal",
+    "polars.min_horizontal",
+    "polars.sum_horizontal",
+];
+
+/// Whether the function `entry` meets the expressions it is given in one dtype, as [`MEETING`] says.
+#[must_use]
+pub fn meets(entry: &str) -> bool {
+    MEETING.contains(&entry)
+}
+
+/// Whether the function `entry` that [meets](MEETING) its expressions casts them to the supertype of
+/// their dtypes, which it finds for none of moments in two time zones: the least, the greatest, the
+/// sum, the mean and the first value that is not null. `all_horizontal` and `any_horizontal` cast
+/// to `Boolean` and `concat_str` to text, and moments of any zones are cast to either as they are.
+#[must_use]
+pub fn meets_by_supertype(entry: &str) -> bool {
+    matches!(
+        entry,
+        "polars.coalesce"
+            | "polars.max_horizontal"
+            | "polars.mean_horizontal"
+            | "polars.min_horizontal"
+            | "polars.sum_horizontal"
+    )
+}
+
+/// The parameter that holds the expressions after the first of a function that [meets](MEETING)
+/// them: the second expression parameter where Python gives the first a parameter of its own, as
+/// `coalesce` and `concat_str` do, and the only one where all of them are Python's `*exprs`.
+#[must_use]
+pub fn later_expressions_of(entry: &catalog::Entry) -> Option<&'static str> {
+    if !meets(entry.id().as_str()) {
+        return None;
+    }
+    let mut expressions = entry
+        .parameters()
+        .iter()
+        .filter(|parameter| matches!(parameter.kind(), catalog::Kind::Expression(_)))
+        .map(catalog::Parameter::name);
+    let first = expressions.next()?;
+    Some(expressions.next().unwrap_or(first))
+}
 
 /// The lists and arrays of the core element dtypes besides those the tables hold lines for: a
 /// whole number, a float, text, a `Boolean`, a `Date` and a `Datetime`. A method that
@@ -1147,7 +1211,10 @@ impl fmt::Display for ResultDtype {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.dtype() {
             Some(dtype) => formatter.write_str(&dtype_name(dtype)),
-            None => formatter.write_str(STRUCT_OF_UNKNOWN_FIELDS),
+            None => match self.class() {
+                Some(class) if class != Representative::Struct => formatter.write_str(class.name()),
+                _ => formatter.write_str(STRUCT_OF_UNKNOWN_FIELDS),
+            },
         }
     }
 }

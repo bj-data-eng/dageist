@@ -34,7 +34,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 25250 combinations: 9978 allowed; 8247 refused when Polars resolved the schema, 7025 when it ran the rows, 0 when it ran the empty table.
+# 25512 combinations: 10143 allowed; 8282 refused when Polars resolved the schema, 7087 when it ran the rows, 0 when it ran the empty table.
 #
 Expr.all | Array(Int64, 2) | ignore_nulls=false | refused schema: expected boolean input for 'all()' (got array[i64, 2])
 Expr.all | Array(Int64, 2) | ignore_nulls=true | refused schema: expected boolean input for 'all_ignore_nulls()' (got array[i64, 2])
@@ -21022,6 +21022,128 @@ LazyFrame.sort | - | nulls_last=true, maintain_order=false | allowed -
 LazyFrame.sort | - | nulls_last=true, maintain_order=true | allowed -
 LazyFrame.sort | - | nulls_last=true, multithreaded=false | allowed -
 LazyFrame.sort | - | nulls_last=true, multithreaded=true | allowed -
+polars.coalesce | Array(Boolean, 2) | eager=false | allowed Array(Boolean, 2) many
+polars.coalesce | Array(Boolean, 2) | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | Array(Date, 2) | eager=false | allowed Array(Date, 2) many
+polars.coalesce | Array(Date, 2) | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | Array(Datetime(us), 2) | eager=false | allowed Array(Datetime(us), 2) many
+polars.coalesce | Array(Datetime(us), 2) | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | Array(Float64, 2) | eager=false | allowed Array(Float64, 2) many
+polars.coalesce | Array(Float64, 2) | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | Array(Int64, 2) | eager=false | allowed Array(Int64, 2) many
+polars.coalesce | Array(Int64, 2) | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | Array(String, 2) | eager=false | allowed Array(String, 2) many
+polars.coalesce | Array(String, 2) | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | Boolean | eager=false | allowed Boolean many
+polars.coalesce | Boolean | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | Date | eager=false | allowed Date many
+polars.coalesce | Date | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | Datetime(us) | eager=false | allowed Datetime(us) many
+polars.coalesce | Datetime(us) | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | Datetime(us, UTC) | eager=false | allowed Datetime(us, UTC) many
+polars.coalesce | Datetime(us, UTC) | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | Decimal(10, 2) | eager=false | allowed Decimal(10, 2) many
+polars.coalesce | Decimal(10, 2) | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | Duration(us) | eager=false | allowed Duration(us) many
+polars.coalesce | Duration(us) | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | Float16 | eager=false | allowed Float16 many
+polars.coalesce | Float16 | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | Float32 | eager=false | allowed Float32 many
+polars.coalesce | Float32 | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | Float64 | eager=false | allowed Float64 many
+polars.coalesce | Float64 | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | Int128 | eager=false | allowed Int128 many
+polars.coalesce | Int128 | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | Int16 | eager=false | allowed Int16 many
+polars.coalesce | Int16 | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | Int32 | eager=false | allowed Int32 many
+polars.coalesce | Int32 | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | Int64 | eager=false | allowed Int64 many
+polars.coalesce | Int64 | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | Int8 | eager=false | allowed Int8 many
+polars.coalesce | Int8 | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | List(Boolean) | eager=false | allowed List(Boolean) many
+polars.coalesce | List(Boolean) | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | List(Date) | eager=false | allowed List(Date) many
+polars.coalesce | List(Date) | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | List(Datetime(us)) | eager=false | allowed List(Datetime(us)) many
+polars.coalesce | List(Datetime(us)) | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | List(Float64) | eager=false | allowed List(Float64) many
+polars.coalesce | List(Float64) | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | List(Int64) | eager=false | allowed List(Int64) many
+polars.coalesce | List(Int64) | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | List(String) | eager=false | allowed List(String) many
+polars.coalesce | List(String) | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | Null | eager=false | allowed Null many
+polars.coalesce | Null | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | String | eager=false | allowed String many
+polars.coalesce | String | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | Struct(x: Int64, y: String) | eager=false | allowed Struct(x: Int64, y: String) many
+polars.coalesce | Struct(x: Int64, y: String) | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | Time | eager=false | allowed Time many
+polars.coalesce | Time | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | UInt128 | eager=false | allowed UInt128 many
+polars.coalesce | UInt128 | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | UInt16 | eager=false | allowed UInt16 many
+polars.coalesce | UInt16 | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | UInt32 | eager=false | allowed UInt32 many
+polars.coalesce | UInt32 | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | UInt64 | eager=false | allowed UInt64 many
+polars.coalesce | UInt64 | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.coalesce | UInt8 | eager=false | allowed UInt8 many
+polars.coalesce | UInt8 | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.concat_str | Array(Int64, 2) | ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'String')
+polars.concat_str | Array(Int64, 2) | ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'String')
+polars.concat_str | Boolean | ignore_nulls=false | allowed String many
+polars.concat_str | Boolean | ignore_nulls=true | allowed String many
+polars.concat_str | Date | ignore_nulls=false | allowed String many
+polars.concat_str | Date | ignore_nulls=true | allowed String many
+polars.concat_str | Datetime(us) | ignore_nulls=false | allowed String many
+polars.concat_str | Datetime(us) | ignore_nulls=true | allowed String many
+polars.concat_str | Datetime(us, UTC) | ignore_nulls=false | allowed String many
+polars.concat_str | Datetime(us, UTC) | ignore_nulls=true | allowed String many
+polars.concat_str | Decimal(10, 2) | ignore_nulls=false | allowed String many
+polars.concat_str | Decimal(10, 2) | ignore_nulls=true | allowed String many
+polars.concat_str | Duration(us) | ignore_nulls=false | refused rows: casting from Duration('μs') to String not supported
+polars.concat_str | Duration(us) | ignore_nulls=true | refused rows: casting from Duration('μs') to String not supported
+polars.concat_str | Float16 | ignore_nulls=false | allowed String many
+polars.concat_str | Float16 | ignore_nulls=true | allowed String many
+polars.concat_str | Float32 | ignore_nulls=false | allowed String many
+polars.concat_str | Float32 | ignore_nulls=true | allowed String many
+polars.concat_str | Float64 | ignore_nulls=false | allowed String many
+polars.concat_str | Float64 | ignore_nulls=true | allowed String many
+polars.concat_str | Int128 | ignore_nulls=false | allowed String many
+polars.concat_str | Int128 | ignore_nulls=true | allowed String many
+polars.concat_str | Int16 | ignore_nulls=false | allowed String many
+polars.concat_str | Int16 | ignore_nulls=true | allowed String many
+polars.concat_str | Int32 | ignore_nulls=false | allowed String many
+polars.concat_str | Int32 | ignore_nulls=true | allowed String many
+polars.concat_str | Int64 | ignore_nulls=false | allowed String many
+polars.concat_str | Int64 | ignore_nulls=true | allowed String many
+polars.concat_str | Int8 | ignore_nulls=false | allowed String many
+polars.concat_str | Int8 | ignore_nulls=true | allowed String many
+polars.concat_str | List(Int64) | ignore_nulls=false | refused rows: cannot cast List type (inner: 'Int64', to: 'String')
+polars.concat_str | List(Int64) | ignore_nulls=true | refused rows: cannot cast List type (inner: 'Int64', to: 'String')
+polars.concat_str | List(String) | ignore_nulls=false | refused rows: cannot cast List type (inner: 'String', to: 'String')
+polars.concat_str | List(String) | ignore_nulls=true | refused rows: cannot cast List type (inner: 'String', to: 'String')
+polars.concat_str | Null | ignore_nulls=false | allowed String many
+polars.concat_str | Null | ignore_nulls=true | allowed String many
+polars.concat_str | String | ignore_nulls=false | allowed String many
+polars.concat_str | String | ignore_nulls=true | allowed String many
+polars.concat_str | Struct(x: Int64, y: String) | ignore_nulls=false | refused rows: conversion from `struct[2]` to `str` failed in column 'a' for 1 out of 3 values: [{null,null}]
+polars.concat_str | Struct(x: Int64, y: String) | ignore_nulls=true | refused rows: conversion from `struct[2]` to `str` failed in column 'a' for 1 out of 3 values: [{null,null}]
+polars.concat_str | Time | ignore_nulls=false | allowed String many
+polars.concat_str | Time | ignore_nulls=true | allowed String many
+polars.concat_str | UInt128 | ignore_nulls=false | allowed String many
+polars.concat_str | UInt128 | ignore_nulls=true | allowed String many
+polars.concat_str | UInt16 | ignore_nulls=false | allowed String many
+polars.concat_str | UInt16 | ignore_nulls=true | allowed String many
+polars.concat_str | UInt32 | ignore_nulls=false | allowed String many
+polars.concat_str | UInt32 | ignore_nulls=true | allowed String many
+polars.concat_str | UInt64 | ignore_nulls=false | allowed String many
+polars.concat_str | UInt64 | ignore_nulls=true | allowed String many
+polars.concat_str | UInt8 | ignore_nulls=false | allowed String many
+polars.concat_str | UInt8 | ignore_nulls=true | allowed String many
 polars.date_range | Array(Int64, 2) | closed=both, eager=false | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
 polars.date_range | Array(Int64, 2) | closed=both, eager=true | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
 polars.date_range | Array(Int64, 2) | closed=left, eager=false | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
@@ -23830,6 +23952,76 @@ polars.linear_space | UInt8 | closed=none, eager=false | allowed Float64 counted
 polars.linear_space | UInt8 | closed=none, eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
 polars.linear_space | UInt8 | closed=right, eager=false | allowed Float64 counted
 polars.linear_space | UInt8 | closed=right, eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.mean_horizontal | Array(Boolean, 2) | ignore_nulls=false | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=array[bool, 2])
+polars.mean_horizontal | Array(Boolean, 2) | ignore_nulls=true | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=array[bool, 2])
+polars.mean_horizontal | Array(Date, 2) | ignore_nulls=false | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=array[date, 2])
+polars.mean_horizontal | Array(Date, 2) | ignore_nulls=true | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=array[date, 2])
+polars.mean_horizontal | Array(Datetime(us), 2) | ignore_nulls=false | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=array[datetime[μs], 2])
+polars.mean_horizontal | Array(Datetime(us), 2) | ignore_nulls=true | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=array[datetime[μs], 2])
+polars.mean_horizontal | Array(Float64, 2) | ignore_nulls=false | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=array[f64, 2])
+polars.mean_horizontal | Array(Float64, 2) | ignore_nulls=true | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=array[f64, 2])
+polars.mean_horizontal | Array(Int64, 2) | ignore_nulls=false | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=array[i64, 2])
+polars.mean_horizontal | Array(Int64, 2) | ignore_nulls=true | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=array[i64, 2])
+polars.mean_horizontal | Array(String, 2) | ignore_nulls=false | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=array[str, 2])
+polars.mean_horizontal | Array(String, 2) | ignore_nulls=true | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=array[str, 2])
+polars.mean_horizontal | Boolean | ignore_nulls=false | allowed Float64 many
+polars.mean_horizontal | Boolean | ignore_nulls=true | allowed Float64 many
+polars.mean_horizontal | Date | ignore_nulls=false | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=date)
+polars.mean_horizontal | Date | ignore_nulls=true | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=date)
+polars.mean_horizontal | Datetime(us) | ignore_nulls=false | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=datetime[μs])
+polars.mean_horizontal | Datetime(us) | ignore_nulls=true | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=datetime[μs])
+polars.mean_horizontal | Datetime(us, UTC) | ignore_nulls=false | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=datetime[μs, UTC])
+polars.mean_horizontal | Datetime(us, UTC) | ignore_nulls=true | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=datetime[μs, UTC])
+polars.mean_horizontal | Decimal(10, 2) | ignore_nulls=false | refused rows: the schema says Float64 and the rows give Decimal(10, 2)
+polars.mean_horizontal | Decimal(10, 2) | ignore_nulls=true | refused rows: the schema says Float64 and the rows give Decimal(10, 2)
+polars.mean_horizontal | Duration(us) | ignore_nulls=false | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=duration[μs])
+polars.mean_horizontal | Duration(us) | ignore_nulls=true | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=duration[μs])
+polars.mean_horizontal | Float16 | ignore_nulls=false | allowed Float16 many
+polars.mean_horizontal | Float16 | ignore_nulls=true | allowed Float16 many
+polars.mean_horizontal | Float32 | ignore_nulls=false | allowed Float32 many
+polars.mean_horizontal | Float32 | ignore_nulls=true | allowed Float32 many
+polars.mean_horizontal | Float64 | ignore_nulls=false | allowed Float64 many
+polars.mean_horizontal | Float64 | ignore_nulls=true | allowed Float64 many
+polars.mean_horizontal | Int128 | ignore_nulls=false | allowed Float64 many
+polars.mean_horizontal | Int128 | ignore_nulls=true | allowed Float64 many
+polars.mean_horizontal | Int16 | ignore_nulls=false | allowed Float64 many
+polars.mean_horizontal | Int16 | ignore_nulls=true | allowed Float64 many
+polars.mean_horizontal | Int32 | ignore_nulls=false | allowed Float64 many
+polars.mean_horizontal | Int32 | ignore_nulls=true | allowed Float64 many
+polars.mean_horizontal | Int64 | ignore_nulls=false | allowed Float64 many
+polars.mean_horizontal | Int64 | ignore_nulls=true | allowed Float64 many
+polars.mean_horizontal | Int8 | ignore_nulls=false | allowed Float64 many
+polars.mean_horizontal | Int8 | ignore_nulls=true | allowed Float64 many
+polars.mean_horizontal | List(Boolean) | ignore_nulls=false | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=list[bool])
+polars.mean_horizontal | List(Boolean) | ignore_nulls=true | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=list[bool])
+polars.mean_horizontal | List(Date) | ignore_nulls=false | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=list[date])
+polars.mean_horizontal | List(Date) | ignore_nulls=true | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=list[date])
+polars.mean_horizontal | List(Datetime(us)) | ignore_nulls=false | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=list[datetime[μs]])
+polars.mean_horizontal | List(Datetime(us)) | ignore_nulls=true | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=list[datetime[μs]])
+polars.mean_horizontal | List(Float64) | ignore_nulls=false | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=list[f64])
+polars.mean_horizontal | List(Float64) | ignore_nulls=true | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=list[f64])
+polars.mean_horizontal | List(Int64) | ignore_nulls=false | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=list[i64])
+polars.mean_horizontal | List(Int64) | ignore_nulls=true | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=list[i64])
+polars.mean_horizontal | List(String) | ignore_nulls=false | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=list[str])
+polars.mean_horizontal | List(String) | ignore_nulls=true | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=list[str])
+polars.mean_horizontal | Null | ignore_nulls=false | allowed Float64 many
+polars.mean_horizontal | Null | ignore_nulls=true | allowed Float64 many
+polars.mean_horizontal | String | ignore_nulls=false | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=str)
+polars.mean_horizontal | String | ignore_nulls=true | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=str)
+polars.mean_horizontal | Struct(x: Int64, y: String) | ignore_nulls=false | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=struct[2])
+polars.mean_horizontal | Struct(x: Int64, y: String) | ignore_nulls=true | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=struct[2])
+polars.mean_horizontal | Time | ignore_nulls=false | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=time)
+polars.mean_horizontal | Time | ignore_nulls=true | refused rows: 'horizontal_mean' expects numeric expressions, found "a" (dtype=time)
+polars.mean_horizontal | UInt128 | ignore_nulls=false | allowed Float64 many
+polars.mean_horizontal | UInt128 | ignore_nulls=true | allowed Float64 many
+polars.mean_horizontal | UInt16 | ignore_nulls=false | allowed Float64 many
+polars.mean_horizontal | UInt16 | ignore_nulls=true | allowed Float64 many
+polars.mean_horizontal | UInt32 | ignore_nulls=false | allowed Float64 many
+polars.mean_horizontal | UInt32 | ignore_nulls=true | allowed Float64 many
+polars.mean_horizontal | UInt64 | ignore_nulls=false | allowed Float64 many
+polars.mean_horizontal | UInt64 | ignore_nulls=true | allowed Float64 many
+polars.mean_horizontal | UInt8 | ignore_nulls=false | allowed Float64 many
+polars.mean_horizontal | UInt8 | ignore_nulls=true | allowed Float64 many
 polars.repeat | Array(Int64, 2) | dtype=Boolean, eager=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Boolean')
 polars.repeat | Array(Int64, 2) | dtype=Boolean, eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
 polars.repeat | Array(Int64, 2) | dtype=Date, eager=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Date')
@@ -25078,6 +25270,76 @@ polars.struct | UInt64 | eager=false | allowed Struct(a: UInt64) many
 polars.struct | UInt64 | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
 polars.struct | UInt8 | eager=false | allowed Struct(a: UInt8) many
 polars.struct | UInt8 | eager=true | refused schema: eager makes a series where a step makes a plan, so a step is always lazy
+polars.sum_horizontal | Array(Boolean, 2) | ignore_nulls=false | allowed Array(Boolean, 2) many
+polars.sum_horizontal | Array(Boolean, 2) | ignore_nulls=true | refused rows: fill null strategy not yet supported for dtype: array[bool, 2]
+polars.sum_horizontal | Array(Date, 2) | ignore_nulls=false | allowed Array(Date, 2) many
+polars.sum_horizontal | Array(Date, 2) | ignore_nulls=true | refused rows: fill null strategy not yet supported for dtype: array[i32, 2]
+polars.sum_horizontal | Array(Datetime(us), 2) | ignore_nulls=false | allowed Array(Datetime(us), 2) many
+polars.sum_horizontal | Array(Datetime(us), 2) | ignore_nulls=true | refused rows: fill null strategy not yet supported for dtype: array[i64, 2]
+polars.sum_horizontal | Array(Float64, 2) | ignore_nulls=false | allowed Array(Float64, 2) many
+polars.sum_horizontal | Array(Float64, 2) | ignore_nulls=true | refused rows: fill null strategy not yet supported for dtype: array[f64, 2]
+polars.sum_horizontal | Array(Int64, 2) | ignore_nulls=false | allowed Array(Int64, 2) many
+polars.sum_horizontal | Array(Int64, 2) | ignore_nulls=true | refused rows: fill null strategy not yet supported for dtype: array[i64, 2]
+polars.sum_horizontal | Array(String, 2) | ignore_nulls=false | allowed Array(String, 2) many
+polars.sum_horizontal | Array(String, 2) | ignore_nulls=true | refused rows: fill null strategy not yet supported for dtype: array[str, 2]
+polars.sum_horizontal | Boolean | ignore_nulls=false | allowed UInt32 many
+polars.sum_horizontal | Boolean | ignore_nulls=true | allowed UInt32 many
+polars.sum_horizontal | Date | ignore_nulls=false | allowed Date many
+polars.sum_horizontal | Date | ignore_nulls=true | allowed Date many
+polars.sum_horizontal | Datetime(us) | ignore_nulls=false | allowed Datetime(us) many
+polars.sum_horizontal | Datetime(us) | ignore_nulls=true | allowed Datetime(us) many
+polars.sum_horizontal | Datetime(us, UTC) | ignore_nulls=false | allowed Datetime(us, UTC) many
+polars.sum_horizontal | Datetime(us, UTC) | ignore_nulls=true | allowed Datetime(us, UTC) many
+polars.sum_horizontal | Decimal(10, 2) | ignore_nulls=false | allowed Decimal(38, 2) many
+polars.sum_horizontal | Decimal(10, 2) | ignore_nulls=true | allowed Decimal(38, 2) many
+polars.sum_horizontal | Duration(us) | ignore_nulls=false | allowed Duration(us) many
+polars.sum_horizontal | Duration(us) | ignore_nulls=true | allowed Duration(us) many
+polars.sum_horizontal | Float16 | ignore_nulls=false | allowed Float16 many
+polars.sum_horizontal | Float16 | ignore_nulls=true | allowed Float16 many
+polars.sum_horizontal | Float32 | ignore_nulls=false | allowed Float32 many
+polars.sum_horizontal | Float32 | ignore_nulls=true | allowed Float32 many
+polars.sum_horizontal | Float64 | ignore_nulls=false | allowed Float64 many
+polars.sum_horizontal | Float64 | ignore_nulls=true | allowed Float64 many
+polars.sum_horizontal | Int128 | ignore_nulls=false | allowed Int128 many
+polars.sum_horizontal | Int128 | ignore_nulls=true | allowed Int128 many
+polars.sum_horizontal | Int16 | ignore_nulls=false | allowed Int64 many
+polars.sum_horizontal | Int16 | ignore_nulls=true | allowed Int64 many
+polars.sum_horizontal | Int32 | ignore_nulls=false | allowed Int32 many
+polars.sum_horizontal | Int32 | ignore_nulls=true | allowed Int32 many
+polars.sum_horizontal | Int64 | ignore_nulls=false | allowed Int64 many
+polars.sum_horizontal | Int64 | ignore_nulls=true | allowed Int64 many
+polars.sum_horizontal | Int8 | ignore_nulls=false | allowed Int64 many
+polars.sum_horizontal | Int8 | ignore_nulls=true | allowed Int64 many
+polars.sum_horizontal | List(Boolean) | ignore_nulls=false | allowed List(Boolean) many
+polars.sum_horizontal | List(Boolean) | ignore_nulls=true | refused rows: fill null strategy not yet supported for dtype: list[bool]
+polars.sum_horizontal | List(Date) | ignore_nulls=false | allowed List(Date) many
+polars.sum_horizontal | List(Date) | ignore_nulls=true | refused rows: fill null strategy not yet supported for dtype: list[i32]
+polars.sum_horizontal | List(Datetime(us)) | ignore_nulls=false | allowed List(Datetime(us)) many
+polars.sum_horizontal | List(Datetime(us)) | ignore_nulls=true | refused rows: fill null strategy not yet supported for dtype: list[i64]
+polars.sum_horizontal | List(Float64) | ignore_nulls=false | allowed List(Float64) many
+polars.sum_horizontal | List(Float64) | ignore_nulls=true | refused rows: fill null strategy not yet supported for dtype: list[f64]
+polars.sum_horizontal | List(Int64) | ignore_nulls=false | allowed List(Int64) many
+polars.sum_horizontal | List(Int64) | ignore_nulls=true | refused rows: fill null strategy not yet supported for dtype: list[i64]
+polars.sum_horizontal | List(String) | ignore_nulls=false | allowed List(String) many
+polars.sum_horizontal | List(String) | ignore_nulls=true | refused rows: fill null strategy not yet supported for dtype: list[str]
+polars.sum_horizontal | Null | ignore_nulls=false | allowed Null many
+polars.sum_horizontal | Null | ignore_nulls=true | allowed Null many
+polars.sum_horizontal | String | ignore_nulls=false | allowed String many
+polars.sum_horizontal | String | ignore_nulls=true | allowed String many
+polars.sum_horizontal | Struct(x: Int64, y: String) | ignore_nulls=false | allowed Struct(x: Int64, y: String) many
+polars.sum_horizontal | Struct(x: Int64, y: String) | ignore_nulls=true | allowed Struct(x: Int64, y: String) many
+polars.sum_horizontal | Time | ignore_nulls=false | allowed Time many
+polars.sum_horizontal | Time | ignore_nulls=true | allowed Time many
+polars.sum_horizontal | UInt128 | ignore_nulls=false | allowed UInt128 many
+polars.sum_horizontal | UInt128 | ignore_nulls=true | allowed UInt128 many
+polars.sum_horizontal | UInt16 | ignore_nulls=false | allowed Int64 many
+polars.sum_horizontal | UInt16 | ignore_nulls=true | allowed Int64 many
+polars.sum_horizontal | UInt32 | ignore_nulls=false | allowed UInt32 many
+polars.sum_horizontal | UInt32 | ignore_nulls=true | allowed UInt32 many
+polars.sum_horizontal | UInt64 | ignore_nulls=false | allowed UInt64 many
+polars.sum_horizontal | UInt64 | ignore_nulls=true | allowed UInt64 many
+polars.sum_horizontal | UInt8 | ignore_nulls=false | allowed Int64 many
+polars.sum_horizontal | UInt8 | ignore_nulls=true | allowed Int64 many
 polars.time_range | Array(Int64, 2) | closed=both, eager=false | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
 polars.time_range | Array(Int64, 2) | closed=both, eager=true | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
 polars.time_range | Array(Int64, 2) | closed=left, eager=false | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported

@@ -771,7 +771,53 @@ fn known_function_parts() -> Vec<Known<Kind>> {
         ),
     ];
     known.extend(known_datetime_function_parts());
+    known.extend(known_meeting_function_parts());
     known
+}
+
+/// The functions that meet the expressions they are given, each part held to the number typed in
+/// beside it: the walk gives a number typed without a dtype no class to meet a date with, and says
+/// it cannot tell where Polars refuses.
+fn known_meeting_function_parts() -> Vec<Known<Kind>> {
+    const MEETING: [&str; 10] = [
+        "polars.all_horizontal(exprs)",
+        "polars.any_horizontal(exprs)",
+        "polars.coalesce(exprs)",
+        "polars.coalesce(more_exprs)",
+        "polars.concat_str(exprs)",
+        "polars.concat_str(more_exprs)",
+        "polars.max_horizontal(exprs)",
+        "polars.mean_horizontal(exprs)",
+        "polars.min_horizontal(exprs)",
+        "polars.sum_horizontal(exprs)",
+    ];
+    vec![
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().one_of("part", MEETING).is("value", "null"),
+            "Polars converts a typed null without casting any value, to a flag or to text, where \
+             the tables measure the unsupported conversion of the non-null values of the dtype \
+             (#228)",
+        )
+        .saying("casting from "),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().one_of("part", MEETING),
+            "the other expression of the call is a number typed in without a dtype, which Polars \
+             cannot meet with a date, a moment, a time of day or a length of time (\"invalid or \
+             ambiguous dtypes\"), or cast to text for a length of time, and the walk gives such a \
+             number no class to meet them with, so it cannot tell and allows it (#227)",
+        )
+        .saying_one_of(&["invalid or ambiguous dtypes", "casting from Duration"]),
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new().one_of("part", MEETING),
+            "Polars panics where a date typed in is past the dates it holds, or a moment at the \
+             edge of the whole numbers of 64 bits is formatted, when it makes the value to meet \
+             what is beside it (#292)",
+        )
+        .saying_one_of(&["out-of-range date", "invalid or out-of-range datetime"]),
+    ]
 }
 
 fn known_datetime_function_parts() -> Vec<Known<Kind>> {

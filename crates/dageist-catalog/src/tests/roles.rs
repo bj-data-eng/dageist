@@ -143,9 +143,10 @@ fn a_parameter_that_is_needed_without_being_required_is_one_of_which_a_step_give
     // of it, a replacement without what it replaces by: Python's `new` is `NO_DEFAULT` only
     // for a mapping, which the catalogue does not hold, and the `filter` of an expression, which
     // Python refuses without a predicate or a constraint, and `polars.struct`, which Python
-    // refuses without a field. An exponentially weighted method over the rows is given the centre
-    // of mass where no other way of giving its decay is: Python refuses it with none. The mark
-    // means nothing on any other parameter.
+    // refuses without a field, as the horizontal functions do without an expression. An
+    // exponentially weighted method over the rows is given the centre of mass where no other way
+    // of giving its decay is: Python refuses it with none. The mark means nothing on any other
+    // parameter.
     let mut marked = Vec::new();
     for entry in catalog::entries() {
         for parameter in entry.parameters() {
@@ -170,7 +171,14 @@ fn a_parameter_that_is_needed_without_being_required_is_one_of_which_a_step_give
             ("Expr.or_", "others"),
             ("Expr.replace", "new"),
             ("Expr.replace_strict", "new"),
-            ("polars.struct", "exprs")
+            ("polars.all_horizontal", "exprs"),
+            ("polars.any_horizontal", "exprs"),
+            ("polars.cum_sum_horizontal", "exprs"),
+            ("polars.max_horizontal", "exprs"),
+            ("polars.mean_horizontal", "exprs"),
+            ("polars.min_horizontal", "exprs"),
+            ("polars.struct", "exprs"),
+            ("polars.sum_horizontal", "exprs")
         ]
     );
 }

@@ -21,6 +21,26 @@
     },
     {
       "kind": "function",
+      "entry": "polars.all_horizontal"
+    },
+    {
+      "kind": "function",
+      "entry": "polars.any_horizontal"
+    },
+    {
+      "kind": "function",
+      "entry": "polars.coalesce"
+    },
+    {
+      "kind": "function",
+      "entry": "polars.concat_str"
+    },
+    {
+      "kind": "function",
+      "entry": "polars.cum_sum_horizontal"
+    },
+    {
+      "kind": "function",
       "entry": "polars.date"
     },
     {
@@ -57,11 +77,27 @@
     },
     {
       "kind": "function",
+      "entry": "polars.max_horizontal"
+    },
+    {
+      "kind": "function",
+      "entry": "polars.mean_horizontal"
+    },
+    {
+      "kind": "function",
+      "entry": "polars.min_horizontal"
+    },
+    {
+      "kind": "function",
       "entry": "polars.repeat"
     },
     {
       "kind": "function",
       "entry": "polars.struct"
+    },
+    {
+      "kind": "function",
+      "entry": "polars.sum_horizontal"
     },
     {
       "kind": "function",
@@ -622,7 +658,7 @@
     },
     {
       "name": "moments-share-a-zone",
-      "statement": "moments that are compared, subtracted, filled, bound by one another, or given as the values of a condition or as a replacement's new values and default, must be in one time zone: Polars finds no dtype that two zones have in common, and fails where a shift is filled with a moment of another zone"
+      "statement": "moments that are compared, subtracted, filled, bound by one another, met by the least, the greatest, the sum, the mean or the first that is not null of several expressions, or given as the values of a condition or as a replacement's new values and default, must be in one time zone: Polars finds no dtype that two zones have in common, and fails where a shift is filled with a moment of another zone"
     },
     {
       "name": "nanosecond-moment-is-held",

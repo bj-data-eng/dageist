@@ -9,6 +9,7 @@ mod floats;
 mod frames;
 mod groupings;
 mod holes;
+mod horizontal;
 mod inputs;
 mod join_keys;
 mod lists;

@@ -3,13 +3,152 @@
 
 use super::literals::{is_a_number_of_a_dtype, is_a_text_of_a_number};
 use super::{Cur, Operand, Standing, Walker, Zone};
-use dageist_catalog::allowed::Representative;
+use dageist_catalog::allowed::{Representative, ResultDtype};
 use dageist_catalog::{Entry, Kind, Role, reads_text_as_a_time};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
     Call, Dtype, EngineError, Start, TimeUnit, TimeZonePolicy, Value, resolve_time_zone,
 };
 use std::borrow::Cow;
+
+/// What a function that meets its expressions gives: the class they meet in, and the unit, the zone
+/// and the width that class has where the expressions that are of it agree on one, which the pairs
+/// of the dtype table do not say, as they hold one example of a class.
+pub(super) struct Met {
+    /// The class they meet in.
+    pub(super) class: Representative,
+    /// The unit of a moment or a length of time: the coarsest of the expressions that are of the
+    /// class, as Polars meets them, where all of them have one that is known.
+    pub(super) unit: Option<TimeUnit>,
+    /// The zone of a moment, where it is naive or the moments among them are in one zone.
+    pub(super) zone: Option<Zone>,
+    /// The width of an array, where the arrays among them share one.
+    pub(super) width: Option<usize>,
+}
+
+/// How coarse a unit is: the coarser a unit, the fewer of its ticks make a second.
+const fn coarseness(unit: TimeUnit) -> u8 {
+    match unit {
+        TimeUnit::Milliseconds => 0,
+        TimeUnit::Microseconds => 1,
+        TimeUnit::Nanoseconds => 2,
+    }
+}
+
+/// The coarsest of the units, where every one of them is known; none for none.
+fn coarsest(units: impl Iterator<Item = Option<TimeUnit>>) -> Option<TimeUnit> {
+    let mut found: Option<TimeUnit> = None;
+    for unit in units {
+        let unit = unit?;
+        found = Some(match found {
+            Some(held) if coarseness(held) <= coarseness(unit) => held,
+            _ => unit,
+        });
+    }
+    found
+}
+
+impl Met {
+    /// What `arguments` meet in, where the table says it as `result`.
+    pub(super) fn of(
+        result: Option<&ResultDtype>,
+        arguments: &[(String, Operand)],
+    ) -> Option<Self> {
+        let class = result?.class()?;
+        fn common<T: PartialEq + Copy>(mut values: impl Iterator<Item = Option<T>>) -> Option<T> {
+            let first = values.next()??;
+            values.all(|value| value == Some(first)).then_some(first)
+        }
+        let moment = matches!(
+            class,
+            Representative::Datetime | Representative::DatetimeZoned | Representative::Duration
+        );
+        let of_the_class = || Self::of_the_class(class, arguments);
+        Some(Self {
+            class,
+            unit: moment
+                .then(|| coarsest(of_the_class().map(|operand| operand.unit)))
+                .flatten(),
+            zone: match class {
+                Representative::Datetime => Some(Zone::Naive),
+                Representative::DatetimeZoned => common(of_the_class().map(|operand| operand.zone)),
+                _ => None,
+            },
+            width: matches!(class, Representative::Array(_))
+                .then(|| common(of_the_class().map(|operand| operand.width)))
+                .flatten(),
+        })
+    }
+
+    /// The expressions among `arguments` that are of `class`.
+    fn of_the_class(
+        class: Representative,
+        arguments: &[(String, Operand)],
+    ) -> impl Iterator<Item = &Operand> {
+        arguments
+            .iter()
+            .map(|(_, operand)| operand)
+            .filter(move |operand| operand.dtype == Some(class))
+    }
+
+    /// What the function `function` gives of `arguments` where the tables measured it on one
+    /// dtype of a class and the unit, the zone or the precision of what it is given decides the
+    /// dtype in full: the dtype where they decide it, and the class alone where the walk does not
+    /// follow them; none where the class is not one that has such a part. `zones` are the names of
+    /// the zones the walk holds.
+    pub(super) fn dtype(
+        &self,
+        function: &str,
+        arguments: &[(String, Operand)],
+        zones: &[String],
+    ) -> Option<ResultDtype> {
+        let exact = match self.class {
+            Representative::Datetime => self.unit.map(|unit| Dtype::Datetime(unit, None)),
+            Representative::DatetimeZoned => match (self.unit, self.zone) {
+                (Some(unit), Some(Zone::Named(at))) => {
+                    Some(Dtype::Datetime(unit, Some(zones[at].clone())))
+                }
+                _ => None,
+            },
+            Representative::Duration => self.unit.map(Dtype::Duration),
+            Representative::Decimal => Self::decimal(function, arguments),
+            _ => return None,
+        };
+        Some(exact.map_or_else(
+            || ResultDtype::of_class_alone(self.class),
+            ResultDtype::of_dtype,
+        ))
+    }
+
+    /// The decimal Polars gives of decimals: the scale of the one that has the most, and as many
+    /// digits before the point as the one that has the most, to the 38 digits a decimal holds; a
+    /// sum has all of them. Where one of the expressions is no decimal whose precision is known,
+    /// none.
+    fn decimal(function: &str, arguments: &[(String, Operand)]) -> Option<Dtype> {
+        let mut held = Vec::new();
+        for (_, operand) in arguments
+            .iter()
+            .filter(|(_, operand)| operand.dtype.is_some())
+        {
+            if operand.dtype != Some(Representative::Decimal) {
+                return None;
+            }
+            held.push(operand.decimal?);
+        }
+        let scale = held.iter().map(|(_, scale)| *scale).max()?;
+        let whole = held
+            .iter()
+            .map(|(precision, scale)| precision.saturating_sub(*scale))
+            .max()?;
+        match function {
+            "polars.min_horizontal" | "polars.max_horizontal" | "polars.coalesce" => {
+                Some(Dtype::Decimal((whole + scale).min(38), scale))
+            }
+            "polars.sum_horizontal" => Some(Dtype::Decimal(38, scale)),
+            _ => None,
+        }
+    }
+}
 
 /// The unit a call is given for the parameter `parameter`, one of the three a time unit has, if it
 /// is given one.
@@ -320,6 +459,25 @@ pub(super) fn unit_after(
 }
 
 impl Walker<'_> {
+    /// The names of the zones of two of the moments that a function meets in a supertype are in, where
+    /// both are known and they differ: Polars finds no dtype that the moments of two zones have in
+    /// common.
+    pub(super) fn meeting_clash(
+        &self,
+        arguments: &[(String, Operand)],
+    ) -> Option<(String, String)> {
+        let zones: Vec<usize> = arguments
+            .iter()
+            .filter_map(|(_, operand)| match operand.zone {
+                Some(Zone::Named(at)) => Some(at),
+                _ => None,
+            })
+            .collect();
+        let first = *zones.first()?;
+        let other = zones.iter().find(|other| **other != first)?;
+        Some((self.zones[first].clone(), self.zones[*other].clone()))
+    }
+
     /// The names of the two zones of the bounds `start` and `end` of a range, where both are moments,
     /// their zones are known and they differ.
     pub(super) fn bounds_clash(&self, arguments: &[(String, Operand)]) -> Option<(String, String)> {

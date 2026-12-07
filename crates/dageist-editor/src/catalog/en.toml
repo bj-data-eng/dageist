@@ -4249,3 +4249,103 @@ hint = "the lowest value the dtype holds"
 [entries."Expr.upper_bound"]
 name = "upper_bound"
 hint = "the highest value the dtype holds"
+
+[entries."polars.all_horizontal"]
+name = "all_horizontal"
+hint = "whether every one of the values given holds, row by row"
+
+[entries."polars.all_horizontal".parameters.exprs]
+name = "exprs"
+label = "values"
+
+[entries."polars.any_horizontal"]
+name = "any_horizontal"
+hint = "whether any one of the values given holds, row by row"
+
+[entries."polars.any_horizontal".parameters.exprs]
+name = "exprs"
+label = "values"
+
+[entries."polars.min_horizontal"]
+name = "min_horizontal"
+hint = "the least of the values given, row by row"
+
+[entries."polars.min_horizontal".parameters.exprs]
+name = "exprs"
+label = "values"
+
+[entries."polars.max_horizontal"]
+name = "max_horizontal"
+hint = "the greatest of the values given, row by row"
+
+[entries."polars.max_horizontal".parameters.exprs]
+name = "exprs"
+label = "values"
+
+[entries."polars.sum_horizontal"]
+name = "sum_horizontal"
+hint = "the sum of the values given, row by row"
+
+[entries."polars.sum_horizontal".parameters.exprs]
+name = "exprs"
+label = "values"
+
+[entries."polars.sum_horizontal".parameters.ignore_nulls]
+name = "ignore_nulls"
+label = "skip missing values"
+
+[entries."polars.cum_sum_horizontal"]
+name = "cum_sum_horizontal"
+hint = "the running sum of the values given along each row, as a field for each"
+
+[entries."polars.cum_sum_horizontal".parameters.exprs]
+name = "exprs"
+label = "values"
+
+[entries."polars.mean_horizontal"]
+name = "mean_horizontal"
+hint = "the mean of the values given, row by row"
+
+[entries."polars.mean_horizontal".parameters.exprs]
+name = "exprs"
+label = "values"
+
+[entries."polars.mean_horizontal".parameters.ignore_nulls]
+name = "ignore_nulls"
+label = "skip missing values"
+
+[entries."polars.coalesce"]
+name = "coalesce"
+hint = "the first value given that is not missing, row by row"
+
+[entries."polars.coalesce".parameters.exprs]
+name = "exprs"
+label = "first value"
+
+[entries."polars.coalesce".parameters.more_exprs]
+name = "more_exprs"
+label = "other values"
+
+[entries."polars.coalesce".parameters.eager]
+name = "eager"
+label = "as a series"
+
+[entries."polars.concat_str"]
+name = "concat_str"
+hint = "the text of each value given, joined row by row"
+
+[entries."polars.concat_str".parameters.exprs]
+name = "exprs"
+label = "first value"
+
+[entries."polars.concat_str".parameters.more_exprs]
+name = "more_exprs"
+label = "other values"
+
+[entries."polars.concat_str".parameters.separator]
+name = "separator"
+label = "between them"
+
+[entries."polars.concat_str".parameters.ignore_nulls]
+name = "ignore_nulls"
+label = "skip missing values"

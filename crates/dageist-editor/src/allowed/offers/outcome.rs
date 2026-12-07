@@ -150,6 +150,14 @@ impl Allowance {
         self
     }
 
+    /// The same allowance whose result is `result`, in the shape it had: where the walk knows more
+    /// of the dtype than the table, which measured a class on one dtype of it, or less.
+    #[must_use]
+    pub(crate) fn with_result_dtype(mut self, result: ResultDtype) -> Self {
+        self.result = Some(result);
+        self
+    }
+
     /// The same allowance with `ending` as whether the expression may end after the entry,
     /// where another place than the entry's own is the one the expression ends in.
     pub(in crate::allowed) fn ending_as(mut self, ending: Ending) -> Self {

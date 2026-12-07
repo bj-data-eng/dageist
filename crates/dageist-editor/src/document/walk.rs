@@ -369,8 +369,13 @@ struct Operand {
     reliable: bool,
     /// The time zone it is a moment in, where the chain knows it.
     zone: Option<Zone>,
+    /// The unit it is counted in, where it is a moment or a length of time and the chain knows it.
+    unit: Option<TimeUnit>,
     /// The width of the array it is, where the chain knows it.
     width: Option<usize>,
+    /// The precision and the scale of the decimal it is, where it is one that a call gave as it
+    /// is, which no call that follows it keeps.
+    decimal: Option<(usize, usize)>,
     /// The fields of the struct it is, where the chain knows them.
     fields: Option<FieldsAt>,
     /// The name it is written under, where the chain knows it.

@@ -1476,17 +1476,28 @@ fn gives_one_value_of_literals(expression: &Expression, upto: usize) -> bool {
 
 /// The functions that start a chain and give one value of what they are given, which a column
 /// does not stand in for: the literal, and the ones that make a date, a time, a moment, a length
-/// of time or a moment from a count since 1970, and the one that makes a struct of values, which is
-/// one value where each is. A function is no value of literals alone until it
-/// is named here; the catalogue's functions are checked against this list, so that a new one is
-/// decided when it is added and not excused for what it gives many values of.
-const FUNCTIONS_OF_LITERALS: [&str; 7] = [
+/// of time or a moment from a count since 1970, and the ones that make a struct of values, give the
+/// running sums of them, take the first that is not null, join text, or give the least, the
+/// greatest, the sum, the mean or whether all or any is true of values, which are one value where
+/// each is. A function is no value of literals alone until it is named here; the catalogue's
+/// functions are checked against this list, so that a new one is decided when it is added and not
+/// excused for what it gives many values of.
+const FUNCTIONS_OF_LITERALS: [&str; 16] = [
+    "polars.all_horizontal",
+    "polars.any_horizontal",
+    "polars.coalesce",
+    "polars.concat_str",
+    "polars.cum_sum_horizontal",
     "polars.date",
     "polars.datetime",
     "polars.duration",
     "polars.from_epoch",
     "polars.lit",
+    "polars.max_horizontal",
+    "polars.mean_horizontal",
+    "polars.min_horizontal",
     "polars.struct",
+    "polars.sum_horizontal",
     "polars.time",
 ];
 
@@ -7315,18 +7326,6 @@ mod tests {
             .filter(|id| !matches!(*id, "polars.col" | "polars.element"))
             .collect();
         functions.sort_unstable();
-        assert_eq!(
-            functions,
-            [
-                "polars.date",
-                "polars.datetime",
-                "polars.duration",
-                "polars.from_epoch",
-                "polars.lit",
-                "polars.struct",
-                "polars.time",
-            ]
-        );
         assert_eq!(functions, FUNCTIONS_OF_LITERALS);
         // The value is of literals alone where no column is given to the function.
         let part = |start: Call| Value::Expression(chain_of(start, Vec::new()));
