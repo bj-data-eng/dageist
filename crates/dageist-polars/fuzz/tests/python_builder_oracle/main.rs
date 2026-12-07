@@ -267,7 +267,8 @@ fn python(python: OsString, batch: &Value) -> Vec<Value> {
     assert!(payload.len() <= LIMIT);
     fs::write(&input, payload).unwrap();
     fs::write(&script, RUNNER).unwrap();
-    let mut child = Command::new(python)
+    let mut command = Command::new(python);
+    command
         .args(["-I", "-B"])
         .arg(script)
         .arg(SETUP)
@@ -278,9 +279,16 @@ fn python(python: OsString, batch: &Value) -> Vec<Value> {
         .current_dir(&scratch.0)
         .stdin(File::open(input).unwrap())
         .stdout(File::create(&stdout).unwrap())
-        .stderr(File::create(&stderr).unwrap())
-        .spawn()
-        .expect("start the pinned Python oracle");
+        .stderr(File::create(&stderr).unwrap());
+    #[cfg(windows)]
+    for key in ["PROCESSOR_ARCHITECTURE", "PROCESSOR_ARCHITEW6432"] {
+        // Python's Windows machine detection can fall back to these variables.
+        // The released wheel uses that detection to perform its CPU feature check.
+        if let Some(value) = std::env::var_os(key) {
+            command.env(key, value);
+        }
+    }
+    let mut child = command.spawn().expect("start the pinned Python oracle");
     let deadline = Instant::now() + WAIT;
     let status = loop {
         match child.try_wait() {
