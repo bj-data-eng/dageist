@@ -1627,6 +1627,78 @@
       ]
     },
     {
+      "id": "Expr.bottom_k_by",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rows",
+      "name": "bottom_k_by",
+      "hint": "the k values where other values are lowest",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "by",
+          "shown": "by",
+          "label": "ranked by",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "k",
+          "shown": "k",
+          "label": "values",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 5
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 5,
+            "shown": "5"
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "reverse",
+          "shown": "reverse",
+          "label": "take the highest keys instead",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.cast",
       "applies": "expression",
       "grouped": null,
@@ -2045,6 +2117,35 @@
             "kind": "word",
             "value": "ignore"
           },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.dot",
+      "applies": "expression",
+      "grouped": null,
+      "family": "aggregate",
+      "name": "dot",
+      "hint": "the values multiplied by another and added up",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "other",
+          "shown": "other",
+          "label": "times",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
           "position": null,
           "offered": true
         }
@@ -4657,6 +4758,35 @@
       ]
     },
     {
+      "id": "Expr.index_of",
+      "applies": "expression",
+      "grouped": null,
+      "family": "aggregate",
+      "name": "index_of",
+      "hint": "the row of the first value that is another",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "element",
+          "shown": "element",
+          "label": "value",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.is_between",
       "applies": "expression",
       "grouped": null,
@@ -4847,6 +4977,39 @@
       "head": null,
       "lazy": true,
       "parameters": []
+    },
+    {
+      "id": "Expr.is_empty",
+      "applies": "expression",
+      "grouped": null,
+      "family": "checks",
+      "name": "is_empty",
+      "hint": "true where there are no rows",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "ignore_nulls",
+          "shown": "ignore_nulls",
+          "label": "a column of only nulls is empty",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
     },
     {
       "id": "Expr.is_finite",
@@ -6085,6 +6248,17 @@
       "parameters": []
     },
     {
+      "id": "Expr.lower_bound",
+      "applies": "expression",
+      "grouped": null,
+      "family": "aggregate",
+      "name": "lower_bound",
+      "hint": "the lowest value the dtype holds",
+      "head": null,
+      "lazy": true,
+      "parameters": []
+    },
+    {
       "id": "Expr.lt",
       "applies": "expression",
       "grouped": null,
@@ -6125,6 +6299,35 @@
       "parameters": []
     },
     {
+      "id": "Expr.max_by",
+      "applies": "expression",
+      "grouped": null,
+      "family": "aggregate",
+      "name": "max_by",
+      "hint": "the value where another column is highest",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "by",
+          "shown": "by",
+          "label": "where highest",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.mean",
       "applies": "expression",
       "grouped": null,
@@ -6156,6 +6359,35 @@
       "head": null,
       "lazy": true,
       "parameters": []
+    },
+    {
+      "id": "Expr.min_by",
+      "applies": "expression",
+      "grouped": null,
+      "family": "aggregate",
+      "name": "min_by",
+      "hint": "the value where another column is lowest",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "by",
+          "shown": "by",
+          "label": "where lowest",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
     },
     {
       "id": "Expr.mod",
@@ -12099,6 +12331,78 @@
       ]
     },
     {
+      "id": "Expr.top_k_by",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rows",
+      "name": "top_k_by",
+      "hint": "the k values where other values are highest",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "by",
+          "shown": "by",
+          "label": "ranked by",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "k",
+          "shown": "k",
+          "label": "values",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 5
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 5,
+            "shown": "5"
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "reverse",
+          "shown": "reverse",
+          "label": "take the lowest keys instead",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.truediv",
       "applies": "expression",
       "grouped": null,
@@ -12231,6 +12535,17 @@
       "family": "rows",
       "name": "unique_counts",
       "hint": "how often each different value occurs",
+      "head": null,
+      "lazy": true,
+      "parameters": []
+    },
+    {
+      "id": "Expr.upper_bound",
+      "applies": "expression",
+      "grouped": null,
+      "family": "aggregate",
+      "name": "upper_bound",
+      "hint": "the highest value the dtype holds",
       "head": null,
       "lazy": true,
       "parameters": []

@@ -880,6 +880,21 @@
       "slots": []
     },
     {
+      "entry": "Expr.bottom_k_by",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method needs the value it applies to before it"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.cast",
       "verdict": {
         "kind": "refused",
@@ -1091,6 +1106,21 @@
     },
     {
       "entry": "Expr.diff",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method needs the value it applies to before it"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.dot",
       "verdict": {
         "kind": "refused",
         "refusal": {
@@ -2185,6 +2215,21 @@
       "slots": []
     },
     {
+      "entry": "Expr.index_of",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method needs the value it applies to before it"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.is_between",
       "verdict": {
         "kind": "refused",
@@ -2216,6 +2261,21 @@
     },
     {
       "entry": "Expr.is_duplicated",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method needs the value it applies to before it"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.is_empty",
       "verdict": {
         "kind": "refused",
         "refusal": {
@@ -2965,6 +3025,21 @@
       "slots": []
     },
     {
+      "entry": "Expr.lower_bound",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method needs the value it applies to before it"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.lt",
       "verdict": {
         "kind": "refused",
@@ -2981,6 +3056,21 @@
     },
     {
       "entry": "Expr.max",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method needs the value it applies to before it"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.max_by",
       "verdict": {
         "kind": "refused",
         "refusal": {
@@ -3026,6 +3116,21 @@
     },
     {
       "entry": "Expr.min",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method needs the value it applies to before it"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.min_by",
       "verdict": {
         "kind": "refused",
         "refusal": {
@@ -4705,6 +4810,21 @@
       "slots": []
     },
     {
+      "entry": "Expr.top_k_by",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method needs the value it applies to before it"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.truediv",
       "verdict": {
         "kind": "refused",
@@ -4766,6 +4886,21 @@
     },
     {
       "entry": "Expr.unique_counts",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method needs the value it applies to before it"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.upper_bound",
       "verdict": {
         "kind": "refused",
         "refusal": {

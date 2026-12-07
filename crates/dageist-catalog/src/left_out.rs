@@ -186,6 +186,9 @@ pub fn left_out() -> &'static [LeftOut] {
 //   and `polars.datetime`, takes in Python one of its words or an expression, which reads a word
 //   for each row. The catalogue takes the word, a choice, and the expression waits for a way to give
 //   a column of words where a choice stands.
+// - `by` and `reverse` of `Expr.top_k_by` and `bottom_k_by` take in Python one expression or a list of
+//   them, and one flag or a list with one for each key. The catalogue takes one expression and one
+//   flag, and the list of keys, with a flag for each, waits for a typed list kind.
 const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.__abs__", Reason::NeverOffered),
     LeftOut::new("Expr.__add__", Reason::NeverOffered),
@@ -241,7 +244,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.bin_intervals", Reason::NotYetCatalogued),
     LeftOut::new("Expr.bin_quantiles", Reason::NotYetCatalogued),
     LeftOut::new("Expr.bin_ranks", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.bottom_k_by", Reason::NotYetCatalogued),
     LeftOut::new("Expr.cat.ends_with", Reason::NotYetCatalogued),
     LeftOut::new("Expr.cat.len_bytes", Reason::NotYetCatalogued),
     LeftOut::new("Expr.cat.len_chars", Reason::NotYetCatalogued),
@@ -252,7 +254,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.cumulative_eval", Reason::NotYetCatalogued),
     LeftOut::new("Expr.cut", Reason::Deprecated),
     LeftOut::new("Expr.deserialize", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.dot", Reason::NotYetCatalogued),
     LeftOut::new("Expr.dt.add_business_days", Reason::NotYetCatalogued),
     LeftOut::new("Expr.dt.is_business_day", Reason::NotYetCatalogued),
     LeftOut::new("Expr.exclude", Reason::NotYetCatalogued),
@@ -262,11 +263,9 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.extend_constant", Reason::NotYetCatalogued),
     LeftOut::new("Expr.get", Reason::NotYetCatalogued),
     LeftOut::new("Expr.hist", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.index_of", Reason::NotYetCatalogued),
     LeftOut::new("Expr.inspect", Reason::NotYetCatalogued),
     LeftOut::new("Expr.interpolate", Reason::NotYetCatalogued),
     LeftOut::new("Expr.interpolate_by", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.is_empty", Reason::NotYetCatalogued),
     LeftOut::new("Expr.is_sorted", Reason::NotYetCatalogued),
     LeftOut::new("Expr.item", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.__getitem__", Reason::NeverOffered),
@@ -286,7 +285,6 @@ const LEFT_OUT: &[LeftOut] = &[
     ),
     LeftOut::new("Expr.list.set_union", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.to_map", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.lower_bound", Reason::NotYetCatalogued),
     LeftOut::new("Expr.map.contains_key", Reason::NotYetCatalogued),
     LeftOut::new("Expr.map.entries", Reason::NotYetCatalogued),
     LeftOut::new("Expr.map.get", Reason::NotYetCatalogued),
@@ -295,7 +293,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.map.values", Reason::NotYetCatalogued),
     LeftOut::new("Expr.map_batches", Reason::TakesPythonFunction),
     LeftOut::new("Expr.map_elements", Reason::TakesPythonFunction),
-    LeftOut::new("Expr.max_by", Reason::NotYetCatalogued),
     LeftOut::new("Expr.meta.__eq__", Reason::NotYetCatalogued),
     LeftOut::new("Expr.meta.__ne__", Reason::NotYetCatalogued),
     LeftOut::new("Expr.meta.as_expression", Reason::NotYetCatalogued),
@@ -318,7 +315,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.meta.show_graph", Reason::NotYetCatalogued),
     LeftOut::new("Expr.meta.tree_format", Reason::NotYetCatalogued),
     LeftOut::new("Expr.meta.undo_aliases", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.min_by", Reason::NotYetCatalogued),
     LeftOut::new("Expr.name.keep", Reason::NotYetCatalogued),
     LeftOut::new("Expr.name.map", Reason::TakesPythonFunction),
     LeftOut::new("Expr.name.map_fields", Reason::TakesPythonFunction),
@@ -353,8 +349,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.struct.eval", Reason::NotYetCatalogued),
     LeftOut::new("Expr.struct.with_fields", Reason::NotYetCatalogued),
     LeftOut::new("Expr.to_physical", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.top_k_by", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.upper_bound", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.__contains__", Reason::NeverOffered),
     LeftOut::new("LazyFrame.__eq__", Reason::NeverOffered),
     LeftOut::new("LazyFrame.__ge__", Reason::NeverOffered),

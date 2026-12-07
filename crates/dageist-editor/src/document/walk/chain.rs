@@ -448,6 +448,12 @@ impl Walker<'_> {
         } else {
             ForLookup::Typed
         };
+        // Whether the value the chain has so far is a number that Polars plans without a dtype,
+        // where it plans a call that asks for the dtype: it starts as a number typed without one or
+        // as the values of a condition that are such numbers. It stays one through the calls that
+        // keep it open, until a call settles it or a cumulative sum gives it the dtype it falls
+        // back to.
+        let mut untyped_number = open;
         for (at, link) in expression.links().iter().enumerate() {
             self.path.push(Segment::Link(at));
             let none_before_the_arguments = self.gave_no_expression;
@@ -531,6 +537,7 @@ impl Walker<'_> {
                     receiver_loose,
                     follows_open,
                     follows_open_as_met: for_lookup == ForLookup::Open,
+                    follows_an_untyped_number: untyped_number,
                     unit,
                     width,
                     widened,
@@ -594,6 +601,11 @@ impl Walker<'_> {
                     ForLookup::Gathered
                 }
                 _ => ForLookup::Typed,
+            };
+            untyped_number = match link.entry_id() {
+                "Then.otherwise" | "ChainedThen.otherwise" => open,
+                "Expr.cum_sum" => false,
+                _ => untyped_number && open,
             };
             unit = unit_after(entry, unit, &standing);
             // A field read of an array has the width the field holds.

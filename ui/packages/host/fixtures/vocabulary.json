@@ -16,6 +16,7 @@
     "array-place-is-in-the-width",
     "array-cut-keeps-its-dtype",
     "arrays-meet-at-one-width",
+    "bound-needs-a-dtype",
     "condition-predicate-is-boolean",
     "decimal-scale-is-in-range",
     "duration-is-valid",

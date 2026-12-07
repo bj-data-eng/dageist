@@ -959,6 +959,10 @@ fn given_known() -> Vec<Known<Kind>> {
 #[test]
 fn a_method_given_values_beside_what_it_follows_in_a_group_is_what_polars_says() {
     let question = Question::any_refusal().at(Depth::Rows);
+    let mut known = given_known();
+    known.extend(super::by_and_bounds::known_in_the_grids_of_every_method(
+        "method",
+    ));
     Grid::<Given>::new("kernel-methods")
         .axis(keyed(), |point, keyed| point.keyed = *keyed)
         .axis(
@@ -985,7 +989,7 @@ fn a_method_given_values_beside_what_it_follows_in_a_group_is_what_polars_says()
             point.argument = Some(*argument);
         })
         .judge(|point| question.judge(given_case(point)))
-        .assert_agree(&given_known(), 3_000);
+        .assert_agree(&known, 3_000);
 }
 
 // ---------------------------------------------------------------------------

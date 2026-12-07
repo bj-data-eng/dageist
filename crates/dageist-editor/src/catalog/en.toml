@@ -4169,3 +4169,83 @@ hint = "a whole number made of each value"
 [entries."Expr.hash".parameters.seed]
 name = "seed"
 label = "seed"
+
+[entries."Expr.min_by"]
+name = "min_by"
+hint = "the value where another column is lowest"
+
+[entries."Expr.min_by".parameters.by]
+name = "by"
+label = "where lowest"
+
+[entries."Expr.max_by"]
+name = "max_by"
+hint = "the value where another column is highest"
+
+[entries."Expr.max_by".parameters.by]
+name = "by"
+label = "where highest"
+
+[entries."Expr.top_k_by"]
+name = "top_k_by"
+hint = "the k values where other values are highest"
+
+[entries."Expr.top_k_by".parameters.by]
+name = "by"
+label = "ranked by"
+
+[entries."Expr.top_k_by".parameters.k]
+name = "k"
+label = "values"
+
+[entries."Expr.top_k_by".parameters.reverse]
+name = "reverse"
+label = "take the lowest keys instead"
+
+[entries."Expr.bottom_k_by"]
+name = "bottom_k_by"
+hint = "the k values where other values are lowest"
+
+[entries."Expr.bottom_k_by".parameters.by]
+name = "by"
+label = "ranked by"
+
+[entries."Expr.bottom_k_by".parameters.k]
+name = "k"
+label = "values"
+
+[entries."Expr.bottom_k_by".parameters.reverse]
+name = "reverse"
+label = "take the highest keys instead"
+
+[entries."Expr.dot"]
+name = "dot"
+hint = "the values multiplied by another and added up"
+
+[entries."Expr.dot".parameters.other]
+name = "other"
+label = "times"
+
+[entries."Expr.index_of"]
+name = "index_of"
+hint = "the row of the first value that is another"
+
+[entries."Expr.index_of".parameters.element]
+name = "element"
+label = "value"
+
+[entries."Expr.is_empty"]
+name = "is_empty"
+hint = "true where there are no rows"
+
+[entries."Expr.is_empty".parameters.ignore_nulls]
+name = "ignore_nulls"
+label = "a column of only nulls is empty"
+
+[entries."Expr.lower_bound"]
+name = "lower_bound"
+hint = "the lowest value the dtype holds"
+
+[entries."Expr.upper_bound"]
+name = "upper_bound"
+hint = "the highest value the dtype holds"

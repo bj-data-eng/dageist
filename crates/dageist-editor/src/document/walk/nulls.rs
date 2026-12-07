@@ -107,6 +107,12 @@ fn is_reached_by_a_null(expression: &Expression, at: usize) -> bool {
             || folds_a_null_before(expression, at))
 }
 
+/// Whether `link` gives the least or the greatest value a dtype holds, which Polars plans as a
+/// literal of that dtype: the value it follows is read for its dtype alone.
+fn is_a_bound(link: &Call) -> bool {
+    matches!(link.entry_id(), "Expr.lower_bound" | "Expr.upper_bound")
+}
+
 /// Whether an expression holds an aggregate that Polars evaluates. See
 /// [`holds_what_polars_evaluates`]. Where a join's key is judged elementwise a subtraction with a
 /// null drops nothing: the key `k != f.len() - null` is not elementwise.
@@ -156,7 +162,12 @@ pub(super) fn holds_what_polars_evaluates(
     };
     let links = expression.links();
     let Some(first) = (0..links.len()).find(|at| is_reached_by_a_null(expression, *at)) else {
-        return start.into_iter().chain(links).any(evaluated);
+        // What gives the least or the greatest value of a dtype is a literal where Polars plans it,
+        // and drops what it follows: it is no aggregate, and nothing before it is evaluated.
+        return match links.iter().rposition(is_a_bound) {
+            Some(bound) => links[bound + 1..].iter().any(evaluated),
+            None => start.into_iter().chain(links).any(evaluated),
+        };
     };
     // A comparison that is given a null drops what it follows where that is one
     // value or literals alone, as the first fold does, so what a later one drops

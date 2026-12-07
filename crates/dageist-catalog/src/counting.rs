@@ -12,7 +12,7 @@ use super::Entry;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Counting {
     /// The first or last values, as many as the count the named parameter holds, or fewer where
-    /// the value it follows has fewer: `head`, `tail`, `limit`, `top_k` and `bottom_k`.
+    /// the value it follows has fewer: `head`, `tail`, `limit`, `top_k`, `bottom_k`, `top_k_by` and `bottom_k_by`.
     AtMost(&'static str),
     /// The values from a place, for a length: `slice`. Without a length, every value after the
     /// place.
@@ -44,7 +44,9 @@ impl Counting {
     pub fn of(entry: &Entry, options: &[(&str, &str)]) -> Option<Self> {
         Some(match entry.id().as_str() {
             "Expr.head" | "Expr.limit" | "Expr.tail" => Self::AtMost("n"),
-            "Expr.top_k" | "Expr.bottom_k" => Self::AtMost("k"),
+            "Expr.top_k" | "Expr.bottom_k" | "Expr.top_k_by" | "Expr.bottom_k_by" => {
+                Self::AtMost("k")
+            }
             "Expr.slice" => Self::FromAPlace,
             "Expr.gather_every" => Self::EveryNth,
             "Expr.unique" | "Expr.mode" | "Expr.arg_unique" | "Expr.unique_counts"

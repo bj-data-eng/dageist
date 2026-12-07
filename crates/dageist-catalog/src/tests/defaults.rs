@@ -320,6 +320,12 @@ fn only_the_rows_a_method_counts_and_the_bases_of_log_and_to_integer_are_express
             ("Expr.arr.shift", "n", Role::Count, DefaultValue::Integer(1)),
             ("Expr.arr.tail", "n", Role::Count, DefaultValue::Integer(5)),
             ("Expr.bottom_k", "k", Role::Count, DefaultValue::Integer(5)),
+            (
+                "Expr.bottom_k_by",
+                "k",
+                Role::Count,
+                DefaultValue::Integer(5)
+            ),
             ("Expr.diff", "n", Role::Count, DefaultValue::Integer(1)),
             ("Expr.head", "n", Role::Count, DefaultValue::Integer(10)),
             ("Expr.limit", "n", Role::Count, DefaultValue::Integer(10)),
@@ -358,6 +364,7 @@ fn only_the_rows_a_method_counts_and_the_bases_of_log_and_to_integer_are_express
             ),
             ("Expr.tail", "n", Role::Count, DefaultValue::Integer(10)),
             ("Expr.top_k", "k", Role::Count, DefaultValue::Integer(5)),
+            ("Expr.top_k_by", "k", Role::Count, DefaultValue::Integer(5)),
             (
                 "polars.int_range",
                 "start",

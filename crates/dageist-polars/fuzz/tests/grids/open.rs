@@ -651,6 +651,25 @@ fn not_elementwise() -> Vec<String> {
         .collect()
 }
 
+/// The bounds that Polars refuses of a number it keeps open, where the walk does not say the number
+/// is open, because the dtype of a condition of such numbers is not known to it.
+fn known_bounds_of_a_condition() -> Known<Kind> {
+    Known::new(
+        Kind::PolarsRefusesOnly,
+        Pattern::new().one_of(
+            "chain",
+            [
+                "a condition with both values open, Expr.log, Expr.lower_bound",
+                "a condition with both values open, Expr.log10, Expr.lower_bound",
+            ],
+        ),
+        "Polars keeps the logarithm of a number with a fraction, typed without a dtype, open as it \
+         keeps the number, which the walk cannot say of a condition of such numbers, for it does \
+         not know the dtype of the condition (#227)",
+    )
+    .saying("cannot determine lower bound")
+}
+
 /// What the grid of the keys leaves, with the reason. A key the walk cannot tell for another
 /// reason than the open number it holds is one it neither refuses nor says is open: the grid counts
 /// it as allowed, and names it where Polars refuses it.
@@ -659,6 +678,7 @@ fn known_keys() -> Vec<Known<Kind>> {
         Known::new(Kind::PolarsRefusesOnly, pattern, reason).saying("datatypes of join keys")
     };
     vec![
+        known_bounds_of_a_condition(),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().has_one_of("chain", not_elementwise()),
@@ -717,6 +737,7 @@ fn known_keys() -> Vec<Known<Kind>> {
 /// What the grid of the other places leaves, with the reason.
 fn known_elsewhere() -> Vec<Known<Kind>> {
     vec![
+        known_bounds_of_a_condition(),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().starts("place", "a filter,").one_of(
@@ -809,6 +830,22 @@ fn a_whole_number_stays_open_through_the_calls_only_whole_numbers_take() {
              aggregate of it, which the walk does not say is open (#227)",
         )
         .saying("datatypes of join keys"),
+    );
+    known.push(
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().one_of(
+                "chain",
+                [
+                    "the number, Expr.bitwise_and, Expr.lower_bound",
+                    "the number, Expr.bitwise_or, Expr.lower_bound",
+                    "the number, Expr.bitwise_xor, Expr.lower_bound",
+                ],
+            ),
+            "Polars keeps a whole number typed without a dtype open through a bitwise aggregate of \
+             it, so that it has no least value to say, which the walk does not say is open (#227)",
+        )
+        .saying("cannot determine lower bound"),
     );
     whole_number_verdicts().assert_agree(&known, 1_000);
 }
