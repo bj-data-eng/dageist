@@ -75,13 +75,24 @@ pub(crate) fn fixture_engine() -> &'static std::sync::Arc<dageist_polars::InProc
 ///
 /// When the process fails or is still running after `limit`.
 pub(crate) fn in_a_single_executor_process(name: &str, peer: &str, limit: std::time::Duration) {
+    in_a_test_process(name, limit, |command| {
+        command.env(peer, "1").env("TOKIO_WORKER_THREADS", "1");
+    });
+}
+
+/// Repeats the named test in a child with its own environment and bounds its lifetime.
+pub(crate) fn in_a_test_process(
+    name: &str,
+    limit: std::time::Duration,
+    configure: impl FnOnce(&mut std::process::Command),
+) {
     use std::process::{Command, Stdio};
     use std::time::Instant;
 
-    let mut child = Command::new(std::env::current_exe().expect("the host test executable"))
-        .args(["--exact", name, "--nocapture"])
-        .env(peer, "1")
-        .env("TOKIO_WORKER_THREADS", "1")
+    let mut command = Command::new(std::env::current_exe().expect("the host test executable"));
+    command.args(["--exact", name, "--nocapture"]);
+    configure(&mut command);
+    let mut child = command
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -107,7 +118,7 @@ pub(crate) fn in_a_single_executor_process(name: &str, peer: &str, limit: std::t
         .expect("the isolated Tauri test output");
     assert!(
         reply.status.success(),
-        "the single-worker Tauri test {name} failed:\n{}\n{}",
+        "the isolated Tauri test {name} failed:\n{}\n{}",
         String::from_utf8_lossy(&reply.stdout),
         String::from_utf8_lossy(&reply.stderr),
     );
