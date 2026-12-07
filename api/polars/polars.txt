@@ -148,7 +148,7 @@
 #   true_div
 #   unique_counts
 #   zip_with
-# missing rustdoc item IDs: 110, 108, 106, 104, 102, 100, 98, 96, 94, 92, 90, 88, 85, 83, 81, 79, 77, 75, 73, 71, 69, 67, 65, 63, 61, 59, 57, 55, 53, 51, 49, 47, 45, 42, 40, 38, 36, 34, 32, 30, 28, 26, 24, 22, 20, 18, 16
+# unresolved rustdoc references: 47
 
 pub mod polars
 pub use polars::apply_method_all_arrow_series
