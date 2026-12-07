@@ -2,6 +2,7 @@
 
 use dageist_engine_contract::{SampleTables, StoredTables};
 use std::collections::HashMap;
+use std::ffi::OsString;
 use std::fs::OpenOptions;
 use std::num::NonZeroU64;
 use std::path::Path;
@@ -15,7 +16,7 @@ use dageist_engine_contract::wire::{
     WireTableRef,
 };
 use dageist_engine_contract::{
-    Block, ParquetTable, RequestContext, Table, TableRef, TimeZonePolicy,
+    Block, EnvironmentChange, ParquetTable, RequestContext, Table, TableRef, TimeZonePolicy,
 };
 
 use super::*;
@@ -26,6 +27,113 @@ const KEYS: u32 = 10;
 const OFFSET: usize = 3;
 const LENGTH: usize = 5;
 const COLUMNS: [&str; 2] = ["document_id", "timestamp"];
+
+#[cfg(unix)]
+fn peer_command(root: &Path) -> (PathBuf, Vec<OsString>, Vec<EnvironmentChange>) {
+    (
+        PathBuf::from("/bin/sh"),
+        vec![
+            "-c".into(),
+            format!(r#"root="$1"; shift; {PEER_ENV}="$root" exec "$@" 3>&1 1>&2"#).into(),
+            "table-recovery-peer".into(),
+            root.as_os_str().to_owned(),
+            std::env::current_exe().unwrap().into_os_string(),
+            "--exact".into(),
+            PEER_TEST.into(),
+            "--ignored".into(),
+            "--nocapture".into(),
+        ],
+        Vec::new(),
+    )
+}
+
+#[cfg(windows)]
+const PEER_PIPE: &str = "DAGEIST_TEST_TABLE_RECOVERY_PIPE";
+
+#[cfg(windows)]
+fn peer_command(root: &Path) -> (PathBuf, Vec<OsString>, Vec<EnvironmentChange>) {
+    // The peer inherits the request pipe as stdin. Send its libtest stdout to the
+    // supervisor's diagnostics and relay only named-pipe bytes to protocol stdout.
+    const RELAY: &str = r"
+$ErrorActionPreference = 'Stop'
+$env:DAGEIST_TEST_TABLE_RECOVERY_PIPE = 'dageist-table-recovery-' + [Guid]::NewGuid().ToString('N')
+$pipe = [IO.Pipes.NamedPipeServerStream]::new(
+    $env:DAGEIST_TEST_TABLE_RECOVERY_PIPE, 'In', 1, 'Byte', 'Asynchronous')
+$owner = [IO.Pipes.NamedPipeServerStream]::new(
+    ($env:DAGEIST_TEST_TABLE_RECOVERY_PIPE + '-owner'), 'Out', 1, 'Byte', 'Asynchronous')
+$start = [Diagnostics.ProcessStartInfo]::new()
+$start.FileName = $env:DAGEIST_TEST_TABLE_RECOVERY_EXE
+$start.Arguments = '--exact ' + $env:DAGEIST_TEST_TABLE_RECOVERY_CASE + ' --ignored --nocapture'
+$start.UseShellExecute = $false
+$start.RedirectStandardOutput = $true
+$peer = [Diagnostics.Process]::Start($start)
+try {
+    $diagnostics = $peer.StandardOutput.BaseStream.CopyToAsync([Console]::OpenStandardError())
+    $connections = [Threading.Tasks.Task[]] @($pipe.WaitForConnectionAsync(), $owner.WaitForConnectionAsync())
+    if (![Threading.Tasks.Task]::WaitAll($connections, 8000)) { throw 'The table recovery peer did not connect' }
+    $protocol = $pipe.CopyToAsync([Console]::OpenStandardOutput())
+    if (!$protocol.Wait(120000)) { throw 'The table recovery protocol did not finish' }
+    if (!$peer.WaitForExit(8000)) { throw 'The table recovery peer did not exit' }
+    if (!$diagnostics.Wait(8000)) { throw 'The table recovery diagnostics did not finish' }
+    exit $peer.ExitCode
+} finally {
+    $owner.Dispose()
+    $pipe.Dispose()
+    if (!$peer.WaitForExit(8000)) {
+        try { $peer.Kill() } catch { if (!$peer.HasExited) { throw } }
+        if (!$peer.WaitForExit(8000)) { throw 'The table recovery peer could not be reaped' }
+    }
+    $peer.Dispose()
+}
+";
+    let windows = PathBuf::from(std::env::var_os("SystemRoot").expect("the Windows system root"));
+    (
+        windows.join(r"System32\WindowsPowerShell\v1.0\powershell.exe"),
+        [
+            "-NoLogo",
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            RELAY,
+        ]
+        .into_iter()
+        .map(OsString::from)
+        .collect(),
+        vec![
+            EnvironmentChange::Set {
+                name: PEER_ENV.into(),
+                value: root.as_os_str().to_owned(),
+            },
+            EnvironmentChange::Set {
+                name: "DAGEIST_TEST_TABLE_RECOVERY_EXE".into(),
+                value: std::env::current_exe().unwrap().into_os_string(),
+            },
+            EnvironmentChange::Set {
+                name: "DAGEIST_TEST_TABLE_RECOVERY_CASE".into(),
+                value: PEER_TEST.into(),
+            },
+        ],
+    )
+}
+
+#[cfg(windows)]
+fn windows_peer_output() -> std::fs::File {
+    let mut path = OsString::from(r"\\.\pipe\");
+    path.push(std::env::var_os(PEER_PIPE).expect("the relay's named pipe"));
+    let mut owner_path = path.clone();
+    owner_path.push("-owner");
+    let mut owner = std::fs::File::open(owner_path).expect("the relay's ownership pipe");
+    // This isolated test process must exit when the relay dies, even during native work.
+    // Keep the blocking read on a separate pipe so it cannot hold up protocol writes.
+    std::thread::Builder::new()
+        .name("table recovery relay owner".into())
+        .spawn(move || {
+            let _ = owner.read(&mut [0]);
+            std::process::exit(1);
+        })
+        .expect("the relay ownership monitor");
+    OpenOptions::new().write(true).open(path).unwrap()
+}
 
 fn fixture(mode: &str) -> (SampleFolder, Arc<EngineClient>, Bridge) {
     let folder = SampleFolder::new(mode);
@@ -39,21 +147,12 @@ fn fixture(mode: &str) -> (SampleFolder, Arc<EngineClient>, Bridge) {
             SMALL,
         )
         .expect("a small completed sample");
+    let (executable, arguments, environment) = peer_command(&folder.path);
     let worker = Arc::new(
         EngineClient::new(WorkerLaunch {
-            executable: PathBuf::from("/bin/sh"),
-            arguments: vec![
-                "-c".into(),
-                format!(r#"root="$1"; shift; {PEER_ENV}="$root" exec "$@" 3>&1 1>&2"#).into(),
-                "table-recovery-peer".into(),
-                folder.path.as_os_str().to_owned(),
-                std::env::current_exe().unwrap().into_os_string(),
-                "--exact".into(),
-                PEER_TEST.into(),
-                "--ignored".into(),
-                "--nocapture".into(),
-            ],
-            environment: Vec::new(),
+            executable,
+            arguments,
+            environment,
             spill_root: folder.path.join("spill"),
             compatibility: dageist_catalog::compatibility_digest(),
             time_zone_policy: TimeZonePolicy::Validate,
@@ -327,8 +426,11 @@ fn a_controlled_sample_table_worker() {
     let mode = fs::read_to_string(root.join("scenario")).unwrap();
     let data = root.join("documents");
     let mut input = std::io::stdin().lock();
-    // The test harness prints on stderr. The real supervisor's stdout pipe is descriptor 3.
+    // On Unix the shell puts the supervisor's stdout pipe on descriptor 3.
+    #[cfg(unix)]
     let mut output = OpenOptions::new().write(true).open("/dev/fd/3").unwrap();
+    #[cfg(windows)]
+    let mut output = windows_peer_output();
     let opening = read_control(&mut input).expect("the client sends Hello");
     let epoch = opening.epoch();
     let ControlBody::Hello(hello) = opening.into_body() else {
