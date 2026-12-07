@@ -245,10 +245,36 @@ fn is_plain_path_component(part: &OsStr) -> bool {
     matches!(Path::new(part).components().next(), Some(Component::Normal(name)) if name == part)
 }
 
+#[cfg(windows)]
+fn is_windows_device_name(name: &str) -> bool {
+    // Win32 reserves the part before the first extension, including superscript port digits.
+    // Dunce checks the last extension and only recognizes ASCII device names.
+    let stem = name
+        .split_once('.')
+        .map_or(name, |(stem, _)| stem)
+        .trim_end_matches(' ');
+    ["AUX", "CON", "NUL", "PRN"]
+        .iter()
+        .any(|device| stem.eq_ignore_ascii_case(device))
+        || stem.split_at_checked(3).is_some_and(|(port, number)| {
+            (port.eq_ignore_ascii_case("COM") || port.eq_ignore_ascii_case("LPT"))
+                && matches!(
+                    number,
+                    "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+                )
+        })
+}
+
 /// Returns the ordinary spelling of a Windows path when its names keep their meaning.
 #[cfg(windows)]
 fn ordinary_windows_path(path: &Path) -> std::borrow::Cow<'_, Path> {
     use std::borrow::Cow;
+
+    if path.components().any(
+        |part| matches!(part, Component::Normal(name) if name.to_str().is_some_and(is_windows_device_name)),
+    ) {
+        return Cow::Borrowed(path);
+    }
 
     if let Some(unc) = path
         .to_str()
@@ -963,6 +989,28 @@ mod tests {
             panic!("no file");
         };
         assert_eq!(file.path, r"\\?\UNC\server\other\moved\data\x.csv");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn picked_windows_device_paths_keep_their_absolute_spelling() {
+        for (root, whole) in [
+            (r"\\?\C:\workspace", r"C:\workspace\data\NUL.tar.gz"),
+            (r"\\?\C:\workspace", r"C:\workspace\data\nul .tar.gz"),
+            (r"\\?\C:\workspace", r"C:\workspace\data\COM¹.csv"),
+            (
+                r"\\?\UNC\server\share\workspace",
+                r"\\server\share\workspace\data\lpt².csv",
+            ),
+        ] {
+            let root = Path::new(root);
+            let saved = with_source_file(whole);
+            let written = files_of(&saved, root).unwrap();
+            let source: serde_json::Value =
+                serde_json::from_slice(&written[&node(SOURCE)]).unwrap();
+            assert_eq!(source["file"]["path"], whole);
+            assert_eq!(saved_of(&written, root).unwrap(), saved);
+        }
     }
 
     #[cfg(windows)]
