@@ -78,6 +78,10 @@ struct Nodes {
     output: NodeId,
 }
 
+fn calendar_outside(root: &Path) -> PathBuf {
+    root.with_file_name("elsewhere").join("holidays.csv")
+}
+
 /// A graph with a node of every kind and a reference of every kind: two sources, one whose file
 /// lies inside `root` and one outside it, a Parameters node, a transform reading all three and
 /// an output of the transform's table, with a box placed with and without a size, and the
@@ -104,7 +108,7 @@ fn sample(root: &Path) -> (Saved, Nodes) {
         Edit::SetFile {
             node: calendar.clone(),
             file: Some(File {
-                path: "/elsewhere/holidays.csv".to_owned(),
+                path: calendar_outside(root).to_string_lossy().into_owned(),
                 format: Format::Csv,
             }),
         },
@@ -289,10 +293,12 @@ fn the_files_are_text_in_a_folder_for_each_node_with_paths_inside_the_workspace_
         source.contains("\"path\": \"data/documents.parquet\""),
         "{source}"
     );
-    let calendar = read(format!("nodes/{}/node.json", nodes.calendar));
-    assert!(
-        calendar.contains("\"path\": \"/elsewhere/holidays.csv\""),
-        "{calendar}"
+    let calendar: serde_json::Value =
+        serde_json::from_str(&read(format!("nodes/{}/node.json", nodes.calendar)))
+            .expect("the calendar file is JSON");
+    assert_eq!(
+        calendar["file"]["path"],
+        calendar_outside(&root).to_str().unwrap()
     );
     assert_eq!(
         read(format!("nodes/{}/steps.json", nodes.timing)),
@@ -302,8 +308,14 @@ fn the_files_are_text_in_a_folder_for_each_node_with_paths_inside_the_workspace_
         assert!(root.join(format!("nodes/{node}/node.json")).is_file());
         assert!(!root.join(format!("nodes/{node}/steps.json")).exists());
     }
-    // Git sees the files on disk as the latest commit holds them.
-    assert_eq!(git(&root, &["status", "--porcelain"]), "");
+    // Git sees the files on disk as the latest commit holds them, even with CRLF conversion on.
+    assert_eq!(
+        git(
+            &root,
+            &["-c", "core.autocrlf=true", "status", "--porcelain"]
+        ),
+        ""
+    );
 }
 
 #[test]
@@ -581,10 +593,12 @@ fn packing_whole_keeps_what_every_ref_reaches_and_stores_versions_as_deltas() {
         .map(|entry| entry.expect("an entry").path())
         .find(|path| path.extension().is_some_and(|extension| extension == "idx"))
         .expect("an index");
-    let listing = git(
-        &root,
-        &["verify-pack", "-v", pack.to_str().expect("a path")],
-    );
+    let index = pack
+        .file_name()
+        .and_then(|name| name.to_str())
+        .expect("an index name");
+    let index = format!(".git/objects/pack/{index}");
+    let listing = git(&root, &["verify-pack", "-v", &index]);
     assert!(
         listing
             .lines()
