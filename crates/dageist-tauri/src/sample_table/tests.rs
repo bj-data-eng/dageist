@@ -62,20 +62,14 @@ fn a_redirected_local_appdata_keeps_the_native_sample_in_the_bridge_cache() {
 
     // The override is only inherited by the test child and names a folder the test owns.
     let scratch = SampleDirectory::empty("redirected-cache");
-    let output = std::process::Command::new(std::env::current_exe().expect("the test executable"))
-        .args([
-            "--exact",
-            "sample_table::tests::a_redirected_local_appdata_keeps_the_native_sample_in_the_bridge_cache",
-        ])
-        .env("LOCALAPPDATA", &scratch.path)
-        .env(REDIRECTED, &scratch.path)
-        .output()
-        .expect("the redirected test runs");
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(
-        output.status.success() && stdout.contains("1 passed"),
-        "{stdout}\n{}",
-        String::from_utf8_lossy(&output.stderr)
+    crate::test_support::in_a_test_process(
+        "sample_table::tests::a_redirected_local_appdata_keeps_the_native_sample_in_the_bridge_cache",
+        Duration::from_secs(15),
+        |command| {
+            command
+                .env("LOCALAPPDATA", &scratch.path)
+                .env(REDIRECTED, &scratch.path);
+        },
     );
 }
 
