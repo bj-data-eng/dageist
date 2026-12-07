@@ -541,6 +541,9 @@ fn check_cold_latch(
         assert_eq!(error.to_string(), startup.to_string());
         assert_eq!(worker_failure(&error).correlation(), Some((original, None)));
     }
+    let memory = client.memory(&context(CALL_BUDGET));
+    assert!(memory.machine.value.total.get() > 0);
+    assert!(memory.worker.is_none(), "the failed worker is absent");
     assert_eq!(fixture.launches().len(), 1);
     let retried = client
         .retry(&context(CALL_BUDGET))
