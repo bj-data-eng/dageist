@@ -124,7 +124,7 @@
 #   trigonometry
 #   true_div
 #   unique_counts
-# missing rustdoc item IDs: 145, 143, 16, 10, 13, 10, 293, 595, 4, 235, 591, 589, 587, 585, 583, 317, 580, 578, 576, 574, 572, 570, 248, 249, 566, 564, 438, 259, 260, 559, 557, 145, 143, 16, 10, 13, 10
+# unresolved rustdoc references: 37
 
 pub mod polars_lazy
 pub mod polars_lazy::dsl
