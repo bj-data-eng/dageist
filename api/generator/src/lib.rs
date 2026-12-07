@@ -43,6 +43,8 @@ pub struct Workspace<'a> {
     pub dependency_directory: &'a str,
     /// The dependencies that are audited, by package name.
     pub dependencies: &'a [&'a str],
+    /// Workspace libraries with a separate `.windows.txt` audit for their Windows public items.
+    pub windows_audits: &'a [&'a str],
     /// The upstream project whose release build the workspace builds its dependencies like.
     pub upstream: Upstream<'a>,
     /// The audit of the upstream project's Python API, written beside the dependencies' audits.
@@ -60,6 +62,8 @@ pub const DAGEIST: Workspace<'static> = Workspace {
     release_features: &["embedded-polars"],
     dependency_directory: "polars",
     dependencies: &["polars", "polars-lazy", "polars-plan"],
+    // The rooted artifact store and its operations are Unix-only.
+    windows_audits: &["dageist-fuzz"],
     upstream: Upstream {
         root: "vendor/polars",
         package: "polars-runtime-32",
@@ -540,10 +544,20 @@ pub fn discover_targets(root: &Path, workspace: &Workspace<'_>) -> Result<Vec<Ap
         return Err(format!("missing root manifest {}", root_manifest.display()));
     }
 
+    let audit_path = |name: &str, path: PathBuf| {
+        if cfg!(windows) && workspace.windows_audits.contains(&name) {
+            path.with_extension("windows.txt")
+        } else {
+            path
+        }
+    };
     let mut targets = vec![ApiTarget::new(
         workspace.root_package,
         root,
-        root.join("api").join("public-api.txt"),
+        audit_path(
+            workspace.root_package,
+            root.join("api").join("public-api.txt"),
+        ),
     )];
     let crates_dir = root.join("crates");
 
@@ -575,7 +589,10 @@ pub fn discover_targets(root: &Path, workspace: &Workspace<'_>) -> Result<Vec<Ap
             if !path.join("src").join("lib.rs").is_file() {
                 continue;
             }
-            let artifact = root.join("api").join("crates").join(format!("{name}.txt"));
+            let artifact = audit_path(
+                &name,
+                root.join("api").join("crates").join(format!("{name}.txt")),
+            );
             crate_targets.push(ApiTarget::new(name, path, artifact));
         }
         crate_targets.sort_by(|left, right| left.name().cmp(right.name()));
@@ -1055,6 +1072,7 @@ mod tests {
         release_features: &[],
         dependency_directory: "deps",
         dependencies: &["dep-facade", "dep"],
+        windows_audits: &[],
         upstream: NO_UPSTREAM,
         python: None,
     };
@@ -1248,6 +1266,28 @@ mod tests {
         assert_eq!(
             names(TargetSelection::All),
             ["app", "app-engine", "dep-facade", "dep"]
+        );
+    }
+
+    #[test]
+    fn windows_selects_its_own_audit_for_a_package_with_platform_items() {
+        let fixture = TempFixture::new("dageist-api-windows-target");
+        fixture.file("Cargo.toml", "[package]\nname = \"app\"\n");
+        fixture.library("crates/app-engine", "app-engine");
+        let workspace = Workspace {
+            windows_audits: &["app-engine"],
+            ..FIXTURE
+        };
+        let targets = discover_targets(fixture.path(), &workspace).unwrap();
+        let expected = if cfg!(windows) {
+            "api/crates/app-engine.windows.txt"
+        } else {
+            "api/crates/app-engine.txt"
+        };
+        assert_eq!(targets[1].artifact_path(), fixture.path().join(expected));
+        assert_eq!(
+            targets[2].artifact_path(),
+            fixture.path().join("api/deps/dep-facade.txt")
         );
     }
 
@@ -1629,6 +1669,7 @@ mod tests {
         release_features: &[],
         dependency_directory: "deps",
         dependencies: &["dep"],
+        windows_audits: &[],
         upstream: NO_UPSTREAM,
         python: None,
     };
