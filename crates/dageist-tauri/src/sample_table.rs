@@ -190,8 +190,28 @@ impl Sample {
         &self.directory
     }
 
-    /// The sample the application serves, kept in its Tauri application cache.
+    /// The sample the application serves, sharing the bridge's default cache.
     fn of_app<R: Runtime>(app: &AppHandle<R>) -> Result<Self, ErrorView> {
+        #[cfg(windows)]
+        {
+            use tauri::utils::config::AppDirectoriesOverride;
+
+            let config = app.config();
+            let explicit_cache = match &config.app.app_directories_override {
+                Some(AppDirectoriesOverride::Root(_)) => true,
+                Some(AppDirectoriesOverride::Directories(directories)) => {
+                    directories.cache.is_some()
+                }
+                None => false,
+            };
+            // Tauri's Windows default uses the Shell's known folder. The bridge also honors
+            // an inherited LOCALAPPDATA, so use the same lookup when no cache was configured.
+            if !explicit_cache
+                && let Some(cache) = crate::folders::application_cache(&config.identifier)
+            {
+                return Ok(Self::in_cache(&cache));
+            }
+        }
         let cache = app
             .path()
             .app_cache_dir()
