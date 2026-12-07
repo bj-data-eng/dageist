@@ -31,6 +31,11 @@ pub enum Counting {
     /// As many as the value it follows has less the rows the first values it drops take:
     /// `diff` that is told to drop what has no value before it.
     TheRowsLess(&'static str),
+    /// The values it follows and then the values of the named parameter, in one column: `append`.
+    Followed(&'static str),
+    /// The values it follows and then a value repeated as many times as the named parameter says:
+    /// `extend_constant`.
+    Extended(&'static str),
     /// As many values as the arguments fix, where a function starts an expression: the bounds and
     /// the step or interval of a range, the number of samples of a linear space, the times a value
     /// is repeated. The walk works the count out of the arguments that are typed in.
@@ -51,7 +56,9 @@ impl Counting {
             "Expr.gather_every" => Self::EveryNth,
             "Expr.unique" | "Expr.mode" | "Expr.arg_unique" | "Expr.unique_counts"
             | "Expr.value_counts" => Self::TheData,
-            "Expr.filter" => Self::TheCondition,
+            "Expr.filter" | "Expr.arg_true" => Self::TheCondition,
+            "Expr.append" => Self::Followed("other"),
+            "Expr.extend_constant" => Self::Extended("n"),
             "Expr.gather" => Self::TheArgument("indices"),
             "Expr.search_sorted" => Self::TheArgument("element"),
             "Expr.diff"

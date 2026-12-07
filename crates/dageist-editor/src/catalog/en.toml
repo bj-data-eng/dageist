@@ -4349,3 +4349,135 @@ label = "between them"
 [entries."polars.concat_str".parameters.ignore_nulls]
 name = "ignore_nulls"
 label = "skip missing values"
+
+[entries."Expr.append"]
+name = "append"
+hint = "the values, then the values of another expression"
+
+[entries."Expr.append".parameters.other]
+name = "other"
+label = "followed by"
+
+[entries."Expr.append".parameters.upcast]
+name = "upcast"
+label = "meet different types in one"
+
+[entries."Expr.extend_constant"]
+name = "extend_constant"
+hint = "the values, then one value repeated n times"
+
+[entries."Expr.extend_constant".parameters.value]
+name = "value"
+label = "followed by"
+
+[entries."Expr.extend_constant".parameters.n]
+name = "n"
+label = "times"
+
+[entries."Expr.arg_true"]
+name = "arg_true"
+hint = "the place of each value that is true"
+
+[entries."polars.arctan2"]
+name = "arctan2"
+hint = "the angle of the point x, y in radians, row by row"
+
+[entries."polars.arctan2".parameters.y]
+name = "y"
+label = "up"
+
+[entries."polars.arctan2".parameters.x]
+name = "x"
+label = "across"
+
+[entries."polars.corr"]
+name = "corr"
+hint = "how far two sets of values rise and fall together, as one value"
+
+[entries."polars.corr".parameters.a]
+name = "a"
+label = "first values"
+
+[entries."polars.corr".parameters.b]
+name = "b"
+label = "second values"
+
+[entries."polars.corr".parameters.method]
+name = "method"
+label = "of"
+
+[entries."polars.corr".parameters.method.choices]
+pearson = "pearson"
+spearman = "spearman"
+
+[entries."polars.corr".parameters.propagate_nans]
+name = "propagate_nans"
+label = "keep not-a-number values"
+
+[entries."polars.corr".parameters.eager]
+name = "eager"
+label = "as a series"
+
+[entries."polars.cov"]
+name = "cov"
+hint = "how much two sets of values vary together, as one value"
+
+[entries."polars.cov".parameters.a]
+name = "a"
+label = "first values"
+
+[entries."polars.cov".parameters.b]
+name = "b"
+label = "second values"
+
+[entries."polars.cov".parameters.ddof]
+name = "ddof"
+label = "count less"
+
+[entries."polars.cov".parameters.eager]
+name = "eager"
+label = "as a series"
+
+[entries."polars.rolling_corr"]
+name = "rolling_corr"
+hint = "how far two sets of values rise and fall together, over a sliding window"
+
+[entries."polars.rolling_corr".parameters.a]
+name = "a"
+label = "first values"
+
+[entries."polars.rolling_corr".parameters.b]
+name = "b"
+label = "second values"
+
+[entries."polars.rolling_corr".parameters.window_size]
+name = "window_size"
+label = "values in the window"
+
+[entries."polars.rolling_corr".parameters.min_samples]
+name = "min_samples"
+label = "values needed"
+
+[entries."polars.rolling_cov"]
+name = "rolling_cov"
+hint = "how much two sets of values vary together, over a sliding window"
+
+[entries."polars.rolling_cov".parameters.a]
+name = "a"
+label = "first values"
+
+[entries."polars.rolling_cov".parameters.b]
+name = "b"
+label = "second values"
+
+[entries."polars.rolling_cov".parameters.window_size]
+name = "window_size"
+label = "values in the window"
+
+[entries."polars.rolling_cov".parameters.min_samples]
+name = "min_samples"
+label = "values needed"
+
+[entries."polars.rolling_cov".parameters.ddof]
+name = "ddof"
+label = "count less"

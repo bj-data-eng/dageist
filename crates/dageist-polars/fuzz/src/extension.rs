@@ -1,0 +1,475 @@
+//! The count of `extend_constant`, read before Polars is asked of a case that holds it.
+//!
+//! Polars builds the column that `extend_constant` gives at once, from the count it is given, and
+//! asks no size of it first: a count of billions asks for memory the machine does not have. The
+//! count is an expression, so each count of a document is read here, before the case is asked, and
+//! the case is held back where any of these holds:
+//!
+//! - the count writes a number that Polars reads as more than [`doc::MOST_EXTENSION`] values, from
+//!   that to below 2^64, whatever else it does with it: a number written is held back where it
+//!   stands, in a count that calls nothing but `polars.lit` and in one that calls more;
+//! - the count calls more than `polars.lit`, and the document has more than one step
+//!   ([`doc::has_several_steps`]). The count is read over the table the document starts from, which
+//!   only its first step reads: a step after it reads what the steps before it leave, rows filtered
+//!   or a column changed, which no count is worked out for, so the case is held back, whatever
+//!   number the count would be. The harness asks documents of one step; this holds the guard where
+//!   it is asked of more;
+//! - the count calls more than `polars.lit`, `polars.col` and `Expr.cast`, and the document has a
+//!   call that makes an expression read other rows than a `select` does
+//!   ([`doc::changes_what_a_count_reads`]). Its value is that of the rows of a group or a window, as
+//!   a sum or a length is, which a `select` does not give. Where the document is a group by and
+//!   nothing else, and the keys call no `extend_constant`, the count is read where it stands:
+//!   Polars is asked what it is in the aggregate of the same group by, a value of each group, and
+//!   the case is held back if one is past the bound. Anywhere else, in an `over`, a `pivot`, the
+//!   `element` of a list, a rolling or dynamic group, or beside keys that call `extend_constant`,
+//!   no count is worked out and the case is held back, whatever number the count would be. A count
+//!   of a literal, a column and a cast is worth the same wherever it stands
+//!   ([`doc::is_worth_the_same_wherever_it_stands`]) and is read as the next item says;
+//! - the count calls more than `polars.lit`, is held back by no item above, and Polars, asked what it
+//!   is alone in a `select` of the same rows, gives a value of more than that.
+//!
+//! Where the count itself holds a call of `extend_constant`, that call is read first, so that no
+//! count is asked beyond what is already known to be asked. A count that Polars refuses, or panics
+//! on, alone in a `select` is no count it can read: it stops before the column is made, as it does
+//! in the case, and the case is asked. A count that is held back is no cell to run, and `Case`
+//! makes it unbuildable.
+//!
+//! A count in the join keys of another table, one that a connection gives the step, is read by no
+//! item above: it is safe only because the walk refuses an `extend_constant` in a join key.
+
+use dageist_editor::document::Document;
+use polars::chunked_array::cast::CastOptions;
+use polars::prelude::{DataFrame, DataType};
+use serde_json::{Value, json};
+
+use crate::ask::{self, Connected};
+use crate::doc::{
+    calls_only_literals, changes_it_beyond_a_group_by, changes_what_a_count_reads,
+    counts_of_extension, has_several_steps, is_past_what_is_asked,
+    is_worth_the_same_wherever_it_stands, many, numbers_written, step,
+};
+use crate::{doc, panics};
+
+/// Why a case is held back for the count of an `extend_constant` it holds.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Held {
+    /// The count is a number, written or calculated, that Polars reads as more than
+    /// [`doc::MOST_EXTENSION`] values.
+    Past(f64),
+    /// The count calls more than a literal where the rows it reads are those of a window or a
+    /// pivot, or of a group by whose keys call `extend_constant`, or those a step leaves after the
+    /// first of a document of several, which no count is worked out for.
+    InAContext,
+}
+
+/// Why the first count of `extend_constant` in the document `text` holds the case back, where one
+/// does, reading the rows of `working` with `connected` as what the step is given; `None` where
+/// none does and the case is asked. It is exact for a document of one step: in a document of
+/// several, a count that calls more than `polars.lit` reads the rows that the steps before it leave,
+/// which are not `working`, and holds the case back.
+#[must_use]
+pub fn past_what_is_asked(
+    text: &str,
+    working: &DataFrame,
+    connected: Connected<'_>,
+) -> Option<Held> {
+    counts_of_extension(text).into_iter().find_map(|count| {
+        if let Some(number) = numbers_written(&count)
+            .into_iter()
+            .find(|number| is_past_what_is_asked(*number))
+        {
+            Some(Held::Past(number))
+        } else if calls_only_literals(&count) {
+            None
+        } else if has_several_steps(text) {
+            Some(Held::InAContext)
+        } else if !changes_what_a_count_reads(text) || is_worth_the_same_wherever_it_stands(&count)
+        {
+            calculated(&select_of(&count), working, connected).map(Held::Past)
+        } else if let Some(group) = a_group_by_of_counts(text) {
+            calculated(&aggregate_of(&group, &count), working, connected).map(Held::Past)
+        } else {
+            Some(Held::InAContext)
+        }
+    })
+}
+
+/// The document that asks what `count` is alone in a `select`.
+fn select_of(count: &Value) -> String {
+    doc::document(vec![step(
+        "s",
+        "LazyFrame.select",
+        json!({ "exprs": many(vec![count.clone()]) }),
+    )])
+}
+
+/// The arguments of the group by that the document `text` is, where its step is a group by and it
+/// calls nothing else that makes an expression read other rows, and the keys call no
+/// `extend_constant`, so that the group by can be asked without one: the one place a count that
+/// stands in the aggregates can be worked out as the aggregates read it.
+fn a_group_by_of_counts(text: &str) -> Option<Value> {
+    if changes_it_beyond_a_group_by(text) {
+        return None;
+    }
+    let parsed: Value = text.lines().find_map(|line| {
+        serde_json::from_str::<Value>(line)
+            .ok()
+            .filter(|v| v.get("steps").is_some())
+    })?;
+    let call = parsed.get("steps")?.get(0)?.get("call")?;
+    if call.get("entry")?.as_str()? != "LazyFrame.group_by" {
+        return None;
+    }
+    let arguments = call.get("arguments")?;
+    (!arguments.to_string().contains("Expr.extend_constant")).then(|| arguments.clone())
+}
+
+/// The document that asks what `count` is in the aggregate of the group by `group`, once for each
+/// group.
+fn aggregate_of(group: &Value, count: &Value) -> String {
+    doc::document(vec![doc::grouping(
+        "s",
+        group.clone(),
+        vec![doc::call(
+            "LazyGroupBy.agg",
+            json!({ "named_aggs": doc::named(vec![("count", count.clone())]) }),
+        )],
+    )])
+}
+
+/// The first value that Polars gives to the document `text`, which asks what a count is, that it
+/// reads as more than the count that is asked, where it runs on `working`.
+fn calculated(text: &str, working: &DataFrame, connected: Connected<'_>) -> Option<f64> {
+    let document = Document::read(text, crate::asked_policy()).ok()?;
+    let rows = panics::watch(|| ask::collect(&document.steps()[0], 0, working, connected, 100))
+        .ok()?
+        .ok()?;
+    let series = rows.columns().last()?.as_materialized_series().clone();
+    let values: Vec<f64> = if series.dtype() == &DataType::String {
+        series
+            .str()
+            .ok()?
+            .iter()
+            .flatten()
+            .filter_map(|text| text.trim().parse::<f64>().ok())
+            .collect()
+    } else {
+        let floats = series
+            .cast_with_options(&DataType::Float64, CastOptions::NonStrict)
+            .ok()?;
+        floats.f64().ok()?.iter().flatten().collect()
+    };
+    values
+        .into_iter()
+        .find(|value| is_past_what_is_asked(*value))
+}
+
+#[cfg(test)]
+mod tests {
+    use polars::prelude::df;
+
+    use super::*;
+    use crate::doc::{call, chain, column, column_call, dtype, named, string, whole};
+
+    /// `a.extend_constant(value, n = count)` in a `select`.
+    fn extended(value: Value, count: Value) -> Value {
+        call(
+            "Expr.extend_constant",
+            json!({ "value": value, "n": count }),
+        )
+    }
+
+    fn selecting(link: Value) -> String {
+        doc::document(vec![step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![chain(column_call("a"), vec![link])]) }),
+        )])
+    }
+
+    /// The same, in the aggregate of a group by the column `n`.
+    fn grouping(link: Value) -> String {
+        doc::document(vec![doc::grouping(
+            "s",
+            json!({ "by": many(vec![column("n")]) }),
+            vec![call(
+                "LazyGroupBy.agg",
+                json!({ "named_aggs": named(vec![(
+                    "out",
+                    chain(column_call("a"), vec![link]),
+                )]) }),
+            )],
+        )])
+    }
+
+    /// `number` typed as a `Int64`, times `by`: a count that calculates.
+    fn product(number: i64, by: i64) -> Value {
+        chain(
+            call("polars.lit", json!({ "value": { "integer": number } })),
+            vec![
+                call("Expr.cast", json!({ "dtype": dtype("Int64") })),
+                call("Expr.mul", json!({ "other": whole(by) })),
+            ],
+        )
+    }
+
+    /// `1` typed as an `Int64`, the value that a call of `extend_constant` adds.
+    fn one() -> Value {
+        chain(
+            call("polars.lit", json!({ "value": { "integer": 1 } })),
+            vec![call("Expr.cast", json!({ "dtype": dtype("Int64") }))],
+        )
+    }
+
+    /// `((a - 2) * by).sum()`: nothing in a plain `select` of the table below, whose `a` is 1, 2 and 3,
+    /// and minus `by`, nothing and `by` in the three groups of a group by its `n`.
+    fn sum_of_the_difference(by: i64) -> Value {
+        chain(
+            column_call("a"),
+            vec![
+                call("Expr.sub", json!({ "other": whole(2) })),
+                call("Expr.mul", json!({ "other": whole(by) })),
+                call("Expr.sum", json!({})),
+            ],
+        )
+    }
+
+    /// `(((a - 2) * 300).sum()).pow(2)`, which writes no number past 70,000: nothing in a `select`
+    /// and 90,000 in a group.
+    fn square_of_the_sum() -> Value {
+        then_pow(sum_of_the_difference(300))
+    }
+
+    fn then_pow(count: Value) -> Value {
+        doc::then(count, [call("Expr.pow", json!({ "exponent": whole(2) }))])
+    }
+
+    fn table() -> DataFrame {
+        df!("a" => [1_i64, 2, 3], "n" => ["x", "y", "z"]).expect("a table")
+    }
+
+    fn asked(text: &str) -> Option<Held> {
+        past_what_is_asked(text, &table(), Connected::tables(&|_| None))
+    }
+
+    #[test]
+    fn a_count_that_calculates_is_read_before_polars_is_asked_for_the_values() {
+        // 60,000 times 60,000 is 3.6 billion values, which no number written in the count says.
+        let text = selecting(extended(one(), product(60_000, 60_000)));
+        assert_eq!(asked(&text), Some(Held::Past(3.6e9)));
+        // The same count made of numbers that are no more than the count that is asked.
+        assert_eq!(
+            asked(&selecting(extended(whole(1), product(300, 200)))),
+            None
+        );
+        // A count that calculates a text of digits, which Polars reads as a count: "6" padded with
+        // zeros to eight characters is "60000000", and no number written in it is past the bound.
+        let digits = chain(
+            call("polars.lit", json!({ "value": { "string": "6" } })),
+            vec![call(
+                "Expr.str.pad_end",
+                json!({ "length": whole(8), "fill_char": string("0") }),
+            )],
+        );
+        assert_eq!(
+            asked(&selecting(extended(one(), digits))),
+            Some(Held::Past(60_000_000.0))
+        );
+        // A count written plainly, with no Polars to read it, and one that cannot be a count.
+        assert_eq!(
+            asked(&selecting(extended(whole(1), whole(70_001)))),
+            Some(Held::Past(70_001.0))
+        );
+        assert_eq!(asked(&selecting(extended(whole(1), whole(70_000)))), None);
+        assert_eq!(
+            asked(&selecting(extended(whole(1), product(-60_000, 60_000)))),
+            None
+        );
+    }
+
+    #[test]
+    fn a_count_that_depends_on_its_group_or_window_is_read_where_it_stands_or_held_back() {
+        // A count that writes a number past the bound is held back where it stands: `a - 2` is
+        // minus one, nothing and one in a `select` and one of the two groups' sums times a billion.
+        let writes = grouping(extended(one(), sum_of_the_difference(1_000_000_000)));
+        assert_eq!(asked(&writes), Some(Held::Past(1e9)));
+        // One that writes no such number is read where it stands: it is nothing in a `select` of
+        // the table, and 90,000 values in each of two groups, which the group by is asked for.
+        assert_eq!(
+            asked(&selecting(extended(one(), square_of_the_sum()))),
+            None
+        );
+        let in_a_group = grouping(extended(one(), square_of_the_sum()));
+        assert_eq!(asked(&in_a_group), Some(Held::Past(90_000.0)));
+        // Beside keys that call `extend_constant` the group by cannot be asked without one, so the
+        // count is held back.
+        let by_a_key_that_extends = doc::document(vec![doc::grouping(
+            "s",
+            json!({ "by": many(vec![chain(
+                column_call("n"),
+                vec![extended(one(), whole(2))],
+            )]) }),
+            vec![call(
+                "LazyGroupBy.agg",
+                json!({ "named_aggs": named(vec![(
+                    "out",
+                    chain(column_call("a"), vec![extended(one(), square_of_the_sum())]),
+                )]) }),
+            )],
+        )]);
+        assert_eq!(asked(&by_a_key_that_extends), Some(Held::InAContext));
+        // So is a count in a window.
+        let over = doc::document(vec![doc::step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![chain(
+                column_call("a"),
+                vec![
+                    extended(one(), square_of_the_sum()),
+                    call("Expr.over", json!({ "partition_by": many(vec![column("n")]) })),
+                ],
+            )]) }),
+        )]);
+        assert_eq!(asked(&over), Some(Held::InAContext));
+        // A count that calls nothing but a literal needs no rows, and is read where it stands; a
+        // count of a column and a cast is worth what the column's values are in any group.
+        assert_eq!(asked(&grouping(extended(one(), whole(60_000)))), None);
+        let cast_column = doc::then(
+            column("a"),
+            [call("Expr.cast", json!({ "dtype": dtype("Int64") }))],
+        );
+        assert_eq!(asked(&grouping(extended(one(), cast_column))), None);
+    }
+
+    #[test]
+    fn a_count_in_a_document_of_several_steps_is_held_back_where_it_is_read_over_the_table() {
+        // Keep the rows that `a` is 3 in, then the same count as above: the square of the sum is
+        // nothing over the table in a `select` and 90,000 over the one row the first step leaves.
+        let keeping = doc::step(
+            "k",
+            "LazyFrame.filter",
+            json!({ "predicates": many(vec![doc::then(
+                column("a"),
+                [call("Expr.gt", json!({ "other": whole(2) }))],
+            )]) }),
+        );
+        let selected = |count: Value| {
+            doc::step(
+                "s",
+                "LazyFrame.select",
+                json!({ "exprs": many(vec![chain(column_call("a"), vec![extended(one(), count)])]) }),
+            )
+        };
+        let after_a_filter = |count: Value| doc::document(vec![keeping.clone(), selected(count)]);
+        assert_eq!(
+            asked(&doc::document(vec![selected(square_of_the_sum())])),
+            None
+        );
+        assert_eq!(
+            asked(&after_a_filter(square_of_the_sum())),
+            Some(Held::InAContext)
+        );
+        // A count of a literal is worth what it writes after any step, and one it writes past the
+        // bound is held back as a number.
+        assert_eq!(asked(&after_a_filter(whole(60_000))), None);
+        assert_eq!(
+            asked(&after_a_filter(whole(70_001))),
+            Some(Held::Past(70_001.0))
+        );
+        // A column is what an earlier step leaves of it, so it is held back too.
+        assert_eq!(asked(&after_a_filter(column("a"))), Some(Held::InAContext));
+    }
+
+    #[test]
+    fn what_changes_what_a_count_reads_is_a_group_a_pivot_a_window_or_an_element() {
+        assert!(changes_what_a_count_reads(&grouping(extended(
+            one(),
+            whole(1)
+        ))));
+        for entry in [
+            "Expr.over",
+            "LazyFrame.pivot",
+            "polars.element",
+            "LazyFrame.rolling",
+        ] {
+            let text = doc::document(vec![doc::step("s", entry, json!({}))]);
+            assert!(changes_what_a_count_reads(&text), "{entry}");
+        }
+        assert!(!changes_what_a_count_reads(&selecting(extended(
+            one(),
+            whole(1)
+        ))));
+    }
+
+    #[test]
+    fn a_count_that_holds_a_call_of_extend_constant_is_read_after_that_call() {
+        // The count of the outer call is the last value of a column that the inner call extends,
+        // and the inner call extends it by 90,000: that is the count that is past what is asked, and
+        // the outer count, which is 80,000,000, is never worked out.
+        let inner = chain(
+            column_call("a"),
+            vec![
+                extended(
+                    chain(
+                        call("polars.lit", json!({ "value": { "integer": 80_000_000 } })),
+                        Vec::new(),
+                    ),
+                    product(300, 300),
+                ),
+                call("Expr.last", json!({})),
+            ],
+        );
+        assert_eq!(
+            asked(&selecting(extended(whole(1), inner))),
+            Some(Held::Past(90_000.0))
+        );
+        // An inner call that is asked, and an outer count that its value makes past what is asked,
+        // which the count calculates and no number written in it says.
+        let inner = chain(
+            column_call("a"),
+            vec![
+                extended(product(300, 400), whole(3)),
+                call("Expr.last", json!({})),
+            ],
+        );
+        assert_eq!(
+            asked(&selecting(extended(whole(1), inner))),
+            Some(Held::Past(120_000.0))
+        );
+    }
+
+    #[test]
+    fn the_walk_allows_a_count_that_depends_on_its_group_and_the_case_is_not_made() {
+        use dageist_engine_contract::Inputs;
+        use dageist_polars::polars_types::from_polars_schema;
+
+        use crate::judge::{Case, Connections};
+        for count in [sum_of_the_difference(1_000_000_000), square_of_the_sum()] {
+            let text = grouping(extended(one(), count.clone()));
+            let document = Document::read(&text, crate::asked_policy()).expect("a document");
+            let walked = crate::with_engine(|context| {
+                document.steps()[0].walk(
+                    0,
+                    &from_polars_schema(table().schema()),
+                    &Inputs::new().facts(context.engine, context.request),
+                    context.questions(),
+                )
+            })
+            .expect("a walk");
+            assert!(walked.refusal().is_none(), "the walk allows {text}");
+            let made = Case::of_grouping(
+                json!({ "by": many(vec![column("n")]) }),
+                vec![call(
+                    "LazyGroupBy.agg",
+                    json!({ "named_aggs": named(vec![(
+                        "out",
+                        chain(column_call("a"), vec![extended(one(), count)]),
+                    )]) }),
+                )],
+                table(),
+                Connections::new(),
+            );
+            assert_eq!(made.err().as_deref(), Some(doc::EXTENSION_NOT_ASKED));
+        }
+    }
+}

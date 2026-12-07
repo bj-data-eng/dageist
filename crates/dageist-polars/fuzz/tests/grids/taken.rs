@@ -603,6 +603,26 @@ fn window_known() -> Vec<Known<VerdictKind>> {
     known.push(
         Known::new(
             VerdictKind::Disagrees,
+            Pattern::new().one_of(
+                "parameter",
+                [
+                    "polars.corr(a)",
+                    "polars.corr(b)",
+                    "polars.cov(a)",
+                    "polars.cov(b)",
+                ],
+            ),
+            "the correlation and the covariance of a value beside a value that head took of one \
+             are one value for each group, which Polars allows a window over where the values \
+             are as many as one another, which the data decide; the walk refuses the window over \
+             a value taken of one value wherever it is met, so it is stricter than Polars by \
+             design",
+        )
+        .saying("Polars Accepts and the walk RefusesTheWindow"),
+    );
+    known.push(
+        Known::new(
+            VerdictKind::Disagrees,
             Pattern::new().is("parameter", "Expr.dt.round(every)"),
             "the length of a round that is no text typed in is read when the rows run, and Polars \
              divides by it in the unit of a moment with no zone or in UTC, so the walk refuses it \
@@ -661,12 +681,16 @@ fn window_verdict(found: Found) -> Verdict {
 }
 
 /// The parameters whose value is no part of the one value the call gives keep the scalar that a
-/// shift fill requires: what a replacement lists, the key that `min_by` and `max_by` pick by and
-/// the values `dot` multiplies.
-const SCALAR_EXCEPTIONS: [&str; 7] = [
+/// shift fill requires: what a replacement lists, the key that `min_by` and `max_by` pick by, the
+/// values `dot` multiplies and those the correlation and the covariance reduce.
+const SCALAR_EXCEPTIONS: [&str; 11] = [
     "Expr.min_by(by)",
     "Expr.max_by(by)",
     "Expr.dot(other)",
+    "polars.corr(a)",
+    "polars.corr(b)",
+    "polars.cov(a)",
+    "polars.cov(b)",
     "Expr.replace(old)",
     "Expr.replace(new)",
     "Expr.replace_strict(old)",
@@ -716,12 +740,18 @@ fn fill_known() -> Vec<Known<VerdictKind>> {
                     "polars.all_horizontal(exprs)",
                     "polars.any_horizontal(exprs)",
                     "polars.coalesce(exprs)",
+                    "polars.arctan2(x)",
+                    "polars.arctan2(y)",
                     "polars.coalesce(more_exprs)",
                     "polars.concat_str(exprs)",
                     "polars.concat_str(more_exprs)",
                     "polars.max_horizontal(exprs)",
                     "polars.mean_horizontal(exprs)",
                     "polars.min_horizontal(exprs)",
+                    "polars.rolling_corr(a)",
+                    "polars.rolling_corr(b)",
+                    "polars.rolling_cov(a)",
+                    "polars.rolling_cov(b)",
                     "polars.sum_horizontal(exprs)",
                 ],
             ),
@@ -831,6 +861,11 @@ fn scalar_verdict(point: &ScalarPoint, frame: &DataFrame) -> Verdict {
     if matches!(param.method(), "Expr.top_k_by" | "Expr.bottom_k_by") && param.name() == "k" {
         arguments.push(("by", Value::Expression(chain(column("a"), Vec::new()))));
     }
+    // The other of the two parameters `extend_constant` needs: the value, or how many times.
+    if param.method() == "Expr.extend_constant" {
+        let other = if param.name() == "n" { "value" } else { "n" };
+        arguments.push((other, Value::Expression(chain(number(1), Vec::new()))));
+    }
     links.push(checked_call(param.entry, arguments).expect("the call"));
     if point.windowed {
         links.push(over());
@@ -840,7 +875,12 @@ fn scalar_verdict(point: &ScalarPoint, frame: &DataFrame) -> Verdict {
     // These calls themselves take a count. A window refuses them even given a scalar.
     let takes_a_count = matches!(
         param.method(),
-        "Expr.top_k" | "Expr.bottom_k" | "Expr.slice" | "Expr.top_k_by" | "Expr.bottom_k_by"
+        "Expr.top_k"
+            | "Expr.bottom_k"
+            | "Expr.slice"
+            | "Expr.top_k_by"
+            | "Expr.bottom_k_by"
+            | "Expr.extend_constant"
     );
     let refused = !matches!(form, ArgumentForm::One) || (point.windowed && takes_a_count);
     match (polars == Said::Accepts, walk == Said::Accepts, refused) {

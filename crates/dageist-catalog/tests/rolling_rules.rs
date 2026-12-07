@@ -49,6 +49,8 @@ fn more_samples_than_the_window_holds_are_refused_where_polars_refuses_them() {
         "Expr.rolling_var",
         "Expr.rolling_rank",
         "Expr.rolling_quantile",
+        "polars.rolling_corr",
+        "polars.rolling_cov",
     ] {
         let (rule, said) = forbids_numbers(entry, &[("window_size", 2), ("min_samples", 3)])
             .expect("a window that needs more than it holds is refused");

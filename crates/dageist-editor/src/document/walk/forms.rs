@@ -7,7 +7,7 @@ use dageist_catalog::allowed::{
 };
 use dageist_engine_contract::{Call, EngineError, Refusal, Rule, Value};
 
-use super::counts::{cut_below_nothing, given_values_beside_a_literal};
+use super::counts::{cut_below_nothing, extension_count_unreadable, given_values_beside_a_literal};
 use super::whole_numbers::reads_another_whole_number;
 use super::{Around, Cur, Operand, Taken, Walker};
 use crate::document::model::admitted_entry;
@@ -41,6 +41,13 @@ impl Walker<'_> {
         // Polars cannot extract the length that cuts a value from a number below nothing, whatever
         // the value and its dtype are, so it is said first.
         if let Some(said) = cut_below_nothing(link, self.questions)?
+            && let Err(refusal) = rule_forbids_a_range_that_cannot_be_made(&said)
+        {
+            return Ok(Some(refusal));
+        }
+        // The number of values `extend_constant` adds is read as an unsigned whole number, which
+        // Polars refuses a number typed in that is none for, and panics on where it streams.
+        if let Some(said) = extension_count_unreadable(link, self.questions)?
             && let Err(refusal) = rule_forbids_a_range_that_cannot_be_made(&said)
         {
             return Ok(Some(refusal));

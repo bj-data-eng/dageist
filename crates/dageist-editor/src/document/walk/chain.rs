@@ -44,7 +44,7 @@ use dageist_catalog::call::{
 };
 use dageist_catalog::{Applies, Counting};
 use dageist_engine_contract::{
-    Call, EngineError, Expression, InputLiteral, Rule, Segment, Start, Value,
+    Call, EngineError, Expression, InputLiteral, Rule, Segment, Start, TimeUnit, Value,
 };
 
 impl Walker<'_> {
@@ -232,9 +232,10 @@ impl Walker<'_> {
                         // A range or a repeat gives as many values as its arguments fix, which is
                         // neither one value nor as many as the table has rows.
                         chosen.giving_shape(Shape::Counted)
-                    } else if start_arguments
-                        .iter()
-                        .all(|(_, operand)| operand.shape == Shape::One)
+                    } else if gives_one_value(start.entry_id())
+                        || start_arguments
+                            .iter()
+                            .all(|(_, operand)| operand.shape == Shape::One)
                     {
                         chosen.giving_one()
                     } else {
@@ -312,6 +313,17 @@ impl Walker<'_> {
                         // may end is not known, whatever the table measured.
                         if Self::names_several(start) && last_end == Some(Ending::Allowed) {
                             last_end = Some(Ending::NotKnown(Unknown::TheStartsDtype));
+                        }
+                        // The two expressions of a correlation, a covariance and an angle are as
+                        // many as one another, or one of them is one value.
+                        if meets_in_count(start.entry_id()) {
+                            self.meet_all(
+                                start_arguments
+                                    .iter()
+                                    .filter(|(_, operand)| operand.known && operand.reliable)
+                                    .map(|(_, operand)| (operand.shape, operand.count)),
+                                self.is_given_a_list(start, &start_arguments),
+                            );
                         }
                         if meets(start.entry_id())
                             && unclassed.is_empty()
@@ -587,6 +599,10 @@ impl Walker<'_> {
                     follows_an_untyped_number: untyped_number,
                     unit,
                     width,
+                    decimal: match expression.start() {
+                        Start::Call(start) if at == 0 => self.start_decimal(start),
+                        _ => None,
+                    },
                     widened,
                     zone,
                     fields,
@@ -1014,6 +1030,7 @@ impl Walker<'_> {
             follows_open,
             unit,
             width,
+            decimal,
             zone,
             fields,
             from_a_list,
@@ -1621,6 +1638,26 @@ impl Walker<'_> {
                 ));
             }
         }
+        // An append that is told not to upcast joins columns of one dtype, which the class, the unit,
+        // the width and the precision the walk follows say apart, and a number typed without a dtype
+        // is none of them.
+        if entry.id().as_str() == "Expr.append"
+            && matches!(link.argument("upcast"), Some(Value::Flag(Some(false))))
+            && let Cur::Value { dtype, .. } = &cur
+            && arguments.iter().any(|(name, other)| {
+                name == "other" && is_of_another_dtype(*dtype, (unit, width, decimal), other)
+            })
+        {
+            let refusal = rule_refusal(Rule::AppendWithoutUpcastMeetsOneDtype);
+            self.refuse(&refusal, false);
+            return Ok((
+                Cur::Dead,
+                Standing {
+                    follows: standing.follows,
+                    verdict: Some(Verdict::Refused(refusal)),
+                },
+            ));
+        }
         // Polars refuses the rows of a replacement given values of other numbers than it takes,
         // which the shapes of the arguments say.
         if let Cur::Value { shape, .. } = &cur
@@ -1930,5 +1967,51 @@ impl Walker<'_> {
             _ => Cur::Dead,
         };
         Ok((next, standing))
+    }
+}
+
+/// Whether a function that starts an expression from expressions gives one value whatever it is
+/// given: a correlation or a covariance of two columns is one number.
+fn gives_one_value(function: &str) -> bool {
+    matches!(function, "polars.corr" | "polars.cov")
+}
+
+/// Whether a function that starts an expression from two expressions meets them in a count: they
+/// are as many values as one another, or one of them is one value.
+fn meets_in_count(function: &str) -> bool {
+    matches!(
+        function,
+        "polars.arctan2"
+            | "polars.corr"
+            | "polars.cov"
+            | "polars.rolling_corr"
+            | "polars.rolling_cov"
+    )
+}
+
+/// Whether `other` is known to be of another dtype than the value that is followed, which is of the
+/// class `dtype` and counted in `unit`, of `width`, of the precision and the scale `decimal`: the
+/// classes differ, a part of the dtype that both have differs, or `other` is a number typed without
+/// a dtype, which no dtype is. The zones of two moments are not asked: `moments-share-a-zone`
+/// refuses two that differ before this is.
+fn is_of_another_dtype(
+    dtype: Option<Representative>,
+    (unit, width, decimal): (Option<TimeUnit>, Option<usize>, Option<(usize, usize)>),
+    other: &Operand,
+) -> bool {
+    if !other.known {
+        return false;
+    }
+    if other.open {
+        return true;
+    }
+    match (dtype, other.dtype) {
+        (Some(held), Some(given)) if held != given => true,
+        (Some(_), Some(_)) => {
+            matches!((unit, other.unit), (Some(held), Some(given)) if held != given)
+                || matches!((width, other.width), (Some(held), Some(given)) if held != given)
+                || matches!((decimal, other.decimal), (Some(held), Some(given)) if held != given)
+        }
+        _ => false,
     }
 }

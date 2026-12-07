@@ -15,6 +15,7 @@ mod maths;
 mod nulls;
 mod parsing;
 mod registry;
+mod statistics;
 mod text;
 mod timezones;
 mod value_methods;

@@ -427,6 +427,10 @@ struct Around<'a> {
     unit: Option<TimeUnit>,
     /// The width of the array the link follows, where it is known.
     width: Option<usize>,
+    /// The precision and the scale of the decimal the link follows, where it is known: the dtype of
+    /// the column or the call that starts the chain, for the link that follows it directly, and none
+    /// after a call, which no call that follows keeps.
+    decimal: Option<(usize, usize)>,
     /// Whether the value the link follows is one that a part widened: a value of one row that a method
     /// met with each of the many values of a part, which a window refuses.
     widened: bool,

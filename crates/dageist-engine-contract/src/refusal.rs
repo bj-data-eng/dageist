@@ -168,6 +168,14 @@ pub enum Rule {
     /// A method whose answer depends on the element dtype of a list or an array is run on one the
     /// tables are measured for: for another Polars is not asked, and may panic.
     ElementDtypeIsMeasured,
+    /// The angle of a point is not asked of a struct, as the `y` or as the `x` of `arctan2`: Polars
+    /// reads the `y` as numbers and overflows its stack where a row of a struct holds a value, which
+    /// ends the process in both its engines, and panics where it unwraps the cast of a struct given as
+    /// the `x`. A table with no row, and a struct that is null in every row, give nothing.
+    AngleIsNotOfAStruct,
+    /// An append that is told not to upcast is given the dtype it follows: Polars joins two columns of
+    /// one dtype and refuses two that differ, a number typed in without a dtype among them.
+    AppendWithoutUpcastMeetsOneDtype,
     /// The offset and the length of the first values, the last values and a part of an array that are
     /// cut as an array, which is what `as_array` is set for, are constant whole numbers: Polars reads
     /// them from the expressions as they are typed, refuses a column, a number with a fraction typed in
@@ -252,7 +260,8 @@ pub enum Rule {
     PatternIsValid,
     /// A range or a repeat typed in is one Polars can make and cut: a step other than nothing, an
     /// interval of the length of time its bounds are read in, bounds the dtype holds, a count that is
-    /// not below nothing and, of it, no length below nothing to cut any value by.
+    /// not below nothing and, of it, no length below nothing to cut any value by; and the number of
+    /// values an extension adds, which is a whole number from nothing up.
     RangeIsValid,
     /// A replacement is given as many new values as old ones, or one, and a strict one a
     /// default of as many values as what it follows, or one.
@@ -380,7 +389,9 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 59] = [
+    pub const ALL: [Self; 61] = [
+        Self::AngleIsNotOfAStruct,
+        Self::AppendWithoutUpcastMeetsOneDtype,
         Self::ArrayCutIsOfAConstant,
         Self::ArrayPlaceIsInTheWidth,
         Self::ArrayCutKeepsItsDtype,
@@ -452,6 +463,8 @@ impl Rule {
             Self::DurationIsValid => "duration-is-valid",
             Self::ElementDtypeIsImplemented => "element-dtype-is-implemented",
             Self::ElementDtypeIsMeasured => "element-dtype-is-measured",
+            Self::AngleIsNotOfAStruct => "angle-is-not-of-a-struct",
+            Self::AppendWithoutUpcastMeetsOneDtype => "append-without-upcast-meets-one-dtype",
             Self::ArrayCutIsOfAConstant => "array-cut-is-of-a-constant",
             Self::ArrayPlaceIsInTheWidth => "array-place-is-in-the-width",
             Self::ArrayCutKeepsItsDtype => "array-cut-keeps-its-dtype",

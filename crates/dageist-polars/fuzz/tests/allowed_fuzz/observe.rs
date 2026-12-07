@@ -718,7 +718,7 @@ impl Tables {
         })
     }
 
-    fn of(self, case: &Case, keys: &[DataType]) -> Frames {
+    pub fn of(self, case: &Case, keys: &[DataType]) -> Frames {
         let frames = Frames::new(case.receiver, case.argument, &case.structs, keys);
         let frames = if self.other_as_left {
             frames.other_as_left()

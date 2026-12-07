@@ -76,6 +76,41 @@ pub(super) fn repeat_count(count: Expr) -> Expr {
     )
 }
 
+/// Wraps `count`, the number of values `extend_constant` adds, in a check that ends the run where
+/// the first value of the count is one that Polars reads as no number of values, which its streaming
+/// engine unwraps and panics on and its in-memory engine refuses with an error, and passes the count
+/// on unchanged otherwise. A count typed in is left as it is: the walk refuses the ones Polars
+/// cannot read, whatever the values are.
+pub(super) fn extension_count(count: Expr) -> Expr {
+    if matches!(count, Expr::Literal(_)) {
+        return count;
+    }
+    count.map(
+        |column: Column| {
+            refuse_unreadable_extension(&column)?;
+            Ok(column)
+        },
+        |_, field| passed(field),
+    )
+}
+
+/// Refuses a column of counts whose first value Polars cannot cast to an unsigned whole number of
+/// 64 bits, which is how it reads the number of values to add: a null, a number below minus one, a
+/// number with a fraction cut toward nothing, and a text that is no whole number. A column of no
+/// value is left to Polars.
+fn refuse_unreadable_extension(column: &Column) -> PolarsResult<()> {
+    let Ok(first) = column.get(0) else {
+        return Ok(());
+    };
+    if first.is_null() {
+        return Err(PolarsError::ComputeError(
+            "n can not be None for extend_constant.".into(),
+        ));
+    }
+    column.head(Some(1)).strict_cast(&DataType::UInt64)?;
+    Ok(())
+}
+
 /// Refuses a column of counts whose first value is no size, in the words of the in-memory engine,
 /// which reads the count of a repeat from the first value of a column of integers. A column of no
 /// value, and a first value that reads as a size, are left to Polars, as is a count of a dtype that

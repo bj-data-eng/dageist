@@ -216,11 +216,17 @@ pub enum Limit {
     /// number typed past the width is a gap of the walk and not one the data decide.
     ANegativeExponent,
     /// Polars reads the base `to_integer` is given as a number from 2 to 36 when it reads a text,
-    /// and refuses one that is none, as 0 and 1 are, with the rows it reads: the rows decide where
-    /// the base is read from them, for the base of a call or a column is a value of each row, and the
-    /// tables measured it with a base of 10 and a text of digits. Polars refusing the rows, with no
-    /// place, in the words of an invalid base, in a case that holds a `to_integer` given a base that
-    /// reads a column. A base typed in is no value of the rows, and is not excused by this limit.
+    /// and refuses one that is none, as 0 and 1 are, and one that is a text that is no whole number,
+    /// with the rows it reads: the rows decide where the base is read from them, for the base of a
+    /// call or a column is a value of each row, and the tables measured it with a base of 10 and a
+    /// text of digits. Polars refusing the rows, with no place, in the words of an invalid base or of
+    /// a base that does not convert to a number of 32 bits, in a case that holds a `to_integer` given
+    /// a base that reads a column, and refusing no longer where each such base is the number 10, which
+    /// is the control. A base typed in is no value of the rows, and is not excused by this limit; nor
+    /// is a text that is no number, read with a base of 10, which no base is the cause of.
+    /// The kept cases read the text with `strict` off, so that each holds one refusal: with it on,
+    /// Polars names the invalid base or the failed reading of the text by whichever of its threads
+    /// comes first, which the comparison of the engine with the asker does not yet take as one (#234).
     ABaseThatIsNoBase,
     /// Polars reads how many values `top_k` and `bottom_k` keep, and the step and the offset
     /// of a list's `gather_every`, as an index of 32 bits, so it refuses a count below zero or
@@ -706,7 +712,7 @@ impl Limit {
                 "Polars takes the exponent of an integer as a UInt32, so a negative one fails when the rows run, which the tables measured with the number 1, and so does one typed in past 4294967295, which the walk does not read (#224)"
             }
             Self::ABaseThatIsNoBase => {
-                "Polars refuses, when it reads the text of the rows, a base that is no base of a number, as 0, 1 and those above 36 are, which a column or a call of one can give for some row, where the tables measured a base of 10"
+                "Polars refuses, when it reads the text of the rows, a base that is no base of a number, as 0, 1 and those above 36 are, or a text that is no whole number to be one, which a column or a call of one can give for some row, where the tables measured a base of 10"
             }
             Self::ACountNoIndexHolds => {
                 "Polars reads the count of top_k and bottom_k, and the step and the offset of a list's gather_every, as an index of 32 bits and refuses a number below zero or beyond it where the rows are run, saying of a plain column that a count below zero is an invalid value of k and elsewhere that its conversion to u32 failed, which the tables measured with the number 1"
@@ -1391,6 +1397,44 @@ fn is_a_base_read_from_the_rows(call: &Call) -> bool {
             if any_call(base, &|inner| is(inner, "polars.col")))
 }
 
+/// Whether Polars still refuses the same objection, at the same stage, after the base of each
+/// `to_integer` that reads a column is the number 10, the base the tables measured: the control of
+/// a base that is no base, which a text that is no number is refused for whatever the base is. `None`
+/// where the case holds no such base to change.
+fn refused_with_a_base_of_ten(case: &Case, refusal: &Refusal) -> Option<bool> {
+    let control = case_changed(case, &|call| {
+        if !is_a_base_read_from_the_rows(call) {
+            return None;
+        }
+        let ten = a_whole_number(10)?;
+        let given: Vec<(&str, Value)> = call
+            .arguments()
+            .iter()
+            .map(|given| {
+                let value = if given.parameter() == "base" {
+                    Value::Expression(ten.clone())
+                } else {
+                    given.value().clone()
+                };
+                (given.parameter(), value)
+            })
+            .collect();
+        checked_call(entry_of(call), given).ok()
+    });
+    changed(control, case).map(|control| {
+        (0..RUNS).any(|_| {
+            observe(&control).refusal.is_some_and(|again| {
+                is_the_same_objection(
+                    Some(&refusal.stage),
+                    &refusal.reason,
+                    Some(&again.stage),
+                    &again.reason,
+                )
+            })
+        })
+    })
+}
+
 /// Whether `call` is a `pow` whose exponent holds a value that may be below zero or past 32 bits: a
 /// whole number typed below zero or past them, or a call that can take the values of a column
 /// below zero, as the sample's own values are not.
@@ -1478,15 +1522,19 @@ fn gives_one_value_of_literals(expression: &Expression, upto: usize) -> bool {
 /// does not stand in for: the literal, and the ones that make a date, a time, a moment, a length
 /// of time or a moment from a count since 1970, and the ones that make a struct of values, give the
 /// running sums of them, take the first that is not null, join text, or give the least, the
-/// greatest, the sum, the mean or whether all or any is true of values, which are one value where
-/// each is. A function is no value of literals alone until it is named here; the catalogue's
+/// greatest, the sum, the mean or whether all or any is true of values, or read two of them
+/// together, as an angle, a correlation, a covariance or their rolling forms do, which are one value
+/// where each is. A function is no value of literals alone until it is named here; the catalogue's
 /// functions are checked against this list, so that a new one is decided when it is added and not
 /// excused for what it gives many values of.
-const FUNCTIONS_OF_LITERALS: [&str; 16] = [
+const FUNCTIONS_OF_LITERALS: [&str; 21] = [
     "polars.all_horizontal",
     "polars.any_horizontal",
+    "polars.arctan2",
     "polars.coalesce",
     "polars.concat_str",
+    "polars.corr",
+    "polars.cov",
     "polars.cum_sum_horizontal",
     "polars.date",
     "polars.datetime",
@@ -1496,6 +1544,8 @@ const FUNCTIONS_OF_LITERALS: [&str; 16] = [
     "polars.max_horizontal",
     "polars.mean_horizontal",
     "polars.min_horizontal",
+    "polars.rolling_corr",
+    "polars.rolling_cov",
     "polars.struct",
     "polars.sum_horizontal",
     "polars.time",
@@ -2756,14 +2806,19 @@ fn is_a_count_of_characters(call: &Call) -> bool {
     !counts_of(call).is_empty()
 }
 
-/// The whole number 1 as a literal, which every count converts without a failure.
-fn the_number_one() -> Option<Expression> {
+/// The whole number `number` as a literal.
+fn a_whole_number(number: i64) -> Option<Expression> {
     let literal = checked_call(
         dageist_catalog::entry("polars.lit")?,
-        vec![("value", Value::Integer(1))],
+        vec![("value", Value::Integer(number))],
     )
     .ok()?;
     checked_expression(Start::Call(literal), Vec::new()).ok()
+}
+
+/// The whole number 1 as a literal, which every count converts without a failure.
+fn the_number_one() -> Option<Expression> {
+    a_whole_number(1)
 }
 
 /// The call with the count of every parameter that holds one made the whole number 1, which
@@ -4814,15 +4869,22 @@ fn applies(
                 })
         }
         (Limit::ABaseThatIsNoBase, Disagreement::PolarsRefuses(refusal)) => {
-            // The rows hold the text and the base; a table with no rows reads none.
+            // The rows hold the text and the base; a table with no rows reads none. The refusal is of
+            // the base, an invalid base or a base that does not convert to a number of 32 bits, and
+            // not of the text that is read, which a strict reading of a text that is no number
+            // refuses whatever the base is: where the base is 10 Polars no longer refuses it so.
             unplaced(refusal)
                 && refusal.stage == Stage::Rows
-                && refusal
+                && (refusal
                     .reason
                     .contains("`to_integer` called with invalid base")
+                    || refusal
+                        .reason
+                        .starts_with("conversion from `str` to `u32` failed"))
                 && held
                     .iter()
                     .any(|(_, held)| any_call(held, &is_a_base_read_from_the_rows))
+                && refused_with_a_base_of_ten(case, refusal) == Some(false)
         }
         (Limit::ACountNoIndexHolds, Disagreement::PolarsRefuses(refusal)) => {
             unplaced(refusal)
@@ -8275,6 +8337,11 @@ mod tests {
             excused_by_kept("uncovered-a-base-that-is-no-base.case"),
             vec![Limit::ABaseThatIsNoBase]
         );
+        // A base read from a column of text is cast to a number, which a text may not be.
+        assert_eq!(
+            excused_by_kept("uncovered-a-base-that-is-no-base--a-text-column.case"),
+            vec![Limit::ABaseThatIsNoBase]
+        );
         const INVALID_BASE: &str = "`to_integer` called with invalid base";
         let to_integer = |base: Expression| {
             let call = call(
@@ -8291,6 +8358,138 @@ mod tests {
         let typed = to_integer(whole(1));
         assert_eq!(
             polars_refuses(&typed, None, Stage::Rows, INVALID_BASE, Vec::new()),
+            Vec::<Limit>::new()
+        );
+    }
+
+    #[test]
+    fn a_base_is_excused_only_where_polars_allows_the_case_with_a_base_of_ten() {
+        // The control, asked of Polars: it refuses each case of a base read from the rows, and does
+        // not refuse the objection once every such base is 10, the base the tables measured, so the
+        // base is the cause and not the text that is read, which the sample's text is no number of.
+        for name in [
+            "uncovered-a-base-that-is-no-base.case",
+            "uncovered-a-base-that-is-no-base--a-text-column.case",
+        ] {
+            let case = kept_case(name);
+            let refusal = observe(&case).refusal.expect("Polars refuses the case");
+            assert_eq!(refusal.stage, Stage::Rows, "{name}");
+            assert_eq!(
+                refused_with_a_base_of_ten(&case, &refusal),
+                Some(false),
+                "{name}: {}",
+                refusal.reason
+            );
+        }
+        // The text of the sample is no number, so a strict reading of it with a base of 10 is
+        // refused, and that refusal is the text's: no base is the cause, and it is no excuse.
+        let to_integer = |base: Expression, strict: bool| {
+            call(
+                "Expr.str.to_integer",
+                vec![
+                    ("base", Value::Expression(base)),
+                    ("strict", Value::Flag(Some(strict))),
+                ],
+            )
+        };
+        let strict = select(vec![chain_of(
+            column("g"),
+            vec![to_integer(whole(10), true)],
+        )]);
+        let refusal = observe(&strict)
+            .refusal
+            .expect("Polars refuses a strict reading");
+        assert!(
+            refusal.reason.starts_with("strict integer parsing failed"),
+            "{}",
+            refusal.reason
+        );
+        assert_eq!(
+            polars_refuses(&strict, None, Stage::Rows, &refusal.reason, Vec::new()),
+            Vec::<Limit>::new()
+        );
+        let strict_words = refusal.reason.clone();
+        // Read from the column of text, with the reading lenient, Polars refuses the base alone, and
+        // allows the case with a base of 10.
+        let read = select(vec![chain_of(
+            column("g"),
+            vec![to_integer(chain(column("g"), &[]), false)],
+        )]);
+        let refusal = observe(&read).refusal.expect("Polars refuses the base");
+        assert!(
+            refusal
+                .reason
+                .starts_with("conversion from `str` to `u32` failed"),
+            "{}",
+            refusal.reason
+        );
+        assert_eq!(excused_by(&read), vec![Limit::ABaseThatIsNoBase]);
+        let lenient = select(vec![chain_of(
+            column("g"),
+            vec![to_integer(whole(10), false)],
+        )]);
+        assert_eq!(observe(&lenient).refusal, None);
+        // The same words from a cast the base has nothing to do with are the cast's, and the control
+        // still refuses them where the base is 10: nothing is excused.
+        let elsewhere = select(vec![
+            chain_of(
+                column("g"),
+                vec![to_integer(chain(column("g"), &[]), false)],
+            ),
+            chain_of(
+                column("g"),
+                vec![cast_to(Representative::UInt32, Vec::new())],
+            ),
+        ]);
+        let refusal = observe(&elsewhere)
+            .refusal
+            .expect("Polars refuses the base and the cast");
+        assert_eq!(refused_with_a_base_of_ten(&elsewhere, &refusal), Some(true));
+        assert_eq!(excused_by(&elsewhere), Vec::<Limit>::new());
+        // The case where the base is read from a column and another expression casts a text to a
+        // number of 32 bits: Polars refuses the cast's words whatever the base is, and still does
+        // where it is 10, so the cast is the cause and the limit does not excuse them.
+        let cast_elsewhere = select(vec![
+            chain_of(
+                column("g"),
+                vec![to_integer(chain(column("g"), &[]), false)],
+            ),
+            chain_of(
+                column("h"),
+                vec![cast_to(Representative::UInt32, Vec::new())],
+            ),
+        ]);
+        let words =
+            "conversion from `str` to `u32` failed in column 'h' for 1 out of 1 values: [\"x\"]";
+        assert_eq!(
+            polars_refuses(&cast_elsewhere, None, Stage::Rows, words, Vec::new()),
+            Vec::<Limit>::new()
+        );
+        // Asked as one refusal with no place, which the limit reads, against the tables' own
+        // prediction: the control alone keeps the words of a strict reading of the text from being
+        // excused where a base reads a column, for with a base of 10 Polars refuses the same words.
+        let strict_base = select(vec![chain_of(
+            column("g"),
+            vec![to_integer(chain(column("g"), &[]), true)],
+        )]);
+        let prediction = predict(&strict_base);
+        assert_eq!(prediction.verdict, Verdict::Allows, "the tables allow it");
+        let observed = Observed {
+            refusal: Some(Refusal {
+                stage: Stage::Rows,
+                at: String::new(),
+                place: None,
+                reason: strict_words,
+            }),
+            expressions: Vec::new(),
+            ..Observed::default()
+        };
+        assert_eq!(
+            refused_with_a_base_of_ten(&strict_base, observed.refusal.as_ref().expect("a refusal")),
+            Some(true)
+        );
+        assert_eq!(
+            excuses(&strict_base, &prediction, &observed),
             Vec::<Limit>::new()
         );
     }

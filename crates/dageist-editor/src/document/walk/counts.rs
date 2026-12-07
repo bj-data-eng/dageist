@@ -15,7 +15,7 @@ use dageist_catalog::allowed::{
 use dageist_catalog::{Applies, AsManyAs, Counting, Entry, Kind};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
-    Call, EngineError, Expression, Refusal, Rule, Segment, Start, Value,
+    Call, EngineError, Expression, Refusal, Rule, ScalarValue, Segment, Start, Value,
 };
 
 impl Walker<'_> {
@@ -165,6 +165,23 @@ impl Walker<'_> {
             Ok(met)
         };
         if let Some(counting) = Counting::of(entry, &words) {
+            // The values it follows and then what it is given to put after them: one column of
+            // as many values as both hold, which neither is met with the other.
+            if let Counting::Followed(parameter) | Counting::Extended(parameter) = counting {
+                let after = if matches!(counting, Counting::Followed(_)) {
+                    operand(parameter).map_or(Count::NotKnown, |given| {
+                        values_held((given.shape, given.count))
+                    })
+                } else {
+                    match whole_number(link, parameter) {
+                        // Nothing is added: what it follows is what it gives.
+                        Some(0) => return Ok(receiver),
+                        Some(times) => u64::try_from(times).map_or(Count::NotKnown, Count::Exactly),
+                        None => Count::NotKnown,
+                    }
+                };
+                return Ok((Shape::Counted, values_held(receiver).plus(after)));
+            }
             if let Counting::TheArgument(parameter) = counting {
                 return Ok(
                     operand(parameter).map_or((Shape::Many, Count::NotKnown), |given| {
@@ -237,6 +254,16 @@ impl Walker<'_> {
             receiver
         };
         meets(start)
+    }
+}
+
+/// How many values a column holds of the shape and the count it is known to have: one value is one,
+/// a count is what it is, and the table's rows are not a number the walk knows.
+fn values_held(held: (Shape, Count)) -> Count {
+    match held {
+        (Shape::One, _) => Count::Exactly(1),
+        (Shape::Counted, count) => count,
+        (Shape::Many, _) => Count::NotKnown,
     }
 }
 
@@ -397,6 +424,105 @@ pub(super) fn cut_below_nothing(
     Ok(None)
 }
 
+/// Why `extend_constant` may not be told to add the values it is told to, where the number of them is
+/// typed in: Polars reads it as a whole number from nothing up, as it casts it to an unsigned whole
+/// number of 64 bits, and refuses one that is null, below nothing, no number, or a text that is no
+/// such whole number, whatever the values and the dtype of the column are. A float is cut toward
+/// nothing, so that a number above minus one is read as nothing, and one from 2^64 up is cast to
+/// null. Its streaming engine panics where its in-memory engine refuses.
+pub(super) fn extension_count_unreadable(
+    link: &Call,
+    questions: QuestionContext<'_>,
+) -> Result<Option<String>, EngineError> {
+    if link.entry_id() != "Expr.extend_constant" {
+        return Ok(None);
+    }
+    let literal = match link.argument("n") {
+        Some(Value::Integer(number)) => {
+            return Ok((*number < 0).then(|| below_nothing(i128::from(*number))));
+        }
+        Some(Value::Expression(expression)) if expression.links().is_empty() => {
+            match expression.start() {
+                Start::Call(start) if start.entry_id() == "polars.lit" => start,
+                _ => return Ok(None),
+            }
+        }
+        _ => return Ok(None),
+    };
+    let Some(value) = literal.argument("value") else {
+        return Ok(None);
+    };
+    Ok(match (literal.argument("dtype"), value) {
+        (None, Value::Integer(number)) => (*number < 0).then(|| below_nothing(i128::from(*number))),
+        (None, Value::Float(number)) => float_unreadable(*number),
+        (None, Value::String(text)) => text_unreadable(text),
+        (None, Value::Flag(None)) => Some(NULL_COUNT.to_owned()),
+        (Some(Value::Dtype(dtype)), value) => match cast_literal(value, dtype, questions)? {
+            Some(scalar) => scalar_unreadable(scalar.value()),
+            None => None,
+        },
+        _ => None,
+    })
+}
+
+const NULL_COUNT: &str =
+    "n can not be None for extend_constant: Polars reads it as the number of values to add";
+
+fn below_nothing(number: i128) -> String {
+    format!(
+        "n {number} is below nothing: Polars reads the number of values extend_constant adds as an unsigned whole number"
+    )
+}
+
+fn float_unreadable(number: f64) -> Option<String> {
+    // The whole numbers of 64 bits from nothing up end below 2^64, which a float is cast to null at.
+    (!(number > -1.0 && number < 18_446_744_073_709_551_616.0)).then(|| {
+        format!(
+            "n {number} is no number of values: Polars reads the number extend_constant adds as an unsigned whole number of 64 bits, and cuts a fraction toward nothing"
+        )
+    })
+}
+
+fn text_unreadable(text: &str) -> Option<String> {
+    text.parse::<u64>().err().map(|_| {
+        format!(
+            "n \"{text}\" is no number of values: Polars reads the text extend_constant adds by as an unsigned whole number"
+        )
+    })
+}
+
+fn scalar_unreadable(value: &ScalarValue) -> Option<String> {
+    match value {
+        ScalarValue::Null => Some(NULL_COUNT.to_owned()),
+        ScalarValue::Integer(number) => (*number < 0).then(|| below_nothing(*number)),
+        ScalarValue::Float32(bits) => float_unreadable(f64::from(f32::from_bits(*bits))),
+        ScalarValue::Float64(bits) => float_unreadable(f64::from_bits(*bits)),
+        ScalarValue::Float16(bits) => float_unreadable(half_value(*bits)),
+        ScalarValue::String(text) => text_unreadable(text),
+        ScalarValue::Date(number) => (*number < 0).then(|| below_nothing(i128::from(*number))),
+        ScalarValue::Datetime(number) | ScalarValue::Duration(number) => {
+            (*number < 0).then(|| below_nothing(i128::from(*number)))
+        }
+        ScalarValue::Unsigned(_)
+        | ScalarValue::Boolean(_)
+        | ScalarValue::Time(_)
+        | ScalarValue::List(_) => None,
+    }
+}
+
+/// The number a half-precision float of these bits holds.
+fn half_value(bits: u16) -> f64 {
+    let sign = if bits & 0x8000 == 0 { 1.0 } else { -1.0 };
+    let exponent = i32::from((bits >> 10) & 0x1f);
+    let fraction = f64::from(bits & 0x3ff);
+    match exponent {
+        0 => sign * fraction * 2f64.powi(-24),
+        0x1f if fraction == 0.0 => sign * f64::INFINITY,
+        0x1f => f64::NAN,
+        _ => sign * (1.0 + fraction / 1024.0) * 2f64.powi(exponent - 15),
+    }
+}
+
 /// A number typed in that a cut reads.
 enum CutNumber {
     /// A whole number, as written or as a dtype of whole numbers makes it.
@@ -530,7 +656,11 @@ fn counted_by(link: &Call, counting: Counting, held: Option<Count>) -> Count {
                 _ => at_most(None),
             }
         }
-        Counting::TheArgument(_) | Counting::TheArguments => Count::NotKnown,
+        // Counted by what they are given, before this is asked.
+        Counting::TheArgument(_)
+        | Counting::TheArguments
+        | Counting::Followed(_)
+        | Counting::Extended(_) => Count::NotKnown,
     }
 }
 
@@ -732,7 +862,7 @@ pub(super) fn operands(call: &Call) -> Vec<&Expression> {
     found
 }
 
-pub(in crate::document) const ONE_VALUE: [&str; 39] = [
+pub(in crate::document) const ONE_VALUE: [&str; 41] = [
     "Expr.sum",
     "Expr.min",
     "Expr.max",
@@ -772,6 +902,9 @@ pub(in crate::document) const ONE_VALUE: [&str; 39] = [
     "Expr.is_empty",
     "Expr.lower_bound",
     "Expr.upper_bound",
+    // The functions that start an expression and give one value of two expressions.
+    "polars.corr",
+    "polars.cov",
 ];
 
 /// What the values of a connected list are once they are gathered into one list: a list of their
@@ -986,6 +1119,8 @@ pub(super) fn wholly_single(expression: &Expression, upto: usize, literals: bool
         {
             false
         }
+        // A correlation and a covariance are one value whatever their two expressions are.
+        Start::Call(start) if is_one_value(start) => links.iter().all(single),
         // A function that makes a moment of what it is given is one value where each of them is.
         Start::Call(start) if takes_expressions(admitted_entry(start)) => {
             single(start) && links.iter().all(single)

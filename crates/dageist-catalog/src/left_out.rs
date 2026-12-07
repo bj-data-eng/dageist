@@ -116,6 +116,14 @@ pub fn left_out() -> &'static [LeftOut] {
 //   tables measured the sample's rows, which hold a null, and refuse them. A column that holds no
 //   null is accepted by Polars and refused by the tables, so it waits for a way to say that a
 //   column holds no null.
+// - `Expr.interpolate_by` refuses a key that holds a null where the rows run, with "null values in
+//   `by` column are not yet supported", which no dtype tells, and `Expr.interpolate` is accepted or
+//   refused by the rows alike, as the note before it says: they wait for a way to say that a column
+//   holds no null.
+// - `Expr.repeat_by` gives a list for each value, as long as the count the column it is given holds
+//   for that row, and refuses a count below nothing where the rows run, with "conversion from `i64`
+//   to `u32` failed": how long each list is and whether a row is refused are for the rows to say,
+//   which no table of the walk measures, so it waits for a way to say what a column holds.
 // - `Expr.item` gives the single value of an expression and refuses one that has none or more than
 //   one, with "aggregation 'item' expected a single value, got 4 values". The shapes of the walk say
 //   when it is accepted without the rows: after one value, which it gives again, and after a count of
@@ -221,8 +229,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.__truediv__", Reason::NeverOffered),
     LeftOut::new("Expr.__xor__", Reason::NeverOffered),
     LeftOut::new("Expr.alias", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.append", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.arg_true", Reason::NotYetCatalogued),
     LeftOut::new("Expr.arr.agg", Reason::NotYetCatalogued),
     LeftOut::new("Expr.arr.dot", Reason::NotYetCatalogued),
     LeftOut::new("Expr.arr.eval", Reason::NotYetCatalogued),
@@ -260,7 +266,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.explode", Reason::NotYetCatalogued),
     LeftOut::new("Expr.ext.storage", Reason::NotYetCatalogued),
     LeftOut::new("Expr.ext.to", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.extend_constant", Reason::NotYetCatalogued),
     LeftOut::new("Expr.get", Reason::NotYetCatalogued),
     LeftOut::new("Expr.hist", Reason::NotYetCatalogued),
     LeftOut::new("Expr.inspect", Reason::NotYetCatalogued),
@@ -428,7 +433,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("polars.any", Reason::NotYetCatalogued),
     LeftOut::new("polars.approx_n_unique", Reason::NotYetCatalogued),
     LeftOut::new("polars.arange", Reason::NotYetCatalogued),
-    LeftOut::new("polars.arctan2", Reason::NotYetCatalogued),
     LeftOut::new("polars.arg_sort_by", Reason::NotYetCatalogued),
     LeftOut::new("polars.arg_where", Reason::NotYetCatalogued),
     LeftOut::new("polars.business_day_count", Reason::NotYetCatalogued),
@@ -437,9 +441,7 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("polars.concat", Reason::NotYetCatalogued),
     LeftOut::new("polars.concat_arr", Reason::NotYetCatalogued),
     LeftOut::new("polars.concat_list", Reason::NotYetCatalogued),
-    LeftOut::new("polars.corr", Reason::NotYetCatalogued),
     LeftOut::new("polars.count", Reason::NotYetCatalogued),
-    LeftOut::new("polars.cov", Reason::NotYetCatalogued),
     LeftOut::new("polars.cum_count", Reason::NotYetCatalogued),
     LeftOut::new("polars.cum_fold", Reason::TakesPythonFunction),
     LeftOut::new("polars.cum_reduce", Reason::TakesPythonFunction),
@@ -475,8 +477,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("polars.pipe_with_dtype", Reason::TakesPythonFunction),
     LeftOut::new("polars.quantile", Reason::NotYetCatalogued),
     LeftOut::new("polars.reduce", Reason::TakesPythonFunction),
-    LeftOut::new("polars.rolling_corr", Reason::NotYetCatalogued),
-    LeftOut::new("polars.rolling_cov", Reason::NotYetCatalogued),
     LeftOut::new("polars.row_index", Reason::NotYetCatalogued),
     LeftOut::new("polars.scan_arrow_c_stream", Reason::PythonObject),
     LeftOut::new("polars.scan_csv", Reason::TakesPythonFunction),

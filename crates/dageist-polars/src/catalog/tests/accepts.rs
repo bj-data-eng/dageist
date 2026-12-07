@@ -182,6 +182,14 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                 Kind::Expression(_) if entry.id().as_str() == "Expr.index_of" => {
                     expression_arg(col(column).first())
                 }
+                // What `extend_constant` repeats is one value cast to the dtype of what it follows,
+                // which Polars casts a value of that dtype to whatever the dtype is.
+                Kind::Expression(_)
+                    if entry.id().as_str() == "Expr.extend_constant"
+                        && parameter.name() == "value" =>
+                {
+                    expression_arg(col(column).first())
+                }
                 // What is looked for among the elements of the sample's lists, which are whole numbers.
                 Kind::Expression(_) if matches!(parameter.role(), Role::Element | Role::Member) => {
                     expression_arg(lit(1))

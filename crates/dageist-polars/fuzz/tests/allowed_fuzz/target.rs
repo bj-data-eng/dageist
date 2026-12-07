@@ -10,6 +10,8 @@ use dageist_fuzz::{
     CaseOutcome, CaseTarget, FailureClass, FailureKey, FuzzError, FuzzErrorKind, Generation,
     GenerationRejection, PropertyId, Result, TargetDescriptor,
 };
+use dageist_polars_fuzz::ask::Connected;
+use polars::prelude::DataType;
 
 use super::case::Case;
 use super::counts;
@@ -680,6 +682,29 @@ fn refused_for_the_same_reason(refused: &Refused, refusal: &Refusal) -> bool {
     }
 }
 
+/// Whether a count of `extend_constant` in the case, written or calculated, is more than the grids
+/// and the campaigns ask Polars for, on the rows of any of the tables the case is run on: the
+/// sample, its rows again, with a null in each and tied.
+fn extension_is_past_what_is_asked(case: &Case) -> bool {
+    let text = String::from_utf8_lossy(&case.encode()).into_owned();
+    [Rows::Sample, Rows::Repeated, Rows::Nulled, Rows::Tied]
+        .into_iter()
+        .any(|rows| {
+            let frames = Tables {
+                rows,
+                ..Tables::default()
+            }
+            .of(case, &[DataType::Int64]);
+            let table = |name: &str| frames.table(name, false);
+            dageist_polars_fuzz::extension::past_what_is_asked(
+                &text,
+                &frames.rows,
+                Connected::tables(&table),
+            )
+            .is_some()
+        })
+}
+
 impl CaseTarget for AllowedTarget {
     type Case = Case;
 
@@ -718,6 +743,15 @@ impl CaseTarget for AllowedTarget {
             tally("drawn again: no method in focus");
             return Ok(Generation::Rejected(GenerationRejection::new(
                 "the case holds no method in focus",
+            )?));
+        }
+        // Polars builds the column of the count `extend_constant` adds at once, so a case that asks
+        // it for more values than a grid does, of a count it reads, is drawn again, as the cases
+        // of the grids that name it unbuildable are.
+        if extension_is_past_what_is_asked(&case) {
+            tally("drawn again: a count of extend_constant that is no cell to run");
+            return Ok(Generation::Rejected(GenerationRejection::new(
+                dageist_polars_fuzz::doc::EXTENSION_NOT_ASKED,
             )?));
         }
         // The engine ends the whole run for an input over the ceiling the descriptor declares,
@@ -1247,6 +1281,41 @@ mod tests {
         assert!(again > 20, "only {again} cases were drawn again");
         assert!(longest <= ceiling, "a case of {longest} bytes was made");
         take_counts();
+    }
+
+    #[test]
+    fn a_case_that_asks_extend_constant_for_millions_of_values_is_drawn_again_and_never_made() {
+        // Polars builds the column of the count at once, so a count it reads of more than 70,000
+        // values is never asked: the cases that draw one are drawn again.
+        let target = AllowedTarget::new().with_focus(Focus::parse("extend_constant").unwrap());
+        let (mut made, mut again) = (0, 0);
+        for offset in 0..1500_u64 {
+            let entropy: Vec<u8> = (0..1024_u64)
+                .map(|at| {
+                    let mut mixed = (offset << 16 | at).wrapping_add(0x9e37_79b9_7f4a_7c15);
+                    mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+                    mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+                    (mixed ^ (mixed >> 31)) as u8
+                })
+                .collect();
+            if let Generation::Generated(case) = target.generate(&entropy).expect("a generation") {
+                assert!(!extension_is_past_what_is_asked(&case));
+                made += 1;
+            } else {
+                again += 1;
+            }
+        }
+        let tallied = take_counts();
+        let counted = tallied
+            .iter()
+            .find(|(line, _)| line.contains("a count of extend_constant that is no cell to run"))
+            .map(|(_, drawn)| *drawn);
+        assert!(made > 20, "only {made} cases were made");
+        assert!(again > 0);
+        assert!(
+            counted.is_some_and(|drawn| drawn > 0),
+            "no case was drawn again for a count: {tallied:?}"
+        );
     }
 
     fn counted(tally: &[String], what: &str) -> Option<u64> {

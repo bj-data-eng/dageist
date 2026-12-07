@@ -137,7 +137,7 @@ fn argument_for(entry: &Entry, parameter: &str, value: Expr) -> Argument {
 /// So are the bounds, the number of samples, the value and the number of times of the functions that
 /// make a range or a repeat, which Polars reads as one value and refuses a column of: "non-scalar start
 /// passed".
-const SCALAR_ONLY: [(&str, &str); 32] = [
+const SCALAR_ONLY: [(&str, &str); 34] = [
     ("Expr.shift", "n"),
     ("Expr.shift", "fill_value"),
     ("Expr.diff", "n"),
@@ -154,6 +154,8 @@ const SCALAR_ONLY: [(&str, &str); 32] = [
     ("Expr.top_k_by", "k"),
     ("Expr.bottom_k_by", "k"),
     ("Expr.index_of", "element"),
+    ("Expr.extend_constant", "value"),
+    ("Expr.extend_constant", "n"),
     ("Expr.gather", "indices"),
     ("Expr.list.count_matches", "element"),
     ("Expr.arr.count_matches", "element"),
@@ -197,7 +199,8 @@ const LITERAL_IN_CONTEXTS: [(&str, &str); 5] = [
 /// no other column to give: Polars reads the value of a replacement of every match as the one value
 /// every match is replaced by where it is a literal, and refuses a null, as it refuses a null
 /// share of a quantile.
-const NOT_NULL_FOR_A_GROUP: [(&str, &str); 12] = [
+const NOT_NULL_FOR_A_GROUP: [(&str, &str); 13] = [
+    ("Expr.extend_constant", "n"),
     ("Expr.str.replace_all", "value"),
     ("Expr.quantile", "quantile"),
     ("Expr.approx_quantile", "quantile"),
@@ -244,18 +247,22 @@ fn argument_expression(
         )
     } else if matches!(
         (entry, parameter),
-        ("polars.repeat", "value") | ("Expr.index_of", "element")
+        ("polars.repeat", "value")
+            | ("Expr.index_of", "element")
+            | ("Expr.extend_constant", "value")
     ) && dtype == Representative::Null
     {
         // A null is the one value of the dtype Null, which no number casts to.
         null_of(&polars_example_dtype(dtype))
     } else if matches!(
         (entry, parameter),
-        ("polars.repeat", "value") | ("Expr.index_of", "element")
+        ("polars.repeat", "value")
+            | ("Expr.index_of", "element")
+            | ("Expr.extend_constant", "value")
     ) && (dtype.is_nested() || dtype == Representative::Struct)
     {
-        // No number casts to a list, an array or a struct, and Polars repeats and looks up a value of
-        // each: the first value of a column of the dtype is one value of it.
+        // No number casts to a list, an array or a struct, and Polars repeats, extends a column with
+        // and looks up a value of each: the first value of a column of the dtype is one value of it.
         method(
             super::build::entry("Expr.first"),
             column(scope.argument),
@@ -421,6 +428,43 @@ fn companions(
                 Argument::Duration(window_over(argument).to_owned()),
             )]
         }
+        // Two expressions that a function reads together: each that is not tested is a column of the
+        // dtype of the argument, so that the first alone is judged beside one of its own dtype, and a
+        // rolling one is given the window of two values.
+        (
+            "polars.arctan2"
+            | "polars.corr"
+            | "polars.cov"
+            | "polars.rolling_corr"
+            | "polars.rolling_cov",
+            tested,
+        ) => {
+            let (first, second) = if entry == "polars.arctan2" {
+                ("y", "x")
+            } else {
+                ("a", "b")
+            };
+            let mut others: Vec<(&'static str, Argument)> = [first, second]
+                .into_iter()
+                .filter(|name| Some(*name) != tested)
+                .filter_map(|name| stands_in(name).ok().map(|bound| (name, expression(bound))))
+                .collect();
+            if entry.starts_with("polars.rolling_") {
+                others.push(("window_size", Argument::Integer(2)));
+            }
+            others
+        }
+        // Values after the ones followed, as many as a number says: where one is tested the other
+        // is the number 3, or one value of the dtype of the receiver, which the value is cast to.
+        ("Expr.extend_constant", Some("value")) => vec![("n", expression(integer(3)))],
+        ("Expr.extend_constant", Some("n")) => method(
+            super::build::entry("Expr.first"),
+            column(scope.receiver),
+            Vec::new(),
+        )
+        .ok()
+        .map(|held| vec![("value", expression(held))])
+        .unwrap_or_default(),
         ("Expr.is_between", Some("lower_bound")) => vec![("upper_bound", own())],
         ("Expr.is_between", Some("upper_bound")) => vec![("lower_bound", own())],
         _ => Vec::new(),
@@ -618,7 +662,15 @@ fn refused_by_a_rule(
     receiver: Option<Representative>,
     arguments: &[(&str, Representative)],
 ) -> Option<Outcome> {
-    let receiver = receiver?.example_dtype();
+    // The first expression of a function that meets its expressions is judged beside one of its own
+    // dtype, as a pair.
+    let receiver = receiver
+        .or_else(|| {
+            meets(entry)
+                .then(|| arguments.first().map(|(_, argument)| *argument))
+                .flatten()
+        })?
+        .example_dtype();
     let (rule, said) = forbids_receiver(entry, &receiver).or_else(|| {
         arguments.iter().find_map(|(parameter, argument)| {
             forbids_argument(entry, parameter, &receiver, &argument.example_dtype())
@@ -631,20 +683,33 @@ fn refused_by_a_rule(
 }
 
 /// A function that meets its expressions, given a column of the dtype of the receiver and one of
-/// the dtype of the argument.
-fn meeting(entry: &'static Entry) -> Result<Expr, BuildError> {
+/// the dtype of the argument, and what else it needs to run.
+fn meeting(
+    entry: &'static Entry,
+    receiver: Representative,
+    argument: Representative,
+) -> Result<Expr, BuildError> {
     let first = subject_of(entry).expect("a function with a subject");
     let later = later_expressions_of(entry).expect("a function that meets its expressions");
-    let (receiver, argument) = (column(LEFT.receiver), column(LEFT.argument));
-    let given = if first == later {
-        vec![(first, expressions(vec![receiver, argument]))]
+    let id = entry.id().as_str();
+    let mut given = if first == later {
+        vec![(
+            first,
+            expressions(vec![column(LEFT.receiver), column(LEFT.argument)]),
+        )]
     } else {
         vec![
-            (first, expression(receiver)),
-            (later, expressions(vec![argument])),
+            (first, expression(column(LEFT.receiver))),
+            (later, argument_for(entry, later, column(LEFT.argument))),
         ]
     };
-    function(entry.id().as_str(), given)
+    // What a function needs beside the expressions it meets, as a rolling one needs its window.
+    given.extend(
+        companions(id, Some(later), LEFT, receiver, argument)
+            .into_iter()
+            .filter(|(name, _)| *name != first && *name != later),
+    );
+    function(id, given)
 }
 
 pub(super) fn dtype_line(job: &DtypeJob) -> DtypeLine {
@@ -676,7 +741,7 @@ pub(super) fn dtype_line(job: &DtypeJob) -> DtypeLine {
             given.push((parameter, argument_for(job.entry, parameter, value)));
         }
         let call = if let (true, Some(_)) = (meets(job.entry.id().as_str()), job.receiver) {
-            meeting(job.entry)?
+            meeting(job.entry, receiver, argument)?
         } else if job.entry.applies() == Applies::Function {
             function(job.entry.id().as_str(), given)?
         } else {
@@ -1523,6 +1588,30 @@ fn context_line(
                 "polars.coalesce" | "polars.concat_str" => {
                     function(id, vec![("exprs", expression(scope.start()))])
                 }
+                // Two expressions that a function reads together, the column or the values of a
+                // group twice, and the window of two values of a rolling one.
+                "polars.arctan2" => function(
+                    id,
+                    vec![
+                        ("y", expression(scope.start())),
+                        ("x", expression(scope.start())),
+                    ],
+                ),
+                "polars.corr" | "polars.cov" => function(
+                    id,
+                    vec![
+                        ("a", expression(scope.start())),
+                        ("b", expression(scope.start())),
+                    ],
+                ),
+                "polars.rolling_corr" | "polars.rolling_cov" => function(
+                    id,
+                    vec![
+                        ("a", expression(scope.start())),
+                        ("b", expression(scope.start())),
+                        ("window_size", Argument::Integer(2)),
+                    ],
+                ),
                 // A range or a repeat gives a count, which a place takes where what it goes on
                 // to, one value, may: it is measured with arguments typed in, and one value of the
                 // dtype of a bound where the dtype is one of the bounds.
