@@ -2859,17 +2859,27 @@ impl Gen<'_> {
     /// The length of the window of a rolling method of a key: a count of rows, which the key of a
     /// whole number takes, and a length of time, which a date and a moment take, and a text that
     /// is no length. The key decides which Polars reads, and the draw does not know the key's class.
+    /// The half life of an exponentially weighted method of a key is a length of time, which it
+    /// must be given.
     fn windows(&mut self, entry: &'static Entry) -> Vec<(&'static str, Value)> {
         entry
             .parameters()
             .iter()
             .filter(|parameter| {
-                parameter.kind() == Kind::Duration && parameter.name() == "window_size"
+                parameter.kind() == Kind::Duration
+                    && matches!(parameter.name(), "window_size" | "half_life")
             })
             .map(|parameter| {
-                let text = self.draw.pick(&[
-                    "1i", "2i", "2i", "3i", "1d", "2d", "2d", "1h", "1w", "1mo", "0d", "xyz",
-                ]);
+                // The length in which a weight falls to a half is a length of time that is no
+                // month, and no count of rows.
+                let text = if parameter.name() == "half_life" {
+                    self.draw
+                        .pick(&["1d", "2d", "6h", "1h", "1h30m", "1w", "0d"])
+                } else {
+                    self.draw.pick(&[
+                        "1i", "2i", "2i", "3i", "1d", "2d", "2d", "1h", "1w", "1mo", "0d", "xyz",
+                    ])
+                };
                 (parameter.name(), Value::Duration(text.to_owned()))
             })
             .collect()
