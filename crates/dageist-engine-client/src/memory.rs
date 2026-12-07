@@ -153,10 +153,11 @@ impl EngineClient {
         let engine = from_generation(epoch, probe(self, request)).map(Reading::now);
         // Read last, so that the two figures of the worker are as close in time as they can be.
         let resident = self.meter.process(process);
-        MemoryReading {
-            machine,
-            worker: Some(WorkerMemory { resident, engine }),
-        }
+        // Retirement clears this generation before releasing the child. Discard readings made
+        // across retirement, including an OS result found under a reused process ID.
+        let worker = (self.frames.running_process() == Some((epoch, process)))
+            .then_some(WorkerMemory { resident, engine });
+        MemoryReading { machine, worker }
     }
 }
 
