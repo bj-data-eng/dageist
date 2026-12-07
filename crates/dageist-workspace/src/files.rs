@@ -694,7 +694,10 @@ mod tests {
     use super::{Files, files_of, saved_of};
     use crate::{Saved, WorkspaceError};
 
+    #[cfg(not(windows))]
     const ROOT: &str = "/workspace";
+    #[cfg(windows)]
+    const ROOT: &str = r"C:\workspace";
     const SOURCE: &str = "0197a3c2-5e10-7d4b-9c1e-2b6f0a8d4e31";
     const TRANSFORM: &str = "0197a3c2-7a44-7f02-8b3d-91c5e7f2a610";
 
@@ -872,17 +875,24 @@ mod tests {
 
     #[test]
     fn a_relative_path_is_not_saved_and_one_that_leaves_the_workspace_is_saved_whole() {
+        let root = Path::new(ROOT);
         assert!(matches!(
-            files_of(&with_source_file("data/x.csv"), Path::new(ROOT)),
+            files_of(&with_source_file("data/x.csv"), root),
             Err(WorkspaceError::RelativePath { node, path })
                 if node == id(SOURCE) && path == "data/x.csv"
         ));
-        for whole in ["/workspace/../x.csv", "/elsewhere/x.csv", "/workspace"] {
+        for whole in [
+            root.join("..").join("x.csv"),
+            root.with_file_name("elsewhere").join("x.csv"),
+            root.to_path_buf(),
+        ] {
+            let whole = whole.to_str().unwrap();
             let saved = with_source_file(whole);
-            let written = files_of(&saved, Path::new(ROOT)).unwrap();
-            let text = String::from_utf8(written[&node(SOURCE)].clone()).unwrap();
-            assert!(text.contains(&format!("\"path\": \"{whole}\"")), "{text}");
-            assert_eq!(saved_of(&written, Path::new(ROOT)).unwrap(), saved);
+            let written = files_of(&saved, root).unwrap();
+            let source: serde_json::Value =
+                serde_json::from_slice(&written[&node(SOURCE)]).unwrap();
+            assert_eq!(source["file"]["path"], whole);
+            assert_eq!(saved_of(&written, root).unwrap(), saved);
         }
     }
 
