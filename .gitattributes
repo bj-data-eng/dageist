@@ -1,2 +1,5 @@
 # Match the UI formatter's line endings in every checkout.
 ui/** text=auto eol=lf
+
+# API and catalogue checks compare generated LF text with these artifacts.
+api/**/*.txt text eol=lf
