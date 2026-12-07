@@ -2,8 +2,8 @@
 
 use super::retirement::retired;
 use super::{
-    CallOwner, CallRecord, ChildProgress, DocumentCall, PendingDecision, Retirement, Session,
-    WritePhase,
+    CallOwner, CallRecord, ChildProgress, DocumentCall, PendingDecision, Retirement,
+    RetirementReply, Session, WritePhase,
 };
 use crate::document::{DocumentPort, TurnAction};
 use crate::failure::{Failure, WorkerFailure};
@@ -21,13 +21,20 @@ impl CallOwner {
         outcome: Result<Response, Failure>,
         retirement: Option<Failure>,
     ) -> Option<Retirement> {
+        if let Some(cause) = retirement {
+            return Some(Retirement {
+                cause,
+                reply: Some(RetirementReply {
+                    reply: self.reply,
+                    outcome,
+                    permit: self.permit,
+                }),
+                popped_ready: None,
+                replay: false,
+            });
+        }
         let _ = self.reply.send(outcome);
-        retirement.map(|cause| Retirement {
-            cause,
-            permit: Some(self.permit),
-            popped_ready: None,
-            replay: false,
-        })
+        None
     }
 }
 

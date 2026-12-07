@@ -74,12 +74,25 @@ struct CallOwner {
 
 struct Retirement {
     cause: Failure,
-    permit: Option<OwnedSemaphorePermit>,
+    reply: Option<RetirementReply>,
     popped_ready: Option<Command>,
     /// Whether the calls that were running or waiting are asked again of the next worker, not
     /// failed: the worker ended by answering a panic of Polars, which is the fault of the one call
     /// it answered.
     replay: bool,
+}
+
+struct RetirementReply {
+    reply: Reply<Result<Response, Failure>>,
+    outcome: Result<Response, Failure>,
+    permit: OwnedSemaphorePermit,
+}
+
+impl RetirementReply {
+    fn publish(self) -> OwnedSemaphorePermit {
+        let _ = self.reply.send(self.outcome);
+        self.permit
+    }
 }
 
 /// What stays of a question of the worker's memory once its caller stopped waiting: the
@@ -147,7 +160,7 @@ pub(crate) async fn run(
     // before any that was waiting.
     let mut replays: VecDeque<Command> = VecDeque::new();
     loop {
-        if let Some(retirement) = retirement.take() {
+        if let Some(mut retirement) = retirement.take() {
             let current = life.session_mut().expect("a worker generation to retire");
             let epoch = current.ready.epoch;
             let unproven = current.unproven_replacement();
@@ -156,7 +169,7 @@ pub(crate) async fn run(
             } else {
                 retired(epoch, None)
             };
-            let sent_failure = if retirement.permit.is_some() {
+            let sent_failure = if retirement.reply.is_some() {
                 let id = match &retirement.cause {
                     Failure::Backend(cause) => cause.correlation().and_then(|(_, id)| id),
                     _ => None,
@@ -176,11 +189,13 @@ pub(crate) async fn run(
             );
             let latch = unproven.then(|| waiting_failure.after_retirement(epoch));
             let ended = life.retire(latch);
+            // A Retry submitted in response to the failure belongs to the next generation.
+            let initiating_permit = retirement.reply.take().map(RetirementReply::publish);
             close(Some(ended), &frames, false, &mut pure_answers)
                 .await
                 .map_err(|failure| failure.after_retirement(epoch))?;
             // Keep the initiating call's credit through the cohort snapshot and reaping.
-            drop(retirement);
+            drop((retirement, initiating_permit));
         }
         if *stop.borrow() {
             break;

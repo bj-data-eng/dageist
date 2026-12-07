@@ -192,7 +192,7 @@ fn retirement_snapshot_discards_only_the_observed_queued_calls() {
 }
 
 #[test]
-fn a_completed_retirement_trigger_keeps_its_credit_through_the_full_cohort_snapshot() {
+fn a_retirement_trigger_replies_after_the_cohort_snapshot_and_keeps_its_credit() {
     for pop_ready in [false, true] {
         assert_retirement_cohort_credits(pop_ready);
     }
@@ -236,7 +236,7 @@ fn assert_retirement_cohort_credits(pop_ready: bool) {
     }
     assert!(matches!(
         trigger_reply.try_recv(),
-        Ok(Err(Failure::Deadline))
+        Err(std::sync::mpsc::TryRecvError::Empty)
     ));
     assert!(Arc::clone(&capacity).try_acquire_owned().is_err());
 
@@ -258,9 +258,14 @@ fn assert_retirement_cohort_credits(pop_ready: bool) {
                 && matches!(cause.underlying(), WorkerFailure::GenerationRetired)
         ));
     }
+    let permit = retirement.reply.take().unwrap().publish();
+    assert!(matches!(
+        trigger_reply.try_recv(),
+        Ok(Err(Failure::Deadline))
+    ));
     let held = 1 + usize::from(pop_ready);
     assert_eq!(capacity.available_permits(), CALL_CAPACITY - held);
-    drop(retirement);
+    drop((retirement, permit));
     assert_eq!(capacity.available_permits(), CALL_CAPACITY);
 }
 
