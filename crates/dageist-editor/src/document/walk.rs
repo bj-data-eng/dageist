@@ -414,6 +414,10 @@ struct Around<'a> {
     /// which a cumulative sum settles and a call that meets numbers typed without a dtype keeps
     /// open, as [`ForLookup::Open`] says.
     follows_open_as_met: bool,
+    /// Whether the value the link follows is a number that Polars keeps without a dtype as it plans
+    /// the call: the number that starts the chain or the values of a condition that are such numbers,
+    /// through the calls that keep it open, until a cumulative sum or a call that settles it.
+    follows_an_untyped_number: bool,
     /// The unit the moment or the length of time the link follows is counted in, where it is known.
     unit: Option<TimeUnit>,
     /// The width of the array the link follows, where it is known.

@@ -718,6 +718,7 @@ export const RULE_NAMES = [
   'nanosecond-moment-has-a-year',
   'hash-seed-is-unsigned',
   'json-path-is-valid',
+  'bound-needs-a-dtype',
 ] as const;
 
 /** The name of a rule the engine holds that Polars does not. */

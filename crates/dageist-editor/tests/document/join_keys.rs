@@ -555,3 +555,67 @@ fn a_literal_imploded_twice_beside_a_column_is_no_aggregate_of_a_key_as_polars_t
         "the walk takes a literal gathered for an aggregate"
     );
 }
+
+/// A key `when(a > a).then(<value>)`, which holds a column and the value beside it.
+fn key_that_gives(value: Value) -> Value {
+    chain(
+        call(
+            "polars.when",
+            json!({ "predicates": many(vec![field_then(
+                "a",
+                vec![call("Expr.gt", json!({ "other": field("a") }))],
+            )]) }),
+        ),
+        vec![call("When.then", json!({ "statement": value }))],
+    )
+}
+
+#[test]
+fn the_bound_of_a_dtype_beside_a_column_is_no_aggregate_of_a_key_as_polars_plans_it() {
+    // Python Polars 2.2.0 plans `lower_bound` and `upper_bound` as a literal of the dtype and drops
+    // the value they follow, so a join may key on one beside a column, where an aggregate that
+    // another call gives, as `min_by`, is not elementwise.
+    for bound in ["Expr.lower_bound", "Expr.upper_bound"] {
+        for follows in [
+            field_then("a", vec![call(bound, json!({}))]),
+            field_then(
+                "a",
+                vec![call("Expr.first", json!({})), call(bound, json!({}))],
+            ),
+        ] {
+            let walked = join_of(
+                left(),
+                right(),
+                keys(vec![key_that_gives(follows)], vec![field("rf")]),
+            );
+            assert_ne!(
+                refused(&walked).map(|found| found.1),
+                Some(RefusalSource::Rule(Rule::KeyIsElementwise)),
+                "{bound} is a literal"
+            );
+        }
+    }
+}
+
+#[test]
+fn min_by_of_a_column_beside_a_column_is_an_aggregate_of_a_key_as_polars_takes_it() {
+    // The control of the bound: what gives one value of another column is evaluated, and Polars
+    // 2.2.0 refuses an aggregate beside a column in a join's key.
+    let by = field("k");
+    let walked = join_of(
+        left(),
+        right(),
+        keys(
+            vec![key_that_gives(field_then(
+                "a",
+                vec![call("Expr.min_by", json!({ "by": by }))],
+            ))],
+            vec![field("rf")],
+        ),
+    );
+    assert_eq!(
+        refused(&walked).map(|found| found.1),
+        Some(RefusalSource::Rule(Rule::KeyIsElementwise)),
+        "min_by of a column is an aggregate beside one"
+    );
+}

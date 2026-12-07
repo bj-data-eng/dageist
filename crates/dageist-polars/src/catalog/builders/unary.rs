@@ -24,6 +24,8 @@ unary!(
     log1p,
     peak_max,
     peak_min,
+    lower_bound,
+    upper_bound,
     sign,
     ceil,
     floor,
@@ -100,3 +102,9 @@ unary_str!(
     str_reverse => reverse,
     str_from_code_point => from_code_point,
 );
+
+/// Python passes `ignore_nulls` on as it is, and a column of no rows or of nulls alone is empty
+/// where it is set.
+pub(super) fn is_empty(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.is_empty(arguments.flag("ignore_nulls", false)?))
+}

@@ -89,6 +89,9 @@ const ADDABLE: &[Dtypes] = &[
 const SCALABLE: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Boolean, Dtypes::Duration];
 const DIVISIBLE: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Boolean];
 const NUMERIC: &[Dtypes] = &[Dtypes::Numeric];
+// What Polars gives the least and the greatest value of: the numbers and the moments, dates, times of
+// day and lengths of time, which the tables say more of.
+const BOUNDED: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Temporal];
 const NUMERIC_OR_DURATION: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Duration];
 // `and`, `or`, `xor` and `not` combine and flip the truth of booleans, and the bits of whole
 // numbers.
@@ -318,8 +321,31 @@ const fn flag(name: &'static str, default: &'static str) -> Parameter {
 /// or none, which leaves Polars to infer the format from the rows.
 const FORMAT: Parameter = optional("format", Kind::Value(ValueType::String), Shape::One, "None");
 
+/// The parameters `top_k_by` and `bottom_k_by` take: the key that ranks the rows, which is one
+/// expression, the count of rows, which Polars reads as one value as `top_k`'s is, and whether the
+/// key ranks the other way. Python also takes a list of keys, and a flag for each; that form waits
+/// for a list kind, as `left_out.rs` says.
+const K_BY: &[Parameter] = &[
+    required("by", EXPRESSION, Shape::One),
+    optional("k", Kind::Expression(INTEGER), Shape::One, "5")
+        .with_role(Role::Count)
+        .not_broadcasting()
+        .reading_one_value(OneValue::Scalar),
+    flag("reverse", "False").keyword_only(),
+];
+
+/// The key `min_by` and `max_by` pick the value by: another column of the same rows. The one value
+/// they give is the same for a literal beside a column as for two columns, so no value of the receiver
+/// is met with each of the many values of the key.
+const BY_KEY: Parameter = required("by", EXPRESSION, Shape::One).not_broadcasting();
+
 /// The parameter every comparison and every method of arithmetic or logic on two values takes.
 const OTHER: Parameter = required("other", EXPRESSION, Shape::One).with_role(Role::Operand);
+
+/// The parameter `dot` takes, which is multiplied by the value it follows and summed: the one value it
+/// gives is that of a literal beside a column as it is of two columns, so no value of it is met with
+/// each of the many values of the operand.
+const DOT_OTHER: Parameter = OTHER.not_broadcasting();
 
 /// The parameter `is_close` takes, which only a number adapts to the one it follows.
 const CLOSE_OTHER: Parameter = OTHER.adapting_numbers_only();
@@ -950,6 +976,14 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.bottom_k_by"),
+        family: Family::Rows,
+        accepts: ANY,
+        parameters: K_BY,
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.cast"),
         family: Family::Conversion,
         accepts: ANY,
@@ -1081,6 +1115,14 @@ pub(super) const ENTRIES: &[Entry] = &[
                 "'ignore'",
             ),
         ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.dot"),
+        family: Family::Aggregate,
+        accepts: SCALABLE,
+        parameters: &[DOT_OTHER],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -1584,6 +1626,17 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.index_of"),
+        family: Family::Aggregate,
+        accepts: ANY,
+        parameters: &[required("element", EXPRESSION, Shape::One)
+            .with_role(Role::Filler)
+            .not_broadcasting()
+            .reading_one_value(OneValue::Scalar)],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.is_between"),
         family: Family::Compare,
         accepts: CUM_MAX,
@@ -1615,6 +1668,14 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Checks,
         accepts: ANY,
         parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.is_empty"),
+        family: Family::Checks,
+        accepts: ANY,
+        parameters: &[flag("ignore_nulls", "False").keyword_only()],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -2057,6 +2118,14 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.lower_bound"),
+        family: Family::Aggregate,
+        accepts: BOUNDED,
+        parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.lt"),
         family: Family::Compare,
         accepts: CUM_MAX,
@@ -2069,6 +2138,14 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Aggregate,
         accepts: CUM_MAX,
         parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.max_by"),
+        family: Family::Aggregate,
+        accepts: ANY,
+        parameters: &[BY_KEY],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -2093,6 +2170,14 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Aggregate,
         accepts: CUM_MAX,
         parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.min_by"),
+        family: Family::Aggregate,
+        accepts: ANY,
+        parameters: &[BY_KEY],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -3268,6 +3353,14 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.top_k_by"),
+        family: Family::Rows,
+        accepts: ANY,
+        parameters: K_BY,
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.truediv"),
         family: Family::Arithmetic,
         accepts: SCALABLE,
@@ -3303,6 +3396,14 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.unique_counts"),
         family: Family::Rows,
         accepts: ANY,
+        parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.upper_bound"),
+        family: Family::Aggregate,
+        accepts: BOUNDED,
         parameters: &[],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,

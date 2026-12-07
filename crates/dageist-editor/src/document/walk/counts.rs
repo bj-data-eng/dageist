@@ -184,6 +184,9 @@ impl Walker<'_> {
                 };
                 return Ok((Shape::Counted, most.map_or(Count::NotKnown, Count::AtMost)));
             }
+            // What it follows is met by what it ranks by, as the keys of a sort are, so a receiver of
+            // one value ranked by many is as many as they, and by counts that differ is refused.
+            let receiver = meets(receiver)?;
             let held = match receiver.0 {
                 Shape::One => Some(Count::Exactly(1)),
                 Shape::Counted => Some(receiver.1),
@@ -219,8 +222,13 @@ impl Walker<'_> {
         let widened = broadcast(link, arguments, table, in_group);
         // An aggregate reduces what it follows, wherever the tables measured it, and a method that
         // gives a value for each of the values it follows keeps them, which one value met by many
-        // widens, and one value met by a count is.
-        if is_one_value(link) || (offered.shape() == Shape::One && receiver.0 != Shape::One) {
+        // widens, and one value met by a count is. What an aggregate follows is met by what it is
+        // given beside it, and the values are as many as one another where they are many.
+        if is_one_value(link) {
+            meets(receiver)?;
+            return Ok((widened, Count::NotKnown));
+        }
+        if offered.shape() == Shape::One && receiver.0 != Shape::One {
             return Ok((widened, Count::NotKnown));
         }
         let start = if receiver.0 == Shape::One && widened == Shape::Many {
@@ -274,7 +282,11 @@ pub(super) fn taken_after(
 /// row with the values it follows, so they are carried where they are known to be lists.
 fn carries_to_a_window(entry: &Entry, name: &str, operand: &Operand) -> bool {
     match (entry.id().as_str(), name) {
+        // The keys of a sort order the values, and the key of a call that picks a value by it, or
+        // the values it multiplies and adds, are no part of the one value it gives.
         ("Expr.sort_by", "by" | "more_by")
+        | ("Expr.min_by" | "Expr.max_by", "by")
+        | ("Expr.dot", "other")
         | ("Expr.replace" | "Expr.replace_strict", "old" | "new") => false,
         ("Expr.is_in", "other") => is_met_by_its_dtype(entry, name, operand),
         _ => true,
@@ -283,12 +295,17 @@ fn carries_to_a_window(entry: &Entry, name: &str, operand: &Operand) -> bool {
 
 /// Whether a value that a method took of one value, given to the parameter `name` of `entry`, makes
 /// what the call gives one that Polars cannot tell is one before the rows run. It does for every
-/// parameter, the keys of a sort included, but not for what a replacement lists and the lists `is_in`
-/// looks up in, which Polars looks up in and does not ask whether they are a scalar.
+/// parameter, the keys of a sort included, but not for what a replacement lists, the lists `is_in`
+/// looks up in, which Polars looks up in and does not ask whether they are a scalar, nor the key
+/// that `min_by` and `max_by` pick by and the values `dot` multiplies, which are no part of the one
+/// value they give.
 fn carries_to_a_scalar(entry: &Entry, name: &str) -> bool {
     !matches!(
         (entry.id().as_str(), name),
-        ("Expr.replace" | "Expr.replace_strict", "old" | "new") | ("Expr.is_in", "other")
+        ("Expr.replace" | "Expr.replace_strict", "old" | "new")
+            | ("Expr.is_in", "other")
+            | ("Expr.min_by" | "Expr.max_by", "by")
+            | ("Expr.dot", "other")
     )
 }
 
@@ -560,7 +577,9 @@ pub(super) fn broadcast(
     let given_many = arguments.iter().any(|(name, operand)| {
         operand.shape == Shape::Many && is_met_by_its_dtype(entry, name, operand)
     });
-    if shape == Shape::One && given_many {
+    // An aggregate is one value of what it follows and what it is given, whatever they are: one
+    // value beside the values of another is the one value the aggregate of them makes.
+    if shape == Shape::One && given_many && !is_one_value(link) {
         Shape::Many
     } else {
         shape
@@ -713,7 +732,7 @@ pub(super) fn operands(call: &Call) -> Vec<&Expression> {
     found
 }
 
-pub(in crate::document) const ONE_VALUE: [&str; 32] = [
+pub(in crate::document) const ONE_VALUE: [&str; 39] = [
     "Expr.sum",
     "Expr.min",
     "Expr.max",
@@ -746,6 +765,13 @@ pub(in crate::document) const ONE_VALUE: [&str; 32] = [
     "Expr.bitwise_or",
     "Expr.bitwise_xor",
     "Expr.implode",
+    "Expr.min_by",
+    "Expr.max_by",
+    "Expr.dot",
+    "Expr.index_of",
+    "Expr.is_empty",
+    "Expr.lower_bound",
+    "Expr.upper_bound",
 ];
 
 /// What the values of a connected list are once they are gathered into one list: a list of their

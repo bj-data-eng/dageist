@@ -1126,3 +1126,204 @@ fn a_method_that_is_not_told_how_many_takes_what_python_takes_of_the_rows() {
         );
     }
 }
+
+#[test]
+fn the_least_and_the_greatest_value_a_dtype_holds_are_one_value_of_the_dtype() {
+    // Python Polars 2.2.0 plans `lower_bound` and `upper_bound` as a literal of the dtype, which is
+    // one value whatever the rows are: `pl.select(pl.col("a").upper_bound())` of three rows gives
+    // one row.
+    for bound in ["lower_bound", "upper_bound"] {
+        let walk = select_of(vec![on(
+            "a",
+            vec![call(&format!("Expr.{bound}"), json!({}))],
+        )]);
+        assert!(walk.refusal().is_none(), "{bound}");
+        assert_eq!(
+            last_after(item(&walk, 0)),
+            after(Representative::Int64, Shape::One),
+            "{bound}"
+        );
+    }
+}
+
+/// A number typed in without a dtype, as the call that starts a chain.
+fn untyped(number: Value) -> Value {
+    call("polars.lit", json!({ "value": number }))
+}
+
+/// A number typed in without a dtype, as an expression that is an argument.
+fn untyped_argument(number: Value) -> Value {
+    chain(untyped(number), Vec::new())
+}
+
+/// The walk of a select of one chain, which starts with `start` and goes on with `links`.
+fn walk_of_chain(start: Value, links: Vec<Value>) -> Walk {
+    select_of(vec![chain(start, links)])
+}
+
+/// A condition that gives `then` where `f` holds and `otherwise` where it does not.
+fn condition(then: Value, otherwise: Value) -> (Value, Vec<Value>) {
+    (
+        call(
+            "polars.when",
+            json!({ "predicates": many(vec![field("f")]) }),
+        ),
+        vec![
+            call("When.then", json!({ "statement": then })),
+            call("Then.otherwise", json!({ "statement": otherwise })),
+        ],
+    )
+}
+
+fn bound(which: &str) -> Value {
+    call(&format!("Expr.{which}"), json!({}))
+}
+
+fn refused_by_the_bound_rule(walk: &Walk) -> bool {
+    walk.refusal().is_some_and(|refusal| {
+        refusal.refusal().source() == RefusalSource::Rule(Rule::BoundNeedsADtype)
+    })
+}
+
+/// Polars 2.2.0 keeps a number typed in without a dtype as `dyn int` or `dyn float` as it plans a call
+/// that asks for the dtype, and cannot name the least or the greatest value of it: "cannot determine
+/// lower bound for dtype `dyn int`", at the schema, in both engines and on a table of no rows. It does
+/// the same through the calls that keep the number open and through a condition whose values are such
+/// numbers, which the walk's tracker of an untyped number follows: `abs` keeps it open.
+#[test]
+fn the_bound_of_a_number_typed_without_a_dtype_is_refused_by_its_own_rule() {
+    let numbers = [json!({ "integer": 1 }), json!({ "float": 1.5 })];
+    for bound_id in ["lower_bound", "upper_bound"] {
+        for number in &numbers {
+            let alone = walk_of_chain(untyped(number.clone()), vec![bound(bound_id)]);
+            assert!(refused_by_the_bound_rule(&alone), "{bound_id} of {number}");
+            let kept_open = walk_of_chain(
+                untyped(number.clone()),
+                vec![call("Expr.abs", json!({})), bound(bound_id)],
+            );
+            assert!(
+                refused_by_the_bound_rule(&kept_open),
+                "{bound_id} of {number} through abs"
+            );
+            // A sum of two such numbers is open too, which the walk does not follow: it says it cannot
+            // tell the dtype before the bound, and does not offer it, where Polars refuses it.
+            let summed = walk_of_chain(
+                untyped(number.clone()),
+                vec![
+                    call(
+                        "Expr.add",
+                        json!({ "other": untyped_argument(number.clone()) }),
+                    ),
+                    bound(bound_id),
+                ],
+            );
+            assert!(
+                summed.refusal().is_none(),
+                "{bound_id} of {number} through a sum"
+            );
+            assert!(
+                summed
+                    .not_known()
+                    .is_some_and(|reason| reason.contains("is not known")),
+                "{bound_id} of {number} through a sum"
+            );
+            let (start, mut links) = condition(
+                untyped_argument(number.clone()),
+                untyped_argument(number.clone()),
+            );
+            links.push(bound(bound_id));
+            let of_a_condition = walk_of_chain(start, links);
+            assert!(
+                refused_by_the_bound_rule(&of_a_condition),
+                "{bound_id} of a condition of {number}"
+            );
+        }
+    }
+}
+
+/// What gives the number a dtype settles it, so that the bound has one to say: a cumulative sum,
+/// which Polars makes on the dtype the number falls back to, a cast, a number typed with a dtype,
+/// a fill with a value, which is the supertype of the two, and a condition that has a column among its
+/// values, which Polars gives the dtype of the column. Python Polars 2.2.0 gives
+/// `pl.lit(1).cum_sum().lower_bound()` the dtype `Int32`, `pl.lit(1).cast(pl.Int64).lower_bound()`
+/// `Int64`, `pl.lit(1).cum_sum().abs().lower_bound()` `Int32`, `pl.lit(1).fill_null(0).lower_bound()` `Int32` and `pl.lit(1, dtype=pl.Int64).lower_bound()`
+/// `Int64`; and a condition of `1` and a column of `Int64` gives `Int64`.
+#[test]
+fn the_bound_of_a_number_that_has_a_dtype_is_no_refusal_of_the_rule() {
+    let typed = call(
+        "polars.lit",
+        json!({ "value": { "integer": 1 }, "dtype": { "dtype": "Int64" } }),
+    );
+    let cases: Vec<(&str, Value, Vec<Value>)> = vec![
+        ("typed", typed.clone(), Vec::new()),
+        (
+            "cast",
+            untyped(json!({ "integer": 1 })),
+            vec![call("Expr.cast", json!({ "dtype": { "dtype": "Int64" } }))],
+        ),
+        (
+            "running sum",
+            untyped(json!({ "integer": 1 })),
+            vec![call("Expr.cum_sum", json!({}))],
+        ),
+        (
+            "running sum, then abs",
+            untyped(json!({ "integer": 1 })),
+            vec![call("Expr.cum_sum", json!({})), call("Expr.abs", json!({}))],
+        ),
+        (
+            "fill with a value",
+            untyped(json!({ "integer": 1 })),
+            vec![call(
+                "Expr.fill_null",
+                json!({ "value": untyped_argument(json!({ "integer": 0 })) }),
+            )],
+        ),
+    ];
+    for bound_id in ["lower_bound", "upper_bound"] {
+        for (name, start, links) in &cases {
+            let mut links = links.clone();
+            links.push(bound(bound_id));
+            let walk = walk_of_chain(start.clone(), links);
+            assert!(!refused_by_the_bound_rule(&walk), "{bound_id} of {name}");
+        }
+        let (start, mut links) = condition(untyped_argument(json!({ "integer": 1 })), field("a"));
+        links.push(bound(bound_id));
+        let walk = walk_of_chain(start, links);
+        assert!(
+            !refused_by_the_bound_rule(&walk),
+            "{bound_id} of a condition that has a column among its values"
+        );
+        let of_a_column = select_of(vec![on("a", vec![bound(bound_id)])]);
+        assert!(
+            !refused_by_the_bound_rule(&of_a_column),
+            "{bound_id} of a column"
+        );
+    }
+}
+
+/// A condition that has not come to its `otherwise` is no value to ask the bound of, whatever its
+/// values are: the document is refused for its structure, and not for the number it holds.
+#[test]
+fn a_bound_asked_of_a_condition_that_is_not_ended_is_refused_for_its_structure() {
+    for bound_id in ["lower_bound", "upper_bound"] {
+        let walk = walk_of_chain(
+            call(
+                "polars.when",
+                json!({ "predicates": many(vec![field("f")]) }),
+            ),
+            vec![
+                call(
+                    "When.then",
+                    json!({ "statement": untyped_argument(json!({ "integer": 1 })) }),
+                ),
+                bound(bound_id),
+            ],
+        );
+        assert_eq!(
+            refusal_source(&walk),
+            RefusalSource::Structure,
+            "{bound_id}"
+        );
+    }
+}

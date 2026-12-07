@@ -177,6 +177,11 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                 {
                     expression_arg(col("ts"))
                 }
+                // What `index_of` looks for is one value of the column it follows, which is a dtype
+                // the column holds whatever it is.
+                Kind::Expression(_) if entry.id().as_str() == "Expr.index_of" => {
+                    expression_arg(col(column).first())
+                }
                 // What is looked for among the elements of the sample's lists, which are whole numbers.
                 Kind::Expression(_) if matches!(parameter.role(), Role::Element | Role::Member) => {
                     expression_arg(lit(1))

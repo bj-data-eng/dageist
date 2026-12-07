@@ -903,6 +903,9 @@ fn known_one_value_given_the_column() -> Known<Kind> {
 /// A number typed without a dtype beside a date, a moment, a length of time or a time of day.
 fn known_moments() -> Vec<Known<Kind>> {
     let mut known = known_polars_panics_on_a_value();
+    known.extend(super::by_and_bounds::known_in_the_grids_of_every_method(
+        "parameter",
+    ));
     known.extend(known_literal_clipped_by_a_struct());
     known.push(known_moment_shifted_in_an_open_number());
     known.extend([

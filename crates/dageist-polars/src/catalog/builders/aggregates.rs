@@ -10,6 +10,17 @@ pub(super) fn sum(expr: Expr, _arguments: &Arguments) -> Result<Expr, BuildError
     Ok(expr.sum())
 }
 
+/// The value where another column is lowest, as Python makes it: `by` is the one expression it is
+/// given.
+pub(super) fn min_by(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.min_by(arguments.required_expression("by")?))
+}
+
+/// The value where another column is highest.
+pub(super) fn max_by(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.max_by(arguments.required_expression("by")?))
+}
+
 pub(super) fn min(expr: Expr, _arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(expr.min())
 }

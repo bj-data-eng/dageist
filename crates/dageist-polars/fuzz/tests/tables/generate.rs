@@ -125,8 +125,11 @@ fn argument_for(entry: &Entry, parameter: &str, value: Expr) -> Argument {
 /// says nothing of the dtype, and the number 1 is the share that is the largest value.
 ///
 /// So are the counts that cut a column: the values `head`, `tail`, `limit` and `slice` take, and
-/// the `k` of `top_k` and `bottom_k`, which Polars reads as the first value it is given or refuses
-/// many values of.
+/// the `k` of `top_k`, `bottom_k`, `top_k_by` and `bottom_k_by`, which Polars reads as the first value
+/// it is given or refuses many values of.
+///
+/// So is the element `index_of` looks for, which Polars refuses a column of, "'element' must be a
+/// scalar value in `index_of`".
 ///
 /// So is the element that `count_matches` of a list or of an array counts, which Polars reads as the
 /// first value it is given and refuses a column of, with "invalid series dtype".
@@ -134,7 +137,7 @@ fn argument_for(entry: &Entry, parameter: &str, value: Expr) -> Argument {
 /// So are the bounds, the number of samples, the value and the number of times of the functions that
 /// make a range or a repeat, which Polars reads as one value and refuses a column of: "non-scalar start
 /// passed".
-const SCALAR_ONLY: [(&str, &str); 29] = [
+const SCALAR_ONLY: [(&str, &str); 32] = [
     ("Expr.shift", "n"),
     ("Expr.shift", "fill_value"),
     ("Expr.diff", "n"),
@@ -148,6 +151,9 @@ const SCALAR_ONLY: [(&str, &str); 29] = [
     ("Expr.slice", "length"),
     ("Expr.top_k", "k"),
     ("Expr.bottom_k", "k"),
+    ("Expr.top_k_by", "k"),
+    ("Expr.bottom_k_by", "k"),
+    ("Expr.index_of", "element"),
     ("Expr.gather", "indices"),
     ("Expr.list.count_matches", "element"),
     ("Expr.arr.count_matches", "element"),
@@ -191,7 +197,7 @@ const LITERAL_IN_CONTEXTS: [(&str, &str); 5] = [
 /// no other column to give: Polars reads the value of a replacement of every match as the one value
 /// every match is replaced by where it is a literal, and refuses a null, as it refuses a null
 /// share of a quantile.
-const NOT_NULL_FOR_A_GROUP: [(&str, &str); 10] = [
+const NOT_NULL_FOR_A_GROUP: [(&str, &str); 12] = [
     ("Expr.str.replace_all", "value"),
     ("Expr.quantile", "quantile"),
     ("Expr.approx_quantile", "quantile"),
@@ -202,6 +208,8 @@ const NOT_NULL_FOR_A_GROUP: [(&str, &str); 10] = [
     ("Expr.slice", "length"),
     ("Expr.top_k", "k"),
     ("Expr.bottom_k", "k"),
+    ("Expr.top_k_by", "k"),
+    ("Expr.bottom_k_by", "k"),
 ];
 
 /// The expression that stands for an argument of `dtype` for `parameter` of
@@ -234,14 +242,20 @@ fn argument_expression(
             column(scope.argument),
             vec![("others", expressions(vec![flag(true)]))],
         )
-    } else if (entry, parameter) == ("polars.repeat", "value") && dtype == Representative::Null {
+    } else if matches!(
+        (entry, parameter),
+        ("polars.repeat", "value") | ("Expr.index_of", "element")
+    ) && dtype == Representative::Null
+    {
         // A null is the one value of the dtype Null, which no number casts to.
         null_of(&polars_example_dtype(dtype))
-    } else if (entry, parameter) == ("polars.repeat", "value")
-        && (dtype.is_nested() || dtype == Representative::Struct)
+    } else if matches!(
+        (entry, parameter),
+        ("polars.repeat", "value") | ("Expr.index_of", "element")
+    ) && (dtype.is_nested() || dtype == Representative::Struct)
     {
-        // No number casts to a list, an array or a struct, and Polars repeats a value of each: the
-        // first value of a column of the dtype is one value of it.
+        // No number casts to a list, an array or a struct, and Polars repeats and looks up a value of
+        // each: the first value of a column of the dtype is one value of it.
         method(
             super::build::entry("Expr.first"),
             column(scope.argument),
@@ -385,6 +399,10 @@ fn companions(
         ("Expr.dt.strftime", _) => vec![("format", Argument::String("iso".to_owned()))],
         // The keys that a sort by must be given, beside the further keys that are tested.
         ("Expr.sort_by", Some("more_by")) => vec![("by", expressions(vec![scope.start()]))],
+        // The key that a top or a bottom by must be given, beside the count that is tested.
+        ("Expr.top_k_by" | "Expr.bottom_k_by", Some("k")) => {
+            vec![("by", expression(scope.start()))]
+        }
         // A place past the end is a null, where Polars refuses it as the data decide: a table of no
         // rows has no place at all, so a call that refuses one runs on none of them.
         ("Expr.gather", _) => vec![("null_on_oob", Argument::Flag(Some(true)))],

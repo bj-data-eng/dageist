@@ -192,6 +192,11 @@ pub enum Rule {
     /// Arrays that meet and give an array are of one width, which is known: Polars refuses to add
     /// arrays of two widths and gives a list where it fills one with the other.
     ArraysMeetAtOneWidth,
+    /// The least and the greatest value of a dtype, `lower_bound` and `upper_bound`, are not asked of a
+    /// number typed without a dtype, or what keeps it open: Polars cannot say the bound of the open
+    /// dtype `dyn int` or `dyn float`, and refuses it when it plans the step, whatever the values, in
+    /// both its engines, on a table with rows or none. Give the number a dtype, or ask a column.
+    BoundNeedsADtype,
     /// Where `maintain_order` keeps the order of the groups, a key of a group by gives one value or
     /// as many as the table has rows: Polars refuses a key that takes some of the values, as the
     /// first of them or those that are not null, for lengths that differ.
@@ -375,11 +380,12 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 58] = [
+    pub const ALL: [Self; 59] = [
         Self::ArrayCutIsOfAConstant,
         Self::ArrayPlaceIsInTheWidth,
         Self::ArrayCutKeepsItsDtype,
         Self::ArraysMeetAtOneWidth,
+        Self::BoundNeedsADtype,
         Self::ConditionPredicateIsBoolean,
         Self::DecimalScaleIsInRange,
         Self::DurationIsValid,
@@ -451,6 +457,7 @@ impl Rule {
             Self::ArrayCutKeepsItsDtype => "array-cut-keeps-its-dtype",
             Self::PlaceIsNotAStruct => "place-is-not-a-struct",
             Self::ArraysMeetAtOneWidth => "arrays-meet-at-one-width",
+            Self::BoundNeedsADtype => "bound-needs-a-dtype",
             Self::ElementOnlyInPivotAggregate => "element-only-in-pivot-aggregate",
             Self::EwmDecayIsValid => "ewm-decay-is-valid",
             Self::EwmKeyMatchesTheValues => "ewm-key-matches-the-values",

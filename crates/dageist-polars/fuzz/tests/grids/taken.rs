@@ -578,9 +578,10 @@ fn omitted_membership() -> Known<VerdictKind> {
 }
 
 /// These scalar parameters reject the taken value before the window determines the result.
-const OTHER_WINDOW_REFUSALS: [&str; 6] = [
+const OTHER_WINDOW_REFUSALS: [&str; 7] = [
     "Expr.approx_quantile(quantile)",
     "Expr.diff(n)",
+    "Expr.index_of(element)",
     "Expr.pct_change(n)",
     "Expr.quantile(quantile)",
     "Expr.shift(fill_value)",
@@ -659,8 +660,13 @@ fn window_verdict(found: Found) -> Verdict {
     }
 }
 
-/// The four replacement parameters preserve the scalar that a shift fill requires.
-const SCALAR_EXCEPTIONS: [&str; 4] = [
+/// The parameters whose value is no part of the one value the call gives keep the scalar that a
+/// shift fill requires: what a replacement lists, the key that `min_by` and `max_by` pick by and
+/// the values `dot` multiplies.
+const SCALAR_EXCEPTIONS: [&str; 7] = [
+    "Expr.min_by(by)",
+    "Expr.max_by(by)",
+    "Expr.dot(other)",
     "Expr.replace(old)",
     "Expr.replace(new)",
     "Expr.replace_strict(old)",
@@ -792,6 +798,10 @@ fn scalar_verdict(point: &ScalarPoint, frame: &DataFrame) -> Verdict {
     if param.method() == "Expr.slice" && param.name() == "length" {
         arguments.push(("offset", Value::Expression(chain(number(0), Vec::new()))));
     }
+    // The key that ranks the values of `top_k_by` and `bottom_k_by`, whose count is tested.
+    if matches!(param.method(), "Expr.top_k_by" | "Expr.bottom_k_by") && param.name() == "k" {
+        arguments.push(("by", Value::Expression(chain(column("a"), Vec::new()))));
+    }
     links.push(checked_call(param.entry, arguments).expect("the call"));
     if point.windowed {
         links.push(over());
@@ -801,7 +811,7 @@ fn scalar_verdict(point: &ScalarPoint, frame: &DataFrame) -> Verdict {
     // These calls themselves take a count. A window refuses them even given a scalar.
     let takes_a_count = matches!(
         param.method(),
-        "Expr.top_k" | "Expr.bottom_k" | "Expr.slice"
+        "Expr.top_k" | "Expr.bottom_k" | "Expr.slice" | "Expr.top_k_by" | "Expr.bottom_k_by"
     );
     let refused = !matches!(form, ArgumentForm::One) || (point.windowed && takes_a_count);
     match (polars == Said::Accepts, walk == Said::Accepts, refused) {

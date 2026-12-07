@@ -393,6 +393,10 @@ const NOT_HELD: &[(&str, &str)] = &[
         "no document the corpus plans cuts an array of dates, times, moments, lengths of time or decimals as an array, for it gives the flag as the cut that makes a list; the grids of the cuts hold each cell of it to Polars",
     ),
     (
+        "bound-needs-a-dtype",
+        "no document the corpus plans asks a number typed without a dtype for its least or greatest value; the grids of the bounds and of the numbers typed without a dtype hold each cell of it to Polars",
+    ),
+    (
         "array-place-is-in-the-width",
         "no document the corpus plans reads a place of each array beyond its width; the grid of the places in the width holds each cell of it to Polars",
     ),

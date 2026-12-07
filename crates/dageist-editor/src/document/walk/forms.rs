@@ -25,6 +25,7 @@ impl Walker<'_> {
     ) -> Result<Option<Refusal>, EngineError> {
         let Around {
             follows_open_as_met,
+            follows_an_untyped_number,
             widened,
             literal: receiver_is_literal,
             alone,
@@ -97,6 +98,13 @@ impl Walker<'_> {
                 .any(|(name, operand)| name == "other" && operand.gathered_open)
         {
             return Ok(Some(rule_refusal(Rule::LookupListIsTyped)));
+        }
+        // The least or the greatest value of a number that Polars keeps open: the open dtype has no
+        // bound to say, and Polars refuses it when it plans the step.
+        if follows_an_untyped_number
+            && matches!(link.entry_id(), "Expr.lower_bound" | "Expr.upper_bound")
+        {
+            return Ok(Some(rule_refusal(Rule::BoundNeedsADtype)));
         }
         // A number that Polars keeps open, divided by a null that has no dtype of a number, floor
         // divided or with the quotient rounded toward zero: Polars divides it through a kernel that

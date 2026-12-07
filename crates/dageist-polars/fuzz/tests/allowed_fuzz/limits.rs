@@ -841,7 +841,7 @@ fn is(call: &Call, id: &str) -> bool {
     call.entry_id() == id
 }
 
-const ONE_VALUE: [&str; 31] = [
+const ONE_VALUE: [&str; 38] = [
     "Expr.has_nulls",
     "Expr.null_count",
     "Expr.n_unique",
@@ -873,6 +873,13 @@ const ONE_VALUE: [&str; 31] = [
     "Expr.bitwise_and",
     "Expr.bitwise_or",
     "Expr.bitwise_xor",
+    "Expr.min_by",
+    "Expr.max_by",
+    "Expr.dot",
+    "Expr.index_of",
+    "Expr.is_empty",
+    "Expr.lower_bound",
+    "Expr.upper_bound",
 ];
 
 fn is_one_value(call: &Call) -> bool {

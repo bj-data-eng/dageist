@@ -109,6 +109,11 @@ pub(super) fn x_log_y(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildEr
     Ok(expr.x_log_y(y, base))
 }
 
+/// The dot product, which Polars makes of the product of the two and its sum.
+pub(super) fn dot(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.dot(arguments.required_expression("other")?))
+}
+
 pub(super) fn round(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let mode = match arguments.choice("mode", ROUND_MODE, "half_to_even")? {
         "half_away_from_zero" => RoundMode::HalfAwayFromZero,

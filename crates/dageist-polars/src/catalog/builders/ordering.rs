@@ -137,6 +137,29 @@ pub(super) fn bottom_k(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildE
     Ok(expr.bottom_k(cut_by(arguments, "k", 5)?))
 }
 
+/// The key `top_k_by` and `bottom_k_by` rank by, which is one expression, and whether it ranks the
+/// other way.
+fn ranked_by(arguments: &Arguments) -> Result<(Vec<Expr>, Vec<bool>), BuildError> {
+    let by = arguments.required_expression("by")?;
+    let reverse = arguments.flag("reverse", false)?;
+    Ok((vec![by], vec![reverse]))
+}
+
+pub(super) fn top_k_by(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let (by, reverse) = ranked_by(arguments)?;
+    Ok(expr.top_k_by(cut_by(arguments, "k", 5)?, by, reverse))
+}
+
+pub(super) fn bottom_k_by(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let (by, reverse) = ranked_by(arguments)?;
+    Ok(expr.bottom_k_by(cut_by(arguments, "k", 5)?, by, reverse))
+}
+
+/// The row of the first value that is the element, which is one value.
+pub(super) fn index_of(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.index_of(arguments.required_expression("element")?))
+}
+
 pub(super) fn gather_every(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     if arguments.get("n").is_none() {
         return Err(BuildError::Missing {

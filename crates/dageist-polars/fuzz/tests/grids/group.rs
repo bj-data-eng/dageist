@@ -682,7 +682,7 @@ fn aggregates_verdicts() -> Verdicts<Outcome> {
 
 #[test]
 fn every_aggregate_over_every_class_is_what_polars_says_in_agg() {
-    let known = vec![
+    let mut known = vec![
         known_elements_not_measured(),
         known_texts_measured_as_1d(),
         known_measured_in_a_select(),
@@ -700,6 +700,9 @@ fn every_aggregate_over_every_class_is_what_polars_says_in_agg() {
         )
         .saying("expected: integer type"),
     ];
+    known.extend(super::by_and_bounds::known_in_the_grids_of_every_method(
+        "method",
+    ));
     aggregates_verdicts().assert_agree(&known, 1_000);
 }
 

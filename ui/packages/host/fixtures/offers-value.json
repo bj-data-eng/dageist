@@ -926,6 +926,20 @@
       "slots": []
     },
     {
+      "entry": "Expr.bottom_k_by",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Datetime(us)",
+        "shape": "counted",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.cast",
       "verdict": {
         "kind": "allowed",
@@ -1155,6 +1169,22 @@
           "shown": "1"
         }
       },
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.dot",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "schema"
+          },
+          "reason": "* not allowed on datetime[μs] and i8"
+        }
+      },
+      "argument": null,
       "leftOut": null,
       "slots": []
     },
@@ -2218,6 +2248,20 @@
       "slots": []
     },
     {
+      "entry": "Expr.index_of",
+      "verdict": {
+        "kind": "allowed",
+        "result": "UInt32",
+        "shape": "one",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.is_between",
       "verdict": {
         "kind": "allowed",
@@ -2251,6 +2295,20 @@
         "kind": "allowed",
         "result": "Boolean",
         "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.is_empty",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Boolean",
+        "shape": "one",
         "ending": {
           "kind": "allowed"
         }
@@ -3029,6 +3087,20 @@
       "slots": []
     },
     {
+      "entry": "Expr.lower_bound",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Int64",
+        "shape": "one",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.lt",
       "verdict": {
         "kind": "allowed",
@@ -3044,6 +3116,20 @@
     },
     {
       "entry": "Expr.max",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Datetime(us)",
+        "shape": "one",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.max_by",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
@@ -3086,6 +3172,20 @@
     },
     {
       "entry": "Expr.min",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Datetime(us)",
+        "shape": "one",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.min_by",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
@@ -4823,6 +4923,20 @@
       "slots": []
     },
     {
+      "entry": "Expr.top_k_by",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Datetime(us)",
+        "shape": "counted",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.truediv",
       "verdict": {
         "kind": "refused",
@@ -4890,6 +5004,20 @@
         "kind": "allowed",
         "result": "UInt32",
         "shape": "counted",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.upper_bound",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Int64",
+        "shape": "one",
         "ending": {
           "kind": "allowed"
         }
