@@ -1,6 +1,7 @@
 //! What a comparison of the worker's answer with the in-process engine's lets pass, held to the
-//! documents that say what order a value or a row has. None needs a worker: each is two answers
-//! given by hand to the comparison the judge makes of them.
+//! documents that say what order a value or a row has. The comparisons use answers given by
+//! hand. The tests of worker termination also use a script that exits without speaking the
+//! worker protocol.
 
 use dageist_engine_contract::{ColumnDescription, EngineError, FirstValues, Preview};
 use polars::prelude::DataFrame;
@@ -486,6 +487,15 @@ fn a_worker_that_exits_on_a_panic_in_the_source_of_polars_ended_on_a_panic_of_po
 }
 
 #[test]
+fn windows_panic_paths_require_the_vendor_and_polars_components() {
+    let polars = "panic: panicked at C:\\workspace\\vendor\\polars\\crates\\polars-core\\src\\lib.rs:1:2:\r\nmessage\r\n";
+    assert!(Ending::of(Some(70), polars.as_bytes()).is_polars());
+    let sibling =
+        "panic: panicked at C:\\workspace\\other-vendor/polars/crates/a.rs:1:2:\nmessage\n";
+    assert!(Ending::of(Some(70), sibling.as_bytes()).is_dageist_panic());
+}
+
+#[test]
 fn a_worker_that_exits_on_a_panic_outside_the_source_of_polars_did_not_end_on_one_of_polars() {
     let dageist = b"dageist-polars-engine: panic: panicked at crates/dageist-polars/src/execution.rs:10:5:\nindex out of bounds\n";
     assert!(matches!(
@@ -510,6 +520,11 @@ fn a_worker_that_exits_in_another_way_than_on_a_panic_did_not_end_on_one() {
             ..
         }
     ));
+    let access_violation = 0xC000_0005_u32.cast_signed();
+    assert!(matches!(
+        Ending::of(Some(access_violation), POLARS_PANIC),
+        Ending::Other { status: Some(code), .. } if code == access_violation
+    ));
     // The status of a panic, with none printed.
     assert!(matches!(
         Ending::of(Some(70), b"something else\n"),
@@ -527,7 +542,7 @@ fn a_worker_that_exits_in_another_way_than_on_a_panic_did_not_end_on_one() {
 
 /// The error of an engine whose worker is a script that prints `printed` and exits with `status`:
 /// the error a client gives of a worker that ended, with no protocol spoken.
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 fn error_of_a_worker_that_ended(printed: &str, status: i32) -> EngineError {
     use dageist_engine_client::{EngineClient, WorkerLaunch};
     use dageist_engine_contract::{RequestContext, time_zone_policy};
@@ -540,15 +555,49 @@ fn error_of_a_worker_that_ended(printed: &str, status: i32) -> EngineError {
         std::process::id(),
         SCRIPTS.fetch_add(1, Ordering::Relaxed)
     ));
-    let client = EngineClient::new(WorkerLaunch {
-        executable: "/bin/sh".into(),
-        arguments: vec![
+    #[cfg(unix)]
+    let (executable, arguments, environment) = (
+        "/bin/sh".into(),
+        vec![
             "-c".into(),
             format!("printf '%s' \"$1\" >&2; exit {status}").into(),
             "script".into(),
             printed.into(),
         ],
-        environment: Vec::new(),
+        Vec::new(),
+    );
+    #[cfg(windows)]
+    let (executable, arguments, environment) = {
+        use dageist_engine_contract::EnvironmentChange;
+        use std::path::PathBuf;
+
+        let powershell =
+            PathBuf::from(std::env::var_os("SystemRoot").expect("Windows system root"))
+                .join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
+        // Keep the diagnostic out of the script and write its UTF-8 bytes without a newline.
+        let script = format!(
+            "$bytes = [Text.Encoding]::UTF8.GetBytes([string]$env:DAGEIST_PARITY_SCRIPT_STDERR); \
+             [Console]::OpenStandardError().Write($bytes, 0, $bytes.Length); exit {status}"
+        );
+        (
+            powershell,
+            vec![
+                "-NoLogo".into(),
+                "-NoProfile".into(),
+                "-NonInteractive".into(),
+                "-Command".into(),
+                script.into(),
+            ],
+            vec![EnvironmentChange::set(
+                "DAGEIST_PARITY_SCRIPT_STDERR",
+                printed,
+            )],
+        )
+    };
+    let client = EngineClient::new(WorkerLaunch {
+        executable,
+        arguments,
+        environment,
         spill_root: spill.clone(),
         compatibility: dageist_catalog::compatibility_digest(),
         time_zone_policy: time_zone_policy(),
@@ -557,30 +606,30 @@ fn error_of_a_worker_that_ended(printed: &str, status: i32) -> EngineError {
     let error = client
         .readiness(&RequestContext::within(Duration::from_secs(30)))
         .expect_err("a script is no worker, and ends");
+    drop(client);
     let _ = std::fs::remove_dir_all(&spill);
     error
 }
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 #[test]
 fn the_error_of_a_worker_that_ended_says_how_it_ended() {
     let polars = error_of_a_worker_that_ended(&String::from_utf8_lossy(POLARS_PANIC), 70);
     assert!(polars.is_engine_ended());
     assert!(Ending::of_error(&polars).is_some_and(|ending| ending.is_polars()));
-    let other = error_of_a_worker_that_ended("boom", 3);
-    assert!(
-        matches!(
-            Ending::of_error(&other),
-            Some(Ending::Other {
-                status: Some(3),
-                ..
-            })
-        ),
+    let diagnostic = "boom & 'quoted'\n\u{03b2}";
+    let other = error_of_a_worker_that_ended(diagnostic, 3);
+    assert_eq!(
+        Ending::of_error(&other),
+        Some(Ending::Other {
+            status: Some(3),
+            said: diagnostic.to_owned(),
+        }),
         "{other:?}"
     );
 }
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 #[test]
 fn a_cell_the_worker_ended_on_alone_is_an_end_unless_dageists_own_code_panicked() {
     let ended =
@@ -634,7 +683,7 @@ fn a_cell_the_worker_ended_on_alone_is_an_end_unless_dageists_own_code_panicked(
     ));
 }
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 #[test]
 fn a_cell_that_panicked_in_process_and_met_the_worker_is_counted_or_an_end_or_a_plain_difference() {
     let ended =
