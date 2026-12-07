@@ -7,7 +7,7 @@ use std::ffi::OsString;
 use std::fs::{self, File, OpenOptions};
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process::{self, Command};
+use std::process;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
@@ -27,6 +27,7 @@ pub(crate) const STDERR_LIMIT: usize = 64 * 1024;
 
 pub(crate) struct LaunchRecord {
     pub(crate) epoch: Epoch,
+    #[cfg(unix)]
     pub(crate) pid: u32,
 }
 
@@ -76,11 +77,12 @@ impl Fixture {
             .expect("worker launch records")
             .lines()
             .map(|line| {
-                let (epoch, pid) = line.split_once(' ').expect("worker epoch and pid");
+                let (epoch, _pid) = line.split_once(' ').expect("worker epoch and pid");
                 LaunchRecord {
                     epoch: Epoch::new(epoch.parse().expect("numeric epoch"))
                         .expect("nonzero epoch"),
-                    pid: pid.parse().expect("worker pid"),
+                    #[cfg(unix)]
+                    pid: _pid.parse().expect("worker pid"),
                 }
             })
             .collect()
@@ -232,7 +234,7 @@ pub(crate) fn assert_exited(fixture: &Fixture, launch: &LaunchRecord) {
     #[cfg(unix)]
     {
         let pid = launch.pid;
-        let output = Command::new("ps")
+        let output = process::Command::new("ps")
             .args(["-p", &pid.to_string(), "-o", "pid="])
             .output()
             .expect("inspect the former child process");
