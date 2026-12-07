@@ -34,6 +34,16 @@ use serde_json::{Value, json};
 use super::panic_support::{Cell, Kind, Verdict, items, polars_of, ran, sort, tables, with_worker};
 use super::support;
 
+const RUNNING_SUM_OVER_LITERAL: &str = "the running sum of a literal over a literal";
+const RUNNING_SUM_CALLS: [&str; 6] = [
+    "polars.date_range",
+    "polars.datetime_range",
+    "polars.int_range",
+    "polars.linear_space",
+    "polars.repeat",
+    "polars.time_range",
+];
+
 /// What finishes the group by.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Finish {
@@ -567,7 +577,7 @@ fn shapes() -> Vec<Shape> {
         }),
     );
     add(
-        "the running sum of a literal over a literal",
+        RUNNING_SUM_OVER_LITERAL,
         Box::new(move |_| {
             over(
                 &with_link(&one(), "Expr.cum_sum", json!({})),
@@ -911,18 +921,7 @@ fn judged_cell(point: &Point) -> Judged<Verdict> {
 /// Polars did not write.
 fn known_values_polars_does_not_write() -> [Known<Kind>; 2] {
     [
-        (
-            "the running sum of a literal over a literal",
-            [
-                "polars.date_range",
-                "polars.datetime_range",
-                "polars.int_range",
-                "polars.linear_space",
-                "polars.repeat",
-                "polars.time_range",
-            ]
-            .as_slice(),
-        ),
+        (RUNNING_SUM_OVER_LITERAL, RUNNING_SUM_CALLS.as_slice()),
         (
             "the sum of the call over a literal",
             ["polars.int_range", "polars.linear_space", "polars.repeat"].as_slice(),
@@ -994,6 +993,20 @@ fn known() -> Vec<Known<Kind>> {
     .saying("the tables hold nothing for polars.struct"),
     ];
     known.extend(known_values_polars_does_not_write());
+    #[cfg(windows)]
+    known.push(
+        Known::new(
+            Kind::Differs,
+            Pattern::new()
+                .is("keys", RUNNING_SUM_OVER_LITERAL)
+                .one_of("call", RUNNING_SUM_CALLS)
+                .one_of("finish", ["len", "an aggregate of a literal", "no aggregate"])
+                .is("table", "3 rows"),
+            "the Polars window reads key values it did not write (#345). On Windows, two in-process \
+             runs can return different keys and numbers of groups when the finish reads no column",
+        )
+        .saying_one_of(&["the engine's values are not those of Polars", "the engine keeps"]),
+    );
     known
 }
 
