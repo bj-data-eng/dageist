@@ -708,7 +708,7 @@ fn given_known() -> Vec<Known<Kind>> {
                 .is("argument", "null"),
             "Polars refuses a null that has no dtype as the exponent of a literal, as it does \
              beside a column, and the walk, which reads a null literal as a value of any dtype \
-             beside a literal receiver, allows it (#228)",
+             beside a literal receiver, allows it (#245)",
         )
         .saying("as argument"),
         Known::new(

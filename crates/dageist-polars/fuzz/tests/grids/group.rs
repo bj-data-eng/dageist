@@ -1375,8 +1375,10 @@ fn predicates_known() -> Vec<Known<Kind>> {
                 .is("predicate", "the values, Expr.x_log_y")
                 .is("predicates", "one"),
             "the logarithm of the values of a group of decimals beside the values is a list of \
-             floats for each group, which Polars cannot cast to the Boolean that having needs; the \
-             walk lets it through (#257)",
+             floats for each group, which Polars cannot cast to the Boolean that having needs. The \
+             walk lets the values of a group of decimals through as a predicate, as it does for the \
+             calls of the line above, which it refuses for a group of numbers of the other classes: \
+             a decimal is the one number that `x_log_y` takes that the walk lets through (#257)",
         )
         .saying("cannot cast List type (inner: 'Float64', to: 'Boolean')"),
         Known::new(

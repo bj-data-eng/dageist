@@ -909,9 +909,9 @@ fn known_arguments() -> Vec<Known<Kind>> {
                 .is("place", "having")
                 .is("method", "Expr.str.json_path_match"),
             "a text typed in that holds no JSON gives a null at a path whatever the path is, which \
-             Polars takes as the predicate of a `having`, where the walk reads the dtype of what \
-             the call gives and refuses text; a text that holds JSON gives text at the path, which \
-             Polars refuses when it casts it, so the data decide (#257)",
+             Polars casts to the Boolean that a `having` needs, where the walk reads the dtype of \
+             what the call gives, text, and refuses it, as it cannot infer an all-null result from \
+             the text and the call (#257)",
         )
         .saying("rule having-casts-to-boolean"),
     ]
@@ -973,7 +973,10 @@ fn known_operands() -> Vec<Known<Kind>> {
         .saying("rule values-meet-in-count"),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().is("method", "Expr.truncdiv"),
+            Pattern::new()
+                .is("method", "Expr.truncdiv")
+                .contains_one_of("receiver", ["Boolean"])
+                .contains_one_of("operand", ["Boolean"]),
             "Polars plans the division of a list or an array of Booleans by a Boolean as Booleans \
              and divides them as whole numbers of 32 bits, so that its plan and its rows disagree, \
              as they do for `floordiv`, which the walk reports as the refusal at the rows, as it \
@@ -983,7 +986,9 @@ fn known_operands() -> Vec<Known<Kind>> {
         .saying("and the rows give"),
         Known::new(
             Kind::PolarsRefusesOnly,
-            Pattern::new().starts("receiver", "Decimal("),
+            Pattern::new()
+                .is("method", "Expr.truncdiv")
+                .starts("receiver", "Decimal("),
             "Polars refuses to divide a decimal by zero when the rows run. The value decides, which \
              the walk does not read: a zero typed in, or a fraction that the whole dtype it is given \
              reads as zero (#370)",
