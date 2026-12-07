@@ -58,3 +58,8 @@ pub const SEARCH_SIDE: &[&str] = &["any", "left", "right"];
 /// have none before them, as many as `n` says, so it gives as many values as the rows less `n`, a
 /// count the data decide.
 pub const NULL_BEHAVIOR: &[&str] = &["ignore", "drop"];
+/// The words Python's `normalize` takes for `form`, which Python checks before it asks Polars: the
+/// four forms of the Unicode normalization.
+pub const UNICODE_FORM: &[&str] = &["NFC", "NFKC", "NFD", "NFKD"];
+/// The words Python's `encode` takes for `encoding`, which Python checks before it asks Polars.
+pub const TEXT_ENCODING: &[&str] = &["hex", "base64"];

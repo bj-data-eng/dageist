@@ -101,7 +101,7 @@ pub const dageist_catalog::allowed::table::COUNTS: &str
 pub const dageist_catalog::allowed::table::DTYPES: &str
 pub const dageist_catalog::allowed::table::NOT_MEASURED: [(&str, &str); 11]
 pub const dageist_catalog::allowed::table::OPTIONS: &str
-pub const dageist_catalog::allowed::table::SENSITIVE: [&str; 29]
+pub const dageist_catalog::allowed::table::SENSITIVE: [&str; 30]
 pub fn dageist_catalog::allowed::table::dtype_name(dtype: &dageist_engine_contract::types::Dtype) -> alloc::string::String
 pub fn dageist_catalog::allowed::table::has_a_subject(entry: &dageist_catalog::Entry) -> bool
 pub fn dageist_catalog::allowed::table::is_method(entry: &dageist_catalog::Entry) -> bool
@@ -392,6 +392,7 @@ pub fn dageist_catalog::call::constants(call: &dageist_engine_contract::call::Ca
 pub fn dageist_catalog::call::durations<'a>(call: &'a dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, &'a str, dageist_engine_contract::polars::duration::DurationUse)>
 pub fn dageist_catalog::call::first_non_finite(given: &[dageist_engine_contract::call::Given]) -> core::option::Option<alloc::vec::Vec<dageist_engine_contract::location::Segment>>
 pub fn dageist_catalog::call::floats(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, f64)>
+pub fn dageist_catalog::call::json_paths<'a>(call: &'a dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, &'a str)>
 pub fn dageist_catalog::call::moment_parts(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<dageist_catalog::moment::Parts>
 pub fn dageist_catalog::call::names<'a>(call: &'a dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, &'a str)>
 pub fn dageist_catalog::call::numbers(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, i64)>
@@ -420,7 +421,9 @@ pub const dageist_catalog::choices::RANK_METHOD: &[&str]
 pub const dageist_catalog::choices::ROLLING_RANK_METHOD: &[&str]
 pub const dageist_catalog::choices::ROUND_MODE: &[&str]
 pub const dageist_catalog::choices::SEARCH_SIDE: &[&str]
+pub const dageist_catalog::choices::TEXT_ENCODING: &[&str]
 pub const dageist_catalog::choices::TIME_UNIT: &[&str]
+pub const dageist_catalog::choices::UNICODE_FORM: &[&str]
 pub const dageist_catalog::choices::VALIDATE: &[&str]
 pub mod dageist_catalog::moment
 pub enum dageist_catalog::moment::Part
@@ -644,11 +647,11 @@ pub dageist_catalog::Role::Divisor
 pub dageist_catalog::Role::Element
 pub dageist_catalog::Role::Exponent
 pub dageist_catalog::Role::Filler
-pub dageist_catalog::Role::FloorDivisor
 pub dageist_catalog::Role::Length
 pub dageist_catalog::Role::Member
 pub dageist_catalog::Role::Operand
 pub dageist_catalog::Role::Plain
+pub dageist_catalog::Role::RoundedDivisor
 pub dageist_catalog::Role::Share
 impl dageist_catalog::Role
 pub const fn dageist_catalog::Role::is_a_count(self) -> bool
@@ -713,6 +716,7 @@ pub const fn dageist_catalog::Parameter::decay(&self) -> core::option::Option<da
 pub const fn dageist_catalog::Parameter::default(&self) -> dageist_catalog::ParameterDefault
 pub const fn dageist_catalog::Parameter::duration_string(&self) -> core::option::Option<dageist_engine_contract::polars::duration::DurationUse>
 pub const fn dageist_catalog::Parameter::in_place_of(&self) -> core::option::Option<&'static str>
+pub const fn dageist_catalog::Parameter::is_json_path(&self) -> bool
 pub const fn dageist_catalog::Parameter::is_keyword_only(&self) -> bool
 pub const fn dageist_catalog::Parameter::is_needed(&self) -> bool
 pub const fn dageist_catalog::Parameter::kind(&self) -> dageist_catalog::Kind

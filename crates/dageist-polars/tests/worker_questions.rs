@@ -73,7 +73,7 @@ fn launch_worker(spill: &SpillRoot, compatibility: CompatibilityDigest) -> Engin
 }
 
 #[test]
-fn native_worker_negotiates_and_matches_all_seven_questions() {
+fn native_worker_negotiates_and_matches_all_eight_questions() {
     let spill = SpillRoot::new("questions");
     let compatibility = dageist_catalog::compatibility_digest();
     let worker = launch_worker(&spill, compatibility);
@@ -2385,6 +2385,18 @@ fn dates_and_patterns(
     for error in [check, groups] {
         assert!(error.reason().contains("unclosed group"), "{error}");
     }
+    agrees(
+        "valid json path",
+        local.check_json_path(request, "$.a[0]"),
+        worker.check_json_path(request, "$.a[0]"),
+        (),
+    );
+    let path = agrees_on_refusal(
+        "invalid json path",
+        local.check_json_path(request, "$."),
+        worker.check_json_path(request, "$."),
+    );
+    assert!(!path.reason().is_empty(), "{path}");
 }
 
 fn durations_and_ranges(

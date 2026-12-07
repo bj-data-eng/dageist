@@ -693,7 +693,7 @@ fn known_keys() -> Vec<Known<Kind>> {
         refused_for_the_number(
             Pattern::new()
                 .starts("chain", "a condition with both values open")
-                .has_one_of("chain", ["Expr.log"]),
+                .has_one_of("chain", ["Expr.log", "Expr.log10"]),
             "a logarithm keeps a number with a fraction open and settles a whole number, and the \
              walk does not know the dtype of the values of a condition of open numbers, so that \
              it cannot tell which the key is, and does not say it is open, though Polars keeps it \

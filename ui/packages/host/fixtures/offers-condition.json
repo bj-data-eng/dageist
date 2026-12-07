@@ -2141,6 +2141,21 @@
       "slots": []
     },
     {
+      "entry": "Expr.hash",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.head",
       "verdict": {
         "kind": "refused",
@@ -2921,6 +2936,21 @@
       "slots": []
     },
     {
+      "entry": "Expr.log10",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.log1p",
       "verdict": {
         "kind": "refused",
@@ -3207,6 +3237,36 @@
     },
     {
       "entry": "Expr.pct_change",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.peak_max",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.peak_min",
       "verdict": {
         "kind": "refused",
         "refusal": {
@@ -3881,6 +3941,21 @@
       "slots": []
     },
     {
+      "entry": "Expr.str.encode",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.str.ends_with",
       "verdict": {
         "kind": "refused",
@@ -3971,6 +4046,21 @@
       "slots": []
     },
     {
+      "entry": "Expr.str.from_code_point",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.str.head",
       "verdict": {
         "kind": "refused",
@@ -4001,6 +4091,21 @@
       "slots": []
     },
     {
+      "entry": "Expr.str.json_path_match",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.str.len_bytes",
       "verdict": {
         "kind": "refused",
@@ -4017,6 +4122,21 @@
     },
     {
       "entry": "Expr.str.len_chars",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.str.normalize",
       "verdict": {
         "kind": "refused",
         "refusal": {
@@ -4616,6 +4736,21 @@
       "slots": []
     },
     {
+      "entry": "Expr.truncdiv",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.unique",
       "verdict": {
         "kind": "refused",
@@ -4662,6 +4797,21 @@
     },
     {
       "entry": "Expr.var",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.x_log_y",
       "verdict": {
         "kind": "refused",
         "refusal": {

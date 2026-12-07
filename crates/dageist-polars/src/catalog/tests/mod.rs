@@ -15,3 +15,4 @@ mod parsing;
 mod registry;
 mod text;
 mod timezones;
+mod value_methods;

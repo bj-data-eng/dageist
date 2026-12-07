@@ -43,6 +43,11 @@ pub enum WireQuery {
         /// The authored pattern.
         text: String,
     },
+    /// Checks whether a JSONPath text is read by the engine.
+    CheckJsonPath {
+        /// The authored path.
+        text: String,
+    },
     /// Reads capture group names in schema order.
     PatternGroups {
         /// The authored pattern.
@@ -73,6 +78,8 @@ pub enum WireQueryAnswer {
     ReadDate(WireResult<String, WireDateReadError>),
     /// The regular-expression validation.
     CheckPattern(WireResult<(), WirePatternError>),
+    /// The JSONPath validation.
+    CheckJsonPath(WireResult<(), WirePatternError>),
     /// The ordered capture group names.
     PatternGroups(WireResult<Vec<String>, WirePatternError>),
     /// The contextual duration validation.
@@ -130,6 +137,11 @@ impl WireQuery {
                 Ok,
                 |error| Ok(WirePatternError::from_model(&error)),
             )?),
+            Self::CheckJsonPath { text } => WireQueryAnswer::CheckJsonPath(WireResult::from_query(
+                questions.check_json_path(context, &text),
+                Ok,
+                |error| Ok(WirePatternError::from_model(&error)),
+            )?),
             Self::PatternGroups { text } => WireQueryAnswer::PatternGroups(WireResult::from_query(
                 questions.pattern_groups(context, &text),
                 Ok,
@@ -164,6 +176,7 @@ impl WireQuery {
             Self::TypedLiteral { .. } => WireQueryAnswer::TypedLiteral(WireResult::Engine(error)),
             Self::ReadDate { .. } => WireQueryAnswer::ReadDate(WireResult::Engine(error)),
             Self::CheckPattern { .. } => WireQueryAnswer::CheckPattern(WireResult::Engine(error)),
+            Self::CheckJsonPath { .. } => WireQueryAnswer::CheckJsonPath(WireResult::Engine(error)),
             Self::PatternGroups { .. } => WireQueryAnswer::PatternGroups(WireResult::Engine(error)),
             Self::CheckDuration { .. } => WireQueryAnswer::CheckDuration(WireResult::Engine(error)),
             Self::RangeCount(_) => WireQueryAnswer::RangeCount(WireResult::Engine(error)),
@@ -208,6 +221,7 @@ impl WireQueryAnswer {
             | (WireQuery::TypedLiteral { .. }, Self::TypedLiteral(_))
             | (WireQuery::ReadDate { .. }, Self::ReadDate(_))
             | (WireQuery::CheckPattern { .. }, Self::CheckPattern(_))
+            | (WireQuery::CheckJsonPath { .. }, Self::CheckJsonPath(_))
             | (WireQuery::PatternGroups { .. }, Self::PatternGroups(_))
             | (WireQuery::CheckDuration { .. }, Self::CheckDuration(_))
             | (WireQuery::RangeCount(_), Self::RangeCount(_)) => Ok(()),

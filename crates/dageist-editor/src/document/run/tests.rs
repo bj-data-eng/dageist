@@ -173,6 +173,14 @@ impl LocalPolarsQuestions for DurationProbe<'_> {
         panic!("unexpected pattern question");
     }
 
+    fn check_json_path(
+        &self,
+        _request: &RequestContext,
+        _text: &str,
+    ) -> Result<(), QueryError<PatternError>> {
+        panic!("unexpected json path question");
+    }
+
     fn pattern_groups(
         &self,
         _request: &RequestContext,

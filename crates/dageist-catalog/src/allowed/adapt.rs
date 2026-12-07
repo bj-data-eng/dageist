@@ -201,7 +201,7 @@ pub fn operand_adapts(entry: &Entry, name: &str) -> bool {
                 | Role::Filler
                 | Role::Exponent
                 | Role::Divisor
-                | Role::FloorDivisor
+                | Role::RoundedDivisor
                 | Role::Base
                 | Role::Bound
                 | Role::Element
@@ -239,7 +239,7 @@ pub fn adapted_dtype(
     number: Loose,
     receiver: Representative,
 ) -> Option<Representative> {
-    if role(entry, name) == Some(Role::FloorDivisor)
+    if role(entry, name) == Some(Role::RoundedDivisor)
         && !number.is_whole()
         && receiver == Representative::Boolean
     {
@@ -275,7 +275,7 @@ pub enum Receiver {
 /// fills with, the rows it counts, or an expression that meets nothing.
 pub fn receiver_beside(entry: &Entry, name: &str, number: Loose) -> Option<Receiver> {
     match role(entry, name)? {
-        Role::Operand | Role::FloorDivisor => Some(Receiver::Adapts),
+        Role::Operand | Role::RoundedDivisor => Some(Receiver::Adapts),
         Role::Exponent | Role::Base | Role::Bound => Some(Receiver::Keeps),
         Role::Divisor if number.is_whole() => Some(Receiver::Adapts),
         Role::Divisor => Some(Receiver::Keeps),

@@ -94,6 +94,21 @@ impl LocalPolarsQuestions for FixtureQuestions {
         }
     }
 
+    fn check_json_path(
+        &self,
+        request: &RequestContext,
+        text: &str,
+    ) -> Result<(), QueryError<PatternError>> {
+        request.check()?;
+        match text {
+            "$" | "$.a" | "$.a.b" | "$..a" | "$.a[0]" | "$['a']" => Ok(()),
+            "" | "a" | "$." | "$.a[" | "$$" => Err(QueryError::Rejected(PatternError::new(
+                "the path is not read".to_owned(),
+            ))),
+            _ => panic!("unexpected json path question: {text:?}"),
+        }
+    }
+
     fn pattern_groups(
         &self,
         request: &RequestContext,

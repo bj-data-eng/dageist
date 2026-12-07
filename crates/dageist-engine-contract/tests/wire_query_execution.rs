@@ -100,6 +100,18 @@ impl LocalPolarsQuestions for Questions<'_> {
         )))
     }
 
+    fn check_json_path(
+        &self,
+        context: &RequestContext,
+        text: &str,
+    ) -> Result<(), QueryError<PatternError>> {
+        self.record(context, "check json path");
+        assert_eq!(text, "$.");
+        Err(QueryError::Rejected(PatternError::new(
+            "unexpected end of the path".into(),
+        )))
+    }
+
     fn pattern_groups(
         &self,
         context: &RequestContext,
@@ -145,7 +157,7 @@ impl LocalPolarsQuestions for Questions<'_> {
     }
 }
 
-fn queries() -> [WireQuery; 7] {
+fn queries() -> [WireQuery; 8] {
     [
         WireQuery::LiteralDtype {
             value: WireLiteralValue::from_model(&LiteralValue::Integer(7)),
@@ -161,6 +173,7 @@ fn queries() -> [WireQuery; 7] {
             text: "13 Mar 2026".into(),
         },
         WireQuery::CheckPattern { text: "[".into() },
+        WireQuery::CheckJsonPath { text: "$.".into() },
         WireQuery::PatternGroups {
             text: "(?<later>a)(?<first>b)".into(),
         },
@@ -190,6 +203,7 @@ fn each_wire_query_checks_its_input_and_uses_the_supplied_context() {
         WireQueryAnswer::TypedLiteral(WireResult::Value(scalar)),
         WireQueryAnswer::ReadDate(WireResult::Value(date)),
         WireQueryAnswer::CheckPattern(rejection),
+        WireQueryAnswer::CheckJsonPath(path_rejection),
         WireQueryAnswer::PatternGroups(WireResult::Value(groups)),
         WireQueryAnswer::CheckDuration(operational),
         WireQueryAnswer::RangeCount(WireResult::Value(count)),
@@ -211,6 +225,10 @@ fn each_wire_query_checks_its_input_and_uses_the_supplied_context() {
         Err(QueryError::Rejected(error)) if error.reason() == "unclosed class"
     ));
     assert!(matches!(
+        path_rejection.into_query(Ok, |error| Ok(error.into_model())).unwrap(),
+        Err(QueryError::Rejected(error)) if error.reason() == "unexpected end of the path"
+    ));
+    assert!(matches!(
         operational.into_query(Ok, |error| Ok(error.into_model())).unwrap(),
         Err(QueryError::Engine(error)) if error.is_cancelled()
     ));
@@ -221,6 +239,7 @@ fn each_wire_query_checks_its_input_and_uses_the_supplied_context() {
             "typed literal",
             "read date",
             "check pattern",
+            "check json path",
             "pattern groups",
             "check duration",
             "range count",

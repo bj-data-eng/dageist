@@ -406,11 +406,12 @@ pub enum Role {
     /// that the method follows adapts to it, but a number with a fraction that
     /// the method follows does not: it is a `Float64` divided by any float.
     Divisor,
-    /// What a value is floor divided by, as `floordiv`'s `other` is. A number typed without
+    /// What a value is divided by where the quotient is rounded to a whole number, down by
+    /// `floordiv` and toward zero by `truncdiv`, whose `other` are both so. A number typed without
     /// a dtype adapts as an operand's does, except that a number with a fraction beside a
-    /// Boolean is a Boolean, which Polars cannot floor divide, though it floor divides a
+    /// Boolean is a Boolean, which Polars cannot divide so, though it divides a
     /// Boolean by a typed float.
-    FloorDivisor,
+    RoundedDivisor,
     /// The base of a logarithm, as `log`'s `base` is. A number typed without a dtype adapts to the
     /// value the method follows, where that is a float, as an operand's does, but the value the
     /// method follows does not adapt to it. A number with a fraction beside a value that is no
@@ -520,6 +521,7 @@ pub struct Parameter {
     offered: bool,
     duration_string: Option<DurationUse>,
     takes_no_time_zone: bool,
+    json_path: bool,
     broadcasts_in_a_window: bool,
     one_value: Option<OneValue>,
     decay: Option<Decay>,
@@ -549,6 +551,7 @@ impl Parameter {
             offered: true,
             duration_string: None,
             takes_no_time_zone: false,
+            json_path: false,
             broadcasts_in_a_window: true,
             one_value: None,
             decay: None,
@@ -683,6 +686,19 @@ impl Parameter {
     /// with the length of its output. `dt.replace`'s parts are so.
     const fn not_broadcasting_in_a_window(mut self) -> Self {
         self.broadcasts_in_a_window = false;
+        self
+    }
+
+    /// The same parameter, a text typed in that is a JSON path, as `json_path_match`'s is: Polars
+    /// compiles it before it reads a row, so the editor asks the engine whether it reads the path
+    /// and refuses one it does not at the parameter, with Polars' words. The text stays text, which
+    /// is why this marks the parameter and does not make it a kind of its own, as a pattern is.
+    const fn holding_a_json_path(mut self) -> Self {
+        assert!(
+            matches!(self.kind, Kind::Value(ValueType::String)),
+            "only a text typed in may hold a JSON path"
+        );
+        self.json_path = true;
         self
     }
 
@@ -875,6 +891,13 @@ impl Parameter {
     #[must_use]
     pub const fn broadcasts_in_a_window(&self) -> bool {
         self.broadcasts_in_a_window
+    }
+
+    /// Whether the text the parameter holds is a JSON path, which the editor asks the engine to
+    /// read, as `json_path_match`'s `json_path` is.
+    #[must_use]
+    pub const fn is_json_path(&self) -> bool {
+        self.json_path
     }
 
     /// Whether the time zone the parameter holds may be none: no zone at all, which a moment of no

@@ -4555,6 +4555,41 @@
       "parameters": []
     },
     {
+      "id": "Expr.hash",
+      "applies": "expression",
+      "grouped": null,
+      "family": "conversion",
+      "name": "hash",
+      "hint": "a whole number made of each value",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "seed",
+          "shown": "seed",
+          "label": "seed",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 0
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 0,
+            "shown": "0"
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.head",
       "applies": "expression",
       "grouped": null,
@@ -6028,6 +6063,17 @@
       ]
     },
     {
+      "id": "Expr.log10",
+      "applies": "expression",
+      "grouped": null,
+      "family": "maths",
+      "name": "log10",
+      "hint": "logarithm to the base 10",
+      "head": null,
+      "lazy": true,
+      "parameters": []
+    },
+    {
       "id": "Expr.log1p",
       "applies": "expression",
       "grouped": null,
@@ -6537,6 +6583,28 @@
           "offered": true
         }
       ]
+    },
+    {
+      "id": "Expr.peak_max",
+      "applies": "expression",
+      "grouped": null,
+      "family": "checks",
+      "name": "peak_max",
+      "hint": "true where a value is higher than the ones beside it",
+      "head": null,
+      "lazy": true,
+      "parameters": []
+    },
+    {
+      "id": "Expr.peak_min",
+      "applies": "expression",
+      "grouped": null,
+      "family": "checks",
+      "name": "peak_min",
+      "hint": "true where a value is lower than the ones beside it",
+      "head": null,
+      "lazy": true,
+      "parameters": []
     },
     {
       "id": "Expr.pow",
@@ -9898,6 +9966,45 @@
       ]
     },
     {
+      "id": "Expr.str.encode",
+      "applies": "expression",
+      "grouped": null,
+      "family": "conversion",
+      "name": "str.encode",
+      "hint": "text written in hexadecimal or base64",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "encoding",
+          "shown": "encoding",
+          "label": "written in",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "hex",
+                "shown": "hex"
+              },
+              {
+                "word": "base64",
+                "shown": "base64"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.str.ends_with",
       "applies": "expression",
       "grouped": null,
@@ -10123,6 +10230,17 @@
       ]
     },
     {
+      "id": "Expr.str.from_code_point",
+      "applies": "expression",
+      "grouped": null,
+      "family": "conversion",
+      "name": "str.from_code_point",
+      "hint": "the character of each Unicode code point",
+      "head": null,
+      "lazy": true,
+      "parameters": []
+    },
+    {
       "id": "Expr.str.head",
       "applies": "expression",
       "grouped": null,
@@ -10208,6 +10326,36 @@
       ]
     },
     {
+      "id": "Expr.str.json_path_match",
+      "applies": "expression",
+      "grouped": null,
+      "family": "pieces",
+      "name": "str.json_path_match",
+      "hint": "the value at a JSON path in text",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "json_path",
+          "shown": "json_path",
+          "label": "path",
+          "kind": {
+            "kind": "value",
+            "type": "string"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.str.len_bytes",
       "applies": "expression",
       "grouped": null,
@@ -10228,6 +10376,57 @@
       "head": null,
       "lazy": true,
       "parameters": []
+    },
+    {
+      "id": "Expr.str.normalize",
+      "applies": "expression",
+      "grouped": null,
+      "family": "text",
+      "name": "str.normalize",
+      "hint": "text in a Unicode normal form",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "form",
+          "shown": "form",
+          "label": "form",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "NFC",
+                "shown": "NFC"
+              },
+              {
+                "word": "NFKC",
+                "shown": "NFKC"
+              },
+              {
+                "word": "NFD",
+                "shown": "NFD"
+              },
+              {
+                "word": "NFKD",
+                "shown": "NFKD"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "text",
+            "value": "NFC"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "NFC"
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
     },
     {
       "id": "Expr.str.pad_end",
@@ -11964,6 +12163,35 @@
       ]
     },
     {
+      "id": "Expr.truncdiv",
+      "applies": "expression",
+      "grouped": null,
+      "family": "arithmetic",
+      "name": "truncdiv",
+      "hint": "divided by another value, rounded toward zero",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "other",
+          "shown": "other",
+          "label": "divided by",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.unique",
       "applies": "expression",
       "grouped": null,
@@ -12129,6 +12357,58 @@
             "kind": "integer",
             "value": 1,
             "shown": "1"
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.x_log_y",
+      "applies": "expression",
+      "grouped": null,
+      "family": "maths",
+      "name": "x_log_y",
+      "hint": "the value times the logarithm of another, to a base",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "y",
+          "shown": "y",
+          "label": "times the logarithm of",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "base",
+          "shown": "base",
+          "label": "to the base",
+          "kind": {
+            "kind": "value",
+            "type": "float"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "float",
+            "value": 2.718281828459045
+          },
+          "defaultSetting": {
+            "kind": "float",
+            "value": 2.718281828459045,
+            "shown": "2.718281828459045"
           },
           "position": null,
           "offered": true

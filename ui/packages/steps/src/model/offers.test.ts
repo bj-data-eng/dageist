@@ -52,26 +52,25 @@ describe('the methods the engine offers after a timestamp', () => {
 
   it('are grouped by family, the shortest group first, and those of a length in the catalogue order', () => {
     // The methods of each family: window one, cumulative, rounding and the fields of a struct five,
-    // maths and the search of text seven, checks eight, order and nulls nine, logic ten,
-    // arithmetic and pieces of text eleven, conversion thirteen, trigonometry and text fifteen,
-    // compare eighteen, rolling twenty-six, rows thirty-eight, temporal forty-three, and aggregate
-    // fifty-three.
+    // the search of text seven, order, maths and nulls nine, checks and logic ten, arithmetic and
+    // pieces of text twelve, trigonometry fifteen, text and conversion sixteen, compare eighteen,
+    // rolling twenty-six, rows thirty-eight, temporal forty-three, and aggregate fifty-three.
     expect(families.map((family) => [family.key, family.offers.length])).toEqual([
       ['window', 1],
       ['cumulative', 5],
       ['rounding', 5],
       ['structs', 5],
-      ['maths', 7],
       ['search', 7],
-      ['checks', 8],
       ['order', 9],
+      ['maths', 9],
       ['nulls', 9],
+      ['checks', 10],
       ['logic', 10],
-      ['arithmetic', 11],
-      ['pieces', 11],
-      ['conversion', 13],
+      ['arithmetic', 12],
+      ['pieces', 12],
       ['trigonometry', 15],
-      ['text', 15],
+      ['text', 16],
+      ['conversion', 16],
       ['compare', 18],
       ['rolling', 26],
       ['rows', 38],

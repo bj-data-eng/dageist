@@ -2,14 +2,14 @@
 
 use std::fmt;
 
-/// Why a text is no pattern, in the words Polars gives.
+/// Why a text is no pattern, or no JSON path, in the words Polars gives.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PatternError {
     reason: String,
 }
 
 impl PatternError {
-    /// What Polars says of the text: where the regular expression goes wrong and how.
+    /// What Polars says of the text: where the regular expression or the path goes wrong and how.
     #[must_use]
     pub fn reason(&self) -> &str {
         &self.reason

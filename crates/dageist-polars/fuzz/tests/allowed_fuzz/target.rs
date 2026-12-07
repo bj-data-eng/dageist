@@ -631,6 +631,8 @@ fn polars_words(rule: &str) -> &'static [&'static str] {
         // Polars words every refusal of a regular expression, which a size limit is one of,
         // as a regex error.
         "pattern-is-valid" => &["regex error"],
+        // Polars words the refusal of a JSON path it cannot compile as an error compiling the path.
+        "json-path-is-valid" => &["compiling JSON path"],
         "replacement-values-match-in-number" => &["must have the same length as"],
         // Polars finds no dtype that two zones have in common, and says it of a comparison as it
         // does of a difference or a fill.

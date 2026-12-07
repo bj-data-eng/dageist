@@ -409,6 +409,14 @@ const NOT_HELD: &[(&str, &str)] = &[
         "no document the corpus plans reads text as a decimal of a scale below nothing or past the 38 digits; the grid of the settings holds each cell of it to Polars and to Python's own refusal",
     ),
     (
+        "hash-seed-is-unsigned",
+        "no document the corpus plans gives `hash` a seed below nothing; the grid of the seeds holds each cell of it to Python's own refusal",
+    ),
+    (
+        "json-path-is-valid",
+        "no document the corpus plans gives `json_path_match` a path Polars cannot compile; the grid of the paths holds each cell of it to Polars",
+    ),
+    (
         "integer-base-fits-thirty-two-bits",
         "no document the corpus plans reads text as a whole number in a base typed in below nothing or past 32 bits; the grid of the bases holds each cell of it to Polars",
     ),

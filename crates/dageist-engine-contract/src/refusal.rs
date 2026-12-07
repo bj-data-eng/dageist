@@ -320,8 +320,8 @@ pub enum Rule {
     /// through a formatting width of 16 bits, and panics where the padding is wider than 65,535
     /// characters, in every build.
     ZfillWidthFits,
-    /// A number typed without a dtype, or what keeps it open, is not divided by a null with `floordiv`,
-    /// whether the null is typed in without a dtype, given the dtype `Null` or made of such nulls: Polars
+    /// A number typed without a dtype, or what keeps it open, is not divided by a null with `floordiv` or
+    /// `truncdiv`, whether the null is typed in without a dtype, given the dtype `Null` or made of such nulls: Polars
     /// divides it through a kernel that borrows the null as a series of the dtype the open number falls
     /// back to, and panics where it is none, in both its engines. Divide a number of a dtype of its own,
     /// which the sum of an open number is, a column or an aggregate, or give the null a dtype.
@@ -353,6 +353,15 @@ pub enum Rule {
     /// engines. A base that is no base of a number, as 0, 1 and those above 36 are, it refuses only
     /// where it reads a text, which is for the data to say.
     IntegerBaseFitsThirtyTwoBits,
+    /// The seed `hash` is given, where it is typed in, is a whole number from nothing: Python passes it
+    /// on as an unsigned whole number of 64 bits and refuses one below nothing before it asks Polars,
+    /// whatever the values, on a table with rows or none.
+    HashSeedIsUnsigned,
+    /// The path `json_path_match` is given, where it is typed in, is one Polars can compile: it compiles
+    /// the path before it reads a row and refuses one it cannot, whatever the values, on a table with
+    /// rows or none, in both its engines. A text that is no JSON, or holds nothing at a path that
+    /// compiles, gives a null where the rows are read, which is for the data to say.
+    JsonPathIsValid,
     /// The dtype `strptime` is given is `Date`, `Datetime` or `Time`: Python reads it to choose the
     /// method it calls, and refuses any other before it asks Polars, whatever the text.
     StrptimeDtypeIsATime,
@@ -366,7 +375,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 56] = [
+    pub const ALL: [Self; 58] = [
         Self::ArrayCutIsOfAConstant,
         Self::ArrayPlaceIsInTheWidth,
         Self::ArrayCutKeepsItsDtype,
@@ -386,11 +395,13 @@ impl Rule {
         Self::GroupKeysDependOnTheTable,
         Self::GroupWindowReadsTheTable,
         Self::GroupedNamesAreDistinct,
+        Self::HashSeedIsUnsigned,
         Self::HavingCastsToBoolean,
         Self::HavingGivesOneValue,
         Self::IntegerBaseFitsThirtyTwoBits,
         Self::IsInTakesAList,
         Self::JoinKeyNamesAreNotRepeated,
+        Self::JsonPathIsValid,
         Self::KeptOrderNeedsKeysOfTheRows,
         Self::KeyIsElementwise,
         Self::LiteralBesideValuesInAGroup,
@@ -453,6 +464,8 @@ impl Rule {
             Self::HavingCastsToBoolean => "having-casts-to-boolean",
             Self::HavingGivesOneValue => "having-gives-one-value",
             Self::IntegerBaseFitsThirtyTwoBits => "integer-base-fits-thirty-two-bits",
+            Self::HashSeedIsUnsigned => "hash-seed-is-unsigned",
+            Self::JsonPathIsValid => "json-path-is-valid",
             Self::IsInTakesAList => "is-in-takes-a-list",
             Self::JoinKeyNamesAreNotRepeated => "join-key-names-are-not-repeated",
             Self::KeptOrderNeedsKeysOfTheRows => "kept-order-needs-keys-of-the-rows",

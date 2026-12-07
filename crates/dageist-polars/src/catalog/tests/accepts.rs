@@ -134,7 +134,7 @@ fn takes_an_operand(entry: &Entry) -> bool {
                 | Role::Filler
                 | Role::Exponent
                 | Role::Divisor
-                | Role::FloorDivisor
+                | Role::RoundedDivisor
                 | Role::Base
                 | Role::Bound
         ) && matches!(parameter.kind(), Kind::Expression(_))
@@ -220,6 +220,10 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                 }
                 // `cast`'s `dtype`: the dtype the column has, which converts to itself.
                 Kind::Dtype => Argument::Dtype(dtype_of(column)),
+                // The path that every text reads as a JSON path: the value at the key `a`.
+                Kind::Value(ValueType::String) if parameter.name() == "json_path" => {
+                    Argument::String("$.a".to_owned())
+                }
                 // The format that every dtype of a date or a time takes.
                 Kind::Value(ValueType::String) => Argument::String("iso".to_owned()),
                 // A time zone Polars reads.

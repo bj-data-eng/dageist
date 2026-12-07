@@ -752,7 +752,7 @@ pub fn has_a_subject(entry: &catalog::Entry) -> bool {
 /// elements with the value they are given. A test that runs Polars on every class holds this list
 /// to the methods that need it: a method that is not here judges a list or an array as the class
 /// that stands for it does, and one that is here is measured on [`CORE_NESTED`] as well.
-pub const SENSITIVE: [&str; 29] = [
+pub const SENSITIVE: [&str; 30] = [
     "Expr.add",
     "Expr.and_",
     "Expr.approx_quantile",
@@ -781,6 +781,7 @@ pub const SENSITIVE: [&str; 29] = [
     "Expr.search_sorted",
     "Expr.sub",
     "Expr.truediv",
+    "Expr.truncdiv",
     "Expr.xor",
 ];
 

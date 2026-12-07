@@ -32,6 +32,13 @@ pub(super) fn floordiv(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildE
     Ok(binary_expr(expr, Operator::FloorDivide, other))
 }
 
+/// Divides and rounds the quotient toward zero: `Expr::trunc_div` of Polars, which Python's
+/// `truncdiv` calls.
+pub(super) fn truncdiv(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let other = arguments.required_expression("other")?;
+    Ok(binary_expr(expr, Operator::TruncDivide, other))
+}
+
 pub(super) fn modulo(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let other = arguments.required_expression("other")?;
     Ok(binary_expr(expr, Operator::Modulus, other))
@@ -86,6 +93,20 @@ pub(super) fn log(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError>
         ))
     });
     Ok(expr.log(base))
+}
+
+/// Python's `log10` is `log(10.0)`, a base of no dtype that Python makes a number of, and the
+/// builder gives it the `Float64` that [`log`] gives its default, for the same reason.
+pub(super) fn log10(expr: Expr, _arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.log(lit(Scalar::new(DataType::Float64, AnyValue::Float64(10.0)))))
+}
+
+/// `x * log(y, base)`, which is 0 where `x` is 0 unless `y` is `NaN`. The base is the number Python
+/// passes as a float, whole or not, and defaults to `math.e`.
+pub(super) fn x_log_y(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let y = arguments.required_expression("y")?;
+    let base = float(arguments, "base", std::f64::consts::E)?;
+    Ok(expr.x_log_y(y, base))
 }
 
 pub(super) fn round(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {

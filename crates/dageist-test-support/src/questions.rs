@@ -112,6 +112,14 @@ impl LocalPolarsQuestions for FixtureQuestions {
         panic!("unexpected pattern question: {text:?}")
     }
 
+    fn check_json_path(
+        &self,
+        _: &RequestContext,
+        text: &str,
+    ) -> Result<(), QueryError<PatternError>> {
+        panic!("unexpected json-path question: {text:?}")
+    }
+
     fn pattern_groups(
         &self,
         _: &RequestContext,

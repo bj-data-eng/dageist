@@ -220,6 +220,7 @@ pub const dageist_engine_contract::polars::TIME_ZONE_BYPASS_VARIABLE: &str
 pub const dageist_engine_contract::polars::TOTAL_MEMORY_OVERRIDE_VARIABLE: &str
 pub trait dageist_engine_contract::polars::LocalPolarsQuestions
 pub fn dageist_engine_contract::polars::LocalPolarsQuestions::check_duration(&self, context: &dageist_engine_contract::RequestContext, text: &str, using: dageist_engine_contract::polars::DurationUse, on: &dageist_engine_contract::polars::MomentDtype) -> core::result::Result<(), dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::DurationError>>
+pub fn dageist_engine_contract::polars::LocalPolarsQuestions::check_json_path(&self, context: &dageist_engine_contract::RequestContext, text: &str) -> core::result::Result<(), dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::PatternError>>
 pub fn dageist_engine_contract::polars::LocalPolarsQuestions::check_pattern(&self, context: &dageist_engine_contract::RequestContext, text: &str) -> core::result::Result<(), dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::PatternError>>
 pub fn dageist_engine_contract::polars::LocalPolarsQuestions::literal_dtype(&self, context: &dageist_engine_contract::RequestContext, value: &dageist_engine_contract::LiteralValue) -> core::result::Result<core::option::Option<dageist_engine_contract::Dtype>, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::LiteralError>>
 pub fn dageist_engine_contract::polars::LocalPolarsQuestions::pattern_groups(&self, context: &dageist_engine_contract::RequestContext, text: &str) -> core::result::Result<alloc::vec::Vec<alloc::string::String>, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::PatternError>>
@@ -691,6 +692,8 @@ pub dageist_engine_contract::wire::WireQuery::CheckDuration
 pub dageist_engine_contract::wire::WireQuery::CheckDuration::on: dageist_engine_contract::wire::WireMomentDtype
 pub dageist_engine_contract::wire::WireQuery::CheckDuration::text: alloc::string::String
 pub dageist_engine_contract::wire::WireQuery::CheckDuration::using: dageist_engine_contract::wire::WireDurationUse
+pub dageist_engine_contract::wire::WireQuery::CheckJsonPath
+pub dageist_engine_contract::wire::WireQuery::CheckJsonPath::text: alloc::string::String
 pub dageist_engine_contract::wire::WireQuery::CheckPattern
 pub dageist_engine_contract::wire::WireQuery::CheckPattern::text: alloc::string::String
 pub dageist_engine_contract::wire::WireQuery::LiteralDtype
@@ -710,6 +713,7 @@ pub fn dageist_engine_contract::wire::WireQuery::execute(self, questions: &dyn d
 pub fn dageist_engine_contract::wire::WireQuery::failure_answer(&self, error: dageist_engine_contract::wire::WireEngineError) -> dageist_engine_contract::wire::WireQueryAnswer
 pub enum dageist_engine_contract::wire::WireQueryAnswer
 pub dageist_engine_contract::wire::WireQueryAnswer::CheckDuration(dageist_engine_contract::wire::WireResult<(), dageist_engine_contract::wire::WireDurationError>)
+pub dageist_engine_contract::wire::WireQueryAnswer::CheckJsonPath(dageist_engine_contract::wire::WireResult<(), dageist_engine_contract::wire::WirePatternError>)
 pub dageist_engine_contract::wire::WireQueryAnswer::CheckPattern(dageist_engine_contract::wire::WireResult<(), dageist_engine_contract::wire::WirePatternError>)
 pub dageist_engine_contract::wire::WireQueryAnswer::LiteralDtype(dageist_engine_contract::wire::WireResult<core::option::Option<dageist_engine_contract::wire::WireDtype>, dageist_engine_contract::wire::WireLiteralError>)
 pub dageist_engine_contract::wire::WireQueryAnswer::PatternGroups(dageist_engine_contract::wire::WireResult<alloc::vec::Vec<alloc::string::String>, dageist_engine_contract::wire::WirePatternError>)
@@ -1368,11 +1372,13 @@ pub dageist_engine_contract::Rule::FoldedFunctionIsNoJoinKey
 pub dageist_engine_contract::Rule::GroupKeysDependOnTheTable
 pub dageist_engine_contract::Rule::GroupWindowReadsTheTable
 pub dageist_engine_contract::Rule::GroupedNamesAreDistinct
+pub dageist_engine_contract::Rule::HashSeedIsUnsigned
 pub dageist_engine_contract::Rule::HavingCastsToBoolean
 pub dageist_engine_contract::Rule::HavingGivesOneValue
 pub dageist_engine_contract::Rule::IntegerBaseFitsThirtyTwoBits
 pub dageist_engine_contract::Rule::IsInTakesAList
 pub dageist_engine_contract::Rule::JoinKeyNamesAreNotRepeated
+pub dageist_engine_contract::Rule::JsonPathIsValid
 pub dageist_engine_contract::Rule::KeptOrderNeedsKeysOfTheRows
 pub dageist_engine_contract::Rule::KeyIsElementwise
 pub dageist_engine_contract::Rule::LiteralBesideValuesInAGroup
@@ -1406,7 +1412,7 @@ pub dageist_engine_contract::Rule::WindowInputIsNotWidened
 pub dageist_engine_contract::Rule::WrittenNamesAreDistinct
 pub dageist_engine_contract::Rule::ZfillWidthFits
 impl dageist_engine_contract::Rule
-pub const dageist_engine_contract::Rule::ALL: [Self; 56]
+pub const dageist_engine_contract::Rule::ALL: [Self; 58]
 pub fn dageist_engine_contract::Rule::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::Rule::name(self) -> &'static str
 impl core::fmt::Display for dageist_engine_contract::Rule

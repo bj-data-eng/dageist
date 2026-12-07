@@ -703,6 +703,17 @@ fn given_known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             paired()
+                .is("method", "Expr.x_log_y(y)")
+                .is("receiver", "literal")
+                .is("argument", "null"),
+            "Polars refuses a null that has no dtype as the exponent of a literal, as it does \
+             beside a column, and the walk, which reads a null literal as a value of any dtype \
+             beside a literal receiver, allows it (#245)",
+        )
+        .saying("as argument"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            paired()
                 .is("method", "Expr.shift(n)")
                 .is("receiver", "literal")
                 .is("argument", "null"),

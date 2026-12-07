@@ -671,6 +671,7 @@ pub(super) fn arithmetic_refused(
         "Expr.mul" => "*",
         "Expr.truediv" => "/",
         "Expr.floordiv" => "//",
+        "Expr.truncdiv" => "trunc_div",
         "Expr.mod" => "%",
         "Expr.abs" | "Expr.neg" | "Expr.sign" | "Expr.clip" if struct_receiver => {
             return Some(format!(

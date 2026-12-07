@@ -98,12 +98,13 @@ impl Walker<'_> {
         {
             return Ok(Some(rule_refusal(Rule::LookupListIsTyped)));
         }
-        // A number that Polars keeps open, floor divided by a null that has no dtype of a number:
-        // Polars divides it through a kernel that borrows the null as a series of the dtype the open
-        // number falls back to, and panics where it is none.
+        // A number that Polars keeps open, divided by a null that has no dtype of a number, floor
+        // divided or with the quotient rounded toward zero: Polars divides it through a kernel that
+        // borrows the null as a series of the dtype the open number falls back to, and panics where
+        // it is none.
         if matches!(*cur, Cur::Value { .. })
             && follows_open_as_met
-            && link.entry_id() == "Expr.floordiv"
+            && matches!(link.entry_id(), "Expr.floordiv" | "Expr.truncdiv")
             && arguments.iter().any(|(name, operand)| {
                 name == "other" && operand.known && operand.dtype == Some(Representative::Null)
             })

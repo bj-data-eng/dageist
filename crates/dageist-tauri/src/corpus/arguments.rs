@@ -47,6 +47,10 @@ pub(super) fn sample_for(parameter: &Parameter, outer: Outer) -> Value {
     if parameter.name() == "as_array" {
         return Value::Flag(Some(false));
     }
+    // A path of JSON that Polars can compile, which it refuses to build the method of without.
+    if parameter.name() == "json_path" {
+        return Value::String("$.a".to_owned());
+    }
     // The new names of the two fields of the struct the tables measure, or of its first two places.
     if parameter.kind() == Kind::Value(ValueType::String)
         && parameter.shape() == Shape::Many

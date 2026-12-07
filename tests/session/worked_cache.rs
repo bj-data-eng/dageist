@@ -169,6 +169,7 @@ impl LocalPolarsQuestions for TestEngine {
             -> Result<Scalar, QueryError<LiteralError>>;
         fn read_date(request: &RequestContext, text: &str) -> Result<String, QueryError<DateReadError>>;
         fn check_pattern(request: &RequestContext, text: &str) -> Result<(), QueryError<PatternError>>;
+        fn check_json_path(request: &RequestContext, text: &str) -> Result<(), QueryError<PatternError>>;
         fn pattern_groups(request: &RequestContext, text: &str) -> Result<Vec<String>, QueryError<PatternError>>;
         fn check_duration(request: &RequestContext, text: &str, using: DurationUse, on: &MomentDtype)
             -> Result<(), QueryError<DurationError>>;

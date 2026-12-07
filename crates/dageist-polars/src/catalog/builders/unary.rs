@@ -22,6 +22,8 @@ unary!(
     cbrt,
     exp,
     log1p,
+    peak_max,
+    peak_min,
     sign,
     ceil,
     floor,
@@ -96,4 +98,5 @@ unary_str!(
     str_len_chars => len_chars,
     str_len_bytes => len_bytes,
     str_reverse => reverse,
+    str_from_code_point => from_code_point,
 );
