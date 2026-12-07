@@ -8,7 +8,16 @@ import sys
 from importlib.metadata import version
 from pathlib import Path
 
-import polars as pl
+
+def load_verified_polars():
+    if len(sys.argv) != 2 or not Path(sys.argv[1]).is_absolute():
+        raise ValueError("expected the trusted checkout's wheel verification script")
+    setup = runpy.run_path(sys.argv[1])
+    setup["require_supported_host"]()
+    return setup["check_environment"](Path(sys.prefix))
+
+
+pl = load_verified_polars()
 
 LIMIT = 64 * 1024
 MAX_CASES = 33
@@ -206,11 +215,6 @@ def query(source, case):
 
 
 def main():
-    if len(sys.argv) != 2 or not Path(sys.argv[1]).is_absolute():
-        raise ValueError("expected the trusted checkout's wheel verification script")
-    setup = runpy.run_path(sys.argv[1])
-    setup["require_supported_host"]()
-    setup["check_environment"](Path(sys.prefix))
     payload = sys.stdin.buffer.read(LIMIT + 1)
     if len(payload) > LIMIT:
         raise ValueError("fixture payload exceeds the trusted batch limit")
