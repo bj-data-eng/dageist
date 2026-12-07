@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use crate::RUSTDOC_TOOLCHAIN;
+use crate::{RUSTDOC_TOOLCHAIN, cargo_path};
 
 /// A feature of an upstream crate that the release turns on and the workspace leaves out.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -116,8 +116,8 @@ pub fn parse_tree_line(line: &str) -> Option<(usize, Package, BTreeSet<String>)>
         None => Origin::Registry,
         Some(rest) => {
             let inner = rest.strip_prefix('(')?.strip_suffix(')')?;
-            if inner.starts_with('/') {
-                Origin::Path(PathBuf::from(inner))
+            if let Some(path) = cargo_path(inner) {
+                Origin::Path(path.to_path_buf())
             } else {
                 Origin::Other(inner.to_owned())
             }
