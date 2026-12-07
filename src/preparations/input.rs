@@ -87,7 +87,7 @@ impl Key {
         SourceVersion::observe(Path::new(&self.file.path)).as_ref() == Some(&self.version)
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub(super) fn is_current(&self, session: &Session) -> bool {
         self.matches_session(session) && self.source_matches_publication()
     }
@@ -112,7 +112,7 @@ impl Key {
         Lineage::supported(prior, target) != Lineage::supported(live, target)
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     fn depends_on(&self, node: &NodeId) -> bool {
         self.source == *node || self.ancestors.iter().any(|ancestor| ancestor.node == *node)
     }

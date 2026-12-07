@@ -138,7 +138,7 @@ fn observe_path(_path: &Path) -> Option<SourceVersion> {
 /// makes all of them before it stamps anything, so that on a fresh checkout no test makes a
 /// parent under a file another test, in this process or the host's, has already stamped. The
 /// host's tests keep the same list.
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub(crate) const FIXTURE_PARENTS: [&str; 3] = [
     "tmp/source-stamp-fixtures",
     "tmp/core-working-input-fixtures",
@@ -146,7 +146,7 @@ pub(crate) const FIXTURE_PARENTS: [&str; 3] = [
 ];
 
 /// Makes every folder in [`FIXTURE_PARENTS`] and returns the checkout's root.
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub(crate) fn make_fixture_parents() -> &'static Path {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     for parent in FIXTURE_PARENTS {
