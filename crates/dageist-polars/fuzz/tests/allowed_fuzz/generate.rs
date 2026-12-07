@@ -2908,6 +2908,13 @@ impl Gen<'_> {
                 // The path of a JSON match: paths Polars reads, and some it cannot compile, which
                 // it refuses whatever the text.
                 "json_path" => self.draw.pick(&["$.a", "$", "$[0]", "$..a", "a", "", "$."]),
+                // What `format` writes: places for the expressions it is given, which the draw does
+                // not know the number of, and the braces that are no place, which Polars reads as
+                // the doubled one and refuses as the lone one.
+                "f_string" => self.draw.pick(&[
+                    "{}", "{}", "{} {}", "[{}]", "{}-{}-{}", "{{}}", "{{}} {}", "text", "{", "}",
+                    "{} }", "",
+                ]),
                 other => panic!("the generator does not know what to give {other}"),
             };
             texts.push((name, Value::String(value.to_owned())));
