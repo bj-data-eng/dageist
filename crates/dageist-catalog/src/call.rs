@@ -668,15 +668,17 @@ pub fn names<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, &'a str)> 
     names
 }
 
-/// The JSON paths the call was given, each by its parameter's name and the text as typed: the path
-/// `json_path_match` reads, which Polars compiles before it reads a row.
+/// The JSON paths the call was given, each by its parameter's name and the text as typed: the
+/// parameters that [hold one](Parameter::is_json_path), which Polars compiles before it reads a row.
 pub fn json_paths<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, &'a str)> {
-    if entry.id().as_str() != "Expr.str.json_path_match" {
-        return Vec::new();
-    }
-    names(call, entry)
-        .into_iter()
-        .filter(|(name, _)| *name == "json_path")
+    entry
+        .parameters()
+        .iter()
+        .filter(|parameter| parameter.is_json_path())
+        .filter_map(|parameter| match call.argument(parameter.name())? {
+            Value::String(path) => Some((parameter.name(), path.as_str())),
+            _ => None,
+        })
         .collect()
 }
 

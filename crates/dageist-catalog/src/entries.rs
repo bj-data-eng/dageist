@@ -327,13 +327,11 @@ const CLOSE_OTHER: Parameter = OTHER.adapting_numbers_only();
 /// The parameter `truediv` takes, which is divided by.
 const DIVISOR: Parameter = required("other", EXPRESSION, Shape::One).with_role(Role::Divisor);
 
-/// The parameter `floordiv` takes, which is floor divided by.
-const FLOOR_DIVISOR: Parameter =
-    required("other", EXPRESSION, Shape::One).with_role(Role::FloorDivisor);
-
-/// The parameter `truncdiv` takes, which is divided by with the quotient rounded toward zero. A number
-/// typed without a dtype adapts, and a null with no dtype beside it is refused, as `floordiv`'s are.
-const TRUNC_DIVISOR: Parameter = FLOOR_DIVISOR;
+/// The parameter `floordiv` and `truncdiv` take, which is divided by with the quotient rounded to a
+/// whole number, down or toward zero. A number typed without a dtype adapts, and a null with no
+/// dtype beside it is refused, for both.
+const ROUNDED_DIVISOR: Parameter =
+    required("other", EXPRESSION, Shape::One).with_role(Role::RoundedDivisor);
 
 /// A bound of `clip`: one of two, of which a step gives at least one, as a clip with neither is
 /// the expression as it was.
@@ -1496,7 +1494,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.floordiv"),
         family: Family::Arithmetic,
         accepts: DIVISIBLE,
-        parameters: &[FLOOR_DIVISOR],
+        parameters: &[ROUNDED_DIVISOR],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -2866,11 +2864,9 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.str.json_path_match"),
         family: Family::Pieces,
         accepts: STRING,
-        parameters: &[required(
-            "json_path",
-            Kind::Value(ValueType::String),
-            Shape::One,
-        )],
+        parameters: &[
+            required("json_path", Kind::Value(ValueType::String), Shape::One).holding_a_json_path(),
+        ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -3291,7 +3287,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.truncdiv"),
         family: Family::Arithmetic,
         accepts: DIVISIBLE,
-        parameters: &[TRUNC_DIVISOR],
+        parameters: &[ROUNDED_DIVISOR],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },

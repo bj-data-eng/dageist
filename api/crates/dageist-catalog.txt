@@ -647,11 +647,11 @@ pub dageist_catalog::Role::Divisor
 pub dageist_catalog::Role::Element
 pub dageist_catalog::Role::Exponent
 pub dageist_catalog::Role::Filler
-pub dageist_catalog::Role::FloorDivisor
 pub dageist_catalog::Role::Length
 pub dageist_catalog::Role::Member
 pub dageist_catalog::Role::Operand
 pub dageist_catalog::Role::Plain
+pub dageist_catalog::Role::RoundedDivisor
 pub dageist_catalog::Role::Share
 impl dageist_catalog::Role
 pub const fn dageist_catalog::Role::is_a_count(self) -> bool
@@ -716,6 +716,7 @@ pub const fn dageist_catalog::Parameter::decay(&self) -> core::option::Option<da
 pub const fn dageist_catalog::Parameter::default(&self) -> dageist_catalog::ParameterDefault
 pub const fn dageist_catalog::Parameter::duration_string(&self) -> core::option::Option<dageist_engine_contract::polars::duration::DurationUse>
 pub const fn dageist_catalog::Parameter::in_place_of(&self) -> core::option::Option<&'static str>
+pub const fn dageist_catalog::Parameter::is_json_path(&self) -> bool
 pub const fn dageist_catalog::Parameter::is_keyword_only(&self) -> bool
 pub const fn dageist_catalog::Parameter::is_needed(&self) -> bool
 pub const fn dageist_catalog::Parameter::kind(&self) -> dageist_catalog::Kind

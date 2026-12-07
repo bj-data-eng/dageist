@@ -134,7 +134,7 @@ fn takes_an_operand(entry: &Entry) -> bool {
                 | Role::Filler
                 | Role::Exponent
                 | Role::Divisor
-                | Role::FloorDivisor
+                | Role::RoundedDivisor
                 | Role::Base
                 | Role::Bound
         ) && matches!(parameter.kind(), Kind::Expression(_))
