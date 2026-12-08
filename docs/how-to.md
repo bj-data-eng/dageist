@@ -1571,18 +1571,18 @@ Every wait has a deadline: a cell is given the framework's own, `DAGEIST_GRID_DE
 that a child that does not answer is ended and read by the harness and not by the framework ending the process,
 and a child that closed its output is waited for ten seconds and ended. A child that does not answer in time is
 ended, started again for the next cell, and its cell is the outcome `Polars did not answer`, "Polars did not
-answer in N seconds", which a `Known` line may name; the run goes on. Only an end by a signal and a missed deadline
-are read as what became of a cell: a child that exits, cannot be started or cannot be asked is a failure of the
-harness, and its cell is unbuildable, which no `Known` line names. The grids `group_window` (the window in the aggregates,
+answer in N seconds", which a `Known` line may name; the run goes on. Only a child ended by Polars, which the
+last sentence of this paragraph describes, and a missed deadline are read as what became of a cell: a child
+that exits, cannot be started or cannot be asked is a failure of the harness, and its cell is unbuildable, which no `Known` line names. The grids `group_window` (the window in the aggregates,
 and the window in the condition of `having`) and `window_keys` are asked so, and `group_window` also holds a
-control that asks Polars alone in a child of the cells that bound what ends it, and asserts that it ends by a
-signal. Where the keys of a group by are held to what Polars gives of the same keys made a column, a cell has
+control that asks Polars alone in a child of the cells that bound what ends it, and asserts that Polars ends
+it. Where the keys of a group by are held to what Polars gives of the same keys made a column, a cell has
 a `reference`: the select that makes the keys a column, and a group by whose keys are not those values is
-`Wrong`, the values Polars never wrote. The harness assumes a Unix system: that the test program can start
-itself again by its own path, that a child's standard output carries the lines the protocol marks with `@@`
-among the test harness's own, and that a process of Polars that read memory it does not hold ends by a signal,
-which `ExitStatusExt::signal` reads and which is compiled only on Unix; what a process of Windows says is for
-[#204](https://github.com/bj-data-eng/dageist/issues/204).
+`Wrong`, the values Polars never wrote. The harness assumes that the test program can start itself again by
+its own path, and that a child's standard output carries the lines the protocol marks with `@@` among the test
+harness's own. A child that Polars ends is ended by a signal on Unix, which `ExitStatusExt::signal` reads, and on
+Windows by an access violation (`0xC0000005`) or a fail-fast exception (`0xC0000409`), which its exit code
+holds; any other exit status is a failure of the harness.
 
 When a campaign finds a case that disagrees, reduce it as described above and then add it to a grid. The
 value of its literal is a choice on the axis of the values; a call, a class or a place the grid does not
