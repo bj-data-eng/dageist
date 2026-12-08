@@ -177,8 +177,18 @@ const AGGREGATE_RECEIVER: [(&str, &str); 20] = [
 
 /// The parameters that Polars allows no operand of many for, with why: nothing is measured of them.
 /// `over`'s keys are met by the window, which has a rule of its own.
-const NOT_MEASURED: [(&str, &str, &str); 27] = [
+const NOT_MEASURED: [(&str, &str, &str); 29] = [
     ("Expr.over", "more_exprs", "a key of the window"),
+    (
+        "Expr.dt.add_business_days",
+        "holidays",
+        "Polars takes one list of dates, not one for each value",
+    ),
+    (
+        "Expr.dt.is_business_day",
+        "holidays",
+        "Polars takes one list of dates, not one for each value",
+    ),
     ("Expr.replace", "new", "the values a replacement lists"),
     (
         "Expr.replace_strict",
