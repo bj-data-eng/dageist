@@ -119,7 +119,7 @@
 #   trigonometry
 #   true_div
 #   unique_counts
-# missing rustdoc item IDs: 10130, 2226, 3838, 6173, 3838, 2226, 1428, 3838, 2226, 7995, 5948, 10130, 2226, 3838, 6173, 3838, 2226, 1428, 3838, 2226
+# unresolved rustdoc references: 20
 
 pub mod polars_plan
 pub mod polars_plan::callback

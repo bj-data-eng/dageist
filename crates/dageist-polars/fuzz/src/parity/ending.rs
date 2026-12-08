@@ -60,7 +60,11 @@ impl Ending {
             .trim_end_matches(':')
             .to_owned();
         let message = lines.take(MESSAGE_LINES).collect::<Vec<_>>().join(" ");
-        if location.contains(POLARS_SOURCE) {
+        let path = location.replace('\\', "/");
+        if path
+            .match_indices(POLARS_SOURCE)
+            .any(|(start, _)| start == 0 || path.as_bytes()[start - 1] == b'/')
+        {
             Self::PolarsPanic { location, message }
         } else {
             Self::OtherPanic { location, message }

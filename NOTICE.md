@@ -2,7 +2,7 @@
 
 [Dageist](https://github.com/bj-data-eng/dageist) is licensed under its own [MIT
 License](LICENSE). This notice records attribution for the direct Rust
-dependencies declared in
+dependencies declared in the root [Cargo.toml](Cargo.toml),
 [crates/dageist-tauri/Cargo.toml](crates/dageist-tauri/Cargo.toml),
 [crates/dageist-polars/Cargo.toml](crates/dageist-polars/Cargo.toml),
 [crates/dageist-editor/Cargo.toml](crates/dageist-editor/Cargo.toml),
@@ -233,6 +233,13 @@ under the Apache License 2.0 or the MIT License.
 * License: [MIT License](licenses/crc/LICENSE-MIT)
 * Homepage: [crc](https://github.com/mrhooray/crc-rs)
 
+On Windows, the workspace crate `dageist-workspace` depends on dunce 1.0.5,
+distributed by Kornel, under your choice of CC0 1.0, MIT-0 or the Apache License
+2.0. The crate ships the CC0 1.0 text, which is included here:
+
+* License: [CC0 1.0 Universal](licenses/dunce/LICENSE)
+* Homepage: [dunce](https://gitlab.com/kornelski/dunce)
+
 The engine contract and Polars adapter use sha2 0.11.0, and the fuzz framework
 uses sha2 0.10.9.
 RustCrypto Developers distribute both under the Apache License 2.0 or the MIT
@@ -360,6 +367,13 @@ Hunar Roop Kahlon, under your choice of either license:
 * License: [Apache License 2.0](licenses/uuid/LICENSE-APACHE)
 * License: [MIT License](licenses/uuid/LICENSE-MIT)
 * Homepage: [uuid](https://github.com/uuid-rs/uuid)
+
+On Windows, the core depends on windows-namespace-request-sys 0.5.4,
+distributed by Mike Grier, through which the core makes the Win32 file
+information calls of a source file's stamp in safe Rust:
+
+* License: [MIT License](licenses/windows-namespace-request-sys/LICENSE)
+* Homepage: [windows-namespace-request-sys](https://github.com/MikeGrier/windows-threadpool-sys)
 
 The fuzz framework `dageist-fuzz` is a verification tool and is not part of the
 application. It was ported from Surgeist's `surgeist-fuzz` (see its

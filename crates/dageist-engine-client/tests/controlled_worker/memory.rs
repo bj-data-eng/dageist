@@ -157,6 +157,24 @@ fn a_view_that_polls_the_memory_does_not_keep_an_idle_worker_alive() {
 const IMPATIENT: Duration = Duration::from_millis(300);
 
 #[test]
+fn a_reading_in_flight_drops_the_worker_once_it_is_retired() {
+    let fixture = Fixture::new();
+    let client = fixture.client(MEMORY_SILENT, TimeZonePolicy::Validate);
+    let epoch = ready(&client).epoch;
+
+    thread::scope(|scope| {
+        let pending = scope.spawn(|| client.memory(&context(CALL_BUDGET)));
+        wait_for_path(&epoch_marker(&fixture.0, "memory-asked", epoch));
+        assert!(!pending.is_finished(), "the worker still holds the reading");
+
+        client.shutdown().expect("the observed worker is reaped");
+        let reading = pending.join().expect("the reading returns");
+        assert!(reading.machine.value.total.get() > 0);
+        assert!(reading.worker.is_none(), "{reading:?}");
+    });
+}
+
+#[test]
 fn a_reading_asked_while_one_is_unanswered_reports_no_count_at_once() {
     let fixture = Fixture::new();
     let client = fixture.client(MEMORY_SILENT, TimeZonePolicy::Validate);

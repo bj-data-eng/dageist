@@ -190,8 +190,28 @@ impl Sample {
         &self.directory
     }
 
-    /// The sample the application serves, kept in its Tauri application cache.
+    /// The sample the application serves, sharing the bridge's default cache.
     fn of_app<R: Runtime>(app: &AppHandle<R>) -> Result<Self, ErrorView> {
+        #[cfg(windows)]
+        {
+            use tauri::utils::config::AppDirectoriesOverride;
+
+            let config = app.config();
+            let explicit_cache = match &config.app.app_directories_override {
+                Some(AppDirectoriesOverride::Root(_)) => true,
+                Some(AppDirectoriesOverride::Directories(directories)) => {
+                    directories.cache.is_some()
+                }
+                None => false,
+            };
+            // Tauri's Windows default uses the Shell's known folder. The bridge also honors
+            // an inherited LOCALAPPDATA, so use the same lookup when no cache was configured.
+            if !explicit_cache
+                && let Some(cache) = crate::folders::application_cache(&config.identifier)
+            {
+                return Ok(Self::in_cache(&cache));
+            }
+        }
         let cache = app
             .path()
             .app_cache_dir()
@@ -247,13 +267,13 @@ pub fn sample_result_view(
     show(engine, &request, open, table, started.elapsed())
 }
 
-#[cfg(all(test, unix))]
+#[cfg(all(test, any(unix, windows)))]
 thread_local! {
     static BEFORE_BLOCK_PUBLICATION: std::cell::RefCell<Option<Box<dyn FnOnce()>>> =
         const { std::cell::RefCell::new(None) };
 }
 
-#[cfg(all(test, unix))]
+#[cfg(all(test, any(unix, windows)))]
 pub(crate) fn before_next_block_publication(action: impl FnOnce() + 'static) {
     BEFORE_BLOCK_PUBLICATION.with(|slot| {
         assert!(slot.replace(Some(Box::new(action))).is_none());
@@ -283,7 +303,7 @@ pub fn table_block_bytes(
         .map_err(ErrorView::from)?;
     let built = started.elapsed();
     let bytes = frame(offset, &block, built)?;
-    #[cfg(all(test, unix))]
+    #[cfg(all(test, any(unix, windows)))]
     if let Some(action) = BEFORE_BLOCK_PUBLICATION.with(std::cell::RefCell::take) {
         action();
     }

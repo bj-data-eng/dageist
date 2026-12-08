@@ -25,6 +25,54 @@ const SMALL: SampleSpec = SampleSpec {
 };
 const SMALL_COLUMNS: usize = dageist_engine_contract::sample::DOCUMENT_COLUMNS.len() + 4;
 
+#[cfg(windows)]
+#[test]
+fn a_redirected_local_appdata_keeps_the_native_sample_in_the_bridge_cache() {
+    use tauri::utils::config::AppDirectoriesOverride;
+
+    const REDIRECTED: &str = "DAGEIST_TEST_REDIRECTED_SAMPLE_CACHE";
+    if let Some(cache) = std::env::var_os(REDIRECTED) {
+        let cache = PathBuf::from(cache);
+        let app = mock_builder()
+            .build(mock_context(noop_assets()))
+            .expect("the mock application builds");
+        let identifier = &app.config().identifier;
+        let expected = cache.join(identifier);
+        assert_eq!(
+            crate::folders::application_cache(identifier).as_deref(),
+            Some(expected.as_path())
+        );
+        let sample = Sample::of_app(app.handle()).expect("the sample table has a cache");
+        assert_eq!(sample.directory().parent(), Some(expected.as_path()));
+
+        let mut context = mock_context(noop_assets());
+        let configured = cache.join("tauri-override");
+        context.config_mut().app.app_directories_override =
+            Some(AppDirectoriesOverride::Root(configured.clone()));
+        let app = mock_builder()
+            .build(context)
+            .expect("the mock application accepts a cache override");
+        let sample = Sample::of_app(app.handle()).expect("the override gives the sample a cache");
+        assert_eq!(
+            sample.directory().parent(),
+            Some(configured.join("caches").as_path())
+        );
+        return;
+    }
+
+    // The override is only inherited by the test child and names a folder the test owns.
+    let scratch = SampleDirectory::empty("redirected-cache");
+    crate::test_support::in_a_test_process(
+        "sample_table::tests::a_redirected_local_appdata_keeps_the_native_sample_in_the_bridge_cache",
+        Duration::from_secs(15),
+        |command| {
+            command
+                .env("LOCALAPPDATA", &scratch.path)
+                .env(REDIRECTED, &scratch.path);
+        },
+    );
+}
+
 struct SampleDirectory {
     root: PathBuf,
     path: PathBuf,
@@ -131,7 +179,7 @@ fn block_request(arguments: serde_json::Value) -> InvokeRequest {
         cmd: "table_block".into(),
         callback: CallbackFn(0),
         error: CallbackFn(1),
-        url: "tauri://localhost".parse().expect("a valid origin"),
+        url: crate::test_support::invoke_origin(),
         body: InvokeBody::Json(arguments),
         headers: tauri::http::HeaderMap::default(),
         invoke_key: INVOKE_KEY.to_owned(),

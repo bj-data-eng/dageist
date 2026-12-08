@@ -23,7 +23,7 @@ use crate::graph::workspace::Workspace;
 use crate::sample_table::Sample;
 use crate::test_support::split_block;
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 mod table_recovery;
 
 const SMALL: SampleSpec = SampleSpec {

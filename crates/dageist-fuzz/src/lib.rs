@@ -12,12 +12,12 @@ mod identity;
 pub mod registry;
 mod source;
 pub use artifact::*;
-#[cfg(feature = "execution")]
+#[cfg(all(feature = "execution", unix))]
 pub mod campaign;
 pub mod engine;
-#[cfg(feature = "execution")]
+#[cfg(all(feature = "execution", unix))]
 mod engine_identity;
-#[cfg(feature = "execution")]
+#[cfg(all(feature = "execution", unix))]
 pub mod engine_minimization;
 #[cfg(feature = "execution")]
 pub mod execution;

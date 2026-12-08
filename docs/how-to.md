@@ -1353,17 +1353,19 @@ The [grid procedure](#hold-a-rule-to-polars-with-a-grid) explains the rest of th
 ## Set Up The Python Polars Oracle
 
 The oracle uses the released Python Polars for the tag pinned in
-`vendor/polars`. The current local environment requires standard CPython 3.11 or later
-with the GIL on arm64 macOS 11 or later. Place these two release wheel files in
-`tmp/python-polars-oracle/wheels/` at the repository root.
+`vendor/polars`. Use GIL-enabled CPython 3.11 or later on arm64 macOS 11 or
+later or on Windows x64. At the repository root, put the shared wheel
+`polars-2.2.0-py3-none-any.whl` and the runtime wheel for your platform in
+`tmp/python-polars-oracle/wheels/`.
 
-- `polars-2.2.0-py3-none-any.whl`
-- `polars_runtime_32-2.2.0-cp311-abi3-macosx_11_0_arm64.whl`
+- macOS arm64 uses `polars_runtime_32-2.2.0-cp311-abi3-macosx_11_0_arm64.whl`.
+- Windows x64 uses `polars_runtime_32-2.2.0-cp311-abi3-win_amd64.whl`.
 
 The [setup script](../crates/dageist-polars/fuzz/setup_python_oracle.py) pins
 their names and SHA-256 hashes. It checks the vendored release tag and both
 files before it creates a new virtual environment. It installs from the verified files with the package
-index and dependency fetching disabled.
+index and dependency fetching disabled. On macOS, create the environment with
+`python3`.
 
 ```sh
 pisct run --timeout-seconds 300 -- python3 -I -B \
@@ -1372,14 +1374,33 @@ pisct run --timeout-seconds 300 -- python3 -I -B \
   --venv tmp/python-polars-oracle/venv
 ```
 
+On Windows, run this from PowerShell with `python` pointing to a supported
+interpreter.
+
+```powershell
+pisct run --timeout-seconds 300 -- python -I -B `
+  crates/dageist-polars/fuzz/setup_python_oracle.py `
+  --wheel-dir tmp/python-polars-oracle/wheels `
+  --venv tmp/python-polars-oracle/venv
+```
+
 To verify an existing environment, run the check with that environment's
 Python. It checks each package's version and local wheel provenance, checks
 that Polars loads the native extension recorded by the pinned runtime wheel,
-and runs a small Polars query.
+and runs a small Polars query. On macOS, the environment's interpreter is
+under `bin/`.
 
 ```sh
 pisct run --timeout-seconds 300 -- tmp/python-polars-oracle/venv/bin/python -I -B \
   crates/dageist-polars/fuzz/setup_python_oracle.py \
+  --venv tmp/python-polars-oracle/venv --check
+```
+
+On Windows, the environment's interpreter is under `Scripts/`.
+
+```powershell
+pisct run --timeout-seconds 300 -- ./tmp/python-polars-oracle/venv/Scripts/python.exe -I -B `
+  crates/dageist-polars/fuzz/setup_python_oracle.py `
   --venv tmp/python-polars-oracle/venv --check
 ```
 
@@ -1393,6 +1414,15 @@ absolute Python path.
 DAGEIST_POLARS_PYTHON="$PWD/tmp/python-polars-oracle/venv/bin/python" \
   pisct run --timeout-seconds 1800 -- cargo test --offline --locked --profile measure \
   -p dageist-polars-fuzz --test python_builder_oracle \
+  generated_documents_agree_with_released_python -- --ignored --exact --nocapture
+```
+
+In PowerShell on Windows, use the interpreter under `Scripts/`.
+
+```powershell
+$env:DAGEIST_POLARS_PYTHON = (Resolve-Path ./tmp/python-polars-oracle/venv/Scripts/python.exe).Path
+pisct run --timeout-seconds 7200 -- cargo test --offline --locked --profile measure `
+  -p dageist-polars-fuzz --test python_builder_oracle `
   generated_documents_agree_with_released_python -- --ignored --exact --nocapture
 ```
 
@@ -1541,18 +1571,18 @@ Every wait has a deadline: a cell is given the framework's own, `DAGEIST_GRID_DE
 that a child that does not answer is ended and read by the harness and not by the framework ending the process,
 and a child that closed its output is waited for ten seconds and ended. A child that does not answer in time is
 ended, started again for the next cell, and its cell is the outcome `Polars did not answer`, "Polars did not
-answer in N seconds", which a `Known` line may name; the run goes on. Only an end by a signal and a missed deadline
-are read as what became of a cell: a child that exits, cannot be started or cannot be asked is a failure of the
-harness, and its cell is unbuildable, which no `Known` line names. The grids `group_window` (the window in the aggregates,
+answer in N seconds", which a `Known` line may name; the run goes on. Only a child ended by Polars, which the
+last sentence of this paragraph describes, and a missed deadline are read as what became of a cell: a child
+that exits, cannot be started or cannot be asked is a failure of the harness, and its cell is unbuildable, which no `Known` line names. The grids `group_window` (the window in the aggregates,
 and the window in the condition of `having`) and `window_keys` are asked so, and `group_window` also holds a
-control that asks Polars alone in a child of the cells that bound what ends it, and asserts that it ends by a
-signal. Where the keys of a group by are held to what Polars gives of the same keys made a column, a cell has
+control that asks Polars alone in a child of the cells that bound what ends it, and asserts that Polars ends
+it. Where the keys of a group by are held to what Polars gives of the same keys made a column, a cell has
 a `reference`: the select that makes the keys a column, and a group by whose keys are not those values is
-`Wrong`, the values Polars never wrote. The harness assumes a Unix system: that the test program can start
-itself again by its own path, that a child's standard output carries the lines the protocol marks with `@@`
-among the test harness's own, and that a process of Polars that read memory it does not hold ends by a signal,
-which `ExitStatusExt::signal` reads and which is compiled only on Unix; what a process of Windows says is for
-[#204](https://github.com/bj-data-eng/dageist/issues/204).
+`Wrong`, the values Polars never wrote. The harness assumes that the test program can start itself again by
+its own path, and that a child's standard output carries the lines the protocol marks with `@@` among the test
+harness's own. A child that Polars ends is ended by a signal on Unix, which `ExitStatusExt::signal` reads, and on
+Windows by an access violation (`0xC0000005`) or a fail-fast exception (`0xC0000409`), which its exit code
+holds; any other exit status is a failure of the harness.
 
 When a campaign finds a case that disagrees, reduce it as described above and then add it to a grid. The
 value of its literal is a choice on the axis of the values; a call, a class or a place the grid does not

@@ -9,15 +9,26 @@ use dageist_engine_client::{EngineClient, WorkerLaunch};
 use dageist_engine_contract::TimeZonePolicy;
 use serde_json::Value;
 
+/// The origin of the application's local page for a mock IPC request.
+pub(crate) fn invoke_origin() -> tauri::Url {
+    let origin = if cfg!(any(windows, target_os = "android")) {
+        "http://tauri.localhost"
+    } else {
+        "tauri://localhost"
+    };
+    origin.parse().expect("the application origin is a URL")
+}
+
 /// A supervised engine launched under `policy`, as the host launches its worker. Its worker is
 /// started on demand and no test here asks it for anything, so it reports the policy it was
 /// launched under and is never started.
 pub(crate) fn engine_under(policy: TimeZonePolicy) -> EngineClient {
+    let scratch = std::env::temp_dir().join("dageist-engine-under-policy");
     EngineClient::new(WorkerLaunch {
-        executable: std::path::PathBuf::from("/nonexistent/dageist-engine"),
+        executable: scratch.join("unlaunched-worker"),
         arguments: Vec::new(),
         environment: Vec::new(),
-        spill_root: std::env::temp_dir().join("dageist-engine-under-policy"),
+        spill_root: scratch,
         compatibility: dageist_catalog::compatibility_digest(),
         time_zone_policy: policy,
     })
@@ -64,13 +75,24 @@ pub(crate) fn fixture_engine() -> &'static std::sync::Arc<dageist_polars::InProc
 ///
 /// When the process fails or is still running after `limit`.
 pub(crate) fn in_a_single_executor_process(name: &str, peer: &str, limit: std::time::Duration) {
+    in_a_test_process(name, limit, |command| {
+        command.env(peer, "1").env("TOKIO_WORKER_THREADS", "1");
+    });
+}
+
+/// Repeats the named test in a child with its own environment and bounds its lifetime.
+pub(crate) fn in_a_test_process(
+    name: &str,
+    limit: std::time::Duration,
+    configure: impl FnOnce(&mut std::process::Command),
+) {
     use std::process::{Command, Stdio};
     use std::time::Instant;
 
-    let mut child = Command::new(std::env::current_exe().expect("the host test executable"))
-        .args(["--exact", name, "--nocapture"])
-        .env(peer, "1")
-        .env("TOKIO_WORKER_THREADS", "1")
+    let mut command = Command::new(std::env::current_exe().expect("the host test executable"));
+    command.args(["--exact", name, "--nocapture"]);
+    configure(&mut command);
+    let mut child = command
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -96,7 +118,7 @@ pub(crate) fn in_a_single_executor_process(name: &str, peer: &str, limit: std::t
         .expect("the isolated Tauri test output");
     assert!(
         reply.status.success(),
-        "the single-worker Tauri test {name} failed:\n{}\n{}",
+        "the isolated Tauri test {name} failed:\n{}\n{}",
         String::from_utf8_lossy(&reply.stdout),
         String::from_utf8_lossy(&reply.stderr),
     );

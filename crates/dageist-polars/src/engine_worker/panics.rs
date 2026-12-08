@@ -27,7 +27,7 @@ use super::{PANIC_EXIT_STATUS, diagnostic};
 
 /// The places in this repository a source path begins with, as the compiler writes it for a
 /// package of the workspace; the source of anything else is a dependency.
-const OWN_SOURCES: [&str; 2] = ["crates/dageist-", "src/"];
+const OWN_SOURCES: [&str; 4] = ["crates/dageist-", "src/", r"crates\dageist-", r"src\"];
 /// The name a thread that runs a native question has, with the number of its lane after it.
 pub(super) const LANE_THREAD_PREFIX: &str = "engine-native-";
 /// The names the worker's other threads begin with.
@@ -126,8 +126,13 @@ mod tests {
     fn the_source_of_this_repository_is_the_workers_own() {
         assert!(is_own_source(Some("crates/dageist-polars/src/lib.rs:1:1")));
         assert!(is_own_source(Some("src/session.rs:9:2")));
+        assert!(is_own_source(Some(r"crates\dageist-polars\src\lib.rs:1:1")));
+        assert!(is_own_source(Some(r"src\session.rs:9:2")));
         assert!(!is_own_source(Some(
             "vendor/polars/crates/polars-core/src/series/mod.rs:10:5"
+        )));
+        assert!(!is_own_source(Some(
+            r"vendor\polars\crates\polars-core\src\series\mod.rs:10:5"
         )));
         assert!(!is_own_source(Some(
             "/home/user/.cargo/registry/src/index/chrono-0.4/src/lib.rs:1:1"

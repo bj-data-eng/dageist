@@ -14,13 +14,11 @@
 //! A line of the child's output that holds `@@` is the protocol, from there on, and the rest, which
 //! the test harness prints, is ignored. Every wait for the child has a deadline.
 //!
-//! The way the child ended is read as a signal, which only a process of a Unix system has: the
-//! reading is Unix's alone, and the grids that ask in a child are held to Polars on macOS, where
-//! what a process of Windows says is for #204. What the harness assumes is that the test program
-//! can start itself again by its own path, that a child's standard output carries lines the test
-//! harness prints and the protocol's, that a signal is how a process of Polars that read memory it
-//! does not hold ends, and that a child that ends otherwise is a failure of the harness, which no
-//! cell is judged by.
+//! A Unix signal, a Windows access violation or a Windows fail-fast exception is the end of the
+//! process the cell was asked in.
+//! The harness assumes the test program can start itself again by its own path and that the test
+//! harness and protocol share the child's standard output. Other exit statuses are failures of
+//! the harness, which no cell is judged by.
 
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
@@ -215,9 +213,9 @@ impl Cells {
     }
 
     /// What the engine and Polars each did of the cell `id`, sorted: asked in the child, and where
-    /// the child ends by a signal, sorted as the end of the process the question was asked in. A
-    /// child that ends otherwise, gives no answer in time or cannot be asked is a failure of the
-    /// harness, which is no cell's verdict: it is unbuildable.
+    /// the child is terminated by a signal or a fatal Windows exception, sorted as the end of the
+    /// process the question was asked in. A timeout is sorted as an unanswered cell. Other
+    /// failures of the harness make the cell unbuildable.
     pub(super) fn judge(&self, id: &str, cell: &Cell, context: Context) -> Verdict {
         let mut held = self.live.lock().unwrap_or_else(PoisonError::into_inner);
         let live = held.get_or_insert_with(|| self.start());
@@ -255,18 +253,15 @@ impl Cells {
         };
         *held = None;
         match ended {
-            Ending::Signal(signal) => {
-                let how = format!("it was ended by signal {signal}");
-                match engine {
-                    Some(engine) => sort(cell, context, &engine, Some(&Said::Ends(how))),
-                    None => sort(
-                        cell,
-                        context,
-                        &Came::Ended(how.clone()),
-                        Some(&Said::Ends(how)),
-                    ),
-                }
-            }
+            Ending::Abnormal(how) => match engine {
+                Some(engine) => sort(cell, context, &engine, Some(&Said::Ends(how))),
+                None => sort(
+                    cell,
+                    context,
+                    &Came::Ended(how.clone()),
+                    Some(&Said::Ends(how)),
+                ),
+            },
             Ending::NotAnswered(limit) => Verdict(Kind::NotAnswered, not_answered(limit)),
             Ending::Other(how) => Verdict(
                 Kind::Unbuildable,
@@ -283,8 +278,8 @@ fn not_answered(limit: Duration) -> String {
 
 impl Cells {
     /// What Polars alone says of the cell `id`, asked in the child as a control: its words, which
-    /// begin with `ends` where the child ended by a signal, and with `failed` where the harness
-    /// did.
+    /// begin with `ends` where the child ended by a signal or fatal Windows exception, and with
+    /// `failed` where the harness did.
     pub(super) fn polars_says(&self, id: &str) -> String {
         let mut held = self.live.lock().unwrap_or_else(PoisonError::into_inner);
         let live = held.get_or_insert_with(|| self.start());
@@ -311,7 +306,7 @@ impl Cells {
         };
         *held = None;
         match ended {
-            Ending::Signal(signal) => format!("ends: it was ended by signal {signal}"),
+            Ending::Abnormal(how) => format!("ends: {how}"),
             Ending::NotAnswered(limit) => format!("did not answer: {}", not_answered(limit)),
             Ending::Other(how) => format!("failed: {how}"),
         }
@@ -332,10 +327,10 @@ fn answer(words: &str) -> Verdict {
     Verdict(kind, said.to_owned())
 }
 
-/// How a child ended: by a signal, which is what a process of Polars that read memory it does not
-/// hold ends with, by not answering in time, or otherwise, which is no end of a cell.
+/// How a child ended: by a signal or fatal Windows exception, by not answering in time, or otherwise,
+/// which is no end of a cell.
 enum Ending {
-    Signal(i32),
+    Abnormal(String),
     /// It gave no answer in this long, and was ended.
     NotAnswered(Duration),
     Other(String),
@@ -360,20 +355,54 @@ fn how_it_ended(child: &mut Child) -> Ending {
     }
 }
 
-/// The signal a status reports where the process was ended by one.
-#[cfg(unix)]
+/// The abnormal termination evidenced by the platform's status, or a failure of the harness.
 fn of_status(status: ExitStatus) -> Ending {
-    use std::os::unix::process::ExitStatusExt;
-    status.signal().map_or_else(
-        || Ending::Other(format!("it exited with {status}")),
-        Ending::Signal,
-    )
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::ExitStatusExt;
+
+        if let Some(signal) = status.signal() {
+            return Ending::Abnormal(format!("it was ended by signal {signal}"));
+        }
+    }
+    #[cfg(windows)]
+    {
+        const STATUS_ACCESS_VIOLATION: u32 = 0xC000_0005;
+        const STATUS_FAIL_FAST: u32 = 0xC000_0409;
+        let code = status.code().map(i32::cast_unsigned);
+        let exception = match code {
+            Some(STATUS_ACCESS_VIOLATION) => Some("access violation"),
+            Some(STATUS_FAIL_FAST) => Some("fail-fast exception"),
+            _ => None,
+        };
+        if let (Some(code), Some(exception)) = (code, exception) {
+            return Ending::Abnormal(format!(
+                "it was ended by Windows {exception} (0x{code:08X})"
+            ));
+        }
+    }
+    Ending::Other(format!("it exited with {status}"))
 }
 
-/// A process of another system has no signal to read: what it ended with is no end of a cell's.
-#[cfg(not(unix))]
-fn of_status(status: ExitStatus) -> Ending {
-    Ending::Other(format!("it exited with {status}"))
+#[cfg(windows)]
+#[test]
+fn fatal_windows_exceptions_end_a_cell_but_a_normal_exit_does_not() {
+    use std::os::windows::process::ExitStatusExt;
+
+    assert!(matches!(
+        of_status(ExitStatus::from_raw(0xC000_0005)),
+        Ending::Abnormal(how) if how == "it was ended by Windows access violation (0xC0000005)"
+    ));
+    assert!(matches!(
+        of_status(ExitStatus::from_raw(0xC000_0409)),
+        Ending::Abnormal(how) if how == "it was ended by Windows fail-fast exception (0xC0000409)"
+    ));
+    for code in [0, 1, 70, 101, u32::MAX] {
+        assert!(matches!(
+            of_status(ExitStatus::from_raw(code)),
+            Ending::Other(_)
+        ));
+    }
 }
 
 /// The grid the tests of a child that does not answer serve cells of.

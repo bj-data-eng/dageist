@@ -878,35 +878,24 @@ fn two_writers_on_one_revision_make_one_edit_and_the_other_is_stale() {
 
 #[test]
 fn a_host_starts_at_a_revision_that_no_other_lifetime_of_it_does() {
+    use std::time::{Duration, UNIX_EPOCH};
+
     // A page that outlives its host holds a revision of that host. If every host started at the
     // same revision, the next one could be at it, and an edit made on the old document would
     // land on the new one as if nothing had changed.
-    let start = || {
-        let folder = std::env::temp_dir().join(format!(
-            "dageist-starts-{}-{:?}",
-            std::process::id(),
-            std::time::SystemTime::now()
-        ));
-        crate::graph::tests::kept_corpus(
-            &folder,
-            super::first_revision(std::time::SystemTime::now()),
-        )
+    let start = |now| {
+        let folder = crate::graph::tests::folder();
+        let host = crate::graph::tests::kept_corpus(&folder, super::first_revision(now));
+        let revision = state(&host)["revision"].as_u64().expect("a whole number");
+        host.close().expect("close the host's workspace");
+        std::fs::remove_dir_all(folder).expect("remove the host's fixture");
+        revision
     };
-    let first = start();
-    std::thread::sleep(std::time::Duration::from_millis(5));
-    let second = start();
-
-    let (first, second) = (
-        state(&first)["revision"].as_u64(),
-        state(&second)["revision"].as_u64(),
-    );
-
-    let (first, second) = (
-        first.expect("a whole number"),
-        second.expect("a whole number"),
-    );
-    assert_ne!(first, second);
-    assert!(first > 1 && second > first);
+    let now = UNIX_EPOCH + Duration::from_millis(1_750_000_000_000);
+    let first = start(now);
+    let second = start(now + Duration::from_millis(5));
+    assert!(first > 1);
+    assert_eq!(second, first + 5);
     // A number the view can hold exactly.
     assert!(second < 1 << 53);
 }

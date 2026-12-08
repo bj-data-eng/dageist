@@ -475,6 +475,8 @@ mod tests {
         ));
         assert_eq!(fs::read(ready[0].as_path()).unwrap(), published);
         assert_eq!(fs::read(staged).unwrap(), b"untouched staging");
+        // Windows enforces the exclusive lock for reads through other handles as well.
+        drop(lease);
         assert_eq!(fs::read(lock_path).unwrap(), b"persistent lock contents");
     }
 

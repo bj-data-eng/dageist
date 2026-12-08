@@ -397,15 +397,15 @@ fn each_place_is_filled_once_whatever_it_is_filled_with() {
 
 #[test]
 fn a_language_file_with_a_summary_word_missing_or_in_the_wrong_place_is_refused() {
+    let english = ENGLISH.lines().collect::<Vec<_>>().join("\n");
     // A file with no summary table gives no words, as one with no entries gives no entry.
-    let without = ENGLISH
-        .split("\n[summary]")
-        .next()
+    let (without, _) = english
+        .split_once("\n[summary]")
         .expect("the file has a summary");
     let words = Words::parse(without).expect("a language file");
     assert_eq!(words.say(SummaryPhrase::NoFields), "");
 
-    let wrong_place = ENGLISH.replacen("{count} fields", "{number} fields", 1);
+    let wrong_place = english.replacen("{count} fields", "{number} fields", 1);
     assert_eq!(
         Words::parse(&wrong_place).unwrap_err(),
         WordsError::Places {
@@ -414,7 +414,7 @@ fn a_language_file_with_a_summary_word_missing_or_in_the_wrong_place_is_refused(
         }
     );
 
-    let unknown = ENGLISH.replacen("[summary]", "[summary]\nshout = \"x\"", 1);
+    let unknown = english.replacen("[summary]", "[summary]\nshout = \"x\"", 1);
     assert_eq!(
         Words::parse(&unknown).unwrap_err(),
         WordsError::Unknown {
@@ -422,7 +422,7 @@ fn a_language_file_with_a_summary_word_missing_or_in_the_wrong_place_is_refused(
         }
     );
 
-    let absent = ENGLISH.replacen("no_fields = \"no fields\"\n", "", 1);
+    let absent = english.replacen("no_fields = \"no fields\"\n", "", 1);
     assert_eq!(
         Words::parse(&absent).unwrap_err(),
         WordsError::Missing {

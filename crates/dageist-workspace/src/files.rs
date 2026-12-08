@@ -5,6 +5,7 @@
 //! checks an edit on the canvas passes, and no file can hold a graph no edit could make.
 
 use std::collections::BTreeMap;
+use std::ffi::OsStr;
 use std::marker::PhantomData;
 use std::path::{Component, Path};
 
@@ -240,6 +241,55 @@ fn reference_file(reference: &Reference) -> ReferenceFile {
     }
 }
 
+fn is_plain_path_component(part: &OsStr) -> bool {
+    matches!(Path::new(part).components().next(), Some(Component::Normal(name)) if name == part)
+}
+
+#[cfg(windows)]
+fn is_windows_device_name(name: &str) -> bool {
+    // Win32 reserves the part before the first extension, including superscript port digits.
+    // Dunce checks the last extension and only recognizes ASCII device names.
+    let stem = name
+        .split_once('.')
+        .map_or(name, |(stem, _)| stem)
+        .trim_end_matches(' ');
+    ["AUX", "CON", "NUL", "PRN"]
+        .iter()
+        .any(|device| stem.eq_ignore_ascii_case(device))
+        || stem.split_at_checked(3).is_some_and(|(port, number)| {
+            (port.eq_ignore_ascii_case("COM") || port.eq_ignore_ascii_case("LPT"))
+                && matches!(
+                    number,
+                    "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+                )
+        })
+}
+
+/// Returns the ordinary spelling of a Windows path when its names keep their meaning.
+#[cfg(windows)]
+fn ordinary_windows_path(path: &Path) -> std::borrow::Cow<'_, Path> {
+    use std::borrow::Cow;
+
+    if path.components().any(
+        |part| matches!(part, Component::Normal(name) if name.to_str().is_some_and(is_windows_device_name)),
+    ) {
+        return Cow::Borrowed(path);
+    }
+
+    if let Some(unc) = path
+        .to_str()
+        .and_then(|text| text.strip_prefix(r"\\?\UNC\"))
+    {
+        // Dunce checks the legacy Win32 name rules only for verbatim drive paths. Apply
+        // the same checks to the UNC tail before converting its server and share prefix.
+        let drive_form = std::path::PathBuf::from(format!(r"\\?\C:\{unc}"));
+        if dunce::simplified(&drive_form) != drive_form {
+            return Cow::Owned(format!(r"\\{unc}").into());
+        }
+    }
+    Cow::Borrowed(dunce::simplified(path))
+}
+
 /// `path` relative to `root`, with `/` between folders, when it lies inside it as plain folder
 /// names, and as it is otherwise. A relative path is refused: it would be read back against the
 /// workspace, which is not what it means.
@@ -251,12 +301,21 @@ fn path_in(root: &Path, node: &NodeId, path: &str) -> Result<String, WorkspaceEr
             path: path.to_owned(),
         });
     }
-    Ok(match given.strip_prefix(root) {
-        Ok(inside)
+    let inside = given.strip_prefix(root).ok();
+    #[cfg(windows)]
+    let inside = inside.or_else(|| {
+        // A picker can use Win32 paths while the workspace root uses a verbatim path.
+        // Compare the full path before changing how names such as `NUL` are resolved.
+        let inside = given.strip_prefix(ordinary_windows_path(root)).ok()?;
+        let rebased = root.join(inside);
+        (ordinary_windows_path(&rebased).as_ref() == given).then_some(inside)
+    });
+    Ok(match inside {
+        Some(inside)
             if !inside.as_os_str().is_empty()
-                && inside
-                    .components()
-                    .all(|part| matches!(part, Component::Normal(_))) =>
+                && inside.components().all(
+                    |part| matches!(part, Component::Normal(name) if is_plain_path_component(name)),
+                ) =>
         {
             inside
                 .components()
@@ -424,7 +483,7 @@ fn chosen_file(root: &Path, path: &str, file: FileFile) -> Result<File, Workspac
     } else {
         let mut at = root.to_path_buf();
         for part in written.split('/') {
-            if part.is_empty() || part == "." || part == ".." {
+            if !is_plain_path_component(part.as_ref()) {
                 return Err(refused(
                     path,
                     format!("{written:?} is not a path inside the workspace"),
@@ -694,7 +753,10 @@ mod tests {
     use super::{Files, files_of, saved_of};
     use crate::{Saved, WorkspaceError};
 
+    #[cfg(not(windows))]
     const ROOT: &str = "/workspace";
+    #[cfg(windows)]
+    const ROOT: &str = r"C:\workspace";
     const SOURCE: &str = "0197a3c2-5e10-7d4b-9c1e-2b6f0a8d4e31";
     const TRANSFORM: &str = "0197a3c2-7a44-7f02-8b3d-91c5e7f2a610";
 
@@ -872,17 +934,113 @@ mod tests {
 
     #[test]
     fn a_relative_path_is_not_saved_and_one_that_leaves_the_workspace_is_saved_whole() {
+        let root = Path::new(ROOT);
         assert!(matches!(
-            files_of(&with_source_file("data/x.csv"), Path::new(ROOT)),
+            files_of(&with_source_file("data/x.csv"), root),
             Err(WorkspaceError::RelativePath { node, path })
                 if node == id(SOURCE) && path == "data/x.csv"
         ));
-        for whole in ["/workspace/../x.csv", "/elsewhere/x.csv", "/workspace"] {
+        for whole in [
+            root.join("..").join("x.csv"),
+            root.with_file_name("elsewhere").join("x.csv"),
+            root.to_path_buf(),
+        ] {
+            let whole = whole.to_str().unwrap();
             let saved = with_source_file(whole);
-            let written = files_of(&saved, Path::new(ROOT)).unwrap();
-            let text = String::from_utf8(written[&node(SOURCE)].clone()).unwrap();
-            assert!(text.contains(&format!("\"path\": \"{whole}\"")), "{text}");
-            assert_eq!(saved_of(&written, Path::new(ROOT)).unwrap(), saved);
+            let written = files_of(&saved, root).unwrap();
+            let source: serde_json::Value =
+                serde_json::from_slice(&written[&node(SOURCE)]).unwrap();
+            assert_eq!(source["file"]["path"], whole);
+            assert_eq!(saved_of(&written, root).unwrap(), saved);
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_picked_drive_path_moves_with_its_workspace() {
+        let root = Path::new(r"\\?\C:\workspace");
+        let picked = with_source_file(r"C:\workspace\data\x.csv");
+        let written = files_of(&picked, root).unwrap();
+        let source: serde_json::Value = serde_json::from_slice(&written[&node(SOURCE)]).unwrap();
+        assert_eq!(source["file"]["path"], "data/x.csv");
+
+        let moved = saved_of(&written, Path::new(r"\\?\D:\moved")).unwrap();
+        let dageist_graph::Body::Source { file: Some(file) } =
+            moved.graph.node(&id(SOURCE)).unwrap().body()
+        else {
+            panic!("no file");
+        };
+        assert_eq!(file.path, r"\\?\D:\moved\data\x.csv");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_picked_unc_path_moves_with_its_workspace() {
+        let root = Path::new(r"\\?\UNC\server\share\workspace");
+        let picked = with_source_file(r"\\server\share\workspace\data\x.csv");
+        let written = files_of(&picked, root).unwrap();
+        let source: serde_json::Value = serde_json::from_slice(&written[&node(SOURCE)]).unwrap();
+        assert_eq!(source["file"]["path"], "data/x.csv");
+
+        let moved = saved_of(&written, Path::new(r"\\?\UNC\server\other\moved")).unwrap();
+        let dageist_graph::Body::Source { file: Some(file) } =
+            moved.graph.node(&id(SOURCE)).unwrap().body()
+        else {
+            panic!("no file");
+        };
+        assert_eq!(file.path, r"\\?\UNC\server\other\moved\data\x.csv");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn picked_windows_device_paths_keep_their_absolute_spelling() {
+        for (root, whole) in [
+            (r"\\?\C:\workspace", r"C:\workspace\data\NUL.tar.gz"),
+            (r"\\?\C:\workspace", r"C:\workspace\data\nul .tar.gz"),
+            (r"\\?\C:\workspace", r"C:\workspace\data\COM¹.csv"),
+            (
+                r"\\?\UNC\server\share\workspace",
+                r"\\server\share\workspace\data\lpt².csv",
+            ),
+        ] {
+            let root = Path::new(root);
+            let saved = with_source_file(whole);
+            let written = files_of(&saved, root).unwrap();
+            let source: serde_json::Value =
+                serde_json::from_slice(&written[&node(SOURCE)]).unwrap();
+            assert_eq!(source["file"]["path"], whole);
+            assert_eq!(saved_of(&written, root).unwrap(), saved);
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_colon_in_a_path_component_does_not_write_a_drive_relative_path() {
+        let root = Path::new(r"\\?\C:\workspace");
+        let whole = r"\\?\C:\workspace\data\D:x.csv";
+        let saved = with_source_file(whole);
+        let written = files_of(&saved, root).unwrap();
+        let source: serde_json::Value = serde_json::from_slice(&written[&node(SOURCE)]).unwrap();
+        assert_eq!(source["file"]["path"], whole);
+        assert_eq!(saved_of(&written, root).unwrap(), saved);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_relative_workspace_path_cannot_switch_drives_or_use_backslashes() {
+        for path in [r"D:x.csv", r"data\..\x.csv", r"\outside.csv"] {
+            let source = serde_json::json!({
+                "kind": "source",
+                "name": "Documents",
+                "file": { "path": path, "format": "csv" },
+            });
+            let files = with(&node(SOURCE), &source.to_string());
+            assert!(
+                refusal(&files)
+                    .1
+                    .contains("not a path inside the workspace"),
+                "{path}"
+            );
         }
     }
 

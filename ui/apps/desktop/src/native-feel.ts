@@ -1,9 +1,7 @@
 /**
- * @file What makes the application window behave like an application and
- * not like a web page: the browser's own menu and keys are turned off. It is
- * used only in the application's window. In a browser, reloading and the
- * browser's menu stay, since the preview is a page being worked on. The
- * stylesheet does the rest in both: see the end of `styles.css`.
+ * @file The shell's window chrome and keyboard shortcuts. Native windows
+ * suppress browser-specific keys and context menus, with an exception for
+ * text fields. The browser preview keeps its usual browser behavior.
  */
 
 /** The parts of a key press that decide whether it is one of the browser's own. */
@@ -13,6 +11,25 @@ export interface KeyPress {
   readonly ctrlKey: boolean;
   readonly altKey: boolean;
   readonly shiftKey: boolean;
+}
+
+function isMac(): boolean {
+  return navigator.userAgent.includes('Macintosh');
+}
+
+/** Describes where the window's controls are drawn relative to the view. */
+export function windowChrome(
+  inApplicationWindow: boolean,
+): 'browser' | 'mac-overlay' | 'native-title-bar' {
+  if (!inApplicationWindow) {
+    return 'browser';
+  }
+  return isMac() ? 'mac-overlay' : 'native-title-bar';
+}
+
+/** Reports whether the platform's main shortcut modifier is pressed. */
+function hasShortcutModifier(press: KeyPress, onMac: boolean): boolean {
+  return onMac ? press.metaKey : press.ctrlKey;
 }
 
 /**
@@ -35,8 +52,24 @@ const BROWSER_KEYS_ALONE = new Set(['F3', 'F5', 'BrowserBack', 'BrowserForward',
 export function isBrowserKey(press: KeyPress, onMac: boolean): boolean {
   if (BROWSER_KEYS_ALONE.has(press.key)) return true;
   if (press.altKey && (press.key === 'ArrowLeft' || press.key === 'ArrowRight')) return true;
-  const command = onMac ? press.metaKey : press.ctrlKey;
-  return command && BROWSER_KEYS_WITH_COMMAND.has(press.key.toLowerCase());
+  return (
+    hasShortcutModifier(press, onMac) && BROWSER_KEYS_WITH_COMMAND.has(press.key.toLowerCase())
+  );
+}
+
+/** Listens for the sidebar shortcut and returns what removes the listener. */
+export function listenForSidebarShortcut(toggleSidebar: () => void): () => void {
+  function onSidebarKeyDown(event: KeyboardEvent): void {
+    if (event.key === 'b' && !event.altKey && hasShortcutModifier(event, isMac())) {
+      event.preventDefault();
+      toggleSidebar();
+    }
+  }
+
+  window.addEventListener('keydown', onSidebarKeyDown);
+  return () => {
+    window.removeEventListener('keydown', onSidebarKeyDown);
+  };
 }
 
 /** Reports whether `target` is a place to type, which keeps the browser's menu for copy and paste. */
@@ -60,7 +93,7 @@ function onContextMenu(event: MouseEvent): void {
  * reads nothing of the browser when it is loaded.
  */
 function onKeyDown(event: KeyboardEvent): void {
-  if (isBrowserKey(event, navigator.userAgent.includes('Mac'))) event.preventDefault();
+  if (isBrowserKey(event, isMac())) event.preventDefault();
 }
 
 /**

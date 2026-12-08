@@ -78,6 +78,10 @@ struct Nodes {
     output: NodeId,
 }
 
+fn calendar_outside(root: &Path) -> PathBuf {
+    root.with_file_name("elsewhere").join("holidays.csv")
+}
+
 /// A graph with a node of every kind and a reference of every kind: two sources, one whose file
 /// lies inside `root` and one outside it, a Parameters node, a transform reading all three and
 /// an output of the transform's table, with a box placed with and without a size, and the
@@ -104,7 +108,7 @@ fn sample(root: &Path) -> (Saved, Nodes) {
         Edit::SetFile {
             node: calendar.clone(),
             file: Some(File {
-                path: "/elsewhere/holidays.csv".to_owned(),
+                path: calendar_outside(root).to_string_lossy().into_owned(),
                 format: Format::Csv,
             }),
         },
@@ -289,10 +293,12 @@ fn the_files_are_text_in_a_folder_for_each_node_with_paths_inside_the_workspace_
         source.contains("\"path\": \"data/documents.parquet\""),
         "{source}"
     );
-    let calendar = read(format!("nodes/{}/node.json", nodes.calendar));
-    assert!(
-        calendar.contains("\"path\": \"/elsewhere/holidays.csv\""),
-        "{calendar}"
+    let calendar: serde_json::Value =
+        serde_json::from_str(&read(format!("nodes/{}/node.json", nodes.calendar)))
+            .expect("the calendar file is JSON");
+    assert_eq!(
+        calendar["file"]["path"],
+        calendar_outside(&root).to_str().unwrap()
     );
     assert_eq!(
         read(format!("nodes/{}/steps.json", nodes.timing)),
@@ -302,8 +308,14 @@ fn the_files_are_text_in_a_folder_for_each_node_with_paths_inside_the_workspace_
         assert!(root.join(format!("nodes/{node}/node.json")).is_file());
         assert!(!root.join(format!("nodes/{node}/steps.json")).exists());
     }
-    // Git sees the files on disk as the latest commit holds them.
-    assert_eq!(git(&root, &["status", "--porcelain"]), "");
+    // Git sees the files on disk as the latest commit holds them, even with CRLF conversion on.
+    assert_eq!(
+        git(
+            &root,
+            &["-c", "core.autocrlf=true", "status", "--porcelain"]
+        ),
+        ""
+    );
 }
 
 #[test]
@@ -581,10 +593,12 @@ fn packing_whole_keeps_what_every_ref_reaches_and_stores_versions_as_deltas() {
         .map(|entry| entry.expect("an entry").path())
         .find(|path| path.extension().is_some_and(|extension| extension == "idx"))
         .expect("an index");
-    let listing = git(
-        &root,
-        &["verify-pack", "-v", pack.to_str().expect("a path")],
-    );
+    let index = pack
+        .file_name()
+        .and_then(|name| name.to_str())
+        .expect("an index name");
+    let index = format!(".git/objects/pack/{index}");
+    let listing = git(&root, &["verify-pack", "-v", &index]);
     assert!(
         listing
             .lines()
@@ -943,6 +957,126 @@ fn a_workspace_open_is_not_opened_again_until_it_is_closed() {
     assert_eq!(git(&root, &["status", "--porcelain"]), "");
     first.close().expect("closed");
     Workspace::open(&root, author(), Options::default()).expect("opens once it is closed");
+}
+
+#[test]
+fn a_workspaces_lock_is_released_when_its_process_is_killed() {
+    use std::io::{BufRead, BufReader};
+    use std::process::{Child, Stdio};
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    struct LockHolder(Child);
+
+    impl Drop for LockHolder {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+
+    let root = folder("held-by-child");
+    let (saved, _) = sample(&root);
+    Workspace::create(&root, &saved, author(), Options::default())
+        .expect("the workspace is made")
+        .close()
+        .expect("the initial lock is released");
+    let mut holder = LockHolder(
+        Command::new(std::env::current_exe().expect("the test executable"))
+            .args(["--ignored", "--exact", "hold_workspace_lock", "--nocapture"])
+            .env("DAGEIST_TEST_LOCK_ROOT", &*root)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .expect("start the workspace lock holder"),
+    );
+    let stdout = holder.0.stdout.take().expect("child stdout");
+    let (ready, observed) = mpsc::channel();
+    let reader = std::thread::spawn(move || {
+        let lines = BufReader::new(stdout).lines();
+        let _ = ready.send(
+            lines
+                .map_while(Result::ok)
+                .any(|line| line == "workspace locked"),
+        );
+    });
+    assert!(
+        observed
+            .recv_timeout(Duration::from_secs(15))
+            .expect("the lock holder answers"),
+        "the lock holder stopped before opening the workspace"
+    );
+    reader.join().expect("the lock signal was read");
+    assert!(matches!(
+        Workspace::open(&root, author(), Options::default()),
+        Err(WorkspaceError::Held(path)) if path == *root
+    ));
+    holder.0.kill().expect("kill the workspace lock holder");
+    assert!(!holder.0.wait().expect("reap the lock holder").success());
+    Workspace::open(&root, author(), Options::default())
+        .expect("the killed process releases the workspace");
+}
+
+#[test]
+#[ignore = "used as a child process by the workspace lock test"]
+fn hold_workspace_lock() {
+    use std::io::{Read, Write};
+
+    let root = PathBuf::from(std::env::var_os("DAGEIST_TEST_LOCK_ROOT").expect("workspace root"));
+    let (_workspace, _) =
+        Workspace::open(&root, author(), Options::default()).expect("the workspace opens");
+    let mut stdout = std::io::stdout().lock();
+    writeln!(stdout, "workspace locked").expect("signal the parent");
+    stdout.flush().expect("flush the lock signal");
+    drop(stdout);
+    let mut input = [0];
+    let _ = std::io::stdin()
+        .lock()
+        .read(&mut input)
+        .expect("wait for the parent");
+}
+
+#[cfg(windows)]
+#[test]
+fn a_workspace_refuses_a_directory_junction_and_leaves_the_destination_empty() {
+    let base = folder("junction");
+    let origin = base.join("origin");
+    let (saved, _) = sample(&origin);
+    Workspace::create(&origin, &saved, author(), Options::default()).expect("made");
+    let plain = base.join("plain");
+    copy_without_git(&origin, &plain);
+    let data = plain.join("data");
+    let outside = base.join("outside");
+    let empty = base.join("empty");
+    for directory in [&data, &outside, &empty] {
+        std::fs::create_dir_all(directory).expect("a fixture directory");
+    }
+    std::fs::write(outside.join("rows.csv"), b"x\n").expect("the junction target has a file");
+    let link = data.join("link");
+    let created = Command::new("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference = 'Stop'; New-Item -ItemType Junction -Path $env:DAGEIST_TEST_JUNCTION -Target $env:DAGEIST_TEST_TARGET | Out-Null"])
+        .env("DAGEIST_TEST_JUNCTION", dunce::simplified(&link))
+        .env("DAGEIST_TEST_TARGET", dunce::simplified(&outside))
+        .output()
+        .expect("create a Windows directory junction");
+    assert!(
+        created.status.success(),
+        "{}",
+        String::from_utf8_lossy(&created.stderr)
+    );
+    assert!(matches!(
+        Workspace::create_from_folder(&plain, &empty, author(), Options::default()),
+        Err(WorkspaceError::Io { path, .. }) if path == link
+    ));
+    assert_eq!(
+        std::fs::read_dir(&empty).expect("the destination").count(),
+        0
+    );
+    assert_eq!(
+        std::fs::read(outside.join("rows.csv")).expect("the target stays"),
+        b"x\n"
+    );
+    std::fs::remove_dir(&link).expect("unlink the directory junction");
 }
 
 #[test]

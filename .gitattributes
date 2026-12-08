@@ -1,0 +1,16 @@
+# Match the UI formatter's line endings in every checkout.
+ui/** text=auto eol=lf
+
+# API and catalogue checks compare generated LF text with these artifacts.
+api/**/*.txt text eol=lf
+
+# The Orders workspace uses the workspace writer's canonical LF JSON.
+samples/orders/**/*.json text eol=lf
+
+# The allowed-combinations codec compares retained cases byte for byte.
+crates/dageist-polars/fuzz/tests/allowed_fuzz/**/*.case text eol=lf
+
+# The worker compatibility digest hashes source bytes from these packages.
+crates/dageist-catalog/src/**/*.rs text eol=lf
+crates/dageist-engine-contract/src/**/*.rs text eol=lf
+crates/dageist-engine-contract/Cargo.toml text eol=lf

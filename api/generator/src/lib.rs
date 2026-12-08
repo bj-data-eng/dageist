@@ -43,6 +43,8 @@ pub struct Workspace<'a> {
     pub dependency_directory: &'a str,
     /// The dependencies that are audited, by package name.
     pub dependencies: &'a [&'a str],
+    /// Workspace libraries with a separate `.windows.txt` audit for their Windows public items.
+    pub windows_audits: &'a [&'a str],
     /// The upstream project whose release build the workspace builds its dependencies like.
     pub upstream: Upstream<'a>,
     /// The audit of the upstream project's Python API, written beside the dependencies' audits.
@@ -60,6 +62,8 @@ pub const DAGEIST: Workspace<'static> = Workspace {
     release_features: &["embedded-polars"],
     dependency_directory: "polars",
     dependencies: &["polars", "polars-lazy", "polars-plan"],
+    // The rooted artifact store and its operations are Unix-only.
+    windows_audits: &["dageist-fuzz"],
     upstream: Upstream {
         root: "vendor/polars",
         package: "polars-runtime-32",
@@ -159,10 +163,13 @@ pub const DAGEIST: Workspace<'static> = Workspace {
                 reason: "used only by the Python binding, for its frame and series assertions",
             },
         ],
-        extra_packages: &[Listed {
-            name: "objc2-exception-helper",
-            reason: "Tauri turns on objc2's exception feature, and Polars' sysinfo uses objc2",
-        }],
+        extra_packages: &[
+            #[cfg(target_vendor = "apple")]
+            Listed {
+                name: "objc2-exception-helper",
+                reason: "Tauri turns on objc2's exception feature, and Polars' sysinfo uses objc2",
+            },
+        ],
         expected_features: &[
             ExpectedFeatures {
                 package: "base64",
@@ -182,6 +189,7 @@ pub const DAGEIST: Workspace<'static> = Workspace {
                 only_in_release: &["std"],
                 reason: NUMPY,
             },
+            #[cfg(not(windows))]
             ExpectedFeatures {
                 package: "miniz_oxide",
                 only_here: &["default"],
@@ -206,12 +214,14 @@ pub const DAGEIST: Workspace<'static> = Workspace {
                 only_in_release: &["default", "std"],
                 reason: NUMPY,
             },
+            #[cfg(target_vendor = "apple")]
             ExpectedFeatures {
                 package: "objc2",
                 only_here: &["disable-encoding-assertions", "exception"],
                 only_in_release: &[],
                 reason: "wry, Tauri's webview, turns them on",
             },
+            #[cfg(target_vendor = "apple")]
             ExpectedFeatures {
                 package: "objc2-core-foundation",
                 only_here: &["CFUserNotification"],
@@ -236,6 +246,7 @@ pub const DAGEIST: Workspace<'static> = Workspace {
                 only_in_release: &[],
                 reason: "Tauri's jsonptr turns on alloc",
             },
+            #[cfg(not(windows))]
             ExpectedFeatures {
                 package: "simd-adler32",
                 only_here: &["const-generics", "default", "std"],
@@ -259,6 +270,72 @@ pub const DAGEIST: Workspace<'static> = Workspace {
                 only_here: &["serde"],
                 only_in_release: &[],
                 reason: "Tauri's tauri-utils turns it on",
+            },
+            #[cfg(windows)]
+            ExpectedFeatures {
+                package: "windows",
+                only_here: &[
+                    "Win32_Devices",
+                    "Win32_Devices_HumanInterfaceDevice",
+                    "Win32_Globalization",
+                    "Win32_Graphics",
+                    "Win32_Graphics_Dwm",
+                    "Win32_Graphics_Gdi",
+                    "Win32_System_Com",
+                    "Win32_System_Com_StructuredStorage",
+                    "Win32_System_DataExchange",
+                    "Win32_System_LibraryLoader",
+                    "Win32_System_Ole",
+                    "Win32_System_Variant",
+                    "Win32_System_WinRT",
+                    "Win32_System_WindowsProgramming",
+                    "Win32_UI_Accessibility",
+                    "Win32_UI_Controls",
+                    "Win32_UI_HiDpi",
+                    "Win32_UI_Input",
+                    "Win32_UI_Input_Ime",
+                    "Win32_UI_Input_KeyboardAndMouse",
+                    "Win32_UI_Input_Pointer",
+                    "Win32_UI_Input_Touch",
+                    "Win32_UI_TextServices",
+                    "Win32_UI_WindowsAndMessaging",
+                ],
+                only_in_release: &[],
+                reason: "Tauri, tao, wry and WebView2 use Windows APIs beyond those Polars' sysinfo uses",
+            },
+            #[cfg(windows)]
+            ExpectedFeatures {
+                package: "windows-core",
+                only_here: &["default"],
+                only_in_release: &[],
+                reason: "Tauri's tao, wry and webview2-com take its default features",
+            },
+            #[cfg(windows)]
+            ExpectedFeatures {
+                package: "windows-sys",
+                only_here: &[
+                    "Win32_Globalization",
+                    "Win32_Graphics",
+                    "Win32_Graphics_Dwm",
+                    "Win32_Graphics_Gdi",
+                    "Win32_Security_Authorization",
+                    "Win32_System_Com",
+                    "Win32_System_Environment",
+                    "Win32_System_LibraryLoader",
+                    "Win32_System_Registry",
+                    "Win32_System_Time",
+                    "Win32_UI",
+                    "Win32_UI_Accessibility",
+                    "Win32_UI_Controls",
+                    "Win32_UI_HiDpi",
+                    "Win32_UI_Input",
+                    "Win32_UI_Input_KeyboardAndMouse",
+                    "Win32_UI_Shell",
+                    "Win32_UI_Shell_Common",
+                    "Win32_UI_WindowsAndMessaging",
+                ],
+                only_in_release: &[],
+                reason: "Tauri's menus, file dialogs and window effects, winreg, gix and the Windows source-stamp dependency use additional Windows APIs",
             },
             ExpectedFeatures {
                 package: "zlib-rs",
@@ -468,10 +545,20 @@ pub fn discover_targets(root: &Path, workspace: &Workspace<'_>) -> Result<Vec<Ap
         return Err(format!("missing root manifest {}", root_manifest.display()));
     }
 
+    let audit_path = |name: &str, path: PathBuf| {
+        if cfg!(windows) && workspace.windows_audits.contains(&name) {
+            path.with_extension("windows.txt")
+        } else {
+            path
+        }
+    };
     let mut targets = vec![ApiTarget::new(
         workspace.root_package,
         root,
-        root.join("api").join("public-api.txt"),
+        audit_path(
+            workspace.root_package,
+            root.join("api").join("public-api.txt"),
+        ),
     )];
     let crates_dir = root.join("crates");
 
@@ -503,7 +590,10 @@ pub fn discover_targets(root: &Path, workspace: &Workspace<'_>) -> Result<Vec<Ap
             if !path.join("src").join("lib.rs").is_file() {
                 continue;
             }
-            let artifact = root.join("api").join("crates").join(format!("{name}.txt"));
+            let artifact = audit_path(
+                &name,
+                root.join("api").join("crates").join(format!("{name}.txt")),
+            );
             crate_targets.push(ApiTarget::new(name, path, artifact));
         }
         crate_targets.sort_by(|left, right| left.name().cmp(right.name()));
@@ -792,22 +882,27 @@ pub fn generate_target_artifact(
         .build()
         .map_err(|error| format!("derive public API for {}: {error}", target.name()))?;
 
-    let missing_item_ids = public_api
-        .missing_item_ids()
-        .map(u32::to_string)
-        .collect::<Vec<_>>();
+    // Rustdoc IDs are local to its JSON output and vary by target even when the public API
+    // and the number of unresolved references agree.
+    let missing_items = public_api.missing_item_ids().count();
 
     Ok(match resolved {
-        None => render_api_artifact(target.name(), &public_api.to_string(), &missing_item_ids),
+        None => render_api_artifact(target.name(), &public_api.to_string(), missing_items),
         Some(resolved) => render_dependency_artifact(
             target.name(),
             workspace.release_package,
             &resolved,
             describe_source(target.root(), &workspace.upstream, &resolved)?.as_deref(),
             &public_api.to_string(),
-            &missing_item_ids,
+            missing_items,
         ),
     })
+}
+
+/// Reads a local absolute path in the source field printed by `cargo tree`.
+fn cargo_path(source: &str) -> Option<&Path> {
+    let path = Path::new(source);
+    (path.is_absolute() || source.starts_with('/')).then_some(path)
 }
 
 /// Says where a dependency is built from, without anything particular to
@@ -822,14 +917,17 @@ fn describe_source(
     let Some(source) = &resolved.source else {
         return Ok(None);
     };
-    if !source.starts_with('/') {
+    let Some(path) = cargo_path(source) else {
         return Ok(Some(source.clone()));
-    }
+    };
     let checkout = root.join(upstream.root);
-    let inside = checkout
-        .canonicalize()
-        .is_ok_and(|checkout| Path::new(source).starts_with(&checkout))
-        || Path::new(source).starts_with(&checkout);
+    let inside = path.starts_with(&checkout)
+        || checkout.canonicalize().is_ok_and(|checkout| {
+            path.starts_with(&checkout)
+                || path
+                    .canonicalize()
+                    .is_ok_and(|path| path.starts_with(&checkout))
+        });
     if !inside {
         return Ok(None);
     }
@@ -856,13 +954,13 @@ fn upstream_commit(root: &Path, upstream: &Upstream<'_>) -> Result<String, Strin
     Ok(format!("{} at {commit}", upstream.root))
 }
 
-pub fn render_api_artifact(name: &str, api: &str, missing_item_ids: &[String]) -> String {
+pub fn render_api_artifact(name: &str, api: &str, missing_items: usize) -> String {
     let mut output = String::new();
     output.push_str("# ");
     output.push_str(name);
     output.push_str(" public API\n");
     output.push_str("# generated by Dageist public API artifact tooling\n");
-    push_missing(&mut output, missing_item_ids);
+    push_missing(&mut output, missing_items);
     output.push('\n');
     output.push_str(api);
     output
@@ -877,7 +975,7 @@ pub fn render_dependency_artifact(
     resolved: &Resolved,
     source: Option<&str>,
     api: &str,
-    missing_item_ids: &[String],
+    missing_items: usize,
 ) -> String {
     let mut output = String::new();
     output.push_str("# ");
@@ -905,16 +1003,16 @@ pub fn render_dependency_artifact(
             output.push('\n');
         }
     }
-    push_missing(&mut output, missing_item_ids);
+    push_missing(&mut output, missing_items);
     output.push('\n');
     output.push_str(api);
     output
 }
 
-fn push_missing(output: &mut String, missing_item_ids: &[String]) {
-    if !missing_item_ids.is_empty() {
-        output.push_str("# missing rustdoc item IDs: ");
-        output.push_str(&missing_item_ids.join(", "));
+fn push_missing(output: &mut String, missing_items: usize) {
+    if missing_items != 0 {
+        output.push_str("# unresolved rustdoc references: ");
+        output.push_str(&missing_items.to_string());
         output.push('\n');
     }
 }
@@ -974,6 +1072,7 @@ mod tests {
         release_features: &[],
         dependency_directory: "deps",
         dependencies: &["dep-facade", "dep"],
+        windows_audits: &[],
         upstream: NO_UPSTREAM,
         python: None,
     };
@@ -1102,11 +1201,17 @@ mod tests {
         assert_eq!(
             listed,
             [
-                "app .",
-                "app-alpha crates/app-alpha",
-                "app-zeta crates/app-zeta",
-                "dep-facade dependency",
-                "dep dependency",
+                "app .".to_owned(),
+                format!(
+                    "app-alpha {}",
+                    Path::new("crates").join("app-alpha").display()
+                ),
+                format!(
+                    "app-zeta {}",
+                    Path::new("crates").join("app-zeta").display()
+                ),
+                "dep-facade dependency".to_owned(),
+                "dep dependency".to_owned(),
             ],
             "a crate with only a binary and a directory without the prefix are not audited",
         );
@@ -1161,6 +1266,28 @@ mod tests {
         assert_eq!(
             names(TargetSelection::All),
             ["app", "app-engine", "dep-facade", "dep"]
+        );
+    }
+
+    #[test]
+    fn windows_selects_its_own_audit_for_a_package_with_platform_items() {
+        let fixture = TempFixture::new("dageist-api-windows-target");
+        fixture.file("Cargo.toml", "[package]\nname = \"app\"\n");
+        fixture.library("crates/app-engine", "app-engine");
+        let workspace = Workspace {
+            windows_audits: &["app-engine"],
+            ..FIXTURE
+        };
+        let targets = discover_targets(fixture.path(), &workspace).unwrap();
+        let expected = if cfg!(windows) {
+            "api/crates/app-engine.windows.txt"
+        } else {
+            "api/crates/app-engine.txt"
+        };
+        assert_eq!(targets[1].artifact_path(), fixture.path().join(expected));
+        assert_eq!(
+            targets[2].artifact_path(),
+            fixture.path().join("api/deps/dep-facade.txt")
         );
     }
 
@@ -1253,7 +1380,11 @@ mod tests {
         std::fs::create_dir_all(fixture.path().join("crates/app-engine")).unwrap();
 
         let error = discover_targets(fixture.path(), &FIXTURE).unwrap_err();
-        let manifest = fixture.path().join("crates/app-engine/Cargo.toml");
+        let manifest = fixture
+            .path()
+            .join("crates")
+            .join("app-engine")
+            .join("Cargo.toml");
 
         assert!(error.contains("app-engine"));
         assert!(error.contains(&manifest.display().to_string()));
@@ -1345,18 +1476,14 @@ mod tests {
 
     #[test]
     fn render_api_artifact_uses_target_name_header() {
-        let artifact = render_api_artifact(
-            "dageist-engine",
-            "pub struct Engine;\n",
-            &["2608".to_owned(), "2605".to_owned()],
-        );
+        let artifact = render_api_artifact("dageist-engine", "pub struct Engine;\n", 2);
 
         assert_eq!(
             artifact,
             concat!(
                 "# dageist-engine public API\n",
                 "# generated by Dageist public API artifact tooling\n",
-                "# missing rustdoc item IDs: 2608, 2605\n",
+                "# unresolved rustdoc references: 2\n",
                 "\n",
                 "pub struct Engine;\n",
             ),
@@ -1377,7 +1504,7 @@ mod tests {
             &resolved,
             Some("vendor/polars at 7f902bd3ffd27ff82d14278a09a295ff2f7aed92"),
             "pub enum polars_plan::dsl::Expr\n",
-            &["4".to_owned()],
+            1,
         );
 
         assert_eq!(
@@ -1390,7 +1517,7 @@ mod tests {
                 "# features a build of dageist-tauri enables:\n",
                 "#   abs\n",
                 "#   strings\n",
-                "# missing rustdoc item IDs: 4\n",
+                "# unresolved rustdoc references: 1\n",
                 "\n",
                 "pub enum polars_plan::dsl::Expr\n",
             ),
@@ -1405,7 +1532,7 @@ mod tests {
             },
             None,
             "pub struct dep::Shared\n",
-            &[],
+            0,
         );
         assert!(
             without.contains("# version: 1.0.0\n# features a build of app-host enables: none\n\n")
@@ -1538,6 +1665,7 @@ mod tests {
         release_features: &[],
         dependency_directory: "deps",
         dependencies: &["dep"],
+        windows_audits: &[],
         upstream: NO_UPSTREAM,
         python: None,
     };
@@ -1552,15 +1680,18 @@ mod tests {
 
         let path = root.join("api/deps/dep.txt");
         let artifact = std::fs::read_to_string(&path).unwrap();
-        assert!(artifact.starts_with(concat!(
-            "# dep public API\n",
-            "# generated by Dageist public API artifact tooling\n",
-            "# version: 1.2.3\n",
-            "# features a build of app-host enables:\n",
-            "#   base\n",
-            "#   default\n",
-            "#   wanted\n",
-        )));
+        assert!(
+            artifact.starts_with(concat!(
+                "# dep public API\n",
+                "# generated by Dageist public API artifact tooling\n",
+                "# version: 1.2.3\n",
+                "# features a build of app-host enables:\n",
+                "#   base\n",
+                "#   default\n",
+                "#   wanted\n",
+            )),
+            "{artifact}"
+        );
         for item in ["Shared", "BaseOnly", "WantedOnly"] {
             assert!(
                 artifact
@@ -1716,6 +1847,24 @@ mod tests {
         assert!(features.is_empty());
 
         assert!(parse_tree_line("[build-dependencies]").is_none());
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn reads_windows_paths_from_cargo_tree() {
+        for path in [
+            r"C:\checkout\vendor\polars\crates\polars-core",
+            "C:/checkout/vendor/polars/crates/polars-core",
+            r"\\server\share\checkout\vendor\polars\crates\polars-core",
+            r"\\?\C:\checkout\vendor\polars\crates\polars-core",
+        ] {
+            let (_, package, _) =
+                parse_tree_line(&format!("0polars-core v1.0.0 ({path})|")).unwrap();
+            assert_eq!(package.origin, Origin::Path(PathBuf::from(path)));
+        }
+
+        let (_, package, _) = parse_tree_line(r"0polars-core v1.0.0 (C:polars-core)|").unwrap();
+        assert_eq!(package.origin, Origin::Other("C:polars-core".to_owned()));
     }
 
     #[test]

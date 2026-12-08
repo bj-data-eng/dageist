@@ -42,7 +42,7 @@ const OUTPUT: &str = "00000000-0000-7000-8000-000000000007";
 
 /// A folder of its own for each workspace a test makes, so that tests running at once do not
 /// write each other's tables.
-fn folder() -> PathBuf {
+pub(crate) fn folder() -> PathBuf {
     static NEXT: AtomicUsize = AtomicUsize::new(0);
     std::env::temp_dir().join(format!(
         "dageist-graph-test-{}-{}",
@@ -164,7 +164,7 @@ pub(crate) fn invoke(
         cmd: command.into(),
         callback: CallbackFn(0),
         error: CallbackFn(1),
-        url: "tauri://localhost".parse().expect("a valid origin"),
+        url: crate::test_support::invoke_origin(),
         body: InvokeBody::Json(arguments),
         headers: tauri::http::HeaderMap::default(),
         invoke_key: INVOKE_KEY.to_owned(),
@@ -1424,6 +1424,7 @@ fn the_application_starts_on_the_sample_workspace_and_keeps_it_from_one_start_to
         git(&root, &["log", "--format=%s"]),
         "Rename Region summary to Totals by region\nMake the workspace\n"
     );
+    second.close().expect("closed");
     let _ = std::fs::remove_dir_all(&data);
 }
 
@@ -1453,15 +1454,20 @@ fn two_starts_that_unpack_the_sample_at_once_leave_one_whole_sample() {
     let root = crate::sample_workspace::sample_root(&data);
     // An empty folder in the sample's place is no sample.
     std::fs::create_dir_all(&root).expect("a folder");
-    let starts: Vec<_> = (0..4)
-        .map(|_| {
-            let root = root.clone();
-            std::thread::spawn(move || crate::sample_workspace::unpack(&root))
-        })
-        .collect();
-    for start in starts {
-        start.join().expect("the start ends").expect("unpacked");
-    }
+    let ready = std::sync::Barrier::new(4);
+    std::thread::scope(|scope| {
+        let starts: Vec<_> = (0..4)
+            .map(|_| {
+                scope.spawn(|| {
+                    ready.wait();
+                    crate::sample_workspace::unpack(&root)
+                })
+            })
+            .collect();
+        for start in starts {
+            start.join().expect("the start ends").expect("unpacked");
+        }
+    });
     let sample = Workspace::sample(&data, 0, crate::test_support::fixture_engine().clone())
         .expect("the sample opens");
     assert_eq!(git(&root, &["log", "--format=%s"]), "Make the workspace\n");
@@ -1515,8 +1521,7 @@ fn a_second_host_on_the_sample_is_refused_while_the_first_holds_it() {
     let _ = std::fs::remove_dir_all(&data);
 }
 
-// A folder is opened to set its time, which Unix allows.
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 #[test]
 fn what_a_start_that_stopped_left_beside_the_sample_is_removed_once_it_is_old() {
     let data = folder();
@@ -1528,11 +1533,28 @@ fn what_a_start_that_stopped_left_beside_the_sample_is_removed_once_it_is_old() 
     }
     // A folder's age is its last change: the one left was changed two hours ago.
     let two_hours_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(2 * 60 * 60);
-    std::fs::File::open(&left)
+    let mut options = std::fs::File::options();
+    #[cfg(unix)]
+    options.read(true);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        // Win32 requires backup semantics to open a directory and write-attributes access
+        // to change its timestamps.
+        const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+        const FILE_WRITE_ATTRIBUTES: u32 = 0x0000_0100;
+        options
+            .access_mode(FILE_WRITE_ATTRIBUTES)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS);
+    }
+    options
+        .open(&left)
         .expect("the folder")
         .set_modified(two_hours_ago)
         .expect("aged");
-    Workspace::sample(&data, 0, crate::test_support::fixture_engine().clone()).expect("the sample");
+    crate::sample_workspace::unpack(&crate::sample_workspace::sample_root(&data))
+        .expect("the sample");
     assert!(!left.exists(), "the old folder is removed");
     assert!(recent.exists(), "a recent one may be another start's");
     let _ = std::fs::remove_dir_all(&data);

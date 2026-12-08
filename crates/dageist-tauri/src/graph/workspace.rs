@@ -224,7 +224,7 @@ impl Workspace {
 
     /// This workspace with `worker` supervising its engine, which wraps it, as a test of a
     /// restart holds one.
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub fn supervised_by(mut self, worker: Arc<EngineClient>) -> Self {
         if let Backend::Fixture { worker: slot, .. } = &mut self.backend {
             *slot = Some(worker);
@@ -529,7 +529,7 @@ impl Workspace {
         &self.session
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub(crate) fn preparation_snapshot(&self) -> (Session, u64) {
         let session = self.lock();
         let generation = self.preparations.generation();

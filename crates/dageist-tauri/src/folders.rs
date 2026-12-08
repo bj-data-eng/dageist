@@ -1,9 +1,9 @@
 //! Where the application keeps its cache and its data, without Tauri.
 //!
 //! Tauri puts an application's cache and its data each in a folder named for its identifier inside
-//! the platform's folder for them. The bridge keeps the sample table in the same cache folder, so
-//! that the browser and the application share the one table, and both keep the sample workspace in
-//! the same data folder, found before Tauri starts. Tests hold both to what Tauri answers.
+//! the platform's folder for them. The bridge and the application share the sample workspace
+//! and table. On Windows, the stock host also honors the process's `APPDATA` and
+//! `LOCALAPPDATA`, which can be redirected before startup.
 
 use std::path::PathBuf;
 

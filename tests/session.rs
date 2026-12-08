@@ -24,7 +24,7 @@ use dageist_polars::InProcessEngine;
 
 dageist_polars::declare_polars_allocator!();
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 #[path = "session/worked_cache.rs"]
 mod worked_cache;
 
