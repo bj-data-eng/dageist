@@ -2,6 +2,7 @@
 
 pub(super) mod aggregates;
 mod arithmetic;
+mod business;
 mod conditions;
 mod datetimes;
 mod ewm;
@@ -226,6 +227,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("Expr.drop_nans", Build::Expression(unary::drop_nans)),
     ("Expr.drop_nulls", Build::Expression(unary::drop_nulls)),
     (
+        "Expr.dt.add_business_days",
+        Build::Expression(business::dt_add_business_days),
+    ),
+    (
         "Expr.dt.base_utc_offset",
         Build::Expression(datetimes::dt_base_utc_offset),
     ),
@@ -251,6 +256,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ),
     ("Expr.dt.epoch", Build::Expression(datetimes::dt_epoch)),
     ("Expr.dt.hour", Build::Expression(datetimes::dt_hour)),
+    (
+        "Expr.dt.is_business_day",
+        Build::Expression(business::dt_is_business_day),
+    ),
     (
         "Expr.dt.is_leap_year",
         Build::Expression(datetimes::dt_is_leap_year),
@@ -853,6 +862,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     (
         "polars.arg_where",
         Build::Function(gathering::polars_arg_where),
+    ),
+    (
+        "polars.business_day_count",
+        Build::Function(business::polars_business_day_count),
     ),
     (
         "polars.coalesce",

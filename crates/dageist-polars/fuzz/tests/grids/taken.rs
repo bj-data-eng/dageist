@@ -51,6 +51,16 @@ fn sample() -> DataFrame {
             cast("d", DataType::Date).into(),
             cast("tm", DataType::Time).into(),
             cast("dur", DataType::Duration(TimeUnit::Microseconds)).into(),
+            // A list of dates in each row: the holidays of a business-day call.
+            Series::new(
+                "dl".into(),
+                [
+                    cast("x", DataType::Date),
+                    cast("x", DataType::Date),
+                    cast("x", DataType::Date),
+                ],
+            )
+            .into(),
         ],
     )
     .expect("columns of three rows")
@@ -321,6 +331,17 @@ fn check(
         let receiver_dtype = receiver
             .and_then(|name| frame.schema().get(name).cloned())
             .unwrap_or(DataType::Int64);
+        // The business-day calls take a date and a list of dates, which no other column of the
+        // sample is: the fillers of the other calls stay as they were.
+        let takes_dates = entry
+            .parameters()
+            .iter()
+            .any(|parameter| parameter.name() == "holidays");
+        let dates: &[Option<&str>] = if takes_dates {
+            &[Some("d"), Some("dl")]
+        } else {
+            &[]
+        };
         for filler_column in [
             receiver,
             Some("a"),
@@ -329,7 +350,10 @@ fn check(
             Some("s"),
             Some("dur"),
             Some("tm"),
-        ] {
+        ]
+        .into_iter()
+        .chain(dates.iter().copied())
+        {
             let filler = one_value(filler_column);
             // The call of one value given `given` for the parameter, windowed or not.
             let make = |given: &Expression, windowed: bool| -> Option<Expression> {
@@ -631,6 +655,7 @@ fn window_known() -> Vec<Known<VerdictKind>> {
         .saying("walk: parameter-takes-one-value;")
     }));
     known.push(known_no_key_to_follow());
+    known.push(known_no_filler_for_the_holidays());
     known.push(known_no_text_to_read());
     known.push(
         Known::new(
@@ -664,6 +689,27 @@ fn window_known() -> Vec<Known<VerdictKind>> {
         .saying("duration-is-valid"),
     );
     known
+}
+
+/// The holidays of a business-day call that also needs a number of days or a start and an end,
+/// whose control the grid cannot build: it gives every other expression parameter the one value it
+/// gives the parameter under test, and no one value is a list of dates and a number of days, or a
+/// date, at once. The holidays of `is_business_day`, whose receiver is no parameter, are held.
+fn known_no_filler_for_the_holidays() -> Known<VerdictKind> {
+    Known::new(
+        VerdictKind::Unavailable,
+        Pattern::new().one_of(
+            "parameter",
+            [
+                "Expr.dt.add_business_days(holidays)",
+                "polars.business_day_count(holidays)",
+            ],
+        ),
+        "the call needs a number of days, or a start and an end, which the control gives the same \
+         one value as the holidays, and no one value of the sample is a list of dates and a \
+         number or a date at once; the grids of the business-day calls hold the holidays beside \
+         every class",
+    )
 }
 
 /// The key of a rolling method that follows a column, which the control the grid builds cannot
@@ -821,6 +867,7 @@ fn fill_known() -> Vec<Known<VerdictKind>> {
         .saying("'fill_value' must be a scalar value"),
     );
     known.push(known_no_key_to_follow());
+    known.push(known_no_filler_for_the_holidays());
     known.push(known_no_text_to_read());
     known.push(
         Known::new(

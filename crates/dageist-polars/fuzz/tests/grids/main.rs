@@ -5,6 +5,7 @@ dageist_polars::declare_polars_allocator!();
 
 use dageist_test_support::process as support;
 
+mod business_days;
 mod by_and_bounds;
 mod child;
 mod datetime_constants;
@@ -43,6 +44,7 @@ mod taken;
 mod text_conversions;
 mod timezone;
 mod two_expressions;
+mod typed_lists;
 mod untyped;
 mod value_methods;
 mod window_keys;

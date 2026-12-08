@@ -499,3 +499,41 @@ fn pairs_whose_names_repeat_are_written_as_a_dict() {
         document
     );
 }
+
+#[test]
+fn a_list_typed_in_is_written_as_the_list_python_takes_and_read_back_as_the_same_document() {
+    for text in [
+        "lf.with_columns(pl.col(\"a\").is_in(pl.lit([1, 2, 3])))\n",
+        "lf.with_columns(pl.col(\"a\").is_in(pl.lit([\"x\", \"y\", None])))\n",
+        "lf.with_columns(pl.col(\"a\").is_in(pl.lit([1.5, 2, True])))\n",
+        "lf.with_columns(pl.col(\"a\").is_in(pl.lit([])))\n",
+        "lf.with_columns(pl.col(\"a\").is_in(pl.lit([1, 2], dtype=pl.List(pl.Int8))))\n",
+        "lf.with_columns(\n    pl.col(\"a\")\n    .dt.add_business_days(\n        1,\n        week_mask=[True, True, True, True, True, False, False],\n        holidays=pl.lit([\"2024-03-04\"], dtype=pl.List(pl.Date)),\n        roll=\"forward\",\n    ),\n)\n",
+    ] {
+        let document = read(text, TimeZonePolicy::Validate)
+            .unwrap_or_else(|problem| panic!("{text}: {problem:?}"));
+        assert_eq!(write(&document).expect("written"), text);
+        assert_eq!(
+            read(
+                &write(&document).expect("written"),
+                TimeZonePolicy::Validate
+            )
+            .expect("read"),
+            document
+        );
+    }
+}
+
+#[test]
+fn what_lit_cannot_hold_is_refused_with_the_kinds_it_takes_a_list_of_them_among_them() {
+    let error = read(
+        "lf.with_columns(pl.lit(pl.col(\"a\")))",
+        TimeZonePolicy::Validate,
+    )
+    .expect_err("the text is refused");
+    let reason = error.to_string();
+    assert!(
+        reason.contains("a number, text, a flag or a list of them"),
+        "{reason}"
+    );
+}

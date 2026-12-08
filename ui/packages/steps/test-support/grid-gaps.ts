@@ -144,6 +144,23 @@ function typedFlagStart(): Start {
   };
 }
 
+/**
+ * The start that holds a list typed in, which the host reads no typed text as: the class of dtype
+ * it leads to is the one the census gives a list of whole numbers a document holds.
+ */
+function typedListStart(): Start {
+  const list = census.typedValues.find((value) => value.literal === 'list');
+  if (list === undefined || list.dtype === null) {
+    throw new Error('the census holds no list typed in, or gives it no dtype');
+  }
+  return {
+    kind: 'typedList',
+    name: '[1]',
+    expression: chain(calls(lit({ kind: 'many', items: [{ kind: 'integer', shown: '1' }] }))),
+    leads: valueAfter(new Set([list.dtype]), 'one'),
+  };
+}
+
 /** The first field of the table the steps start from, the connected single value and the connected list. */
 const FIELD = node.source.columns[0];
 const VALUE = node.inputs.find((connected) => connected.kind === 'value');
@@ -182,6 +199,7 @@ export const STARTS: readonly Start[] = [
   typedStart('typedFloat'),
   typedStart('typedText'),
   typedFlagStart(),
+  typedListStart(),
   // What a function gives is the engine's to say, so a function leads to every value place.
   ...FUNCTIONS.map((entry): Start => ({
     kind: 'function',

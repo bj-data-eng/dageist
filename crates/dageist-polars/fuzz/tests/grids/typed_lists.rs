@@ -1,0 +1,552 @@
+//! A list of values typed in, `polars.lit` of a list, held to Polars over grids, both ways.
+//!
+//! Python types a list as one value of the dtype `List(T)`: `lit([1, 2, 3])` is `List(Int64)`,
+//! `lit([])` and `lit([None])` are `List(Null)`, and `lit(values, dtype=List(T))` builds the list
+//! of that dtype, strictly, as the constructor of a series does. The grids cross:
+//!
+//! - every sequence of kinds of element, of none to four, which Python types by the first element
+//!   that is not null and by what follows it, with every dtype a list is given, a list of each
+//!   scalar dtype, each scalar dtype itself and a list of lists;
+//! - every value at the edges of every class, as the one element of a list, with the same dtypes,
+//!   and the texts a moment, a date or a time of day is read from;
+//! - lists of every kind in every place an expression stands, alone in a select and beside a column,
+//!   in `with_columns`, as the key of a window, a group by or a join, in an aggregate, a filter, a
+//!   condition, over a window and as a pivot's aggregate;
+//! - every expression parameter of the catalogue given a list in place of its value, beside a column
+//!   of every class, in a select and in a window;
+//! - `shift` filled with a list.
+//!
+//! A list stands for one value whatever the table has, so a select of one on a table of no rows
+//! gives a row, as a literal does; every cell is asked of the rows and of a table with none.
+//!
+//! What the axes leave out, they say: a list of lists, which a document does not hold, and a dtype
+//! of an array, which a document cannot write.
+
+use dageist_fuzz::grid::Scale;
+use dageist_fuzz::grid::{Choices, Grid, Known, Pattern};
+use dageist_polars_fuzz::axes::{self, Param};
+use dageist_polars_fuzz::doc::{call, chain, column, column_call, many, whole};
+use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
+use dageist_polars_fuzz::lists::{self, Listed};
+use dageist_polars_fuzz::places;
+use dageist_polars_fuzz::world::{Column, World};
+use serde_json::{Value, json};
+
+use super::rolling::{Stand, known_unbuildable};
+
+/// What a list is asked beside: nothing, or a column of whole numbers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Beside {
+    /// The list alone, which is one value whatever the table has.
+    Nothing,
+    /// A column, which the list is met with at each row.
+    AColumn,
+}
+
+fn question() -> Question {
+    Question::any_refusal()
+        .at(Depth::Rows)
+        .with_dtypes()
+        .with_the_empty_table()
+}
+
+/// The case of `item` in a select of the world's table, alone or beside a column.
+fn select_of(item: Value, beside: Beside) -> Result<Case, String> {
+    let mut items = vec![item];
+    if beside == Beside::AColumn {
+        items.push(column("n"));
+    }
+    Case::of_step(
+        "LazyFrame.select",
+        json!({ "exprs": many(items) }),
+        World::get().of(&["Int64"]),
+        Connections::new(),
+    )
+}
+
+#[derive(Default)]
+struct Typed {
+    list: Option<Listed>,
+    word: Option<Option<String>>,
+    beside: Option<Beside>,
+}
+
+fn typed_case(point: &Typed) -> Result<Case, String> {
+    let list = point.list.as_ref().ok_or("no list")?;
+    let word = point.word.as_ref().ok_or("no dtype")?;
+    select_of(
+        list.expression(word.as_deref()),
+        point.beside.ok_or("no neighbour")?,
+    )
+}
+
+fn beside() -> Choices<Beside> {
+    Choices::of(
+        "beside",
+        [("nothing", Beside::Nothing), ("a column", Beside::AColumn)],
+    )
+}
+
+fn typed_grid(name: &'static str, lists: Choices<Listed>) -> Grid<Typed> {
+    Grid::<Typed>::new(name)
+        .axis(lists, |point, list| point.list = Some(list.clone()))
+        .axis(lists::dtype_words_of_run(), |point, word| {
+            point.word = Some(word.clone());
+        })
+        .axis(beside(), |point, beside| point.beside = Some(*beside))
+}
+
+/// What the grids of the places and the parameters name beside the value of a list: where a list
+/// typed in is one value of its dtype that Polars reads as the many values a parameter takes.
+fn known_parameters() -> Vec<Known<Kind>> {
+    let mut known = known_values();
+    known.push(
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new(),
+            "a date that is no business day, given `roll` as `raise` by its default, which Polars \
+             finds when it reads the rows: the data decide",
+        )
+        .saying("is not a business date")
+        .shared(),
+    );
+    known.push(
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().contains_one_of("column", ["List(", "Array("]),
+            "the tables do not measure the method on a list or an array of that element dtype, \
+             which Polars may panic on, so the rule element-dtype-is-measured leaves it out: \
+             stricter by design",
+        )
+        .saying("rule element-dtype-is-measured"),
+    );
+    known.push(
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().one_of("list", ["[]", "[null]", "[null, null]"]),
+            "a list of nulls is a list of the dtype Null, which the tables do not measure, so the \
+             rule element-dtype-is-measured leaves the method out: stricter by design",
+        )
+        .saying("rule element-dtype-is-measured"),
+    );
+    known.push(
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().one_of(
+                "parameter",
+                [
+                    "Expr.approx_quantile(quantile)",
+                    "Expr.arr.count_matches(element)",
+                    "Expr.replace(old)",
+                    "Expr.replace_strict(new)",
+                ],
+            ),
+            "Polars reads a list typed in, given where it takes the values to look for or to put, \
+             as those values: the quantiles that `approx_quantile` asks, the values `replace` \
+             replaces, and the values `replace_strict` gives. The walk reads it through the tables \
+             of a column of lists, which they refuse (#258)",
+        )
+        .saying_one_of(&[
+            "casting from Int",
+            "must be a scalar value in",
+            "failed to determine supertype of list",
+        ]),
+    );
+    known.push(
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().is("parameter", "Expr.is_in(other)"),
+            "Polars takes a list typed in as the collection to look up a list in, as it takes one \
+             given to a list whose elements it nests as deeply, and deprecates it; the form is \
+             omitted, so the walk refuses it by design",
+        )
+        .saying("rule is-in-takes-a-list"),
+    );
+    // A flag or a null divided by a list of flags: the two pairs whose schema is not that of their
+    // rows. The other two give the dtype they plan, or panic, and the tables say so.
+    let flags = ["[true]", "[true, true]", "[true, null]", "[null, true]"];
+    known.push(
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("column", "Boolean")
+                .is("parameter", "Expr.floordiv(other)")
+                .one_of("list", flags),
+            "Polars plans the floor quotient of a flag by a list of flags as a list of flags and \
+             gives a list of 32-bit unsigned whole numbers by the rows, so the dtype of its schema \
+             is not that of its rows, which the walk refuses (a Polars bug candidate, #292)",
+        )
+        .saying("the schema says List(Boolean) and the rows give"),
+    );
+    known.push(
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("column", "Null")
+                .is("parameter", "Expr.truediv(other)")
+                .one_of("list", flags),
+            "Polars plans the quotient of a null by a list of flags as a list of flags and gives a \
+             list of numbers with a fraction by the rows, so the dtype of its schema is not that of \
+             its rows, which the walk refuses (a Polars bug candidate, #292); the floor quotient of \
+             a null by a list of flags panics in both engines, which the tables record as a refusal",
+        )
+        .saying("the schema says List(Boolean) and the rows give"),
+    );
+    known.push(
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().one_of(
+                "parameter",
+                [
+                    "Expr.add(other)",
+                    "Expr.floordiv(other)",
+                    "Expr.truediv(other)",
+                ],
+            ),
+            "lists added or divided are done element by element, and Polars refuses lists of \
+             another length where it reads the rows, which the data decide",
+        )
+        .saying("list lengths differed"),
+    );
+    known.push(
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().contains_one_of("column", ["Array("]).one_of(
+                "parameter",
+                ["Expr.extend_constant(value)", "Expr.index_of(element)"],
+            ),
+            "a list typed in is met by arrays of another width in `extend_constant(value)` and \
+             `index_of(element)`, where Polars casts it to their width and refuses it when it has \
+             another count of elements; the walk does not carry the count of elements of a list \
+             typed in, so it does not tell a list of the width from one of another (#259)",
+        )
+        .saying("not all elements have the specified width"),
+    );
+    known.push(
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("parameter", "Expr.replace_strict(new)"),
+            "Polars reads a list typed in as the values `replace_strict` gives, as many as the \
+             values it replaces, or one, and refuses another count or a dtype it cannot meet the \
+             column with, which the walk does not read (#259)",
+        )
+        .saying_one_of(&[
+            "`new` input for `replace` must have the same length",
+            "failed to determine supertype of",
+        ]),
+    );
+    known.push(
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("parameter", "Expr.replace(old)"),
+            "Polars reads a list typed in as the values `replace` replaces and casts them to the \
+             dtype of a list column, which it refuses for a whole number; the walk does not read \
+             them so (#259)",
+        )
+        .saying("casting from"),
+    );
+    known.push(
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().one_of(
+                "parameter",
+                ["Expr.eq(other)", "Expr.search_sorted(element)"],
+            ),
+            "Polars casts a list of text typed in to the dtype of a list of booleans, dates or \
+             moments it is met by, which it refuses, and the walk does not tell the dtypes of \
+             their elements apart there (#259)",
+        )
+        .saying_one_of(&[
+            "casting from Utf8View to Boolean",
+            "casting from string to date",
+            "casting from string to datetime",
+        ]),
+    );
+    known
+}
+
+/// What the grid of the fill of `shift` names.
+fn known_fills() -> Vec<Known<Kind>> {
+    let mut known = known_values();
+    let nested: Vec<String> = World::get()
+        .classes("column")
+        .iter()
+        .map(|(label, _)| label.to_owned())
+        .collect();
+    let (scalars, nesting): (Vec<_>, Vec<_>) = nested.into_iter().partition(|label| {
+        !label.starts_with("List(") && !label.starts_with("Array(") && label != "Null"
+    });
+    known.push(
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().one_of("column", nesting),
+            "the tables measured the fill of a list, an array or a null with a number, which \
+             Polars refuses to cast to a list, and a list typed in is the one value of its dtype \
+             that Polars fills it with, as a list of the receiver's elements (#258)",
+        )
+        .saying("casting from"),
+    );
+    known.push(
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("column", scalars)
+                .is("place", "window"),
+            "a column of one value in a row, filled with a list typed in, keeps its dtype in the \
+             in-memory engine and drops the fill, and the streaming engine panics, which the walk \
+             refuses in both (a Polars bug candidate, #292)",
+        )
+        .saying("casting from"),
+    );
+    known
+}
+
+/// What the grids of the elements name: a value or a text the dtype the list is given cannot hold
+/// is refused by the step engine as it builds the list, as Python's constructor refuses it, which
+/// the walk does not foretell (#259).
+fn known_values() -> Vec<Known<Kind>> {
+    let mut known = known_unbuildable();
+    known.push(
+        Known::new(
+            Kind::BuildRefusesOnly,
+            Pattern::new().starts("dtype", "List("),
+            "a value of a kind the dtype given to the list reads, that it cannot hold: a whole \
+             number past what the dtype counts, or a text that is no date, moment or time of day: \
+             the step engine refuses the step as it builds the list, as Python's constructor of a \
+             series does, and the walk does not read the values (#259)",
+        )
+        .saying_one_of(&[
+            "could not find an appropriate format to parse",
+            "conversion from",
+            "found value of type Int64: ",
+        ])
+        .shared(),
+    );
+    known
+}
+
+#[test]
+fn a_list_of_every_sequence_of_elements_is_what_polars_says_with_every_dtype() {
+    let question = question();
+    typed_grid("typed-list-sequences", lists::sequences_of_run(4))
+        .judge(|point| question.judge(typed_case(point)))
+        .assert_agree(&known_values(), 2_000);
+}
+
+#[test]
+fn a_list_of_one_value_at_the_edges_is_what_polars_says_with_every_dtype() {
+    let question = question();
+    typed_grid("typed-list-values", lists::of_each_value())
+        .judge(|point| question.judge(typed_case(point)))
+        .assert_agree(&known_values(), 2_000);
+}
+
+#[test]
+fn a_list_of_texts_a_moment_is_read_from_is_what_polars_says_with_every_dtype() {
+    let question = question();
+    typed_grid("typed-list-moments", lists::moment_texts())
+        .judge(|point| question.judge(typed_case(point)))
+        .assert_agree(&known_values(), 200);
+}
+
+/// The lists the grids of the places and of the parameters cross: one of each kind of the
+/// sequences up to two elements, whose first and next elements decide what Python makes of them,
+/// and a list of a date, which is typed as a list of its dtype.
+fn lists_of_each_kind() -> Choices<(Listed, Option<&'static str>)> {
+    let mut axis = Choices::new("list");
+    for (label, list) in lists::sequences(2).iter() {
+        axis = axis.with(label.to_owned(), (list.clone(), None));
+    }
+    for (label, list) in lists::moment_texts().iter().take(1) {
+        axis = axis.with(
+            format!("{label} as List(Date)"),
+            (list.clone(), Some("List(Date)")),
+        );
+    }
+    axis
+}
+
+#[derive(Default)]
+struct Placed {
+    stand: Option<Stand>,
+    list: Option<(Listed, Option<&'static str>)>,
+}
+
+fn placed_case(point: &Placed) -> Result<Case, String> {
+    let (list, word) = point.list.as_ref().ok_or("no list")?;
+    let held = list.expression(*word);
+    let working = World::get().of(&["Int64"]);
+    case_at(point.stand.ok_or("no place")?, held, working)
+}
+
+/// The case of `held` at `stand`.
+fn case_at(stand: Stand, held: Value, working: polars::prelude::DataFrame) -> Result<Case, String> {
+    match stand {
+        Stand::Context(context) => places::at(context, held, working),
+        Stand::Window | Stand::WindowThatJoins => {
+            let mut over = json!({ "partition_by": many(vec![column("k")]) });
+            if stand == Stand::WindowThatJoins {
+                over["mapping_strategy"] = json!({ "choice": "join" });
+            }
+            Case::of_step(
+                "LazyFrame.select",
+                json!({ "exprs": many(vec![dageist_polars_fuzz::doc::then(
+                    held,
+                    [call("Expr.over", over)],
+                )]) }),
+                working,
+                Connections::new(),
+            )
+        }
+        Stand::PivotAggregate => Case::of_step(
+            "LazyFrame.pivot",
+            json!({
+                "on": { "columns": ["k"] },
+                "on_columns": { "table": "on_k" },
+                "index": { "columns": ["n"] },
+                "values": { "columns": ["n"] },
+                "aggregate_function": held,
+            }),
+            working,
+            Connections::new().table(
+                "on_k",
+                polars::prelude::df!("k" => ["a", "b"]).expect("the values"),
+            ),
+        ),
+    }
+}
+
+#[test]
+fn a_list_stands_at_every_place_as_polars_says() {
+    let question = question();
+    Grid::<Placed>::new("typed-list-places")
+        .axis(Stand::axis("place"), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(lists_of_each_kind(), |point, list| {
+            point.list = Some(list.clone());
+        })
+        .judge(|point| question.judge(placed_case(point)))
+        .assert_agree(&known_values(), 200);
+}
+
+/// A call of a method whose parameter `param` is given the list, on a column of a class.
+#[derive(Default)]
+struct Parameter {
+    column: Option<Column>,
+    param: Option<Param>,
+    list: Option<(Listed, Option<&'static str>)>,
+    window: bool,
+}
+
+fn parameter_case(point: &Parameter) -> Result<Case, String> {
+    let column_held = point.column.as_ref().ok_or("no column")?;
+    let param = point.param.as_ref().ok_or("no parameter")?;
+    let (list, word) = point.list.as_ref().ok_or("no list")?;
+    let varied = list.expression(*word);
+    let item = chain(
+        column_call(&column_held.name),
+        vec![call(
+            param.method(),
+            axes::arguments(param, &varied, column_held)?,
+        )],
+    );
+    let working = World::get().of(&[&column_held.label]);
+    let stand = if point.window {
+        Stand::Window
+    } else {
+        super::rolling::select()
+    };
+    case_at(stand, item, working)
+}
+
+/// Every expression parameter of the catalogue, which a quick run keeps one of for each way the
+/// walk and Polars tell them apart: the role of the parameter, whether Polars reads it as one
+/// value, whether it is met with each value of a receiver of one, in a window or not, and the
+/// family of its method.
+fn parameters() -> Choices<Param> {
+    axes::expression_parameters("parameter").one_of_each(
+        Scale::of_run(),
+        "role, reading of one value, broadcasting and family of the method",
+        |_, param| {
+            format!(
+                "{:?} {:?} {} {} {:?}",
+                param.parameter.role(),
+                param.parameter.one_value(),
+                param.parameter.broadcasts(),
+                param.parameter.broadcasts_in_a_window(),
+                param.entry.family()
+            )
+        },
+    )
+}
+
+fn windows() -> Choices<bool> {
+    Choices::of(
+        "where",
+        [("a select", false), ("a window over a key", true)],
+    )
+}
+
+#[test]
+fn a_list_given_as_any_expression_parameter_is_what_polars_says_in_a_select_and_a_window() {
+    let question = question();
+    Grid::<Parameter>::new("typed-list-parameters")
+        .axis(World::get().classes("column"), |point, held| {
+            point.column = Some(held.clone());
+        })
+        .axis(parameters(), |point, param| point.param = Some(*param))
+        .axis(lists_of_each_kind(), |point, list| {
+            point.list = Some(list.clone());
+        })
+        .axis(windows(), |point, window| point.window = *window)
+        .judge(|point| question.judge(parameter_case(point)))
+        .assert_agree(&known_parameters(), 2_000);
+}
+
+/// `shift` of a column, given a list as its fill value.
+#[derive(Default)]
+struct Shifted {
+    column: Option<Column>,
+    list: Option<(Listed, Option<&'static str>)>,
+    stand: Option<Stand>,
+}
+
+fn shifted_case(point: &Shifted) -> Result<Case, String> {
+    let held = point.column.as_ref().ok_or("no column")?;
+    let (list, word) = point.list.as_ref().ok_or("no list")?;
+    let item = chain(
+        column_call(&held.name),
+        vec![call(
+            "Expr.shift",
+            json!({ "n": whole(1), "fill_value": list.expression(*word) }),
+        )],
+    );
+    case_at(
+        point.stand.ok_or("no place")?,
+        item,
+        World::get().of(&[&held.label]),
+    )
+}
+
+#[test]
+fn a_shift_filled_with_a_list_is_what_polars_says_for_every_column() {
+    let question = question();
+    Grid::<Shifted>::new("typed-list-shift-fill")
+        .axis(World::get().classes("column"), |point, held| {
+            point.column = Some(held.clone());
+        })
+        .axis(lists_of_each_kind(), |point, list| {
+            point.list = Some(list.clone());
+        })
+        .axis(
+            Stand::select_only(
+                "the fill is crossed in a select and in a window: a place does not read it \
+                 differently",
+            )
+            .and(Choices::of("place", [("window", Stand::Window)])),
+            |point, stand| point.stand = Some(*stand),
+        )
+        .judge(|point| question.judge(shifted_case(point)))
+        .assert_agree(&known_fills(), 100);
+}

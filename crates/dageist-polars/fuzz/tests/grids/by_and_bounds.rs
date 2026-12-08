@@ -855,7 +855,8 @@ fn forms_grid() -> Verdicts<Outcome> {
 /// What the grids that cross every method of the catalogue leave apart of the methods of this one,
 /// where `axis` is the axis that names the method or the parameter of it that is given: an element
 /// typed in without a dtype beside a receiver Polars cannot cast it to, a number typed in as what
-/// `dot` multiplies by, and the values of a group as the keys that rank one value.
+/// `dot` multiplies by, the values of a group as the keys that rank one value, and a date that
+/// `add_business_days` is given that falls on a day the week mask leaves out.
 pub(super) fn known_in_the_grids_of_every_method(axis: &'static str) -> Vec<Known<Kind>> {
     [
         Known::new(
@@ -907,6 +908,10 @@ pub(super) fn known_in_the_grids_of_every_method(axis: &'static str) -> Vec<Know
              where it meets the values of a group (#252)",
         )
         .saying("should have the same length as the source column length"),
+        super::business_days::a_date_that_is_no_business_day(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().contains_one_of(axis, ["Expr.dt.add_business_days"]),
+        ),
     ]
     .map(Known::shared)
     .into()

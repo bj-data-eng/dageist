@@ -84,7 +84,14 @@ fn measure_the_siblings() {
     let jobs: Vec<_> = dtype_jobs_over(|_| Representative::ALL.to_vec())
         .into_iter()
         .filter(|job| {
-            let measured = measured_classes(job.entry.id().as_str());
+            // A method that is named is measured on more classes than the others: what it needs
+            // them for is what the classes it is measured on without them leave to differ.
+            let id = job.entry.id().as_str();
+            let measured = if SENSITIVE.contains(&id) {
+                &Representative::MEASURED[..]
+            } else {
+                measured_classes(id)
+            };
             [job.receiver, job.argument]
                 .into_iter()
                 .flatten()

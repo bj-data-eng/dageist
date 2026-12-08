@@ -373,7 +373,7 @@ fn every_start_is_a_field_an_input_a_typed_value_a_function_or_nothing_yet() {
 }
 
 #[test]
-fn a_typed_value_is_a_number_text_or_flag_and_the_host_reads_only_the_first_two_kinds() {
+fn a_typed_value_is_a_number_text_flag_or_list_and_the_host_reads_only_the_first_two_kinds() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     let values = typed_values(questions);
@@ -392,7 +392,8 @@ fn a_typed_value_is_a_number_text_or_flag_and_the_host_reads_only_the_first_two_
             ("integer", true),
             ("float", true),
             ("text", true),
-            ("flag", false)
+            ("flag", false),
+            ("list", false)
         ]
     );
     // The class Polars gives each, which the readings the host wrote of typed text hold as well.
@@ -400,6 +401,7 @@ fn a_typed_value_is_a_number_text_or_flag_and_the_host_reads_only_the_first_two_
     assert_eq!(values[1]["dtype"], "Float64");
     assert_eq!(values[2]["dtype"], "String");
     assert_eq!(values[3]["dtype"], "Boolean");
+    assert_eq!(values[4]["dtype"], "List(Int64)");
 }
 
 #[test]

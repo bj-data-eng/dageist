@@ -22,6 +22,7 @@ use dageist_polars::polars_types::from_polars_dtype;
 use dageist_polars_fuzz::axes::{self, Effect};
 use dageist_polars_fuzz::doc::{call, chain, column, column_then, flag, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
+use dageist_polars_fuzz::lists;
 use dageist_polars_fuzz::literals;
 use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::polars_example_dtype;
@@ -178,6 +179,29 @@ fn forms() -> Choices<Form> {
             );
         }
     }
+    // A list typed in is one value of the dtype `List(T)`, whose elements are typed as Python types
+    // them: every sequence of two kinds of element, empty and all null among them, and the list of
+    // one element of every class given the dtype of a list of that class.
+    for (label, list) in lists::sequences(2).iter() {
+        axis = axis.with(
+            labelled(
+                &gathered(&DataType::Int64),
+                &format!("a list typed in {label}"),
+            ),
+            Form::of(list.expression(None)),
+        );
+    }
+    for class in Representative::ALL {
+        if let Some((list, word)) = lists::one_of_class(class) {
+            axis = axis.with(
+                labelled(
+                    &gathered(&polars_example_dtype(class)),
+                    &format!("a list typed in {} as {word}", list.label()),
+                ),
+                Form::of(list.expression(Some(&word))),
+            );
+        }
+    }
     let axis = axis
         .with(
             labelled(&DataType::Null, "a null"),
@@ -187,8 +211,9 @@ fn forms() -> Choices<Form> {
             )),
         )
         .leave_out(
-            "a list typed in",
-            "the editor has no kind for a list typed in, fitting, unfitting or empty",
+            "a list of lists typed in",
+            "a document holds a list of values typed in one deep: the elements it types are \
+             numbers, texts, flags and nulls",
         );
     axes::calls_of_run(axis, |form| form.literal_call.map(|entry| ((), entry)))
 }
@@ -303,6 +328,24 @@ fn is_in_case(point: &Point, right: &DataFrame) -> Result<Case, String> {
 /// What the grid of `is_in` names: the deprecated form and operands the walk cannot type.
 fn known() -> Vec<Known<Kind>> {
     let mut known = Vec::new();
+    // A list typed in whose elements its dtype cannot hold: Python's constructor of a series
+    // refuses it, and the walk does not read the values.
+    known.push(
+        Known::new(
+            Kind::BuildRefusesOnly,
+            Pattern::new().contains_one_of("form", ["a list typed in"]),
+            "a value of a kind the dtype given to the list reads, that it cannot hold: a whole \
+             number past what the dtype counts, or a text that is no date, moment or time of day: \
+             the step engine refuses the step as it builds the list, as Python does, and the walk \
+             does not read the values (#259)",
+        )
+        .saying_one_of(&[
+            "could not find an appropriate format to parse",
+            "conversion from",
+            "found value of type Int64: ",
+        ])
+        .shared(),
+    );
     // The deprecated form: what is looked up in is nested as the value is, which Polars accepts
     // with a warning that it is ambiguous (pola-rs/polars#22149). The rule refuses it.
     for level in ["0 ", "1 "] {

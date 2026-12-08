@@ -533,6 +533,10 @@ fn keys_known() -> Vec<Known<Kind>> {
         known_a_float_key("form"),
         known_a_key_typed_in_beside_a_weighted_method("form"),
         known_cast_target_the_document_cannot_write("form"),
+        super::business_days::a_date_that_is_no_business_day(
+            Kind::PolarsRefusesOnly,
+            methods("form", &["Expr.dt.add_business_days"]).is("class", "Date"),
+        ),
         Known::new(
             Kind::PolarsRefusesOnly,
             methods("form", &["Expr.str.to_date"]).is("class", "String"),

@@ -1524,15 +1524,16 @@ fn gives_one_value_of_literals(expression: &Expression, upto: usize) -> bool {
 /// running sums of them, take the first that is not null, join text, or give the least, the
 /// greatest, the sum, the mean or whether all or any is true of values, or read two of them
 /// together, as an angle, a correlation, a covariance or their rolling forms do, or gather them
-/// into a list, an array or a text, or give the place the one row of them takes, which are one
-/// value where each is, or count the rows, which is one value of any table. A function is no value of literals alone until it is named here; the catalogue's
+/// into a list, an array or a text, or give the place the one row of them takes, or count the
+/// business days between two dates, which are one value where each is, or count the rows, which is one value of any table. A function is no value of literals alone until it is named here; the catalogue's
 /// functions are checked against this list, so that a new one is decided when it is added and not
 /// excused for what it gives many values of.
-const FUNCTIONS_OF_LITERALS: [&str; 26] = [
+const FUNCTIONS_OF_LITERALS: [&str; 27] = [
     "polars.all_horizontal",
     "polars.any_horizontal",
     "polars.arctan2",
     "polars.arg_sort_by",
+    "polars.business_day_count",
     "polars.coalesce",
     "polars.concat_arr",
     "polars.concat_list",

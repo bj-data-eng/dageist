@@ -119,7 +119,7 @@ export type KindView =
   | { readonly kind: 'pairs'; readonly key: KindView; readonly value: KindView };
 
 /** The types of literal a parameter takes, mirroring `ValueType` in the engine's catalogue. */
-export const VALUE_TYPES = ['integer', 'float', 'string', 'date', 'any'] as const;
+export const VALUE_TYPES = ['integer', 'float', 'string', 'date', 'any', 'anyorlist'] as const;
 
 /** The type of a literal typed in. */
 export type ValueTypeView = (typeof VALUE_TYPES)[number];
@@ -723,6 +723,12 @@ export const RULE_NAMES = [
   'append-without-upcast-meets-one-dtype',
   'concat-arr-meets-one-dtype',
   'format-places-are-the-arguments',
+  'typed-list-elements-fit-their-dtype',
+  'typed-list-is-given-a-list-dtype',
+  'typed-list-meets-one-dtype',
+  'holidays-are-a-list-of-dates',
+  'week-mask-has-a-business-day',
+  'week-mask-is-seven-flags',
 ] as const;
 
 /** The name of a rule the engine holds that Polars does not. */

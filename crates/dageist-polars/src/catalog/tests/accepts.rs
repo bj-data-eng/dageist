@@ -286,6 +286,11 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
         }
         given.push(("strict", Argument::Flag(Some(false))));
     }
+    // The sample's dates include one that is no business day, which a start refuses where the rows
+    // run unless it is rolled to the next one that is.
+    if entry.id().as_str() == "Expr.dt.add_business_days" {
+        given.push(("roll", Argument::Choice("forward".to_owned())));
+    }
     // Python's `over` is refused without something to group or order by.
     if entry.id().as_str() == "Expr.over" {
         given.push(("partition_by", many(vec![expression_arg(col("s"))])));

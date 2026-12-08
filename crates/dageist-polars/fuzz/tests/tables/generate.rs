@@ -454,6 +454,40 @@ fn companions(
             }
             others
         }
+        // The days to add beside the holidays that are tested, and a start that is no business day
+        // rolled forward: a date of the sample is a Sunday, which `raise` refuses where the rows are
+        // read, and no dtype decides that.
+        ("Expr.dt.add_business_days", Some("holidays")) => vec![
+            ("n", expression(integer(1))),
+            ("roll", Argument::Choice("forward".to_owned())),
+        ],
+        ("Expr.dt.add_business_days", _) => {
+            vec![("roll", Argument::Choice("forward".to_owned()))]
+        }
+        // The start and the end of a count are dates, each beside one of its own dtype where one is
+        // tested, and dates made of the whole numbers of the sample where the holidays are.
+        ("polars.business_day_count", Some(tested @ ("start" | "end"))) => {
+            let other = if tested == "start" { "end" } else { "start" };
+            stands_in(other)
+                .ok()
+                .map(|held| vec![(other, expression(held))])
+                .unwrap_or_default()
+        }
+        ("polars.business_day_count", Some("holidays")) => {
+            let days = || {
+                method(
+                    super::build::entry("Expr.cast"),
+                    scope.start(),
+                    vec![("dtype", Argument::Dtype(DataType::Date))],
+                )
+                .ok()
+                .map(expression)
+            };
+            ["start", "end"]
+                .into_iter()
+                .filter_map(|name| days().map(|held| (name, held)))
+                .collect()
+        }
         // A key that a sort of places must be given beside the further keys that are tested, and a
         // template of one place beside the one value that is tested, which writes it, as the
         // template of no value is none.
@@ -1615,6 +1649,23 @@ fn context_line(
                 "polars.len" => function(id, Vec::new()),
                 // Two expressions that a function reads together, the column or the values of a
                 // group twice, and the window of two values of a rolling one.
+                // The days between two dates, which the column, or the values of a group, are cast to.
+                "polars.business_day_count" => {
+                    let dates = || {
+                        method(
+                            super::build::entry("Expr.cast"),
+                            scope.start(),
+                            vec![("dtype", Argument::Dtype(DataType::Date))],
+                        )
+                    };
+                    function(
+                        id,
+                        vec![
+                            ("start", expression(dates()?)),
+                            ("end", expression(dates()?)),
+                        ],
+                    )
+                }
                 "polars.arctan2" => function(
                     id,
                     vec![

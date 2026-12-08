@@ -2235,6 +2235,104 @@
       "parameters": []
     },
     {
+      "id": "Expr.dt.add_business_days",
+      "applies": "expression",
+      "grouped": null,
+      "family": "temporal",
+      "name": "dt.add_business_days",
+      "hint": "move by a number of business days",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "n",
+          "shown": "n",
+          "label": "business days",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "week_mask",
+          "shown": "week_mask",
+          "label": "days that count, Monday first",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "other"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "holidays",
+          "shown": "holidays",
+          "label": "days that do not count",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "empty"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "roll",
+          "shown": "roll",
+          "label": "a start that is no business day",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "raise",
+                "shown": "raise"
+              },
+              {
+                "word": "forward",
+                "shown": "forward"
+              },
+              {
+                "word": "backward",
+                "shown": "backward"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "text",
+            "value": "raise"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "raise"
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.dt.base_utc_offset",
       "applies": "expression",
       "grouped": null,
@@ -2502,6 +2600,52 @@
       "head": null,
       "lazy": true,
       "parameters": []
+    },
+    {
+      "id": "Expr.dt.is_business_day",
+      "applies": "expression",
+      "grouped": null,
+      "family": "temporal",
+      "name": "dt.is_business_day",
+      "hint": "true on a business day",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "week_mask",
+          "shown": "week_mask",
+          "label": "days that count, Monday first",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "other"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "holidays",
+          "shown": "holidays",
+          "label": "days that do not count",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "empty"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
     },
     {
       "id": "Expr.dt.is_leap_year",
@@ -15099,6 +15243,86 @@
       ]
     },
     {
+      "id": "polars.business_day_count",
+      "applies": "function",
+      "grouped": null,
+      "family": "start",
+      "name": "business_day_count",
+      "hint": "the business days from the start up to the end, row by row",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "start",
+          "shown": "start",
+          "label": "from",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "end",
+          "shown": "end",
+          "label": "up to",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "week_mask",
+          "shown": "week_mask",
+          "label": "days that count, Monday first",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "other"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "holidays",
+          "shown": "holidays",
+          "label": "days that do not count",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "empty"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "polars.coalesce",
       "applies": "function",
       "grouped": null,
@@ -16799,7 +17023,7 @@
           "label": "value",
           "kind": {
             "kind": "value",
-            "type": "any"
+            "type": "anyorlist"
           },
           "shape": {
             "shape": "one"

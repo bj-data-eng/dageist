@@ -67,6 +67,7 @@ const fn expects(kind: Kind) -> &'static str {
         // No argument holds a date yet, so no argument fits it.
         Kind::Value(ValueType::Date) => "a date",
         Kind::Value(ValueType::Any) => "a number, text or a flag",
+        Kind::Value(ValueType::AnyOrList) => "a number, text, a flag or a list of them",
         Kind::Flag => "a flag",
         Kind::Choice(_) => "a choice",
         Kind::Dtype => "a dtype",
@@ -181,7 +182,10 @@ fn check_kind<A: ArgumentValue>(
         | (Kind::Value(ValueType::Integer), V::Integer)
         | (Kind::Value(ValueType::Float), V::Float)
         | (Kind::Value(ValueType::String), V::String)
-        | (Kind::Value(ValueType::Any), V::Integer | V::Float | V::String | V::Flag)
+        | (
+            Kind::Value(ValueType::Any | ValueType::AnyOrList),
+            V::Integer | V::Float | V::String | V::Flag,
+        )
         | (Kind::Flag, V::Flag)
         | (Kind::Dtype, V::Dtype)
         | (Kind::Duration, V::Duration)
@@ -228,6 +232,14 @@ fn check<A: ArgumentValue>(
         }
         (Shape::Many, other) if purpose == CheckPurpose::Admission => {
             Err(ArgumentError::wrong(name, "a list", &other))
+        }
+        // A list typed in holds values of one deep, never another list.
+        (Shape::One, ArgumentView::Many(items)) if kind == Kind::Value(ValueType::AnyOrList) => {
+            for (at, item) in items.iter().enumerate() {
+                check_kind(name, Kind::Value(ValueType::Any), item.view(), purpose)
+                    .map_err(|error| error.under(ArgumentPart::Item(at)))?;
+            }
+            Ok(())
         }
         (Shape::One | Shape::PerItem(_) | Shape::Many, one) => check_kind(name, kind, one, purpose),
     }

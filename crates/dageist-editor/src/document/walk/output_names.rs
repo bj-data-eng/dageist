@@ -188,6 +188,11 @@ pub(super) fn start_name(
             Some(Value::Expression(first)) => key_name(first, questions)?,
             _ => None,
         },
+        // The days between two dates are named as the start is.
+        "polars.business_day_count" => match start.argument("start") {
+            Some(Value::Expression(first)) => key_name(first, questions)?,
+            _ => None,
+        },
         "polars.when" => match links
             .iter()
             .find(|link| link.entry_id() == "When.then")

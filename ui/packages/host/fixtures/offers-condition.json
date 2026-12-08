@@ -1196,6 +1196,21 @@
       "slots": []
     },
     {
+      "entry": "Expr.dt.add_business_days",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.dt.base_utc_offset",
       "verdict": {
         "kind": "refused",
@@ -1347,6 +1362,21 @@
     },
     {
       "entry": "Expr.dt.hour",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.dt.is_business_day",
       "verdict": {
         "kind": "refused",
         "refusal": {
@@ -5125,6 +5155,21 @@
     },
     {
       "entry": "polars.arg_where",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "an expression starts here only once: a start cannot follow a value"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "polars.business_day_count",
       "verdict": {
         "kind": "refused",
         "refusal": {

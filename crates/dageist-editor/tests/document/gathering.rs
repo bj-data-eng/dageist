@@ -296,6 +296,25 @@ fn a_list_gathered_holds_what_its_expressions_meet_in() {
 }
 
 #[test]
+fn a_list_gathered_of_lists_typed_in_holds_what_they_hold() {
+    // Python Polars 2.2.0: `pl.concat_list(pl.lit([1, 2]), pl.lit([3]))` is `List(Int64)`.
+    let typed =
+        |values: Vec<Value>| chain(call("polars.lit", json!({ "value": many(values) })), vec![]);
+    let walk = selecting(
+        "polars.concat_list",
+        first_and_more(vec![
+            typed(vec![json!({ "integer": 1 }), json!({ "integer": 2 })]),
+            typed(vec![json!({ "integer": 3 })]),
+        ]),
+    );
+    assert_eq!(walk.refusal(), None);
+    assert_eq!(
+        dtype_given(&walk),
+        Some(Dtype::List(Box::new(Dtype::Int64)))
+    );
+}
+
+#[test]
 fn an_array_is_gathered_of_one_unit_at_every_depth() {
     // Python Polars 2.2.0, both engines, with rows and without: `pl.concat_arr` of an array of
     // moments in milliseconds beside one in microseconds is refused for "dtype mismatch", and so is

@@ -116,11 +116,9 @@ pub fn left_out() -> &'static [LeftOut] {
 //
 // - `Expr.str.contains_any`, `replace_many`, `extract_many` and `find_many` take a list of literal
 //   patterns, which Polars matches all at once with Aho-Corasick. A pattern here is one regular
-//   expression typed in; a list of texts, typed or connected from another node, is a kind of its
-//   own, and the many-pattern methods wait for it.
-// - `Expr.dt.add_business_days` and `is_business_day` take `week_mask` and `holidays`, a week of seven
-//   flags and a list of dates, which are lists of literals, and a list of literals typed in, of
-//   flags or of dates, is a kind of its own that does not exist yet.
+//   expression typed in. A list of texts is a value `polars.lit` types in, but these methods read
+//   it as the patterns of one match, not as a value for each row, which no grid holds to Polars
+//   yet, and they wait for their own.
 // - The `*_ranges` functions, `polars.date_ranges`, `datetime_ranges`, `time_ranges`, `int_ranges` and
 //   `linear_spaces`, give a list of values for each row, which waits for a list kind: a step has no
 //   way yet to hold or draw a list that is made of its rows. The functions that give one range, with a
@@ -186,9 +184,9 @@ pub fn left_out() -> &'static [LeftOut] {
 //   they follow, and wait for what each takes. The methods that take no expression argument, or a
 //   value, a place, a count or a separator, are catalogued, on a column of every element dtype:
 //   - `list.concat`, `gather` and the four `set_*` methods, and `arr.dot`, take another list or
-//     array, which is a typed list of literals or a column of the lists' own element dtype, and a
-//     list of literals typed in is a kind that does not exist yet. The `set_*` methods also panic
-//     on a list of `Null`;
+//     array, which is a list typed in with `polars.lit` or a column of the lists' own element
+//     dtype, and no grid holds what they take of a typed list to Polars yet. The `set_*` methods
+//     also panic on a list of `Null`;
 //   - `arr.reverse`, which Python builds as an evaluation of `element().reverse()` over each array,
 //     makes an array that Polars panics on where an aggregate, a cut or a window follows it, with
 //     "not all elements have the specified width", for every element dtype, so it is left out until
@@ -215,10 +213,11 @@ pub fn left_out() -> &'static [LeftOut] {
 //   a column of words where a choice stands.
 // - `by` and `reverse` of `Expr.top_k_by` and `bottom_k_by` take in Python one expression or a list of
 //   them, and one flag or a list with one for each key. The catalogue takes one expression and one
-//   flag, and the list of keys, with a flag for each, waits for a typed list kind.
+//   flag, and the list of keys, with a flag for each, waits for a parameter that takes a list of
+//   flags, which no entry but the week mask of the business-day calls has.
 // - `descending` and `nulls_last` of `polars.arg_sort_by` take in Python one flag or a list with
 //   one for each expression. The catalogue takes one flag for all of them, and the list of flags
-//   waits for a typed list kind, as the flags of `top_k_by` do; `multithreaded` changes no result
+//   waits for a parameter that takes a list of flags, as the flags of `top_k_by` do; `multithreaded` changes no result
 //   and is kept for Python's signature, not offered.
 const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.__abs__", Reason::NeverOffered),
@@ -283,8 +282,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.cumulative_eval", Reason::NotYetCatalogued),
     LeftOut::new("Expr.cut", Reason::Deprecated),
     LeftOut::new("Expr.deserialize", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.dt.add_business_days", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.dt.is_business_day", Reason::NotYetCatalogued),
     LeftOut::new("Expr.exclude", Reason::NotYetCatalogued),
     LeftOut::new("Expr.explode", Reason::NotYetCatalogued),
     LeftOut::new("Expr.ext.storage", Reason::NotYetCatalogued),
@@ -456,7 +453,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("polars.any", Reason::NeverOffered),
     LeftOut::new("polars.approx_n_unique", Reason::NeverOffered),
     LeftOut::new("polars.arange", Reason::NeverOffered),
-    LeftOut::new("polars.business_day_count", Reason::NotYetCatalogued),
     LeftOut::new("polars.collect_all", Reason::NeverOffered),
     LeftOut::new("polars.collect_all_async", Reason::NeverOffered),
     LeftOut::new("polars.concat", Reason::NotYetCatalogued),

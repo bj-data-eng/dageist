@@ -206,6 +206,7 @@ const readSlot: Decode<TypedKind> = readTagged<TypedKind>('kind', {
         case 'string':
         case 'date':
         case 'any':
+        case 'anyorlist':
           return { kind: 'value', type };
         default:
           throw new Error(`${path}: ${type} is no type of literal the contract names`);

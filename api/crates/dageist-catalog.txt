@@ -100,9 +100,9 @@ pub const dageist_catalog::allowed::table::CORE_NESTED: [dageist_catalog::allowe
 pub const dageist_catalog::allowed::table::COUNTS: &str
 pub const dageist_catalog::allowed::table::DTYPES: &str
 pub const dageist_catalog::allowed::table::MEETING: [&str; 16]
-pub const dageist_catalog::allowed::table::NOT_MEASURED: [(&str, &str); 13]
+pub const dageist_catalog::allowed::table::NOT_MEASURED: [(&str, &str); 17]
 pub const dageist_catalog::allowed::table::OPTIONS: &str
-pub const dageist_catalog::allowed::table::SENSITIVE: [&str; 44]
+pub const dageist_catalog::allowed::table::SENSITIVE: [&str; 47]
 pub fn dageist_catalog::allowed::table::dtype_name(dtype: &dageist_engine_contract::types::Dtype) -> alloc::string::String
 pub fn dageist_catalog::allowed::table::has_a_subject(entry: &dageist_catalog::Entry) -> bool
 pub fn dageist_catalog::allowed::table::is_method(entry: &dageist_catalog::Entry) -> bool
@@ -158,6 +158,12 @@ pub const dageist_catalog::allowed::Inner::ALL: [Self; 22]
 pub const fn dageist_catalog::allowed::Inner::class(self) -> dageist_catalog::allowed::Representative
 pub fn dageist_catalog::allowed::Inner::of(dtype: &dageist_engine_contract::types::Dtype) -> core::option::Option<Self>
 pub fn dageist_catalog::allowed::Inner::of_class(class: dageist_catalog::allowed::Representative) -> core::option::Option<Self>
+pub enum dageist_catalog::allowed::ListElement
+pub dageist_catalog::allowed::ListElement::Flag
+pub dageist_catalog::allowed::ListElement::Float
+pub dageist_catalog::allowed::ListElement::Null
+pub dageist_catalog::allowed::ListElement::Text
+pub dageist_catalog::allowed::ListElement::Whole
 pub enum dageist_catalog::allowed::Nested
 pub dageist_catalog::allowed::Nested::ConditionPredicate
 pub dageist_catalog::allowed::Nested::ConditionValue
@@ -314,6 +320,7 @@ pub fn dageist_catalog::allowed::forbids_non_elementwise_key(context: dageist_ca
 pub fn dageist_catalog::allowed::forbids_numbers(entry: &str, numbers: &[(&str, i64)]) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_receiver(entry: &str, receiver: &dageist_engine_contract::types::Dtype) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_repeated_key_names(context: dageist_catalog::allowed::Context) -> core::option::Option<dageist_engine_contract::refusal::Rule>
+pub fn dageist_catalog::allowed::forbids_week_mask(mask: core::option::Option<&[core::option::Option<bool>]>) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::format_refusal(template: &str, arguments: usize) -> core::option::Option<alloc::string::String>
 pub fn dageist_catalog::allowed::governing(entry: &str, context: dageist_catalog::allowed::Context) -> alloc::vec::Vec<dageist_engine_contract::refusal::Rule>
 pub fn dageist_catalog::allowed::is_a_having_predicate(context: dageist_catalog::allowed::Context) -> bool
@@ -350,6 +357,7 @@ pub fn dageist_catalog::allowed::rule_needs_boolean_end(rule: dageist_engine_con
 pub fn dageist_catalog::allowed::rule_refusal(rule: dageist_engine_contract::refusal::Rule) -> dageist_engine_contract::refusal::Refusal
 pub fn dageist_catalog::allowed::rule_refusal_because(rule: dageist_engine_contract::refusal::Rule, said: &impl core::fmt::Display) -> dageist_engine_contract::refusal::Refusal
 pub const fn dageist_catalog::allowed::rule_statement(rule: dageist_engine_contract::refusal::Rule) -> &'static str
+pub fn dageist_catalog::allowed::typed_list_dtype(elements: &[dageist_catalog::allowed::ListElement], given: core::option::Option<&dageist_engine_contract::types::Dtype>) -> core::result::Result<dageist_engine_contract::types::Dtype, (dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::unknown_dtype() -> dageist_engine_contract::types::Dtype
 pub fn dageist_catalog::allowed::width_of_an_array_cut(entry: &str, constants: &[(&str, dageist_catalog::call::Constant)], width: usize) -> core::option::Option<usize>
 pub mod dageist_catalog::call
@@ -408,11 +416,13 @@ pub fn dageist_catalog::call::read_as(call: &dageist_engine_contract::call::Call
 pub fn dageist_catalog::call::time_zones<'a>(call: &'a dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, core::option::Option<&'a str>)>
 pub fn dageist_catalog::call::unread_rounds(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> bool
 pub fn dageist_catalog::call::validate_givens(entry: &dageist_catalog::Entry, given: &[dageist_engine_contract::call::Given]) -> core::result::Result<(), dageist_catalog::ArgumentError>
+pub fn dageist_catalog::call::week_mask_refused(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::call::zfill_too_wide(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<dageist_engine_contract::limits::LimitExceeded>
 pub mod dageist_catalog::choices
 pub const dageist_catalog::choices::AMBIGUOUS: &[&str]
 pub const dageist_catalog::choices::APPROX_QUANTILE_METHOD: &[&str]
 pub const dageist_catalog::choices::BUILD_SIDE: &[&str]
+pub const dageist_catalog::choices::BUSINESS_ROLL: &[&str]
 pub const dageist_catalog::choices::CLOSED: &[&str]
 pub const dageist_catalog::choices::COLUMN_NAMING: &[&str]
 pub const dageist_catalog::choices::CORRELATION_METHOD: &[&str]
@@ -671,12 +681,13 @@ pub dageist_catalog::Shape::One
 pub dageist_catalog::Shape::PerItem(&'static str)
 pub enum dageist_catalog::ValueType
 pub dageist_catalog::ValueType::Any
+pub dageist_catalog::ValueType::AnyOrList
 pub dageist_catalog::ValueType::Date
 pub dageist_catalog::ValueType::Float
 pub dageist_catalog::ValueType::Integer
 pub dageist_catalog::ValueType::String
 impl dageist_catalog::ValueType
-pub const dageist_catalog::ValueType::ALL: [Self; 5]
+pub const dageist_catalog::ValueType::ALL: [Self; 6]
 pub enum dageist_catalog::Variadic
 pub dageist_catalog::Variadic::Args
 pub dageist_catalog::Variadic::Kwargs

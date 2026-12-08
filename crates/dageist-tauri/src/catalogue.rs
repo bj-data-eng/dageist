@@ -45,6 +45,7 @@ enum ValueTypeView {
     String,
     Date,
     Any,
+    AnyOrList,
 }
 
 /// One word of a choice: as Polars spells it, and as it is shown.
@@ -399,6 +400,7 @@ const fn value_type_view(value_type: ValueType) -> ValueTypeView {
         ValueType::String => ValueTypeView::String,
         ValueType::Date => ValueTypeView::Date,
         ValueType::Any => ValueTypeView::Any,
+        ValueType::AnyOrList => ValueTypeView::AnyOrList,
     }
 }
 

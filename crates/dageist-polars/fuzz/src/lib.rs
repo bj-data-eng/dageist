@@ -40,6 +40,7 @@ pub mod axes;
 pub mod doc;
 pub mod extension;
 pub mod judge;
+pub mod lists;
 pub mod literals;
 pub mod panics;
 pub mod parity;

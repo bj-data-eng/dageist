@@ -20,7 +20,9 @@ const integer = (value: number): LiteralView => ({ kind: 'integer', value, shown
 const float = (value: number): LiteralView => ({ kind: 'float', value, shown: String(value) });
 const text = (value: string): LiteralView => ({ kind: 'text', value, shown: `"${value}"` });
 
-const valueOf = (type: 'integer' | 'float' | 'string' | 'date' | 'any'): KindView => ({
+const valueOf = (
+  type: 'integer' | 'float' | 'string' | 'date' | 'any' | 'anyorlist',
+): KindView => ({
   kind: 'value',
   type,
 });
@@ -101,6 +103,19 @@ describe('a typed literal as the argument of a parameter', () => {
       kind: 'float',
       value: 2 ** 60,
     });
+  });
+
+  it('is one value of its own kind where the parameter takes a value or a list of them, for no list can be typed', () => {
+    expect(literalArgument(valueOf('anyorlist'), text('a'))).toEqual({
+      kind: 'string',
+      value: 'a',
+    });
+    expect(literalArgument(valueOf('anyorlist'), integer(4))).toEqual({
+      kind: 'integer',
+      value: 4,
+    });
+    expect(literalArgument(valueOf('anyorlist'), float(4))).toEqual({ kind: 'float', value: 4 });
+    expect(literalArgument(valueOf('anyorlist'), float(Number.NaN))).toBeNull();
   });
 
   it('is the text where the parameter takes a duration, a pattern, a time zone or a path', () => {

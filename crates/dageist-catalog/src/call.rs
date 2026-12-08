@@ -2,13 +2,16 @@
 
 use dageist_engine_contract::limits::{Limit, LimitExceeded};
 use dageist_engine_contract::polars::DurationUse;
-use dageist_engine_contract::{Call, Dtype, Expression, Given, Segment, Start, TimeUnit, Value};
+use dageist_engine_contract::{
+    Call, Dtype, Expression, Given, Rule, Segment, Start, TimeUnit, Value,
+};
 
 use crate::arguments::validate_argument_sequence;
 use crate::moment::{Part, Parts};
 use crate::parsing::Reading;
 use crate::{
-    ArgumentError, ArgumentValue, ArgumentView, DefaultValue, Entry, EntryKind, Kind, ValueType,
+    ArgumentError, ArgumentValue, ArgumentView, DefaultValue, Entry, EntryKind, Kind, Shape,
+    ValueType,
 };
 
 /// Where a call may stand in a document.
@@ -380,6 +383,29 @@ pub fn zfill_too_wide(call: &Call, entry: &Entry) -> Option<LimitExceeded> {
     Limit::ZfillCharacters
         .within(u64::try_from(typed).ok()?)
         .err()
+}
+
+/// What the week mask of a call is refused for, where the call is given one typed in: a list of
+/// flags that is not seven long or has one unset, or has no day on. None where the entry has no
+/// week mask, the call is given none (its default is Monday to Friday) or the mask is no list of
+/// flags.
+#[must_use]
+pub fn week_mask_refused(call: &Call, entry: &Entry) -> Option<(Rule, String)> {
+    let parameter = entry
+        .parameters()
+        .iter()
+        .find(|parameter| parameter.kind() == Kind::Flag && parameter.shape() == Shape::Many)?;
+    let Value::Many(items) = call.argument(parameter.name())? else {
+        return None;
+    };
+    let mask: Vec<Option<bool>> = items
+        .iter()
+        .map(|item| match item {
+            Value::Flag(flag) => Some(*flag),
+            _ => None,
+        })
+        .collect::<Option<_>>()?;
+    crate::allowed::forbids_week_mask(Some(&mask))
 }
 
 /// What an expression is where Polars must read a constant whole number from it, as `as_array` of the

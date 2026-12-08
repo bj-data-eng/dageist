@@ -185,7 +185,7 @@ pub fn filler(param: &Parameter, column: Option<&Column>) -> Result<Value, Strin
         }
         Kind::Value(ValueType::Integer) => doc::integer(1),
         Kind::Value(ValueType::Float) => doc::float(0.5),
-        Kind::Value(ValueType::String | ValueType::Any) => doc::string("a"),
+        Kind::Value(ValueType::String | ValueType::Any | ValueType::AnyOrList) => doc::string("a"),
         Kind::Value(ValueType::Date) => doc::string("2020-01-01"),
         Kind::Choice(words) => doc::choice(words.first().ok_or("a choice of no word")?),
         Kind::Flag => doc::flag(true),
@@ -666,7 +666,7 @@ fn option_values(parameter: &Parameter) -> Vec<(String, Value, Option<usize>)> {
                 written.expression(None)
             });
         }
-        Kind::Value(ValueType::String | ValueType::Any) => vec![
+        Kind::Value(ValueType::String | ValueType::Any | ValueType::AnyOrList) => vec![
             ("a new name".to_owned(), doc::string("rows")),
             ("the name of a column".to_owned(), doc::string("n")),
         ],

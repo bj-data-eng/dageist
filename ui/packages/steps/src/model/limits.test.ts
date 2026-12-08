@@ -24,6 +24,7 @@ describe('the declared gaps', () => {
         'entry polars.arctan2',
         'entry polars.arg_sort_by',
         'entry polars.arg_where',
+        'entry polars.business_day_count',
         'entry polars.coalesce',
         'entry polars.concat_arr',
         'entry polars.concat_list',
@@ -58,6 +59,7 @@ describe('the declared gaps', () => {
         'parameter polars.lit dtype',
         'parameter polars.when constraints',
         'shown literal flag',
+        'shown literal list',
         'shown resolution several',
         'noContext LazyFrame.filter constraints',
         'step LazyFrame.drop',
@@ -76,6 +78,7 @@ describe('the declared gaps', () => {
         'stepParameter LazyFrame.join on',
         'stepParameter LazyFrame.sort more_by',
         'typed flag',
+        'typed list',
       ]),
     );
   });

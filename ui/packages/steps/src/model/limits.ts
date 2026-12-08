@@ -35,6 +35,8 @@ export type StartKind =
   | 'typedText'
   /** A flag, which a document may hold typed in. */
   | 'typedFlag'
+  /** A list of numbers, texts and flags, which a document may hold typed in. */
+  | 'typedList'
   /** A function that starts a chain. */
   | 'function';
 
@@ -127,6 +129,14 @@ const NO_TYPED_FLAG =
 const FLAG_NOT_SHOWN =
   'a flag a document holds typed in as the value of lit is drawn as a function whose value is the literal control, which shows a number or text and no flag, so the value is drawn as its empty label, marked wrong (#177)';
 
+/** Why no list can be typed in. */
+const NO_TYPED_LIST =
+  'a document may hold a list of numbers, texts and flags typed in as the value of lit or as what is_in looks up, which the engine allows, but the host reads typed text as one number or text and never as a list, so the editor has no way to type one';
+
+/** Why a list a document holds is not shown. */
+const LIST_NOT_SHOWN =
+  'a list a document holds typed in as the value of lit is drawn as a function whose value is the literal control, which shows one number or text and no list, so the value is drawn as its empty label, marked wrong';
+
 /** Why the dtypes of an expression that gives several columns are not shown. */
 const SEVERAL_NOT_SHOWN =
   'the editor shows the dtype after a chain only where it gives one column; the dtypes of a chain that gives several are not shown (#177)';
@@ -167,6 +177,7 @@ export const GAPS: readonly Gap[] = [
   entryGap('polars.arctan2', NOT_A_START),
   entryGap('polars.arg_sort_by', NOT_A_START),
   entryGap('polars.arg_where', NOT_A_START),
+  entryGap('polars.business_day_count', NOT_A_START),
   entryGap('polars.coalesce', NOT_A_START),
   entryGap('polars.concat_arr', NOT_A_START),
   entryGap('polars.concat_list', NOT_A_START),
@@ -251,6 +262,8 @@ export const GAPS: readonly Gap[] = [
   ),
   { cover: { kind: 'typed', literal: 'flag' }, reason: NO_TYPED_FLAG },
   { cover: { kind: 'shown', what: 'literal flag' }, reason: FLAG_NOT_SHOWN },
+  { cover: { kind: 'typed', literal: 'list' }, reason: NO_TYPED_LIST },
+  { cover: { kind: 'shown', what: 'literal list' }, reason: LIST_NOT_SHOWN },
   { cover: { kind: 'shown', what: 'resolution several' }, reason: SEVERAL_NOT_SHOWN },
 ];
 

@@ -1,7 +1,7 @@
 //! A default read as a value, against Python's own literal syntax and against
 //! every default the inventory writes.
 
-use crate::{DefaultValue, Kind, ParameterDefault, Role, entries};
+use crate::{DefaultValue, Kind, ParameterDefault, Role, Shape, entries};
 
 use super::inventory::items;
 
@@ -152,6 +152,11 @@ fn every_default_the_catalogue_writes_is_read_as_the_value_its_kind_holds() {
                         ),
                         "{context}"
                     );
+                }
+                // A week mask's default is the tuple of seven flags Python writes, which the builder
+                // gives where none is: no value of the kind, a list of flags, reads it.
+                (Kind::Flag, DefaultValue::Other) => {
+                    assert!(parameter.shape() == Shape::Many, "{context}");
                 }
                 (_, DefaultValue::Other) => panic!("{context}: a default that is not read"),
                 (_, DefaultValue::Required) => {

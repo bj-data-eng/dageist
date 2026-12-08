@@ -1380,6 +1380,7 @@ pub dageist_engine_contract::Rule::GroupedNamesAreDistinct
 pub dageist_engine_contract::Rule::HashSeedIsUnsigned
 pub dageist_engine_contract::Rule::HavingCastsToBoolean
 pub dageist_engine_contract::Rule::HavingGivesOneValue
+pub dageist_engine_contract::Rule::HolidaysAreAListOfDates
 pub dageist_engine_contract::Rule::IntegerBaseFitsThirtyTwoBits
 pub dageist_engine_contract::Rule::IsInTakesAList
 pub dageist_engine_contract::Rule::JoinKeyNamesAreNotRepeated
@@ -1411,13 +1412,18 @@ pub dageist_engine_contract::Rule::StructKeyIsNotFilledWithANumber
 pub dageist_engine_contract::Rule::TimeFormatIsReadable
 pub dageist_engine_contract::Rule::TimeZoneIsValid
 pub dageist_engine_contract::Rule::ToStructNamesAreDistinct
+pub dageist_engine_contract::Rule::TypedListElementsFitTheirDtype
+pub dageist_engine_contract::Rule::TypedListIsGivenAListDtype
+pub dageist_engine_contract::Rule::TypedListMeetsOneDtype
 pub dageist_engine_contract::Rule::ValuesMeetInCount
+pub dageist_engine_contract::Rule::WeekMaskHasABusinessDay
+pub dageist_engine_contract::Rule::WeekMaskIsSevenFlags
 pub dageist_engine_contract::Rule::WindowInputIsNotCounted
 pub dageist_engine_contract::Rule::WindowInputIsNotWidened
 pub dageist_engine_contract::Rule::WrittenNamesAreDistinct
 pub dageist_engine_contract::Rule::ZfillWidthFits
 impl dageist_engine_contract::Rule
-pub const dageist_engine_contract::Rule::ALL: [Self; 63]
+pub const dageist_engine_contract::Rule::ALL: [Self; 69]
 pub fn dageist_engine_contract::Rule::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::Rule::name(self) -> &'static str
 impl core::fmt::Display for dageist_engine_contract::Rule

@@ -749,16 +749,20 @@ pub fn has_a_subject(entry: &catalog::Entry) -> bool {
 /// meets it with another operand or fills, orders or compares by it: arithmetic finds the
 /// supertype of the elements and the other operand, a comparison of lists compares elements that
 /// may have no common supertype, and a fill, a replacement, a search and a shift meet the
-/// elements with the value they are given. A test that runs Polars on every class holds this list
-/// to the methods that need it: a method that is not here judges a list or an array as the class
-/// that stands for it does, and one that is here is measured on [`CORE_NESTED`] as well.
-pub const SENSITIVE: [&str; 44] = [
+/// elements with the value they are given. The business-day calls are here too: their holidays are
+/// a list of dates, and Polars refuses a list of any other element dtype. A test that runs Polars
+/// on every class holds this list to the methods that need it: a method that is not here judges a
+/// list or an array as the class that stands for it does, and one that is here is measured on
+/// [`CORE_NESTED`] as well.
+pub const SENSITIVE: [&str; 47] = [
     "Expr.add",
     "Expr.and_",
     "Expr.append",
     "Expr.approx_quantile",
     "Expr.cast",
     "Expr.diff",
+    "Expr.dt.add_business_days",
+    "Expr.dt.is_business_day",
     "Expr.eq",
     "Expr.eq_missing",
     "Expr.ewm_std",
@@ -786,6 +790,7 @@ pub const SENSITIVE: [&str; 44] = [
     "Expr.truediv",
     "Expr.truncdiv",
     "Expr.xor",
+    "polars.business_day_count",
     "polars.coalesce",
     "polars.concat_arr",
     "polars.concat_list",
@@ -1091,8 +1096,11 @@ pub fn subject_of(entry: &catalog::Entry) -> Option<&'static str> {
 /// pair it is given: the tables measure an option of a function that meets its expressions beside
 /// the first's own dtype, which says nothing of a first beside another, so the walk reads the
 /// pairs, and for `spearman`, which ranks each expression, lifts what only a pair of `pearson`
-/// refuses.
-pub const NOT_MEASURED: [(&str, &str); 13] = [
+/// refuses. `week_mask` of the business-day calls is a list of seven flags, not one flag: it is no
+/// option of the table, and the walk reads it. `roll` of `add_business_days` is what a start that is
+/// no business day gives, and `raise` refuses it where the rows are read: a date of the sample is a
+/// Sunday, so the tables measure the call with `forward`, which the dates do not decide.
+pub const NOT_MEASURED: [(&str, &str); 17] = [
     ("polars.corr", "method"),
     ("polars.corr", "propagate_nans"),
     ("Expr.str.strptime", "strict"),
@@ -1106,6 +1114,10 @@ pub const NOT_MEASURED: [(&str, &str); 13] = [
     ("Expr.arr.head", "as_array"),
     ("Expr.arr.slice", "as_array"),
     ("Expr.arr.tail", "as_array"),
+    ("Expr.dt.add_business_days", "roll"),
+    ("Expr.dt.add_business_days", "week_mask"),
+    ("Expr.dt.is_business_day", "week_mask"),
+    ("polars.business_day_count", "week_mask"),
 ];
 
 // How the tables write a dtype. This is the one place that writes or reads it: Polars' own name,

@@ -571,7 +571,7 @@ fn a_context_line_of_a_form_names_the_option_given_in_place_of_a_parameter_after
 /// with `None`.
 fn chain<T: Copy>(first: T, next: impl Fn(T) -> Option<T>) -> Vec<T> {
     /// More than any list here has, so a chain that loops fails and does not hang.
-    const MOST: usize = 64;
+    const MOST: usize = 96;
     let mut walked = vec![first];
     while let Some(following) = next(walked[walked.len() - 1]) {
         assert!(walked.len() < MOST, "the chain does not end");
@@ -631,7 +631,8 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
         Rule::GroupedNamesAreDistinct => Some(Rule::HashSeedIsUnsigned),
         Rule::HashSeedIsUnsigned => Some(Rule::HavingCastsToBoolean),
         Rule::HavingCastsToBoolean => Some(Rule::HavingGivesOneValue),
-        Rule::HavingGivesOneValue => Some(Rule::IntegerBaseFitsThirtyTwoBits),
+        Rule::HavingGivesOneValue => Some(Rule::HolidaysAreAListOfDates),
+        Rule::HolidaysAreAListOfDates => Some(Rule::IntegerBaseFitsThirtyTwoBits),
         Rule::IntegerBaseFitsThirtyTwoBits => Some(Rule::IsInTakesAList),
         Rule::IsInTakesAList => Some(Rule::JoinKeyNamesAreNotRepeated),
         Rule::JoinKeyNamesAreNotRepeated => Some(Rule::JsonPathIsValid),
@@ -662,8 +663,13 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
         Rule::StructKeyIsNotFilledWithANumber => Some(Rule::TimeFormatIsReadable),
         Rule::TimeFormatIsReadable => Some(Rule::TimeZoneIsValid),
         Rule::TimeZoneIsValid => Some(Rule::ToStructNamesAreDistinct),
-        Rule::ToStructNamesAreDistinct => Some(Rule::ValuesMeetInCount),
-        Rule::ValuesMeetInCount => Some(Rule::WindowInputIsNotCounted),
+        Rule::ToStructNamesAreDistinct => Some(Rule::TypedListElementsFitTheirDtype),
+        Rule::TypedListElementsFitTheirDtype => Some(Rule::TypedListIsGivenAListDtype),
+        Rule::TypedListIsGivenAListDtype => Some(Rule::TypedListMeetsOneDtype),
+        Rule::TypedListMeetsOneDtype => Some(Rule::ValuesMeetInCount),
+        Rule::ValuesMeetInCount => Some(Rule::WeekMaskHasABusinessDay),
+        Rule::WeekMaskHasABusinessDay => Some(Rule::WeekMaskIsSevenFlags),
+        Rule::WeekMaskIsSevenFlags => Some(Rule::WindowInputIsNotCounted),
         Rule::WindowInputIsNotCounted => Some(Rule::WindowInputIsNotWidened),
         Rule::WindowInputIsNotWidened => Some(Rule::WrittenNamesAreDistinct),
         Rule::WrittenNamesAreDistinct => Some(Rule::ZfillWidthFits),
