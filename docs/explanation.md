@@ -1093,7 +1093,7 @@ What Polars does with each is what the tables say, and some of it is not what a 
   array, which is met row by row, as the operand of a method is, so it gives as many values as the two meet, and one list
   that holds every value to look in, a collection imploded or a connected list, is one value met by each. A collection nested
   as deeply as the values it follows, a column of their own dtype, is the form Polars deprecates, so it is
-  [omitted](#the-omitted-forms); a Python list given as `other` waits for a list kind. A join may key on `is_in` of a list or
+  [omitted](#the-omitted-forms); a list given as `other` is [typed in](#lists-typed-in-and-the-business-day-calls). A join may key on `is_in` of a list or
   an array, which Polars meets row by row, and the context table measures it so. `interpolate` waits, `Expr.item` and the functions that give a list of ranges
   are left out, and `left_out.rs` gives the reason of each; the functions that start a range or a repeat are
   [below](#ranges-and-repeats).
@@ -1400,6 +1400,62 @@ What Polars does with each is what the tables say, and some of it is not what a 
   is accepted after one value, which it gives again, and after a count of exactly one, and refused after a count of more; what
   it is for, to find that a table holds one row, is no shape, and the editor, which is strict where the data decide,
   would refuse it there, so what it would accept is a call that gives back what it is given. `left_out.rs` says so.
+
+### Lists Typed In, And The Business-Day Calls
+
+`polars.lit` takes a list of values typed in, as Python's `pl.lit([1, 2, 3])` does: the parameter `value` is of the
+value type `any-or-list`, a number, a text, a flag, or a list of them, and a document holds the list as the
+list of its arguments, written in the text form as the list Python takes. The list is one value of the dtype
+`List(T)`, a one-value shape, whatever it holds. Python types it as the constructor of a series does, and the engine
+holds that to the released Python, element by element:
+
+- Without a dtype the first element that is not null types the list. A whole number or a flag after a number with a
+  fraction is read as one with a fraction, and a flag after a whole number as a whole number; a text beside numbers
+  or flags, a number with a fraction after a whole number, any element after a flag but a flag, and an element of
+  another kind beside a null are refused, by the rule `typed-list-meets-one-dtype`. A list of nothing, or of nulls, is a
+  list of nulls.
+- The dtype given is the dtype of a list, `List(Int8)`, and the elements are read as its elements. A dtype of one value
+  is refused before the elements are read, by `typed-list-is-given-a-list-dtype`; an element of a kind the dtype does not
+  read, a number with a fraction given to whole numbers, a text given to numbers or flags, a whole number or a flag
+  given to text, or a text beside whole numbers given to a date, a moment or a time of day, is refused by
+  `typed-list-elements-fit-their-dtype`. What is left is the values': a whole number past what the dtype holds,
+  `128` as `Int8`, or a text that is no date. The engine's builder refuses them as it builds the list, as Python does,
+  and the walk does not read the values, which the grids name with a `Known` line
+  ([#259](https://github.com/bj-data-eng/dageist/issues/259)). A flag is read as the whole number it counts, a
+  whole number as the number of days, of the unit or of nanoseconds, and a number too wide for `Float32` or `Float16`
+  is infinite, each as Python makes it.
+- Python reads a text given to a length of time as null, silently, where the engine refuses it by the same rule: it is
+  stricter by design, and the words of that refusal are the engine's own, as are those for a number with a fraction or a
+  mix of texts and numbers given to a date, a moment, a time of day or a length of time, where Python's differ. A document holds no dtype of an array, so none is given to a list; the grids leave it out of the axis and say so.
+
+The three rules are held by the grids of `typed_lists.rs` over every sequence of kinds of element, every value at the
+edges of the classes, the texts a moment is read from, every place an expression stands and every parameter that takes
+an expression, and the editor's own tests hold the walk's answers to the document. What a list is made of is the walk's
+to tell, for the rules ask the kinds of the elements and never their values, and so never need the rows.
+
+`is_in` takes a list typed in as `other`, as the values to look up in; it is one value met by each row, as a list
+imploded is. A plain collection a Python caller gives, `is_in([1, 2])`, is the form Polars deprecates, so it stays
+[omitted](#the-omitted-forms). A list typed in given where a method reads values, the quantiles of
+`approx_quantile`, the values `replace` replaces and the values `replace_strict` gives, is read by Polars as those values
+and not as a column of lists, which the tables measure, so the walk refuses it where the tables refuse a list there and
+the grid names each cell ([#258](https://github.com/bj-data-eng/dageist/issues/258)). Two behaviours of Polars the
+grids found are candidates to report to it, recorded on [#292](https://github.com/bj-data-eng/dageist/issues/292): a
+`shift` filled with a list that the in-memory engine ignores and the streaming engine panics on, and a quotient of a
+flag or a null by a list of flags, whose planned schema differs from its rows. The walk refuses both.
+
+`Expr.dt.add_business_days`, `Expr.dt.is_business_day` and `polars.business_day_count` are the calls that count days
+a week allows. `week_mask` is seven flags, Monday first, Python's default the working week; a mask of another length,
+or with a flag left unset, is refused by `week-mask-is-seven-flags`, and one with every day off by
+`week-mask-has-a-business-day`, both whatever the dates are, which `week_mask_refused` in `call.rs` reads from the call's
+own arguments. Polars plans a step with a mask of no day on without a word of it and refuses it when it collects the
+rows, in both engines, on a table with rows or none. `holidays` is a list of dates, typed in with `polars.lit` and the dtype `List(Date)`, or an expression of
+that dtype: Polars takes exactly a list of dates and refuses an expression of any other dtype, whatever the rows,
+when it works out the schema, which `holidays-are-a-list-of-dates` holds for each class of dtype, a number typed without
+a dtype and a nested dtype the tables do not read, beside a receiver of any kind. The receiver is a date or a moment, `n`
+is a whole number of 32 or 64 bits, signed or not, and the two ends of a count are dates. A start that is no business day
+under `roll` as `raise`, and a null among the holidays, are refused where Polars reads the rows, which the data
+decide, so the grids hold them as `Known` lines of the rows; the line of the start is one the grids of every method
+share. The count is an `Int32` for each row, whatever it is given, so a key made of one is judged as the number it is.
 
 ### Functions Of Several Expressions
 
@@ -2431,7 +2487,7 @@ The census holds:
 - The 67 classes of dtype, the 3 shapes of a value, the 3 kinds of place and the
   4 states of a condition.
 - The 5 causes of a refusal, the 3 sources it comes from, its 3 stages and the
-  51 rules the engine holds that Polars does not, each with what it says.
+  69 rules the engine holds that Polars does not, each with what it says.
 - The 4 outcomes of a step, the 4 states of its rows, which are not counted, not
   reached, counted and failed, and the 19 states a step can be reported in: its
   outcome, the cause where it was refused, its rows, and what came before it,
@@ -2492,6 +2548,11 @@ Today the declared gaps are these:
 - A flag typed in. A document may hold one as the value of `lit`, but the host
   reads typed text as a number or as text and never as a flag, so the editor has
   no way to type one ([#177](https://github.com/bj-data-eng/dageist/issues/177)).
+- A list typed in. A document may hold one as the value of `lit` or as what `is_in` looks up, but the host
+  reads typed text as one number or text and never as a list, so the editor has no way to type one, and a
+  list a document holds is drawn by the literal control, which shows one number or text, so the value is drawn as its
+  empty label, marked wrong. The census lists it as a typed value of the class `List(Int64)`, the grid test runs a start
+  of it, and the view declares both gaps in `limits.ts`; no list editor is drawn.
 - A flag a document holds as the value of `lit`, which the editor does not show.
   The start is drawn as a function and its value by the literal control, which
   shows a number or text, so the value is drawn as its empty label, marked wrong
@@ -2501,7 +2562,7 @@ Today the declared gaps are these:
   it shows the dtype after a chain only where it is one column
   ([#177](https://github.com/bj-data-eng/dageist/issues/177)).
 
-A document holds a number, text or a flag as the value of `lit` and no other value
+A document holds a number, text, a flag or a list of them as the value of `lit` and no other value
 typed in: a date, a time, a moment or a length of time is not a literal a document
 holds, and the engine allows none as a start. A date is read from typed text as
 the text of the day, with the class `Date`, and a duration as text with no class,
@@ -3965,6 +4026,14 @@ The grids are in `crates/dageist-polars/fuzz/tests/grids/`:
   column of every class and dtype, imploded once and twice, a literal and a null of every class, a literal followed by
   each call that keeps it, a connected list), with `nulls_equal` both ways, as a value and as a join's key, and
   `implode` of every column with the dtype it gives at each place.
+- `typed_lists.rs` holds `polars.lit` of a list typed in: every sequence of kinds of element, of none to three and the
+  first of the longer ones, with every dtype of an element a document writes as a list and as one value; one element
+  at the edges of every class; the texts a date, a moment or a time of day is read from; every place an expression
+  stands; every parameter that takes an expression, in a select and in a window; and a `shift` filled with a list.
+- `business_days.rs` holds the business-day calls: every class as the receiver of `add_business_days` with each roll,
+  and of `is_business_day`; the number of days in every form; every week mask of the lengths, flags and unset flags
+  that decide; the holidays in every form beside every class; the two ends of a count of every class; the two ends of a count
+  as many values as the rows, one value and two values, each beside each; and each call at every place.
 - `group.rs` holds [a step that groups](#the-step-that-groups): a key of every class in every form, with
   `maintain_order` unset, true and false; every aggregate, by position and by name, with its dtype; every call that
   does not aggregate, alone and around the first value, which gives a list of its dtype for each group; every
