@@ -4445,9 +4445,13 @@ and invalidates the epoch. [The contract's errors](../crates/dageist-engine-cont
 
 The core reuses successful worked results within one workspace. Each lookup
 checks the issuing generation, the node and document content, and the input
-identities. For supported regular files on Unix the source check uses the
-canonical path, file identity, size and timestamps. The host checks the
-workspace snapshot and the observed files before retaining staged results.
+identities. The source check uses the canonical path, file identity, size and
+timestamps for supported regular files on Unix and local NTFS drives on
+Windows. Windows checks that the path used for the scan resolves to the same
+file and bypasses reuse while a writer holds it open. Recent NTFS changes need
+a second observation once the timestamp can distinguish another change. The
+host checks the workspace snapshot and the observed files before retaining
+staged results.
 Parked output frames let the worker retire while idle.
 [Worked-result cache](../src/worked_cache.rs)
 

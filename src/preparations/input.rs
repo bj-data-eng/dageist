@@ -87,7 +87,7 @@ impl Key {
         SourceVersion::observe(Path::new(&self.file.path)).as_ref() == Some(&self.version)
     }
 
-    #[cfg(all(test, unix))]
+    #[cfg(all(test, any(unix, windows)))]
     pub(super) fn is_current(&self, session: &Session) -> bool {
         self.matches_session(session) && self.source_matches_publication()
     }
@@ -112,7 +112,7 @@ impl Key {
         Lineage::supported(prior, target) != Lineage::supported(live, target)
     }
 
-    #[cfg(all(test, unix))]
+    #[cfg(all(test, any(unix, windows)))]
     fn depends_on(&self, node: &NodeId) -> bool {
         self.source == *node || self.ancestors.iter().any(|ancestor| ancestor.node == *node)
     }
@@ -309,7 +309,7 @@ impl PreparedInput {
     }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(all(test, any(unix, windows)))]
 pub(super) mod tests {
     use std::fs;
     use std::path::PathBuf;
@@ -503,6 +503,7 @@ pub(super) mod tests {
         assert!(before.source_is_current());
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_source_reached_by_a_symlink_is_not_eligible_for_preparation() {
         use std::os::unix::fs::symlink;

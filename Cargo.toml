@@ -19,6 +19,9 @@ dageist-engine-contract = { path = "crates/dageist-engine-contract", version = "
 dageist-graph = { path = "crates/dageist-graph", version = "=0.1.0" }
 dageist-workspace = { path = "crates/dageist-workspace", version = "=0.1.0" }
 
+[target.'cfg(windows)'.dependencies]
+windows-namespace-request-sys = "=0.5.4"
+
 [dev-dependencies]
 dageist-fuzz = { path = "crates/dageist-fuzz", features = ["property"] }
 dageist-polars = { path = "crates/dageist-polars", version = "=0.1.0", features = ["test-util"] }

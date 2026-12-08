@@ -1,7 +1,5 @@
 //! Drive the real publication paths at explicit completion points.
 
-#![cfg(unix)]
-
 use std::fs;
 use std::path::PathBuf;
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
