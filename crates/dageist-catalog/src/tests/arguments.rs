@@ -105,7 +105,7 @@ fn an_argument_of_another_kind_than_its_parameter_is_refused_with_both_named() {
             "polars.lit",
             "value",
             Argument::Columns,
-            "a number, text or a flag",
+            "a number, text, a flag or a list of them",
             "column names",
         ),
         (
@@ -288,7 +288,22 @@ fn lit_takes_a_value_of_any_type_a_step_can_type() {
     }
     let with_dtype = vec![("value", Argument::Integer), ("dtype", Argument::Dtype)];
     assert!(given("polars.lit", with_dtype).is_ok());
-    assert!(given("polars.lit", vec![("value", Argument::Many(vec![]))]).is_err());
+    // A list typed in, of nothing, of values or of a null, is a value of a list; a list in a list,
+    // a list of names and a list of expressions are not.
+    for items in [
+        vec![],
+        vec![Argument::Integer, Argument::Float],
+        vec![Argument::Text, Argument::Flag],
+    ] {
+        assert!(given("polars.lit", vec![("value", Argument::Many(items))]).is_ok());
+    }
+    for items in [
+        vec![Argument::Many(vec![Argument::Integer])],
+        vec![Argument::Columns],
+        vec![Argument::Expression],
+    ] {
+        assert!(given("polars.lit", vec![("value", Argument::Many(items))]).is_err());
+    }
 }
 
 #[test]

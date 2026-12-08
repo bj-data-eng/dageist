@@ -20,6 +20,10 @@
       "literal": "flag"
     },
     {
+      "kind": "typed",
+      "literal": "list"
+    },
+    {
       "kind": "function",
       "entry": "polars.all_horizontal"
     },
@@ -38,6 +42,10 @@
     {
       "kind": "function",
       "entry": "polars.arg_where"
+    },
+    {
+      "kind": "function",
+      "entry": "polars.business_day_count"
     },
     {
       "kind": "function",
@@ -185,6 +193,11 @@
       "literal": "flag",
       "dtype": "Boolean",
       "readable": false
+    },
+    {
+      "literal": "list",
+      "dtype": "List(Int64)",
+      "readable": false
     }
   ],
   "typedReadings": [
@@ -283,6 +296,30 @@
     },
     {
       "slot": {
+        "kind": "value",
+        "type": "anyorlist"
+      },
+      "literal": "integer",
+      "dtype": "Int32"
+    },
+    {
+      "slot": {
+        "kind": "value",
+        "type": "anyorlist"
+      },
+      "literal": "text",
+      "dtype": "String"
+    },
+    {
+      "slot": {
+        "kind": "value",
+        "type": "anyorlist"
+      },
+      "literal": "float",
+      "dtype": "Float64"
+    },
+    {
+      "slot": {
         "kind": "duration"
       },
       "literal": "text",
@@ -332,7 +369,7 @@
     "path",
     "pairs"
   ],
-  "valueTypes": ["integer", "float", "string", "date", "any"],
+  "valueTypes": ["integer", "float", "string", "date", "any", "anyorlist"],
   "parameterShapes": ["one", "many", "perItem"],
   "parameterForms": [
     {
@@ -351,6 +388,12 @@
       "shape": "many",
       "kind": {
         "kind": "field"
+      }
+    },
+    {
+      "shape": "many",
+      "kind": {
+        "kind": "flag"
       }
     },
     {
@@ -450,6 +493,13 @@
       "kind": {
         "kind": "value",
         "type": "any"
+      }
+    },
+    {
+      "shape": "one",
+      "kind": {
+        "kind": "value",
+        "type": "anyorlist"
       }
     },
     {
@@ -681,6 +731,10 @@
       "statement": "a having's predicate must give one value for each group: the values of the group, as a column or a method that keeps some of them gives, are a list that Polars cannot cast to a Boolean when it runs the rows, so give an aggregate such as the sum, the first value, whether all are true, or a count compared with a number"
     },
     {
+      "name": "holidays-are-a-list-of-dates",
+      "statement": "the holidays a business-day call is given are a list of dates, an expression of the dtype `List(Date)`: Polars refuses an expression of any other dtype when it works out the schema, with `dtype of holidays list must be List(Date)`, whatever the rows, in both its engines, on a table with rows or none, and whatever the receiver is: a number typed without a dtype, a null, a date or a moment, a list of numbers, of texts, of moments or of lists, an array and a struct, and a list typed in without elements, which is a list of nulls; a list of dates typed in, a column of lists of dates and a null given the dtype of a list of dates are read, and the rows may still refuse a null among the dates"
+    },
+    {
       "name": "integer-base-fits-thirty-two-bits",
       "statement": "the base `to_integer` is given, where it is typed in, is a whole number that an unsigned whole number of 32 bits holds, from nothing to 4294967295: Polars casts it to one, strictly, and refuses a base below nothing or past that, whatever the text, in both its engines, on a table with rows or none; a base that is no base of a number, as 0, 1 and one above 36 are, it refuses only where it reads a text, which the rows decide"
     },
@@ -778,7 +832,7 @@
     },
     {
       "name": "struct-arithmetic-needs-numbers",
-      "statement": "arithmetic with a struct needs its fields to be numbers: Polars refuses the absolute value, the negation, the sign, a clip and a power of a struct whatever its fields are, and the sum, the difference, the product and the quotients of one that has a field of text, a date, a moment or a time"
+      "statement": "arithmetic with a struct needs its fields to be numbers: Polars refuses the absolute value, the negation, the sign, a clip and a power of a struct whatever its fields are, the sum, the difference, the product and the quotients of one that has a field of text, a date, a moment or a time, and every operator of a struct and a list, whatever the fields and the values"
     },
     {
       "name": "struct-is-filled-forward-or-backward",
@@ -805,8 +859,28 @@
       "statement": "no two names given to the fields of a struct that a list or an array is made may be alike: Polars 2.2.0 accepts them and builds a struct that disagrees with itself, as its dtype and its series hold two fields of one name, and refuses the same names for a struct made of columns or renamed"
     },
     {
+      "name": "typed-list-elements-fit-their-dtype",
+      "statement": "the elements of a list typed in, given the dtype of a list, are each of a kind that dtype reads: Python's constructor refuses a number with a fraction given to whole numbers, a text given to numbers or to flags, a whole number or a flag given to text, and a text beside whole numbers or flags given to a date, a moment or a time of day, whatever the value, in both its engines, on a table with rows or none; a value of a kind it reads, one too wide for it or a text that is no moment, is for the value to say; and a text given to a length of time is refused although Python reads it as a null, silently, which makes the rule stricter than Python there"
+    },
+    {
+      "name": "typed-list-is-given-a-list-dtype",
+      "statement": "a list typed in is given the dtype of a list, or of nothing: Python builds it as the one value of a series of that dtype and refuses the dtype of one value, such as a whole number or a text, before it asks Polars, whatever the elements, in both its engines, on a table with rows or none"
+    },
+    {
+      "name": "typed-list-meets-one-dtype",
+      "statement": "the elements of a list typed in without a dtype are read as one dtype: Python types the list by its first element that is not null, reads a whole number or a flag after a number with a fraction, a flag after a whole number, and refuses any other later element, a text beside numbers or flags, and any element of another kind beside a null, whatever the values, in both its engines, on a table with rows or none; a list of nothing, or of nulls, is a list of nulls"
+    },
+    {
       "name": "values-meet-in-count",
       "statement": "the values a call meets must be one value, which meets each of the others, or as many as one another: a count of values that the data or the arguments decide, as the first values of a column or the values that differ are, is not the table's rows and not another count it is not known to equal, and a replacement's new values and default are not a count of more than one value beside the one value they are met by: Polars' in-memory engine broadcasts the one value to them and not they to it, and refuses them as of another length, where its streaming engine, which a step runs on, runs a default of the rows beside one value, which the rule refuses for both"
+    },
+    {
+      "name": "week-mask-has-a-business-day",
+      "statement": "a week mask has a day that counts: Polars refuses a mask of seven days that are all off when it collects the rows, not when it works out the schema, with \"`week_mask` must have at least one business day\", whatever the dates, in both its engines, on a table with rows or none"
+    },
+    {
+      "name": "week-mask-is-seven-flags",
+      "statement": "a week mask is seven flags, Monday first, each true or false: Python reads a sequence of booleans of that length and refuses another length, with `expected a sequence of length 7`, and a flag that is unset, with `'None' is not an instance of 'bool'`, before it asks Polars, whatever the dates, in both its engines, on a table with rows or none"
     },
     {
       "name": "window-input-is-not-counted",

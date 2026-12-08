@@ -261,6 +261,31 @@ label = "from the end"
 name = "degrees"
 hint = "an angle in radians, in degrees"
 
+[entries."Expr.dt.add_business_days"]
+name = "dt.add_business_days"
+hint = "move by a number of business days"
+
+[entries."Expr.dt.add_business_days".parameters.n]
+name = "n"
+label = "business days"
+
+[entries."Expr.dt.add_business_days".parameters.week_mask]
+name = "week_mask"
+label = "days that count, Monday first"
+
+[entries."Expr.dt.add_business_days".parameters.holidays]
+name = "holidays"
+label = "days that do not count"
+
+[entries."Expr.dt.add_business_days".parameters.roll]
+name = "roll"
+label = "a start that is no business day"
+
+[entries."Expr.dt.add_business_days".parameters.roll.choices]
+raise = "raise"
+forward = "forward"
+backward = "backward"
+
 [entries."Expr.dt.base_utc_offset"]
 name = "dt.base_utc_offset"
 hint = "the offset of the zone from UTC, without daylight saving"
@@ -341,6 +366,18 @@ d = "d"
 [entries."Expr.dt.hour"]
 name = "dt.hour"
 hint = "the hour"
+
+[entries."Expr.dt.is_business_day"]
+name = "dt.is_business_day"
+hint = "true on a business day"
+
+[entries."Expr.dt.is_business_day".parameters.week_mask]
+name = "week_mask"
+label = "days that count, Monday first"
+
+[entries."Expr.dt.is_business_day".parameters.holidays]
+name = "holidays"
+label = "days that do not count"
 
 [entries."Expr.dt.is_leap_year"]
 name = "dt.is_leap_year"
@@ -4313,6 +4350,26 @@ label = "values"
 [entries."polars.mean_horizontal".parameters.ignore_nulls]
 name = "ignore_nulls"
 label = "skip missing values"
+
+[entries."polars.business_day_count"]
+name = "business_day_count"
+hint = "the business days from the start up to the end, row by row"
+
+[entries."polars.business_day_count".parameters.start]
+name = "start"
+label = "from"
+
+[entries."polars.business_day_count".parameters.end]
+name = "end"
+label = "up to"
+
+[entries."polars.business_day_count".parameters.week_mask]
+name = "week_mask"
+label = "days that count, Monday first"
+
+[entries."polars.business_day_count".parameters.holidays]
+name = "holidays"
+label = "days that do not count"
 
 [entries."polars.coalesce"]
 name = "coalesce"

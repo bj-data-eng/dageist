@@ -79,6 +79,7 @@
 #   hash-seed-is-unsigned: the seed `hash` is given, where it is typed in, is a whole number from nothing: Python passes it to Polars as an unsigned whole number of 64 bits and refuses a seed below nothing before it asks Polars, whatever the values, on a table with rows or none.
 #   having-casts-to-boolean: a having's predicate must be a value Polars casts to a Boolean to keep a group or not: a Boolean, a number, or null where it stands alone, and not text, a date, a list or a struct, which it refuses when it runs the rows; beside another predicate, which Polars combines it with as the predicates of a filter are, it must be a Boolean.
 #   having-gives-one-value: a having's predicate must give one value for each group: the values of the group, as a column or a method that keeps some of them gives, are a list that Polars cannot cast to a Boolean when it runs the rows, so give an aggregate such as the sum, the first value, whether all are true, or a count compared with a number.
+#   holidays-are-a-list-of-dates: the holidays a business-day call is given are a list of dates, an expression of the dtype `List(Date)`: Polars refuses an expression of any other dtype when it works out the schema, with `dtype of holidays list must be List(Date)`, whatever the rows, in both its engines, on a table with rows or none, and whatever the receiver is: a number typed without a dtype, a null, a date or a moment, a list of numbers, of texts, of moments or of lists, an array and a struct, and a list typed in without elements, which is a list of nulls; a list of dates typed in, a column of lists of dates and a null given the dtype of a list of dates are read, and the rows may still refuse a null among the dates.
 #   integer-base-fits-thirty-two-bits: the base `to_integer` is given, where it is typed in, is a whole number that an unsigned whole number of 32 bits holds, from nothing to 4294967295: Polars casts it to one, strictly, and refuses a base below nothing or past that, whatever the text, in both its engines, on a table with rows or none; a base that is no base of a number, as 0, 1 and one above 36 are, it refuses only where it reads a text, which the rows decide.
 #   is-in-takes-a-list: is_in must be given a list or an array to look the value up in, or a collection imploded, and not a collection nested as deeply as the value it follows, as a column of its own dtype is: Polars deprecates that form as ambiguous (pola-rs/polars#22149) and panics on one value looked up in another, so give a list, or the collection imploded.
 #   join-key-names-are-not-repeated: a join may not pair the same two output column names twice: where two keys on one side are named alike, the keys they are paired with must be named differently.
@@ -103,14 +104,19 @@
 #   rolling-min-samples-fits-the-window: the samples a rolling window needs to give a value may be no more than the window holds: Polars refuses a `min_samples` above the `window_size` of the sum, the smallest, the largest, the mean, the median, the standard deviation, the variance, a quantile and a rank of a window of a count of values, and the correlation and the covariance of two such windows, whatever the values, in its in-memory engine, and in its streaming engine where the values the window follows hold any, as one value or the rows of a table with rows do; where they hold none, as on a table with no rows or after a condition that keeps no row, its streaming engine gives nothing; the skew and the kurtosis give nothing for it and are not refused.
 #   rolling-values-are-not-a-struct: the mean, the median, a quantile, the standard deviation and the variance of the values in a window may not be asked of a struct: Polars casts the struct to numbers field by field, and panics where it reads the rows, whatever the window, the key and the fields, in both its engines; take the statistic of a field of the struct.
 #   strptime-dtype-is-a-time: the dtype `strptime` is given is `Date`, `Datetime` or `Time`: Python reads it to choose the method it calls and refuses any other before it asks Polars, whatever the text, saying that `dtype` must be of type {Date, Datetime, Time}.
-#   struct-arithmetic-needs-numbers: arithmetic with a struct needs its fields to be numbers: Polars refuses the absolute value, the negation, the sign, a clip and a power of a struct whatever its fields are, and the sum, the difference, the product and the quotients of one that has a field of text, a date, a moment or a time.
+#   struct-arithmetic-needs-numbers: arithmetic with a struct needs its fields to be numbers: Polars refuses the absolute value, the negation, the sign, a clip and a power of a struct whatever its fields are, the sum, the difference, the product and the quotients of one that has a field of text, a date, a moment or a time, and every operator of a struct and a list, whatever the fields and the values.
 #   struct-is-filled-forward-or-backward: a struct is filled by a strategy only forward or backward: Polars refuses the smallest, the largest, the mean, zero and one where the struct holds a null, which a pivot's missing cells make, and does nothing where it holds none.
 #   struct-is-no-bound-of-a-literal: a struct may not be the bound of the clip of a literal: Polars reads the struct as the bound of the number it clips through a kernel that borrows the number's series from it, and panics, in both its engines, where the literal is a number, and refuses the clip of a text, a flag or a null; clip a field of the struct, or clip a column.
 #   struct-key-is-not-filled-with-a-number: a struct may not be filled with a number typed without a dtype, or one that the calls that keep it open make of it, where it is a key of a group by: Polars fills it with a struct of the number, and its streaming engine panics where the filled struct is a key of the groups, or refuses the cast of the number to a text field of the struct; fill the struct with a struct, or fill its fields.
 #   time-format-is-readable: the format given to a method that reads text as a date or a moment, where it is exact, is one Polars can compile: it refuses a format with the hours or the minutes without the other, with the seconds and no hours, or with a 12-hour clock without a meridiem or a meridiem without a 12-hour clock, whatever the text, in both its engines, on a table with rows or none; it compiles no such format for a time of day, nor for a method that is not exact, which reads the text the rows hold.
 #   time-zone-is-valid: a time zone must be one Polars reads: a name of the time zone database or a fixed offset, and not, for the moment a method of text reads by a format that holds no offset, the selector `*`, which stands for every zone in a dtype and is no zone a moment is made in. Where the format is given, Polars refuses it, in both its engines, whatever the text, on a table with rows or none. Where it infers the format it refuses it as soon as it reads a row, but for a call that is not strict, whose moments are all null: in both engines for `earliest` and `latest` and in the in-memory engine for `raise` and `null`, whose streaming engine refuses them, and for a table with no rows, which both give an empty column. The walk refuses it there too, as a moment of no zone gives nothing a later step can read.
 #   to-struct-names-are-distinct: no two names given to the fields of a struct that a list or an array is made may be alike: Polars 2.2.0 accepts them and builds a struct that disagrees with itself, as its dtype and its series hold two fields of one name, and refuses the same names for a struct made of columns or renamed.
+#   typed-list-elements-fit-their-dtype: the elements of a list typed in, given the dtype of a list, are each of a kind that dtype reads: Python's constructor refuses a number with a fraction given to whole numbers, a text given to numbers or to flags, a whole number or a flag given to text, and a text beside whole numbers or flags given to a date, a moment or a time of day, whatever the value, in both its engines, on a table with rows or none; a value of a kind it reads, one too wide for it or a text that is no moment, is for the value to say; and a text given to a length of time is refused although Python reads it as a null, silently, which makes the rule stricter than Python there.
+#   typed-list-is-given-a-list-dtype: a list typed in is given the dtype of a list, or of nothing: Python builds it as the one value of a series of that dtype and refuses the dtype of one value, such as a whole number or a text, before it asks Polars, whatever the elements, in both its engines, on a table with rows or none.
+#   typed-list-meets-one-dtype: the elements of a list typed in without a dtype are read as one dtype: Python types the list by its first element that is not null, reads a whole number or a flag after a number with a fraction, a flag after a whole number, and refuses any other later element, a text beside numbers or flags, and any element of another kind beside a null, whatever the values, in both its engines, on a table with rows or none; a list of nothing, or of nulls, is a list of nulls.
 #   values-meet-in-count: the values a call meets must be one value, which meets each of the others, or as many as one another: a count of values that the data or the arguments decide, as the first values of a column or the values that differ are, is not the table's rows and not another count it is not known to equal, and a replacement's new values and default are not a count of more than one value beside the one value they are met by: Polars' in-memory engine broadcasts the one value to them and not they to it, and refuses them as of another length, where its streaming engine, which a step runs on, runs a default of the rows beside one value, which the rule refuses for both.
+#   week-mask-has-a-business-day: a week mask has a day that counts: Polars refuses a mask of seven days that are all off when it collects the rows, not when it works out the schema, with "`week_mask` must have at least one business day", whatever the dates, in both its engines, on a table with rows or none.
+#   week-mask-is-seven-flags: a week mask is seven flags, Monday first, each true or false: Python reads a sequence of booleans of that length and refuses another length, with `expected a sequence of length 7`, and a flag that is unset, with `'None' is not an instance of 'bool'`, before it asks Polars, whatever the dates, in both its engines, on a table with rows or none.
 #   window-input-is-not-counted: a window takes a value as long as its group, and a count of values that the data or the arguments decide is not, nor is the one value that a method took of one value, unless the window joins the values of a group into a list or explodes them; and a call that ranks the rows of the group by the one value that a method took of one value is refused whatever the window joins, for the ranking needs a key as long as the group.
 #   window-input-is-not-widened: a window takes a value as long as its input, and a value of one row that a part widens, as dt.replace's parts do, is not: Polars refuses the length of its output.
 #   written-names-are-distinct: the columns that the items of a select or of with_columns write must be named differently: an unnest and a field read write the names of the fields, and Polars refuses two items that write one name.
@@ -124,7 +130,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 34200 combinations: 23591 allowed; 4586 refused when Polars resolved the schema, 6023 when it ran the rows, 0 when it ran the empty table.
+# 34470 combinations: 23792 allowed; 4614 refused when Polars resolved the schema, 6064 when it ran the rows, 0 when it ran the empty table.
 #
 ChainedThen.otherwise | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed -
 ChainedThen.otherwise | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed -
@@ -7236,6 +7242,96 @@ Expr.drop_nulls | sort > over.partition_by | continues | Int64 | - | - | allowed
 Expr.drop_nulls | sort > over.partition_by | ends | Int64 | - | - | allowed Int64 many
 Expr.drop_nulls | sort | continues | Int64 | - | - | allowed Int64 many
 Expr.drop_nulls | sort | ends | Int64 | - | - | allowed Int64 many
+Expr.dt.add_business_days | aggregate > condition.predicate | continues | Date | Int32 | condition-predicate-is-boolean | allowed Date many
+Expr.dt.add_business_days | aggregate > condition.predicate | ends | Date | Int32 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `date` for series with name `a`
+Expr.dt.add_business_days | aggregate > condition.value | continues | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | aggregate > condition.value | ends | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | aggregate > over.order_by | continues | Date | Int32 | key-is-elementwise | allowed Date many
+Expr.dt.add_business_days | aggregate > over.order_by | ends | Date | Int32 | key-is-elementwise | allowed Date many
+Expr.dt.add_business_days | aggregate > over.partition_by | continues | Date | Int32 | key-is-elementwise | allowed Date many
+Expr.dt.add_business_days | aggregate > over.partition_by | ends | Date | Int32 | key-is-elementwise | allowed Date many
+Expr.dt.add_business_days | aggregate | continues | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | aggregate | ends | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | filter > condition.predicate | continues | Date | Int32 | condition-predicate-is-boolean | allowed Date many
+Expr.dt.add_business_days | filter > condition.predicate | ends | Date | Int32 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `date` for series with name `a`
+Expr.dt.add_business_days | filter > condition.value | continues | Date | Int32 | filter-predicate-is-boolean | allowed Date many
+Expr.dt.add_business_days | filter > condition.value | ends | Date | Int32 | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Date`
+Expr.dt.add_business_days | filter > over.order_by | continues | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | filter > over.order_by | ends | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | filter > over.partition_by | continues | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | filter > over.partition_by | ends | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | filter | continues | Date | Int32 | filter-predicate-is-boolean | allowed Date many
+Expr.dt.add_business_days | filter | ends | Date | Int32 | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Date`
+Expr.dt.add_business_days | group_key > condition.predicate | continues | Date | Int32 | condition-predicate-is-boolean | allowed Date many
+Expr.dt.add_business_days | group_key > condition.predicate | ends | Date | Int32 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `date` for series with name `a`
+Expr.dt.add_business_days | group_key > condition.value | continues | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | group_key > condition.value | ends | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | group_key > over.order_by | continues | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | group_key > over.order_by | ends | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | group_key > over.partition_by | continues | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | group_key > over.partition_by | ends | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | group_key | continues | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | group_key | ends | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | having > condition.predicate | continues | Date | Int32 | condition-predicate-is-boolean | allowed Date many
+Expr.dt.add_business_days | having > condition.predicate | ends | Date | Int32 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `date` for series with name `a`
+Expr.dt.add_business_days | having > condition.value | continues | Date | Int32 | having-casts-to-boolean | allowed Date many
+Expr.dt.add_business_days | having > condition.value | ends | Date | Int32 | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Date', to: 'Boolean')
+Expr.dt.add_business_days | having > over.order_by | continues | Date | Int32 | key-is-elementwise | allowed Date many
+Expr.dt.add_business_days | having > over.order_by | ends | Date | Int32 | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.dt.add_business_days | having > over.partition_by | continues | Date | Int32 | key-is-elementwise | allowed Date many
+Expr.dt.add_business_days | having > over.partition_by | ends | Date | Int32 | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.dt.add_business_days | having | continues | Date | Int32 | having-casts-to-boolean,having-gives-one-value | allowed Date many
+Expr.dt.add_business_days | having | ends | Date | Int32 | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Date', to: 'Boolean')
+Expr.dt.add_business_days | join_left > condition.predicate | continues | Date | Int32 | condition-predicate-is-boolean | allowed Date many
+Expr.dt.add_business_days | join_left > condition.predicate | ends | Date | Int32 | condition-predicate-is-boolean | allowed Date many
+Expr.dt.add_business_days | join_left > condition.value | continues | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | join_left > condition.value | ends | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | join_left > over.order_by | continues | Date | Int32 | - | refused schema: all join key expressions must be elementwise.
+Expr.dt.add_business_days | join_left > over.order_by | ends | Date | Int32 | - | refused schema: all join key expressions must be elementwise.
+Expr.dt.add_business_days | join_left > over.partition_by | continues | Date | Int32 | - | refused schema: all join key expressions must be elementwise.
+Expr.dt.add_business_days | join_left > over.partition_by | ends | Date | Int32 | - | refused schema: all join key expressions must be elementwise.
+Expr.dt.add_business_days | join_left | continues | Date | Int32 | join-key-names-are-not-repeated,key-is-elementwise | allowed Date many
+Expr.dt.add_business_days | join_left | ends | Date | Int32 | join-key-names-are-not-repeated,key-is-elementwise | allowed Date many
+Expr.dt.add_business_days | join_right > condition.predicate | continues | Date | Int32 | condition-predicate-is-boolean | allowed Date many
+Expr.dt.add_business_days | join_right > condition.predicate | ends | Date | Int32 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `date` for series with name `ra`
+Expr.dt.add_business_days | join_right > condition.value | continues | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | join_right > condition.value | ends | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | join_right > over.order_by | continues | Date | Int32 | - | refused schema: all join key expressions must be elementwise.
+Expr.dt.add_business_days | join_right > over.order_by | ends | Date | Int32 | - | refused schema: all join key expressions must be elementwise.
+Expr.dt.add_business_days | join_right > over.partition_by | continues | Date | Int32 | - | refused schema: all join key expressions must be elementwise.
+Expr.dt.add_business_days | join_right > over.partition_by | ends | Date | Int32 | - | refused schema: all join key expressions must be elementwise.
+Expr.dt.add_business_days | join_right | continues | Date | Int32 | join-key-names-are-not-repeated,key-is-elementwise | allowed Date many
+Expr.dt.add_business_days | join_right | ends | Date | Int32 | join-key-names-are-not-repeated,key-is-elementwise | allowed Date many
+Expr.dt.add_business_days | pivot_aggregate > condition.predicate | continues | Date | Int32 | condition-predicate-is-boolean | allowed Date many
+Expr.dt.add_business_days | pivot_aggregate > condition.predicate | ends | Date | Int32 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `date` for series with name `a`
+Expr.dt.add_business_days | pivot_aggregate > condition.value | continues | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | pivot_aggregate > condition.value | ends | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | pivot_aggregate > over.order_by | continues | Date | Int32 | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.dt.add_business_days | pivot_aggregate > over.order_by | ends | Date | Int32 | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.dt.add_business_days | pivot_aggregate > over.partition_by | continues | Date | Int32 | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.dt.add_business_days | pivot_aggregate > over.partition_by | ends | Date | Int32 | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.dt.add_business_days | pivot_aggregate | continues | Date | Int32 | pivot-aggregate-gives-one-value | allowed Date many
+Expr.dt.add_business_days | pivot_aggregate | ends | Date | Int32 | pivot-aggregate-gives-one-value | allowed Date many
+Expr.dt.add_business_days | select > condition.predicate | continues | Date | Int32 | condition-predicate-is-boolean | allowed Date many
+Expr.dt.add_business_days | select > condition.predicate | ends | Date | Int32 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `date` for series with name `a`
+Expr.dt.add_business_days | select > condition.value | continues | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | select > condition.value | ends | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | select > over.order_by | continues | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | select > over.order_by | ends | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | select > over.partition_by | continues | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | select > over.partition_by | ends | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | select | continues | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | select | ends | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | sort > condition.predicate | continues | Date | Int32 | condition-predicate-is-boolean | allowed Date many
+Expr.dt.add_business_days | sort > condition.predicate | ends | Date | Int32 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `date` for series with name `a`
+Expr.dt.add_business_days | sort > condition.value | continues | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | sort > condition.value | ends | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | sort > over.order_by | continues | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | sort > over.order_by | ends | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | sort > over.partition_by | continues | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | sort > over.partition_by | ends | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | sort | continues | Date | Int32 | - | allowed Date many
+Expr.dt.add_business_days | sort | ends | Date | Int32 | - | allowed Date many
 Expr.dt.base_utc_offset | aggregate > condition.predicate | continues | Datetime(us, UTC) | - | condition-predicate-is-boolean | allowed Duration(ms) many
 Expr.dt.base_utc_offset | aggregate > condition.predicate | ends | Datetime(us, UTC) | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `duration[ms]` for series with name `a`
 Expr.dt.base_utc_offset | aggregate > condition.value | continues | Datetime(us, UTC) | - | - | allowed Duration(ms) many
@@ -8226,6 +8322,96 @@ Expr.dt.hour | sort > over.partition_by | continues | Time | - | - | allowed Int
 Expr.dt.hour | sort > over.partition_by | ends | Time | - | - | allowed Int8 many
 Expr.dt.hour | sort | continues | Time | - | - | allowed Int8 many
 Expr.dt.hour | sort | ends | Time | - | - | allowed Int8 many
+Expr.dt.is_business_day | aggregate > condition.predicate | continues | Date | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.dt.is_business_day | aggregate > condition.predicate | ends | Date | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.dt.is_business_day | aggregate > condition.value | continues | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | aggregate > condition.value | ends | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | aggregate > over.order_by | continues | Date | - | key-is-elementwise | allowed Boolean many
+Expr.dt.is_business_day | aggregate > over.order_by | ends | Date | - | key-is-elementwise | allowed Boolean many
+Expr.dt.is_business_day | aggregate > over.partition_by | continues | Date | - | key-is-elementwise | allowed Boolean many
+Expr.dt.is_business_day | aggregate > over.partition_by | ends | Date | - | key-is-elementwise | allowed Boolean many
+Expr.dt.is_business_day | aggregate | continues | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | aggregate | ends | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | filter > condition.predicate | continues | Date | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.dt.is_business_day | filter > condition.predicate | ends | Date | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.dt.is_business_day | filter > condition.value | continues | Date | - | filter-predicate-is-boolean | allowed Boolean many
+Expr.dt.is_business_day | filter > condition.value | ends | Date | - | filter-predicate-is-boolean | allowed Boolean many
+Expr.dt.is_business_day | filter > over.order_by | continues | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | filter > over.order_by | ends | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | filter > over.partition_by | continues | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | filter > over.partition_by | ends | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | filter | continues | Date | - | filter-predicate-is-boolean | allowed Boolean many
+Expr.dt.is_business_day | filter | ends | Date | - | filter-predicate-is-boolean | allowed Boolean many
+Expr.dt.is_business_day | group_key > condition.predicate | continues | Date | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.dt.is_business_day | group_key > condition.predicate | ends | Date | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.dt.is_business_day | group_key > condition.value | continues | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | group_key > condition.value | ends | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | group_key > over.order_by | continues | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | group_key > over.order_by | ends | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | group_key > over.partition_by | continues | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | group_key > over.partition_by | ends | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | group_key | continues | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | group_key | ends | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | having > condition.predicate | continues | Date | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.dt.is_business_day | having > condition.predicate | ends | Date | - | condition-predicate-is-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.dt.is_business_day | having > condition.value | continues | Date | - | having-casts-to-boolean | allowed Boolean many
+Expr.dt.is_business_day | having > condition.value | ends | Date | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.dt.is_business_day | having > over.order_by | continues | Date | - | key-is-elementwise | allowed Boolean many
+Expr.dt.is_business_day | having > over.order_by | ends | Date | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.dt.is_business_day | having > over.partition_by | continues | Date | - | key-is-elementwise | allowed Boolean many
+Expr.dt.is_business_day | having > over.partition_by | ends | Date | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.dt.is_business_day | having | continues | Date | - | having-casts-to-boolean,having-gives-one-value | allowed Boolean many
+Expr.dt.is_business_day | having | ends | Date | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.dt.is_business_day | join_left > condition.predicate | continues | Date | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.dt.is_business_day | join_left > condition.predicate | ends | Date | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.dt.is_business_day | join_left > condition.value | continues | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | join_left > condition.value | ends | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | join_left > over.order_by | continues | Date | - | - | refused schema: all join key expressions must be elementwise.
+Expr.dt.is_business_day | join_left > over.order_by | ends | Date | - | - | refused schema: all join key expressions must be elementwise.
+Expr.dt.is_business_day | join_left > over.partition_by | continues | Date | - | - | refused schema: all join key expressions must be elementwise.
+Expr.dt.is_business_day | join_left > over.partition_by | ends | Date | - | - | refused schema: all join key expressions must be elementwise.
+Expr.dt.is_business_day | join_left | continues | Date | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Boolean many
+Expr.dt.is_business_day | join_left | ends | Date | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Boolean many
+Expr.dt.is_business_day | join_right > condition.predicate | continues | Date | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.dt.is_business_day | join_right > condition.predicate | ends | Date | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.dt.is_business_day | join_right > condition.value | continues | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | join_right > condition.value | ends | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | join_right > over.order_by | continues | Date | - | - | refused schema: all join key expressions must be elementwise.
+Expr.dt.is_business_day | join_right > over.order_by | ends | Date | - | - | refused schema: all join key expressions must be elementwise.
+Expr.dt.is_business_day | join_right > over.partition_by | continues | Date | - | - | refused schema: all join key expressions must be elementwise.
+Expr.dt.is_business_day | join_right > over.partition_by | ends | Date | - | - | refused schema: all join key expressions must be elementwise.
+Expr.dt.is_business_day | join_right | continues | Date | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Boolean many
+Expr.dt.is_business_day | join_right | ends | Date | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Boolean many
+Expr.dt.is_business_day | pivot_aggregate > condition.predicate | continues | Date | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.dt.is_business_day | pivot_aggregate > condition.predicate | ends | Date | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.dt.is_business_day | pivot_aggregate > condition.value | continues | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | pivot_aggregate > condition.value | ends | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | pivot_aggregate > over.order_by | continues | Date | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.dt.is_business_day | pivot_aggregate > over.order_by | ends | Date | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.dt.is_business_day | pivot_aggregate > over.partition_by | continues | Date | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.dt.is_business_day | pivot_aggregate > over.partition_by | ends | Date | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.dt.is_business_day | pivot_aggregate | continues | Date | - | pivot-aggregate-gives-one-value | allowed Boolean many
+Expr.dt.is_business_day | pivot_aggregate | ends | Date | - | pivot-aggregate-gives-one-value | allowed Boolean many
+Expr.dt.is_business_day | select > condition.predicate | continues | Date | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.dt.is_business_day | select > condition.predicate | ends | Date | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.dt.is_business_day | select > condition.value | continues | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | select > condition.value | ends | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | select > over.order_by | continues | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | select > over.order_by | ends | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | select > over.partition_by | continues | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | select > over.partition_by | ends | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | select | continues | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | select | ends | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | sort > condition.predicate | continues | Date | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.dt.is_business_day | sort > condition.predicate | ends | Date | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.dt.is_business_day | sort > condition.value | continues | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | sort > condition.value | ends | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | sort > over.order_by | continues | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | sort > over.order_by | ends | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | sort > over.partition_by | continues | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | sort > over.partition_by | ends | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | sort | continues | Date | - | - | allowed Boolean many
+Expr.dt.is_business_day | sort | ends | Date | - | - | allowed Boolean many
 Expr.dt.is_leap_year | aggregate > condition.predicate | continues | Date | - | condition-predicate-is-boolean | allowed Boolean many
 Expr.dt.is_leap_year | aggregate > condition.predicate | ends | Date | - | condition-predicate-is-boolean | allowed Boolean many
 Expr.dt.is_leap_year | aggregate > condition.value | continues | Date | - | - | allowed Boolean many
@@ -31536,6 +31722,96 @@ polars.arg_where | sort > over.partition_by | continues | - | - | - | allowed UI
 polars.arg_where | sort > over.partition_by | ends | - | - | - | refused rows: lengths don't match: zip node received non-equal length inputs
 polars.arg_where | sort | continues | - | - | - | allowed UInt32 counted
 polars.arg_where | sort | ends | - | - | - | refused rows: lengths don't match: zip node received non-equal length inputs
+polars.business_day_count | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Int32 many
+polars.business_day_count | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i32` for series with name `a`
+polars.business_day_count | aggregate > condition.value | continues | - | - | - | allowed Int32 many
+polars.business_day_count | aggregate > condition.value | ends | - | - | - | allowed Int32 many
+polars.business_day_count | aggregate > over.order_by | continues | - | - | key-is-elementwise | allowed Int32 many
+polars.business_day_count | aggregate > over.order_by | ends | - | - | key-is-elementwise | allowed Int32 many
+polars.business_day_count | aggregate > over.partition_by | continues | - | - | key-is-elementwise | allowed Int32 many
+polars.business_day_count | aggregate > over.partition_by | ends | - | - | key-is-elementwise | allowed Int32 many
+polars.business_day_count | aggregate | continues | - | - | - | allowed Int32 many
+polars.business_day_count | aggregate | ends | - | - | - | allowed Int32 many
+polars.business_day_count | filter > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Int32 many
+polars.business_day_count | filter > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i32` for series with name `a`
+polars.business_day_count | filter > condition.value | continues | - | - | filter-predicate-is-boolean | allowed Int32 many
+polars.business_day_count | filter > condition.value | ends | - | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Int32`
+polars.business_day_count | filter > over.order_by | continues | - | - | - | allowed Int32 many
+polars.business_day_count | filter > over.order_by | ends | - | - | - | allowed Int32 many
+polars.business_day_count | filter > over.partition_by | continues | - | - | - | allowed Int32 many
+polars.business_day_count | filter > over.partition_by | ends | - | - | - | allowed Int32 many
+polars.business_day_count | filter | continues | - | - | filter-predicate-is-boolean | allowed Int32 many
+polars.business_day_count | filter | ends | - | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Int32`
+polars.business_day_count | group_key > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Int32 many
+polars.business_day_count | group_key > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i32` for series with name `a`
+polars.business_day_count | group_key > condition.value | continues | - | - | - | allowed Int32 many
+polars.business_day_count | group_key > condition.value | ends | - | - | - | allowed Int32 many
+polars.business_day_count | group_key > over.order_by | continues | - | - | - | allowed Int32 many
+polars.business_day_count | group_key > over.order_by | ends | - | - | - | allowed Int32 many
+polars.business_day_count | group_key > over.partition_by | continues | - | - | - | allowed Int32 many
+polars.business_day_count | group_key > over.partition_by | ends | - | - | - | allowed Int32 many
+polars.business_day_count | group_key | continues | - | - | - | allowed Int32 many
+polars.business_day_count | group_key | ends | - | - | - | allowed Int32 many
+polars.business_day_count | having > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Int32 many
+polars.business_day_count | having > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i32` for series with name `a`
+polars.business_day_count | having > condition.value | continues | - | - | having-casts-to-boolean | allowed Int32 many
+polars.business_day_count | having > condition.value | ends | - | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Int32', to: 'Boolean')
+polars.business_day_count | having > over.order_by | continues | - | - | key-is-elementwise | allowed Int32 many
+polars.business_day_count | having > over.order_by | ends | - | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+polars.business_day_count | having > over.partition_by | continues | - | - | key-is-elementwise | allowed Int32 many
+polars.business_day_count | having > over.partition_by | ends | - | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+polars.business_day_count | having | continues | - | - | having-casts-to-boolean,having-gives-one-value | allowed Int32 many
+polars.business_day_count | having | ends | - | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Int32', to: 'Boolean')
+polars.business_day_count | join_left > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Int32 many
+polars.business_day_count | join_left > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed Int32 many
+polars.business_day_count | join_left > condition.value | continues | - | - | - | allowed Int32 many
+polars.business_day_count | join_left > condition.value | ends | - | - | - | allowed Int32 many
+polars.business_day_count | join_left > over.order_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.business_day_count | join_left > over.order_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.business_day_count | join_left > over.partition_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.business_day_count | join_left > over.partition_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.business_day_count | join_left | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int32 many
+polars.business_day_count | join_left | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int32 many
+polars.business_day_count | join_right > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Int32 many
+polars.business_day_count | join_right > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i32` for series with name `ra`
+polars.business_day_count | join_right > condition.value | continues | - | - | - | allowed Int32 many
+polars.business_day_count | join_right > condition.value | ends | - | - | - | allowed Int32 many
+polars.business_day_count | join_right > over.order_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.business_day_count | join_right > over.order_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.business_day_count | join_right > over.partition_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.business_day_count | join_right > over.partition_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.business_day_count | join_right | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int32 many
+polars.business_day_count | join_right | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int32 many
+polars.business_day_count | pivot_aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Int32 many
+polars.business_day_count | pivot_aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i32` for series with name `a`
+polars.business_day_count | pivot_aggregate > condition.value | continues | - | - | - | allowed Int32 many
+polars.business_day_count | pivot_aggregate > condition.value | ends | - | - | - | allowed Int32 many
+polars.business_day_count | pivot_aggregate > over.order_by | continues | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.business_day_count | pivot_aggregate > over.order_by | ends | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.business_day_count | pivot_aggregate > over.partition_by | continues | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.business_day_count | pivot_aggregate > over.partition_by | ends | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.business_day_count | pivot_aggregate | continues | - | - | pivot-aggregate-gives-one-value | allowed Int32 many
+polars.business_day_count | pivot_aggregate | ends | - | - | pivot-aggregate-gives-one-value | allowed Int32 many
+polars.business_day_count | select > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Int32 many
+polars.business_day_count | select > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i32` for series with name `a`
+polars.business_day_count | select > condition.value | continues | - | - | - | allowed Int32 many
+polars.business_day_count | select > condition.value | ends | - | - | - | allowed Int32 many
+polars.business_day_count | select > over.order_by | continues | - | - | - | allowed Int32 many
+polars.business_day_count | select > over.order_by | ends | - | - | - | allowed Int32 many
+polars.business_day_count | select > over.partition_by | continues | - | - | - | allowed Int32 many
+polars.business_day_count | select > over.partition_by | ends | - | - | - | allowed Int32 many
+polars.business_day_count | select | continues | - | - | - | allowed Int32 many
+polars.business_day_count | select | ends | - | - | - | allowed Int32 many
+polars.business_day_count | sort > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Int32 many
+polars.business_day_count | sort > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i32` for series with name `a`
+polars.business_day_count | sort > condition.value | continues | - | - | - | allowed Int32 many
+polars.business_day_count | sort > condition.value | ends | - | - | - | allowed Int32 many
+polars.business_day_count | sort > over.order_by | continues | - | - | - | allowed Int32 many
+polars.business_day_count | sort > over.order_by | ends | - | - | - | allowed Int32 many
+polars.business_day_count | sort > over.partition_by | continues | - | - | - | allowed Int32 many
+polars.business_day_count | sort > over.partition_by | ends | - | - | - | allowed Int32 many
+polars.business_day_count | sort | continues | - | - | - | allowed Int32 many
+polars.business_day_count | sort | ends | - | - | - | allowed Int32 many
 polars.coalesce | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Int64 many
 polars.coalesce | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `a`
 polars.coalesce | aggregate > condition.value | continues | - | - | - | allowed Int64 many

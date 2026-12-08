@@ -4,7 +4,8 @@ use super::{Cur, Operand, Standing};
 use crate::allowed;
 use crate::allowed::{After, Chosen, Ending, Literal, OfferPlace, Unknown, Verdict};
 use dageist_catalog::allowed::{
-    Context, Loose, Outer, Representative, ResultDtype, Shape, operand_adapts,
+    Context, ListElement, Loose, Outer, Representative, ResultDtype, Shape, operand_adapts,
+    typed_list_dtype,
 };
 use dageist_catalog::{Applies, Entry, Kind, Role};
 use dageist_engine_contract::polars::{QueryError, QuestionContext};
@@ -93,12 +94,44 @@ pub(super) fn widens(
     widens_here || (before && many)
 }
 
+/// The dtype of a list typed in, `polars.lit` of a list, or the rule that refuses it with Python's
+/// words, where `call` is one: the dtype it is given, or the one its elements type it with.
+pub(super) fn typed_list_of(
+    call: &Call,
+) -> Option<Result<Dtype, (dageist_engine_contract::Rule, String)>> {
+    if call.entry_id() != "polars.lit" {
+        return None;
+    }
+    let Some(Value::Many(items)) = call.argument("value") else {
+        return None;
+    };
+    let elements: Vec<ListElement> = items
+        .iter()
+        .map(|item| match item {
+            Value::Integer(_) => Some(ListElement::Whole),
+            Value::Float(_) => Some(ListElement::Float),
+            Value::String(_) => Some(ListElement::Text),
+            Value::Flag(Some(_)) => Some(ListElement::Flag),
+            Value::Flag(None) => Some(ListElement::Null),
+            _ => None,
+        })
+        .collect::<Option<_>>()?;
+    let given = match call.argument("dtype") {
+        Some(Value::Dtype(dtype)) => Some(dtype.as_dtype()),
+        _ => None,
+    };
+    Some(typed_list_dtype(&elements, given))
+}
+
 /// The class a literal has, when its dtype is known without another operand:
 /// one it was given, or text, a flag, or a null, which have one.
 pub(super) fn literal_class(
     call: &Call,
     questions: QuestionContext<'_>,
 ) -> Result<Option<Representative>, EngineError> {
+    if let Some(list) = typed_list_of(call) {
+        return Ok(list.ok().as_ref().and_then(Representative::of));
+    }
     if let Some(Value::Dtype(dtype)) = call.argument("dtype") {
         return Ok(Representative::of(dtype.as_dtype()));
     }

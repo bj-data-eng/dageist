@@ -6,7 +6,9 @@ use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_editor::allowed::{After, Literal, OfferPlace};
 use dageist_editor::document::Document;
 use dageist_editor::document::{checked_expression, field_start, literal_expression};
-use dageist_engine_contract::{Place, RefusalSource, Segment, Start, TimeZonePolicy, Value};
+use dageist_engine_contract::{
+    Call, DocumentDtype, Given, Place, RefusalSource, Segment, Start, TimeZonePolicy, Value,
+};
 
 use super::Case;
 use super::chains::Planner;
@@ -74,7 +76,7 @@ pub(super) fn cause_cases() -> Vec<Case> {
     let mut steps = unknown_table.steps().to_vec();
     steps.extend(one_step("LazyFrame.head", vec![]).steps().to_vec());
     let not_run = Document::new(steps).expect("two steps");
-    vec![
+    let mut cases = vec![
         Case {
             name: "a table that is not connected".to_owned(),
             document: unknown_table,
@@ -99,7 +101,101 @@ pub(super) fn cause_cases() -> Vec<Case> {
             name: "a step with something still to be picked".to_owned(),
             document: still_to_pick,
         },
+    ];
+    cases.extend(typed_list_cases());
+    cases.extend(week_mask_cases());
+    cases.extend(holidays_cases());
+    cases
+}
+
+/// A document of one `select` of the expression `start`, followed by the calls `links`.
+fn selected(start: Call, links: Vec<Call>) -> Document {
+    let expression = checked_expression(Start::Call(start), links).expect("a chain");
+    one_step(
+        "LazyFrame.select",
+        vec![("exprs", Value::Many(vec![Value::Expression(expression)]))],
+    )
+}
+
+/// The documents of a list typed in, one that Python's constructor of a series reads and those it
+/// refuses whatever the values: elements of a kind it does not read as one, a dtype of one value given to the list, and
+/// elements of a kind the dtype given does not read. The engine's own tables say none of them: no
+/// call at a place is refused for the list, so the refusal is made by hand.
+fn typed_list_cases() -> Vec<Case> {
+    let lit = |items: Vec<Value>, dtype: Option<&str>| {
+        let mut given = vec![Given::new("value", Value::Many(items))];
+        if let Some(word) = dtype {
+            let dtype = DocumentDtype::parse(word, TimeZonePolicy::Validate).expect("a dtype");
+            given.push(Given::new("dtype", Value::Dtype(dtype)));
+        }
+        selected(Call::from_parts("polars.lit", given), vec![])
+    };
+    vec![
+        Case {
+            name: "a list typed in of whole numbers, given a dtype of its elements".to_owned(),
+            document: lit(
+                vec![Value::Integer(1), Value::Integer(2), Value::Integer(3)],
+                Some("List(Int8)"),
+            ),
+        },
+        Case {
+            name: "a list typed in of a whole number and a text".to_owned(),
+            document: lit(vec![Value::Integer(1), Value::String("a".to_owned())], None),
+        },
+        Case {
+            name: "a list typed in given the dtype of one value".to_owned(),
+            document: lit(vec![Value::Integer(1)], Some("Int64")),
+        },
+        Case {
+            name: "a list typed in of a number with a fraction given whole numbers".to_owned(),
+            document: lit(vec![Value::Float(1.5)], Some("List(Int8)")),
+        },
     ]
+}
+
+/// The document of a week mask of seven days that are all off, which Polars refuses when it collects
+/// the rows, on a table with rows or none, and which no call at a place gives, for the tables measure the mask at its default.
+fn week_mask_cases() -> Vec<Case> {
+    let date = column_of(Representative::Date);
+    let start = call("polars.col", vec![("name", Value::Columns(vec![date]))]);
+    let all_off = Call::from_parts(
+        "Expr.dt.is_business_day",
+        vec![Given::new(
+            "week_mask",
+            Value::Many(vec![Value::Flag(Some(false)); 7]),
+        )],
+    );
+    vec![Case {
+        name: "a week mask of seven days that are all off".to_owned(),
+        document: selected(start, vec![all_off]),
+    }]
+}
+
+/// The document of holidays that are a date and not a list of dates, which Polars refuses when it
+/// works out the schema and which no call at a place gives, for the tables measure the holidays at
+/// their default.
+fn holidays_cases() -> Vec<Case> {
+    let date = column_of(Representative::Date);
+    let start = call(
+        "polars.col",
+        vec![("name", Value::Columns(vec![date.clone()]))],
+    );
+    let holidays = checked_expression(
+        Start::Call(call(
+            "polars.col",
+            vec![("name", Value::Columns(vec![date]))],
+        )),
+        vec![],
+    )
+    .expect("a chain");
+    let given = Call::from_parts(
+        "Expr.dt.is_business_day",
+        vec![Given::new("holidays", Value::Expression(holidays))],
+    );
+    vec![Case {
+        name: "holidays that are a date and not a list of dates".to_owned(),
+        document: selected(start, vec![given]),
+    }]
 }
 
 /// How many places a refusal is tried at before it is given up.

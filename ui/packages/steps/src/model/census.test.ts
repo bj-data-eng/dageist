@@ -33,7 +33,7 @@ function plus<Name extends ListName>(
 
 describe('the census the host wrote', () => {
   it('lists the kinds of start, of parameter and of option, the classes of dtype, the causes and rules of a refusal, the states of a step and the kinds of input and of value', () => {
-    // Each kind of start; a field, a connected value and list, a hole, four kinds of literal typed in.
+    // Each kind of start; a field, a connected value and list, a hole, five kinds of literal typed in.
     const starts = new Set(census.starts.map((start) => start.kind));
     expect(starts).toEqual(
       new Set(['field', 'connectedValue', 'connectedList', 'hole', 'typed', 'function']),
@@ -43,6 +43,7 @@ describe('the census the host wrote', () => {
       'float',
       'text',
       'flag',
+      'list',
     ]);
     // The twelve kinds of parameter the contract names, of which two are set as options.
     expect(census.parameterKinds).toHaveLength(13);
@@ -89,12 +90,14 @@ describe('the census the host wrote', () => {
     // a length of time is not held by a document.
     expect(sorted([...planned.gaps.keys()])).toEqual([
       'shown literal flag',
+      'shown literal list',
       'shown resolution several',
       'typed flag',
+      'typed list',
     ]);
     expect(
       census.typedValues.filter((value) => !value.readable).map((value) => value.literal),
-    ).toEqual(['flag']);
+    ).toEqual(['flag', 'list']);
   });
 
   it('lists the families the view decodes and decides on', () => {
@@ -117,7 +120,7 @@ describe('the census the host wrote', () => {
       literal: 'text',
       dtype: 'Date',
     });
-    expect(census.starts.filter((start) => start.kind === 'typed')).toHaveLength(4);
+    expect(census.starts.filter((start) => start.kind === 'typed')).toHaveLength(5);
   });
 });
 
@@ -251,8 +254,9 @@ describe('a family of variants the census gains that the editor lacks', () => {
       kind: 'shown',
       what: 'resolution several',
     });
+    expect(planned.gaps.get('shown literal list')).toEqual({ kind: 'shown', what: 'literal list' });
     // Nothing else the census holds is a value that the editor leaves unshown.
-    expect([...planned.gaps.values()].filter((gap) => gap.kind === 'shown')).toHaveLength(2);
+    expect([...planned.gaps.values()].filter((gap) => gap.kind === 'shown')).toHaveLength(3);
   });
 });
 

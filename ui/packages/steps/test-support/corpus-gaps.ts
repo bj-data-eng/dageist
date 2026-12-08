@@ -84,6 +84,7 @@ function oneFits(control: OneControl, value: ArgumentView): string | null {
           case 'date':
             return ['string'];
           case 'any':
+          case 'anyorlist':
             return ['integer', 'float', 'string', 'flag'];
           case 'duration':
             return ['duration'];
@@ -179,6 +180,8 @@ function startKindOf(start: StartView, inputs: readonly InputView[]): StartKind 
             return 'typedText';
           case 'flag':
             return 'typedFlag';
+          case 'many':
+            return 'typedList';
           default:
             return 'function';
         }
@@ -630,6 +633,7 @@ function startWord(start: StartView, inputs: readonly InputView[]): string {
         if (kind === 'float') return 'typed float';
         if (kind === 'string') return 'typed text';
         if (kind === 'flag') return 'typed flag';
+        if (kind === 'many') return 'typed list';
       }
       return `function ${start.call.entry}`;
     }

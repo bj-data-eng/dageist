@@ -26,7 +26,7 @@
 use dageist_editor::document::{checked_call, field_expression};
 use std::collections::BTreeSet;
 
-use dageist_catalog::allowed::{Representative, Shape};
+use dageist_catalog::allowed::{ListElement, Representative, Shape, typed_list_dtype};
 use dageist_catalog::{EntryKind, Kind, Shape as ShapeOf, ValueType};
 use dageist_editor::allowed::{After, ConditionState, Literal, Unknown};
 use dageist_editor::catalog::Setting;
@@ -335,7 +335,7 @@ const fn starts_a_chain(kind: EntryKind) -> bool {
 
 // The literals a document holds, and the host reads.
 
-/// What a value a document holds is, where it is a number, text or a flag typed in, in the words
+/// What a value a document holds is, where it is a number, text, a flag or a list typed in, in the words
 /// of the editor, and `None` for every other kind of value.
 const fn typed_word(value: &Held) -> Option<&'static str> {
     match value {
@@ -343,6 +343,7 @@ const fn typed_word(value: &Held) -> Option<&'static str> {
         Held::Float(_) => Some("float"),
         Held::String(_) => Some("text"),
         Held::Flag(_) => Some("flag"),
+        Held::Many(_) => Some("list"),
         Held::Expression(_)
         | Held::Columns(_)
         | Held::Field(_)
@@ -353,8 +354,7 @@ const fn typed_word(value: &Held) -> Option<&'static str> {
         | Held::TimeZone(_)
         | Held::Table(_)
         | Held::Path(_)
-        | Held::Pairs(_)
-        | Held::Many(_) => None,
+        | Held::Pairs(_) => None,
     }
 }
 
@@ -378,7 +378,7 @@ fn held_values() -> Vec<Held> {
         Table => [Held::Table(String::new())],
         Path => [Held::Path(String::new())],
         Pairs => [Held::Pairs(Vec::new())],
-        Many => [Held::Many(Vec::new())],
+        Many => [Held::Many(vec![Held::Integer(0)])],
     )
 }
 
@@ -398,9 +398,9 @@ fn literals() -> Vec<Literal> {
     )
 }
 
-/// The class of dtype Polars gives a number, text or flag typed in, as a document holds it. A
+/// The class of dtype Polars gives a number, text, flag or list typed in, as a document holds it. A
 /// number or text is a literal the host reads, which the engine asks Polars about; a flag is a
-/// Boolean.
+/// Boolean, and a list of whole numbers is a list of 64-bit ones.
 fn typed_class(
     value: &Held,
     questions: QuestionContext<'_>,
@@ -410,6 +410,26 @@ fn typed_class(
         Held::Float(number) => Literal::Float(*number).class(questions),
         Held::String(text) => Literal::String(text.clone()).class(questions),
         Held::Flag(_) => Ok(Some(Representative::Boolean)),
+        // A list typed in is one value of the dtype of a list that Python's constructor of a
+        // series gives its elements, which the walk reads as they are typed: a whole number in a
+        // list is of 64 bits, where one typed alone is settled by Polars as one of 32.
+        Held::Many(items) => {
+            let elements: Option<Vec<ListElement>> = items
+                .iter()
+                .map(|item| match item {
+                    Held::Integer(_) => Some(ListElement::Whole),
+                    Held::Float(_) => Some(ListElement::Float),
+                    Held::String(_) => Some(ListElement::Text),
+                    Held::Flag(Some(_)) => Some(ListElement::Flag),
+                    Held::Flag(None) => Some(ListElement::Null),
+                    _ => None,
+                })
+                .collect();
+            Ok(elements
+                .and_then(|elements| typed_list_dtype(&elements, None).ok())
+                .as_ref()
+                .and_then(Representative::of))
+        }
         Held::Expression(_)
         | Held::Columns(_)
         | Held::Field(_)
@@ -420,12 +440,11 @@ fn typed_class(
         | Held::TimeZone(_)
         | Held::Table(_)
         | Held::Path(_)
-        | Held::Pairs(_)
-        | Held::Many(_) => Ok(None),
+        | Held::Pairs(_) => Ok(None),
     }
 }
 
-/// The kinds of number, text or flag that `polars.lit` takes typed in a document, each with the
+/// The kinds of number, text, flag or list that `polars.lit` takes typed in a document, each with the
 /// class of dtype Polars gives it and whether the host reads typed text as one.
 fn typed_values(questions: QuestionContext<'_>) -> Vec<Value> {
     let lit = dageist_catalog::entry("polars.lit").expect("the catalogue has lit");
@@ -455,6 +474,7 @@ fn value_types() -> Vec<ValueTypeRequest> {
         String => [ValueTypeRequest::String],
         Date => [ValueTypeRequest::Date],
         Any => [ValueTypeRequest::Any],
+        AnyOrList => [ValueTypeRequest::AnyOrList],
     )
 }
 
@@ -481,6 +501,7 @@ fn slot_json(typed: TypedRequest) -> Value {
                 ValueTypeRequest::String => "string",
                 ValueTypeRequest::Date => "date",
                 ValueTypeRequest::Any => "any",
+                ValueTypeRequest::AnyOrList => "anyorlist",
             },
         }),
         TypedRequest::Duration => json!({ "kind": "duration" }),
@@ -495,7 +516,7 @@ const fn texts(typed: TypedRequest) -> &'static [&'static str] {
     match typed {
         TypedRequest::Expression
         | TypedRequest::Value {
-            value_type: ValueTypeRequest::Any,
+            value_type: ValueTypeRequest::Any | ValueTypeRequest::AnyOrList,
         } => &["12", "1.5", "text"],
         TypedRequest::Value {
             value_type: ValueTypeRequest::Integer,
@@ -570,6 +591,7 @@ const fn value_type_word(value_type: ValueType) -> &'static str {
         ValueType::String => "string",
         ValueType::Date => "date",
         ValueType::Any => "any",
+        ValueType::AnyOrList => "anyorlist",
     }
 }
 

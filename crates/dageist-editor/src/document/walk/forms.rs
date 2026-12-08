@@ -3,8 +3,9 @@
 
 use dageist_catalog::allowed::{
     Context, Outer, Representative, Shape, rule_forbids_a_literal_beside_values_in_a_group,
-    rule_forbids_a_range_that_cannot_be_made, rule_refusal,
+    rule_forbids_a_range_that_cannot_be_made, rule_refusal, rule_refusal_because,
 };
+use dageist_catalog::call::week_mask_refused;
 use dageist_engine_contract::{Call, EngineError, Refusal, Rule, Value};
 
 use super::counts::{cut_below_nothing, extension_count_unreadable, given_values_beside_a_literal};
@@ -33,6 +34,18 @@ impl Walker<'_> {
             ..
         } = around;
         let entry = admitted_entry(link);
+        // The holidays are a list of dates, whatever the call follows, which Polars finds when it
+        // works out the schema: the tables say it of the dtypes the receiver and the holidays are,
+        // and nothing of a receiver that is a number typed without a dtype. A week mask Python
+        // refuses is refused first, before it asks Polars.
+        if week_mask_refused(link, entry).is_none()
+            && let Some(said) = self.holidays_refused(entry, arguments)
+        {
+            return Ok(Some(rule_refusal_because(
+                Rule::HolidaysAreAListOfDates,
+                &said,
+            )));
+        }
         // A window is refused a value of one row that a part widened, whose output is longer than
         // its input.
         if widened && entry.id().as_str() == "Expr.over" {

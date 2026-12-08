@@ -688,6 +688,17 @@ pub(super) fn arithmetic_refused(
     if struct_receiver && struct_argument {
         return None;
     }
+    // A list, typed in or not, is met by no operator of a struct, whatever its fields and values.
+    if struct_receiver
+        && chosen
+            .arguments
+            .iter()
+            .any(|(_, class)| matches!(class, Representative::List(_)))
+    {
+        return Some(format!(
+            "{symbol} operation not supported for dtypes: a struct and a list"
+        ));
+    }
     // Only a number meeting it is a case Polars refuses always: a text, a null and the rest are
     // met field by field, which it does irregularly.
     let is_a_number = |class: &Representative| {

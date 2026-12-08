@@ -21,6 +21,7 @@ export type LiteralType =
   | 'string'
   | 'date'
   | 'any'
+  | 'anyorlist'
   | 'duration'
   | 'pattern'
   | 'timeZone'

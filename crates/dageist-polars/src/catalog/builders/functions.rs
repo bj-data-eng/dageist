@@ -6,11 +6,13 @@ use super::datetimes::time_unit;
 use super::reading::{optional_dtype, refused, required_columns, whole};
 use dageist_catalog::choices::{AMBIGUOUS, CLOSED, EPOCH_UNIT, TIME_UNIT};
 use dageist_catalog::moment::{Part as MomentPart, Parts as MomentParts, nanosecond_refusal};
+use polars::chunked_array::temporal::string::StringMethods;
 use polars::lazy::dsl::{date_range, time_range};
 use polars::prelude::{
     AnyValue, ClosedInterval, ClosedWindow, DataType, DatetimeArgs, Duration, DurationArgs, Expr,
-    NULL, NamedFrom, Operator, PolarsError, Scalar, Series, TimeUnit, binary_expr, col, cols,
-    datetime, datetime_range, duration, element, int_range, linear_space, lit, repeat,
+    IntoSeries, NULL, NamedFrom, Operator, PlSmallStr, PolarsError, PolarsResult, Scalar, Series,
+    StringChunked, TimeUnit, binary_expr, col, cols, datetime, datetime_range, duration, element,
+    int_range, linear_space, lit, repeat,
 };
 
 pub(super) fn polars_col(arguments: &Arguments) -> Result<Expr, BuildError> {
@@ -63,10 +65,123 @@ pub(super) fn polars_lit(arguments: &Arguments) -> Result<Expr, BuildError> {
         Some(Argument::Dtype(dtype)) => Some(dtype),
         Some(other) => return Err(Arguments::wrong("dtype", "a dtype", other)),
     };
+    if let Argument::Many(items) = value {
+        return Ok(lit(typed_list(items, dtype)?));
+    }
     let Some(dtype) = dtype else {
         return untyped_literal("value", value);
     };
     Ok(lit(typed_literal(value, dtype)?))
+}
+
+/// The value of a list's element as Polars reads a Python one: a whole number, a number, text, a
+/// flag or a null.
+fn element_value(value: &Argument) -> Result<AnyValue<'static>, BuildError> {
+    match value {
+        Argument::Integer(value) => Ok(AnyValue::Int64(*value)),
+        Argument::Float(value) => Ok(AnyValue::Float64(*value)),
+        Argument::String(value) => Ok(AnyValue::StringOwned(value.as_str().into())),
+        Argument::Flag(Some(value)) => Ok(AnyValue::Boolean(*value)),
+        Argument::Flag(None) => Ok(AnyValue::Null),
+        other => Err(Arguments::wrong("value", "a number, text or a flag", other)),
+    }
+}
+
+/// What the elements of a list typed in are made of, as Python's constructor of a series reads
+/// them: the kinds of value among those that are not null, and whether one is null.
+#[derive(Debug, Clone, Copy, Default)]
+struct Kinds {
+    whole: bool,
+    float: bool,
+    text: bool,
+    flag: bool,
+    null: bool,
+}
+
+impl Kinds {
+    fn of(values: &[AnyValue<'static>]) -> Self {
+        let mut kinds = Self::default();
+        for value in values {
+            match value {
+                AnyValue::Int64(_) => kinds.whole = true,
+                AnyValue::Float64(_) => kinds.float = true,
+                AnyValue::StringOwned(_) => kinds.text = true,
+                AnyValue::Boolean(_) => kinds.flag = true,
+                _ => kinds.null = true,
+            }
+        }
+        kinds
+    }
+
+    /// How many kinds of value that are not null the elements hold.
+    fn count(self) -> usize {
+        [self.whole, self.float, self.text, self.flag]
+            .into_iter()
+            .filter(|held| *held)
+            .count()
+    }
+}
+
+/// The dtype of the elements of a list given none: the first element that is not null types it, a
+/// later whole number or flag is read as the number or the whole number it follows, and a null
+/// among the elements leaves each one to be of the kind of the first. What no value of that dtype
+/// is made of is refused by the strict constructor of a series as the list is built, as Python's
+/// is; the one thing it does not refuse is a null beside elements of more than one kind.
+fn typed_by_elements(values: &[AnyValue<'static>], kinds: Kinds) -> Result<DataType, PolarsError> {
+    let Some(first) = values.iter().find_map(|value| match value {
+        AnyValue::Int64(_) => Some(DataType::Int64),
+        AnyValue::Float64(_) => Some(DataType::Float64),
+        AnyValue::StringOwned(_) => Some(DataType::String),
+        AnyValue::Boolean(_) => Some(DataType::Boolean),
+        _ => None,
+    }) else {
+        return Ok(DataType::Null);
+    };
+    if kinds.null && kinds.count() > 1 {
+        return Err(PolarsError::InvalidOperation(
+            format!(
+                "unexpected value while building Series of type {first}; found values of more \
+                 than one kind beside a null"
+            )
+            .into(),
+        ));
+    }
+    Ok(first)
+}
+
+/// The scalar that `polars.lit` makes of a list typed in: Python makes a series of one row of it,
+/// as the constructor of a series makes one, strictly, and takes the row as a scalar. Without a
+/// dtype the elements type the list by the first that is not null; given the dtype of a list, they
+/// are read as its elements, a text as the date, the moment or the time of day it names where the
+/// elements are of one; a dtype of one value is refused, as Python's constructor refuses a list
+/// given it.
+pub(crate) fn typed_list(
+    items: &[Argument],
+    dtype: Option<&DataType>,
+) -> Result<Scalar, BuildError> {
+    let values = items
+        .iter()
+        .map(element_value)
+        .collect::<Result<Vec<_>, _>>()?;
+    let name = "literal".into();
+    let kinds = Kinds::of(&values);
+    let inner = match dtype {
+        None => typed_by_elements(&values, kinds)
+            .and_then(|element| list_elements(name, &values, &element, kinds)),
+        Some(DataType::List(element)) => list_elements(name, &values, element, kinds),
+        // A list given nothing is the null of it, as Python makes it.
+        Some(DataType::Null) => return Ok(Scalar::new(DataType::Null, AnyValue::Null)),
+        Some(_) => {
+            return Err(refused(
+                "a list typed in is given the dtype of a list, not of one value",
+            ));
+        }
+    }
+    .map_err(backend_error)?;
+    Ok(Scalar::new(
+        DataType::List(Box::new(inner.dtype().clone())),
+        AnyValue::List(inner),
+    ))
 }
 
 /// The scalar that `polars.lit` makes of `value` given `dtype`: Python casts a one-value series
@@ -373,4 +488,115 @@ pub(super) fn polars_repeat(arguments: &Arguments) -> Result<Expr, BuildError> {
         value,
         repeat_count(arguments.required_expression("n")?),
     ))
+}
+
+/// The elements of a list typed in, read as `element`, as Python's constructor of a series reads
+/// them. A whole number or a flag is read as a number of any dtype of numbers, a number with a
+/// fraction as a float only, and a text as the date, the moment or the time of day it names, which
+/// no whole number or flag stands beside in one list. The elements that no value of the dtype is
+/// made of are refused by the strict constructor of a series, as Python's is.
+fn list_elements(
+    name: PlSmallStr,
+    values: &[AnyValue<'static>],
+    element: &DataType,
+    kinds: Kinds,
+) -> PolarsResult<Series> {
+    match element {
+        DataType::Float16 | DataType::Float32 | DataType::Float64 => {
+            let numbers: Vec<AnyValue<'static>> = values.iter().map(as_float).collect();
+            Series::from_any_values_and_dtype(name, &numbers, &DataType::Float64, true)?
+                .strict_cast(element)
+        }
+        DataType::Date | DataType::Datetime(..) | DataType::Time | DataType::Duration(_) => {
+            moment_elements(name, values, element, kinds)
+        }
+        DataType::Boolean | DataType::String => {
+            Series::from_any_values_and_dtype(name, values, element, true)
+        }
+        _ => {
+            let whole: Vec<AnyValue<'static>> = values.iter().map(as_whole).collect();
+            Series::from_any_values_and_dtype(name, &whole, element, true)
+        }
+    }
+}
+
+/// A flag as the whole number it counts as, which Python's constructor reads it as where the
+/// elements are of numbers.
+fn as_whole(value: &AnyValue<'static>) -> AnyValue<'static> {
+    match value {
+        AnyValue::Boolean(flag) => AnyValue::Int64(i64::from(*flag)),
+        other => other.clone(),
+    }
+}
+
+/// A whole number or a flag as the number with a fraction it counts as, where the elements are read
+/// as numbers with a fraction.
+fn as_float(value: &AnyValue<'static>) -> AnyValue<'static> {
+    match value {
+        AnyValue::Boolean(flag) => AnyValue::Float64(f64::from(u8::from(*flag))),
+        #[allow(clippy::cast_precision_loss)]
+        AnyValue::Int64(number) => AnyValue::Float64(*number as f64),
+        other => other.clone(),
+    }
+}
+
+/// The elements of a list read as dates, moments, times of day or lengths of time: a text is the
+/// one it names, and a whole number or a flag is the number of days, of the unit or of nanoseconds
+/// it counts, which Polars casts a whole number to.
+fn moment_elements(
+    name: PlSmallStr,
+    values: &[AnyValue<'static>],
+    element: &DataType,
+    kinds: Kinds,
+) -> PolarsResult<Series> {
+    if !kinds.text {
+        let numbers: Vec<AnyValue<'static>> = values.iter().map(as_whole).collect();
+        return Series::from_any_values_and_dtype(name, &numbers, &DataType::Int64, true)?
+            .strict_cast(element);
+    }
+    let strings = Series::from_any_values_and_dtype(name, values, &DataType::String, true)?;
+    let strings = strings.str()?;
+    let read = match element {
+        DataType::Date => strings.as_date(None, false)?.into_series(),
+        DataType::Time => strings.as_time(None, false)?.into_series(),
+        DataType::Datetime(unit, zone) => {
+            let ambiguous = StringChunked::new("ambiguous".into(), ["raise"]);
+            match zone {
+                // A text with an offset is read as the moment it names in UTC, and a naive
+                // dtype keeps the wall clock of that moment, as Python reads it. The zone is
+                // what lets Polars read the offset; the flag for a text that holds one is read
+                // only where a format is given, and none is, so it stays false.
+                None => strings
+                    .as_datetime(
+                        None,
+                        *unit,
+                        false,
+                        false,
+                        Some(&polars::datatypes::TimeZone::UTC),
+                        &ambiguous,
+                    )?
+                    .into_series()
+                    .cast(&DataType::Datetime(*unit, None))?,
+                Some(_) => strings
+                    .as_datetime(None, *unit, false, false, zone.as_ref(), &ambiguous)?
+                    .into_series(),
+            }
+        }
+        other => {
+            return Err(PolarsError::InvalidOperation(
+                format!("a text is no value of {other}").into(),
+            ));
+        }
+    };
+    // Python casts the texts strictly: a text that the dtype does not read, as one that follows
+    // another pattern than the first does, is refused, not made a null.
+    if read.null_count() > strings.null_count() {
+        return Err(PolarsError::InvalidOperation(
+            format!(
+                "a text is no value of {element}: it names none, or follows another pattern than the first"
+            )
+            .into(),
+        ));
+    }
+    Ok(read)
 }

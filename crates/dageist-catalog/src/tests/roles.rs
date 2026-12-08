@@ -40,6 +40,7 @@ fn only_the_operands_the_fill_the_row_count_the_power_the_divisors_and_the_share
             ("Expr.clip", "upper_bound", Role::Bound),
             ("Expr.diff", "n", Role::Count),
             ("Expr.dot", "other", Role::Operand),
+            ("Expr.dt.add_business_days", "n", Role::Count),
             ("Expr.eq", "other", Role::Operand),
             ("Expr.eq_missing", "other", Role::Operand),
             ("Expr.extend_constant", "n", Role::Count),

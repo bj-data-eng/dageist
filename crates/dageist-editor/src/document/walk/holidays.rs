@@ -1,0 +1,47 @@
+//! The holidays a business-day call is given: a list of dates, whatever the call follows.
+
+use super::{Operand, Walker};
+use dageist_catalog::Entry;
+use dageist_catalog::allowed::{Inner, Representative, dtype_name};
+use dageist_engine_contract::Dtype;
+
+impl Walker<'_> {
+    /// What Polars says of the holidays among `arguments`, where `entry` takes them and they are
+    /// not a list of dates, in its words, or none where they are one or the walk does not know what
+    /// they are: Polars refuses any other dtype when it works out the schema, a number typed
+    /// without a dtype, a null and a dtype with no class of the tables among them, whatever the
+    /// rows and whatever the call follows, where the tables, which hold the dtypes of the
+    /// receiver and of the holidays together, say nothing of a receiver that is a number typed
+    /// without a dtype.
+    pub(super) fn holidays_refused(
+        &self,
+        entry: &Entry,
+        arguments: &[(String, Operand)],
+    ) -> Option<String> {
+        if !entry
+            .parameters()
+            .iter()
+            .any(|parameter| parameter.name() == "holidays")
+        {
+            return None;
+        }
+        let (_, holidays) = arguments.iter().find(|(name, _)| name == "holidays")?;
+        let got = if holidays.loose.is_some() || holidays.open {
+            "a number typed without a dtype".to_owned()
+        } else if let Some(at) = holidays.full {
+            let dtype = &self.fulls[at.0];
+            if *dtype == Dtype::List(Box::new(Dtype::Date)) {
+                return None;
+            }
+            dtype_name(dtype)
+        } else {
+            match holidays.dtype? {
+                Representative::List(Inner::Date) => return None,
+                class => class.name().to_owned(),
+            }
+        };
+        Some(format!(
+            "dtype of holidays list must be List(Date), got {got} instead"
+        ))
+    }
+}

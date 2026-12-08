@@ -10,7 +10,7 @@ use super::counts::{
 use super::gathered::has_a_part;
 use super::literals::{
     ForLookup, keeps_the_class, loose_number, meets_the_receiver, open_after, takes_an_operand,
-    widens,
+    typed_list_of, widens,
 };
 use super::nulls::{
     Comparisons, is_a_null, is_not_elementwise, keeps_a_null,
@@ -42,7 +42,7 @@ use dageist_catalog::allowed::{
 };
 use dageist_catalog::call::{
     constants, durations, floats, json_paths, moment_parts, names, numbers, patterns, read_as,
-    time_zones, unread_rounds, zfill_too_wide,
+    time_zones, unread_rounds, week_mask_refused, zfill_too_wide,
 };
 use dageist_catalog::{Applies, Counting};
 use dageist_engine_contract::{
@@ -204,8 +204,10 @@ impl Walker<'_> {
                 let names = names(start, entry);
                 let numbers = numbers(start, entry);
                 let moment = moment_parts(start, entry);
+                let week_mask = week_mask_refused(start, entry);
                 let chosen = Chosen::default()
                     .with_moment(moment)
+                    .with_week_mask(week_mask.as_ref())
                     .following_fields(start_fields.as_ref())
                     .among_others(self.siblings_of_the_item())
                     .of_a_null_literal(
@@ -260,6 +262,22 @@ impl Walker<'_> {
                         self.questions,
                     )?,
                 };
+                // A list typed in is typed as Python's constructor of a series types it, which
+                // refuses what it cannot read as one dtype before Polars is asked.
+                if let Some(Err((rule, said))) = typed_list_of(start) {
+                    verdict = Verdict::Refused(rule_refusal_because(rule, &said));
+                }
+                // The holidays are a list of dates, whatever the call is given besides, which
+                // Polars finds when it works out the schema, and the rule says it before the tables,
+                // after a week mask that Python refuses before it asks Polars.
+                if week_mask.is_none()
+                    && let Some(said) = self.holidays_refused(entry, &start_arguments)
+                {
+                    verdict = Verdict::Refused(rule_refusal_because(
+                        Rule::HolidaysAreAListOfDates,
+                        &said,
+                    ));
+                }
                 // A template is read where the call is built, whatever it is given and the rows
                 // hold: a place for each expression and no other brace.
                 if verdict.is_allowed()
@@ -1422,6 +1440,7 @@ impl Walker<'_> {
         let unread_rounds = unread_rounds(link, entry);
         let moment = moment_parts(link, entry);
         let zfill_too_wide = zfill_too_wide(link, entry);
+        let week_mask = week_mask_refused(link, entry);
         let time_zones = time_zones(link, entry);
         let place = OfferPlace::new(context, after);
         // Two arguments that meet in the supertype of their dtypes are judged each apart, so
@@ -1517,6 +1536,7 @@ impl Walker<'_> {
                     .with_unread_rounds(unread_rounds)
                     .with_moment(moment)
                     .with_zfill_too_wide(zfill_too_wide)
+                    .with_week_mask(week_mask.as_ref())
                     .with_time_zones(&time_zones)
                     .following(unit)
                     .following_width(width)
@@ -1694,6 +1714,7 @@ impl Walker<'_> {
             .with_unread_rounds(unread_rounds)
             .with_moment(moment)
             .with_zfill_too_wide(zfill_too_wide)
+            .with_week_mask(week_mask.as_ref())
             .with_time_zones(&time_zones)
             .following(unit)
             .following_width(width)
@@ -2109,6 +2130,7 @@ fn meets_in_count(function: &str) -> bool {
         function,
         "polars.arctan2"
             | "polars.arg_sort_by"
+            | "polars.business_day_count"
             | "polars.concat_arr"
             | "polars.concat_list"
             | "polars.corr"
@@ -2126,11 +2148,11 @@ fn ranks_every_row(function: &str) -> bool {
 }
 
 /// Whether a function gives the one dtype whatever it is given, which its table line says: the
-/// positions of rows, and a text.
+/// positions of rows, a text, and the number of business days between two dates.
 fn gives_one_dtype(function: &str) -> bool {
     matches!(
         function,
-        "polars.arg_sort_by" | "polars.arg_where" | "polars.format"
+        "polars.arg_sort_by" | "polars.arg_where" | "polars.business_day_count" | "polars.format"
     )
 }
 

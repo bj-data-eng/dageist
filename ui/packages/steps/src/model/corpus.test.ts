@@ -336,10 +336,10 @@ describe('a corpus that lacks something, or holds what the editor cannot draw', 
   });
 
   it('does not ask the corpus to find a gap that another test finds, nor to leave one out', () => {
-    // `typed flag` is found by the census test and `entry polars.date` by the grid test: the corpus
-    // may show the second and is not asked for either.
+    // `typed flag` and `typed list` are found by the census test and `entry polars.date` by the grid
+    // test: the corpus may show the third and is not asked for any.
     const keys = GAPS.map((gap) => gap.cover).filter((cover) => cover.kind === 'typed');
-    expect(keys).toHaveLength(1);
+    expect(keys).toHaveLength(2);
     expect(compareCorpus(found, GAPS).stale).toEqual([]);
   });
 

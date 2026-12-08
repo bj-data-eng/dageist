@@ -181,7 +181,9 @@ fn specimen(entry: &Entry, name: &str, kind: Kind, frames: &Frames) -> Argument 
             .to_owned(),
         ]),
         Kind::Field => Argument::Field("x".to_owned()),
-        Kind::Value(ValueType::Integer | ValueType::Any) => Argument::Integer(2),
+        Kind::Value(ValueType::Integer | ValueType::Any | ValueType::AnyOrList) => {
+            Argument::Integer(2)
+        }
         Kind::Value(ValueType::Float) => Argument::Float(0.5),
         Kind::Value(ValueType::String) => Argument::String("z".to_owned()),
         Kind::Value(ValueType::Date) => panic!("{id}.{name} needs a built date specimen"),
@@ -410,6 +412,13 @@ fn every_builder_reads_only_its_declared_arguments() {
                     let mut flags = vec![Argument::Flag(Some(false)), Argument::Flag(Some(true))];
                     if parameter.default() == ParameterDefault::Python("None") {
                         flags.push(Argument::Flag(None));
+                    }
+                    // A week mask is a flag for each day of the week.
+                    if parameter.shape() == Shape::Many {
+                        flags = flags
+                            .into_iter()
+                            .map(|flag| Argument::Many(vec![flag; 7]))
+                            .collect();
                     }
                     flags
                 }

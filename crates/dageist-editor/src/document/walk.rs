@@ -24,6 +24,7 @@ mod conditions;
 pub(super) mod counts;
 mod forms;
 mod gathered;
+mod holidays;
 #[cfg(test)]
 mod input_facts_tests;
 mod literals;

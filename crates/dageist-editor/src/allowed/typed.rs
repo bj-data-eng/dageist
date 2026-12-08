@@ -166,7 +166,7 @@ pub fn read_typed(
         return Ok(Vec::new());
     }
     Ok(match typed {
-        Typed::Expression | Typed::Value(ValueType::Any) => {
+        Typed::Expression | Typed::Value(ValueType::Any | ValueType::AnyOrList) => {
             let mut readings = Vec::new();
             if let Ok(number) = number(text) {
                 readings.push(Ok(Read::of_literal(number, questions)?));

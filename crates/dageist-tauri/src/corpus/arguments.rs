@@ -19,7 +19,9 @@ pub(super) fn sample(kind: Kind, outer: Outer) -> Value {
         Kind::Expression(_) => field(&field_name(outer, Representative::Int64)),
         Kind::Column => Value::Columns(vec![column_of(Representative::Int64)]),
         Kind::Field => Value::Field("x".to_owned()),
-        Kind::Value(ValueType::Integer | ValueType::Any) => Value::Integer(1),
+        Kind::Value(ValueType::Integer | ValueType::Any | ValueType::AnyOrList) => {
+            Value::Integer(1)
+        }
         Kind::Value(ValueType::Float) => Value::Float(1.5),
         Kind::Value(ValueType::String) => Value::String("a".to_owned()),
         Kind::Value(ValueType::Date) => Value::String("2026-03-02".to_owned()),

@@ -5,10 +5,10 @@
 //! `()`. A double-starred parameter (`**named_exprs`) has kind pairs and default `{}`.
 
 use crate::choices::{
-    AMBIGUOUS, APPROX_QUANTILE_METHOD, BUILD_SIDE, CLOSED, COLUMN_NAMING, CORRELATION_METHOD,
-    EPOCH_UNIT, ERROR_TIGHTNESS, FILL_STRATEGY, HOW, MAINTAIN_ORDER, MAPPING_STRATEGY,
-    NON_EXISTENT, NULL_BEHAVIOR, QUANTILE_METHOD, RANK_METHOD, ROLLING_RANK_METHOD, ROUND_MODE,
-    SEARCH_SIDE, TEXT_ENCODING, TIME_UNIT, UNICODE_FORM, VALIDATE,
+    AMBIGUOUS, APPROX_QUANTILE_METHOD, BUILD_SIDE, BUSINESS_ROLL, CLOSED, COLUMN_NAMING,
+    CORRELATION_METHOD, EPOCH_UNIT, ERROR_TIGHTNESS, FILL_STRATEGY, HOW, MAINTAIN_ORDER,
+    MAPPING_STRATEGY, NON_EXISTENT, NULL_BEHAVIOR, QUANTILE_METHOD, RANK_METHOD,
+    ROLLING_RANK_METHOD, ROUND_MODE, SEARCH_SIDE, TEXT_ENCODING, TIME_UNIT, UNICODE_FORM, VALIDATE,
 };
 
 use super::{
@@ -274,6 +274,21 @@ const ROLLING_SEED: Parameter =
     optional("seed", Kind::Value(ValueType::Integer), Shape::One, "None").keyword_only();
 
 const EXPRESSION: Kind = Kind::Expression(ANY);
+/// `week_mask` of the business-day calls: seven flags, Monday first, each saying whether the day is
+/// a business day. Python reads any sequence of seven booleans, which a step writes as the list.
+const WEEK_MASK: Parameter = optional(
+    "week_mask",
+    Kind::Flag,
+    Shape::Many,
+    "(True, True, True, True, True, False, False)",
+);
+
+/// `holidays` of the business-day calls: the dates that are no business day, a list of dates that
+/// Python takes of an iterable of dates, typed in, and of an expression as it is. Polars takes one
+/// list of them, and meets no receiver of one value with each of many.
+const HOLIDAYS: Parameter =
+    optional("holidays", Kind::Expression(LIST), Shape::One, "()").not_broadcasting();
+
 /// A new column's name and the expression that gives it: `**named_exprs`.
 const NAMED_EXPRESSIONS: Kind = Kind::Pairs(&Kind::Column, &EXPRESSION);
 
@@ -1163,6 +1178,19 @@ pub(super) const ENTRIES: &[Entry] = &[
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
+    Entry {
+        id: EntryId("Expr.dt.add_business_days"),
+        family: Family::Temporal,
+        accepts: DATE_PART,
+        parameters: &[
+            required("n", Kind::Expression(INTEGER), Shape::One).with_role(Role::Count),
+            WEEK_MASK.keyword_only(),
+            HOLIDAYS.keyword_only(),
+            optional("roll", Kind::Choice(BUSINESS_ROLL), Shape::One, "'raise'").keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
     temporal("Expr.dt.base_utc_offset", ZONED, &[]),
     temporal(
         "Expr.dt.cast_time_unit",
@@ -1205,6 +1233,11 @@ pub(super) const ENTRIES: &[Entry] = &[
         )],
     ),
     temporal("Expr.dt.hour", TIME_PART, &[]),
+    temporal(
+        "Expr.dt.is_business_day",
+        DATE_PART,
+        &[WEEK_MASK.keyword_only(), HOLIDAYS.keyword_only()],
+    ),
     temporal("Expr.dt.is_leap_year", DATE_PART, &[]),
     temporal("Expr.dt.iso_year", DATE_PART, &[]),
     temporal("Expr.dt.microsecond", TIME_PART, &[]),
@@ -3986,6 +4019,21 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Function,
     },
     Entry {
+        id: EntryId("polars.business_day_count"),
+        family: Family::Start,
+        accepts: &[],
+        parameters: &[
+            required("start", EXPRESSION, Shape::One),
+            required("end", EXPRESSION, Shape::One),
+            // Python deprecates passing the two after `end` by position, and the catalogue offers
+            // no deprecated form, so both are given by name.
+            WEEK_MASK.keyword_only(),
+            HOLIDAYS.keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Function,
+    },
+    Entry {
         id: EntryId("polars.coalesce"),
         family: Family::Start,
         accepts: &[],
@@ -4244,7 +4292,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Start,
         accepts: &[],
         parameters: &[
-            required("value", Kind::Value(ValueType::Any), Shape::One),
+            required("value", Kind::Value(ValueType::AnyOrList), Shape::One),
             optional("dtype", Kind::Dtype, Shape::One, "None"),
             flag("allow_object", "False").keyword_only(),
         ],

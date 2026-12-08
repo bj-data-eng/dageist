@@ -1,6 +1,7 @@
 //! The step document through its public interface: reading and writing it,
 //! and running it on a small documents table.
 
+mod business_day_count;
 mod counted;
 mod dates;
 mod defaults;
@@ -10,6 +11,7 @@ mod frames;
 mod gathering;
 mod groupings;
 mod holes;
+mod holidays;
 mod horizontal;
 mod inputs;
 mod join_keys;
@@ -29,6 +31,8 @@ mod summary;
 mod support;
 mod syntax;
 mod time_zone_policy;
+mod typed_list;
 mod walk;
+mod week_mask;
 mod writing;
 mod zfill_width;

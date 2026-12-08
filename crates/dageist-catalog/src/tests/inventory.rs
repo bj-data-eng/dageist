@@ -114,8 +114,11 @@ fn written(parameter: &Parameter) -> String {
         (ParameterDefault::Python("()"), Some(Variadic::Args)) => format!("*{name}"),
         (ParameterDefault::Python("{}"), Some(Variadic::Kwargs)) => format!("**{name}"),
         (ParameterDefault::Python(text), _) => {
+            // The holidays a business-day call is given are an empty collection of dates where
+            // none are given: Python's `()`, which is no starred parameter's.
+            let holidays = text == "()" && name == "holidays";
             assert!(
-                text != "()" && text != "{}",
+                (text != "()" || holidays) && text != "{}",
                 "{name} has the default of a starred parameter without being one"
             );
             format!("{name}={text}")
@@ -141,6 +144,16 @@ fn every_entry_has_the_parameters_and_defaults_of_its_python_signature() {
     }
 }
 
+/// The parameters Python 2.2.0 takes by position and deprecates passing so, with the entry that
+/// has them: `deprecate_nonkeyword_arguments` allows only `start` and `end` of
+/// `business_day_count` by position.
+fn deprecated_by_position(entry: &str) -> &'static [&'static str] {
+    match entry {
+        "polars.business_day_count" => &["week_mask", "holidays"],
+        _ => &[],
+    }
+}
+
 #[test]
 fn the_parameters_marked_keyword_only_are_those_python_takes_by_name() {
     let items = items();
@@ -156,10 +169,13 @@ fn the_parameters_marked_keyword_only_are_those_python_takes_by_name() {
             .map(Parameter::name)
             .collect();
         // A parameter after a starred one is Python's keyword-only parameter too, though the
-        // starred parameter itself is not one.
+        // starred parameter itself is not one. A parameter Python still takes by position but
+        // deprecates doing so is offered by its name only, as no deprecated form is offered.
+        let mut expected: Vec<&str> = item.keyword_only.iter().map(String::as_str).collect();
+        expected.extend(deprecated_by_position(entry.id().as_str()));
         assert_eq!(
             marked,
-            item.keyword_only,
+            expected,
             "the keyword-only parameters of {}",
             entry.id().as_str()
         );
@@ -207,6 +223,20 @@ fn a_choice_default_is_one_of_its_words_and_a_flag_default_is_a_python_bool() {
                     assert!(
                         text.starts_with('\'') && text.ends_with('\'') && words.contains(&word),
                         "{context}: {text} is not one of {words:?}"
+                    );
+                }
+                // A week mask is seven flags, which Python writes as a tuple of them.
+                (Kind::Flag, ParameterDefault::Python(text))
+                    if parameter.shape() == Shape::Many =>
+                {
+                    let flags: Vec<&str> = text
+                        .strip_prefix('(')
+                        .and_then(|text| text.strip_suffix(')'))
+                        .map_or_else(Vec::new, |text| text.split(", ").collect());
+                    assert!(
+                        flags.len() == 7
+                            && flags.iter().all(|flag| ["True", "False"].contains(flag)),
+                        "{context}: {text}"
                     );
                 }
                 (Kind::Flag, ParameterDefault::Python(text)) => {

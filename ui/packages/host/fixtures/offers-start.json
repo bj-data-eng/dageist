@@ -1195,6 +1195,21 @@
       "slots": []
     },
     {
+      "entry": "Expr.dt.add_business_days",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method needs the value it applies to before it"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.dt.base_utc_offset",
       "verdict": {
         "kind": "refused",
@@ -1346,6 +1361,21 @@
     },
     {
       "entry": "Expr.dt.hour",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method needs the value it applies to before it"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.dt.is_business_day",
       "verdict": {
         "kind": "refused",
         "refusal": {
@@ -5126,6 +5156,20 @@
         "kind": "allowed",
         "result": "UInt32",
         "shape": "counted",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "polars.business_day_count",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Int32",
+        "shape": "many",
         "ending": {
           "kind": "allowed"
         }

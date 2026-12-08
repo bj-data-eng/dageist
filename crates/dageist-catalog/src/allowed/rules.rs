@@ -85,6 +85,9 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::HavingCastsToBoolean => {
             "a having's predicate must be a value Polars casts to a Boolean to keep a group or not: a Boolean, a number, or null where it stands alone, and not text, a date, a list or a struct, which it refuses when it runs the rows; beside another predicate, which Polars combines it with as the predicates of a filter are, it must be a Boolean"
         }
+        Rule::HolidaysAreAListOfDates => {
+            "the holidays a business-day call is given are a list of dates, an expression of the dtype `List(Date)`: Polars refuses an expression of any other dtype when it works out the schema, with `dtype of holidays list must be List(Date)`, whatever the rows, in both its engines, on a table with rows or none, and whatever the receiver is: a number typed without a dtype, a null, a date or a moment, a list of numbers, of texts, of moments or of lists, an array and a struct, and a list typed in without elements, which is a list of nulls; a list of dates typed in, a column of lists of dates and a null given the dtype of a list of dates are read, and the rows may still refuse a null among the dates"
+        }
         Rule::IsInTakesAList => {
             "is_in must be given a list or an array to look the value up in, or a collection imploded, and not a collection nested as deeply as the value it follows, as a column of its own dtype is: Polars deprecates that form as ambiguous (pola-rs/polars#22149) and panics on one value looked up in another, so give a list, or the collection imploded"
         }
@@ -155,17 +158,32 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::TimeZoneIsValid => {
             "a time zone must be one Polars reads: a name of the time zone database or a fixed offset, and not, for the moment a method of text reads by a format that holds no offset, the selector `*`, which stands for every zone in a dtype and is no zone a moment is made in. Where the format is given, Polars refuses it, in both its engines, whatever the text, on a table with rows or none. Where it infers the format it refuses it as soon as it reads a row, but for a call that is not strict, whose moments are all null: in both engines for `earliest` and `latest` and in the in-memory engine for `raise` and `null`, whose streaming engine refuses them, and for a table with no rows, which both give an empty column. The walk refuses it there too, as a moment of no zone gives nothing a later step can read"
         }
+        Rule::TypedListIsGivenAListDtype => {
+            "a list typed in is given the dtype of a list, or of nothing: Python builds it as the one value of a series of that dtype and refuses the dtype of one value, such as a whole number or a text, before it asks Polars, whatever the elements, in both its engines, on a table with rows or none"
+        }
+        Rule::TypedListElementsFitTheirDtype => {
+            "the elements of a list typed in, given the dtype of a list, are each of a kind that dtype reads: Python's constructor refuses a number with a fraction given to whole numbers, a text given to numbers or to flags, a whole number or a flag given to text, and a text beside whole numbers or flags given to a date, a moment or a time of day, whatever the value, in both its engines, on a table with rows or none; a value of a kind it reads, one too wide for it or a text that is no moment, is for the value to say; and a text given to a length of time is refused although Python reads it as a null, silently, which makes the rule stricter than Python there"
+        }
+        Rule::TypedListMeetsOneDtype => {
+            "the elements of a list typed in without a dtype are read as one dtype: Python types the list by its first element that is not null, reads a whole number or a flag after a number with a fraction, a flag after a whole number, and refuses any other later element, a text beside numbers or flags, and any element of another kind beside a null, whatever the values, in both its engines, on a table with rows or none; a list of nothing, or of nulls, is a list of nulls"
+        }
         Rule::ToStructNamesAreDistinct => {
             "no two names given to the fields of a struct that a list or an array is made may be alike: Polars 2.2.0 accepts them and builds a struct that disagrees with itself, as its dtype and its series hold two fields of one name, and refuses the same names for a struct made of columns or renamed"
         }
         Rule::StructArithmeticNeedsNumbers => {
-            "arithmetic with a struct needs its fields to be numbers: Polars refuses the absolute value, the negation, the sign, a clip and a power of a struct whatever its fields are, and the sum, the difference, the product and the quotients of one that has a field of text, a date, a moment or a time"
+            "arithmetic with a struct needs its fields to be numbers: Polars refuses the absolute value, the negation, the sign, a clip and a power of a struct whatever its fields are, the sum, the difference, the product and the quotients of one that has a field of text, a date, a moment or a time, and every operator of a struct and a list, whatever the fields and the values"
         }
         Rule::StructIsFilledForwardOrBackward => {
             "a struct is filled by a strategy only forward or backward: Polars refuses the smallest, the largest, the mean, zero and one where the struct holds a null, which a pivot's missing cells make, and does nothing where it holds none"
         }
         Rule::ValuesMeetInCount => {
             "the values a call meets must be one value, which meets each of the others, or as many as one another: a count of values that the data or the arguments decide, as the first values of a column or the values that differ are, is not the table's rows and not another count it is not known to equal, and a replacement's new values and default are not a count of more than one value beside the one value they are met by: Polars' in-memory engine broadcasts the one value to them and not they to it, and refuses them as of another length, where its streaming engine, which a step runs on, runs a default of the rows beside one value, which the rule refuses for both"
+        }
+        Rule::WeekMaskIsSevenFlags => {
+            "a week mask is seven flags, Monday first, each true or false: Python reads a sequence of booleans of that length and refuses another length, with `expected a sequence of length 7`, and a flag that is unset, with `'None' is not an instance of 'bool'`, before it asks Polars, whatever the dates, in both its engines, on a table with rows or none"
+        }
+        Rule::WeekMaskHasABusinessDay => {
+            "a week mask has a day that counts: Polars refuses a mask of seven days that are all off when it collects the rows, not when it works out the schema, with \"`week_mask` must have at least one business day\", whatever the dates, in both its engines, on a table with rows or none"
         }
         Rule::WindowInputIsNotCounted => {
             "a window takes a value as long as its group, and a count of values that the data or the arguments decide is not, nor is the one value that a method took of one value, unless the window joins the values of a group into a list or explodes them; and a call that ranks the rows of the group by the one value that a method took of one value is refused whatever the window joins, for the ranking needs a key as long as the group"
@@ -262,6 +280,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::DecimalScaleIsInRange
         | Rule::EwmDecayIsValid
         | Rule::EwmKeyMatchesTheValues
+        | Rule::HolidaysAreAListOfDates
         | Rule::IntegerBaseFitsThirtyTwoBits
         | Rule::RollingKeyMatchesTheValues
         | Rule::RollingMinSamplesFitsTheWindow
@@ -272,7 +291,12 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::TimeFormatIsReadable
         | Rule::TimeZoneIsValid
         | Rule::ToStructNamesAreDistinct
+        | Rule::TypedListElementsFitTheirDtype
+        | Rule::TypedListIsGivenAListDtype
+        | Rule::TypedListMeetsOneDtype
         | Rule::ValuesMeetInCount
+        | Rule::WeekMaskHasABusinessDay
+        | Rule::WeekMaskIsSevenFlags
         | Rule::WindowInputIsNotCounted
         | Rule::WindowInputIsNotWidened
         | Rule::WrittenNamesAreDistinct
@@ -400,6 +424,34 @@ pub fn forbids_numbers(entry: &str, numbers: &[(&str, i64)]) -> Option<(Rule, St
         (
             Rule::RollingMinSamplesFitsTheWindow,
             format!("`min_samples` ({samples}) should be <= `window_size` ({window})"),
+        )
+    })
+}
+
+/// The rule that forbids a call the week mask it is given, if one does, with Python's words or
+/// Polars' for it: `mask` is the flags as typed, each true, false or unset, and none for a call
+/// that is given no week mask, which takes Monday to Friday. A mask that is not seven flags, or has
+/// one that is unset, is refused by Python before Polars is asked; a mask of seven that are all off
+/// is refused by Polars when it collects the rows, whatever they are, and not before.
+#[must_use]
+pub fn forbids_week_mask(mask: Option<&[Option<bool>]>) -> Option<(Rule, String)> {
+    let mask = mask?;
+    if mask.len() != 7 {
+        return Some((
+            Rule::WeekMaskIsSevenFlags,
+            format!("expected a sequence of length 7 (got {})", mask.len()),
+        ));
+    }
+    if mask.contains(&None) {
+        return Some((
+            Rule::WeekMaskIsSevenFlags,
+            "'None' is not an instance of 'bool'".to_owned(),
+        ));
+    }
+    (!mask.contains(&Some(true))).then(|| {
+        (
+            Rule::WeekMaskHasABusinessDay,
+            "`week_mask` must have at least one business day".to_owned(),
         )
     })
 }
@@ -871,6 +923,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::DecimalScaleIsInRange
         | Rule::EwmDecayIsValid
         | Rule::EwmKeyMatchesTheValues
+        | Rule::HolidaysAreAListOfDates
         | Rule::IntegerBaseFitsThirtyTwoBits
         | Rule::RollingKeyMatchesTheValues
         | Rule::RollingMinSamplesFitsTheWindow
@@ -892,7 +945,12 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::StructIsFilledForwardOrBackward
         | Rule::TimeZoneIsValid
         | Rule::ToStructNamesAreDistinct
+        | Rule::TypedListElementsFitTheirDtype
+        | Rule::TypedListIsGivenAListDtype
+        | Rule::TypedListMeetsOneDtype
         | Rule::ValuesMeetInCount
+        | Rule::WeekMaskHasABusinessDay
+        | Rule::WeekMaskIsSevenFlags
         | Rule::WindowInputIsNotCounted
         | Rule::WindowInputIsNotWidened
         | Rule::WrittenNamesAreDistinct

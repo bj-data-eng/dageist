@@ -8,7 +8,7 @@ use dageist_catalog::call::Constant;
 use dageist_catalog::moment::Parts as MomentParts;
 use dageist_engine_contract::limits::LimitExceeded;
 use dageist_engine_contract::polars::DurationUse;
-use dageist_engine_contract::{Dtype, TimeUnit};
+use dageist_engine_contract::{Dtype, Rule, TimeUnit};
 
 /// What has been chosen for a call of an entry, so far as it decides what the
 /// entry gives: the dtypes of the arguments given to its expression
@@ -34,6 +34,8 @@ pub struct Chosen<'a> {
     /// What a call of `str.zfill` asks for, where it is given a width typed in that Polars cannot
     /// write.
     pub(super) zfill_too_wide: Option<LimitExceeded>,
+    /// The rule and the words that refuse the week mask the call is given, where it is one.
+    pub(super) week_mask: Option<&'a (Rule, String)>,
     pub(super) time_zones: &'a [(&'a str, Option<&'a str>)],
     pub(super) unit: Option<TimeUnit>,
     pub(in crate::allowed) width: Option<usize>,
@@ -155,6 +157,14 @@ impl<'a> Chosen<'a> {
     #[must_use]
     pub const fn with_zfill_too_wide(mut self, asked: Option<LimitExceeded>) -> Self {
         self.zfill_too_wide = asked;
+        self
+    }
+
+    /// The refusal of the week mask a call is given, which the rules `week-mask-is-seven-flags` and
+    /// `week-mask-has-a-business-day` hold.
+    #[must_use]
+    pub const fn with_week_mask(mut self, refused: Option<&'a (Rule, String)>) -> Self {
+        self.week_mask = refused;
         self
     }
 

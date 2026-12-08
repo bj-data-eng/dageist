@@ -4436,10 +4436,10 @@ mod tests {
                 // A list or an array column, or one that a chain of the methods that keep a
                 // collection's shape reads from it, as `arccos` over an array: the generator
                 // tracks the class through the chain and implodes what it does not know to nest.
-                let column = start["entry"] == "polars.col";
-                let named = start["arguments"]["name"]["columns"][0]
-                    .as_str()
-                    .unwrap_or("");
+                // The list or array may come by an operand of the chain, as `mod` of a flag column
+                // by an array column does, so every column the chain reads counts.
+                let mut named = Vec::new();
+                columns_read(&arguments["other"], &mut named);
                 // Or a literal given the dtype of a list or an array, which is one such value.
                 let typed = start["entry"] == "polars.lit"
                     && start["arguments"]["dtype"]["dtype"]
@@ -4447,13 +4447,35 @@ mod tests {
                         .and_then(Representative::from_name)
                         .is_some_and(Representative::is_nested);
                 assert!(
-                    imploded || typed || (column && nested(named)),
+                    imploded || typed || named.iter().any(|name| nested(name)),
                     "is_in looks up in a collection that is neither imploded nor a list or an array: {arguments}"
                 );
                 asked += 1;
             }
         }
         assert!(asked > 50, "only {asked} calls of is_in were drawn");
+    }
+
+    /// The name of every column that `value` reads, at any depth.
+    fn columns_read(value: &serde_json::Value, found: &mut Vec<String>) {
+        match value {
+            serde_json::Value::Object(map) => {
+                if map.get("entry").and_then(serde_json::Value::as_str) == Some("polars.col") {
+                    found.extend(
+                        value["arguments"]["name"]["columns"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .filter_map(|name| name.as_str().map(str::to_owned)),
+                    );
+                }
+                map.values().for_each(|inside| columns_read(inside, found));
+            }
+            serde_json::Value::Array(items) => {
+                items.iter().for_each(|inside| columns_read(inside, found));
+            }
+            _ => {}
+        }
     }
 
     /// The texts of the list a call is given for `parameter`, whatever the kind of each.

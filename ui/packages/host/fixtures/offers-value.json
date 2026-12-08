@@ -1247,6 +1247,20 @@
       "slots": []
     },
     {
+      "entry": "Expr.dt.add_business_days",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Datetime(us)",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.dt.base_utc_offset",
       "verdict": {
         "kind": "refused",
@@ -1395,6 +1409,20 @@
       "verdict": {
         "kind": "allowed",
         "result": "Int8",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.dt.is_business_day",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Boolean",
         "shape": "many",
         "ending": {
           "kind": "allowed"
@@ -5239,6 +5267,21 @@
     },
     {
       "entry": "polars.arg_where",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "an expression starts here only once: a start cannot follow a value"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "polars.business_day_count",
       "verdict": {
         "kind": "refused",
         "refusal": {

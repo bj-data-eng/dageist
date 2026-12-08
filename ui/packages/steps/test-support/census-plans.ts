@@ -80,6 +80,7 @@ const TYPED_STARTS: Readonly<Record<string, string>> = {
   float: 'typedFloat',
   text: 'typedText',
   flag: 'typedFlag',
+  list: 'typedList',
 };
 
 /** Whether the grid test runs a start of the kind `kind`, and of the entry `entry` where it is a function. */
@@ -95,6 +96,7 @@ function valueTypeOf(word: string | null): ValueTypeView | null {
     case 'string':
     case 'date':
     case 'any':
+    case 'anyorlist':
       return word;
     default:
       return null;
@@ -235,6 +237,8 @@ function heldArgument(literal: string): ArgumentView | null {
       return { kind: 'string', value: 'a' };
     case 'flag':
       return { kind: 'flag', value: true };
+    case 'list':
+      return { kind: 'many', items: [{ kind: 'integer', shown: '1' }] };
     default:
       return null;
   }

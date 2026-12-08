@@ -1,7 +1,7 @@
 //! Walking the arguments of a call, and what the tables are told of them.
 
 use super::counts::imploded;
-use super::literals::literal_class;
+use super::literals::{literal_class, typed_list_of};
 use super::time::made_dtype;
 use super::{Operand, Walker};
 use crate::document::model::admitted_entry;
@@ -295,8 +295,9 @@ impl Walker<'_> {
                 }
                 self.read_against()?.get(names.first()?).map(Cow::Borrowed)
             }
-            "polars.lit" => match start.argument("dtype") {
-                Some(Value::Dtype(dtype)) => Some(Cow::Borrowed(dtype.as_dtype())),
+            "polars.lit" => match (typed_list_of(start), start.argument("dtype")) {
+                (Some(list), _) => list.ok().map(Cow::Owned),
+                (None, Some(Value::Dtype(dtype))) => Some(Cow::Borrowed(dtype.as_dtype())),
                 _ => None,
             },
             "polars.element" => {

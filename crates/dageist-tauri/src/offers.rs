@@ -216,6 +216,7 @@ pub(crate) enum ValueTypeRequest {
     String,
     Date,
     Any,
+    AnyOrList,
 }
 
 impl From<ValueTypeRequest> for ValueType {
@@ -226,6 +227,7 @@ impl From<ValueTypeRequest> for ValueType {
             ValueTypeRequest::String => Self::String,
             ValueTypeRequest::Date => Self::Date,
             ValueTypeRequest::Any => Self::Any,
+            ValueTypeRequest::AnyOrList => Self::AnyOrList,
         }
     }
 }

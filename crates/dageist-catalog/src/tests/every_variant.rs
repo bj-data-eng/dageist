@@ -42,7 +42,8 @@ const fn next_type(value_type: ValueType) -> Option<ValueType> {
         ValueType::Float => Some(ValueType::String),
         ValueType::String => Some(ValueType::Date),
         ValueType::Date => Some(ValueType::Any),
-        ValueType::Any => None,
+        ValueType::Any => Some(ValueType::AnyOrList),
+        ValueType::AnyOrList => None,
     }
 }
 

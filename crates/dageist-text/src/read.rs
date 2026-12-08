@@ -546,6 +546,7 @@ const fn expects(kind: Kind) -> &'static str {
         Kind::Value(ValueType::String) => "text",
         Kind::Value(ValueType::Date) => "a date",
         Kind::Value(ValueType::Any) => "a number, text or a flag",
+        Kind::Value(ValueType::AnyOrList) => "a number, text, a flag or a list of them",
         Kind::Flag => "a flag",
         Kind::Choice(_) => "a choice",
         Kind::Dtype => "a dtype",

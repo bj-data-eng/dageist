@@ -61,7 +61,7 @@ describe('the places the engine was asked about', () => {
   });
 
   it('hold every entry that stands in an expression, and no step', () => {
-    expect(grid.entries).toHaveLength(373);
+    expect(grid.entries).toHaveLength(376);
     expect(grid.entries.filter((id) => id.startsWith('LazyFrame.'))).toEqual([]);
     for (const id of grid.entries) {
       expect(catalogue.entries.has(id), id).toBe(true);
@@ -106,11 +106,12 @@ describe('the starts that are run', () => {
       'typedFloat',
       'typedText',
       'typedFlag',
+      'typedList',
       ...FUNCTIONS.map(() => 'function'),
       'function',
     ]);
     // Twenty-seven functions start a chain besides `col` and `lit`; `when` leads into a condition.
-    expect(FUNCTIONS).toHaveLength(33);
+    expect(FUNCTIONS).toHaveLength(34);
   });
 
   it('are read from the node the host reports, where there is one to read', () => {
@@ -155,7 +156,8 @@ describe('the starts that are typed in', () => {
     // A typed value with methods after it has no other word to be retyped by: a start is changed by
     // the word it is drawn with.
     const typed = STARTS.filter(
-      (start) => start.kind.startsWith('typed') && start.kind !== 'typedFlag',
+      (start) =>
+        start.kind.startsWith('typed') && start.kind !== 'typedFlag' && start.kind !== 'typedList',
     );
     expect(typed).toHaveLength(3);
     for (const start of typed) {
@@ -205,6 +207,7 @@ describe('the grid, run through the functions the components call', () => {
         'polars.arctan2',
         'polars.arg_sort_by',
         'polars.arg_where',
+        'polars.business_day_count',
         'polars.coalesce',
         'polars.concat_arr',
         'polars.concat_list',

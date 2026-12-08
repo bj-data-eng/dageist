@@ -21,6 +21,9 @@ pub const AMBIGUOUS: &[&str] = &["earliest", "latest", "raise", "null"];
 /// The words Python's `replace_time_zone` takes for `non_existent`: what a clock that is never read,
 /// as where the clocks go forward, gives.
 pub const NON_EXISTENT: &[&str] = &["raise", "null"];
+/// The words Python's `add_business_days` takes for `roll`: what a start that is no business day
+/// gives, an error, the next business day or the one before.
+pub const BUSINESS_ROLL: &[&str] = &["raise", "forward", "backward"];
 pub const COLUMN_NAMING: &[&str] = &["auto", "combine"];
 pub const MAPPING_STRATEGY: &[&str] = &["group_to_rows", "join", "explode"];
 /// The words Python's binding takes for `mode`. Polars' enum also has `to_zero`, which the

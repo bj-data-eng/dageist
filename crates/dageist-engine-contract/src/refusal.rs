@@ -155,6 +155,22 @@ pub enum Rule {
     /// `polars_accepts_a_list_made_a_struct_of_a_name_given_twice_and_builds_one_that_disagrees_with_itself`
     /// shows it on the vendored Polars.
     ToStructNamesAreDistinct,
+    /// A list typed in is of the dtype of a list or of nothing: Python builds it as the one value of
+    /// a series of that dtype, and refuses the dtype of one value, a whole number or a text, given
+    /// to it, before it asks Polars, whatever the elements, on a table with rows or none.
+    TypedListIsGivenAListDtype,
+    /// The elements of a list typed in, given the dtype of a list, are each of a kind that dtype
+    /// reads: Python's constructor refuses a number with a fraction given to whole numbers, a text
+    /// given to numbers or flags and a whole number or a flag given to text, whatever the value, on
+    /// a table with rows or none. A value of the kind the dtype reads, one too wide for it or a
+    /// text that is no moment, is for the value to say. A text given to a length of time is refused
+    /// too, which is stricter than Python, where it is read as a null, silently.
+    TypedListElementsFitTheirDtype,
+    /// The elements of a list typed in without a dtype are read as one: Python types the list by
+    /// its first element that is not null and refuses a later one it cannot read as that dtype, a
+    /// text beside numbers, a number with a fraction before a whole number that follows a null, any
+    /// other kind beside a null, whatever the values, on a table with rows or none.
+    TypedListMeetsOneDtype,
     /// A join pairs no two output column names twice: the keys of each side
     /// are named by the column they read, and a key that repeats the name of
     /// an earlier one, beside a key on the other side that repeats the name it
@@ -313,6 +329,20 @@ pub enum Rule {
     /// another: a count that the data or the arguments decide is not the table's rows, and not
     /// another such count it is not known to equal.
     ValuesMeetInCount,
+    /// The holidays a business-day call is given are a list of dates: Polars refuses an expression of
+    /// any other dtype, a number typed without a dtype, a null, a date, a list of another element or
+    /// of lists, an array and the rest, when it works out the schema, `dtype of holidays list must
+    /// be List(Date)`, whatever the rows, in both its engines, on a table with rows or none.
+    HolidaysAreAListOfDates,
+    /// A week mask is seven flags, Monday first, each true or false: Python reads a sequence of
+    /// booleans of that length and refuses another length, `expected a sequence of length 7`, and a
+    /// flag that is unset, `'None' is not an instance of 'bool'`, before it asks Polars, whatever the
+    /// dates, on a table with rows or none.
+    WeekMaskIsSevenFlags,
+    /// A week mask has a day that counts: Polars refuses a mask of seven days that are all off when it
+    /// collects the rows, not when it works out the schema, "`week_mask` must have at least one
+    /// business day", in both its engines, on a table with rows or none.
+    WeekMaskHasABusinessDay,
     /// A window is given a value as long as its group, which a count that the data or the
     /// arguments decide is not, nor the one value that a method took of one value, unless the window
     /// joins the values of a group or explodes them.
@@ -398,7 +428,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 63] = [
+    pub const ALL: [Self; 69] = [
         Self::AngleIsNotOfAStruct,
         Self::AppendWithoutUpcastMeetsOneDtype,
         Self::ArrayCutIsOfAConstant,
@@ -426,6 +456,7 @@ impl Rule {
         Self::HashSeedIsUnsigned,
         Self::HavingCastsToBoolean,
         Self::HavingGivesOneValue,
+        Self::HolidaysAreAListOfDates,
         Self::IntegerBaseFitsThirtyTwoBits,
         Self::IsInTakesAList,
         Self::JoinKeyNamesAreNotRepeated,
@@ -457,7 +488,12 @@ impl Rule {
         Self::TimeFormatIsReadable,
         Self::TimeZoneIsValid,
         Self::ToStructNamesAreDistinct,
+        Self::TypedListElementsFitTheirDtype,
+        Self::TypedListIsGivenAListDtype,
+        Self::TypedListMeetsOneDtype,
         Self::ValuesMeetInCount,
+        Self::WeekMaskHasABusinessDay,
+        Self::WeekMaskIsSevenFlags,
         Self::WindowInputIsNotCounted,
         Self::WindowInputIsNotWidened,
         Self::WrittenNamesAreDistinct,
@@ -496,6 +532,7 @@ impl Rule {
             Self::GroupedNamesAreDistinct => "grouped-names-are-distinct",
             Self::HavingCastsToBoolean => "having-casts-to-boolean",
             Self::HavingGivesOneValue => "having-gives-one-value",
+            Self::HolidaysAreAListOfDates => "holidays-are-a-list-of-dates",
             Self::IntegerBaseFitsThirtyTwoBits => "integer-base-fits-thirty-two-bits",
             Self::HashSeedIsUnsigned => "hash-seed-is-unsigned",
             Self::JsonPathIsValid => "json-path-is-valid",
@@ -522,7 +559,12 @@ impl Rule {
             Self::TimeFormatIsReadable => "time-format-is-readable",
             Self::TimeZoneIsValid => "time-zone-is-valid",
             Self::ToStructNamesAreDistinct => "to-struct-names-are-distinct",
+            Self::TypedListElementsFitTheirDtype => "typed-list-elements-fit-their-dtype",
+            Self::TypedListIsGivenAListDtype => "typed-list-is-given-a-list-dtype",
+            Self::TypedListMeetsOneDtype => "typed-list-meets-one-dtype",
             Self::ValuesMeetInCount => "values-meet-in-count",
+            Self::WeekMaskHasABusinessDay => "week-mask-has-a-business-day",
+            Self::WeekMaskIsSevenFlags => "week-mask-is-seven-flags",
             Self::WindowInputIsNotCounted => "window-input-is-not-counted",
             Self::WindowInputIsNotWidened => "window-input-is-not-widened",
             Self::WrittenNamesAreDistinct => "written-names-are-distinct",

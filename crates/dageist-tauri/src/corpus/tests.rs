@@ -310,6 +310,7 @@ fn starts_of(document: &Document, found: &mut HashSet<String>) {
                             Some(Value::Float(_)) => "typed float".to_owned(),
                             Some(Value::String(_)) => "typed text".to_owned(),
                             Some(Value::Flag(_)) => "typed flag".to_owned(),
+                            Some(Value::Many(_)) => "typed list".to_owned(),
                             _ => "typed other".to_owned(),
                         },
                         other => format!("function {other}"),

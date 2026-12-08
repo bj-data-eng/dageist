@@ -304,18 +304,22 @@ pub enum ValueType {
     /// A calendar date.
     Date,
     /// A literal that has its own type: a whole number, a number, text or a
-    /// flag, as typed, such as the value of `lit`.
+    /// flag, as typed, such as the value of `fill_nan`.
     Any,
+    /// What [`Self::Any`] is, or a list of them typed in, one deep: the value of `lit`, which
+    /// makes a list of the dtype `List(T)` of them, as Python's does.
+    AnyOrList,
 }
 
 impl ValueType {
     /// Every type of literal a parameter takes.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Integer,
         Self::Float,
         Self::String,
         Self::Date,
         Self::Any,
+        Self::AnyOrList,
     ];
 }
 
