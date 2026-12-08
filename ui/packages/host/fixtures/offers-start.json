@@ -5107,6 +5107,34 @@
       "slots": []
     },
     {
+      "entry": "polars.arg_sort_by",
+      "verdict": {
+        "kind": "allowed",
+        "result": "UInt32",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "polars.arg_where",
+      "verdict": {
+        "kind": "allowed",
+        "result": "UInt32",
+        "shape": "counted",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "polars.coalesce",
       "verdict": {
         "kind": "allowed",
@@ -5122,6 +5150,34 @@
     },
     {
       "entry": "polars.col",
+      "verdict": {
+        "kind": "allowed",
+        "result": null,
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "polars.concat_arr",
+      "verdict": {
+        "kind": "allowed",
+        "result": null,
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "polars.concat_list",
       "verdict": {
         "kind": "allowed",
         "result": null,
@@ -5277,6 +5333,20 @@
       "slots": []
     },
     {
+      "entry": "polars.format",
+      "verdict": {
+        "kind": "allowed",
+        "result": "String",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "polars.from_epoch",
       "verdict": {
         "kind": "allowed",
@@ -5308,6 +5378,20 @@
           "shown": "0"
         }
       },
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "polars.len",
+      "verdict": {
+        "kind": "allowed",
+        "result": null,
+        "shape": "one",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
       "leftOut": null,
       "slots": []
     },

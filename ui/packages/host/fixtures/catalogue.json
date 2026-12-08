@@ -14919,6 +14919,186 @@
       ]
     },
     {
+      "id": "polars.arg_sort_by",
+      "applies": "function",
+      "grouped": null,
+      "family": "start",
+      "name": "arg_sort_by",
+      "hint": "the row each place in order comes from, ordered by several values",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "exprs",
+          "shown": "exprs",
+          "label": "ordered by",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "more_exprs",
+          "shown": "more_exprs",
+          "label": "then by",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "empty"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "descending",
+          "shown": "descending",
+          "label": "largest first",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "nulls_last",
+          "shown": "nulls_last",
+          "label": "empty values last",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "multithreaded",
+          "shown": "multithreaded",
+          "label": "on several threads",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": true
+          },
+          "position": null,
+          "offered": false
+        },
+        {
+          "name": "maintain_order",
+          "shown": "maintain_order",
+          "label": "equal values keep their order",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "polars.arg_where",
+      "applies": "function",
+      "grouped": null,
+      "family": "start",
+      "name": "arg_where",
+      "hint": "the place of each row where a condition is true",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "condition",
+          "shown": "condition",
+          "label": "condition",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "eager",
+          "shown": "eager",
+          "label": "as a series",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": false
+        }
+      ]
+    },
+    {
       "id": "polars.coalesce",
       "applies": "function",
       "grouped": null,
@@ -15018,6 +15198,98 @@
           "label": "more columns",
           "kind": {
             "kind": "column"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "empty"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "polars.concat_arr",
+      "applies": "function",
+      "grouped": null,
+      "family": "start",
+      "name": "concat_arr",
+      "hint": "the values given, gathered into an array for each row",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "exprs",
+          "shown": "exprs",
+          "label": "first value",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "more_exprs",
+          "shown": "more_exprs",
+          "label": "other values",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "empty"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "polars.concat_list",
+      "applies": "function",
+      "grouped": null,
+      "family": "start",
+      "name": "concat_list",
+      "hint": "the values given, gathered into a list for each row",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "exprs",
+          "shown": "exprs",
+          "label": "first value",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "more_exprs",
+          "shown": "more_exprs",
+          "label": "other values",
+          "kind": {
+            "kind": "expression"
           },
           "shape": {
             "shape": "many"
@@ -16147,6 +16419,53 @@
       "parameters": []
     },
     {
+      "id": "polars.format",
+      "applies": "function",
+      "grouped": null,
+      "family": "start",
+      "name": "format",
+      "hint": "a text written from a template, with each {} replaced by a value, row by row",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "f_string",
+          "shown": "f_string",
+          "label": "template",
+          "kind": {
+            "kind": "value",
+            "type": "string"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "args",
+          "shown": "args",
+          "label": "values",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "empty"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "polars.from_epoch",
       "applies": "function",
       "grouped": null,
@@ -16329,6 +16648,17 @@
           "offered": false
         }
       ]
+    },
+    {
+      "id": "polars.len",
+      "applies": "function",
+      "grouped": null,
+      "family": "start",
+      "name": "len",
+      "hint": "the number of rows, as one value",
+      "head": null,
+      "lazy": true,
+      "parameters": []
     },
     {
       "id": "polars.linear_space",

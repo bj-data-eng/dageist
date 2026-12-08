@@ -95,6 +95,22 @@ pub fn left_out() -> &'static [LeftOut] {
 //   escaped, and not an expression, so no start of the catalogue is its form. What a step needs
 //   of it is there already: every method that takes a pattern takes `literal`, which makes the
 //   text plain text, and `Expr.str.escape_regex` escapes the text of a column or a literal.
+// - The functions of the names of columns that Python writes as a shorter way to the method of a
+//   column, `polars.sum`, `mean`, `min`, `max`, `median`, `std`, `var`, `quantile`, `n_unique`,
+//   `approx_n_unique`, `head`, `tail`, `cum_sum`, `cum_count`, `count`, `implode` and `any`, are
+//   `polars.col` of the names followed by the method of the same name, as Python's source writes
+//   them: `sum(*names)` is `col(*names).sum()`, `quantile(column, quantile, interpolation)` is
+//   `col(column).quantile(quantile, interpolation)`, and so on. The spelling gives the same
+//   expression as the two entries it stands for, `polars.col` and the method, which are offered, so
+//   offering both would show one operation twice. `polars.count` without a name is refused by
+//   Python, which counts nothing without a column. `polars.all`, `first`, `last` and `exclude` are
+//   not spellings and stay `NotYetCatalogued`: given no name, each reads the columns of the table
+//   as a whole, `all()` as the wildcard `col("*")`, and `first()` and `last()` as the selectors of
+//   the first and the last column, which `polars.col` and `Expr.first` have no form for, and
+//   `exclude` is always the wildcard without the names it is given.
+// - `polars.arange` is Python's `int_range` under another name: it takes the same `start`, `end`,
+//   `step`, `dtype` and `eager` with the same defaults and returns `int_range` of them, so
+//   offering both would show one operation twice.
 //
 // Items marked `NotYetCatalogued` that wait for something, and what:
 //
@@ -108,8 +124,11 @@ pub fn left_out() -> &'static [LeftOut] {
 // - The `*_ranges` functions, `polars.date_ranges`, `datetime_ranges`, `time_ranges`, `int_ranges` and
 //   `linear_spaces`, give a list of values for each row, which waits for a list kind: a step has no
 //   way yet to hold or draw a list that is made of its rows. The functions that give one range, with a
-//   count of values their arguments decide, are catalogued, and `polars.arange` is Python's `int_range`
-//   under another name.
+//   count of values their arguments decide, are catalogued.
+// - `polars.ones`, `zeros` and `row_index` give a column whose name Python takes as an argument
+//   (`ones(n, dtype, eager)` and `zeros` are named `ones` and `zeros`, `row_index(name)` is named as
+//   it is told), which waits for the design of what an expression is named; `polars.nth` reads a
+//   column by its place, which waits for it as well.
 // - `Expr.interpolate` gives as many values as it follows, but whether Polars takes a column depends
 //   on its rows: it interpolates a column of `Boolean` that holds no null to a `Float64` and panics
 //   on one that holds a null, and the method `nearest` does the same for text and arrays, where the
@@ -197,6 +216,10 @@ pub fn left_out() -> &'static [LeftOut] {
 // - `by` and `reverse` of `Expr.top_k_by` and `bottom_k_by` take in Python one expression or a list of
 //   them, and one flag or a list with one for each key. The catalogue takes one expression and one
 //   flag, and the list of keys, with a flag for each, waits for a typed list kind.
+// - `descending` and `nulls_last` of `polars.arg_sort_by` take in Python one flag or a list with
+//   one for each expression. The catalogue takes one flag for all of them, and the list of flags
+//   waits for a typed list kind, as the flags of `top_k_by` do; `multithreaded` changes no result
+//   and is kept for Python's signature, not offered.
 const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.__abs__", Reason::NeverOffered),
     LeftOut::new("Expr.__add__", Reason::NeverOffered),
@@ -430,22 +453,18 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("LazyGroupBy.map_groups", Reason::TakesPythonFunction),
     LeftOut::new("polars.align_frames", Reason::NotYetCatalogued),
     LeftOut::new("polars.all", Reason::NotYetCatalogued),
-    LeftOut::new("polars.any", Reason::NotYetCatalogued),
-    LeftOut::new("polars.approx_n_unique", Reason::NotYetCatalogued),
-    LeftOut::new("polars.arange", Reason::NotYetCatalogued),
-    LeftOut::new("polars.arg_sort_by", Reason::NotYetCatalogued),
-    LeftOut::new("polars.arg_where", Reason::NotYetCatalogued),
+    LeftOut::new("polars.any", Reason::NeverOffered),
+    LeftOut::new("polars.approx_n_unique", Reason::NeverOffered),
+    LeftOut::new("polars.arange", Reason::NeverOffered),
     LeftOut::new("polars.business_day_count", Reason::NotYetCatalogued),
     LeftOut::new("polars.collect_all", Reason::NeverOffered),
     LeftOut::new("polars.collect_all_async", Reason::NeverOffered),
     LeftOut::new("polars.concat", Reason::NotYetCatalogued),
-    LeftOut::new("polars.concat_arr", Reason::NotYetCatalogued),
-    LeftOut::new("polars.concat_list", Reason::NotYetCatalogued),
-    LeftOut::new("polars.count", Reason::NotYetCatalogued),
-    LeftOut::new("polars.cum_count", Reason::NotYetCatalogued),
+    LeftOut::new("polars.count", Reason::NeverOffered),
+    LeftOut::new("polars.cum_count", Reason::NeverOffered),
     LeftOut::new("polars.cum_fold", Reason::TakesPythonFunction),
     LeftOut::new("polars.cum_reduce", Reason::TakesPythonFunction),
-    LeftOut::new("polars.cum_sum", Reason::NotYetCatalogued),
+    LeftOut::new("polars.cum_sum", Reason::NeverOffered),
     LeftOut::new("polars.date_diff", Reason::NotYetCatalogued),
     LeftOut::new("polars.date_ranges", Reason::NotYetCatalogued),
     LeftOut::new("polars.datetime_ranges", Reason::NotYetCatalogued),
@@ -456,26 +475,24 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("polars.field", Reason::NotYetCatalogued),
     LeftOut::new("polars.first", Reason::NotYetCatalogued),
     LeftOut::new("polars.fold", Reason::TakesPythonFunction),
-    LeftOut::new("polars.format", Reason::NotYetCatalogued),
-    LeftOut::new("polars.head", Reason::NotYetCatalogued),
-    LeftOut::new("polars.implode", Reason::NotYetCatalogued),
+    LeftOut::new("polars.head", Reason::NeverOffered),
+    LeftOut::new("polars.implode", Reason::NeverOffered),
     LeftOut::new("polars.int_ranges", Reason::NotYetCatalogued),
     LeftOut::new("polars.last", Reason::NotYetCatalogued),
-    LeftOut::new("polars.len", Reason::NotYetCatalogued),
     LeftOut::new("polars.linear_spaces", Reason::NotYetCatalogued),
     LeftOut::new("polars.list", Reason::NotYetCatalogued),
     LeftOut::new("polars.map_batches", Reason::TakesPythonFunction),
     LeftOut::new("polars.map_groups", Reason::TakesPythonFunction),
-    LeftOut::new("polars.max", Reason::NotYetCatalogued),
-    LeftOut::new("polars.mean", Reason::NotYetCatalogued),
-    LeftOut::new("polars.median", Reason::NotYetCatalogued),
+    LeftOut::new("polars.max", Reason::NeverOffered),
+    LeftOut::new("polars.mean", Reason::NeverOffered),
+    LeftOut::new("polars.median", Reason::NeverOffered),
     LeftOut::new("polars.merge_sorted", Reason::NotYetCatalogued),
-    LeftOut::new("polars.min", Reason::NotYetCatalogued),
-    LeftOut::new("polars.n_unique", Reason::NotYetCatalogued),
+    LeftOut::new("polars.min", Reason::NeverOffered),
+    LeftOut::new("polars.n_unique", Reason::NeverOffered),
     LeftOut::new("polars.nth", Reason::NotYetCatalogued),
     LeftOut::new("polars.ones", Reason::NotYetCatalogued),
     LeftOut::new("polars.pipe_with_dtype", Reason::TakesPythonFunction),
-    LeftOut::new("polars.quantile", Reason::NotYetCatalogued),
+    LeftOut::new("polars.quantile", Reason::NeverOffered),
     LeftOut::new("polars.reduce", Reason::TakesPythonFunction),
     LeftOut::new("polars.row_index", Reason::NotYetCatalogued),
     LeftOut::new("polars.scan_arrow_c_stream", Reason::PythonObject),
@@ -494,12 +511,12 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("polars.self_dtype", Reason::NotYetCatalogued),
     LeftOut::new("polars.set_random_seed", Reason::NotYetCatalogued),
     LeftOut::new("polars.sql_expr", Reason::NotYetCatalogued),
-    LeftOut::new("polars.std", Reason::NotYetCatalogued),
+    LeftOut::new("polars.std", Reason::NeverOffered),
     LeftOut::new("polars.struct_with_fields", Reason::NotYetCatalogued),
-    LeftOut::new("polars.sum", Reason::NotYetCatalogued),
-    LeftOut::new("polars.tail", Reason::NotYetCatalogued),
+    LeftOut::new("polars.sum", Reason::NeverOffered),
+    LeftOut::new("polars.tail", Reason::NeverOffered),
     LeftOut::new("polars.time_ranges", Reason::NotYetCatalogued),
     LeftOut::new("polars.union", Reason::NotYetCatalogued),
-    LeftOut::new("polars.var", Reason::NotYetCatalogued),
+    LeftOut::new("polars.var", Reason::NeverOffered),
     LeftOut::new("polars.zeros", Reason::NotYetCatalogued),
 ];

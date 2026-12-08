@@ -33,7 +33,23 @@
     },
     {
       "kind": "function",
+      "entry": "polars.arg_sort_by"
+    },
+    {
+      "kind": "function",
+      "entry": "polars.arg_where"
+    },
+    {
+      "kind": "function",
       "entry": "polars.coalesce"
+    },
+    {
+      "kind": "function",
+      "entry": "polars.concat_arr"
+    },
+    {
+      "kind": "function",
+      "entry": "polars.concat_list"
     },
     {
       "kind": "function",
@@ -77,11 +93,19 @@
     },
     {
       "kind": "function",
+      "entry": "polars.format"
+    },
+    {
+      "kind": "function",
       "entry": "polars.from_epoch"
     },
     {
       "kind": "function",
       "entry": "polars.int_range"
+    },
+    {
+      "kind": "function",
+      "entry": "polars.len"
     },
     {
       "kind": "function",
@@ -577,6 +601,10 @@
       "statement": "`lower_bound` and `upper_bound` may not be asked of a number typed without a dtype, or one that the calls that keep it open make of it: Polars cannot say the bound of the open dtype it keeps such a number as, and refuses it when it plans the step, whatever the values, in both its engines, on a table with rows or none; give the number a dtype, as `pl.lit(1, dtype=pl.Int64)` does, or ask a column"
     },
     {
+      "name": "concat-arr-meets-one-dtype",
+      "statement": "the expressions that `concat_arr` gathers into an array are of one dtype, to the unit, the zone and the precision they are counted in: Polars refuses moments or lengths of time in two units, decimals of two precisions and a number typed without a dtype beside any other, where it reads their dtypes before it reads a row, in both its engines, whatever the values, on a table with rows or none; arrays of different widths are gathered into one as wide as all of them together, and the dtypes that differ by more than that are the ones the tables say it refuses"
+    },
+    {
       "name": "condition-predicate-is-boolean",
       "statement": "a condition's predicate must be Boolean"
     },
@@ -623,6 +651,10 @@
     {
       "name": "folded-function-is-no-join-key",
       "statement": "a moment or a length of time made of numbers typed in is folded by Polars into a literal named by an alias, which a join's key may not hold: give it a column among its parts, or make it in a step before the join"
+    },
+    {
+      "name": "format-places-are-the-arguments",
+      "statement": "the template `format` writes holds one `{}` place for each expression it is given, writes a brace as itself by doubling it, and holds no other place: Polars refuses a place for which no expression is given, an expression for which there is no place, and a brace that opens or closes nothing, when the call is built, in both its engines, whatever the values, on a table with rows or none, and the numbered, named and specified places that it also reads are not offered"
     },
     {
       "name": "group-keys-depend-on-the-table",
@@ -686,7 +718,7 @@
     },
     {
       "name": "moments-share-a-zone",
-      "statement": "moments that are compared, subtracted, filled, bound by one another, met by the least, the greatest, the sum, the mean or the first that is not null of several expressions, the two expressions of a rolling correlation or covariance, or given as the values of a condition or as a replacement's new values and default, must be in one time zone: Polars finds no dtype that two zones have in common, and fails where a shift is filled with a moment of another zone"
+      "statement": "moments that are compared, subtracted, filled, bound by one another, met by the least, the greatest, the sum, the mean or the first that is not null of several expressions, gathered into a list or an array, the two expressions of a rolling correlation or covariance, or given as the values of a condition or as a replacement's new values and default, must be in one time zone: Polars finds no dtype that two zones have in common, and fails where a shift is filled with a moment of another zone"
     },
     {
       "name": "nanosecond-moment-is-held",
@@ -778,7 +810,7 @@
     },
     {
       "name": "window-input-is-not-counted",
-      "statement": "a window takes a value as long as its group, and a count of values that the data or the arguments decide is not, nor is the one value that a method took of one value, unless the window joins the values of a group into a list or explodes them"
+      "statement": "a window takes a value as long as its group, and a count of values that the data or the arguments decide is not, nor is the one value that a method took of one value, unless the window joins the values of a group into a list or explodes them; and a call that ranks the rows of the group by the one value that a method took of one value is refused whatever the window joins, for the ranking needs a key as long as the group"
     },
     {
       "name": "window-input-is-not-widened",

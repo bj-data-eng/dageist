@@ -483,7 +483,7 @@ fn zones_grid() -> Verdicts<Outcome> {
 /// differs with the unit, the zone or the precision of what they are given: each unit of a moment
 /// with and without a zone, each unit of a length of time, a date, a decimal of two precisions, and
 /// a whole number and a float, beside which a moment or a decimal is met.
-const OF_EVERY_UNIT: [&str; 14] = [
+pub(super) const OF_EVERY_UNIT: [&str; 14] = [
     "Datetime(ms)",
     "Datetime(us)",
     "Datetime(ns)",

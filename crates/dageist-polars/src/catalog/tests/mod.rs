@@ -9,6 +9,7 @@ mod condition;
 mod dates;
 mod durations;
 mod ewm;
+mod gathering;
 mod grouping;
 mod horizontal;
 mod maths;

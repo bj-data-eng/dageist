@@ -278,8 +278,21 @@ pub(super) fn taken_after(
     arguments: &[(String, Operand)],
     shape: Shape,
 ) -> Taken {
+    // What ranks the rows by a value that was taken is read by whatever follows it: the rows
+    // that a sort puts in order by a key of one value that a method took of one value.
+    let sorts_by_a_taken_key = shape == Shape::Many
+        && link.entry_id() == "Expr.sort_by"
+        && arguments.iter().any(|(name, operand)| {
+            matches!(name.as_str(), "by" | "more_by") && operand.taken.window
+        });
+    let ranked = Taken {
+        ranked: receiver_taken.ranked
+            || arguments.iter().any(|(_, operand)| operand.taken.ranked)
+            || sorts_by_a_taken_key,
+        ..Taken::default()
+    };
     if shape != Shape::One {
-        return Taken::default();
+        return ranked;
     }
     let entry = admitted_entry(link);
     let read = arguments
@@ -288,16 +301,17 @@ pub(super) fn taken_after(
             all.or(Taken {
                 window: operand.taken.window && carries_to_a_window(entry, name, operand),
                 scalar: operand.taken.scalar && carries_to_a_scalar(entry, name),
+                ranked: false,
             })
         });
     if is_counting(link) {
-        return Taken::ALL;
+        return Taken::ALL.or(ranked);
     }
     // An aggregate reduces what it follows, and keeps what it is given to read, as a statistic its share.
     if is_one_value(link) {
-        return read;
+        return read.or(ranked);
     }
-    receiver_taken.or(read)
+    receiver_taken.or(read).or(ranked)
 }
 
 /// Whether a value that a method took of one value, given to the parameter `name` of `entry`, makes
@@ -862,7 +876,7 @@ pub(super) fn operands(call: &Call) -> Vec<&Expression> {
     found
 }
 
-pub(in crate::document) const ONE_VALUE: [&str; 41] = [
+pub(in crate::document) const ONE_VALUE: [&str; 42] = [
     "Expr.sum",
     "Expr.min",
     "Expr.max",
@@ -902,9 +916,11 @@ pub(in crate::document) const ONE_VALUE: [&str; 41] = [
     "Expr.is_empty",
     "Expr.lower_bound",
     "Expr.upper_bound",
-    // The functions that start an expression and give one value of two expressions.
+    // The functions that start an expression and give one value: of two expressions, and of the rows
+    // of the table.
     "polars.corr",
     "polars.cov",
+    "polars.len",
 ];
 
 /// What the values of a connected list are once they are gathered into one list: a list of their

@@ -7,6 +7,7 @@ mod defaults;
 mod edits;
 mod floats;
 mod frames;
+mod gathering;
 mod groupings;
 mod holes;
 mod horizontal;

@@ -454,6 +454,14 @@ fn companions(
             }
             others
         }
+        // A key that a sort of places must be given beside the further keys that are tested, and a
+        // template of one place beside the one value that is tested, which writes it, as the
+        // template of no value is none.
+        ("polars.arg_sort_by", Some("more_exprs")) => {
+            vec![("exprs", expression(scope.start()))]
+        }
+        ("polars.format", Some("args")) => vec![("f_string", Argument::String("{}".to_owned()))],
+        ("polars.format", None) => vec![("f_string", Argument::String(String::new()))],
         // Values after the ones followed, as many as a number says: where one is tested the other
         // is the number 3, or one value of the dtype of the receiver, which the value is cast to.
         ("Expr.extend_constant", Some("value")) => vec![("n", expression(integer(3)))],
@@ -1585,9 +1593,26 @@ fn context_line(
                     function(id, vec![("exprs", expressions(vec![scope.start()]))])
                 }
                 // A function that takes a first expression of its own, of the column.
-                "polars.coalesce" | "polars.concat_str" => {
+                "polars.coalesce" | "polars.concat_str" | "polars.concat_list"
+                | "polars.concat_arr" | "polars.arg_sort_by" => {
                     function(id, vec![("exprs", expression(scope.start()))])
                 }
+                // A text written of the column, from a template of one place.
+                "polars.format" => function(
+                    id,
+                    vec![
+                        ("f_string", Argument::String("{}".to_owned())),
+                        ("args", expressions(vec![scope.start()])),
+                    ],
+                ),
+                // The places where a condition holds, which stands where a count may: the condition
+                // is whether the column, or the values of a group, hold a value.
+                "polars.arg_where" => function(
+                    id,
+                    vec![("condition", expression(scope.start().is_not_null()))],
+                ),
+                // The number of rows, which takes nothing.
+                "polars.len" => function(id, Vec::new()),
                 // Two expressions that a function reads together, the column or the values of a
                 // group twice, and the window of two values of a rolling one.
                 "polars.arctan2" => function(

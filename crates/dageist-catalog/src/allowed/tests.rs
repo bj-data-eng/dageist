@@ -611,7 +611,8 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
         Rule::ArrayPlaceIsInTheWidth => Some(Rule::ArrayCutKeepsItsDtype),
         Rule::ArrayCutKeepsItsDtype => Some(Rule::ArraysMeetAtOneWidth),
         Rule::ArraysMeetAtOneWidth => Some(Rule::BoundNeedsADtype),
-        Rule::BoundNeedsADtype => Some(Rule::ConditionPredicateIsBoolean),
+        Rule::BoundNeedsADtype => Some(Rule::ConcatArrMeetsOneDtype),
+        Rule::ConcatArrMeetsOneDtype => Some(Rule::ConditionPredicateIsBoolean),
         Rule::ConditionPredicateIsBoolean => Some(Rule::DecimalScaleIsInRange),
         Rule::DecimalScaleIsInRange => Some(Rule::DurationIsValid),
         Rule::DurationIsValid => Some(Rule::ElementDtypeIsImplemented),
@@ -623,7 +624,8 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
         Rule::FieldIsOfTheStruct => Some(Rule::FieldNamesFitTheStruct),
         Rule::FieldNamesFitTheStruct => Some(Rule::FilterPredicateIsBoolean),
         Rule::FilterPredicateIsBoolean => Some(Rule::FoldedFunctionIsNoJoinKey),
-        Rule::FoldedFunctionIsNoJoinKey => Some(Rule::GroupKeysDependOnTheTable),
+        Rule::FoldedFunctionIsNoJoinKey => Some(Rule::FormatPlacesAreTheArguments),
+        Rule::FormatPlacesAreTheArguments => Some(Rule::GroupKeysDependOnTheTable),
         Rule::GroupKeysDependOnTheTable => Some(Rule::GroupWindowReadsTheTable),
         Rule::GroupWindowReadsTheTable => Some(Rule::GroupedNamesAreDistinct),
         Rule::GroupedNamesAreDistinct => Some(Rule::HashSeedIsUnsigned),
@@ -710,4 +712,60 @@ fn the_stage_and_shape_lists_are_every_variant_in_order() {
 #[test]
 fn the_stages_are_the_words_the_tables_use() {
     assert_eq!(Stage::ALL.map(Stage::name), ["schema", "rows", "empty"]);
+}
+
+/// What Python Polars 2.2.0 does of a template as `pl.format` builds the call: a place for each
+/// expression and a doubled brace is read, and a count that differs or a brace that opens or closes
+/// nothing is refused.
+#[test]
+fn a_template_is_a_place_for_each_expression_and_no_other_brace() {
+    use crate::allowed::rules::format_refusal;
+    for (template, arguments) in [
+        ("", 0),
+        ("text", 0),
+        ("{}", 1),
+        ("{} and {}", 2),
+        ("{{}}", 0),
+        ("{{}} {}", 1),
+        ("{{{}}}", 1),
+        ("a}}b{{c", 0),
+    ] {
+        assert_eq!(
+            format_refusal(template, arguments),
+            None,
+            "{template:?} of {arguments} expressions"
+        );
+    }
+    for (template, arguments, said) in [
+        ("{}{}", 1, "2 `{}` places and the call is given 1"),
+        ("{}", 2, "1 `{}` places and the call is given 2"),
+        ("{}", 0, "1 `{}` places and the call is given 0"),
+        ("no place", 1, "0 `{}` places and the call is given 1"),
+        ("{", 0, "never closed"),
+        ("a { b", 1, "never closed"),
+        ("}", 0, "never opened"),
+        ("{}}", 1, "never opened"),
+        ("{0}", 1, "anything between its braces"),
+        ("{name}", 1, "anything between its braces"),
+        ("{:>5}", 1, "anything between its braces"),
+        ("{:}", 1, "anything between its braces"),
+        ("{0:>8}", 1, "anything between its braces"),
+        ("{ }", 1, "anything between its braces"),
+        ("{ 0}", 1, "anything between its braces"),
+        ("{a b}", 1, "anything between its braces"),
+    ] {
+        let refused = format_refusal(template, arguments)
+            .unwrap_or_else(|| panic!("{template:?} of {arguments} expressions is refused"));
+        assert!(
+            refused.contains(said),
+            "{template:?} of {arguments} expressions: {refused}"
+        );
+        // A place with anything between its braces is not offered, whether Polars runs it or refuses
+        // it as well, and what Polars itself refuses in the template is named for what it is.
+        assert_eq!(
+            refused.contains("not offered"),
+            said.contains("between its braces"),
+            "{template:?} of {arguments} expressions: {refused}"
+        );
+    }
 }

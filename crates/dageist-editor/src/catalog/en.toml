@@ -4481,3 +4481,83 @@ label = "values needed"
 [entries."polars.rolling_cov".parameters.ddof]
 name = "ddof"
 label = "count less"
+
+[entries."polars.len"]
+name = "len"
+hint = "the number of rows, as one value"
+
+[entries."polars.concat_list"]
+name = "concat_list"
+hint = "the values given, gathered into a list for each row"
+
+[entries."polars.concat_list".parameters.exprs]
+name = "exprs"
+label = "first value"
+
+[entries."polars.concat_list".parameters.more_exprs]
+name = "more_exprs"
+label = "other values"
+
+[entries."polars.concat_arr"]
+name = "concat_arr"
+hint = "the values given, gathered into an array for each row"
+
+[entries."polars.concat_arr".parameters.exprs]
+name = "exprs"
+label = "first value"
+
+[entries."polars.concat_arr".parameters.more_exprs]
+name = "more_exprs"
+label = "other values"
+
+[entries."polars.format"]
+name = "format"
+hint = "a text written from a template, with each {} replaced by a value, row by row"
+
+[entries."polars.format".parameters.f_string]
+name = "f_string"
+label = "template"
+
+[entries."polars.format".parameters.args]
+name = "args"
+label = "values"
+
+[entries."polars.arg_where"]
+name = "arg_where"
+hint = "the place of each row where a condition is true"
+
+[entries."polars.arg_where".parameters.condition]
+name = "condition"
+label = "condition"
+
+[entries."polars.arg_where".parameters.eager]
+name = "eager"
+label = "as a series"
+
+[entries."polars.arg_sort_by"]
+name = "arg_sort_by"
+hint = "the row each place in order comes from, ordered by several values"
+
+[entries."polars.arg_sort_by".parameters.exprs]
+name = "exprs"
+label = "ordered by"
+
+[entries."polars.arg_sort_by".parameters.more_exprs]
+name = "more_exprs"
+label = "then by"
+
+[entries."polars.arg_sort_by".parameters.descending]
+name = "descending"
+label = "largest first"
+
+[entries."polars.arg_sort_by".parameters.nulls_last]
+name = "nulls_last"
+label = "empty values last"
+
+[entries."polars.arg_sort_by".parameters.multithreaded]
+name = "multithreaded"
+label = "on several threads"
+
+[entries."polars.arg_sort_by".parameters.maintain_order]
+name = "maintain_order"
+label = "equal values keep their order"

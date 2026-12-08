@@ -23,6 +23,7 @@ mod chain;
 mod conditions;
 pub(super) mod counts;
 mod forms;
+mod gathered;
 #[cfg(test)]
 mod input_facts_tests;
 mod literals;
@@ -33,8 +34,8 @@ mod structs;
 mod time;
 mod whole_numbers;
 
-use dageist_engine_contract::EngineError;
 use dageist_engine_contract::polars::QuestionContext;
+use dageist_engine_contract::{Dtype, EngineError};
 
 use crate::allowed::{After, ConditionState, Ending, Fields, OfferPlace, Verdict};
 use dageist_catalog::allowed::{Context, Count, Loose, Position as Slot, Representative, Shape};
@@ -250,6 +251,7 @@ impl Step {
             repeated_comparisons: 0,
             keyed_unnests: 0,
             names: Vec::new(),
+            fulls: Vec::new(),
             written: Vec::new(),
             pair_key: None,
             selected: Vec::new(),
@@ -301,6 +303,10 @@ struct Taken {
     window: bool,
     /// Whether a parameter that must be a scalar refuses it.
     scalar: bool,
+    /// Whether it ranks the rows of a group by one value that a method took of one value, which no
+    /// row of the group is the value of: a window refuses the call that ranks them, whatever it
+    /// gives after.
+    ranked: bool,
 }
 
 impl Taken {
@@ -308,21 +314,27 @@ impl Taken {
     const ALL: Self = Self {
         window: true,
         scalar: true,
+        ranked: false,
     };
 
     fn or(self, other: Self) -> Self {
         Self {
             window: self.window || other.window,
             scalar: self.scalar || other.scalar,
+            ranked: self.ranked || other.ranked,
         }
     }
 
-    /// Only where the value is one: a count and the rows are refused by their shape.
+    /// Only where the value is one: a count and the rows are refused by their shape, and a ranking
+    /// by a value that was taken stays one.
     fn if_one(self, shape: Shape) -> Self {
         if shape == Shape::One {
             self
         } else {
-            Self::default()
+            Self {
+                ranked: self.ranked,
+                ..Self::default()
+            }
         }
     }
 }
@@ -378,9 +390,17 @@ struct Operand {
     decimal: Option<(usize, usize)>,
     /// The fields of the struct it is, where the chain knows them.
     fields: Option<FieldsAt>,
+    /// The dtype it is in full, where it is a column read, a typed value or a call that gathers
+    /// expressions into a list or an array as it is, which no call that follows it keeps.
+    full: Option<FullAt>,
     /// The name it is written under, where the chain knows it.
     name: Option<NameAt>,
 }
+
+/// The dtype in full that the walk holds once, by its place in the list, as it holds a name: what an
+/// operand carries is this handle, which can be copied.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct FullAt(usize);
 
 /// The name an expression is written under that the walk holds, by its place in the list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -528,6 +548,8 @@ struct Walker<'a> {
     keyed_unnests: usize,
     /// The names the walk has met expressions written under, which a [`NameAt`] points into.
     names: Vec<String>,
+    /// The dtypes in full the walk has met, which a [`FullAt`] points into.
+    fulls: Vec<Dtype>,
     /// What each item of a select or of the columns a step adds writes: where the item is, the
     /// names it writes where they are known, and whether it is named by a field of a struct.
     written: Vec<(Place, Option<Vec<String>>, bool)>,

@@ -55,19 +55,26 @@ impl Walker<'_> {
         // A window takes a value as long as its group. One value that a method took of one value is
         // that of no row of it, where the aggregate of one value is the value of the group, unless
         // the window joins the values of a group or explodes them.
+        // A call that ranks the rows of the group by such a value is refused by it whatever the window
+        // makes of the values, as the key of the ranking is one value where the group has many.
         if entry.id().as_str() == "Expr.over"
-            && matches!(
+            && (matches!(
                 cur,
                 Cur::Value {
                     shape: Shape::One,
                     taken: Taken { window: true, .. },
                     ..
                 }
-            )
-            && !matches!(
+            ) && !matches!(
                 link.argument("mapping_strategy"),
                 Some(Value::Choice(word)) if word == "join" || word == "explode"
-            )
+            ) || matches!(
+                cur,
+                Cur::Value {
+                    taken: Taken { ranked: true, .. },
+                    ..
+                }
+            ))
         {
             return Ok(Some(rule_refusal(Rule::WindowInputIsNotCounted)));
         }

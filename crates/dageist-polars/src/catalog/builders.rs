@@ -7,6 +7,7 @@ mod datetimes;
 mod ewm;
 mod frames;
 pub(super) mod functions;
+mod gathering;
 pub(super) mod groups;
 mod horizontal;
 mod ordering;
@@ -846,10 +847,26 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         Build::Function(statistics::polars_arctan2),
     ),
     (
+        "polars.arg_sort_by",
+        Build::Function(gathering::polars_arg_sort_by),
+    ),
+    (
+        "polars.arg_where",
+        Build::Function(gathering::polars_arg_where),
+    ),
+    (
         "polars.coalesce",
         Build::Function(horizontal::polars_coalesce),
     ),
     ("polars.col", Build::Function(functions::polars_col)),
+    (
+        "polars.concat_arr",
+        Build::Function(gathering::polars_concat_arr),
+    ),
+    (
+        "polars.concat_list",
+        Build::Function(gathering::polars_concat_list),
+    ),
     (
         "polars.concat_str",
         Build::Function(horizontal::polars_concat_str),
@@ -878,6 +895,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         Build::Function(functions::polars_duration),
     ),
     ("polars.element", Build::Function(functions::polars_element)),
+    ("polars.format", Build::Function(gathering::polars_format)),
     (
         "polars.from_epoch",
         Build::Function(functions::polars_from_epoch),
@@ -886,6 +904,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         "polars.int_range",
         Build::Function(functions::polars_int_range),
     ),
+    ("polars.len", Build::Function(gathering::polars_len)),
     (
         "polars.linear_space",
         Build::Function(functions::polars_linear_space),

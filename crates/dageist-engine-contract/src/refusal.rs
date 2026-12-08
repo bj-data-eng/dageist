@@ -176,6 +176,15 @@ pub enum Rule {
     /// An append that is told not to upcast is given the dtype it follows: Polars joins two columns of
     /// one dtype and refuses two that differ, a number typed in without a dtype among them.
     AppendWithoutUpcastMeetsOneDtype,
+    /// The expressions that `concat_arr` gathers into an array are of one dtype, to the unit, the
+    /// zone and the precision they are counted in, as Polars reads their dtypes before the rows: the
+    /// widths of the arrays among them may differ, and the array is as wide as all of them together.
+    ConcatArrMeetsOneDtype,
+    /// The template `format` writes holds one `{}` place for each expression it is given and no other
+    /// place, with a brace written as itself by doubling it: Polars refuses a place without an
+    /// expression, an expression without a place and a brace that opens or closes nothing, when the
+    /// call is built.
+    FormatPlacesAreTheArguments,
     /// The offset and the length of the first values, the last values and a part of an array that are
     /// cut as an array, which is what `as_array` is set for, are constant whole numbers: Polars reads
     /// them from the expressions as they are typed, refuses a column, a number with a fraction typed in
@@ -389,7 +398,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 61] = [
+    pub const ALL: [Self; 63] = [
         Self::AngleIsNotOfAStruct,
         Self::AppendWithoutUpcastMeetsOneDtype,
         Self::ArrayCutIsOfAConstant,
@@ -397,6 +406,7 @@ impl Rule {
         Self::ArrayCutKeepsItsDtype,
         Self::ArraysMeetAtOneWidth,
         Self::BoundNeedsADtype,
+        Self::ConcatArrMeetsOneDtype,
         Self::ConditionPredicateIsBoolean,
         Self::DecimalScaleIsInRange,
         Self::DurationIsValid,
@@ -409,6 +419,7 @@ impl Rule {
         Self::FieldNamesFitTheStruct,
         Self::FilterPredicateIsBoolean,
         Self::FoldedFunctionIsNoJoinKey,
+        Self::FormatPlacesAreTheArguments,
         Self::GroupKeysDependOnTheTable,
         Self::GroupWindowReadsTheTable,
         Self::GroupedNamesAreDistinct,
@@ -465,6 +476,8 @@ impl Rule {
             Self::ElementDtypeIsMeasured => "element-dtype-is-measured",
             Self::AngleIsNotOfAStruct => "angle-is-not-of-a-struct",
             Self::AppendWithoutUpcastMeetsOneDtype => "append-without-upcast-meets-one-dtype",
+            Self::ConcatArrMeetsOneDtype => "concat-arr-meets-one-dtype",
+            Self::FormatPlacesAreTheArguments => "format-places-are-the-arguments",
             Self::ArrayCutIsOfAConstant => "array-cut-is-of-a-constant",
             Self::ArrayPlaceIsInTheWidth => "array-place-is-in-the-width",
             Self::ArrayCutKeepsItsDtype => "array-cut-keeps-its-dtype",

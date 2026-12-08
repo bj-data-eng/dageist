@@ -23,7 +23,8 @@ pub enum Counting {
     /// places or their counts. At most as many as the value it follows has.
     TheData,
     /// The values where a condition holds, as many as the condition's values that are true: the
-    /// predicate meets even one value with each of its own.
+    /// predicate meets even one value with each of its own. `arg_where` gives the places of them,
+    /// as `arg_true` does.
     TheCondition,
     /// As many as the values of an argument: the places `gather` takes, the elements that
     /// `search_sorted` looks for, one place for each.
@@ -56,7 +57,7 @@ impl Counting {
             "Expr.gather_every" => Self::EveryNth,
             "Expr.unique" | "Expr.mode" | "Expr.arg_unique" | "Expr.unique_counts"
             | "Expr.value_counts" => Self::TheData,
-            "Expr.filter" | "Expr.arg_true" => Self::TheCondition,
+            "Expr.filter" | "Expr.arg_true" | "polars.arg_where" => Self::TheCondition,
             "Expr.append" => Self::Followed("other"),
             "Expr.extend_constant" => Self::Extended("n"),
             "Expr.gather" => Self::TheArgument("indices"),

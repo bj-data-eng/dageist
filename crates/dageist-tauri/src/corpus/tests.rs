@@ -405,6 +405,10 @@ const NOT_HELD: &[(&str, &str)] = &[
         "no document the corpus plans asks a number typed without a dtype for its least or greatest value; the grids of the bounds and of the numbers typed without a dtype hold each cell of it to Polars",
     ),
     (
+        "concat-arr-meets-one-dtype",
+        "no document the corpus plans gathers values of one class and of two units, precisions or open numbers into an array, for it edits the documents that are allowed and offers an array only the values of one dtype; the grid of the units, zones and precisions of the gathering functions holds each cell of it to Polars",
+    ),
+    (
         "array-place-is-in-the-width",
         "no document the corpus plans reads a place of each array beyond its width; the grid of the places in the width holds each cell of it to Polars",
     ),

@@ -158,11 +158,20 @@ impl Walker<'_> {
     /// write as one.
     pub(super) fn meeting_not_known(
         &self,
+        function: &str,
         arguments: &[(String, Operand)],
     ) -> Option<&'static str> {
+        // The values gathered into an array are of one dtype, an array holding it or not, and arrays
+        // of any widths are gathered into one as wide as all of them: the class that decides what
+        // they meet in is the element's.
+        let gathering = function == "polars.concat_arr";
         let classes: Vec<Representative> = arguments
             .iter()
             .filter_map(|(_, operand)| operand.dtype)
+            .map(|class| match class {
+                Representative::Array(inner) if gathering => inner.class(),
+                other => other,
+            })
             .collect();
         if classes.len() > 2 && classes.iter().any(|class| *class != classes[0]) {
             return Some(
@@ -175,6 +184,7 @@ impl Walker<'_> {
             .map(|(_, operand)| operand.width)
             .collect();
         if widths.len() > 1
+            && !gathering
             && !widths
                 .iter()
                 .all(|width| width.is_some() && *width == widths[0])

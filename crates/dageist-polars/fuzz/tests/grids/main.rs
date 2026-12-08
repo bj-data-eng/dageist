@@ -11,6 +11,7 @@ mod datetime_constants;
 mod durations;
 mod ewm;
 mod floor_division;
+mod gathering;
 mod group;
 mod group_keys;
 mod group_window;

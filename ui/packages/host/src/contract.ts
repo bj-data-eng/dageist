@@ -721,6 +721,8 @@ export const RULE_NAMES = [
   'bound-needs-a-dtype',
   'angle-is-not-of-a-struct',
   'append-without-upcast-meets-one-dtype',
+  'concat-arr-meets-one-dtype',
+  'format-places-are-the-arguments',
 ] as const;
 
 /** The name of a rule the engine holds that Polars does not. */
