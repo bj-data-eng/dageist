@@ -1,0 +1,310 @@
+//! The six functions that count the rows, gather expressions into a list or an array, write a text
+//! from them, and give the places where a condition holds or the order the rows would take, built
+//! through the catalogue and run on a table of four rows. The expected values are written here by
+//! hand: each is what Python Polars 2.2.0 gives of the same table.
+
+use polars::prelude::{DataFrame, DataType, Expr, IntoLazy, col, df, lit};
+
+use crate::catalog::Arguments;
+use dageist_engine_contract::BuildError;
+
+use super::build::{expression_arg, flag, function, many, run, schema, text};
+
+/// Four rows, with a null in the places each column lacks a value:
+///
+/// | row | a    | b    | f    | p     | q     | s    | t    |
+/// | --- | ---- | ---- | ---- | ----- | ----- | ---- | ---- |
+/// | 0   | 1    | 10   | 0.5  | true  | true  | "x"  | "1"  |
+/// | 1   | null | 20   | null | false | true  | "y"  | null |
+/// | 2   | 3    | null | null | null  | false | null | "3"  |
+/// | 3   | 4    | 40   | 1.5  | true  | null  | "z"  | "4"  |
+fn table() -> DataFrame {
+    df!(
+        "a" => [Some(1_i64), None, Some(3), Some(4)],
+        "b" => [Some(10_i64), Some(20), None, Some(40)],
+        "f" => [Some(0.5_f64), None, None, Some(1.5)],
+        "p" => [Some(true), Some(false), None, Some(true)],
+        "q" => [Some(true), Some(true), Some(false), None],
+        "s" => [Some("x"), Some("y"), None, Some("z")],
+        "t" => [Some("1"), None, Some("3"), Some("4")],
+    )
+    .unwrap()
+}
+
+fn selected(id: &str, arguments: &Arguments) -> DataFrame {
+    let built = function(id, arguments).unwrap();
+    run(table().lazy().select([built.alias("out")]))
+}
+
+/// The dtype Polars plans for what the function `id` makes of `arguments`, read without data.
+fn planned(id: &str, arguments: &Arguments) -> DataType {
+    let built = function(id, arguments).unwrap();
+    let schema = schema(table().lazy().select([built.alias("out")]));
+    schema.get("out").unwrap().clone()
+}
+
+fn positions(id: &str, arguments: &Arguments) -> Vec<Option<u32>> {
+    selected(id, arguments)
+        .column("out")
+        .unwrap()
+        .u32()
+        .unwrap()
+        .iter()
+        .collect()
+}
+
+fn texts(arguments: &Arguments) -> Vec<Option<String>> {
+    selected("polars.format", arguments)
+        .column("out")
+        .unwrap()
+        .str()
+        .unwrap()
+        .iter()
+        .map(|value| value.map(str::to_owned))
+        .collect()
+}
+
+/// The first column as `exprs` and the rest as `more_exprs`.
+fn first_and_more(names: &[&str]) -> Arguments {
+    Arguments::new()
+        .with("exprs", expression_arg(col(names[0])))
+        .with(
+            "more_exprs",
+            many(
+                names[1..]
+                    .iter()
+                    .map(|name| expression_arg(col(*name)))
+                    .collect(),
+            ),
+        )
+}
+
+/// The rows of a list column as whole numbers, a null of the list being `None`.
+fn whole_lists(frame: &DataFrame) -> Vec<Vec<Option<i64>>> {
+    frame
+        .column("out")
+        .unwrap()
+        .as_materialized_series()
+        .list()
+        .unwrap()
+        .amortized_iter()
+        .map(|row| row.unwrap().as_ref().i64().unwrap().iter().collect())
+        .collect()
+}
+
+/// An array column's rows as whole numbers: Polars reads an array through its list.
+fn whole_arrays(frame: &DataFrame) -> Vec<Vec<Option<i64>>> {
+    let lists = frame
+        .clone()
+        .lazy()
+        .select([col("out").cast(DataType::List(Box::new(DataType::Int64)))]);
+    whole_lists(&run(lists))
+}
+
+/// `pl.len()` is the four rows of the table as one value of the index dtype, `UInt32`.
+#[test]
+fn len_is_the_row_count_as_one_index_value() {
+    let none = Arguments::new();
+    assert_eq!(planned("polars.len", &none), DataType::UInt32);
+    assert_eq!(positions("polars.len", &none), [Some(4)]);
+}
+
+/// Python gives `[[1, 10], [None, 20], [3, None], [4, 40]]` for `pl.concat_list("a", "b")`, a list
+/// whose elements keep a null; one expression alone is a list of one.
+#[test]
+fn concat_list_gathers_each_row_into_a_list() {
+    let both = selected("polars.concat_list", &first_and_more(&["a", "b"]));
+    assert_eq!(
+        whole_lists(&both),
+        [
+            vec![Some(1), Some(10)],
+            vec![None, Some(20)],
+            vec![Some(3), None],
+            vec![Some(4), Some(40)],
+        ]
+    );
+    let alone = selected("polars.concat_list", &first_and_more(&["a"]));
+    assert_eq!(
+        whole_lists(&alone),
+        [vec![Some(1)], vec![None], vec![Some(3)], vec![Some(4)]]
+    );
+}
+
+/// A whole number and a float meet as `Float64` in the list, as Python's `List(Float64)` does.
+#[test]
+fn concat_list_meets_the_supertype_of_its_elements() {
+    assert_eq!(
+        planned("polars.concat_list", &first_and_more(&["a", "f"])),
+        DataType::List(Box::new(DataType::Float64))
+    );
+    assert_eq!(
+        planned("polars.concat_list", &first_and_more(&["a", "b"])),
+        DataType::List(Box::new(DataType::Int64))
+    );
+}
+
+/// Python gives `Array(Int64, shape=(3,))` for `pl.concat_arr("a", "b", "a")`: the width is the
+/// number of expressions, and every row holds the three values.
+#[test]
+fn concat_arr_gathers_each_row_into_an_array_as_wide_as_its_expressions() {
+    let three = first_and_more(&["a", "b", "a"]);
+    assert_eq!(
+        planned("polars.concat_arr", &three),
+        DataType::Array(Box::new(DataType::Int64), 3)
+    );
+    assert_eq!(
+        whole_arrays(&selected("polars.concat_arr", &three)),
+        [
+            vec![Some(1), Some(10), Some(1)],
+            vec![None, Some(20), None],
+            vec![Some(3), None, Some(3)],
+            vec![Some(4), Some(40), Some(4)],
+        ]
+    );
+}
+
+/// An array holds one dtype: Polars refuses a whole number beside a float when it plans the call,
+/// where `concat_list` meets the supertype.
+#[test]
+fn concat_arr_refuses_elements_of_two_dtypes() {
+    let built = function("polars.concat_arr", &first_and_more(&["a", "f"])).unwrap();
+    crate::startup::ensure();
+    let mut frame = table().lazy().select([built]);
+    assert!(frame.collect_schema().is_err());
+}
+
+/// Python gives `['x-1', None, None, 'z-4']` for `pl.format("{}-{}", "s", "t")`: a null argument
+/// makes a null text, not a gap in it.
+#[test]
+fn format_fills_each_place_with_its_expression_and_a_null_makes_a_null() {
+    let arguments = Arguments::new().with("f_string", text("{}-{}")).with(
+        "args",
+        many(vec![expression_arg(col("s")), expression_arg(col("t"))]),
+    );
+    assert_eq!(
+        texts(&arguments),
+        [Some("x-1".to_owned()), None, None, Some("z-4".to_owned())]
+    );
+}
+
+/// A whole number is written as its digits, as Python's `['[1]', None, '[3]', '[4]']`; a doubled
+/// brace is one brace of the text and takes no expression.
+#[test]
+fn format_writes_numbers_as_digits_and_a_doubled_brace_as_one() {
+    let number = Arguments::new()
+        .with("f_string", text("[{}]"))
+        .with("args", many(vec![expression_arg(col("a"))]));
+    assert_eq!(
+        texts(&number),
+        [
+            Some("[1]".to_owned()),
+            None,
+            Some("[3]".to_owned()),
+            Some("[4]".to_owned())
+        ]
+    );
+    let braces = Arguments::new()
+        .with("f_string", text("{{}}={}"))
+        .with("args", many(vec![expression_arg(col("s"))]));
+    assert_eq!(
+        texts(&braces),
+        [
+            Some("{}=x".to_owned()),
+            Some("{}=y".to_owned()),
+            None,
+            Some("{}=z".to_owned())
+        ]
+    );
+}
+
+/// Python refuses `pl.format("{}{}", "s")` with "too few arguments given for format string": the
+/// call is refused as it is built, before any table is asked.
+#[test]
+fn format_refuses_a_count_of_places_that_is_not_the_count_of_expressions() {
+    let too_few = Arguments::new()
+        .with("f_string", text("{}{}"))
+        .with("args", many(vec![expression_arg(col("s"))]));
+    assert!(matches!(
+        function("polars.format", &too_few),
+        Err(BuildError::Rejected(_))
+    ));
+    let too_many = Arguments::new().with("f_string", text("{}")).with(
+        "args",
+        many(vec![expression_arg(col("s")), expression_arg(col("t"))]),
+    );
+    assert!(function("polars.format", &too_many).is_err());
+}
+
+/// Python gives `[0, 3]` for `pl.arg_where(pl.col("p"))` and `[2, 3]` for the rows where `a > 1`: a
+/// null condition is not true.
+#[test]
+fn arg_where_gives_the_places_where_the_condition_is_true() {
+    let flags = Arguments::new().with("condition", expression_arg(col("p")));
+    assert_eq!(positions("polars.arg_where", &flags), [Some(0), Some(3)]);
+    let greater = Arguments::new().with("condition", expression_arg(col("a").gt(lit(1))));
+    assert_eq!(positions("polars.arg_where", &greater), [Some(2), Some(3)]);
+    assert_eq!(planned("polars.arg_where", &greater), DataType::UInt32);
+}
+
+/// Python refuses `eager=True` of an expression; a step is always lazy, so the flag is refused.
+#[test]
+fn arg_where_refuses_eager() {
+    let eager = Arguments::new()
+        .with("condition", expression_arg(col("p")))
+        .with("eager", flag(true));
+    assert!(function("polars.arg_where", &eager).is_err());
+    let lazy = Arguments::new()
+        .with("condition", expression_arg(col("p")))
+        .with("eager", flag(false));
+    assert!(function("polars.arg_where", &lazy).is_ok());
+}
+
+fn sorted(names: &[&str], flags: &[(&'static str, bool)]) -> Vec<Option<u32>> {
+    let mut arguments = first_and_more(names);
+    for (name, value) in flags {
+        arguments = arguments.with(name, flag(*value));
+    }
+    positions("polars.arg_sort_by", &arguments)
+}
+
+/// Python gives `[1, 0, 2, 3]` for `pl.arg_sort_by("a")`: the null row first, then the others by
+/// value. The flags move the null and reverse the order: `[1, 3, 2, 0]` descending, `[0, 2, 3, 1]`
+/// with nulls last and `[3, 2, 0, 1]` with both.
+#[test]
+fn arg_sort_by_gives_the_place_each_row_takes() {
+    assert_eq!(sorted(&["a"], &[]), [Some(1), Some(0), Some(2), Some(3)]);
+    assert_eq!(
+        sorted(&["a"], &[("descending", true)]),
+        [Some(1), Some(3), Some(2), Some(0)]
+    );
+    assert_eq!(
+        sorted(&["a"], &[("nulls_last", true)]),
+        [Some(0), Some(2), Some(3), Some(1)]
+    );
+    assert_eq!(
+        sorted(&["a"], &[("descending", true), ("nulls_last", true)]),
+        [Some(3), Some(2), Some(0), Some(1)]
+    );
+}
+
+/// The second expression breaks the ties of the first, and one flag applies to every expression:
+/// Python gives `[3, 2, 0, 1]` for `pl.arg_sort_by("q", "b")` and `[3, 1, 0, 2]` descending.
+#[test]
+fn arg_sort_by_breaks_a_tie_with_the_next_expression_under_the_same_flag() {
+    assert_eq!(
+        sorted(&["q", "b"], &[]),
+        [Some(3), Some(2), Some(0), Some(1)]
+    );
+    assert_eq!(
+        sorted(&["q", "b"], &[("descending", true)]),
+        [Some(3), Some(1), Some(0), Some(2)]
+    );
+}
+
+/// What the builders make are expressions of the table's rows, one value to a row.
+#[test]
+fn arg_sort_by_is_as_long_as_the_table() {
+    let built: Expr = function("polars.arg_sort_by", &first_and_more(&["a"])).unwrap();
+    let frame = run(table().lazy().select([built.alias("out")]));
+    assert_eq!(frame.height(), 4);
+}

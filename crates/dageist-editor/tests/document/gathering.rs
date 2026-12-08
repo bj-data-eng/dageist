@@ -1,0 +1,605 @@
+//! What the walk says of the six functions that count the rows, gather expressions into a list or an
+//! array, write a text from them, and give the places where a condition holds or the order the rows
+//! would take: the dtype and the number of values each gives, the refusals that are its own, and the
+//! name it gives its column. The expected values are what Python Polars 2.2.0 gives; the engine-fuzz
+//! grids hold the same calls to Polars cell by cell.
+
+use crate::support::{
+    RequestContext, call, chain, document, engine_context, field, field_then, many, schema, step,
+    whole,
+};
+use dageist_catalog::allowed::{Count, Representative, Shape};
+use dageist_editor::allowed::{After, Ending};
+use dageist_editor::document::{Document, Walk, WalkedExpression};
+use dageist_engine_contract::{
+    Dtype, Field, Inputs, RefusalSource, Schema, Segment, TimeUnit, TimeZonePolicy,
+};
+use serde_json::{Value, json};
+
+fn moment(unit: TimeUnit) -> Dtype {
+    Dtype::Datetime(unit, None)
+}
+
+fn source() -> Schema {
+    schema([
+        ("a", Dtype::Int64),
+        ("x", Dtype::Float64),
+        ("b", Dtype::String),
+        ("f", Dtype::Boolean),
+        ("t_ms", Dtype::Datetime(TimeUnit::Milliseconds, None)),
+        ("t_us", Dtype::Datetime(TimeUnit::Microseconds, None)),
+        ("r2", Dtype::Array(Box::new(Dtype::Int64), 2)),
+        ("r3", Dtype::Array(Box::new(Dtype::Int64), 3)),
+        ("r4", Dtype::Array(Box::new(Dtype::Int64), 4)),
+        (
+            "l_ms",
+            Dtype::List(Box::new(moment(TimeUnit::Milliseconds))),
+        ),
+        (
+            "l_us",
+            Dtype::List(Box::new(moment(TimeUnit::Microseconds))),
+        ),
+        ("l_date", Dtype::List(Box::new(Dtype::Date))),
+        (
+            "m_ms",
+            Dtype::Array(Box::new(moment(TimeUnit::Milliseconds)), 2),
+        ),
+        (
+            "m_us",
+            Dtype::Array(Box::new(moment(TimeUnit::Microseconds)), 2),
+        ),
+        (
+            "m_us3",
+            Dtype::Array(Box::new(moment(TimeUnit::Microseconds)), 3),
+        ),
+        (
+            "s",
+            Dtype::Struct(
+                ["len", "literal", "a", "f"]
+                    .map(|name| Field::new(name, Dtype::Int64))
+                    .to_vec(),
+            ),
+        ),
+    ])
+}
+
+/// The walk of a select of `items` over the table.
+fn select_of(items: Vec<Value>) -> Walk {
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
+    let context = engine_context(&request);
+    Document::read(
+        &document(vec![step(
+            "s",
+            "LazyFrame.select",
+            json!({ "exprs": many(items) }),
+        )]),
+        TimeZonePolicy::Validate,
+    )
+    .expect("a document")
+    .steps()[0]
+        .walk(
+            0,
+            &source(),
+            &Inputs::new().facts(context.engine, context.request),
+            context.questions(),
+        )
+        .expect("the fixture supplies schema and questions")
+}
+
+/// The walk of a select of the one start `function` given `arguments`.
+fn selecting(function: &str, arguments: Value) -> Walk {
+    select_of(vec![chain(call(function, arguments), vec![])])
+}
+
+/// The arguments of a function that takes a first expression and more.
+fn first_and_more(expressions: Vec<Value>) -> Value {
+    let mut expressions = expressions.into_iter();
+    let first = expressions.next().expect("a first expression");
+    json!({ "exprs": first, "more_exprs": many(expressions.collect()) })
+}
+
+fn gathering(function: &str, columns: &[&str]) -> Walk {
+    selecting(
+        function,
+        first_and_more(columns.iter().map(|name| field(name)).collect()),
+    )
+}
+
+/// The `at`th item of the select.
+fn item(walk: &Walk, at: usize) -> &WalkedExpression {
+    let path = [Segment::Parameter("exprs".to_owned()), Segment::Item(at)];
+    walk.expressions()
+        .iter()
+        .find(|expression| expression.place().path() == path)
+        .unwrap_or_else(|| panic!("no item {at}"))
+}
+
+/// What the item stands after: its dtype's class and how many values it is.
+fn after_of(walk: &Walk) -> After {
+    item(walk, 0)
+        .places()
+        .last()
+        .copied()
+        .flatten()
+        .expect("a place after the last call")
+        .after()
+}
+
+fn after(dtype: Representative, shape: Shape) -> After {
+    After::Value { dtype, shape }
+}
+
+/// The dtype in full that the walk gives the call, where it is known.
+fn dtype_given(walk: &Walk) -> Option<Dtype> {
+    item(walk, 0)
+        .calls()
+        .first()?
+        .verdict()?
+        .allowance()?
+        .result()?
+        .dtype()
+        .cloned()
+}
+
+fn refused_by(walk: &Walk) -> Option<&'static str> {
+    walk.refusal()
+        .map(|walked| match walked.refusal().source() {
+            RefusalSource::Rule(rule) => rule.name(),
+            RefusalSource::Polars(_) => "polars",
+            _ => "another source",
+        })
+}
+
+fn array_of(width: usize) -> Dtype {
+    Dtype::Array(Box::new(Dtype::Int64), width)
+}
+
+#[test]
+fn the_count_of_the_rows_is_one_value_of_the_index_dtype() {
+    // Python Polars 2.2.0: `pl.len()` is one `UInt32` of the table of any number of rows.
+    let walk = selecting("polars.len", json!({}));
+    assert_eq!(walk.refusal(), None);
+    assert_eq!(after_of(&walk), after(Representative::UInt32, Shape::One));
+    assert_eq!(dtype_given(&walk), Some(Dtype::UInt32));
+    assert_eq!(item(&walk, 0).ending(), Some(&Ending::Allowed));
+}
+
+#[test]
+fn the_places_where_a_condition_holds_are_a_count_of_the_index_dtype() {
+    // Python Polars 2.2.0: `pl.arg_where(f)` is the places of the true rows, `UInt32`, and as few
+    // as the rows the condition is; the condition `f.head(2)` is two values, so they are two at
+    // most, and a condition of one value (here `a.sum() > 1`) at most one.
+    let walk = selecting("polars.arg_where", json!({ "condition": field("f") }));
+    assert_eq!(walk.refusal(), None);
+    assert_eq!(
+        after_of(&walk),
+        after(Representative::UInt32, Shape::Counted)
+    );
+    assert_eq!(item(&walk, 0).count(), Some(Count::NotKnown));
+
+    let two = selecting(
+        "polars.arg_where",
+        json!({ "condition": field_then("f", vec![call("Expr.head", json!({ "n": whole(2) }))]) }),
+    );
+    assert_eq!(two.refusal(), None);
+    assert_eq!(item(&two, 0).count(), Some(Count::AtMost(2)));
+
+    let one = selecting(
+        "polars.arg_where",
+        json!({ "condition": field_then("f", vec![call("Expr.any", json!({}))]) }),
+    );
+    assert_eq!(one.refusal(), None);
+    assert_eq!(item(&one, 0).count(), Some(Count::AtMost(1)));
+}
+
+#[test]
+fn a_place_of_the_rows_is_a_value_for_each_row_whatever_the_keys_are() {
+    // Python Polars 2.2.0: `pl.arg_sort_by("a", "x")` is one `UInt32` for each of the table's rows.
+    let walk = gathering("polars.arg_sort_by", &["a", "x"]);
+    assert_eq!(walk.refusal(), None);
+    assert_eq!(after_of(&walk), after(Representative::UInt32, Shape::Many));
+    // A key of a count of the values is not as many as the rows, and the select refuses it.
+    let counted = selecting(
+        "polars.arg_sort_by",
+        first_and_more(vec![field_then(
+            "a",
+            vec![call("Expr.head", json!({ "n": whole(2) }))],
+        )]),
+    );
+    assert!(counted.refusal().is_some());
+}
+
+#[test]
+fn an_array_gathered_is_as_wide_as_all_that_is_gathered_into_it() {
+    // Python Polars 2.2.0: `pl.concat_arr("r3", "r4")` is `Array(Int64, 7)`, `("a", "a")`
+    // `Array(Int64, 2)` and `("a", "r3")` `Array(Int64, 4)`, `("r2", "r3", "r4")` `Array(Int64, 9)`: an array adds its width, any other
+    // value one.
+    for (columns, width) in [
+        (vec!["r3", "r4"], 7),
+        (vec!["a", "a"], 2),
+        (vec!["a", "r3"], 4),
+        (vec!["r2", "r3", "r4"], 9),
+        (vec!["a", "a", "a"], 3),
+    ] {
+        let walk = gathering("polars.concat_arr", &columns);
+        assert_eq!(walk.refusal(), None, "{columns:?}");
+        assert_eq!(dtype_given(&walk), Some(array_of(width)), "{columns:?}");
+        assert_eq!(
+            after_of(&walk),
+            after(
+                Representative::Array(dageist_catalog::allowed::Inner::Int64),
+                Shape::Many
+            ),
+            "{columns:?}"
+        );
+    }
+}
+
+#[test]
+fn an_array_is_gathered_of_one_dtype_to_the_unit_and_a_number_beside_a_float_is_refused() {
+    // Python Polars 2.2.0: `pl.concat_arr("a", "x")` is refused for the dtypes it does not meet in,
+    // and so are moments of two units, which the classes of the tables do not tell apart.
+    // Of two classes the tables measured the refusal, which Polars gives; of one class of two
+    // units the rule is the walk's own.
+    for columns in [vec!["a", "x"], vec!["a", "b"]] {
+        let walk = gathering("polars.concat_arr", &columns);
+        assert_eq!(refused_by(&walk), Some("polars"), "{columns:?}");
+    }
+    let units = gathering("polars.concat_arr", &["t_ms", "t_us"]);
+    assert_eq!(refused_by(&units), Some("concat-arr-meets-one-dtype"));
+    let same = gathering("polars.concat_arr", &["t_ms", "t_ms"]);
+    assert_eq!(same.refusal(), None);
+    assert_eq!(
+        dtype_given(&same),
+        Some(Dtype::Array(
+            Box::new(Dtype::Datetime(TimeUnit::Milliseconds, None)),
+            2
+        ))
+    );
+}
+
+#[test]
+fn a_list_gathered_holds_what_its_expressions_meet_in() {
+    // Python Polars 2.2.0: `pl.concat_list("a", "x")` is `List(Float64)`, `("a", "a")`
+    // `List(Int64)`, `("t_ms", "t_us")` `List(Datetime("ms"))`, the coarser unit, and `("r3", "r3")` `List(Array(Int64, 3))`.
+    let ints = gathering("polars.concat_list", &["a", "a"]);
+    assert_eq!(ints.refusal(), None);
+    assert_eq!(
+        after_of(&ints),
+        after(
+            Representative::List(dageist_catalog::allowed::Inner::Int64),
+            Shape::Many
+        )
+    );
+    let floats = gathering("polars.concat_list", &["a", "x"]);
+    assert_eq!(floats.refusal(), None);
+    assert_eq!(
+        after_of(&floats),
+        after(
+            Representative::List(dageist_catalog::allowed::Inner::Float64),
+            Shape::Many
+        )
+    );
+    let moments = gathering("polars.concat_list", &["t_ms", "t_us"]);
+    assert_eq!(
+        dtype_given(&moments),
+        Some(Dtype::List(Box::new(Dtype::Datetime(
+            TimeUnit::Milliseconds,
+            None
+        ))))
+    );
+    let arrays = gathering("polars.concat_list", &["r3", "r3"]);
+    assert_eq!(
+        dtype_given(&arrays),
+        Some(Dtype::List(Box::new(array_of(3))))
+    );
+}
+
+#[test]
+fn an_array_is_gathered_of_one_unit_at_every_depth() {
+    // Python Polars 2.2.0, both engines, with rows and without: `pl.concat_arr` of an array of
+    // moments in milliseconds beside one in microseconds is refused for "dtype mismatch", and so is
+    // an array beside a moment of another unit than its elements, where two of one unit are an array
+    // as wide as both, and lists of moments in two units (`l_ms` beside `l_us`), which hold the
+    // moments one depth deeper.
+    for columns in [
+        vec!["m_ms", "m_us"],
+        vec!["m_ms", "t_us"],
+        vec!["l_ms", "l_us"],
+        vec!["l_us", "l_ms"],
+    ] {
+        let walk = gathering("polars.concat_arr", &columns);
+        assert_eq!(
+            refused_by(&walk),
+            Some("concat-arr-meets-one-dtype"),
+            "{columns:?}"
+        );
+    }
+    let same = gathering("polars.concat_arr", &["m_ms", "m_ms"]);
+    assert_eq!(same.refusal(), None);
+    assert_eq!(
+        dtype_given(&same),
+        Some(Dtype::Array(Box::new(moment(TimeUnit::Milliseconds)), 4))
+    );
+    let lists = gathering("polars.concat_arr", &["l_ms", "l_ms"]);
+    assert_eq!(lists.refusal(), None);
+    assert_eq!(
+        dtype_given(&lists),
+        Some(Dtype::Array(
+            Box::new(Dtype::List(Box::new(moment(TimeUnit::Milliseconds)))),
+            2
+        ))
+    );
+    let beside = gathering("polars.concat_arr", &["m_ms", "t_ms"]);
+    assert_eq!(beside.refusal(), None);
+    assert_eq!(
+        dtype_given(&beside),
+        Some(Dtype::Array(Box::new(moment(TimeUnit::Milliseconds)), 3))
+    );
+}
+
+#[test]
+fn a_list_gathers_the_coarser_unit_of_the_moments_inside_what_it_gathers() {
+    // Python Polars 2.2.0: `pl.concat_list` of a list of moments in milliseconds beside one in
+    // microseconds is `List(Datetime("ms"))`, of arrays of them `List(Array(Datetime("ms"), 2))`, of a
+    // list of dates beside a list of moments `List(Datetime("ms"))`.
+    let ms = || Dtype::List(Box::new(moment(TimeUnit::Milliseconds)));
+    for columns in [
+        vec!["l_ms", "l_us"],
+        vec!["l_us", "l_ms"],
+        vec!["l_date", "l_ms"],
+    ] {
+        let walk = gathering("polars.concat_list", &columns);
+        assert_eq!(walk.refusal(), None, "{columns:?}");
+        assert_eq!(dtype_given(&walk), Some(ms()), "{columns:?}");
+    }
+    let arrays = gathering("polars.concat_list", &["m_ms", "m_us"]);
+    assert_eq!(
+        dtype_given(&arrays),
+        Some(Dtype::List(Box::new(Dtype::Array(
+            Box::new(moment(TimeUnit::Milliseconds)),
+            2
+        ))))
+    );
+    // Arrays of two widths have no one dtype, which the walk does not tell.
+    let widths = gathering("polars.concat_list", &["m_us", "m_us3"]);
+    assert_eq!(widths.refusal(), None);
+    assert!(widths.not_known().is_some());
+}
+
+#[test]
+fn a_list_of_arrays_of_two_widths_is_one_the_walk_cannot_tell() {
+    let walk = gathering("polars.concat_list", &["r3", "r4"]);
+    assert_eq!(walk.refusal(), None);
+    assert!(walk.not_known().is_some());
+}
+
+#[test]
+fn a_template_is_read_where_the_call_is_built() {
+    // Python Polars 2.2.0 refuses `pl.format("{}{}", "b")` for too few arguments and
+    // `pl.format("{}", "b", "b")` for too many, as it builds the call; `{{}}` is one brace of the
+    // text and no place. A text of any number of places is a `String`.
+    let format = |template: &str, columns: &[&str]| {
+        selecting(
+            "polars.format",
+            json!({
+                "f_string": { "string": template },
+                "args": many(columns.iter().map(|name| field(name)).collect()),
+            }),
+        )
+    };
+    let allowed = format("[{}]", &["a"]);
+    assert_eq!(allowed.refusal(), None);
+    assert_eq!(
+        after_of(&allowed),
+        after(Representative::String, Shape::Many)
+    );
+    assert_eq!(dtype_given(&allowed), Some(Dtype::String));
+    for (template, columns) in [("{}{}", vec!["b"]), ("{}", vec!["b", "b"]), ("{}", vec![])] {
+        let walk = format(template, &columns);
+        assert_eq!(
+            refused_by(&walk),
+            Some("format-places-are-the-arguments"),
+            "{template:?} of {columns:?}"
+        );
+    }
+    let braces = format("{{}}={}", &["b"]);
+    assert_eq!(braces.refusal(), None);
+    // A template with no place and no expression is a text of one value.
+    let alone = format("{{}}", &[]);
+    assert_eq!(alone.refusal(), None);
+    assert_eq!(after_of(&alone), after(Representative::String, Shape::One));
+}
+
+/// The field `name` of the struct column `s`, which writes that name, then the calls `then`.
+fn field_of(name: &str, then: Vec<Value>) -> Value {
+    let mut links = vec![call(
+        "Expr.struct.field",
+        json!({ "name": { "field": name } }),
+    )];
+    links.extend(then);
+    chain(
+        call("polars.col", json!({ "name": { "columns": ["s"] } })),
+        links,
+    )
+}
+
+#[test]
+fn the_functions_name_their_column_as_python_does() {
+    // Python Polars 2.2.0: `pl.len()` is `len`, the text of `pl.format("{}", "a")` is `a` and of
+    // one with no expression `literal`, the places of a condition are named for it, and the
+    // gathering of expressions and the order of the rows for the first of them. A select that
+    // writes one name twice is refused where a field read writes it, which is where the walk asks.
+    let format_of = |template: &str, columns: &[&str]| {
+        chain(
+            call(
+                "polars.format",
+                json!({
+                    "f_string": { "string": template },
+                    "args": many(columns.iter().map(|name| field(name)).collect()),
+                }),
+            ),
+            vec![],
+        )
+    };
+    let start = |function: &str, arguments: Value| chain(call(function, arguments), vec![]);
+    // The places of a condition are a count, which stands beside one value and not beside the rows.
+    let sum = || vec![call("Expr.sum", json!({}))];
+    let cases: Vec<(&str, Value, &str, Vec<Value>)> = vec![
+        ("len", start("polars.len", json!({})), "len", vec![]),
+        ("the first of a text", format_of("{}", &["a"]), "a", vec![]),
+        (
+            "a text of no expression",
+            format_of("one", &[]),
+            "literal",
+            vec![],
+        ),
+        (
+            "the condition",
+            start("polars.arg_where", json!({ "condition": field("f") })),
+            "f",
+            sum(),
+        ),
+        (
+            "the first of a list",
+            start(
+                "polars.concat_list",
+                first_and_more(vec![field("a"), field("x")]),
+            ),
+            "a",
+            vec![],
+        ),
+        (
+            "the first of an array",
+            start(
+                "polars.concat_arr",
+                first_and_more(vec![field("a"), field("a")]),
+            ),
+            "a",
+            vec![],
+        ),
+        (
+            "the first of the keys",
+            start(
+                "polars.arg_sort_by",
+                first_and_more(vec![field("a"), field("x")]),
+            ),
+            "a",
+            vec![],
+        ),
+    ];
+    for (name, call, written, then) in cases {
+        let beside = select_of(vec![call.clone(), field_of(written, then.clone())]);
+        assert_eq!(
+            refused_by(&beside),
+            Some("written-names-are-distinct"),
+            "{name} beside a field of its name"
+        );
+        // Another name is not the call's.
+        let other = if written == "len" { "literal" } else { "len" };
+        let apart = select_of(vec![call, field_of(other, then)]);
+        assert_eq!(refused_by(&apart), None, "{name} beside the field {other}");
+    }
+}
+
+#[test]
+fn a_window_refuses_the_ranking_of_its_rows_by_one_value_a_method_took_of_one_value() {
+    // Python Polars 2.2.0: `pl.arg_sort_by(a.sum().head(1)).over(b)` is refused with "expressions in
+    // 'sort_by' must have matching group lengths", whatever the window joins, whatever follows the
+    // call and wherever it is the key; the key `a.sum()` is one value of each group, which it takes.
+    let sum = || call("Expr.sum", json!({}));
+    let taken = || {
+        field_then(
+            "a",
+            vec![sum(), call("Expr.head", json!({ "n": whole(1) }))],
+        )
+    };
+    let whole_group = || field_then("a", vec![sum()]);
+    let windowed = |key: Value, strategy: Option<&str>, then: Vec<Value>| {
+        let mut over = json!({ "partition_by": many(vec![field("b")]) });
+        if let Some(word) = strategy {
+            over["mapping_strategy"] = json!({ "choice": word });
+        }
+        let mut links = then;
+        links.push(call("Expr.over", over));
+        select_of(vec![chain(
+            call("polars.arg_sort_by", first_and_more(vec![key])),
+            links,
+        )])
+    };
+    for strategy in [None, Some("join"), Some("explode")] {
+        for then in [vec![], vec![call("Expr.abs", json!({}))], vec![sum()]] {
+            let walk = windowed(taken(), strategy, then);
+            assert_eq!(
+                refused_by(&walk),
+                Some("window-input-is-not-counted"),
+                "{strategy:?}"
+            );
+        }
+    }
+    // Beside another key, and as the key of the order of another call.
+    let beside = selecting(
+        "polars.arg_sort_by",
+        first_and_more(vec![field("a"), taken()]),
+    );
+    assert_eq!(beside.refusal(), None);
+    assert_eq!(refused_by(&windowed(whole_group(), None, vec![])), None);
+    assert_eq!(
+        refused_by(&windowed(whole_group(), Some("join"), vec![sum()])),
+        None
+    );
+}
+
+#[test]
+fn a_window_refuses_the_sort_of_its_rows_by_one_value_a_method_took_of_one_value() {
+    // Python Polars 2.2.0, both engines: `b.sort_by(a.first().head(1)).over(k)` is refused with
+    // "expressions in 'sort_by' must have matching group lengths" under every mapping strategy, as
+    // is a taken key beside another or among the keys that follow; the key `a.first()` is one value
+    // and `a.sum()` one value of each group, which the window takes.
+    let taken = || {
+        field_then(
+            "a",
+            vec![
+                call("Expr.first", json!({})),
+                call("Expr.head", json!({ "n": whole(1) })),
+            ],
+        )
+    };
+    let windowed = |keys: Value, strategy: Option<&str>| {
+        let mut over = json!({ "partition_by": many(vec![field("b")]) });
+        if let Some(word) = strategy {
+            over["mapping_strategy"] = json!({ "choice": word });
+        }
+        select_of(vec![field_then(
+            "x",
+            vec![call("Expr.sort_by", keys), call("Expr.over", over)],
+        )])
+    };
+    let whole_group = || field_then("a", vec![call("Expr.sum", json!({}))]);
+    for strategy in [None, Some("join"), Some("explode")] {
+        for keys in [
+            json!({ "by": many(vec![taken()]) }),
+            json!({ "by": many(vec![field("a")]), "more_by": many(vec![taken()]) }),
+            json!({ "by": many(vec![taken()]), "more_by": many(vec![field("a")]) }),
+        ] {
+            let walk = windowed(keys, strategy);
+            assert_eq!(
+                refused_by(&walk),
+                Some("window-input-is-not-counted"),
+                "{strategy:?}"
+            );
+        }
+        assert_eq!(
+            refused_by(&windowed(
+                json!({ "by": many(vec![whole_group()]) }),
+                strategy
+            )),
+            None,
+            "{strategy:?}"
+        );
+    }
+    assert_eq!(
+        refused_by(&windowed(json!({ "by": many(vec![field("a")]) }), None)),
+        None
+    );
+}

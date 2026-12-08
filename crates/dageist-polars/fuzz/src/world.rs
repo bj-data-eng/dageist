@@ -169,6 +169,56 @@ pub fn dtypes_without_a_class() -> Vec<(String, DataType)> {
     dtypes
 }
 
+/// The lists and the arrays of two of the moments, the lengths of time and the decimals of every
+/// unit, zone and precision, which the classes of the tables read as the one class of their
+/// element: a column of each is stored in the world, as a column of a table is, where a call that
+/// gathers a list or an array makes it of what it is given.
+#[must_use]
+pub fn nested_units() -> Vec<(String, DataType)> {
+    let mut inner = Vec::new();
+    for (unit, word) in [
+        (TimeUnit::Milliseconds, "ms"),
+        (TimeUnit::Microseconds, "us"),
+        (TimeUnit::Nanoseconds, "ns"),
+    ] {
+        inner.push((format!("Datetime({word})"), DataType::Datetime(unit, None)));
+        inner.push((
+            format!("Datetime({word}, UTC)"),
+            DataType::Datetime(unit, Some(TimeZone::UTC)),
+        ));
+        inner.push((format!("Duration({word})"), DataType::Duration(unit)));
+    }
+    inner.push(("Decimal(10, 2)".to_owned(), DataType::Decimal(10, 2)));
+    inner.push(("Decimal(38, 10)".to_owned(), DataType::Decimal(38, 10)));
+    let mut dtypes = Vec::new();
+    for (label, element) in inner {
+        dtypes.push((
+            format!("List({label})"),
+            DataType::List(Box::new(element.clone())),
+        ));
+        dtypes.push((
+            format!("Array({label}, 2)"),
+            DataType::Array(Box::new(element), 2),
+        ));
+    }
+    dtypes
+}
+
+/// A list or an array of whole numbers cast to `dtype`: `[1, 3]`, a null and `[3]` (an array `[3, 1]`).
+fn nested_values(dtype: &DataType, name: &str) -> Option<Series> {
+    let is_array = matches!(dtype, DataType::Array(..));
+    let rows: [Option<Vec<i64>>; 3] = [
+        Some(vec![1, 3]),
+        None,
+        Some(if is_array { vec![3, 1] } else { vec![3] }),
+    ];
+    ListChunked::from_iter(rows.map(|row| row.map(|row| Series::new("".into(), row))))
+        .into_series()
+        .with_name(name.into())
+        .cast(dtype)
+        .ok()
+}
+
 /// The columns besides those of the classes, which group, key and test: `k`, text with a repeat;
 /// `n`, whole numbers with a repeat; `m`, whole numbers all different; `f`, flags with a null.
 const HELPERS: [&str; 4] = ["k", "n", "m", "f"];
@@ -256,6 +306,28 @@ impl World {
                 Err(error) => left_out.push(LeftOut {
                     label,
                     reason: format!("no column of it can be made: {error}"),
+                }),
+            }
+        }
+        for (label, dtype) in nested_units() {
+            // The class columns hold one of them already.
+            if columns.iter().any(|column| column.dtype == dtype) {
+                continue;
+            }
+            let name = name_of(&label);
+            match nested_values(&dtype, &name) {
+                Some(values) if values.dtype() == &dtype => {
+                    columns.push(Column {
+                        label,
+                        name,
+                        class: Representative::of(&from_polars_dtype(values.dtype())),
+                        dtype,
+                    });
+                    series.push(values);
+                }
+                _ => left_out.push(LeftOut {
+                    label,
+                    reason: "no column of it can be made of whole numbers".to_owned(),
                 }),
             }
         }

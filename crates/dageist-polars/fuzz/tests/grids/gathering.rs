@@ -1,0 +1,1910 @@
+//! Six functions that count the rows, gather expressions, write a text from them, give the places
+//! where a condition holds and give the order of the rows, held to Polars over grids, both ways.
+//!
+//! The functions are `polars.len`, which gives the number of rows of its context as one value;
+//! `polars.concat_list` and `polars.concat_arr`, which gather the values of each row of several
+//! expressions into a list or into an array whose width is the sum of the widths of its parts;
+//! `polars.format`, which writes a text from a template and the values of its expressions;
+//! `polars.arg_where`, which gives the places where a condition is true, and `polars.arg_sort_by`,
+//! which gives, for each place in the order the rows would take if they were sorted by several
+//! expressions, the row that takes it.
+//!
+//! Python refuses nothing of these before Polars is asked, as `len.py`, `as_datatype.py` and `lazy.py`
+//! read, but `arg_sort_by`, whose `extend_bool` refuses a list of flags that is not as long as its
+//! expressions, and `arg_where`, which reads `eager`: each parses its arguments into expressions, a
+//! list given as the first argument is the same call as its items given one by one, and a string is a
+//! column. Polars' own `format` reads a template and refuses it when the expressions are built: a
+//! brace that opens or closes nothing, a place for no expression and an expression for no place.
+//! `concat_arr` refuses what is not of one dtype before the rows run, and `arg_where` reads a
+//! condition that is a flag.
+//!
+//! What the grids cross:
+//!
+//! - no expression, for the functions that Python lets be written so, which are `len` and `format`;
+//! - one expression: a column of every class and dtype of the world, lists, arrays and structs
+//!   included, and how it is given: the column, one value of it, its first row, which runs on a table
+//!   of no rows and has no null among its values, a literal of the class, and a null of its dtype;
+//! - two expressions: every class beside every class, each a column, and the second of each form: a
+//!   column of every class in every form, a number typed in at the edges of the whole numbers and of
+//!   the numbers with a fraction given each dtype or none, and a null given each dtype or none,
+//!   beside a first expression of a few classes in every form;
+//! - two expressions of every unit, every zone and every precision a moment, a length of time and a
+//!   decimal have, each beside each: the dtype a call gives is held to Polars in full there;
+//! - arrays and lists of moments, lengths of time and decimals, of zones and of precisions that
+//!   differ, and of those that nest one in another, gathered by `concat_list` and `concat_arr` beside
+//!   one another: the unit, the zone and the precision are read at every depth;
+//! - arrays of widths that differ, one to five, beside arrays of other element dtypes, a list and a
+//!   null: `concat_arr` gives an array as wide as all of them together;
+//! - three expressions, and a call of more, each a column of a class of each kind, and a call of
+//!   more whose moments, lengths of time and decimals are of different units, zones and precisions;
+//! - each flag of `arg_sort_by`, `descending`, `nulls_last` and `maintain_order`, not set, true and
+//!   false, beside a first expression of every class and a second of every class;
+//! - the template of `format`: the framework's texts, and the shapes of a brace: a place, a
+//!   doubled brace, a brace that opens or closes nothing, a place that holds a number, a name or a
+//!   specification, each with no expression, one, two and three;
+//! - how many values each expression is: the rows of the table, one value of it, its first row, two
+//!   values, one value that a sum gives, a literal, a null, a number typed in and the count of the
+//!   rows, in a select and in `with_columns`, alone and beside a column of the table;
+//! - the name each call gives, by a select that holds a column beside it;
+//! - every place an expression stands: those of the tables, a window that does not join and one that
+//!   does, and a pivot's aggregate.
+//!
+//! Polars is asked as a step, in the rows of a table of three and of a table of none, as the tables
+//! count a combination. A cell is agreed on where the walk and Polars both allow it with the dtype
+//! Polars gives, the full name of it where both allow the call in a select, or both refuse it, and
+//! the dtype of the schema is compared even where the rows then fail.
+//!
+//! What the axes leave out, and why:
+//!
+//! - `concat_list`, `concat_arr` and `arg_sort_by` take their first expression as `exprs`, which
+//!   Python requires, so no call of none is written of them;
+//! - `eager` of `arg_where` is in Python's signature and is not offered: it takes a Series, which a
+//!   step does not hold, and `multithreaded` of `arg_sort_by` changes no result, so it is kept for
+//!   Python's signature and not offered;
+//! - the list form of `descending` and `nulls_last`, a flag for each expression, waits for a typed
+//!   list kind, as `left_out.rs` says;
+//! - the flags, the templates, the widths and the number of expressions are crossed in a select
+//!   only, and with the receivers that the rule of each reads: a place does not read an argument
+//!   differently, and the grid of every place crosses each function with the arguments it is given
+//!   where a cell varies nothing;
+//! - three expressions are crossed with a class of each kind, and a call of more with the classes
+//!   that decide what the functions give of whole numbers, floats, text and moments: the grid of the
+//!   pairs crosses every class beside every class;
+//! - the widths are crossed with whole numbers, floats, text and flags, a list and a null, which
+//!   decide what `concat_arr` and `concat_list` meet in: the grid of the pairs crosses every class
+//!   beside every class at the one width the world's arrays have;
+//! - no step makes an array of no values, so no width of nothing is written.
+
+use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
+use dageist_polars_fuzz::doc::{self, call, chain, column, many, then};
+use dageist_polars_fuzz::judge::{Case, Connections, Kind, Outcome, Question};
+use dageist_polars_fuzz::literals;
+use dageist_polars_fuzz::places;
+use dageist_polars_fuzz::world::{Column, World};
+use polars::prelude::df;
+use serde_json::{Map, Value, json};
+
+use super::rolling::{Form, NO_CLASS, Stand, given, known_unbuildable, select};
+use super::two_expressions::{
+    OF_EVERY_UNIT, SELECT_ONLY_ARGUMENTS, counts, of_every_unit, own_receivers, question as asked,
+    second_of_every_unit,
+};
+use super::value_methods::{Operand, operand_forms, operands};
+
+/// A function of the batch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Which {
+    Len,
+    ConcatList,
+    ConcatArr,
+    Format,
+    ArgWhere,
+    ArgSortBy,
+}
+
+impl Which {
+    const ALL: [Self; 6] = [
+        Self::Len,
+        Self::ConcatList,
+        Self::ConcatArr,
+        Self::Format,
+        Self::ArgWhere,
+        Self::ArgSortBy,
+    ];
+
+    const fn id(self) -> &'static str {
+        match self {
+            Self::Len => "polars.len",
+            Self::ConcatList => "polars.concat_list",
+            Self::ConcatArr => "polars.concat_arr",
+            Self::Format => "polars.format",
+            Self::ArgWhere => "polars.arg_where",
+            Self::ArgSortBy => "polars.arg_sort_by",
+        }
+    }
+
+    /// Whether the function takes expressions, one or several.
+    const fn takes_expressions(self) -> bool {
+        !matches!(self, Self::Len)
+    }
+
+    /// Whether the function takes several expressions, as a pair of them is a call of it.
+    const fn takes_several(self) -> bool {
+        matches!(
+            self,
+            Self::ConcatList | Self::ConcatArr | Self::Format | Self::ArgSortBy
+        )
+    }
+
+    /// Whether Python takes the first expression as a parameter of its own, `exprs`, and the rest as
+    /// `*more_exprs`, so that a call of none cannot be written.
+    const fn first_is_required(self) -> bool {
+        matches!(self, Self::ConcatList | Self::ConcatArr | Self::ArgSortBy)
+    }
+
+    /// Whether the function is told how to order, by flags.
+    const fn orders(self) -> bool {
+        matches!(self, Self::ArgSortBy)
+    }
+}
+
+/// Every function that keeps as an axis named `name`, and the rest left out for `why`.
+fn functions(
+    name: &'static str,
+    keep: impl Fn(Which) -> bool,
+    why: &'static str,
+) -> Choices<Which> {
+    let mut axis = Choices::new(name);
+    for which in Which::ALL {
+        axis = if keep(which) {
+            axis.with(which.id(), which)
+        } else {
+            axis.leave_out(which.id(), why)
+        };
+    }
+    axis
+}
+
+/// The functions that take several expressions.
+fn several(name: &'static str) -> Choices<Which> {
+    functions(
+        name,
+        Which::takes_several,
+        "it takes no more than one expression, so no pair of them is a call of it",
+    )
+}
+
+/// The functions that take an expression.
+fn expressing(name: &'static str) -> Choices<Which> {
+    functions(
+        name,
+        Which::takes_expressions,
+        "it takes no expression, which `polars.len` does not",
+    )
+}
+
+/// An expression a call is given.
+#[derive(Debug, Clone)]
+enum Part {
+    /// An operand, and the links after it.
+    Of(Operand, Vec<Value>),
+    /// The count of the rows, `polars.len`.
+    Len,
+    /// An array as wide as `usize` of the column, which `concat_arr` makes of it.
+    Array(Column, usize),
+    /// The column wrapped in each of the shapes in turn, the first inside: a list that
+    /// `concat_list` makes of it, or an array that `concat_arr` makes of two of it.
+    Nested(Column, Vec<Wrap>),
+}
+
+/// How a column of a dtype with a unit, a zone or a precision is wrapped to make the element of a
+/// list or an array of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Wrap {
+    /// A list of it, which `concat_list` of it gives.
+    List,
+    /// An array of two of it, which `concat_arr` of it twice gives.
+    Array,
+}
+
+impl Part {
+    fn column(column: &Column) -> Self {
+        Self::Of(Operand::Column(column.clone(), Form::Column), Vec::new())
+    }
+}
+
+/// What stands beside the call in a select.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Beside {
+    /// Nothing: the call is the one item.
+    Nothing,
+    /// A column of the table, which has the rows the table has.
+    AColumn,
+}
+
+/// What a cell asks: one call of a function, at a place.
+#[derive(Debug, Clone)]
+struct Spec {
+    which: Which,
+    /// The expressions the function is given, in order.
+    parts: Vec<Part>,
+    /// The template of `format`, where the cell sets it: a `{}` for each expression otherwise.
+    template: Option<String>,
+    descending: Option<bool>,
+    nulls_last: Option<bool>,
+    maintain_order: Option<bool>,
+    beside: Beside,
+    /// Whether the call stands in `with_columns` and not in `select`, where the place is a select.
+    with_columns: bool,
+    stand: Stand,
+    /// The time zone the first expression is converted to, where it is.
+    first_zone: Option<&'static str>,
+    /// The time zone the second expression is converted to, where it is.
+    second_zone: Option<&'static str>,
+}
+
+/// The expression an operand is, as an argument of the call at `stand`.
+fn operand_expression(operand: &Operand, stand: Stand) -> Result<Value, String> {
+    match operand {
+        Operand::Column(column, form) => {
+            let (start, links) = given(column, *form, stand, "as an expression")?;
+            Ok(chain(start, links))
+        }
+        Operand::Literal(written, word) => Ok(written.expression(word.as_deref())),
+    }
+}
+
+/// The arguments of a call of `concat_arr` given `held`, the first as `exprs` and the rest as
+/// `more_exprs`.
+fn gathered(held: Vec<Value>) -> Value {
+    let mut arguments = Map::new();
+    let mut held = held.into_iter();
+    if let Some(first) = held.next() {
+        arguments.insert("exprs".to_owned(), first);
+    }
+    let more: Vec<Value> = held.collect();
+    if !more.is_empty() {
+        arguments.insert("more_exprs".to_owned(), many(more));
+    }
+    Value::Object(arguments)
+}
+
+/// The expression a part is, as an argument of the call at `stand`.
+fn part_expression(part: &Part, stand: Stand) -> Result<Value, String> {
+    match part {
+        Part::Of(operand, links) => {
+            let held = operand_expression(operand, stand)?;
+            Ok(if links.is_empty() {
+                held
+            } else {
+                then(held, links.clone())
+            })
+        }
+        Part::Len => Ok(chain(call("polars.len", json!({})), Vec::new())),
+        Part::Nested(held, wraps) => {
+            let mut held = operand_expression(&Operand::Column(held.clone(), Form::Column), stand)?;
+            for wrap in wraps {
+                held = match wrap {
+                    Wrap::List => {
+                        chain(call("polars.concat_list", gathered(vec![held])), Vec::new())
+                    }
+                    Wrap::Array => chain(
+                        call("polars.concat_arr", gathered(vec![held.clone(), held])),
+                        Vec::new(),
+                    ),
+                };
+            }
+            Ok(held)
+        }
+        Part::Array(held, width) => {
+            let mut items = Vec::new();
+            for _ in 0..*width {
+                items.push(operand_expression(
+                    &Operand::Column(held.clone(), Form::Column),
+                    stand,
+                )?);
+            }
+            Ok(chain(
+                call("polars.concat_arr", gathered(items)),
+                Vec::new(),
+            ))
+        }
+    }
+}
+
+/// The column a part reads, where it reads one.
+fn part_column(part: &Part) -> Option<&Column> {
+    match part {
+        Part::Of(Operand::Column(held, _), _) | Part::Array(held, _) | Part::Nested(held, _) => {
+            Some(held)
+        }
+        Part::Of(Operand::Literal(..), _) | Part::Len => None,
+    }
+}
+
+/// The expression the cell asks.
+fn expression(spec: &Spec) -> Result<Value, String> {
+    let mut held = Vec::new();
+    for part in &spec.parts {
+        held.push(part_expression(part, spec.stand)?);
+    }
+    for (zone, at) in [(spec.first_zone, 0), (spec.second_zone, 1)] {
+        if let (Some(zone), Some(held)) = (zone, held.get_mut(at)) {
+            *held = then(
+                held.clone(),
+                [call(
+                    "Expr.dt.convert_time_zone",
+                    json!({ "time_zone": { "time_zone": zone } }),
+                )],
+            );
+        }
+    }
+    let mut arguments = match spec.which {
+        Which::Len => Value::Object(Map::new()),
+        Which::ConcatList | Which::ConcatArr | Which::ArgSortBy => gathered(held),
+        Which::ArgWhere => {
+            let mut arguments = Map::new();
+            if let Some(condition) = held.into_iter().next() {
+                arguments.insert("condition".to_owned(), condition);
+            }
+            Value::Object(arguments)
+        }
+        Which::Format => {
+            let mut arguments = Map::new();
+            let template = spec
+                .template
+                .clone()
+                .unwrap_or_else(|| "{}".repeat(spec.parts.len()));
+            arguments.insert("f_string".to_owned(), doc::string(&template));
+            if !held.is_empty() {
+                arguments.insert("args".to_owned(), many(held));
+            }
+            Value::Object(arguments)
+        }
+    };
+    if spec.which.orders() {
+        for (name, set) in [
+            ("descending", spec.descending),
+            ("nulls_last", spec.nulls_last),
+            ("maintain_order", spec.maintain_order),
+        ] {
+            if let (Some(set), Some(arguments)) = (set, arguments.as_object_mut()) {
+                arguments.insert(name.to_owned(), doc::flag(set));
+            }
+        }
+    }
+    Ok(chain(call(spec.which.id(), arguments), Vec::new()))
+}
+
+/// The place of an item of `select`.
+fn select_context() -> dageist_catalog::allowed::Context {
+    dageist_catalog::allowed::Context::step(dageist_catalog::allowed::Outer::Select)
+}
+
+/// The case of the cell: the expression at its place, on a table of the columns the cell holds.
+fn case_of(spec: &Spec) -> Result<Case, String> {
+    let held = expression(spec)?;
+    let mut labels: Vec<&str> = Vec::new();
+    for part in &spec.parts {
+        if let Some(held) = part_column(part) {
+            labels.push(held.label.as_str());
+        }
+    }
+    let values = labels
+        .first()
+        .map_or("n", |label| World::get().column(label).name.as_str());
+    let working = World::get().of(&labels);
+    let beside = match spec.beside {
+        Beside::Nothing => None,
+        Beside::AColumn => Some(column("n")),
+    };
+    match spec.stand {
+        Stand::Context(context)
+            if context == select_context() && (spec.with_columns || beside.is_some()) =>
+        {
+            let mut items = vec![held];
+            items.extend(beside);
+            let step = if spec.with_columns {
+                "LazyFrame.with_columns"
+            } else {
+                "LazyFrame.select"
+            };
+            Case::of_step(
+                step,
+                json!({ "exprs": many(items) }),
+                working,
+                Connections::new(),
+            )
+        }
+        Stand::Context(context) => places::at(context, held, working),
+        Stand::Window | Stand::WindowThatJoins => {
+            let mut over = json!({ "partition_by": many(vec![column("k")]) });
+            if spec.stand == Stand::WindowThatJoins {
+                over["mapping_strategy"] = json!({ "choice": "join" });
+            }
+            let mut items = vec![then(held, [call("Expr.over", over)])];
+            items.extend(beside);
+            Case::of_step(
+                "LazyFrame.select",
+                json!({ "exprs": many(items) }),
+                working,
+                Connections::new(),
+            )
+        }
+        Stand::PivotAggregate => Case::of_step(
+            "LazyFrame.pivot",
+            json!({
+                "on": { "columns": ["k"] },
+                "on_columns": { "table": "on_k" },
+                "index": { "columns": ["n"] },
+                "values": { "columns": [values] },
+                "aggregate_function": held,
+            }),
+            working,
+            Connections::new().table("on_k", df!("k" => ["a", "b"]).expect("the values")),
+        ),
+    }
+}
+
+fn question() -> Question {
+    asked()
+}
+
+/// One cell of the grids.
+struct Point {
+    which: Option<Which>,
+    parts: Vec<Part>,
+    template: Option<String>,
+    descending: Option<bool>,
+    nulls_last: Option<bool>,
+    maintain_order: Option<bool>,
+    beside: Beside,
+    with_columns: bool,
+    stand: Option<Stand>,
+    first_zone: Option<&'static str>,
+    second_zone: Option<&'static str>,
+}
+
+impl Default for Point {
+    fn default() -> Self {
+        Self {
+            which: None,
+            parts: Vec::new(),
+            template: None,
+            descending: None,
+            nulls_last: None,
+            maintain_order: None,
+            beside: Beside::Nothing,
+            with_columns: false,
+            stand: None,
+            first_zone: None,
+            second_zone: None,
+        }
+    }
+}
+
+impl Point {
+    fn spec(&self) -> Result<Spec, String> {
+        Ok(Spec {
+            which: self.which.ok_or("no function")?,
+            parts: self.parts.clone(),
+            template: self.template.clone(),
+            descending: self.descending,
+            nulls_last: self.nulls_last,
+            maintain_order: self.maintain_order,
+            beside: self.beside,
+            with_columns: self.with_columns,
+            stand: self.stand.unwrap_or_else(select),
+            first_zone: self.first_zone,
+            second_zone: self.second_zone,
+        })
+    }
+
+    /// The function is the one given, with nothing else set.
+    fn call(&mut self, which: Which) {
+        self.which = Some(which);
+        self.descending = None;
+        self.nulls_last = None;
+        self.maintain_order = None;
+    }
+
+    /// The expression at `at` is `part`, in place of what it was, and the ones before it are the
+    /// column of whole numbers of 64 bits where there are none.
+    fn give(&mut self, at: usize, part: Part) {
+        while self.parts.len() <= at {
+            self.parts.push(base_part());
+        }
+        self.parts[at] = part;
+    }
+
+    /// The first expression is `column`, a column.
+    fn receive(&mut self, column: &Column) {
+        self.give(0, Part::column(column));
+    }
+
+    /// The first expression is given as `form`, where it is a column.
+    fn form(&mut self, form: Form) {
+        if let Some(Part::Of(Operand::Column(_, held), _)) = self.parts.first_mut() {
+            *held = form;
+        }
+    }
+}
+
+/// What an expression is where a cell varies nothing: a column of whole numbers of 64 bits.
+fn base_part() -> Part {
+    Part::column(World::get().column("Int64"))
+}
+
+fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
+    let spec = point.spec();
+    let held = spec.as_ref().is_ok_and(|spec| spec.stand == select());
+    let case = spec.and_then(|spec| case_of(&spec));
+    let held_to_polars = case
+        .as_ref()
+        .ok()
+        .filter(|_| held)
+        .map(dageist_polars_fuzz::judge::exact_start_dtype_difference);
+    let judged = question.judge(case);
+    match (judged.outcome(), held_to_polars.flatten()) {
+        (Outcome::BothAllow, Some(difference)) => Judged::new(Outcome::DtypeDiffers(difference)),
+        _ => judged,
+    }
+}
+
+fn receivers() -> Choices<Column> {
+    World::get().columns_of_run("receiver")
+}
+
+/// The classes three expressions and more are crossed with, one of each kind: the whole numbers,
+/// floats, text, flags, dates, moments and lengths of time, a null, a decimal, a list, an array and
+/// a struct.
+const OF_EACH_KIND: [&str; 13] = [
+    "Int8",
+    "UInt64",
+    "Float64",
+    "String",
+    "Boolean",
+    "Date",
+    "Datetime(us)",
+    "Duration(us)",
+    "Null",
+    "Decimal(10, 2)",
+    "List(Int64)",
+    "Array(Int64, 2)",
+    "Struct(x: Int64, y: String)",
+];
+
+/// The columns that three expressions and more are crossed with.
+fn of_each_kind(name: &'static str) -> Choices<Column> {
+    World::get().classes(name).keep_unless(|label, _| {
+        (!OF_EACH_KIND.contains(&label)).then(|| {
+            "three expressions are crossed with a class of each kind: the grid of the pairs crosses \
+             every class beside every class"
+                .to_owned()
+        })
+    })
+}
+
+/// The grid of a call of no expression.
+fn none_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("gathering-none")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(
+            functions(
+                "function",
+                |which| !which.first_is_required() && which != Which::ArgWhere,
+                "Python requires the first expression of it, as `exprs` or as `condition`, so no \
+                 call of none is written",
+            ),
+            |point, which| {
+                point.call(*which);
+                point.parts.clear();
+            },
+        )
+        .judge(|point| judged(point, &question))
+}
+
+/// The grid of one expression: every class of it in every form.
+fn ones_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("gathering-ones")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(expressing("function"), |point, which| point.call(*which))
+        .axis(receivers(), |point, receiver| point.receive(receiver))
+        .axis(operand_forms(), |point, form| point.form(*form))
+        .judge(|point| judged(point, &question))
+}
+
+/// The grid of two expressions: every class beside every class, each a column.
+fn pairs_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("gathering-pairs")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(several("function"), |point, which| point.call(*which))
+        .axis(receivers(), |point, first| point.receive(first))
+        .axis(World::get().columns_of_run("operand"), |point, second| {
+            point.give(1, Part::column(second));
+        })
+        .judge(|point| judged(point, &question))
+}
+
+/// The grid of the forms of the second expression, beside a first of a few classes in every form.
+fn forms_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("gathering-forms")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(several("function"), |point, which| point.call(*which))
+        .axis(own_receivers(), |point, first| point.receive(first))
+        .axis(operand_forms(), |point, form| point.form(*form))
+        .axis(operands("operand"), |point, second| {
+            point.give(1, Part::Of(second.clone(), Vec::new()));
+        })
+        .judge(|point| judged(point, &question))
+}
+
+/// The grid of two moments in a time zone each: Polars finds no dtype that two zones have in common.
+fn zones_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("gathering-zones")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(several("function"), |point, which| point.call(*which))
+        .axis(
+            Choices::new("zones")
+                .with("one zone", (None, None))
+                .with("two zones", (None, Some("Europe/Berlin")))
+                .with(
+                    "one other zone",
+                    (Some("Europe/Berlin"), Some("Europe/Berlin")),
+                )
+                .with(
+                    "two other zones",
+                    (Some("Asia/Tokyo"), Some("Europe/Berlin")),
+                ),
+            |point, (first, second)| {
+                let moment = World::get().column("Datetime(us, UTC)").clone();
+                point.give(0, Part::column(&moment));
+                point.give(1, Part::column(&moment));
+                point.first_zone = *first;
+                point.second_zone = *second;
+            },
+        )
+        .judge(|point| judged(point, &question))
+}
+
+/// The grid of two expressions of every unit, zone and precision, the second also a value typed in.
+fn units_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("gathering-units")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(several("function"), |point, which| point.call(*which))
+        .axis(of_every_unit("receiver"), |point, first| {
+            point.receive(first);
+        })
+        .axis(second_of_every_unit(), |point, second| {
+            point.give(1, Part::Of(second.clone(), Vec::new()));
+        })
+        .judge(|point| judged(point, &question))
+}
+
+/// The shapes the element of a list or an array is wrapped in: none, an array of two, a list, a list
+/// of arrays of two and an array of two lists.
+fn nestings() -> [(&'static str, Vec<Wrap>); 5] {
+    [
+        ("itself", Vec::new()),
+        ("in an array", vec![Wrap::Array]),
+        ("in a list", vec![Wrap::List]),
+        ("in an array in a list", vec![Wrap::Array, Wrap::List]),
+        ("in a list in an array", vec![Wrap::List, Wrap::Array]),
+    ]
+}
+
+/// A column of every unit, zone and precision, as it is, in an array, in a list and in each inside
+/// the other: the dtype that a list or an array gathers has them at every depth.
+fn nested(name: &'static str) -> Choices<Part> {
+    let mut axis = Choices::new(name);
+    for label in OF_EVERY_UNIT {
+        let column = World::get().column(label);
+        for (how, wraps) in nestings() {
+            axis = axis.with(
+                format!("{label} {how}"),
+                Part::Nested(column.clone(), wraps),
+            );
+        }
+    }
+    left_out_of_the_nestings(axis)
+}
+
+/// The nestings and the elements an axis of lists and arrays leaves out, each with why.
+fn left_out_of_the_nestings(axis: Choices<Part>) -> Choices<Part> {
+    axis.leave_out(
+        "a zone other than UTC",
+        "the zone is read where the tables measure the moments in a list or an array, as for \
+         UTC, and a zoned moment deeper is refused by element-dtype-is-measured",
+    )
+    .leave_out(
+        "an element of another class",
+        "it carries no unit, zone or precision, and the pairs grid crosses every class",
+    )
+    .leave_out(
+        "an array of another width",
+        "the width of an array carries no unit, zone or precision, which is what this axis varies",
+    )
+    .leave_out(
+        "a list in a list, an array in an array, or deeper",
+        "the tables have no class for them, so the walk cannot tell what a call gives of one and \
+         does not offer it (#237)",
+    )
+}
+
+/// The lines of the grid of the lists and the arrays: what the walk is told apart from the tables
+/// there.
+fn nested_known() -> Vec<Known<Kind>> {
+    let measured = "the tables do not measure the method on a list or an array of that element \
+                    dtype, which Polars may panic on, so the rule element-dtype-is-measured leaves \
+                    it out: stricter by design";
+    let no_class = "the tables have no class for a list of an array or an array of a list, so the \
+                    walk cannot tell what a call gives of one or whether it takes it, and does not \
+                    offer it (#237)";
+    let mut known = known();
+    for axis in ["first", "second"] {
+        known.push(Known::shared(
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new().contains_one_of(axis, [" in an array", " in a list"]),
+                measured,
+            )
+            .saying("rule element-dtype-is-measured"),
+        ));
+        known.push(Known::shared(
+            Known::new(
+                Kind::CannotTellPolarsAllows,
+                Pattern::new()
+                    .contains_one_of(axis, [" in an array in a list", " in a list in an array"]),
+                no_class,
+            )
+            .saying("the dtype of an argument of"),
+        ));
+    }
+    known
+}
+
+/// The grid of two expressions that hold a unit, a zone or a precision at some depth of a list or an
+/// array, each beside each: what `concat_list` and `concat_arr` meet in is held to Polars in full.
+fn nested_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("gathering-nested")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(
+            functions(
+                "function",
+                |which| matches!(which, Which::ConcatList | Which::ConcatArr),
+                "its result is no list or array that its expressions' elements decide",
+            ),
+            |point, which| point.call(*which),
+        )
+        .axis(nested("first"), |point, part| point.give(0, part.clone()))
+        .axis(nested("second"), |point, part| point.give(1, part.clone()))
+        .judge(|point| judged(point, &question))
+}
+
+/// An expression for the grid of the widths: a column, an array of the world, an array of a width
+/// that `concat_arr` makes of copies of a column, a list and a null.
+fn widths(name: &'static str) -> Choices<Part> {
+    let world = World::get();
+    Choices::new(name)
+        .with("whole numbers", Part::column(world.column("Int64")))
+        .with(
+            "an array of 2 whole numbers",
+            Part::column(world.column("Array(Int64, 2)")),
+        )
+        .with(
+            "an array of 1 whole number",
+            Part::Array(world.column("Int64").clone(), 1),
+        )
+        .with(
+            "an array of 3 whole numbers",
+            Part::Array(world.column("Int64").clone(), 3),
+        )
+        .with(
+            "an array of 5 whole numbers",
+            Part::Array(world.column("Int64").clone(), 5),
+        )
+        .with(
+            "an array of 3 floats",
+            Part::Array(world.column("Float64").clone(), 3),
+        )
+        .with(
+            "an array of 3 texts",
+            Part::Array(world.column("String").clone(), 3),
+        )
+        .with(
+            "an array of 3 flags",
+            Part::Array(world.column("Boolean").clone(), 3),
+        )
+        .with(
+            "a list of whole numbers",
+            Part::column(world.column("List(Int64)")),
+        )
+        .with("a null", Part::column(world.column("Null")))
+}
+
+/// The grid of arrays of widths that differ, beside whole numbers, arrays of other elements, a list
+/// and a null.
+fn widths_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("gathering-widths")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(
+            functions(
+                "function",
+                |which| matches!(which, Which::ConcatList | Which::ConcatArr),
+                "its result is no array or list whose width or elements the widths of its \
+                 expressions decide",
+            ),
+            |point, which| point.call(*which),
+        )
+        .axis(widths("first"), |point, part| point.give(0, part.clone()))
+        .axis(widths("second"), |point, part| point.give(1, part.clone()))
+        .judge(|point| judged(point, &question))
+}
+
+/// The grid of three expressions, each a column of a class of each kind.
+fn threes_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("gathering-threes")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(several("function"), |point, which| point.call(*which))
+        .axis(of_each_kind("first"), |point, column| {
+            point.give(0, Part::column(column));
+        })
+        .axis(of_each_kind("second"), |point, column| {
+            point.give(1, Part::column(column));
+        })
+        .axis(of_each_kind("third"), |point, column| {
+            point.give(2, Part::column(column));
+        })
+        .judge(|point| judged(point, &question))
+}
+
+/// How many expressions a call of more than three is given, and the classes of them.
+fn many_expressions() -> Choices<Vec<&'static str>> {
+    let mut axis = Choices::new("expressions");
+    for count in [4_usize, 5, 8] {
+        for (label, classes) in [
+            ("whole numbers", vec!["Int64"]),
+            ("whole numbers and floats", vec!["Int64", "Float64"]),
+            ("whole numbers and text", vec!["Int64", "String"]),
+            ("flags", vec!["Boolean"]),
+            ("moments", vec!["Datetime(us)"]),
+            (
+                "moments of every unit",
+                vec!["Datetime(ms)", "Datetime(us)", "Datetime(ns)"],
+            ),
+            (
+                "moments of every unit in a zone",
+                vec![
+                    "Datetime(ms, UTC)",
+                    "Datetime(us, UTC)",
+                    "Datetime(ns, UTC)",
+                ],
+            ),
+            (
+                "lengths of time of every unit",
+                vec!["Duration(ms)", "Duration(us)", "Duration(ns)"],
+            ),
+            (
+                "decimals of two precisions",
+                vec!["Decimal(10, 2)", "Decimal(38, 10)"],
+            ),
+            ("arrays of 2", vec!["Array(Int64, 2)"]),
+            ("lists", vec!["List(Int64)"]),
+        ] {
+            let held: Vec<&'static str> =
+                (0..count).map(|at| classes[at % classes.len()]).collect();
+            axis = axis.with(format!("{count} {label}"), held);
+        }
+    }
+    axis
+}
+
+/// The grid of a call of more than three expressions.
+fn many_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("gathering-many")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(several("function"), |point, which| point.call(*which))
+        .axis(many_expressions(), |point, classes| {
+            point.parts = classes
+                .iter()
+                .map(|label| Part::column(World::get().column(label)))
+                .collect();
+        })
+        .judge(|point| judged(point, &question))
+}
+
+/// The three ways a flag is given: not at all, true and false.
+fn flag_words(name: &'static str) -> Choices<Option<bool>> {
+    Choices::of(
+        name,
+        [
+            ("not set", None),
+            ("true", Some(true)),
+            ("false", Some(false)),
+        ],
+    )
+}
+
+/// The flags of `arg_sort_by`, each alone and together, set and not set.
+fn flag_settings() -> Choices<(Option<bool>, Option<bool>, Option<bool>)> {
+    Choices::new("flags")
+        .with("none set", (None, None, None))
+        .with("descending", (Some(true), None, None))
+        .with("descending false", (Some(false), None, None))
+        .with("nulls_last", (None, Some(true), None))
+        .with("nulls_last false", (None, Some(false), None))
+        .with("maintain_order", (None, None, Some(true)))
+        .with("maintain_order false", (None, None, Some(false)))
+        .with("descending and nulls_last", (Some(true), Some(true), None))
+        .with(
+            "descending and maintain_order",
+            (Some(true), None, Some(true)),
+        )
+        .with(
+            "nulls_last and maintain_order",
+            (None, Some(true), Some(true)),
+        )
+        .with("all three", (Some(true), Some(true), Some(true)))
+}
+
+/// The grid of the flags of `arg_sort_by`, beside a first expression of every class and a second of
+/// every class.
+fn flags_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("gathering-flags")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(
+            functions(
+                "function",
+                Which::orders,
+                "it takes no flag of how to order the rows",
+            ),
+            |point, which| point.call(*which),
+        )
+        .axis(flag_settings(), |point, (descending, nulls_last, order)| {
+            point.descending = *descending;
+            point.nulls_last = *nulls_last;
+            point.maintain_order = *order;
+        })
+        .axis(receivers(), |point, first| point.receive(first))
+        .axis(World::get().columns_of_run("operand"), |point, second| {
+            point.give(1, Part::column(second));
+        })
+        .judge(|point| judged(point, &question))
+}
+
+/// The flags of `arg_sort_by` beside one expression in every form, and a flag given by itself.
+fn flags_on_one_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("gathering-flags-ones")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(
+            functions(
+                "function",
+                Which::orders,
+                "it takes no flag of how to order the rows",
+            ),
+            |point, which| point.call(*which),
+        )
+        .axis(flag_words("descending"), |point, set| {
+            point.descending = *set;
+        })
+        .axis(flag_words("nulls_last"), |point, set| {
+            point.nulls_last = *set;
+        })
+        .axis(flag_words("maintain_order"), |point, set| {
+            point.maintain_order = *set;
+        })
+        .axis(receivers(), |point, first| point.receive(first))
+        .axis(operand_forms(), |point, form| point.form(*form))
+        .judge(|point| judged(point, &question))
+}
+
+/// The shapes of a brace in the template of `format`, each as a name and a text: what makes it a
+/// shape is in its name.
+fn brace_shapes() -> Vec<(&'static str, &'static str)> {
+    vec![
+        ("no brace", "abc"),
+        ("one place", "{}"),
+        ("two places", "{}{}"),
+        ("three places", "{}{}{}"),
+        ("a place among text", "a {} b {} c"),
+        ("a doubled open brace", "{{"),
+        ("a doubled close brace", "}}"),
+        ("a doubled pair around nothing", "{{}}"),
+        ("a doubled pair around a place", "{{{}}}"),
+        ("a place after a doubled open brace", "{{{}"),
+        ("a place before a doubled close brace", "{}}}"),
+        ("an open brace that opens nothing", "{"),
+        ("a close brace that closes nothing", "}"),
+        ("a place and an open brace", "{}{"),
+        ("a place and a close brace", "{}}"),
+        ("three open braces", "{{{"),
+        ("a number place", "{0}"),
+        ("number places in order", "{0}{1}"),
+        ("number places reversed", "{1}{0}"),
+        ("a number place twice", "{0}{0}"),
+        ("a number place past the expressions", "{9}"),
+        ("a place and a number place", "{}{0}"),
+        ("a number place and a place", "{0}{}"),
+        ("a name place of a column", "{k}"),
+        ("a name place of no column", "{zz}"),
+        ("a name that is no name", "{1x}"),
+        ("a space between the braces", "{ }"),
+        ("a name of a letter outside ASCII", "{é}"),
+        ("a specification of digits", "{:.2f}"),
+        ("a specification of whole numbers", "{:d}"),
+        ("a specification of text", "{:s}"),
+        ("an empty specification", "{:}"),
+        ("a specification that is none", "{:zz}"),
+        ("a number place with a specification", "{0:>8}"),
+        ("a name place with an empty specification", "{k:}"),
+    ]
+}
+
+/// The template of `format`: the framework's texts, which no brace is among, and the shapes of a
+/// brace.
+fn templates() -> Choices<String> {
+    let mut axis = Choices::new("template");
+    for (label, written) in literals::of_run(literals::edge_texts(), 6).iter() {
+        let literals::Written::Text(text) = written else {
+            panic!("an edge of the texts is a text");
+        };
+        axis = axis.with(format!("the text {label}"), text.clone());
+    }
+    for (label, text) in brace_shapes() {
+        axis = axis.with(label, text.to_owned());
+    }
+    axis
+}
+
+/// How many expressions `format` is given: none, one, two and three columns of whole numbers.
+fn expression_counts() -> Choices<usize> {
+    Choices::of(
+        "expressions",
+        [("none", 0), ("one", 1), ("two", 2), ("three", 3)],
+    )
+}
+
+/// The grid of the template of `format`, beside none, one, two and three expressions.
+fn templates_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("gathering-templates")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(
+            functions(
+                "function",
+                |which| which == Which::Format,
+                "it takes no template",
+            ),
+            |point, which| point.call(*which),
+        )
+        .axis(templates(), |point, template| {
+            point.template = Some(template.clone());
+        })
+        .axis(expression_counts(), |point, count| {
+            point.parts = (0..*count).map(|_| base_part()).collect();
+        })
+        .judge(|point| judged(point, &question))
+}
+
+/// The template of `format` beside an expression of every class: a place for each.
+fn template_classes_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("gathering-template-classes")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(
+            functions(
+                "function",
+                |which| which == Which::Format,
+                "it takes no template",
+            ),
+            |point, which| point.call(*which),
+        )
+        .axis(
+            Choices::of(
+                "template",
+                [
+                    ("a place", "{}"),
+                    ("a place among text", "<{}>"),
+                    ("a specification", "{:.1f}"),
+                ]
+                .map(|(label, text)| (label, text.to_owned())),
+            ),
+            |point, template| point.template = Some(template.clone()),
+        )
+        .axis(receivers(), |point, first| point.receive(first))
+        .axis(operand_forms(), |point, form| point.form(*form))
+        .judge(|point| judged(point, &question))
+}
+
+/// How many values an expression is, with the count of the rows beside them.
+fn counted(name: &'static str) -> Choices<Part> {
+    let mut axis = Choices::new(name);
+    for (label, (operand, links)) in counts(name).iter() {
+        axis = axis.with(label.to_owned(), Part::Of(operand.clone(), links.clone()));
+    }
+    axis.with("the count of the rows", Part::Len)
+}
+
+/// What stands beside the call, in `select` and in `with_columns`: nothing, or a column of the table.
+fn steps() -> Choices<(Beside, bool)> {
+    Choices::of(
+        "step",
+        [
+            ("select alone", (Beside::Nothing, false)),
+            ("select beside a column", (Beside::AColumn, false)),
+            ("with_columns alone", (Beside::Nothing, true)),
+            ("with_columns beside a column", (Beside::AColumn, true)),
+        ],
+    )
+}
+
+/// The grid of the counts of the two expressions, each beside the other, in a select and in
+/// `with_columns`, alone and beside a column of the table.
+fn counts_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("gathering-counts")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(several("function"), |point, which| point.call(*which))
+        .axis(counted("first"), |point, part| point.give(0, part.clone()))
+        .axis(counted("second"), |point, part| point.give(1, part.clone()))
+        .axis(steps(), |point, (beside, with_columns)| {
+            point.beside = *beside;
+            point.with_columns = *with_columns;
+        })
+        .judge(|point| judged(point, &question))
+}
+
+/// How many values a condition is: a flag for each row, one value, its first row, two values, one
+/// value that a call gives, a literal and a null.
+fn counted_conditions(name: &'static str) -> Choices<Part> {
+    let flags = || World::get().column("Boolean").clone();
+    let held = |form: Form, links: Vec<Value>| Part::Of(Operand::Column(flags(), form), links);
+    Choices::new(name)
+        .with("a column", held(Form::Column, Vec::new()))
+        .with("one value", held(Form::OneValue, Vec::new()))
+        .with("the first row", held(Form::FirstRow, Vec::new()))
+        .with(
+            "two values",
+            held(
+                Form::Column,
+                vec![call("Expr.head", json!({ "n": doc::whole(2) }))],
+            ),
+        )
+        .with(
+            "one value of an aggregate",
+            held(Form::Column, vec![call("Expr.any", json!({}))]),
+        )
+        .with("a literal", held(Form::Literal, Vec::new()))
+        .with("a typed null", held(Form::TypedNull, Vec::new()))
+}
+
+/// The grid of the counts of the condition of `arg_where`.
+fn condition_counts_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("gathering-condition-counts")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(
+            functions(
+                "function",
+                |which| which == Which::ArgWhere,
+                "it takes no condition",
+            ),
+            |point, which| point.call(*which),
+        )
+        .axis(counted_conditions("condition"), |point, part| {
+            point.give(0, part.clone());
+        })
+        .axis(steps(), |point, (beside, with_columns)| {
+            point.beside = *beside;
+            point.with_columns = *with_columns;
+        })
+        .judge(|point| judged(point, &question))
+}
+
+/// The grid of the count of the rows, which is one value, in a select and in `with_columns`, alone
+/// and beside a column of the table.
+fn len_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("gathering-len")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(
+            functions(
+                "function",
+                |which| which == Which::Len,
+                "it is not the count of the rows",
+            ),
+            |point, which| {
+                point.call(*which);
+                point.parts.clear();
+            },
+        )
+        .axis(steps(), |point, (beside, with_columns)| {
+            point.beside = *beside;
+            point.with_columns = *with_columns;
+        })
+        .judge(|point| judged(point, &question))
+}
+
+/// What stands beside the call in the grid of the names: a field of the struct, read under a name.
+#[derive(Debug, Clone, Copy)]
+enum Named {
+    /// Nothing.
+    Nothing,
+    /// The field `x`, which is the first expression of the call where the field is given first.
+    TheField,
+    /// A field renamed to the word the call is named by, whatever its expressions are.
+    Renamed(&'static str),
+}
+
+/// What the first expression of a call is in the grid of the names.
+#[derive(Debug, Clone, Copy)]
+enum First {
+    /// The field `x` of a struct.
+    TheField,
+    /// A column of whole numbers.
+    TheColumn,
+    /// None: the call is given no expression.
+    Nothing,
+}
+
+/// One cell of the grid of the names.
+#[derive(Default)]
+struct Names {
+    which: Option<Which>,
+    first: Option<First>,
+    beside: Option<Named>,
+}
+
+impl Names {
+    /// The case: a select of the call and, where a cell has one, the field the item beside reads.
+    ///
+    /// The first expression is the field `x` of a struct or a column of whole numbers, so that the
+    /// call is named after it where it is named after its first expression. The item beside is a
+    /// field of the struct, read under the name the cell gives it: Polars refuses two items that
+    /// write one name.
+    fn case(&self) -> Result<Case, String> {
+        let which = self.which.ok_or("no function")?;
+        let first = self.first.ok_or("no first expression")?;
+        let structs = World::get().column("Struct(x: Int64, y: String)");
+        let whole = World::get().column("Int64");
+        let field = |name: &str| {
+            then(
+                column(&structs.name),
+                [call(
+                    "Expr.struct.field",
+                    json!({ "name": { "field": name } }),
+                )],
+            )
+        };
+        let renamed = |name: &str| {
+            then(
+                column(&structs.name),
+                [
+                    call(
+                        "Expr.struct.rename_fields",
+                        json!({ "names": many(vec![json!({ "string": name }), json!({ "string": "y" })]) }),
+                    ),
+                    call("Expr.struct.field", json!({ "name": { "field": name } })),
+                ],
+            )
+        };
+        // The condition of `arg_where` is a flag: the field or the column, that is not null.
+        let flagged = |held: Value| then(held, [call("Expr.is_not_null", json!({}))]);
+        let expression_of = |held: Value| {
+            if which == Which::ArgWhere {
+                flagged(held)
+            } else {
+                held
+            }
+        };
+        let held = match first {
+            First::TheField => expression_of(field("x")),
+            First::TheColumn => expression_of(column(&whole.name)),
+            First::Nothing => column(&whole.name),
+        };
+        let arguments = match (which, first) {
+            (Which::Len, _) => json!({}),
+            (Which::Format, First::Nothing) => json!({ "f_string": doc::string("a") }),
+            (Which::Format, _) => {
+                json!({ "f_string": doc::string("{}"), "args": many(vec![held]) })
+            }
+            (Which::ArgWhere, _) => json!({ "condition": held }),
+            _ => gathered(vec![held, column(&whole.name)]),
+        };
+        let mut selected = vec![chain(call(which.id(), arguments), Vec::new())];
+        match self.beside.unwrap_or(Named::Nothing) {
+            Named::Nothing => {}
+            Named::TheField => selected.push(field("x")),
+            Named::Renamed(name) => selected.push(renamed(name)),
+        }
+        Case::of_step(
+            "LazyFrame.select",
+            json!({ "exprs": many(selected) }),
+            World::get().of(&[structs.label.as_str(), whole.label.as_str()]),
+            Connections::new(),
+        )
+    }
+}
+
+/// The grid of the name each call gives, which Polars writes after the first of its expressions,
+/// `literal` where the call has none and `len` for the count of the rows: a select that holds the
+/// call and a field, which is read under the name of the first expression, under `len`, under
+/// `literal` or under no name beside it. Polars refuses two items of a select that are named alike,
+/// and the walk says it of the items that name a field.
+fn names_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Names>::new("gathering-names")
+        .axis(
+            Choices::of("function", Which::ALL.map(|which| (which.id(), which))),
+            |point, which| {
+                point.which = Some(*which);
+            },
+        )
+        .axis(
+            Choices::of(
+                "first",
+                [
+                    ("the field x", First::TheField),
+                    ("a column", First::TheColumn),
+                    ("no expression", First::Nothing),
+                ],
+            ),
+            |point, first| point.first = Some(*first),
+        )
+        .axis(
+            Choices::of(
+                "beside",
+                [
+                    ("no item", Named::Nothing),
+                    ("the field x", Named::TheField),
+                    ("a field named len", Named::Renamed("len")),
+                    ("a field named literal", Named::Renamed("literal")),
+                ],
+            ),
+            |point, beside| point.beside = Some(*beside),
+        )
+        .judge(|point| question.judge(point.case()))
+}
+
+/// The grid of every place, for each function with a first expression of a few classes in every
+/// form.
+fn places_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("gathering-places")
+        .axis(Stand::axis("place"), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(expressing("function"), |point, which| {
+            point.call(*which);
+            point.give(1, base_part());
+        })
+        .axis(own_receivers(), |point, first| point.receive(first))
+        .axis(operand_forms(), |point, form| point.form(*form))
+        .judge(|point| judged(point, &question))
+}
+
+/// The grid of every place, for the count of the rows.
+fn len_places_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("gathering-len-places")
+        .axis(Stand::axis("place"), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(
+            functions(
+                "function",
+                |which| which == Which::Len,
+                "it is not the count of the rows",
+            ),
+            |point, which| {
+                point.call(*which);
+                point.parts.clear();
+            },
+        )
+        .judge(|point| judged(point, &question))
+}
+
+/// What the walk and Polars say apart, which each test names as it settles it.
+fn known() -> Vec<Known<Kind>> {
+    let mut known = known_unbuildable();
+    known.extend(
+        [
+            Known::new(
+                Kind::CannotTellPolarsAllows,
+                Pattern::new().one_of("receiver", NO_CLASS),
+                "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
+                 what a call gives of one or whether it takes it, and does not offer it (#237)",
+            )
+            .saying("is not known"),
+            Known::new(
+                Kind::CannotTellPolarsAllows,
+                Pattern::new().contains_one_of("operand", NO_CLASS),
+                "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
+                 what a call gives of one beside another expression or whether it takes it, and does \
+                 not offer it (#237)",
+            )
+            .saying("is not known"),
+        ]
+        .map(Known::shared),
+    );
+    known.extend(counts_and_places().into_iter().map(Known::shared));
+    known.extend(conversions_and_panics());
+    known.extend(super::value_methods::known_operands());
+    known
+}
+
+/// The functions that meet the count of their expressions, other than the ranking and the count of
+/// the rows.
+const COUNTED_AS_ONE_VALUE: [&str; 4] = [
+    "polars.arg_where",
+    "polars.concat_arr",
+    "polars.concat_list",
+    "polars.format",
+];
+
+/// The four places of the first row, for the functions given, each excused for `reason`: the first
+/// row is one value on a table that has a row, which a count the data decide cannot be told from.
+fn first_rows(functions: &[&str], reason: &'static str) -> Vec<Known<Kind>> {
+    vec![
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("function", functions)
+                .is("form", "the first row"),
+            reason,
+        )
+        .saying_one_of(&["rule values-meet-in-count", "may not end an expression"]),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("function", functions)
+                .is("first", "the first row"),
+            reason,
+        )
+        .saying("rule values-meet-in-count"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("function", functions)
+                .is("second", "the first row"),
+            reason,
+        )
+        .saying("rule values-meet-in-count"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("function", functions)
+                .contains_one_of("operand", [" the first row"]),
+            reason,
+        )
+        .saying("rule values-meet-in-count"),
+    ]
+}
+
+/// The lines of the counts of the expressions, of the places and of what the walk is told apart from
+/// the tables: where Polars lets a count by, and where it does not say.
+fn counts_and_places() -> Vec<Known<Kind>> {
+    let first_row = "the first row is one value on every table that has a row, which Polars meets \
+                     with each of the rows of the others or takes as one value, and the walk reads \
+                     it as a count the data decide, which is neither one value nor the table's \
+                     rows: stricter by design";
+    let ranked_first_row = "the first row is one value on every table that has a row, which the \
+                            in-memory engine refuses as the key of a ranking of the rows, as the \
+                            key of a sort of a different length, and the streaming engine \
+                            broadcasts and runs: the walk follows the in-memory engine and refuses \
+                            it as a count the data decide, which is neither one value nor the \
+                            table's rows: stricter than the streaming engine by design";
+    let positions = "the places of the true values of one value are one place or none, as the value \
+                     decides, which the walk does not read: it takes the count as one the data \
+                     decide, which is neither one value nor the table's rows, where Polars allows \
+                     the value that is true: stricter by design";
+    let open = "a number typed in without a dtype is an expression whose dtype the walk leaves not \
+                known beside another, where Polars settles it beside the other expression (#227)";
+    let three = "Polars meets three expressions or more by the supertype of one after another, to \
+                 which it casts each, which the pairs of the tables do not say, so the walk gives no \
+                 dtype of a call of three or more expressions of more than one class and leaves it \
+                 to Polars (#384)";
+    let mut known = first_rows(&COUNTED_AS_ONE_VALUE, first_row);
+    known.extend(first_rows(&["polars.arg_sort_by"], ranked_first_row));
+    known.extend(vec![
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().is("function", "polars.arg_where").one_of(
+                "condition",
+                [
+                    "a literal",
+                    "one value",
+                    "one value of an aggregate",
+                    "the first row",
+                    "two values",
+                ],
+            ),
+            positions,
+        )
+        .saying("rule values-meet-in-count"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("function", "polars.arg_where")
+                .one_of("form", ["a literal", "one value"]),
+            positions,
+        )
+        .saying_one_of(&["rule values-meet-in-count", "may not end an expression"]),
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new()
+                .is("function", "polars.arg_where")
+                .is("place", "group_key")
+                .one_of("form", ["a literal", "a typed null"]),
+            "Polars' streaming engine panics when it plans a grouping by the places of the true \
+             values of one value, where its in-memory engine answers (#292)",
+        )
+        .saying("lower_group_by.rs"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("function", "polars.arg_sort_by")
+                .is("place", "pivot aggregate"),
+            "Polars panics when it builds the positions that sort the values of a pivot's group, \
+             whose first key has no name it can read, which the tables measure where the key is \
+             what the group's values are called: the walk refuses what the tables measured, \
+             where the grid's keys that are not the values of the group are named (a Polars bug \
+             candidate, #292)",
+        )
+        .saying("unable to find root column name"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().is("place", "pivot aggregate"),
+            "Polars lets an aggregate that gives a value for each row of its group stand in a \
+             pivot where the walk refuses it: stricter by design",
+        )
+        .saying("rule pivot-aggregate-gives-one-value"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("function", "polars.format")
+                .contains_one_of("template", ["number place", "name place", "specification"]),
+            "Polars' `format` reads a place that holds a number, a name or a specification, as \
+             `{0}`, `{name}`, `{:.2f}` and `{:}`, and runs it, and the catalogue does not offer \
+             it: the template writes `{}` for each expression and doubles a brace to write it, so \
+             a place with anything between its braces is refused as one that is not offered, \
+             where a brace that opens or closes nothing and a count of places that differs from \
+             the expressions are refused in the words that name them; Polars refuses a place \
+             that holds other text too (`{ }`, `{a b}`), which the cells where both refuse hold",
+        )
+        .saying("is not offered"),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new()
+                .one_of("function", ["polars.concat_arr", "polars.concat_list"])
+                .is("first", "an open number"),
+            open,
+        )
+        .saying("is not known"),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new()
+                .one_of("function", ["polars.concat_arr", "polars.concat_list"])
+                .is("second", "an open number"),
+            open,
+        )
+        .saying("is not known"),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new().starts("third", ""),
+            three,
+        )
+        .saying("what three expressions or more of different classes meet in is not known"),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new().starts("expressions", ""),
+            three,
+        )
+        .saying("what three expressions or more of different classes meet in is not known"),
+    ]);
+    known
+}
+
+/// The lines of what Polars converts without casting a value, and of the panics it has on a value
+/// typed in.
+fn conversions_and_panics() -> Vec<Known<Kind>> {
+    let typed_null = "Polars converts a typed null without casting any value, to a flag, to text or \
+                      to the dtype of the expression beside it, where the tables measure the \
+                      unsupported conversion of the non-null values of the dtype (#228)";
+    let said = [
+        "casting from ",
+        "conversion from ",
+        "cannot cast ",
+        "must specify one field in the struct",
+    ];
+    let null_column = "a column of the dtype Null is null in every row, and Polars gives null for the \
+                       whole call without casting the other expressions to text, where the tables \
+                       measure each expression that `format` is given on rows that hold values: the \
+                       data decide";
+    vec![
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("function", ["polars.concat_list", "polars.format"])
+                .is("form", "a typed null"),
+            typed_null,
+        )
+        .saying_one_of(&said),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("function", ["polars.concat_list", "polars.format"])
+                .contains_one_of("operand", ["a typed null", "null as "]),
+            typed_null,
+        )
+        .saying_one_of(&said),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("function", "polars.format")
+                .contains_one_of("operand", [" as Duration("]),
+            "Polars formats a literal of a length of time as the text of the one value, where the \
+             tables measure a column of lengths of time, which it does not cast to text (#258)",
+        )
+        .saying("casting from "),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("function", "polars.format")
+                .is("receiver", "Null"),
+            null_column,
+        )
+        .saying_one_of(&said),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("function", "polars.format")
+                .is("operand", "Null"),
+            null_column,
+        )
+        .saying_one_of(&said),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("function", "polars.format")
+                .is("first", "Null"),
+            null_column,
+        )
+        .saying_one_of(&said),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("function", "polars.format")
+                .is("second", "Null"),
+            null_column,
+        )
+        .saying_one_of(&said),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("function", "polars.format")
+                .is("third", "Null"),
+            null_column,
+        )
+        .saying_one_of(&said),
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new()
+                .one_of("function", ["polars.concat_list", "polars.format"])
+                .contains_one_of("operand", [" as Date", " as Datetime("]),
+            "Polars panics where a date typed in is past the dates it holds, or a moment at the \
+             edge of the whole numbers of 64 bits is formatted, when it makes the value to meet \
+             what is beside it (#292)",
+        )
+        .saying_one_of(&["out-of-range date", "invalid or out-of-range datetime"]),
+    ]
+    .into_iter()
+    .map(Known::shared)
+    .collect()
+}
+
+#[test]
+fn a_call_of_no_expression_is_what_polars_says() {
+    none_grid().assert_agree(&known(), 0);
+}
+
+#[test]
+fn every_class_of_one_expression_is_what_polars_says() {
+    ones_grid().assert_agree(&known(), 100);
+}
+
+#[test]
+fn every_pair_of_classes_is_what_polars_says() {
+    pairs_grid().assert_agree(&known(), 1_000);
+}
+
+#[test]
+fn every_form_of_a_second_expression_is_what_polars_says() {
+    forms_grid().assert_agree(&known(), 1_000);
+}
+
+#[test]
+fn moments_of_two_zones_are_what_polars_says() {
+    zones_grid().assert_agree(&known(), 10);
+}
+
+#[test]
+fn every_unit_zone_and_precision_is_what_polars_says() {
+    units_grid().assert_agree(&known(), 900);
+}
+
+/// The lists and the arrays of a moment, a length of time and a decimal of every unit, zone and
+/// precision the world stores as columns, each as one: what a column of a table is, which a call
+/// that gathers is given as it is and not made of what it gathers.
+fn stored(name: &'static str) -> Choices<Part> {
+    let world = World::get();
+    let columns = world.columns("column");
+    let mut axis = Choices::new(name);
+    for (label, dtype) in dageist_polars_fuzz::world::nested_units() {
+        let column = columns
+            .iter()
+            .map(|(_, column)| column)
+            .find(|column| column.dtype == dtype)
+            .unwrap_or_else(|| panic!("the world stores no column of {label}"));
+        axis = axis.with(label, Part::column(column));
+    }
+    left_out_of_the_nestings(axis).leave_out(
+        "a stored list or array of a date, a whole number or a float",
+        "it carries no unit, zone or precision; the nested axis holds each, made of a column",
+    )
+}
+
+/// The grid of the lists and the arrays that the world stores as columns, each beside each.
+fn stored_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("gathering-stored")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(
+            functions(
+                "function",
+                |which| matches!(which, Which::ConcatList | Which::ConcatArr),
+                "its result is no list or array that its expressions' elements decide",
+            ),
+            |point, which| point.call(*which),
+        )
+        .axis(stored("first"), |point, part| point.give(0, part.clone()))
+        .axis(stored("second"), |point, part| point.give(1, part.clone()))
+        .judge(|point| judged(point, &question))
+}
+
+#[test]
+fn stored_lists_and_arrays_of_every_unit_zone_and_precision_are_what_polars_says() {
+    let measured = "the tables do not measure the method on a list or an array of that element \
+                    dtype, which Polars may panic on, so the rule element-dtype-is-measured leaves \
+                    it out: stricter by design";
+    let mut known = known();
+    for axis in ["first", "second"] {
+        known.push(Known::shared(
+            Known::new(
+                Kind::WalkRefusesOnly,
+                Pattern::new().contains_one_of(axis, ["Datetime(", "Duration(", "Decimal("]),
+                measured,
+            )
+            .saying("rule element-dtype-is-measured"),
+        ));
+    }
+    stored_grid().assert_agree(&known, 400);
+}
+
+#[test]
+fn lists_and_arrays_of_every_unit_zone_and_precision_are_what_polars_says() {
+    nested_grid().assert_agree(&nested_known(), 5_000);
+}
+
+#[test]
+fn arrays_of_widths_that_differ_are_what_polars_says() {
+    widths_grid().assert_agree(&known(), 100);
+}
+
+#[test]
+fn three_expressions_are_what_polars_says() {
+    threes_grid().assert_agree(&known(), 1_000);
+}
+
+#[test]
+fn more_than_three_expressions_are_what_polars_says() {
+    many_grid().assert_agree(&known(), 100);
+}
+
+#[test]
+fn every_flag_of_arg_sort_by_is_what_polars_says() {
+    flags_grid().assert_agree(&known(), 1_000);
+}
+
+#[test]
+fn every_flag_of_arg_sort_by_beside_one_expression_is_what_polars_says() {
+    flags_on_one_grid().assert_agree(&known(), 500);
+}
+
+#[test]
+fn every_template_of_format_is_what_polars_says() {
+    templates_grid().assert_agree(&known(), 100);
+}
+
+#[test]
+fn every_class_given_to_format_is_what_polars_says() {
+    template_classes_grid().assert_agree(&known(), 100);
+}
+
+#[test]
+fn every_count_of_what_a_function_is_given_is_what_polars_says() {
+    counts_grid().assert_agree(&known(), 1_000);
+}
+
+#[test]
+fn every_count_of_the_condition_of_arg_where_is_what_polars_says() {
+    condition_counts_grid().assert_agree(&known(), 20);
+}
+
+#[test]
+fn the_count_of_the_rows_beside_the_table_is_what_polars_says() {
+    len_grid().assert_agree(&known(), 4);
+}
+
+#[test]
+fn the_name_each_call_gives_is_what_polars_says() {
+    names_grid().assert_agree(&known(), 50);
+}
+
+#[test]
+fn each_function_is_what_polars_says_in_every_place() {
+    places_grid().assert_agree(&known(), 1_000);
+}
+
+#[test]
+fn the_count_of_the_rows_is_what_polars_says_in_every_place() {
+    len_places_grid().assert_agree(&known(), 10);
+}

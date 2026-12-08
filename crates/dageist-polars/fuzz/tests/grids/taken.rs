@@ -7,7 +7,10 @@
 //! same call given `k.first()`. This builds, for each
 //! expression parameter of each method and each function that starts an expression, the call of one
 //! value given the taken value for that parameter and the one value `k.first()`-like for the rest,
-//! windows it over `k`, and asks Polars and the walk. They must agree. A parameter whose call cannot
+//! windows it over `k`, and asks Polars and the walk. They must agree. The keys of `sort_by` are asked
+//! of the rows of their receiver, which a window sorts by them, and the keys that rank rows, those
+//! of `sort_by` and of `arg_sort_by`, are asked again under each way a window gives its values, which
+//! a window that joins them or explodes them does not change. A parameter whose call cannot
 //! be built, or does not run in Polars even given one value, is listed with why and checked by name,
 //! and a case is never skipped without being said.
 
@@ -100,15 +103,23 @@ fn taken(expression: &Expression) -> Expression {
     checked_expression(Start::Call(start.clone()), links).expect("a chain")
 }
 
-/// The window over `k` that ends the expression.
-fn over() -> Call {
-    call(
-        "Expr.over",
-        vec![(
-            "partition_by",
-            Value::Many(vec![Value::Expression(chain(column("k"), Vec::new()))]),
-        )],
-    )
+/// The window over `k` that ends the expression, whose values are a value for each row of a group
+/// where `strategy` is none, and are joined into a list or exploded where it says so.
+fn over(strategy: Option<&str>) -> Call {
+    let mut arguments = vec![(
+        "partition_by",
+        Value::Many(vec![Value::Expression(chain(column("k"), Vec::new()))]),
+    )];
+    if let Some(word) = strategy {
+        arguments.push(("mapping_strategy", Value::Choice(word.to_owned())));
+    }
+    call("Expr.over", arguments)
+}
+
+/// Whether the parameter is a key of a sort of the rows of a receiver, which a window can give the
+/// rows of, or one value of.
+fn is_a_sort_key(entry: &Entry, parameter: &Parameter) -> bool {
+    entry.id().as_str() == "Expr.sort_by" && matches!(parameter.name(), "by" | "more_by")
 }
 
 /// A value for a parameter that is not an expression and must be given, if one fits.
@@ -116,6 +127,10 @@ fn plain(parameter: &Parameter, receiver_dtype: &DataType) -> Option<Value> {
     Some(match parameter.kind() {
         Kind::Value(dageist_catalog::ValueType::Integer) => Value::Integer(2),
         Kind::Value(dageist_catalog::ValueType::Float) => Value::Float(0.5),
+        // The template of `format` holds a place for the one expression it is given.
+        Kind::Value(dageist_catalog::ValueType::String) if parameter.name() == "f_string" => {
+            Value::String("{}".to_owned())
+        }
         Kind::Value(dageist_catalog::ValueType::String) => Value::String("iso".to_owned()),
         Kind::Flag => Value::Flag(Some(false)),
         Kind::Choice(words) => Value::Choice((*words.first()?).to_owned()),
@@ -252,6 +267,7 @@ fn receivers_of(entry: &Entry) -> Vec<&'static str> {
 }
 
 /// What was found of one parameter.
+#[derive(Debug)]
 enum Found {
     BothAllow,
     BothRefuseTheWindow,
@@ -274,7 +290,13 @@ struct Checked {
     fill: Found,
 }
 
-fn check(entry: &'static Entry, tested: &Parameter, frame: &DataFrame) -> Checked {
+fn check(
+    entry: &'static Entry,
+    tested: &Parameter,
+    frame: &DataFrame,
+    strategy: Option<&str>,
+    rows: bool,
+) -> Checked {
     // A form the catalogue omits is refused whatever it is given, so a value taken of one value
     // cannot be asked of it: the call of one value is not one the walk allows. The test of the
     // omitted forms asks the walk for it.
@@ -313,7 +335,10 @@ fn check(entry: &'static Entry, tested: &Parameter, frame: &DataFrame) -> Checke
             let make = |given: &Expression, windowed: bool| -> Option<Expression> {
                 let given_arguments = arguments(entry, tested, given, &filler, &receiver_dtype)?;
                 let called = checked_call(entry, given_arguments).ok()?;
-                let mut links = if is_a_start {
+                // The rows of the receiver, which a sort ranks by the key, in the window where the
+                // cell asks for them; the fill of a shift is one value, and so is the receiver of
+                // the call that is its fill.
+                let mut links = if is_a_start || (windowed && rows) {
                     Vec::new()
                 } else {
                     vec![call("Expr.first", Vec::new())]
@@ -325,7 +350,7 @@ fn check(entry: &'static Entry, tested: &Parameter, frame: &DataFrame) -> Checke
                     Start::Call(column(receiver?))
                 };
                 if windowed {
-                    links.push(over());
+                    links.push(over(strategy));
                 }
                 checked_expression(start, links).ok()
             };
@@ -562,6 +587,13 @@ struct ParameterPoint {
     parameter: Option<Param>,
 }
 
+#[derive(Default)]
+struct StrategyPoint {
+    parameter: Option<Param>,
+    strategy: Option<&'static str>,
+    rows: bool,
+}
+
 fn parameter_grid(name: &'static str, parameters: Choices<Param>) -> Grid<ParameterPoint> {
     Grid::<ParameterPoint>::new(name).axis(parameters, |point, parameter| {
         point.parameter = Some(*parameter);
@@ -743,6 +775,8 @@ fn fill_known() -> Vec<Known<VerdictKind>> {
                     "polars.arctan2(x)",
                     "polars.arctan2(y)",
                     "polars.coalesce(more_exprs)",
+                    "polars.concat_list(exprs)",
+                    "polars.concat_list(more_exprs)",
                     "polars.concat_str(exprs)",
                     "polars.concat_str(more_exprs)",
                     "polars.max_horizontal(exprs)",
@@ -761,6 +795,30 @@ fn fill_known() -> Vec<Known<VerdictKind>> {
              refuses (#227)",
         )
         .saying("must be a scalar value"),
+    );
+    known.push(
+        Known::new(
+            VerdictKind::Unavailable,
+            Pattern::new().one_of(
+                "parameter",
+                ["polars.concat_arr(exprs)", "polars.concat_arr(more_exprs)"],
+            ),
+            "the call gives an array, and Polars cannot fill a shift of an array, so no control of \
+             the call as a fill runs",
+        )
+        .saying("`shift_and_fill` operation not supported"),
+    );
+    known.push(
+        Known::new(
+            VerdictKind::Unavailable,
+            Pattern::new().one_of(
+                "parameter",
+                ["polars.arg_sort_by(exprs)", "polars.arg_sort_by(more_exprs)"],
+            ),
+            "the call gives a place for each row of the table, which Polars refuses as the fill of a \
+             shift for it is no scalar, so no control of the call as a fill runs",
+        )
+        .saying("'fill_value' must be a scalar value"),
     );
     known.push(known_no_key_to_follow());
     known.push(known_no_text_to_read());
@@ -801,17 +859,94 @@ fn a_window_and_a_shift_fill_judge_taken_values_for_each_parameter_as_polars_doe
     parameter_grid("taken-window", parameters.clone())
         .judge(|point| {
             let param = point.parameter.expect("a parameter");
-            let checked = check(param.entry, param.parameter, &frame);
+            let checked = check(param.entry, param.parameter, &frame, None, false);
             Judged::new(window_verdict(checked.window)).second_judge(parity::unwired())
         })
         .assert_agree(&window_known(), 87);
     parameter_grid("taken-shift-fill", parameters)
         .judge(|point| {
             let param = point.parameter.expect("a parameter");
-            let checked = check(param.entry, param.parameter, &frame);
+            let checked = check(param.entry, param.parameter, &frame, None, false);
             Judged::new(fill_verdict(checked.fill, &param.label())).second_judge(parity::unwired())
         })
         .assert_agree(&fill_known(), 88);
+}
+
+/// The keys that rank the rows of a table: those of a sort of the rows, which the receiver is the
+/// rows of or one value of, and the places that rows take, which a window over a group never has the
+/// one value of.
+fn ranking_keys() -> Choices<(Param, bool)> {
+    let eligible = eligible_parameters();
+    let mut keys = Vec::new();
+    for (label, param) in eligible.iter() {
+        if is_a_sort_key(param.entry, param.parameter) {
+            keys.push((format!("{label} of one value"), (*param, false)));
+            keys.push((format!("{label} of the rows"), (*param, true)));
+        } else if param.method() == "polars.arg_sort_by"
+            && matches!(param.parameter.name(), "exprs" | "more_exprs")
+        {
+            keys.push((label.to_owned(), (*param, false)));
+        }
+    }
+    assert_eq!(keys.len(), 6, "the keys that rank rows: {}", keys.len());
+    Choices::of("key", keys)
+}
+
+/// The three ways a window gives a value for a group: a value for each row, the group's values in a
+/// list for each row, and the rows of a group in turn.
+fn mapping_strategies() -> Choices<&'static str> {
+    Choices::of(
+        "strategy",
+        dageist_catalog::choices::MAPPING_STRATEGY
+            .iter()
+            .map(|word| (*word, *word)),
+    )
+}
+
+/// A key that a method took of one value ranks no rows in a window over a group, whatever way the
+/// window gives its values: the sort of the rows and the places they take are refused by Polars
+/// there, and the walk must say the same. The sort of one value by it is a value of one value, which
+/// every way a window gives its values takes.
+#[test]
+fn a_window_refuses_a_ranking_key_taken_of_one_value_under_every_mapping_strategy() {
+    let frame = sample();
+    Grid::<StrategyPoint>::new("taken-strategies")
+        .axis(ranking_keys(), |point, (parameter, rows)| {
+            point.parameter = Some(*parameter);
+            point.rows = *rows;
+        })
+        .axis(mapping_strategies(), |point, strategy| {
+            point.strategy = Some(strategy);
+        })
+        .judge(|point| {
+            let param = point.parameter.expect("a parameter");
+            let strategy = point.strategy.expect("a mapping strategy");
+            let checked = check(
+                param.entry,
+                param.parameter,
+                &frame,
+                Some(strategy),
+                point.rows,
+            );
+            // The rows ranked by a key that was taken of one value, and the places they take, are
+            // refused; one value of the receiver sorted by it is one value, which a window takes.
+            let refused = point.rows || param.method() == "polars.arg_sort_by";
+            let verdict = match (refused, checked.window) {
+                (true, Found::BothRefuseTheWindow) => Verdict::Refuses,
+                (false, Found::BothAllow) => Verdict::Allows,
+                (_, Found::Disagrees(reason)) => Verdict::Disagrees(reason),
+                (_, other) => Verdict::Disagrees(format!(
+                    "expected {}, found {other:?}",
+                    if refused {
+                        "a refusal of the window"
+                    } else {
+                        "both to allow"
+                    }
+                )),
+            };
+            Judged::new(verdict).second_judge(parity::unwired())
+        })
+        .assert_agree(&[], 18);
 }
 
 /// How many values the argument gives, including one value whose shape is only known on rows.
@@ -868,7 +1003,7 @@ fn scalar_verdict(point: &ScalarPoint, frame: &DataFrame) -> Verdict {
     }
     links.push(checked_call(param.entry, arguments).expect("the call"));
     if point.windowed {
-        links.push(over());
+        links.push(over(None));
     }
     let document = document_of(chain(column("a"), links));
     let (polars, walk) = (polars_says(&document, frame), walk_says(&document, frame));
