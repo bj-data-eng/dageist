@@ -752,7 +752,7 @@ pub fn has_a_subject(entry: &catalog::Entry) -> bool {
 /// elements with the value they are given. A test that runs Polars on every class holds this list
 /// to the methods that need it: a method that is not here judges a list or an array as the class
 /// that stands for it does, and one that is here is measured on [`CORE_NESTED`] as well.
-pub const SENSITIVE: [&str; 42] = [
+pub const SENSITIVE: [&str; 44] = [
     "Expr.add",
     "Expr.and_",
     "Expr.append",
@@ -787,6 +787,8 @@ pub const SENSITIVE: [&str; 42] = [
     "Expr.truncdiv",
     "Expr.xor",
     "polars.coalesce",
+    "polars.concat_arr",
+    "polars.concat_list",
     "polars.corr",
     "polars.cov",
     "polars.max_horizontal",
@@ -799,17 +801,20 @@ pub const SENSITIVE: [&str; 42] = [
 
 /// The functions that start an expression from several expressions that Polars meets in one dtype
 /// before it combines them: the values of a row of a table are compared, summed, joined, filled
-/// from one another or summed up to each, and what comes of a pair of dtypes is not what each gives alone, as a whole
-/// number beside a float is a float and text beside a whole number is refused by a sum. The tables
+/// from one another, gathered into a list or an array, or summed up to each, and what comes of a pair of dtypes is
+/// not what each gives alone, as a whole number beside a float is a float and text beside a whole
+/// number is refused by a sum. The tables
 /// hold their lines for the first expression alone, with no receiver, and for each pair of dtypes,
 /// the dtype of the first as the receiver and that of the second as the argument. A call of more
 /// than two is judged only of expressions of one class, as a pair of it: Polars meets three or
 /// more by the supertype of one after another, to which it casts each, which the pairs do not say.
-pub const MEETING: [&str; 14] = [
+pub const MEETING: [&str; 16] = [
     "polars.all_horizontal",
     "polars.any_horizontal",
     "polars.arctan2",
     "polars.coalesce",
+    "polars.concat_arr",
+    "polars.concat_list",
     "polars.concat_str",
     "polars.corr",
     "polars.cov",
@@ -828,16 +833,20 @@ pub fn meets(entry: &str) -> bool {
     MEETING.contains(&entry)
 }
 
-/// Whether the function `entry` that [meets](MEETING) its expressions casts them to the supertype of
-/// their dtypes, which it finds for none of moments in two time zones: the least, the greatest, the
-/// sum, the mean and the first value that is not null, and the rolling correlation and covariance of two
-/// expressions, which Polars casts to a supertype before it slides the window. `all_horizontal` and `any_horizontal` cast
-/// to `Boolean` and `concat_str` to text, and moments of any zones are cast to either as they are.
+/// Whether the function `entry` that [meets](MEETING) its expressions finds no dtype that moments in
+/// two time zones have in common: the least, the greatest, the sum, the mean and the first value that
+/// is not null, the values gathered into a list, which Polars casts to the supertype of their dtypes,
+/// the rolling correlation and covariance of two expressions, which it casts to a supertype before it
+/// slides the window, and the values gathered into an array, which it takes of one dtype alone.
+/// `all_horizontal` and `any_horizontal` cast to `Boolean` and `concat_str` to text, and moments of
+/// any zones are cast to either as they are.
 #[must_use]
 pub fn meets_by_supertype(entry: &str) -> bool {
     matches!(
         entry,
         "polars.coalesce"
+            | "polars.concat_arr"
+            | "polars.concat_list"
             | "polars.max_horizontal"
             | "polars.mean_horizontal"
             | "polars.min_horizontal"

@@ -48,9 +48,21 @@ fn coarsest(units: impl Iterator<Item = Option<TimeUnit>>) -> Option<TimeUnit> {
     found
 }
 
+/// How a function that gathers expressions wraps what it meets.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Wrapped {
+    /// It gives what it meets.
+    Not,
+    /// It gives a list of what it meets.
+    InAList,
+    /// It gives an array of what it meets.
+    InAnArray,
+}
+
 impl Met {
     /// What `arguments` meet in, where the table says it as `result`.
     pub(super) fn of(
+        function: &str,
         result: Option<&ResultDtype>,
         arguments: &[(String, Operand)],
     ) -> Option<Self> {
@@ -59,25 +71,69 @@ impl Met {
             let first = values.next()??;
             values.all(|value| value == Some(first)).then_some(first)
         }
+        let (wrapped, basis) = Self::wrapping(function, class);
         let moment = matches!(
-            class,
+            basis,
             Representative::Datetime | Representative::DatetimeZoned | Representative::Duration
         );
-        let of_the_class = || Self::of_the_class(class, arguments);
+        // What is gathered into a list or an array is met by the dtypes of its values, which the
+        // walk follows where every one of them is the element: a value that is itself a list or
+        // an array has a unit, a zone and a precision it does not carry.
+        let followed = wrapped == Wrapped::Not
+            || arguments
+                .iter()
+                .all(|(_, operand)| operand.dtype == Some(basis));
+        let of_the_class = || Self::of_the_class(basis, arguments);
         Some(Self {
             class,
-            unit: moment
+            unit: (moment && followed)
                 .then(|| coarsest(of_the_class().map(|operand| operand.unit)))
                 .flatten(),
-            zone: match class {
-                Representative::Datetime => Some(Zone::Naive),
-                Representative::DatetimeZoned => common(of_the_class().map(|operand| operand.zone)),
+            zone: match basis {
+                Representative::Datetime if followed => Some(Zone::Naive),
+                Representative::DatetimeZoned if followed => {
+                    common(of_the_class().map(|operand| operand.zone))
+                }
                 _ => None,
             },
-            width: matches!(class, Representative::Array(_))
-                .then(|| common(of_the_class().map(|operand| operand.width)))
-                .flatten(),
+            width: match (function, class) {
+                // The values gathered into an array make one as wide as all of them together: an
+                // array is as wide as it is, and any other value is one.
+                ("polars.concat_arr", Representative::Array(_)) => Self::gathered_width(arguments),
+                (_, Representative::Array(_)) if wrapped == Wrapped::Not => {
+                    common(of_the_class().map(|operand| operand.width))
+                }
+                _ => None,
+            },
         })
+    }
+
+    /// How `function` wraps what it meets, and the class that its unit, zone and precision are
+    /// read of: the element of a list or an array that is gathered, and the class itself otherwise.
+    fn wrapping(function: &str, class: Representative) -> (Wrapped, Representative) {
+        match (function, class) {
+            ("polars.concat_list", Representative::List(inner)) => {
+                (Wrapped::InAList, inner.class())
+            }
+            ("polars.concat_arr", Representative::Array(inner)) => {
+                (Wrapped::InAnArray, inner.class())
+            }
+            _ => (Wrapped::Not, class),
+        }
+    }
+
+    /// The width of the array that the expressions of `arguments` are gathered into: the sum of the
+    /// widths of the arrays among them, and 1 for each that is not an array, where the width of each
+    /// array is known.
+    fn gathered_width(arguments: &[(String, Operand)]) -> Option<usize> {
+        let mut width = 0_usize;
+        for (_, operand) in arguments {
+            width += match operand.dtype? {
+                Representative::Array(_) => operand.width?,
+                _ => 1,
+            };
+        }
+        Some(width)
     }
 
     /// The expressions among `arguments` that are of `class`.
@@ -102,7 +158,15 @@ impl Met {
         arguments: &[(String, Operand)],
         zones: &[String],
     ) -> Option<ResultDtype> {
-        let exact = match self.class {
+        let (wrapped, basis) = Self::wrapping(function, self.class);
+        let timed = matches!(
+            basis,
+            Representative::Datetime
+                | Representative::DatetimeZoned
+                | Representative::Duration
+                | Representative::Decimal
+        );
+        let element = match basis {
             Representative::Datetime => self.unit.map(|unit| Dtype::Datetime(unit, None)),
             Representative::DatetimeZoned => match (self.unit, self.zone) {
                 (Some(unit), Some(Zone::Named(at))) => {
@@ -111,13 +175,78 @@ impl Met {
                 _ => None,
             },
             Representative::Duration => self.unit.map(Dtype::Duration),
-            Representative::Decimal => Self::decimal(function, arguments),
-            _ => return None,
+            Representative::Decimal if wrapped == Wrapped::Not => {
+                Self::decimal(function, arguments)
+            }
+            Representative::Decimal => Self::decimal_of_a_list(function, arguments),
+            _ => None,
         };
-        Some(exact.map_or_else(
-            || ResultDtype::of_class_alone(self.class),
-            ResultDtype::of_dtype,
-        ))
+        match wrapped {
+            Wrapped::Not if !timed => None,
+            Wrapped::Not => Some(element.map_or_else(
+                || ResultDtype::of_class_alone(self.class),
+                ResultDtype::of_dtype,
+            )),
+            Wrapped::InAList if !timed => None,
+            Wrapped::InAList => Some(element.map_or_else(
+                || ResultDtype::of_class_alone(self.class),
+                |element| ResultDtype::of_dtype(Dtype::List(Box::new(element))),
+            )),
+            Wrapped::InAnArray => Some(match (element, self.width) {
+                (Some(element), Some(width)) => {
+                    ResultDtype::of_dtype(Dtype::Array(Box::new(element), width))
+                }
+                _ => ResultDtype::of_class_alone(self.class),
+            }),
+        }
+    }
+
+    /// What the table says `function` gives of what it gathers, where the elements it gathers have
+    /// no unit, zone or precision to follow and the width of the arrays decides the dtype: an array
+    /// as wide as all the values gathered into it, and a list of the arrays of one width that are
+    /// gathered into it. The table measured one width, which this takes the place of.
+    pub(super) fn of_a_width(
+        function: &str,
+        arguments: &[(String, Operand)],
+        table: Option<&ResultDtype>,
+    ) -> Option<ResultDtype> {
+        let has_a_part = super::gathered::has_a_part;
+        match (function, table?.dtype()?) {
+            ("polars.concat_arr", Dtype::Array(element, _)) if !has_a_part(element) => {
+                Self::gathered_width(arguments)
+                    .map(|width| ResultDtype::of_dtype(Dtype::Array(element.clone(), width)))
+            }
+            ("polars.concat_list", Dtype::List(inner)) => match &**inner {
+                Dtype::Array(element, _) if !has_a_part(element) => {
+                    let mut widths = arguments
+                        .iter()
+                        .map(|(_, operand)| operand)
+                        .filter(|operand| matches!(operand.dtype, Some(Representative::Array(_))))
+                        .map(|operand| operand.width);
+                    let first = widths.next()??;
+                    widths.all(|width| width == Some(first)).then(|| {
+                        ResultDtype::of_dtype(Dtype::List(Box::new(Dtype::Array(
+                            element.clone(),
+                            first,
+                        ))))
+                    })
+                }
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// The decimal of the elements of a list or an array of decimals, which Polars gathers of
+    /// the decimal they all are, or, of a list, meets as it meets decimals.
+    fn decimal_of_a_list(function: &str, arguments: &[(String, Operand)]) -> Option<Dtype> {
+        if function == "polars.concat_list" {
+            return Self::decimal("polars.coalesce", arguments);
+        }
+        let mut held = arguments.iter().map(|(_, operand)| operand.decimal);
+        let first = held.next()??;
+        held.all(|decimal| decimal == Some(first))
+            .then_some(Dtype::Decimal(first.0, first.1))
     }
 
     /// The decimal Polars gives of decimals: the scale of the one that has the most, and as many
@@ -169,6 +298,8 @@ pub(super) fn made_dtype(start: &Call, policy: TimeZonePolicy) -> Option<Dtype> 
     let unit = |word: &str| TimeUnit::from_ascii(word).unwrap_or(TimeUnit::Microseconds);
     match start.entry_id() {
         "polars.date" => Some(Dtype::Date),
+        // The count of the table's rows is a count of one dtype.
+        "polars.len" => Some(Dtype::UInt32),
         "polars.time" => Some(Dtype::Time),
         "polars.datetime" => {
             let unit = unit(&time_unit_word(start, "time_unit").unwrap_or_else(|| "us".to_owned()));

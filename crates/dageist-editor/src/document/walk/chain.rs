@@ -7,6 +7,7 @@ use super::counts::{
     gives_other_numbers_of_values, is_made_of_literals, is_one_value, meet,
     replaces_by_another_count, taken_after, takes_expressions, wholly_single,
 };
+use super::gathered::has_a_part;
 use super::literals::{
     ForLookup, keeps_the_class, loose_number, meets_the_receiver, open_after, takes_an_operand,
     widens,
@@ -31,12 +32,13 @@ use crate::document::ranges::{Made, made_by};
 use dageist_catalog::allowed::table::{meets, meets_by_supertype};
 use dageist_catalog::allowed::{
     Context, Count, Loose, Nested, Outer, Receiver, Representative, ResultDtype, Shape,
-    adapted_dtype, adapts_numbers_only, could_be_taken_by_a_number, is_count, is_left_unresolved,
-    is_refused_as_a_count, is_required, keeps_its_dtype, key_count_rule, operand_adapts,
-    receiver_beside, refusal_of_a_connected_list, rule_forbids_a_folded_function_in_a_join_key,
-    rule_forbids_a_key_known_not_elementwise, rule_forbids_a_moment_nanoseconds_do_not_hold,
+    adapted_dtype, adapts_numbers_only, could_be_taken_by_a_number, format_refusal, is_count,
+    is_left_unresolved, is_refused_as_a_count, is_required, keeps_its_dtype, key_count_rule,
+    operand_adapts, receiver_beside, refusal_of_a_connected_list,
+    rule_forbids_a_folded_function_in_a_join_key, rule_forbids_a_key_known_not_elementwise,
+    rule_forbids_a_moment_nanoseconds_do_not_hold,
     rule_forbids_a_parameter_given_more_than_one_value, rule_forbids_a_range_that_cannot_be_made,
-    rule_refusal,
+    rule_refusal, rule_refusal_because,
 };
 use dageist_catalog::call::{
     constants, durations, floats, json_paths, moment_parts, names, numbers, patterns, read_as,
@@ -46,6 +48,7 @@ use dageist_catalog::{Applies, Counting};
 use dageist_engine_contract::{
     Call, EngineError, Expression, InputLiteral, Rule, Segment, Start, TimeUnit, Value,
 };
+use std::borrow::Cow;
 
 impl Walker<'_> {
     /// Walks `expression`, which a position holds when `held` says whether it ends
@@ -87,6 +90,7 @@ impl Walker<'_> {
             width: None,
             decimal: None,
             fields: None,
+            full: None,
             name: None,
         };
         // Whether the chain starts from a connected list, which the words of a refusal then say.
@@ -233,9 +237,10 @@ impl Walker<'_> {
                         // neither one value nor as many as the table has rows.
                         chosen.giving_shape(Shape::Counted)
                     } else if gives_one_value(start.entry_id())
-                        || start_arguments
-                            .iter()
-                            .all(|(_, operand)| operand.shape == Shape::One)
+                        || (!ranks_every_row(start.entry_id())
+                            && start_arguments
+                                .iter()
+                                .all(|(_, operand)| operand.shape == Shape::One))
                     {
                         chosen.giving_one()
                     } else {
@@ -255,15 +260,105 @@ impl Walker<'_> {
                         self.questions,
                     )?,
                 };
+                // A template is read where the call is built, whatever it is given and the rows
+                // hold: a place for each expression and no other brace.
+                if verdict.is_allowed()
+                    && start.entry_id() == "polars.format"
+                    && let Some(Value::String(template)) = start.argument("f_string")
+                {
+                    let given = match start.argument("args") {
+                        Some(Value::Many(items)) => items.len(),
+                        _ => 0,
+                    };
+                    if let Some(said) = format_refusal(template, given) {
+                        verdict = Verdict::Refused(rule_refusal_because(
+                            Rule::FormatPlacesAreTheArguments,
+                            &said,
+                        ));
+                    }
+                }
+                // The values gathered into an array are of one dtype to the unit and the precision,
+                // which the classes of the tables do not say apart, and none is a number typed
+                // without a dtype.
+                if verdict.is_allowed()
+                    && start.entry_id() == "polars.concat_arr"
+                    && (gathers_other_dtypes(&start_arguments)
+                        || self.gathers_other_parts(&start_arguments))
+                {
+                    verdict = Verdict::Refused(rule_refusal(Rule::ConcatArrMeetsOneDtype));
+                }
+                // The positions of the values of a condition that hold are a count, as many as
+                // the values it is at most.
+                let held_by_condition = (verdict.is_allowed()
+                    && Counting::of(entry, &[]) == Some(Counting::TheCondition))
+                .then(|| {
+                    let condition = start_arguments
+                        .iter()
+                        .find(|(name, _)| name == "condition")
+                        .map(|(_, operand)| operand)
+                        .filter(|operand| operand.known && operand.reliable);
+                    let most = match condition.map(|operand| (operand.shape, operand.count)) {
+                        Some((Shape::One, _)) => Some(1),
+                        Some((Shape::Counted, count)) => count.most(),
+                        _ => None,
+                    };
+                    most.map_or(Count::NotKnown, Count::AtMost)
+                });
+                let met_in_count =
+                    (verdict.is_allowed() && meets_in_count(start.entry_id())).then(|| {
+                        self.meet_all(
+                            start_arguments
+                                .iter()
+                                .filter(|(_, operand)| operand.known && operand.reliable)
+                                .map(|(_, operand)| (operand.shape, operand.count))
+                                // The positions are those of the table's rows, which the keys
+                                // that rank them are as many as.
+                                .chain(
+                                    ranks_every_row(start.entry_id())
+                                        .then_some((Shape::Many, Count::NotKnown)),
+                                ),
+                            self.is_given_a_list(start, &start_arguments),
+                        )
+                    });
+                // What it gives is a count where the values it gathers are, or the values that hold, and
+                // the places of the tables that a count may stand in are asked of that.
+                if let Verdict::Allowed(allowance) = &verdict {
+                    let counted = matches!(met_in_count, Some((Shape::Counted, _)))
+                        || held_by_condition.is_some();
+                    if counted && allowance.shape() != Shape::Counted {
+                        verdict = allowed::offer(
+                            entry,
+                            &OfferPlace::new(context, After::Start),
+                            &chosen.giving_shape(Shape::Counted),
+                            self.questions,
+                        )?;
+                    }
+                }
                 // The tables measured what a call that meets its expressions gives on one dtype of
                 // a class, and the unit, the zone and the precision of what it is given decide it
                 // in full.
                 let exact = match &verdict {
-                    Verdict::Allowed(allowance) if meets(start.entry_id()) => {
-                        Met::of(allowance.result(), &start_arguments).and_then(|met| {
-                            met.dtype(start.entry_id(), &start_arguments, &self.zones)
+                    Verdict::Allowed(allowance) if meets(start.entry_id()) => self
+                        .gathered_dtype(start.entry_id(), &start_arguments)
+                        .or_else(|| {
+                            Met::of_a_width(start.entry_id(), &start_arguments, allowance.result())
                         })
-                    }
+                        .or_else(|| {
+                            Met::of(start.entry_id(), allowance.result(), &start_arguments)
+                                .and_then(|met| {
+                                    met.dtype(start.entry_id(), &start_arguments, &self.zones)
+                                })
+                        })
+                        // What is gathered into a list or an array that has a unit, a zone or a
+                        // precision at some depth is not the one the tables measured, which has
+                        // one of its own: the class is all that is known of it.
+                        .or_else(|| {
+                            let result = allowance.result()?;
+                            let class = result.class()?;
+                            (matches!(start.entry_id(), "polars.concat_list" | "polars.concat_arr")
+                                && result.dtype().is_some_and(has_a_part))
+                            .then(|| ResultDtype::of_class_alone(class))
+                        }),
                     _ => None,
                 };
                 if let (Verdict::Allowed(allowance), Some(exact)) = (&verdict, exact) {
@@ -316,24 +411,18 @@ impl Walker<'_> {
                         }
                         // The two expressions of a correlation, a covariance and an angle are as
                         // many as one another, or one of them is one value.
-                        if meets_in_count(start.entry_id()) {
-                            self.meet_all(
-                                start_arguments
-                                    .iter()
-                                    .filter(|(_, operand)| operand.known && operand.reliable)
-                                    .map(|(_, operand)| (operand.shape, operand.count)),
-                                self.is_given_a_list(start, &start_arguments),
-                            );
-                        }
                         if meets(start.entry_id())
                             && unclassed.is_empty()
-                            && let Some(reason) = self.meeting_not_known(&start_arguments)
+                            && let Some(reason) =
+                                self.meeting_not_known(start.entry_id(), &start_arguments)
                         {
                             self.blind(reason);
                             last_end = None;
                         } else {
                             start_met = meets(start.entry_id())
-                                .then(|| Met::of(allowance.result(), &start_arguments))
+                                .then(|| {
+                                    Met::of(start.entry_id(), allowance.result(), &start_arguments)
+                                })
                                 .flatten();
                         }
                         cur = if start.entry_id() == "polars.when" {
@@ -363,10 +452,26 @@ impl Walker<'_> {
                             }
                         } else {
                             Cur::Value {
-                                dtype: class.or(start_met.as_ref().map(|met| met.class)),
-                                shape: allowance.shape(),
-                                count: match made {
-                                    Some(Made::Counts(count)) => count,
+                                dtype: class.or(start_met.as_ref().map(|met| met.class)).or_else(
+                                    || {
+                                        gives_one_dtype(start.entry_id())
+                                            .then(|| {
+                                                allowance.result().and_then(ResultDtype::class)
+                                            })
+                                            .flatten()
+                                    },
+                                ),
+                                // What a function that gathers its expressions gives is as many values
+                                // as they are where they are a count, which is a count beside the table
+                                // and not the table's rows.
+                                shape: match (met_in_count, held_by_condition) {
+                                    (Some((Shape::Counted, _)), _) | (_, Some(_)) => Shape::Counted,
+                                    _ => allowance.shape(),
+                                },
+                                count: match (made, met_in_count, held_by_condition) {
+                                    (Some(Made::Counts(count)), _, _) => count,
+                                    (_, _, Some(count)) => count,
+                                    (_, Some((Shape::Counted, count)), _) => count,
                                     _ => Count::NotKnown,
                                 },
                                 // A function that makes a value of what it is given gives one that
@@ -376,7 +481,14 @@ impl Walker<'_> {
                                     .fold(Taken::default(), |all, (_, operand)| {
                                         all.or(operand.taken)
                                     })
-                                    .if_one(allowance.shape()),
+                                    .if_one(allowance.shape())
+                                    .or(Taken {
+                                        ranked: ranks_every_row(start.entry_id())
+                                            && start_arguments
+                                                .iter()
+                                                .any(|(_, operand)| operand.taken.window),
+                                        ..Taken::default()
+                                    }),
                             }
                         };
                     }
@@ -845,6 +957,17 @@ impl Walker<'_> {
                 .any(|link| matches!(link.entry_id(), "Expr.struct.field" | "Expr.struct.unnest"));
             self.written.push((place.clone(), names, by_a_field));
         }
+        // The dtype in full of a column, a typed value or a call that gathers expressions, where
+        // the expression is no more than it.
+        let full_dtype = match expression.start() {
+            Start::Call(start) if expression.links().is_empty() => match start.entry_id() {
+                "polars.concat_list" | "polars.concat_arr" => calls.first().and_then(|standing| {
+                    standing.verdict()?.allowance()?.result()?.dtype().cloned()
+                }),
+                _ => self.start_dtype(start).map(Cow::into_owned),
+            },
+            _ => None,
+        };
         self.walked.push(WalkedExpression {
             place,
             context: Some(context),
@@ -873,6 +996,7 @@ impl Walker<'_> {
             Start::Call(start) if expression.links().is_empty() => self.start_decimal(start),
             _ => None,
         };
+        let full = full_dtype.map(|dtype| self.hold_full(dtype));
         let operand = match cur {
             Cur::Value {
                 dtype,
@@ -900,6 +1024,7 @@ impl Walker<'_> {
                 width,
                 decimal,
                 fields,
+                full,
                 name: name_at,
             },
             Cur::Condition {
@@ -938,6 +1063,7 @@ impl Walker<'_> {
                 unit: None,
                 decimal: None,
                 fields: None,
+                full: None,
                 name: None,
                 // The width the arrays among the values share, where they are of one.
                 width: widths
@@ -1982,11 +2108,56 @@ fn meets_in_count(function: &str) -> bool {
     matches!(
         function,
         "polars.arctan2"
+            | "polars.arg_sort_by"
+            | "polars.concat_arr"
+            | "polars.concat_list"
             | "polars.corr"
             | "polars.cov"
+            | "polars.format"
             | "polars.rolling_corr"
             | "polars.rolling_cov"
     )
+}
+
+/// Whether a function gives a position for each row of the table whatever its keys are: the
+/// positions that sort one value are those of the table's rows.
+fn ranks_every_row(function: &str) -> bool {
+    function == "polars.arg_sort_by"
+}
+
+/// Whether a function gives the one dtype whatever it is given, which its table line says: the
+/// positions of rows, and a text.
+fn gives_one_dtype(function: &str) -> bool {
+    matches!(
+        function,
+        "polars.arg_sort_by" | "polars.arg_where" | "polars.format"
+    )
+}
+
+/// Whether two of the values a call gathers are known to be of other dtypes than one another, by what
+/// the class does not say: a unit, a precision, or a number typed without a dtype beside what is not
+/// one of the same kind, which no dtype is.
+fn gathers_other_dtypes(arguments: &[(String, Operand)]) -> bool {
+    let known: Vec<&Operand> = arguments
+        .iter()
+        .map(|(_, operand)| operand)
+        .filter(|operand| operand.known)
+        .collect();
+    // A number typed in without a dtype is of no dtype that another value has, and is of the dtype
+    // of another such number only where it is of the same kind.
+    known.iter().enumerate().any(|(at, first)| {
+        first.open
+            && known.iter().enumerate().any(|(other, second)| {
+                at != other && (!second.open || second.dtype != first.dtype)
+            })
+    }) || known.iter().enumerate().any(|(at, first)| {
+            known[at + 1..].iter().any(|second| {
+                first.dtype.is_some()
+                    && first.dtype == second.dtype
+                    && (matches!((first.unit, second.unit), (Some(one), Some(other)) if one != other)
+                        || matches!((first.decimal, second.decimal), (Some(one), Some(other)) if one != other))
+            })
+        })
 }
 
 /// Whether `other` is known to be of another dtype than the value that is followed, which is of the

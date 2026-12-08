@@ -225,6 +225,12 @@ fn sample_for(entry: &Entry, parameter: &Parameter, frames: &Frames) -> Argument
         (Kind::Value(ValueType::Float), _) if parameter.decay() == Some(Decay::Span) => {
             Argument::Float(2.0)
         }
+        // A template has a place for each of the expressions it is given, which is one.
+        (Kind::Value(ValueType::String), _)
+            if entry.id().as_str() == "polars.format" && parameter.name() == "f_string" =>
+        {
+            Argument::String("{}".to_owned())
+        }
         (kind, _) => specimen(entry, parameter.name(), kind, frames),
     };
     shaped(parameter, value)
@@ -251,6 +257,8 @@ fn baseline(entry: &Entry, frames: &Frames) -> Given {
         "LazyFrame.join" => given.push(("on", key("u"))),
         "LazyFrame.pivot" => given.push(("index", Argument::Columns(vec!["k".to_owned()]))),
         "Expr.over" => given.push(("partition_by", key("k"))),
+        // The one place of the template is written of one expression.
+        "polars.format" => given.push(("args", key("a"))),
         "polars.when" | "Then.when" | "ChainedThen.when" => {
             given.push(("predicates", expressions(vec![flag(true)])));
         }

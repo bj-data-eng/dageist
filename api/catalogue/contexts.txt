@@ -59,6 +59,7 @@
 #   array-cut-keeps-its-dtype: the first values, the last values and a part of an array of moments, dates, times, lengths of time or decimals are not cut as an array, with `as_array` set: Polars gives the schema of the array it makes the dtype of its elements, and the rows of it the whole numbers they are stored as.
 #   arrays-meet-at-one-width: arrays that meet, as the operands of a method or the values of a condition, and give an array, or that one is looked up in, must be of one width, which must be known: Polars refuses to add arrays of two widths or to look one up in the other, and gives a list where it fills one with the other or takes one for a value of a condition and the other for another.
 #   bound-needs-a-dtype: `lower_bound` and `upper_bound` may not be asked of a number typed without a dtype, or one that the calls that keep it open make of it: Polars cannot say the bound of the open dtype it keeps such a number as, and refuses it when it plans the step, whatever the values, in both its engines, on a table with rows or none; give the number a dtype, as `pl.lit(1, dtype=pl.Int64)` does, or ask a column.
+#   concat-arr-meets-one-dtype: the expressions that `concat_arr` gathers into an array are of one dtype, to the unit, the zone and the precision they are counted in: Polars refuses moments or lengths of time in two units, decimals of two precisions and a number typed without a dtype beside any other, where it reads their dtypes before it reads a row, in both its engines, whatever the values, on a table with rows or none; arrays of different widths are gathered into one as wide as all of them together, and the dtypes that differ by more than that are the ones the tables say it refuses.
 #   condition-predicate-is-boolean: a condition's predicate must be Boolean.
 #   decimal-scale-is-in-range: the scale `to_decimal` is given is a whole number from nothing to 38, the digits of the decimal it makes: Python cannot pass a scale below nothing on as the unsigned whole number Polars asks for and refuses it before asking Polars, and Polars refuses a scale above the 38 digits of the decimal it makes, whatever the text, in both its engines, on a table with rows or none.
 #   duration-is-valid: a duration typed in must be a duration string Polars reads.
@@ -71,6 +72,7 @@
 #   field-names-fit-the-struct: the names given to the fields of a struct must be as many as its fields where it is renamed, or as the places of the array it is made of, and no two fields of a struct may be named alike: Polars refuses names of another number and two fields of one name.
 #   filter-predicate-is-boolean: a filter's predicate must be Boolean.
 #   folded-function-is-no-join-key: a moment or a length of time made of numbers typed in is folded by Polars into a literal named by an alias, which a join's key may not hold: give it a column among its parts, or make it in a step before the join.
+#   format-places-are-the-arguments: the template `format` writes holds one `{}` place for each expression it is given, writes a brace as itself by doubling it, and holds no other place: Polars refuses a place for which no expression is given, an expression for which there is no place, and a brace that opens or closes nothing, when the call is built, in both its engines, whatever the values, on a table with rows or none, and the numbered, named and specified places that it also reads are not offered.
 #   group-keys-depend-on-the-table: a group by that goes on to count its groups needs a key that depends on the table, or keys that are one value each: where no key depends on the table, as a column, a selection of columns, the length of the table, a window over its rows, a rolling window and the field of a struct do, and one is not one value, as a range, a repeat, a linear space, a connected list, a literal's head, the value counts of a literal that are unnested or what is made of them value by value are not, Polars' streaming engine plans the groups by sizing them from a column of the table, and where every aggregate reads none either, as `len` does, the table has been pruned to no column and the plan panics on `input_schema.get_at_index(0).unwrap()` (`crates/polars-stream/src/physical_plan/lower_group_by.rs:1244`, Python Polars 2.2.0); the engine asks Polars' own analysis of each key against the table the step reads, as the group by is built, whether it depends on the table and whether it is one value, and a key Polars cannot resolve is not one value; a key that depends on the table, as a column does, or is one value, as a literal, an aggregate of values or a condition of literals is, and an aggregate of a column, of a literal, or none at all, give it a plan that works, where no key is a window, which `group-window-reads-the-table` refuses; give a key that reads a column, or make the values in a step before the group by.
 #   group-window-reads-the-table: a window may not stand in the keys or the aggregates of a group by whose keys and aggregates read no column of the table, where one key is not one value: Polars' streaming engine plans such a group by from a table it has pruned to no column, and sizes the rows of a window from nothing; where the window is in an aggregate or in the condition of `having` and the keys make more groups than the table has rows it reads past what it holds and its process ends with a segmentation fault, and where a key is the window, the keys it gives are the value of the window once and the memory that held nothing for the rest (Python Polars 2.2.0); the engine asks Polars' own analysis of each key, condition and aggregate against the table the step reads, as the group by is built, whether it reads a column and whether a key is one value; give an aggregate of a column beside the window, or a key that reads a column, or make the values in a step before the group by.
 #   grouped-names-are-distinct: the columns a group by gives must be named differently: a key is named by the column it reads or the name it is given, an aggregate by the column its chain reads or the name it is given, and Polars refuses two that are named alike, as a key and an aggregate of the same column are.
@@ -86,7 +88,7 @@
 #   literal-beside-values-in-a-group: in `agg`, in `having` and in a pivot's aggregate, a literal that dt.replace, str.splitn or str.split_exact maps may not be given the values of the group beside it (in a `having` only where it stands beside another value), nor one value that an aggregate gave in a `having`, a literal that sort_by sorts by them may not stand alone, and a literal that replace, replace_strict, str.replace or str.replace_all replaces may not be given either: Polars cannot replace a literal by values for each row, and refuses the map of one value beside many as of another length.
 #   lookup-list-is-typed: a value made of literals alone, or that reads a whole number other than an Int32, may not be looked up with is_in in a list gathered from numbers typed without a dtype, as a repeat of one is, or what the calls that keep it open make of it, nor in what the calls that keep a list make of such a list: Polars makes the set to look in as a series of the open dtype, which it cannot make, and panics, for a value of literals; the open numbers fall back to an Int32, which a whole number of another dtype is refused beside, or panics beside where a group by or a window runs it in memory, so give the numbers a dtype, or cast the column to an Int32.
 #   moment-is-not-shifted-in-an-open-number: a date, a moment, a length of time or a time of day may not be shifted with a fill that is a number typed without a dtype, or one that the calls that keep it open make of it: Polars plans the shift as the dtype of what it shifts and builds the fill as another, and its streaming engine panics where it reads the values it built, in some places and not in others, so the fill is required to have a dtype wherever the shift stands; give the fill a dtype, as `pl.lit(1, dtype=pl.Int64)` does, or leave the fill out.
-#   moments-share-a-zone: moments that are compared, subtracted, filled, bound by one another, met by the least, the greatest, the sum, the mean or the first that is not null of several expressions, the two expressions of a rolling correlation or covariance, or given as the values of a condition or as a replacement's new values and default, must be in one time zone: Polars finds no dtype that two zones have in common, and fails where a shift is filled with a moment of another zone.
+#   moments-share-a-zone: moments that are compared, subtracted, filled, bound by one another, met by the least, the greatest, the sum, the mean or the first that is not null of several expressions, gathered into a list or an array, the two expressions of a rolling correlation or covariance, or given as the values of a condition or as a replacement's new values and default, must be in one time zone: Polars finds no dtype that two zones have in common, and fails where a shift is filled with a moment of another zone.
 #   nanosecond-moment-is-held: a moment made in nanoseconds of parts typed in must be one that nanoseconds hold, from 1677-09-21 00:12:43.145224192 to 2262-04-11 23:47:16.854775807, and of no part that the rows decide: Polars converts the parts with chrono and unwraps the conversion of a moment that an i64 of nanoseconds does not hold, and panics on it when it runs the rows, in every build.
 #   nanosecond-moment-has-a-year: a moment that text is read as in nanoseconds must be read by a format that holds a year, where Polars reads the format with its own parser, which reads only the directives of the year, the month, the day and the clock and a fraction of 3, 6 or 9 digits: that parser starts every moment at the first of January of the year 1 and sets another year only for `%Y` and `%y`, and 64 bits of nanoseconds hold no moment of the year 1, so that for each text it reads, a build of Polars that checks overflow panics, and the release wraps the moment into another, in both its engines and whatever the rows; a format that Polars hands to chrono, as one with a fraction after a point or a day of the year, and a call that is not exact, make no such moment; give the format a year, or read the moment in microseconds or milliseconds.
 #   one-column-is-needed: a filter's only predicate must be one column: an expression that gives several, as the unnest of a struct of several fields does, is ambiguous, and one that gives none, as the unnest of a struct of no field does, is empty, and Polars refuses both; beside another predicate each expression it expands to is a predicate of its own, which it takes.
@@ -109,7 +111,7 @@
 #   time-zone-is-valid: a time zone must be one Polars reads: a name of the time zone database or a fixed offset, and not, for the moment a method of text reads by a format that holds no offset, the selector `*`, which stands for every zone in a dtype and is no zone a moment is made in. Where the format is given, Polars refuses it, in both its engines, whatever the text, on a table with rows or none. Where it infers the format it refuses it as soon as it reads a row, but for a call that is not strict, whose moments are all null: in both engines for `earliest` and `latest` and in the in-memory engine for `raise` and `null`, whose streaming engine refuses them, and for a table with no rows, which both give an empty column. The walk refuses it there too, as a moment of no zone gives nothing a later step can read.
 #   to-struct-names-are-distinct: no two names given to the fields of a struct that a list or an array is made may be alike: Polars 2.2.0 accepts them and builds a struct that disagrees with itself, as its dtype and its series hold two fields of one name, and refuses the same names for a struct made of columns or renamed.
 #   values-meet-in-count: the values a call meets must be one value, which meets each of the others, or as many as one another: a count of values that the data or the arguments decide, as the first values of a column or the values that differ are, is not the table's rows and not another count it is not known to equal, and a replacement's new values and default are not a count of more than one value beside the one value they are met by: Polars' in-memory engine broadcasts the one value to them and not they to it, and refuses them as of another length, where its streaming engine, which a step runs on, runs a default of the rows beside one value, which the rule refuses for both.
-#   window-input-is-not-counted: a window takes a value as long as its group, and a count of values that the data or the arguments decide is not, nor is the one value that a method took of one value, unless the window joins the values of a group into a list or explodes them.
+#   window-input-is-not-counted: a window takes a value as long as its group, and a count of values that the data or the arguments decide is not, nor is the one value that a method took of one value, unless the window joins the values of a group into a list or explodes them; and a call that ranks the rows of the group by the one value that a method took of one value is refused whatever the window joins, for the ranking needs a key as long as the group.
 #   window-input-is-not-widened: a window takes a value as long as its input, and a value of one row that a part widens, as dt.replace's parts do, is not: Polars refuses the length of its output.
 #   written-names-are-distinct: the columns that the items of a select or of with_columns write must be named differently: an unnest and a field read write the names of the fields, and Polars refuses two items that write one name.
 #   zfill-width-fits: a text is padded with zeros to no more than 65535 characters: Polars writes the zeros through a formatting width of 16 bits and panics where the padding, the width less the characters of the text, is wider, in every build, so that a text of enough characters padded to a width past 65535 is still written; the engine holds the width, which it can tell, and not the padding, which the texts of the rows decide, so that it refuses a width past 65535 that Polars could write, and a width that the rows decide is held to the same most where the call is built.
@@ -122,7 +124,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 33660 combinations: 23245 allowed; 4510 refused when Polars resolved the schema, 5905 when it ran the rows, 0 when it ran the empty table.
+# 34200 combinations: 23591 allowed; 4586 refused when Polars resolved the schema, 6023 when it ran the rows, 0 when it ran the empty table.
 #
 ChainedThen.otherwise | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed -
 ChainedThen.otherwise | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed -
@@ -31354,6 +31356,186 @@ polars.arctan2 | sort > over.partition_by | continues | - | - | - | allowed Floa
 polars.arctan2 | sort > over.partition_by | ends | - | - | - | allowed Float64 many
 polars.arctan2 | sort | continues | - | - | - | allowed Float64 many
 polars.arctan2 | sort | ends | - | - | - | allowed Float64 many
+polars.arg_sort_by | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed UInt32 many
+polars.arg_sort_by | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `u32` for series with name `literal`
+polars.arg_sort_by | aggregate > condition.value | continues | - | - | - | allowed UInt32 many
+polars.arg_sort_by | aggregate > condition.value | ends | - | - | - | allowed UInt32 many
+polars.arg_sort_by | aggregate > over.order_by | continues | - | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.arg_sort_by | aggregate > over.order_by | ends | - | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.arg_sort_by | aggregate > over.partition_by | continues | - | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.arg_sort_by | aggregate > over.partition_by | ends | - | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.arg_sort_by | aggregate | continues | - | - | - | allowed UInt32 many
+polars.arg_sort_by | aggregate | ends | - | - | - | allowed UInt32 many
+polars.arg_sort_by | filter > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed UInt32 many
+polars.arg_sort_by | filter > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `u32` for series with name `_POLARS_TMP_PHYS_`
+polars.arg_sort_by | filter > condition.value | continues | - | - | filter-predicate-is-boolean | allowed UInt32 many
+polars.arg_sort_by | filter > condition.value | ends | - | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `UInt32`
+polars.arg_sort_by | filter > over.order_by | continues | - | - | - | allowed UInt32 many
+polars.arg_sort_by | filter > over.order_by | ends | - | - | - | allowed UInt32 many
+polars.arg_sort_by | filter > over.partition_by | continues | - | - | - | allowed UInt32 many
+polars.arg_sort_by | filter > over.partition_by | ends | - | - | - | allowed UInt32 many
+polars.arg_sort_by | filter | continues | - | - | filter-predicate-is-boolean | allowed UInt32 many
+polars.arg_sort_by | filter | ends | - | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `UInt32`
+polars.arg_sort_by | group_key > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed UInt32 many
+polars.arg_sort_by | group_key > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `u32` for series with name `_POLARS_TMP_PHYS_`
+polars.arg_sort_by | group_key > condition.value | continues | - | - | - | allowed UInt32 many
+polars.arg_sort_by | group_key > condition.value | ends | - | - | - | allowed UInt32 many
+polars.arg_sort_by | group_key > over.order_by | continues | - | - | - | allowed UInt32 many
+polars.arg_sort_by | group_key > over.order_by | ends | - | - | - | allowed UInt32 many
+polars.arg_sort_by | group_key > over.partition_by | continues | - | - | - | allowed UInt32 many
+polars.arg_sort_by | group_key > over.partition_by | ends | - | - | - | allowed UInt32 many
+polars.arg_sort_by | group_key | continues | - | - | - | allowed UInt32 many
+polars.arg_sort_by | group_key | ends | - | - | - | allowed UInt32 many
+polars.arg_sort_by | having > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed UInt32 many
+polars.arg_sort_by | having > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `u32` for series with name `literal`
+polars.arg_sort_by | having > condition.value | continues | - | - | having-casts-to-boolean | allowed UInt32 many
+polars.arg_sort_by | having > condition.value | ends | - | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'UInt32', to: 'Boolean')
+polars.arg_sort_by | having > over.order_by | continues | - | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.arg_sort_by | having > over.order_by | ends | - | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.arg_sort_by | having > over.partition_by | continues | - | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.arg_sort_by | having > over.partition_by | ends | - | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.arg_sort_by | having | continues | - | - | having-casts-to-boolean,having-gives-one-value | allowed UInt32 many
+polars.arg_sort_by | having | ends | - | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'UInt32', to: 'Boolean')
+polars.arg_sort_by | join_left > condition.predicate | continues | - | - | condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_left > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_left > condition.value | continues | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_left > condition.value | ends | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_left > over.order_by | continues | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_left > over.order_by | ends | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_left > over.partition_by | continues | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_left > over.partition_by | ends | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_left | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_left | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_right > condition.predicate | continues | - | - | condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_right > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_right > condition.value | continues | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_right > condition.value | ends | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_right > over.order_by | continues | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_right > over.order_by | ends | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_right > over.partition_by | continues | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_right > over.partition_by | ends | - | - | - | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_right | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | join_right | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+polars.arg_sort_by | pivot_aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | refused rows: Polars panicked: called `Result::unwrap()` on an `Err` value: ComputeError(ErrString("unable to find root column name for expr 'element()' when calling 'output_name'"))
+polars.arg_sort_by | pivot_aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: Polars panicked: called `Result::unwrap()` on an `Err` value: ComputeError(ErrString("unable to find root column name for expr 'element()' when calling 'output_name'"))
+polars.arg_sort_by | pivot_aggregate > condition.value | continues | - | - | - | refused rows: Polars panicked: called `Result::unwrap()` on an `Err` value: ComputeError(ErrString("unable to find root column name for expr 'element()' when calling 'output_name'"))
+polars.arg_sort_by | pivot_aggregate > condition.value | ends | - | - | - | refused rows: Polars panicked: called `Result::unwrap()` on an `Err` value: ComputeError(ErrString("unable to find root column name for expr 'element()' when calling 'output_name'"))
+polars.arg_sort_by | pivot_aggregate > over.order_by | continues | - | - | - | refused rows: Polars panicked: called `Result::unwrap()` on an `Err` value: ComputeError(ErrString("unable to find root column name for expr 'element()' when calling 'output_name'"))
+polars.arg_sort_by | pivot_aggregate > over.order_by | ends | - | - | - | refused rows: Polars panicked: called `Result::unwrap()` on an `Err` value: ComputeError(ErrString("unable to find root column name for expr 'element()' when calling 'output_name'"))
+polars.arg_sort_by | pivot_aggregate > over.partition_by | continues | - | - | - | refused rows: Polars panicked: called `Result::unwrap()` on an `Err` value: ComputeError(ErrString("unable to find root column name for expr 'element()' when calling 'output_name'"))
+polars.arg_sort_by | pivot_aggregate > over.partition_by | ends | - | - | - | refused rows: Polars panicked: called `Result::unwrap()` on an `Err` value: ComputeError(ErrString("unable to find root column name for expr 'element()' when calling 'output_name'"))
+polars.arg_sort_by | pivot_aggregate | continues | - | - | pivot-aggregate-gives-one-value | refused rows: Polars panicked: called `Result::unwrap()` on an `Err` value: ComputeError(ErrString("unable to find root column name for expr 'element()' when calling 'output_name'"))
+polars.arg_sort_by | pivot_aggregate | ends | - | - | pivot-aggregate-gives-one-value | refused rows: Polars panicked: called `Result::unwrap()` on an `Err` value: ComputeError(ErrString("unable to find root column name for expr 'element()' when calling 'output_name'"))
+polars.arg_sort_by | select > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed UInt32 many
+polars.arg_sort_by | select > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `u32` for series with name `_POLARS_TMP_PHYS_`
+polars.arg_sort_by | select > condition.value | continues | - | - | - | allowed UInt32 many
+polars.arg_sort_by | select > condition.value | ends | - | - | - | allowed UInt32 many
+polars.arg_sort_by | select > over.order_by | continues | - | - | - | allowed UInt32 many
+polars.arg_sort_by | select > over.order_by | ends | - | - | - | allowed UInt32 many
+polars.arg_sort_by | select > over.partition_by | continues | - | - | - | allowed UInt32 many
+polars.arg_sort_by | select > over.partition_by | ends | - | - | - | allowed UInt32 many
+polars.arg_sort_by | select | continues | - | - | - | allowed UInt32 many
+polars.arg_sort_by | select | ends | - | - | - | allowed UInt32 many
+polars.arg_sort_by | sort > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed UInt32 many
+polars.arg_sort_by | sort > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `u32` for series with name `_POLARS_TMP_PHYS_`
+polars.arg_sort_by | sort > condition.value | continues | - | - | - | allowed UInt32 many
+polars.arg_sort_by | sort > condition.value | ends | - | - | - | allowed UInt32 many
+polars.arg_sort_by | sort > over.order_by | continues | - | - | - | allowed UInt32 many
+polars.arg_sort_by | sort > over.order_by | ends | - | - | - | allowed UInt32 many
+polars.arg_sort_by | sort > over.partition_by | continues | - | - | - | allowed UInt32 many
+polars.arg_sort_by | sort > over.partition_by | ends | - | - | - | allowed UInt32 many
+polars.arg_sort_by | sort | continues | - | - | - | allowed UInt32 many
+polars.arg_sort_by | sort | ends | - | - | - | allowed UInt32 many
+polars.arg_where | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed UInt32 counted
+polars.arg_where | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed -
+polars.arg_where | aggregate > condition.value | continues | - | - | - | allowed UInt32 counted
+polars.arg_where | aggregate > condition.value | ends | - | - | - | allowed -
+polars.arg_where | aggregate > over.order_by | continues | - | - | key-is-elementwise | allowed UInt32 counted
+polars.arg_where | aggregate > over.order_by | ends | - | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.arg_where | aggregate > over.partition_by | continues | - | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.arg_where | aggregate > over.partition_by | ends | - | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.arg_where | aggregate | continues | - | - | - | allowed UInt32 counted
+polars.arg_where | aggregate | ends | - | - | - | allowed -
+polars.arg_where | filter > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed UInt32 counted
+polars.arg_where | filter > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: lengths don't match: zip node received non-equal length inputs
+polars.arg_where | filter > condition.value | continues | - | - | filter-predicate-is-boolean | allowed UInt32 counted
+polars.arg_where | filter > condition.value | ends | - | - | filter-predicate-is-boolean | refused rows: lengths don't match: zip node received non-equal length inputs
+polars.arg_where | filter > over.order_by | continues | - | - | - | allowed UInt32 counted
+polars.arg_where | filter > over.order_by | ends | - | - | - | refused rows: lengths don't match: the order by expression evaluated to a length: 2 that doesn't match the input DataFrame: 3
+polars.arg_where | filter > over.partition_by | continues | - | - | - | allowed UInt32 counted
+polars.arg_where | filter > over.partition_by | ends | - | - | - | refused rows: lengths don't match: zip node received non-equal length inputs
+polars.arg_where | filter | continues | - | - | filter-predicate-is-boolean | allowed UInt32 counted
+polars.arg_where | filter | ends | - | - | filter-predicate-is-boolean | refused rows: lengths don't match: zip node received non-equal length inputs
+polars.arg_where | group_key > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed UInt32 counted
+polars.arg_where | group_key > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed -
+polars.arg_where | group_key > condition.value | continues | - | - | - | allowed UInt32 counted
+polars.arg_where | group_key > condition.value | ends | - | - | - | allowed -
+polars.arg_where | group_key > over.order_by | continues | - | - | - | allowed UInt32 counted
+polars.arg_where | group_key > over.order_by | ends | - | - | - | refused rows: lengths don't match: the order by expression evaluated to a length: 2 that doesn't match the input DataFrame: 3
+polars.arg_where | group_key > over.partition_by | continues | - | - | - | allowed UInt32 counted
+polars.arg_where | group_key > over.partition_by | ends | - | - | - | refused rows: lengths don't match: zip node received non-equal length inputs
+polars.arg_where | group_key | continues | - | - | - | allowed UInt32 counted
+polars.arg_where | group_key | ends | - | - | - | allowed -
+polars.arg_where | having > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed UInt32 counted
+polars.arg_where | having > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+polars.arg_where | having > condition.value | continues | - | - | having-casts-to-boolean | allowed UInt32 counted
+polars.arg_where | having > condition.value | ends | - | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+polars.arg_where | having > over.order_by | continues | - | - | key-is-elementwise | allowed UInt32 counted
+polars.arg_where | having > over.order_by | ends | - | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.arg_where | having > over.partition_by | continues | - | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.arg_where | having > over.partition_by | ends | - | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.arg_where | having | continues | - | - | having-casts-to-boolean,having-gives-one-value | allowed UInt32 counted
+polars.arg_where | having | ends | - | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+polars.arg_where | join_left > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed UInt32 counted
+polars.arg_where | join_left > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+polars.arg_where | join_left > condition.value | continues | - | - | - | allowed UInt32 counted
+polars.arg_where | join_left > condition.value | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.arg_where | join_left > over.order_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.arg_where | join_left > over.order_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.arg_where | join_left > over.partition_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.arg_where | join_left > over.partition_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.arg_where | join_left | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed UInt32 counted
+polars.arg_where | join_left | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+polars.arg_where | join_right > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed UInt32 counted
+polars.arg_where | join_right > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+polars.arg_where | join_right > condition.value | continues | - | - | - | allowed UInt32 counted
+polars.arg_where | join_right > condition.value | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.arg_where | join_right > over.order_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.arg_where | join_right > over.order_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.arg_where | join_right > over.partition_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.arg_where | join_right > over.partition_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.arg_where | join_right | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed UInt32 counted
+polars.arg_where | join_right | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+polars.arg_where | pivot_aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed UInt32 counted
+polars.arg_where | pivot_aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed -
+polars.arg_where | pivot_aggregate > condition.value | continues | - | - | - | allowed UInt32 counted
+polars.arg_where | pivot_aggregate > condition.value | ends | - | - | - | allowed -
+polars.arg_where | pivot_aggregate > over.order_by | continues | - | - | - | refused rows: lengths don't match: the length of the window expression did not match that of the group
+polars.arg_where | pivot_aggregate > over.order_by | ends | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.arg_where | pivot_aggregate > over.partition_by | continues | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.arg_where | pivot_aggregate > over.partition_by | ends | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.arg_where | pivot_aggregate | continues | - | - | pivot-aggregate-gives-one-value | allowed UInt32 counted
+polars.arg_where | pivot_aggregate | ends | - | - | pivot-aggregate-gives-one-value | allowed -
+polars.arg_where | select > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed UInt32 counted
+polars.arg_where | select > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed -
+polars.arg_where | select > condition.value | continues | - | - | - | allowed UInt32 counted
+polars.arg_where | select > condition.value | ends | - | - | - | allowed -
+polars.arg_where | select > over.order_by | continues | - | - | - | allowed UInt32 counted
+polars.arg_where | select > over.order_by | ends | - | - | - | refused rows: lengths don't match: the order by expression evaluated to a length: 2 that doesn't match the input DataFrame: 3
+polars.arg_where | select > over.partition_by | continues | - | - | - | allowed UInt32 counted
+polars.arg_where | select > over.partition_by | ends | - | - | - | refused rows: lengths don't match: zip node received non-equal length inputs
+polars.arg_where | select | continues | - | - | - | allowed UInt32 counted
+polars.arg_where | select | ends | - | - | - | allowed -
+polars.arg_where | sort > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed UInt32 counted
+polars.arg_where | sort > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: lengths don't match: zip node received non-equal length inputs
+polars.arg_where | sort > condition.value | continues | - | - | - | allowed UInt32 counted
+polars.arg_where | sort > condition.value | ends | - | - | - | refused rows: lengths don't match: zip node received non-equal length inputs
+polars.arg_where | sort > over.order_by | continues | - | - | - | allowed UInt32 counted
+polars.arg_where | sort > over.order_by | ends | - | - | - | refused rows: lengths don't match: the order by expression evaluated to a length: 2 that doesn't match the input DataFrame: 3
+polars.arg_where | sort > over.partition_by | continues | - | - | - | allowed UInt32 counted
+polars.arg_where | sort > over.partition_by | ends | - | - | - | refused rows: lengths don't match: zip node received non-equal length inputs
+polars.arg_where | sort | continues | - | - | - | allowed UInt32 counted
+polars.arg_where | sort | ends | - | - | - | refused rows: lengths don't match: zip node received non-equal length inputs
 polars.coalesce | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Int64 many
 polars.coalesce | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `a`
 polars.coalesce | aggregate > condition.value | continues | - | - | - | allowed Int64 many
@@ -31534,6 +31716,186 @@ polars.col | sort > over.partition_by | continues | - | - | - | allowed Int64 ma
 polars.col | sort > over.partition_by | ends | - | - | - | allowed Int64 many
 polars.col | sort | continues | - | - | - | allowed Int64 many
 polars.col | sort | ends | - | - | - | allowed Int64 many
+polars.concat_arr | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Array(Int64, 1) many
+polars.concat_arr | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `array[i64, 1]` for series with name `a`
+polars.concat_arr | aggregate > condition.value | continues | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | aggregate > condition.value | ends | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | aggregate > over.order_by | continues | - | - | key-is-elementwise | allowed Array(Int64, 1) many
+polars.concat_arr | aggregate > over.order_by | ends | - | - | key-is-elementwise | allowed Array(Int64, 1) many
+polars.concat_arr | aggregate > over.partition_by | continues | - | - | key-is-elementwise | allowed Array(Int64, 1) many
+polars.concat_arr | aggregate > over.partition_by | ends | - | - | key-is-elementwise | allowed Array(Int64, 1) many
+polars.concat_arr | aggregate | continues | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | aggregate | ends | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | filter > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Array(Int64, 1) many
+polars.concat_arr | filter > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `array[i64, 1]` for series with name `a`
+polars.concat_arr | filter > condition.value | continues | - | - | filter-predicate-is-boolean | allowed Array(Int64, 1) many
+polars.concat_arr | filter > condition.value | ends | - | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Array(Int64, 1)`
+polars.concat_arr | filter > over.order_by | continues | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | filter > over.order_by | ends | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | filter > over.partition_by | continues | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | filter > over.partition_by | ends | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | filter | continues | - | - | filter-predicate-is-boolean | allowed Array(Int64, 1) many
+polars.concat_arr | filter | ends | - | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Array(Int64, 1)`
+polars.concat_arr | group_key > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Array(Int64, 1) many
+polars.concat_arr | group_key > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `array[i64, 1]` for series with name `a`
+polars.concat_arr | group_key > condition.value | continues | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | group_key > condition.value | ends | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | group_key > over.order_by | continues | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | group_key > over.order_by | ends | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | group_key > over.partition_by | continues | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | group_key > over.partition_by | ends | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | group_key | continues | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | group_key | ends | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | having > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Array(Int64, 1) many
+polars.concat_arr | having > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `array[i64, 1]` for series with name `a`
+polars.concat_arr | having > condition.value | continues | - | - | having-casts-to-boolean | allowed Array(Int64, 1) many
+polars.concat_arr | having > condition.value | ends | - | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Array(Int64, 1)', to: 'Boolean')
+polars.concat_arr | having > over.order_by | continues | - | - | key-is-elementwise | allowed Array(Int64, 1) many
+polars.concat_arr | having > over.order_by | ends | - | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+polars.concat_arr | having > over.partition_by | continues | - | - | key-is-elementwise | allowed Array(Int64, 1) many
+polars.concat_arr | having > over.partition_by | ends | - | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+polars.concat_arr | having | continues | - | - | having-casts-to-boolean,having-gives-one-value | allowed Array(Int64, 1) many
+polars.concat_arr | having | ends | - | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Array(Int64, 1)', to: 'Boolean')
+polars.concat_arr | join_left > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Array(Int64, 1) many
+polars.concat_arr | join_left > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed Array(Int64, 1) many
+polars.concat_arr | join_left > condition.value | continues | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | join_left > condition.value | ends | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | join_left > over.order_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.concat_arr | join_left > over.order_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.concat_arr | join_left > over.partition_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.concat_arr | join_left > over.partition_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.concat_arr | join_left | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Array(Int64, 1) many
+polars.concat_arr | join_left | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Array(Int64, 1) many
+polars.concat_arr | join_right > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Array(Int64, 1) many
+polars.concat_arr | join_right > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `array[i64, 1]` for series with name `ra`
+polars.concat_arr | join_right > condition.value | continues | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | join_right > condition.value | ends | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | join_right > over.order_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.concat_arr | join_right > over.order_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.concat_arr | join_right > over.partition_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.concat_arr | join_right > over.partition_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.concat_arr | join_right | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Array(Int64, 1) many
+polars.concat_arr | join_right | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Array(Int64, 1) many
+polars.concat_arr | pivot_aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Array(Int64, 1) many
+polars.concat_arr | pivot_aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `array[i64, 1]` for series with name `a`
+polars.concat_arr | pivot_aggregate > condition.value | continues | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | pivot_aggregate > condition.value | ends | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | pivot_aggregate > over.order_by | continues | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.concat_arr | pivot_aggregate > over.order_by | ends | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.concat_arr | pivot_aggregate > over.partition_by | continues | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.concat_arr | pivot_aggregate > over.partition_by | ends | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.concat_arr | pivot_aggregate | continues | - | - | pivot-aggregate-gives-one-value | allowed Array(Int64, 1) many
+polars.concat_arr | pivot_aggregate | ends | - | - | pivot-aggregate-gives-one-value | allowed Array(Int64, 1) many
+polars.concat_arr | select > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Array(Int64, 1) many
+polars.concat_arr | select > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `array[i64, 1]` for series with name `a`
+polars.concat_arr | select > condition.value | continues | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | select > condition.value | ends | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | select > over.order_by | continues | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | select > over.order_by | ends | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | select > over.partition_by | continues | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | select > over.partition_by | ends | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | select | continues | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | select | ends | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | sort > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Array(Int64, 1) many
+polars.concat_arr | sort > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `array[i64, 1]` for series with name `a`
+polars.concat_arr | sort > condition.value | continues | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | sort > condition.value | ends | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | sort > over.order_by | continues | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | sort > over.order_by | ends | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | sort > over.partition_by | continues | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | sort > over.partition_by | ends | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | sort | continues | - | - | - | allowed Array(Int64, 1) many
+polars.concat_arr | sort | ends | - | - | - | allowed Array(Int64, 1) many
+polars.concat_list | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Int64) many
+polars.concat_list | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+polars.concat_list | aggregate > condition.value | continues | - | - | - | allowed List(Int64) many
+polars.concat_list | aggregate > condition.value | ends | - | - | - | allowed List(Int64) many
+polars.concat_list | aggregate > over.order_by | continues | - | - | key-is-elementwise | allowed List(Int64) many
+polars.concat_list | aggregate > over.order_by | ends | - | - | key-is-elementwise | allowed List(Int64) many
+polars.concat_list | aggregate > over.partition_by | continues | - | - | key-is-elementwise | allowed List(Int64) many
+polars.concat_list | aggregate > over.partition_by | ends | - | - | key-is-elementwise | allowed List(Int64) many
+polars.concat_list | aggregate | continues | - | - | - | allowed List(Int64) many
+polars.concat_list | aggregate | ends | - | - | - | allowed List(Int64) many
+polars.concat_list | filter > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Int64) many
+polars.concat_list | filter > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+polars.concat_list | filter > condition.value | continues | - | - | filter-predicate-is-boolean | allowed List(Int64) many
+polars.concat_list | filter > condition.value | ends | - | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `List(Int64)`
+polars.concat_list | filter > over.order_by | continues | - | - | - | allowed List(Int64) many
+polars.concat_list | filter > over.order_by | ends | - | - | - | allowed List(Int64) many
+polars.concat_list | filter > over.partition_by | continues | - | - | - | allowed List(Int64) many
+polars.concat_list | filter > over.partition_by | ends | - | - | - | allowed List(Int64) many
+polars.concat_list | filter | continues | - | - | filter-predicate-is-boolean | allowed List(Int64) many
+polars.concat_list | filter | ends | - | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `List(Int64)`
+polars.concat_list | group_key > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Int64) many
+polars.concat_list | group_key > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+polars.concat_list | group_key > condition.value | continues | - | - | - | allowed List(Int64) many
+polars.concat_list | group_key > condition.value | ends | - | - | - | allowed List(Int64) many
+polars.concat_list | group_key > over.order_by | continues | - | - | - | allowed List(Int64) many
+polars.concat_list | group_key > over.order_by | ends | - | - | - | allowed List(Int64) many
+polars.concat_list | group_key > over.partition_by | continues | - | - | - | allowed List(Int64) many
+polars.concat_list | group_key > over.partition_by | ends | - | - | - | allowed List(Int64) many
+polars.concat_list | group_key | continues | - | - | - | allowed List(Int64) many
+polars.concat_list | group_key | ends | - | - | - | allowed List(Int64) many
+polars.concat_list | having > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Int64) many
+polars.concat_list | having > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+polars.concat_list | having > condition.value | continues | - | - | having-casts-to-boolean | allowed List(Int64) many
+polars.concat_list | having > condition.value | ends | - | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'List(Int64)', to: 'Boolean')
+polars.concat_list | having > over.order_by | continues | - | - | key-is-elementwise | allowed List(Int64) many
+polars.concat_list | having > over.order_by | ends | - | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+polars.concat_list | having > over.partition_by | continues | - | - | key-is-elementwise | allowed List(Int64) many
+polars.concat_list | having > over.partition_by | ends | - | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+polars.concat_list | having | continues | - | - | having-casts-to-boolean,having-gives-one-value | allowed List(Int64) many
+polars.concat_list | having | ends | - | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'List(Int64)', to: 'Boolean')
+polars.concat_list | join_left > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Int64) many
+polars.concat_list | join_left > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed List(Int64) many
+polars.concat_list | join_left > condition.value | continues | - | - | - | allowed List(Int64) many
+polars.concat_list | join_left > condition.value | ends | - | - | - | allowed List(Int64) many
+polars.concat_list | join_left > over.order_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.concat_list | join_left > over.order_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.concat_list | join_left > over.partition_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.concat_list | join_left > over.partition_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.concat_list | join_left | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+polars.concat_list | join_left | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+polars.concat_list | join_right > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Int64) many
+polars.concat_list | join_right > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `ra`
+polars.concat_list | join_right > condition.value | continues | - | - | - | allowed List(Int64) many
+polars.concat_list | join_right > condition.value | ends | - | - | - | allowed List(Int64) many
+polars.concat_list | join_right > over.order_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.concat_list | join_right > over.order_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.concat_list | join_right > over.partition_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.concat_list | join_right > over.partition_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.concat_list | join_right | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+polars.concat_list | join_right | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+polars.concat_list | pivot_aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Int64) many
+polars.concat_list | pivot_aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+polars.concat_list | pivot_aggregate > condition.value | continues | - | - | - | allowed List(Int64) many
+polars.concat_list | pivot_aggregate > condition.value | ends | - | - | - | allowed List(Int64) many
+polars.concat_list | pivot_aggregate > over.order_by | continues | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.concat_list | pivot_aggregate > over.order_by | ends | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.concat_list | pivot_aggregate > over.partition_by | continues | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.concat_list | pivot_aggregate > over.partition_by | ends | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.concat_list | pivot_aggregate | continues | - | - | pivot-aggregate-gives-one-value | allowed List(Int64) many
+polars.concat_list | pivot_aggregate | ends | - | - | pivot-aggregate-gives-one-value | allowed List(Int64) many
+polars.concat_list | select > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Int64) many
+polars.concat_list | select > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+polars.concat_list | select > condition.value | continues | - | - | - | allowed List(Int64) many
+polars.concat_list | select > condition.value | ends | - | - | - | allowed List(Int64) many
+polars.concat_list | select > over.order_by | continues | - | - | - | allowed List(Int64) many
+polars.concat_list | select > over.order_by | ends | - | - | - | allowed List(Int64) many
+polars.concat_list | select > over.partition_by | continues | - | - | - | allowed List(Int64) many
+polars.concat_list | select > over.partition_by | ends | - | - | - | allowed List(Int64) many
+polars.concat_list | select | continues | - | - | - | allowed List(Int64) many
+polars.concat_list | select | ends | - | - | - | allowed List(Int64) many
+polars.concat_list | sort > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed List(Int64) many
+polars.concat_list | sort > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+polars.concat_list | sort > condition.value | continues | - | - | - | allowed List(Int64) many
+polars.concat_list | sort > condition.value | ends | - | - | - | allowed List(Int64) many
+polars.concat_list | sort > over.order_by | continues | - | - | - | allowed List(Int64) many
+polars.concat_list | sort > over.order_by | ends | - | - | - | allowed List(Int64) many
+polars.concat_list | sort > over.partition_by | continues | - | - | - | allowed List(Int64) many
+polars.concat_list | sort > over.partition_by | ends | - | - | - | allowed List(Int64) many
+polars.concat_list | sort | continues | - | - | - | allowed List(Int64) many
+polars.concat_list | sort | ends | - | - | - | allowed List(Int64) many
 polars.concat_str | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed String many
 polars.concat_str | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `str` for series with name `a`
 polars.concat_str | aggregate > condition.value | continues | - | - | - | allowed String many
@@ -32434,6 +32796,96 @@ polars.element | sort > over.partition_by | continues | - | - | element-only-in-
 polars.element | sort > over.partition_by | ends | - | - | element-only-in-pivot-aggregate | refused rows: Polars panicked: internal error: entered unreachable code
 polars.element | sort | continues | - | - | element-only-in-pivot-aggregate | refused rows: Polars panicked: internal error: entered unreachable code
 polars.element | sort | ends | - | - | element-only-in-pivot-aggregate | refused rows: Polars panicked: internal error: entered unreachable code
+polars.format | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed String many
+polars.format | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `str` for series with name `a`
+polars.format | aggregate > condition.value | continues | - | - | - | allowed String many
+polars.format | aggregate > condition.value | ends | - | - | - | allowed String many
+polars.format | aggregate > over.order_by | continues | - | - | key-is-elementwise | allowed String many
+polars.format | aggregate > over.order_by | ends | - | - | key-is-elementwise | allowed String many
+polars.format | aggregate > over.partition_by | continues | - | - | key-is-elementwise | allowed String many
+polars.format | aggregate > over.partition_by | ends | - | - | key-is-elementwise | allowed String many
+polars.format | aggregate | continues | - | - | - | allowed String many
+polars.format | aggregate | ends | - | - | - | allowed String many
+polars.format | filter > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed String many
+polars.format | filter > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `str` for series with name `a`
+polars.format | filter > condition.value | continues | - | - | filter-predicate-is-boolean | allowed String many
+polars.format | filter > condition.value | ends | - | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `String`
+polars.format | filter > over.order_by | continues | - | - | - | allowed String many
+polars.format | filter > over.order_by | ends | - | - | - | allowed String many
+polars.format | filter > over.partition_by | continues | - | - | - | allowed String many
+polars.format | filter > over.partition_by | ends | - | - | - | allowed String many
+polars.format | filter | continues | - | - | filter-predicate-is-boolean | allowed String many
+polars.format | filter | ends | - | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `String`
+polars.format | group_key > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed String many
+polars.format | group_key > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `str` for series with name `a`
+polars.format | group_key > condition.value | continues | - | - | - | allowed String many
+polars.format | group_key > condition.value | ends | - | - | - | allowed String many
+polars.format | group_key > over.order_by | continues | - | - | - | allowed String many
+polars.format | group_key > over.order_by | ends | - | - | - | allowed String many
+polars.format | group_key > over.partition_by | continues | - | - | - | allowed String many
+polars.format | group_key > over.partition_by | ends | - | - | - | allowed String many
+polars.format | group_key | continues | - | - | - | allowed String many
+polars.format | group_key | ends | - | - | - | allowed String many
+polars.format | having > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed String many
+polars.format | having > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `str` for series with name `a`
+polars.format | having > condition.value | continues | - | - | having-casts-to-boolean | allowed String many
+polars.format | having > condition.value | ends | - | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'String', to: 'Boolean')
+polars.format | having > over.order_by | continues | - | - | key-is-elementwise | allowed String many
+polars.format | having > over.order_by | ends | - | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+polars.format | having > over.partition_by | continues | - | - | key-is-elementwise | allowed String many
+polars.format | having > over.partition_by | ends | - | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+polars.format | having | continues | - | - | having-casts-to-boolean,having-gives-one-value | allowed String many
+polars.format | having | ends | - | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'String', to: 'Boolean')
+polars.format | join_left > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed String many
+polars.format | join_left > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed String many
+polars.format | join_left > condition.value | continues | - | - | - | allowed String many
+polars.format | join_left > condition.value | ends | - | - | - | allowed String many
+polars.format | join_left > over.order_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.format | join_left > over.order_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.format | join_left > over.partition_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.format | join_left > over.partition_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.format | join_left | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed String many
+polars.format | join_left | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed String many
+polars.format | join_right > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed String many
+polars.format | join_right > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `str` for series with name `ra`
+polars.format | join_right > condition.value | continues | - | - | - | allowed String many
+polars.format | join_right > condition.value | ends | - | - | - | allowed String many
+polars.format | join_right > over.order_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.format | join_right > over.order_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.format | join_right > over.partition_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.format | join_right > over.partition_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.format | join_right | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed String many
+polars.format | join_right | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed String many
+polars.format | pivot_aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed String many
+polars.format | pivot_aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `str` for series with name `a`
+polars.format | pivot_aggregate > condition.value | continues | - | - | - | allowed String many
+polars.format | pivot_aggregate > condition.value | ends | - | - | - | allowed String many
+polars.format | pivot_aggregate > over.order_by | continues | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.format | pivot_aggregate > over.order_by | ends | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.format | pivot_aggregate > over.partition_by | continues | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.format | pivot_aggregate > over.partition_by | ends | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.format | pivot_aggregate | continues | - | - | pivot-aggregate-gives-one-value | allowed String many
+polars.format | pivot_aggregate | ends | - | - | pivot-aggregate-gives-one-value | allowed String many
+polars.format | select > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed String many
+polars.format | select > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `str` for series with name `a`
+polars.format | select > condition.value | continues | - | - | - | allowed String many
+polars.format | select > condition.value | ends | - | - | - | allowed String many
+polars.format | select > over.order_by | continues | - | - | - | allowed String many
+polars.format | select > over.order_by | ends | - | - | - | allowed String many
+polars.format | select > over.partition_by | continues | - | - | - | allowed String many
+polars.format | select > over.partition_by | ends | - | - | - | allowed String many
+polars.format | select | continues | - | - | - | allowed String many
+polars.format | select | ends | - | - | - | allowed String many
+polars.format | sort > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed String many
+polars.format | sort > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `str` for series with name `a`
+polars.format | sort > condition.value | continues | - | - | - | allowed String many
+polars.format | sort > condition.value | ends | - | - | - | allowed String many
+polars.format | sort > over.order_by | continues | - | - | - | allowed String many
+polars.format | sort > over.order_by | ends | - | - | - | allowed String many
+polars.format | sort > over.partition_by | continues | - | - | - | allowed String many
+polars.format | sort > over.partition_by | ends | - | - | - | allowed String many
+polars.format | sort | continues | - | - | - | allowed String many
+polars.format | sort | ends | - | - | - | allowed String many
 polars.from_epoch | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Datetime(us) many
 polars.from_epoch | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `datetime[μs]` for series with name `a`
 polars.from_epoch | aggregate > condition.value | continues | - | - | - | allowed Datetime(us) many
@@ -32614,6 +33066,96 @@ polars.int_range | sort > over.partition_by | continues | - | - | - | allowed In
 polars.int_range | sort > over.partition_by | ends | - | - | - | refused rows: lengths don't match: zip node received non-equal length inputs
 polars.int_range | sort | continues | - | - | - | allowed Int64 counted
 polars.int_range | sort | ends | - | - | - | refused rows: lengths don't match: zip node received non-equal length inputs
+polars.len | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed UInt32 one
+polars.len | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `u32` for series with name `_POLARS_TMP_PHYS_`
+polars.len | aggregate > condition.value | continues | - | - | - | allowed UInt32 one
+polars.len | aggregate > condition.value | ends | - | - | - | allowed UInt32 one
+polars.len | aggregate > over.order_by | continues | - | - | key-is-elementwise | allowed UInt32 one
+polars.len | aggregate > over.order_by | ends | - | - | key-is-elementwise | allowed UInt32 one
+polars.len | aggregate > over.partition_by | continues | - | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.len | aggregate > over.partition_by | ends | - | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.len | aggregate | continues | - | - | - | allowed UInt32 one
+polars.len | aggregate | ends | - | - | - | allowed UInt32 one
+polars.len | filter > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed UInt32 one
+polars.len | filter > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `u32` for series with name `_POLARS_TMP_PHYS_`
+polars.len | filter > condition.value | continues | - | - | filter-predicate-is-boolean | allowed UInt32 one
+polars.len | filter > condition.value | ends | - | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `UInt32`
+polars.len | filter > over.order_by | continues | - | - | - | allowed UInt32 one
+polars.len | filter > over.order_by | ends | - | - | - | allowed UInt32 one
+polars.len | filter > over.partition_by | continues | - | - | - | allowed UInt32 one
+polars.len | filter > over.partition_by | ends | - | - | - | allowed UInt32 one
+polars.len | filter | continues | - | - | filter-predicate-is-boolean | allowed UInt32 one
+polars.len | filter | ends | - | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `UInt32`
+polars.len | group_key > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed UInt32 one
+polars.len | group_key > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `u32` for series with name `len`
+polars.len | group_key > condition.value | continues | - | - | - | allowed UInt32 one
+polars.len | group_key > condition.value | ends | - | - | - | allowed UInt32 one
+polars.len | group_key > over.order_by | continues | - | - | - | allowed UInt32 one
+polars.len | group_key > over.order_by | ends | - | - | - | allowed UInt32 one
+polars.len | group_key > over.partition_by | continues | - | - | - | allowed UInt32 one
+polars.len | group_key > over.partition_by | ends | - | - | - | allowed UInt32 one
+polars.len | group_key | continues | - | - | - | allowed UInt32 one
+polars.len | group_key | ends | - | - | - | allowed UInt32 one
+polars.len | having > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed UInt32 one
+polars.len | having > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `u32` for series with name `_POLARS_TMP_PHYS_`
+polars.len | having > condition.value | continues | - | - | having-casts-to-boolean | allowed UInt32 one
+polars.len | having > condition.value | ends | - | - | having-casts-to-boolean | allowed UInt32 one
+polars.len | having > over.order_by | continues | - | - | key-is-elementwise | allowed UInt32 one
+polars.len | having > over.order_by | ends | - | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+polars.len | having > over.partition_by | continues | - | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.len | having > over.partition_by | ends | - | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.len | having | continues | - | - | having-casts-to-boolean,having-gives-one-value | allowed UInt32 one
+polars.len | having | ends | - | - | having-casts-to-boolean,having-gives-one-value | allowed UInt32 one
+polars.len | join_left > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed UInt32 one
+polars.len | join_left > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `u32` for series with name `_POLARS_TMP_PHYS_`
+polars.len | join_left > condition.value | continues | - | - | - | allowed UInt32 one
+polars.len | join_left > condition.value | ends | - | - | - | allowed UInt32 one
+polars.len | join_left > over.order_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.len | join_left > over.order_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.len | join_left > over.partition_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.len | join_left > over.partition_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.len | join_left | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed UInt32 one
+polars.len | join_left | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed UInt32 one
+polars.len | join_right > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed UInt32 one
+polars.len | join_right > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `u32` for series with name `_POLARS_TMP_PHYS_`
+polars.len | join_right > condition.value | continues | - | - | - | allowed UInt32 one
+polars.len | join_right > condition.value | ends | - | - | - | allowed UInt32 one
+polars.len | join_right > over.order_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.len | join_right > over.order_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.len | join_right > over.partition_by | continues | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.len | join_right > over.partition_by | ends | - | - | - | refused schema: all join key expressions must be elementwise.
+polars.len | join_right | continues | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed UInt32 one
+polars.len | join_right | ends | - | - | join-key-names-are-not-repeated,key-is-elementwise | allowed UInt32 one
+polars.len | pivot_aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed UInt32 one
+polars.len | pivot_aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `u32` for series with name `_POLARS_TMP_PHYS_`
+polars.len | pivot_aggregate > condition.value | continues | - | - | - | allowed UInt32 one
+polars.len | pivot_aggregate > condition.value | ends | - | - | - | allowed UInt32 one
+polars.len | pivot_aggregate > over.order_by | continues | - | - | - | refused rows: lengths don't match: the length of the window expression did not match that of the group
+polars.len | pivot_aggregate > over.order_by | ends | - | - | - | refused rows: lengths don't match: the length of the window expression did not match that of the group
+polars.len | pivot_aggregate > over.partition_by | continues | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.len | pivot_aggregate > over.partition_by | ends | - | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+polars.len | pivot_aggregate | continues | - | - | pivot-aggregate-gives-one-value | allowed UInt32 one
+polars.len | pivot_aggregate | ends | - | - | pivot-aggregate-gives-one-value | allowed UInt32 one
+polars.len | select > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed UInt32 one
+polars.len | select > condition.predicate | ends | - | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `u32` for series with name `len`
+polars.len | select > condition.value | continues | - | - | - | allowed UInt32 one
+polars.len | select > condition.value | ends | - | - | - | allowed UInt32 one
+polars.len | select > over.order_by | continues | - | - | - | allowed UInt32 one
+polars.len | select > over.order_by | ends | - | - | - | allowed UInt32 one
+polars.len | select > over.partition_by | continues | - | - | - | allowed UInt32 one
+polars.len | select > over.partition_by | ends | - | - | - | allowed UInt32 one
+polars.len | select | continues | - | - | - | allowed UInt32 one
+polars.len | select | ends | - | - | - | allowed UInt32 one
+polars.len | sort > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed UInt32 one
+polars.len | sort > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed UInt32 one
+polars.len | sort > condition.value | continues | - | - | - | allowed UInt32 one
+polars.len | sort > condition.value | ends | - | - | - | allowed UInt32 one
+polars.len | sort > over.order_by | continues | - | - | - | allowed UInt32 one
+polars.len | sort > over.order_by | ends | - | - | - | allowed UInt32 one
+polars.len | sort > over.partition_by | continues | - | - | - | allowed UInt32 one
+polars.len | sort > over.partition_by | ends | - | - | - | allowed UInt32 one
+polars.len | sort | continues | - | - | - | allowed UInt32 one
+polars.len | sort | ends | - | - | - | allowed UInt32 one
 polars.linear_space | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed Float64 counted
 polars.linear_space | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed -
 polars.linear_space | aggregate > condition.value | continues | - | - | - | allowed Float64 counted

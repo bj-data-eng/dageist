@@ -140,6 +140,12 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::AngleIsNotOfAStruct => {
             "the angle of a point, `arctan2`, is not asked of a struct, as the `y` or as the `x`: Polars reads the `y` as numbers and overflows its stack where a row of a struct holds a value, which ends the process in both its engines, whatever the fields, and panics where it unwraps the cast of a struct given as the `x`, in both its engines; a table with no row, and a struct that is null in every row, give nothing, which the rule refuses as well. Take the angle of a field of the struct, or of a column"
         }
+        Rule::ConcatArrMeetsOneDtype => {
+            "the expressions that `concat_arr` gathers into an array are of one dtype, to the unit, the zone and the precision they are counted in: Polars refuses moments or lengths of time in two units, decimals of two precisions and a number typed without a dtype beside any other, where it reads their dtypes before it reads a row, in both its engines, whatever the values, on a table with rows or none; arrays of different widths are gathered into one as wide as all of them together, and the dtypes that differ by more than that are the ones the tables say it refuses"
+        }
+        Rule::FormatPlacesAreTheArguments => {
+            "the template `format` writes holds one `{}` place for each expression it is given, writes a brace as itself by doubling it, and holds no other place: Polars refuses a place for which no expression is given, an expression for which there is no place, and a brace that opens or closes nothing, when the call is built, in both its engines, whatever the values, on a table with rows or none, and the numbered, named and specified places that it also reads are not offered"
+        }
         Rule::AppendWithoutUpcastMeetsOneDtype => {
             "an append that is told not to upcast, `upcast` set to false, is given the dtype of the values it follows: Polars joins two columns of one dtype and refuses two that differ, as a whole number beside a float, a moment in a unit beside another, or a number typed in without a dtype beside any, in both its engines, whatever the values; leave `upcast` at true, which meets the two in the dtype that holds both"
         }
@@ -162,13 +168,13 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
             "the values a call meets must be one value, which meets each of the others, or as many as one another: a count of values that the data or the arguments decide, as the first values of a column or the values that differ are, is not the table's rows and not another count it is not known to equal, and a replacement's new values and default are not a count of more than one value beside the one value they are met by: Polars' in-memory engine broadcasts the one value to them and not they to it, and refuses them as of another length, where its streaming engine, which a step runs on, runs a default of the rows beside one value, which the rule refuses for both"
         }
         Rule::WindowInputIsNotCounted => {
-            "a window takes a value as long as its group, and a count of values that the data or the arguments decide is not, nor is the one value that a method took of one value, unless the window joins the values of a group into a list or explodes them"
+            "a window takes a value as long as its group, and a count of values that the data or the arguments decide is not, nor is the one value that a method took of one value, unless the window joins the values of a group into a list or explodes them; and a call that ranks the rows of the group by the one value that a method took of one value is refused whatever the window joins, for the ranking needs a key as long as the group"
         }
         Rule::WindowInputIsNotWidened => {
             "a window takes a value as long as its input, and a value of one row that a part widens, as dt.replace's parts do, is not: Polars refuses the length of its output"
         }
         Rule::MomentsShareAZone => {
-            "moments that are compared, subtracted, filled, bound by one another, met by the least, the greatest, the sum, the mean or the first that is not null of several expressions, the two expressions of a rolling correlation or covariance, or given as the values of a condition or as a replacement's new values and default, must be in one time zone: Polars finds no dtype that two zones have in common, and fails where a shift is filled with a moment of another zone"
+            "moments that are compared, subtracted, filled, bound by one another, met by the least, the greatest, the sum, the mean or the first that is not null of several expressions, gathered into a list or an array, the two expressions of a rolling correlation or covariance, or given as the values of a condition or as a replacement's new values and default, must be in one time zone: Polars finds no dtype that two zones have in common, and fails where a shift is filled with a moment of another zone"
         }
         Rule::ParameterTakesOneValue => {
             "a parameter that Polars reads as one value must be given one: not the rows, nor a count of values that the data or the arguments decide, and, for the count of rows that `shift` and `diff` look back by and the value `shift` fills with, not the one value that a method took of one value either, which Polars cannot tell is one before the rows run"
@@ -219,6 +225,8 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         // A matter of the values a call is given, whatever context it stands in.
         Rule::AngleIsNotOfAStruct
         | Rule::AppendWithoutUpcastMeetsOneDtype
+        | Rule::ConcatArrMeetsOneDtype
+        | Rule::FormatPlacesAreTheArguments
         | Rule::DurationIsValid
         | Rule::ElementDtypeIsImplemented
         | Rule::ElementDtypeIsMeasured
@@ -847,6 +855,8 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::OpenNumberIsNotFloorDividedByANull
         | Rule::AngleIsNotOfAStruct
         | Rule::AppendWithoutUpcastMeetsOneDtype
+        | Rule::ConcatArrMeetsOneDtype
+        | Rule::FormatPlacesAreTheArguments
         | Rule::DurationIsValid
         | Rule::ElementDtypeIsImplemented
         | Rule::ElementDtypeIsMeasured
@@ -917,6 +927,52 @@ fn nesting_level(mut dtype: &Dtype) -> usize {
         dtype = element;
     }
     level
+}
+
+/// What is wrong with the template `format` writes where it is given `arguments` expressions, in
+/// words, or none where it is a template of the call: a `{}` place for each expression and no other
+/// place, a brace written as itself being doubled. Polars refuses a place that has no expression, an
+/// expression that has no place and a brace that opens or closes nothing when it builds the call. A
+/// place with anything between its braces is not offered: Polars reads and runs one that holds a
+/// number, a name or a specification, as `{0}`, `{name}` and `{:.2f}`, and refuses one that holds other
+/// text, as `{ }` and `{a b}`, which the words say alike.
+#[must_use]
+pub fn format_refusal(template: &str, arguments: usize) -> Option<String> {
+    let mut places = 0_usize;
+    let mut characters = template.chars().peekable();
+    while let Some(character) = characters.next() {
+        match (character, characters.peek()) {
+            ('{', Some('{')) | ('}', Some('}')) => {
+                characters.next();
+            }
+            ('{', Some('}')) => {
+                characters.next();
+                places += 1;
+            }
+            ('{', _) => {
+                return Some(if characters.any(|later| later == '}') {
+                    "a place that holds anything between its braces is not offered: write `{}` \
+                     for each expression"
+                        .to_owned()
+                } else {
+                    "a `{` opens a place that is never closed: write `{{` for the brace itself"
+                        .to_owned()
+                });
+            }
+            ('}', _) => {
+                return Some(
+                    "a `}` closes a place that was never opened: write `}}` for the brace itself"
+                        .to_owned(),
+                );
+            }
+            _ => {}
+        }
+    }
+    (places != arguments).then(|| {
+        format!(
+            "the template has {places} `{{}}` places and the call is given {arguments} expressions"
+        )
+    })
 }
 
 /// Whether Polars casts a value of the dtype `result` to a `Boolean`, as a `having` does to keep a

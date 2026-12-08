@@ -36,8 +36,8 @@ pub use rules::{
     boolean_needed, forbids, forbids_a_folded_function_in_a_key, forbids_an_array_cut_of,
     forbids_argument, forbids_constants, forbids_conversion, forbids_decay, forbids_end,
     forbids_non_elementwise_key, forbids_numbers, forbids_receiver, forbids_repeated_key_names,
-    governing, is_a_having_predicate, key_count_rule, rule_governs, rule_needs_boolean_end,
-    rule_statement, width_of_an_array_cut,
+    format_refusal, governing, is_a_having_predicate, key_count_rule, rule_governs,
+    rule_needs_boolean_end, rule_statement, width_of_an_array_cut,
 };
 pub use table::{Outcome, Produces, Reason, Shape, dtype_name, unknown_dtype};
 

@@ -1360,6 +1360,7 @@ pub dageist_engine_contract::Rule::ArrayCutKeepsItsDtype
 pub dageist_engine_contract::Rule::ArrayPlaceIsInTheWidth
 pub dageist_engine_contract::Rule::ArraysMeetAtOneWidth
 pub dageist_engine_contract::Rule::BoundNeedsADtype
+pub dageist_engine_contract::Rule::ConcatArrMeetsOneDtype
 pub dageist_engine_contract::Rule::ConditionPredicateIsBoolean
 pub dageist_engine_contract::Rule::DecimalScaleIsInRange
 pub dageist_engine_contract::Rule::DurationIsValid
@@ -1372,6 +1373,7 @@ pub dageist_engine_contract::Rule::FieldIsOfTheStruct
 pub dageist_engine_contract::Rule::FieldNamesFitTheStruct
 pub dageist_engine_contract::Rule::FilterPredicateIsBoolean
 pub dageist_engine_contract::Rule::FoldedFunctionIsNoJoinKey
+pub dageist_engine_contract::Rule::FormatPlacesAreTheArguments
 pub dageist_engine_contract::Rule::GroupKeysDependOnTheTable
 pub dageist_engine_contract::Rule::GroupWindowReadsTheTable
 pub dageist_engine_contract::Rule::GroupedNamesAreDistinct
@@ -1415,7 +1417,7 @@ pub dageist_engine_contract::Rule::WindowInputIsNotWidened
 pub dageist_engine_contract::Rule::WrittenNamesAreDistinct
 pub dageist_engine_contract::Rule::ZfillWidthFits
 impl dageist_engine_contract::Rule
-pub const dageist_engine_contract::Rule::ALL: [Self; 61]
+pub const dageist_engine_contract::Rule::ALL: [Self; 63]
 pub fn dageist_engine_contract::Rule::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::Rule::name(self) -> &'static str
 impl core::fmt::Display for dageist_engine_contract::Rule

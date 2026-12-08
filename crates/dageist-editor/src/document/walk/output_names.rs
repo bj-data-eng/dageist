@@ -152,9 +152,29 @@ pub(super) fn start_name(
         | "polars.sum_horizontal"
         | "polars.mean_horizontal"
         | "polars.coalesce"
-        | "polars.concat_str" => match first_expression(start) {
+        | "polars.concat_str"
+        | "polars.concat_list"
+        | "polars.concat_arr"
+        | "polars.arg_sort_by" => match first_expression(start) {
             Some(first) => key_name(first, questions)?,
             None => None,
+        },
+        // The count of the rows is named for what it is.
+        "polars.len" => Some("len".to_owned()),
+        // A text written from values is named as the first of them, `literal` where it is given none.
+        "polars.format" => match start.argument("args") {
+            // The list holds expressions only, as the check of the call's arguments says, so what
+            // is not the first of them is no item at all.
+            Some(Value::Many(items)) => match items.first() {
+                Some(Value::Expression(first)) => key_name(first, questions)?,
+                _ => Some("literal".to_owned()),
+            },
+            _ => Some("literal".to_owned()),
+        },
+        // The places where a condition holds are named as the condition is.
+        "polars.arg_where" => match start.argument("condition") {
+            Some(Value::Expression(condition)) => key_name(condition, questions)?,
+            _ => None,
         },
         // What reads two expressions together is named as the first of them, which Python's
         // function takes as `a`, or as `y` for an angle.
