@@ -397,8 +397,6 @@ impl Fixture {
     }
 
     fn replace_source(&self) {
-        use std::os::unix::fs::MetadataExt;
-
         let changed = self.file("changed");
         let before = fs::metadata(&changed).unwrap();
         let staged = self.file("staged");
@@ -413,7 +411,11 @@ impl Fixture {
         let after = fs::metadata(changed).unwrap();
         assert_eq!(before.len(), after.len());
         assert_eq!(before.modified().unwrap(), after.modified().unwrap());
-        assert_ne!(before.ino(), after.ino());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            assert_ne!(before.ino(), after.ino());
+        }
     }
 
     fn result(&self, engine: &TestEngine, expected: &[&str]) -> EngineFrame {
@@ -672,6 +674,73 @@ fn replacing_a_source_at_the_same_path_rebuilds_only_its_dependents() {
 }
 
 #[test]
+fn editing_a_source_without_changing_size_or_mtime_rebuilds_only_its_dependents() {
+    let fixture = Fixture::new();
+    let engine = TestEngine::new();
+    fixture.result(&engine, &["22"]);
+    fixture.assert_cold_walk(&engine, 0);
+
+    let path = fixture.file("changed");
+    let before = path.metadata().unwrap();
+    let modified = before.modified().unwrap();
+    fs::write(&path, "amount\n31\n42\n").unwrap();
+    fs::File::options()
+        .write(true)
+        .open(&path)
+        .unwrap()
+        .set_times(FileTimes::new().set_modified(modified))
+        .unwrap();
+    let after = path.metadata().unwrap();
+    assert_eq!(after.len(), before.len());
+    assert_eq!(after.modified().unwrap(), modified);
+
+    fixture.result(&engine, &["31", "42"]);
+    let rebuilt = engine.take_observations();
+    assert_eq!(scans(&rebuilt), [(0, path.as_path())]);
+    assert_eq!(plans(&rebuilt), [0]);
+}
+
+#[cfg(windows)]
+#[test]
+fn only_drive_spellings_that_name_the_native_scan_can_reuse_work() {
+    let scratch = Scratch::new();
+    let verbatim = scratch.file("source");
+    let verbatim_only = verbatim.with_file_name("source.csv ");
+    fs::write(&verbatim, "amount\n11\n22\n").unwrap();
+    fs::write(&verbatim_only, "amount\n33\n44\n").unwrap();
+    let drive = Path::new(verbatim.to_str().unwrap().strip_prefix(r"\\?\").unwrap());
+
+    for (path, reusable) in [
+        (drive, true),
+        (verbatim.as_path(), true),
+        (verbatim_only.as_path(), false),
+    ] {
+        let mut session = Session::new(1);
+        let transform = add_filter(&mut session, path);
+        let cache = WorkedCache::default();
+        let engine = TestEngine::new();
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
+        let context =
+            EngineContext::<dyn dageist_engine_contract::GraphEngine>::new(&engine, &request);
+
+        let (worked, mut stage) = session.work_out_cached(context, &cache).unwrap();
+        assert_output(&worked, &engine, &request, &transform, &["22"]);
+        assert_eq!(scans(&engine.take_observations()), [(0, path)]);
+        assert!(stage.revalidate_files());
+        cache.publish(&mut stage, &engine);
+
+        let (worked, _) = session.work_out_cached(context, &cache).unwrap();
+        assert_output(&worked, &engine, &request, &transform, &["22"]);
+        let observed = engine.take_observations();
+        if reusable {
+            assert!(scans(&observed).is_empty(), "a warm scan of {path:?}");
+        } else {
+            assert_eq!(scans(&observed), [(0, path)]);
+        }
+    }
+}
+
+#[test]
 fn replacing_an_engine_generation_cannot_restore_its_worked_handles() {
     let fixture = Fixture::new();
     let engine = TestEngine::new();
@@ -785,24 +854,27 @@ fn a_transient_directory_exchange_cannot_publish_a_plan_over_a_warm_source() {
 }
 
 fn assert_transient_directory_exchange(boundary: ReadBoundary) {
-    use std::os::unix::fs::MetadataExt;
-
     let scratch = Scratch::new();
     let exchange = DirectoryExchange::new(&scratch);
     let path = exchange.source.clone();
     let version = || {
-        let parent = path.parent().unwrap().metadata().unwrap();
         let file = path.metadata().unwrap();
-        (
-            parent.dev(),
-            parent.ino(),
-            file.dev(),
-            file.ino(),
-            file.len(),
-            file.modified().unwrap(),
-            file.ctime(),
-            file.ctime_nsec(),
-        )
+        let version = (fs::read(&path).unwrap(), file.modified().unwrap());
+        #[cfg(unix)]
+        let version = {
+            use std::os::unix::fs::MetadataExt;
+            let parent = path.parent().unwrap().metadata().unwrap();
+            (
+                version,
+                parent.dev(),
+                parent.ino(),
+                file.dev(),
+                file.ino(),
+                file.ctime(),
+                file.ctime_nsec(),
+            )
+        };
+        version
     };
     let original = version();
     let mut session = Session::new(1);

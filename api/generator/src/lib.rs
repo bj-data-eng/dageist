@@ -320,6 +320,7 @@ pub const DAGEIST: Workspace<'static> = Workspace {
                     "Win32_Graphics_Gdi",
                     "Win32_Security_Authorization",
                     "Win32_System_Com",
+                    "Win32_System_Environment",
                     "Win32_System_LibraryLoader",
                     "Win32_System_Registry",
                     "Win32_System_Time",
@@ -334,7 +335,7 @@ pub const DAGEIST: Workspace<'static> = Workspace {
                     "Win32_UI_WindowsAndMessaging",
                 ],
                 only_in_release: &[],
-                reason: "Tauri's menus, file dialogs and window effects, winreg and gix use additional Windows APIs",
+                reason: "Tauri's menus, file dialogs and window effects, winreg, gix and the Windows source-stamp dependency use additional Windows APIs",
             },
             ExpectedFeatures {
                 package: "zlib-rs",
