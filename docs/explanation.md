@@ -415,8 +415,10 @@ optimisation, one codegen unit, no debug information, and the SQL parser
 optimised for size. Its symbols are stripped. Panics still unwind: Polars'
 streaming executor catches the panics of its tasks, and so does the engine worker, which answers a panic of Polars as
 the typed failure "Polars panicked" with its message and where it was raised, and then finishes, since a panic can
-leave what Polars shares broken. The walk is to refuse a chain that makes Polars panic or crash whatever its values,
-before Polars is asked; some such chains are not refused yet, and the explanation lists them. A value that makes an
+leave what Polars shares broken. The walk refuses a chain Polars is meant to refuse before Polars is asked, also where
+Polars panics on it instead, and allows a chain Polars is meant to accept even where it panics whatever its values,
+which is a Polars bug the worker answers as any panic, as
+[what the tables are checked against](#what-the-tables-are-checked-against) says. A value that makes an
 otherwise valid chain fail, such as a date past the dates a date holds, is not refused: the worker answers the panic,
 the client starts another worker and asks again the calls that were beside it, and the grids hold the cells in a
 `Known` line that names the outcome "Polars panicked".
@@ -1711,7 +1713,7 @@ wait for a list kind, and `Expr.item` is not catalogued; `left_out.rs` gives the
 ### What Polars Panics On Of A Size Or A Count
 
 A panic of Polars is answered by the worker as the failure "Polars panicked" and the worker is replaced, and the handles it
-held go stale. A chain that panics whatever its values are is refused by a rule. Three calls panic on a size or a count that
+held go stale. A chain Polars is meant to refuse is refused by a rule, also where Polars panics on it instead. Three calls panic on a size or a count that
 a document can give, which is a value and no chain, and the engine refuses each before Polars is asked, so that the refusal
 names the part the view can name and no worker is replaced for it:
 
@@ -3526,8 +3528,14 @@ corrected: a place deeper than two positions judged by its first two, a start ju
 on the dtype it was measured on, the options chosen not told, and a single value
 beside a column in a key offered. Their cases are kept, as replays that check.
 
-**Where Polars panics on a form in some places.** A second, narrow kind of
-strictness is allowed: where Polars panics on a form in some places, the walk may
+**Where Polars panics.** The walk models what Polars is meant to accept, not its
+bugs. A chain Polars is meant to accept is allowed even where it panics whatever its
+values: the worker answers "Polars panicked", the step is avoided, and a grid names
+the cells with a `Known` line as a Polars bug candidate. A chain Polars is meant to
+refuse but panics on instead is refused by a rule. What Polars is meant to accept is
+read from its documentation and typing, from the same chain in another place or
+engine, and from upstream's answer. A second, narrow kind of strictness is allowed:
+where Polars panics in some places on a form it is meant to refuse, the walk may
 require the safe typed form everywhere, and a grid names the cells Polars answers
 with a `Known` line, so that the walk need not follow the form to each place and
 call that reads it; the shift of a moment filled with a number typed without a dtype
