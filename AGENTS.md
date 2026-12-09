@@ -253,9 +253,16 @@ leaves out.
 - **The engine stays strict where Polars skips a part.** A refusal of a part
   Polars does not evaluate is stricter by design, not a gap to close;
   [the explanation](docs/explanation.md#what-the-tables-are-checked-against)
-  gives the rule. Where Polars panics on a form in some places, the walk may
-  require the safe typed form everywhere, and a grid names it with a `Known`
-  line.
+  gives the rule. Where Polars panics in some places on a form it is meant to
+  refuse, the walk may require the safe typed form everywhere, and a grid
+  names it with a `Known` line.
+- **The walk models what Polars is meant to accept, not its bugs.** A chain
+  Polars is meant to accept is allowed, even where it panics whatever its
+  values: the worker reports "Polars panicked", and the grid names the cells
+  with a `Known` line as a Polars bug candidate. A chain Polars is meant to
+  refuse but panics on instead, such as a text given as an offset, is refused
+  by a rule. Polars' documentation and typing, the same chain in another place
+  or engine, and upstream's answer show what it is meant to accept.
 
 ## Command Inventory
 
@@ -389,9 +396,10 @@ cargo clippy --offline --locked -p dageist-polars-fuzz --all-targets --no-deps -
 
 A grid's cells can also be judged a second time by the real worker, the process the application runs, which
 `DAGEIST_GRID_WORKER` asks for and names by absolute path: an optional check on request, which no change requires.
-A grid not wired for it says `worker parity: not wired into this grid` in its tally. The walk is to
-refuse a chain that makes Polars panic or crash whatever its values, by a rule, and does not refuse a value that makes
-an otherwise valid chain fail; some such chains are not refused yet, and the explanation lists them. What a value
+A grid not wired for it says `worker parity: not wired into this grid` in its tally. The walk
+refuses, by a rule, a chain Polars is meant to refuse, also where Polars panics on it instead; it allows a chain
+Polars is meant to accept even where it panics whatever its values, which is a Polars bug, and does not refuse a value
+that makes an otherwise valid chain fail. What a panic or a value
 sets off is the cell's outcome, which a `Known` line names with its reason like any other: the worker answers a panic
 of Polars as the typed failure "Polars panicked" and is replaced, a grid in process records "Polars panicked" for a
 panic Polars catches on its own threads too and stops, naming the cell, where Polars answers a known question otherwise
