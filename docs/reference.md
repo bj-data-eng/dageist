@@ -219,8 +219,8 @@ in the application's cache folder. It finds that folder from the platform's
 cache folder and the identifier in `tauri.conf.json`, as Tauri does. A test
 holds the two equal. On Windows, builds with `embedded-polars` use the console
 subsystem for redirected worker pipes. Builds without that feature use
-`windows_subsystem = "windows"` when debug assertions are disabled. Windows
-runtime qualification remains open. [Windows parity](https://github.com/bj-data-eng/dageist/issues/204)
+`windows_subsystem = "windows"` when debug assertions are disabled. The
+`embedded-polars` console was checked on Windows. [Windows parity](https://github.com/bj-data-eng/dageist/issues/204)
 
 In the view, [bridge.ts](../ui/packages/host/src/bridge.ts) is the bridge host:
 it posts to `/bridge/<command>` on the page's own origin, and

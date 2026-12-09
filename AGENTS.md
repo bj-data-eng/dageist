@@ -160,7 +160,7 @@ planned.
 Dageist is developed and tested on macOS. Code that touches files, locks, paths,
 processes, dialogs or window chrome records any assumption that may not hold on
 Windows in the body of
-[#204](https://github.com/bj-data-eng/dageist/issues/204), for a later pass on
+[#396](https://github.com/bj-data-eng/dageist/issues/396), for a later pass on
 Windows.
 
 ## Backward Compatibility
