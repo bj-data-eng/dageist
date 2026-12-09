@@ -1336,8 +1336,7 @@ DAGEIST_GRID_WORKER="$worker" pisct run --timeout-seconds 600 -- \
   a_cell_that_panics_polars_in_the_worker_is_answered_as_a_panic_and_the_next_cell_is_served
 ```
 
-The tests that run a shell script as a worker are for Unix; the Windows pass tracks them in
-[#204](https://github.com/bj-data-eng/dageist/issues/204).
+On Windows, the tests that run a shell script as a worker run a PowerShell script instead.
 
 To run one grid through the worker, name it as the test of its file; to see its tally, add `--nocapture`:
 

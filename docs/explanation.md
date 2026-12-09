@@ -4866,8 +4866,8 @@ The worker holds `PolarsSession` through graceful shutdown. On a crash the
 pinned cleaner removes dead-process spill directories at the next startup,
 skipping live siblings. Stored files stay available. Sample generation takes
 a per-cache file lock through readiness and publication, and recovers its own
-staging files after the old worker exits. Windows runtime qualification of
-pipe inheritance, no-window launch, locks and cleanup remains open.
+staging files after the old worker exits. Pipe inheritance, no-window launch,
+locks and cleanup were checked on Windows.
 [Polars startup and spill cleanup](../crates/dageist-polars/src/startup.rs),
 [Windows parity](https://github.com/bj-data-eng/dageist/issues/204)
 
