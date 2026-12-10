@@ -36,6 +36,9 @@ pub struct Chosen<'a> {
     pub(super) zfill_too_wide: Option<LimitExceeded>,
     /// The rule and the words that refuse the week mask the call is given, where it is one.
     pub(super) week_mask: Option<&'a (Rule, String)>,
+    /// The rule and the words that refuse the lists of texts `replace_many` is given, where they are
+    /// typed in.
+    pub(super) replacement_lists: Option<&'a (Rule, String)>,
     pub(super) time_zones: &'a [(&'a str, Option<&'a str>)],
     pub(super) unit: Option<TimeUnit>,
     pub(in crate::allowed) width: Option<usize>,
@@ -165,6 +168,14 @@ impl<'a> Chosen<'a> {
     #[must_use]
     pub const fn with_week_mask(mut self, refused: Option<&'a (Rule, String)>) -> Self {
         self.week_mask = refused;
+        self
+    }
+
+    /// The refusal of the two lists of texts `replace_many` is given, which the rules
+    /// `replacement-lists-hold-no-null` and `replacement-list-meets-the-patterns` hold.
+    #[must_use]
+    pub const fn with_replacement_lists(mut self, refused: Option<&'a (Rule, String)>) -> Self {
+        self.replacement_lists = refused;
         self
     }
 

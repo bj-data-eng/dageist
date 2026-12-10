@@ -647,6 +647,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         Build::Expression(strings::str_contains),
     ),
     (
+        "Expr.str.contains_any",
+        Build::Expression(strings::str_contains_any),
+    ),
+    (
         "Expr.str.count_matches",
         Build::Expression(strings::str_count_matches),
     ),
@@ -668,7 +672,15 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         "Expr.str.extract_groups",
         Build::Expression(strings::str_extract_groups),
     ),
+    (
+        "Expr.str.extract_many",
+        Build::Expression(strings::str_extract_many),
+    ),
     ("Expr.str.find", Build::Expression(strings::str_find)),
+    (
+        "Expr.str.find_many",
+        Build::Expression(strings::str_find_many),
+    ),
     (
         "Expr.str.from_code_point",
         Build::Expression(unary::str_from_code_point),
@@ -700,6 +712,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     (
         "Expr.str.replace_all",
         Build::Expression(strings::str_replace_all),
+    ),
+    (
+        "Expr.str.replace_many",
+        Build::Expression(strings::str_replace_many),
     ),
     ("Expr.str.reverse", Build::Expression(unary::str_reverse)),
     ("Expr.str.slice", Build::Expression(strings::str_slice)),

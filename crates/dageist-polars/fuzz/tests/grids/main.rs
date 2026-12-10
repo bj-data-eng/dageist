@@ -45,6 +45,7 @@ mod struct_clip;
 mod struct_fill_key;
 mod taken;
 mod text_conversions;
+mod text_many;
 mod timezone;
 mod two_expressions;
 mod typed_lists;

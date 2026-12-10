@@ -434,11 +434,34 @@ pub enum Rule {
     /// no rows, as a value of no supertype with the array, for it works out the schema as a list of an
     /// unknown dtype.
     FlatNumberIsNoList,
+    /// A method that finds many texts at once, `extract_many` or `find_many`, is not asked for matches
+    /// that overlap and for the match that starts first together: Python refuses the two flags set
+    /// before it asks Polars, with "can not match overlapping patterns when leftmost == True", whatever
+    /// the rows.
+    OverlappingIsNotLeftmost,
+    /// What `replace_many` replaces by, where it and the texts it replaces are both lists typed in, is
+    /// one text or as many as the texts it replaces: Polars refuses any other length when it runs,
+    /// with "can't broadcast", on a table with rows or none, in both its engines, and meets the
+    /// lengths before it looks for a null. A null list typed in as either gives nulls before that,
+    /// whatever the other holds. A list that an expression gives is no list typed in, and the rule
+    /// judges no pair of which one is an expression: the rows decide the length of a list that an
+    /// expression of the table's columns gives, and an expression that gives the same list on every
+    /// table is left to Polars as well (#258).
+    ReplacementListMeetsThePatterns,
+    /// Where `replace_many` is given two lists typed in, no text among either holds a null once their
+    /// lengths fit: Polars refuses one with "should not have nulls", whatever the rows. It takes the
+    /// one null of a list of replacements beside no pattern, which is broadcast to nothing, and gives
+    /// nulls where either list is a null list typed in, whatever the other holds. A list that an
+    /// expression gives is no list typed in, and the rule judges no pair of which one is an
+    /// expression: the rows decide what a list that an expression of the table's columns gives
+    /// holds, and an expression that gives the same list on every table is left to Polars as well
+    /// (#258).
+    ReplacementListsHoldNoNull,
 }
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 70] = [
+    pub const ALL: [Self; 73] = [
         Self::AngleIsNotOfAStruct,
         Self::AppendWithoutUpcastMeetsOneDtype,
         Self::ArrayCutIsOfAConstant,
@@ -482,11 +505,14 @@ impl Rule {
         Self::NanosecondMomentHasAYear,
         Self::OneColumnIsNeeded,
         Self::OpenNumberIsNotFloorDividedByANull,
+        Self::OverlappingIsNotLeftmost,
         Self::ParameterTakesOneValue,
         Self::PatternIsValid,
         Self::PivotAggregateGivesOneValue,
         Self::PlaceIsNotAStruct,
         Self::RangeIsValid,
+        Self::ReplacementListMeetsThePatterns,
+        Self::ReplacementListsHoldNoNull,
         Self::ReplacementValuesMatchInNumber,
         Self::RollingKeyMatchesTheValues,
         Self::RollingMinSamplesFitsTheWindow,
@@ -561,6 +587,9 @@ impl Rule {
             Self::ParameterTakesOneValue => "parameter-takes-one-value",
             Self::PatternIsValid => "pattern-is-valid",
             Self::RangeIsValid => "range-is-valid",
+            Self::OverlappingIsNotLeftmost => "overlapping-is-not-leftmost",
+            Self::ReplacementListMeetsThePatterns => "replacement-list-meets-the-patterns",
+            Self::ReplacementListsHoldNoNull => "replacement-lists-hold-no-null",
             Self::ReplacementValuesMatchInNumber => "replacement-values-match-in-number",
             Self::RollingKeyMatchesTheValues => "rolling-key-matches-the-values",
             Self::RollingMinSamplesFitsTheWindow => "rolling-min-samples-fits-the-window",

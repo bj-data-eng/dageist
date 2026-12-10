@@ -152,7 +152,8 @@ fn a_parameter_that_is_needed_without_being_required_is_one_of_which_a_step_give
     // `and_` and `or_`, and of the two bounds of `clip`, which are the expression they follow
     // without one. `fill_null` is refused without a value or a strategy, which is given in place
     // of it, a replacement without what it replaces by: Python's `new` is `NO_DEFAULT` only
-    // for a mapping, which the catalogue does not hold, and the `filter` of an expression, which
+    // for a mapping, which the catalogue does not hold, and so is the `replace_with` of
+    // `str.replace_many`, and the `filter` of an expression, which
     // Python refuses without a predicate or a constraint, and `polars.struct`, which Python
     // refuses without a field, as the horizontal functions do without an expression. An
     // exponentially weighted method over the rows is given the centre of mass where no other way
@@ -182,6 +183,7 @@ fn a_parameter_that_is_needed_without_being_required_is_one_of_which_a_step_give
             ("Expr.or_", "others"),
             ("Expr.replace", "new"),
             ("Expr.replace_strict", "new"),
+            ("Expr.str.replace_many", "replace_with"),
             ("polars.all_horizontal", "exprs"),
             ("polars.any_horizontal", "exprs"),
             ("polars.cum_sum_horizontal", "exprs"),
@@ -218,7 +220,9 @@ fn only_the_parameters_polars_reads_as_one_value_say_how_they_must_be_given_it()
     // Python Polars 2.2.0, in a select: `shift`'s count and fill, `diff`'s count, a percentage change's
     // count, a quantile's and an approximate quantile's share, `top_k`'s and `bottom_k`'s count and
     // the offset and the length of `slice` refuse the rows, a count of values and the one value that
-    // `head` took of one value, with "must be a scalar value". A count of values that `head` takes
+    // `head` took of one value, with "must be a scalar value", and so do the patterns of
+    // `contains_any` and of `replace_many` and what the latter replaces them by, which refuse a list
+    // for each row. A count of values that `head` takes
     // takes any of them. Every expression a range or a repeat takes is read as one value, and
     // refuses the rows, a count and the value that `head` took of one value alike, with "non-scalar
     // start passed" or "must be a scalar value".
@@ -263,6 +267,21 @@ fn only_the_parameters_polars_reads_as_one_value_say_how_they_must_be_given_it()
             ("Expr.shift", "n", catalog::OneValue::Scalar),
             ("Expr.slice", "length", catalog::OneValue::Scalar),
             ("Expr.slice", "offset", catalog::OneValue::Scalar),
+            (
+                "Expr.str.contains_any",
+                "patterns",
+                catalog::OneValue::Scalar
+            ),
+            (
+                "Expr.str.replace_many",
+                "patterns",
+                catalog::OneValue::Scalar
+            ),
+            (
+                "Expr.str.replace_many",
+                "replace_with",
+                catalog::OneValue::Scalar
+            ),
             ("Expr.top_k", "k", catalog::OneValue::Scalar),
             ("Expr.top_k_by", "k", catalog::OneValue::Scalar),
             ("LazyFrame.quantile", "quantile", catalog::OneValue::Scalar),

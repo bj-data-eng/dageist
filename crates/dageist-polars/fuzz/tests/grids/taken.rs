@@ -572,9 +572,34 @@ fn left_out_as_nested(param: &Param) -> Option<String> {
     })
 }
 
+/// Why the patterns of a method of text that matches many of them at once, and what `replace_many`
+/// replaces them by, are no cell of a grid that gives a parameter a value taken of one value: each is
+/// a list of texts, which no value of the sample is, whether it is the one list for the whole column
+/// that `contains_any` and `replace_many` take or also, as `extract_many` and `find_many` take it, a
+/// list for each row, and Polars refuses a flat text.
+fn left_out_as_a_list_of_texts(param: &Param) -> Option<String> {
+    matches!(
+        (param.method(), param.parameter.name()),
+        (
+            "Expr.str.contains_any"
+                | "Expr.str.extract_many"
+                | "Expr.str.find_many"
+                | "Expr.str.replace_many",
+            "patterns"
+        ) | ("Expr.str.replace_many", "replace_with")
+    )
+    .then(|| {
+        "it is a list of texts, which no value of the sample is: one list for the whole column in \
+         `contains_any` and `replace_many`, and in `extract_many` and `find_many` a list for each row \
+         as well; the grids of the methods that match many patterns give each of its forms"
+            .to_owned()
+    })
+}
+
 fn parameters() -> Choices<Param> {
-    let methods =
-        axes::expression_parameters("parameter").keep_unless(|_, param| left_out_as_nested(param));
+    let methods = axes::expression_parameters("parameter")
+        .keep_unless(|_, param| left_out_as_nested(param))
+        .keep_unless(|_, param| left_out_as_a_list_of_texts(param));
     let functions = axes::entries("function", Applies::Function);
     let starts = functions.iter().flat_map(|(_, &entry)| {
         entry
@@ -1085,6 +1110,9 @@ fn a_parameter_that_polars_reads_as_one_value_is_given_one_as_polars_asks_in_a_s
     let frame = sample();
     let parameters = axes::expression_parameters("parameter").keep_unless(|_, param| {
         if let Some(reason) = left_out_as_nested(param) {
+            return Some(reason);
+        }
+        if let Some(reason) = left_out_as_a_list_of_texts(param) {
             return Some(reason);
         }
         param

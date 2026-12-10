@@ -1039,6 +1039,18 @@ label = "as plain text"
 name = "strict"
 label = "refuse a bad pattern"
 
+[entries."Expr.str.contains_any"]
+name = "str.contains_any"
+hint = "true where the text holds any of a list of texts"
+
+[entries."Expr.str.contains_any".parameters.patterns]
+name = "patterns"
+label = "holds any of"
+
+[entries."Expr.str.contains_any".parameters.ascii_case_insensitive]
+name = "ascii_case_insensitive"
+label = "ignore the case of ASCII letters"
+
 [entries."Expr.str.count_matches"]
 name = "str.count_matches"
 hint = "how many times a pattern matches in the text"
@@ -1091,6 +1103,26 @@ hint = "a struct of the text each group of a pattern matched, its fields named a
 name = "pattern"
 label = "pattern"
 
+[entries."Expr.str.extract_many"]
+name = "str.extract_many"
+hint = "the texts of a list that the text holds, in the order they are found"
+
+[entries."Expr.str.extract_many".parameters.patterns]
+name = "patterns"
+label = "texts to find"
+
+[entries."Expr.str.extract_many".parameters.ascii_case_insensitive]
+name = "ascii_case_insensitive"
+label = "ignore the case of ASCII letters"
+
+[entries."Expr.str.extract_many".parameters.overlapping]
+name = "overlapping"
+label = "keep matches that overlap"
+
+[entries."Expr.str.extract_many".parameters.leftmost]
+name = "leftmost"
+label = "take the match that starts first"
+
 [entries."Expr.str.find"]
 name = "str.find"
 hint = "where a pattern first matches, in characters from the start, nothing where it does not"
@@ -1106,6 +1138,26 @@ label = "as plain text"
 [entries."Expr.str.find".parameters.strict]
 name = "strict"
 label = "refuse a bad pattern"
+
+[entries."Expr.str.find_many"]
+name = "str.find_many"
+hint = "the places, in characters, where the texts of a list are found"
+
+[entries."Expr.str.find_many".parameters.patterns]
+name = "patterns"
+label = "texts to find"
+
+[entries."Expr.str.find_many".parameters.ascii_case_insensitive]
+name = "ascii_case_insensitive"
+label = "ignore the case of ASCII letters"
+
+[entries."Expr.str.find_many".parameters.overlapping]
+name = "overlapping"
+label = "keep matches that overlap"
+
+[entries."Expr.str.find_many".parameters.leftmost]
+name = "leftmost"
+label = "take the match that starts first"
 
 [entries."Expr.str.head"]
 name = "str.head"
@@ -1194,6 +1246,26 @@ label = "with"
 [entries."Expr.str.replace_all".parameters.literal]
 name = "literal"
 label = "as plain text"
+
+[entries."Expr.str.replace_many"]
+name = "str.replace_many"
+hint = "replace each text of a list that is found by the text of the same place in another"
+
+[entries."Expr.str.replace_many".parameters.patterns]
+name = "patterns"
+label = "texts to replace"
+
+[entries."Expr.str.replace_many".parameters.replace_with]
+name = "replace_with"
+label = "replaced by"
+
+[entries."Expr.str.replace_many".parameters.ascii_case_insensitive]
+name = "ascii_case_insensitive"
+label = "ignore the case of ASCII letters"
+
+[entries."Expr.str.replace_many".parameters.leftmost]
+name = "leftmost"
+label = "take the match that starts first"
 
 [entries."Expr.str.reverse"]
 name = "str.reverse"

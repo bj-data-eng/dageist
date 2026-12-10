@@ -114,11 +114,6 @@ pub fn left_out() -> &'static [LeftOut] {
 //
 // Items marked `NotYetCatalogued` that wait for something, and what:
 //
-// - `Expr.str.contains_any`, `replace_many`, `extract_many` and `find_many` take a list of literal
-//   patterns, which Polars matches all at once with Aho-Corasick. A pattern here is one regular
-//   expression typed in. A list of texts is a value `polars.lit` types in, but these methods read
-//   it as the patterns of one match, not as a value for each row, which no grid holds to Polars
-//   yet, and they wait for their own.
 // - The `*_ranges` functions, `polars.date_ranges`, `datetime_ranges`, `time_ranges`, `int_ranges` and
 //   `linear_spaces`, give a list of values for each row, which waits for a list kind: a step has no
 //   way yet to hold or draw a list that is made of its rows. The functions that give one range, with a
@@ -348,12 +343,8 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.sample", Reason::NotYetCatalogued),
     LeftOut::new("Expr.set_sorted", Reason::NotYetCatalogued),
     LeftOut::new("Expr.shuffle", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.str.contains_any", Reason::NotYetCatalogued),
     LeftOut::new("Expr.str.decode", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.str.extract_many", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.str.find_many", Reason::NotYetCatalogued),
     LeftOut::new("Expr.str.json_decode", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.str.replace_many", Reason::NotYetCatalogued),
     LeftOut::new("Expr.struct.__getitem__", Reason::NotYetCatalogued),
     LeftOut::new("Expr.struct.eval", Reason::NotYetCatalogued),
     LeftOut::new("Expr.struct.with_fields", Reason::NotYetCatalogued),

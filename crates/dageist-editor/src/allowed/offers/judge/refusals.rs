@@ -5,8 +5,8 @@ use dageist_catalog::Applies;
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::{
     Representative, forbids, forbids_an_array_cut_of, forbids_argument, forbids_constants,
-    forbids_conversion, forbids_decay, forbids_numbers, forbids_receiver, rule_refusal,
-    rule_refusal_because,
+    forbids_conversion, forbids_decay, forbids_match_flags, forbids_numbers, forbids_receiver,
+    rule_refusal, rule_refusal_because,
 };
 use dageist_engine_contract::polars::{MomentDtype, QueryError, QuestionContext};
 use dageist_engine_contract::{
@@ -87,6 +87,14 @@ pub(super) fn by_rules(
     // A week mask that is not seven flags, or has no day on, is refused whatever the dates are.
     if let Some((rule, said)) = chosen.week_mask {
         return Some(rule_refusal_because(*rule, said));
+    }
+    // The lists of texts `replace_many` is given are checked as they are typed in, before Polars.
+    if let Some((rule, said)) = chosen.replacement_lists {
+        return Some(rule_refusal_because(*rule, said));
+    }
+    // Matches that overlap are not asked for with the match that starts first: Python refuses it.
+    if let Some((rule, said)) = forbids_match_flags(id, chosen.options) {
+        return Some(rule_refusal_because(rule, &said));
     }
     // An array cut as an array needs constants, which Polars refuses when it builds the cut, and a
     // place typed in is within the array's width, which it refuses where it reads the schema.

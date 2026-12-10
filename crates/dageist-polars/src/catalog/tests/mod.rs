@@ -15,6 +15,7 @@ mod gathering;
 mod grouping;
 mod horizontal;
 mod list_pairs;
+mod many_patterns;
 mod maths;
 mod nulls;
 mod parsing;

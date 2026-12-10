@@ -973,23 +973,23 @@ What Polars does with each is what the tables say, and some of it is not what a 
   each class, each place and each `return_dtype` to Polars, and name what is left to the issues
   that name it.
 
-The methods of text are three families beside these, and three tests stand in Comparison. Each is
-Polars' own name with `str.` in front of it, as `dt.` is for dates and times, and the editor shows
-it so: `str.to_lowercase`, `str.strip_chars`, `str.zfill`, and the rest. Text holds the methods
-that give text: the case (`str.to_lowercase`, `str.to_uppercase`, `str.to_titlecase`), the trims
-(`str.strip_chars`, `str.strip_chars_start`, `str.strip_chars_end`, `str.strip_prefix`,
-`str.strip_suffix`), the padding (`str.pad_start`, `str.pad_end`, `str.zfill`), `str.reverse`, and,
-with the methods that take a pattern [below](#the-pattern-kind), `str.replace`, `str.replace_all` and
-`str.escape_regex`. Pieces holds the methods that take text apart or measure it: `str.slice`, `str.head` and
-`str.tail`, the lengths `str.len_chars` and `str.len_bytes`, `str.split` and `str.join`. The
-tests, `str.starts_with` and `str.ends_with`, give true or false, so they stand in Comparison with
-`is_between` and `is_close`, where a person who wants a filter looks first, as does `str.contains`.
-One family of the methods that give text, take it apart or measure it would be the longest list the
-popover shows, which is how a method is found by its name; Text of fifteen, Pieces of seven and Search
-of five keep each short, with what changes text apart from what measures or splits it and from what
-finds a pattern in it, and a method is swapped for another of its family that takes the same
-arguments, as the three cases take none and the three trims take `characters`. The hints are
-where the plain words go: "length in characters", "add zeros at the start up to a length".
+The methods of text are three families beside these, and four tests stand in Comparison. Each is Polars' own
+name with `str.` in front of it, as `dt.` is for dates and times, and the editor shows it so:
+`str.to_lowercase`, `str.strip_chars`, `str.zfill`, and the rest. Text holds the methods that give text: the
+case (`str.to_lowercase`, `str.to_uppercase`, `str.to_titlecase`), the trims (`str.strip_chars`,
+`str.strip_chars_start`, `str.strip_chars_end`, `str.strip_prefix`, `str.strip_suffix`), the padding
+(`str.pad_start`, `str.pad_end`, `str.zfill`), `str.reverse`, and, with the methods that take a pattern
+[below](#the-pattern-kind), `str.replace`, `str.replace_all` and `str.escape_regex`, and `str.replace_many`,
+which takes a list of literal texts. Pieces holds the methods that take text apart or measure it:
+`str.slice`, `str.head` and `str.tail`, the lengths `str.len_chars` and `str.len_bytes`, `str.split` and
+`str.join`. The tests, `str.starts_with` and `str.ends_with`, give true or false, so they stand in Comparison
+with `is_between` and `is_close`, where a person who wants a filter looks first, as do `str.contains` and
+`str.contains_any`. One family of the methods that give text, take it apart or measure it would be the
+longest list the popover shows, which is how a method is found by its name; Text of seventeen, Pieces of ten
+and Search of seven keep each short, with what changes text apart from what measures or splits it and from
+what finds a pattern in it, and a method is swapped for another of its family that takes the same arguments,
+as the three cases take none and the three trims take `characters`. The hints are where the plain words go:
+"length in characters", "add zeros at the start up to a length".
 
 What Polars does with each is what the tables say, and some of it is not what a name suggests:
 
@@ -1945,13 +1945,14 @@ for the size limit of the compile it does not make. A dependency on `regex` or `
   `literal` is false, as one is; a column of them is Polars' to check when the rows run.
 
 What the methods are, and the families that hold them. Each is Polars' own name with `str.` in front of it.
-`str.contains`, a test that gives true or false, stands in Comparison with `str.starts_with`, where a person
-who wants a filter looks first. `str.find`, `str.count_matches`, `str.extract`, `str.extract_all` and
-`str.extract_groups` are a family of their own, Search, since each takes the pattern and gives what it
-found, a place, a count, a piece, the pieces or the groups, and a method is swapped for another of its
-family that takes the same arguments, so the pattern stays when what is wanted of it changes. `str.replace`,
-`str.replace_all` and `str.escape_regex` give text, so they are in Text, which has fifteen methods, as many as
-Trigonometry and Comparison, and fewer than the longest list one family of all the methods of text would be.
+`str.contains` and `str.contains_any`, tests that give true or false, stand in Comparison with `str.starts_with`,
+where a person who wants a filter looks first. `str.find`, `str.find_many`, `str.count_matches`, `str.extract`,
+`str.extract_all`, `str.extract_many` and `str.extract_groups` are a family of their own, Search, since each takes
+the pattern and gives what it found, a place, the places, a count, a piece, the pieces or the groups, and a method
+is swapped for another of its family that takes the same arguments, so the pattern stays when what is wanted of it
+changes. `str.replace`, `str.replace_all`, `str.replace_many` and `str.escape_regex` give text, so they are in Text,
+which has seventeen methods, two more than Trigonometry, and fewer than the longest list one family of all the
+methods of text would be.
 
 What Polars does with each is what the tables say, and some of it is not what a name suggests:
 
@@ -1987,9 +1988,71 @@ What Polars does with each is what the tables say, and some of it is not what a 
 - `str.escape_regex` puts a backslash before each character that has a meaning in a pattern. Python's
   `polars.escape_regex` gives a Python string, and not an expression, so it is no start the catalogue has, and
   is left out as never offered: `literal` and the method give a step what it needs.
-- Left for later: `str.contains_any`, `str.replace_many`, `str.extract_many` and `str.find_many`, which take a
-  list of literal patterns that Polars matches all at once, wait for a kind that holds a list of texts, typed or
-  connected.
+- `str.contains_any`, `str.extract_many`, `str.find_many` and `str.replace_many` match a list of literal texts all
+  at once, which [the next section](#the-methods-that-match-many-patterns) describes.
+
+#### The Methods That Match Many Patterns
+
+`str.contains_any(patterns, *, ascii_case_insensitive)`, `str.extract_many(patterns, *, ascii_case_insensitive,
+overlapping, leftmost)`, `str.find_many(...)` with the same parameters and `str.replace_many(patterns, replace_with,
+*, ascii_case_insensitive, leftmost)` are built as Python Polars 2.2.0 builds them. `contains_any` is in Comparison
+with `str.contains`, `extract_many` and `find_many` in Search and `replace_many` in Text. The patterns are literal
+texts: no pattern is read as a regular expression, so none is held to the pattern kind. `ascii_case_insensitive`
+makes the letters of the ASCII range match either case, `leftmost` takes the match that starts first and not the one
+that ends first (`["ab", "a"]` finds `"a"` in `"abc"`, and `"ab"` where `leftmost` is set), and `overlapping`
+keeps the matches that overlap. Python takes a mapping of patterns to what replaces them as the first argument of
+`replace_many`, as sugar for the two lists; a step holds no mapping, so it gives the two lists and Python's
+`NO_DEFAULT` of `replace_with` is a parameter a call is refused without. `extract_many` and `find_many` are marked
+unstable in Python, which the catalogue does not model. `Expr.bin.find_many` waits for the binary dtype
+([#237](https://github.com/bj-data-eng/dageist/issues/237)).
+
+What Polars does with each, as the grids of `text_many.rs` hold it:
+
+- Only text is a receiver. Polars refuses every other class at the schema, a categorical, an enum, a binary, a list
+  of text, an array and a struct among them; the tables have no class for the first three, so the walk cannot tell
+  and does not offer the call there (issue [237](https://github.com/bj-data-eng/dageist/issues/237)).
+- The patterns are a list of text: a list typed in with `lit`, a list with a null among its elements,
+  `lit(None, dtype=List(String))`, or a column imploded once. A list of nothing, `lit([])`, is a `List(Null)`,
+  which Polars refuses, as it does a list of another dtype, and a text given in place of a list, which it asks to
+  be wrapped by `implode`; `lit([], dtype=List(String))` is a list of no text, which it takes. `contains_any` and
+  `replace_many` read the patterns, and `replace_many` what replaces them, as one list for the whole column: a list
+  for each row, made by `concat_list`, is refused at the schema with "must be a scalar value", which is
+  `parameter-takes-one-value`. `extract_many` and `find_many` take a list for each row as well, and refuse one of as
+  many rows as the table does not hold when the rows run, which the data decide.
+- What each gives: `contains_any` a `Boolean`, `find_many` a list of `UInt32`, the places in characters,
+  `extract_many` a list of text and `replace_many` text. A null receiver gives a null, and `contains_any` of a
+  receiver with no pattern in it gives false.
+- `overlapping` and `leftmost` together are refused by Python before it asks Polars, with "can not match overlapping
+  patterns when leftmost == True", whatever the texts: the rule `overlapping-is-not-leftmost`, for `extract_many` and
+  `find_many`. The other methods take no such flag.
+- `replace_many` meets its two lists in an order of its own. A null list typed in, `lit(None, dtype=List(String))`,
+  as either list gives nulls whatever the other holds, and is read no further. Otherwise what replaces is one text
+  or as many as the patterns, which Polars refuses otherwise when the step runs, with "can't broadcast", on a table
+  with rows or none, in both its engines: the rule `replacement-list-meets-the-patterns`. Then no null is among
+  them, refused with "should not have nulls": the rule `replacement-lists-hold-no-null`, except that the one null
+  of a list of replacements beside a list of no patterns is broadcast to nothing, and Polars takes it. Both rules
+  judge a pair of lists typed in and no other. Where one is an expression of the table's columns, the rows decide
+  what it gives: it may be empty, a null list, of any length, and hold a null, and Polars takes the pair for some
+  rows whatever the other list holds, as it takes an empty list of patterns beside `[null]` and a null list beside
+  anything. Where one is an expression that gives the same list on every table, a list typed in taken as its first
+  value or a column filtered to no rows and imploded, the rows decide nothing, and Polars refuses or takes the pair
+  on every table that has rows as it does the same pair typed in; the rules could judge those and do not, a gap of
+  the walk ([#258](https://github.com/bj-data-eng/dageist/issues/258)). So the walk refuses nothing of a pair of
+  which one is an expression, and leaves it to Polars, which refuses it when it runs where the list does not fit or
+  holds a null. A replacement of a text, or of a dtype that is no list of text, is refused at the schema.
+- What the data decide is left to Polars, with a control that runs it: an imploded column holds a null in the rows
+  of the world, which `replace_many` refuses, the length of what a column of lists or an implode gives is the rows',
+  which `replace_many` refuses when it is neither one nor the number of patterns, and where it differs on a table
+  of no rows the in-memory engine refuses and the streaming engine does not. A column filtered to no rows and
+  imploded is a list of no text on any table, and a list typed in taken as the first value of an expression is
+  that list on any table: the rows decide neither, and the walk does not read them, for it reads only a list typed
+  in ([#258](https://github.com/bj-data-eng/dageist/issues/258)). The grids cross them with every list typed in on
+  both sides, and name what Polars refuses of them for that gap. On a table of no rows the in-memory engine refuses
+  such a pair and the streaming engine does not run it.
+- Polars panics in `extract_many` with an empty text among the patterns over a text of characters of more than one
+  byte, cutting inside one ("start byte index 1 is not a char boundary"). The call is meant to be accepted, so the
+  walk allows it, and the grid names the cells as a Polars bug candidate (issue
+  [292](https://github.com/bj-data-eng/dageist/issues/292)); the worker reports "Polars panicked".
 
 The catalogue holds the twenty steps, the expression methods the storyboard
 uses, the aggregates `sum`, `min`, `max` and `len`, the six comparisons and the six
@@ -2524,7 +2587,7 @@ The census holds:
 - The 67 classes of dtype, the 3 shapes of a value, the 3 kinds of place and the
   4 states of a condition.
 - The 5 causes of a refusal, the 3 sources it comes from, its 3 stages and the
-  70 rules the engine holds that Polars does not, each with what it says.
+  73 rules the engine holds that Polars does not, each with what it says.
 - The 4 outcomes of a step, the 4 states of its rows, which are not counted, not
   reached, counted and failed, and the 19 states a step can be reported in: its
   outcome, the cause where it was refused, its rows, and what came before it,
@@ -3242,6 +3305,9 @@ and referenced from the lines of the context table they govern:
 | `filter-predicate-is-boolean` | A filter's predicate is a `Boolean`, and so is what a condition in it gives. Polars refuses a chain that ends in anything else, but a method that is not a `Boolean` may stand partway through one. |
 | `arrays-meet-at-one-width` | Arrays that meet, as the operands of a method or the values of a condition, and give an array, or that one is looked up in, or that are joined into a list by `list.concat` or multiplied by their places by `arr.dot`, are of one width, which is known. Polars refuses to add an array of two to one of three or to look one up in the other, and gives a list where it fills one with the other or takes one for a value of a condition and the other for another, where the tables, which write one width, give an array. `arr.dot` of two widths is refused when Polars works out the schema; `list.concat` of two widths is refused only when the rows run, and it takes them on a table with no rows. An array of `Null` given to `list.concat` as an operand is a null for each place, whatever its width, and is allowed; as the array that `concat` follows it is the width it is, and Polars refuses it beside an array of another width. The walk carries the width of each array. |
 | `flat-number-is-no-list` | A number typed in without a dtype is not given as the places `list.gather` takes, as the other array of `arr.dot`, or to an array that `list.concat` joins it to, whichever stands first. Polars refuses `list.gather` and `arr.dot` of it when it works out the schema, as a flat value where a list of whole numbers or an array is wanted, so a table with no rows refuses it too. It takes `list.concat` of it at the schema, as a list of an unknown dtype, and refuses it when the step runs, as a value of no supertype with the array, even on a table with no rows. Both engines refuse it, whatever the values. Type the places in as a list, the other array with `to_array`, or take a column. |
+| `overlapping-is-not-leftmost` | `extract_many` and `find_many` are not asked for matches that overlap and for the match that starts first together. Python refuses the two flags set before it asks Polars, with "can not match overlapping patterns when leftmost == True", whatever the texts and the rows. |
+| `replacement-list-meets-the-patterns` | What `replace_many` replaces by, where it and the texts it replaces are both lists typed in, is one text or as many as the texts it replaces: Polars refuses any other length when the step runs, with "can't broadcast Series", on a table with rows or none, in both its engines, and meets the lengths before it looks for a null. A null list typed in as either gives nulls before that, whatever the other holds, which the rule does not refuse. The rule reads only lists typed in: where either list is an expression, whether the lengths fit is what the list it gives decides, which the rows decide for an expression of the table's columns and is the same on every table for one such as a list typed in taken as its first value, so the walk refuses no such pair and leaves it to Polars, which refuses it when the step runs if the lists do not fit. |
+| `replacement-lists-hold-no-null` | Where `replace_many` is given two lists typed in, no text among either holds a null once their lengths fit. Polars refuses a null among the texts it replaces, and one among what replaces them, with "'patterns'/'replace_with' should not have nulls", whatever the texts and the rows, in both its engines. It takes the one null of a list of replacements beside a list typed in of no texts to replace, which is broadcast to nothing, and it gives nulls where either list is a null list typed in, whatever the other holds, which the rule does not refuse. The rule reads only lists typed in: where either list is an expression, whether it is a null list or a null stands in it is what the list it gives decides, which the rows decide for an expression of the table's columns and is the same on every table for one such as a list typed in taken as its first value, so the walk refuses no such pair and leaves it to Polars, which refuses it when the step runs if a null stands among the texts. |
 | `element-dtype-is-measured` | A method whose answer depends on the element dtype of a list or an array, which `SENSITIVE` names, is given one the tables measure it on: whole numbers, floats, text, booleans, dates and datetimes. For another list or array Polars is not asked, since it panics on some, as on `diff` of an array of `Null` and on arithmetic of a list of `Null` with a null. A document that holds such a call is refused before it runs. |
 | `array-cut-is-of-a-constant` | The offset and the length of the first values, the last values and a part of an array cut as an array, with `as_array` set, are constant whole numbers: a number typed in with or without a whole number dtype, a cast of one to a whole number dtype, or a difference of such numbers. Polars reads them from the expressions as they are typed, refuses a column, a number with a fraction typed in without a whole number dtype, a text or a null when it builds the expression, saying that the offset or the length must be a constant whole number, and panics on a calculation by any other operator, a sum or a product of numbers typed in, or on a difference past the whole numbers; given a whole number dtype, a float or a boolean is the number the dtype holds of it, except for the unsigned 128 bits. The width of the array it makes is the one the constants give, which the walk carries as it carries that of `to_array`. |
 | `array-place-is-in-the-width` | A place typed in as a whole number with no dtype that `get` reads of each array lies within the width of the array unless `null_on_oob` is set: Polars refuses `get(3)` and `get(-4)` of arrays of three where it reads the schema, and refuses the place of any other form, a column or a number given a dtype, where the rows run, which the data decide. |

@@ -31,6 +31,7 @@ mod statistics;
 mod summary;
 mod support;
 mod syntax;
+mod text_many;
 mod time_zone_policy;
 mod typed_list;
 mod walk;

@@ -11,6 +11,7 @@ use dageist_polars::polars_types::from_polars_dtype;
 use serde_json::Value;
 
 use crate::doc;
+use crate::lists::Listed;
 use crate::literals::{Literal, Written};
 use crate::with_questions;
 use crate::world::Column;
@@ -215,6 +216,22 @@ pub fn filler(param: &Parameter, column: Option<&Column>) -> Result<Value, Strin
     })
 }
 
+/// Whether `param` of `entry` is a list of texts that a method of text matches many of at once: the
+/// patterns, and what `replace_many` replaces them by, which are one list for the whole column and
+/// no text of one.
+fn takes_a_list_of_texts(entry: &Entry, param: &Parameter) -> bool {
+    matches!(
+        (entry.id().as_str(), param.name()),
+        (
+            "Expr.str.contains_any"
+                | "Expr.str.extract_many"
+                | "Expr.str.find_many"
+                | "Expr.str.replace_many",
+            "patterns"
+        ) | ("Expr.str.replace_many", "replace_with")
+    )
+}
+
 /// What `entry`'s needed parameter is given, as [`filler`] gives it, except that a method of the
 /// `list` and `arr` namespaces is given a literal of what its lists hold.
 ///
@@ -231,6 +248,10 @@ pub fn filler_of(
         && !param.role().is_a_count()
         && param.name() != "offset"
         && param.role() != Role::Share;
+    if takes_a_list_of_texts(entry, param) {
+        let one = Listed::of(vec![Written::Text("a".to_owned())]).expression(None);
+        return Ok(one);
+    }
     if !nested_value {
         return filler(param, column);
     }

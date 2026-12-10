@@ -4269,6 +4269,22 @@
       "slots": []
     },
     {
+      "entry": "Expr.str.contains_any",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "schema"
+          },
+          "reason": "`str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list."
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.str.count_matches",
       "verdict": {
         "kind": "refused",
@@ -4381,6 +4397,22 @@
       "slots": []
     },
     {
+      "entry": "Expr.str.extract_many",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "schema"
+          },
+          "reason": "`str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list."
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.str.find",
       "verdict": {
         "kind": "refused",
@@ -4390,6 +4422,22 @@
             "stage": "schema"
           },
           "reason": "expected String type, got: datetime[μs]"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.str.find_many",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "schema"
+          },
+          "reason": "`str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list."
         }
       },
       "argument": null,
@@ -4564,6 +4612,22 @@
             "stage": "schema"
           },
           "reason": "expected String type, got: datetime[μs]"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.str.replace_many",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "schema"
+          },
+          "reason": "`str.replace_many` with a flat i8 datatype as pattern is invalid. Use `implode` to wrap the string value into a list."
         }
       },
       "argument": null,

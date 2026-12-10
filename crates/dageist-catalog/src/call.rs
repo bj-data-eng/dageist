@@ -6,6 +6,7 @@ use dageist_engine_contract::{
     Call, Dtype, Expression, Given, Rule, Segment, Start, TimeUnit, Value,
 };
 
+use crate::allowed::TypedTexts;
 use crate::arguments::validate_argument_sequence;
 use crate::moment::{Part, Parts};
 use crate::parsing::Reading;
@@ -406,6 +407,48 @@ pub fn week_mask_refused(call: &Call, entry: &Entry) -> Option<(Rule, String)> {
         })
         .collect::<Option<_>>()?;
     crate::allowed::forbids_week_mask(Some(&mask))
+}
+
+/// What the two lists of texts `replace_many` is given are refused for, where both are typed in: a
+/// list of replacements that is neither one text nor as long as the list of texts to replace, and a
+/// null among either, which a null list typed in as either gives nulls before. None where the entry
+/// is another, or either is no list typed in: a column, an implode or another expression gives a
+/// list that the rows decide, or that is the same on every table, which the walk does not read
+/// (#258), and Polars is left to refuse it.
+#[must_use]
+pub fn replacement_lists_refused(call: &Call, entry: &Entry) -> Option<(Rule, String)> {
+    if entry.id().as_str() != "Expr.str.replace_many" {
+        return None;
+    }
+    let listed = |name: &str| -> Option<TypedTexts> {
+        let Value::Expression(expression) = call.argument(name)? else {
+            return None;
+        };
+        if !expression.links().is_empty() {
+            return None;
+        }
+        let Start::Call(lit) = expression.start() else {
+            return None;
+        };
+        let items = match lit.argument("value")? {
+            Value::Flag(None) => return Some(TypedTexts::NullList),
+            Value::Many(items) => items,
+            _ => return None,
+        };
+        let mut null = false;
+        for item in items {
+            match item {
+                Value::String(_) => {}
+                Value::Flag(None) => null = true,
+                _ => return None,
+            }
+        }
+        Some(TypedTexts::List {
+            len: items.len(),
+            null,
+        })
+    };
+    crate::allowed::forbids_replacement_lists(listed("patterns")?, listed("replace_with")?)
 }
 
 /// What an expression is where Polars must read a constant whole number from it, as `as_array` of the

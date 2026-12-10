@@ -198,6 +198,19 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                 {
                     expression_arg(col(column).first())
                 }
+                // The patterns of a method of text that matches many at once, and what replaces them, are
+                // one list for the whole column: Polars refuses a flat text, so the text is imploded.
+                Kind::Expression(_)
+                    if matches!(
+                        entry.id().as_str(),
+                        "Expr.str.contains_any"
+                            | "Expr.str.extract_many"
+                            | "Expr.str.find_many"
+                            | "Expr.str.replace_many"
+                    ) && matches!(parameter.name(), "patterns" | "replace_with") =>
+                {
+                    expression_arg(col("s").implode(false))
+                }
                 // What is looked for among the elements of the sample's lists, which are whole numbers.
                 Kind::Expression(_) if matches!(parameter.role(), Role::Element | Role::Member) => {
                     expression_arg(lit(1))

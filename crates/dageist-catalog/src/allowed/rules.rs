@@ -70,6 +70,15 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::FlatNumberIsNoList => {
             "a number typed without a dtype is not given as the places `list.gather` takes, as the other array of `arr.dot`, or beside an array that `list.concat` joins it to: Polars refuses `list.gather` and `arr.dot` of it when it works out the schema, as a flat value where a list of whole numbers or an array is wanted (`indices must be a list of integers, not a flat dyn int`, `arr.dot expects Array inputs, got dyn int`), and `list.concat` of it when the step runs, as a value that has no supertype with the array, even on a table with no rows, for it works out the schema as a list of an unknown dtype, all of them whatever the values and in both its engines; type it in as a list, or as an array with `to_array`, or take the column"
         }
+        Rule::OverlappingIsNotLeftmost => {
+            "`extract_many` and `find_many` are not asked for matches that overlap and for the match that starts first together: Python refuses the two flags set, with \"can not match overlapping patterns when leftmost == True\", before it asks Polars, whatever the texts and the rows"
+        }
+        Rule::ReplacementListMeetsThePatterns => {
+            "what `replace_many` replaces by, where it and the texts it replaces are both lists typed in, is one text or as many as the texts it replaces: Polars refuses any other length when the step runs, with \"can't broadcast Series\", on a table with rows or none, in both its engines, and meets the lengths before it looks for a null. A null list typed in as either gives nulls before that, whatever the other holds, which the rule does not refuse. The rule reads only lists typed in: where either list is an expression, whether the lengths fit is what the list it gives decides, which the rows decide for an expression of the table's columns and is the same on every table for one such as a list typed in taken as its first value, so the walk refuses no such pair and leaves it to Polars, which refuses it when the step runs if the lists do not fit"
+        }
+        Rule::ReplacementListsHoldNoNull => {
+            "where `replace_many` is given two lists typed in, no text among either holds a null once their lengths fit. Polars refuses a null among the texts it replaces, and one among what replaces them, with \"'patterns'/'replace_with' should not have nulls\", whatever the texts and the rows, in both its engines. It takes the one null of a list of replacements beside a list typed in of no texts to replace, which is broadcast to nothing, and it gives nulls where either list is a null list typed in, whatever the other holds, which the rule does not refuse. The rule reads only lists typed in: where either list is an expression, whether it is a null list or a null stands in it is what the list it gives decides, which the rows decide for an expression of the table's columns and is the same on every table for one such as a list typed in taken as its first value, so the walk refuses no such pair and leaves it to Polars, which refuses it when the step runs if a null stands among the texts"
+        }
         Rule::FoldedFunctionIsNoJoinKey => {
             "a moment or a length of time made of numbers typed in is folded by Polars into a literal named by an alias, which a join's key may not hold: give it a column among its parts, or make it in a step before the join"
         }
@@ -249,6 +258,9 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::ConcatArrMeetsOneDtype
         | Rule::FormatPlacesAreTheArguments
         | Rule::FlatNumberIsNoList
+        | Rule::OverlappingIsNotLeftmost
+        | Rule::ReplacementListMeetsThePatterns
+        | Rule::ReplacementListsHoldNoNull
         | Rule::DurationIsValid
         | Rule::ElementDtypeIsImplemented
         | Rule::ElementDtypeIsMeasured
@@ -456,6 +468,85 @@ pub fn forbids_week_mask(mask: Option<&[Option<bool>]>) -> Option<(Rule, String)
         (
             Rule::WeekMaskHasABusinessDay,
             "`week_mask` must have at least one business day".to_owned(),
+        )
+    })
+}
+
+/// The rule that forbids `entry` the flags of a method that finds many texts at once, if one does:
+/// matches that overlap are not asked for together with the match that starts first, which Python
+/// refuses before it asks Polars.
+#[must_use]
+pub fn forbids_match_flags(entry: &str, options: &[(&str, &str)]) -> Option<(Rule, String)> {
+    if !matches!(entry, "Expr.str.extract_many" | "Expr.str.find_many") {
+        return None;
+    }
+    let set = |name: &str| options.iter().any(|(n, w)| *n == name && *w == "true");
+    (set("overlapping") && set("leftmost")).then(|| {
+        (
+            Rule::OverlappingIsNotLeftmost,
+            "can not match overlapping patterns when leftmost == True".to_owned(),
+        )
+    })
+}
+
+/// A list of texts that `replace_many` is given, as the rules read it where it is typed in with
+/// `polars.lit`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TypedTexts {
+    /// `lit(None, dtype=List(String))`, one null where a list is meant, which Polars answers with
+    /// nulls before it reads anything else of the two lists.
+    NullList,
+    /// A list of `len` elements, of which one or more are null where `null` is true.
+    List {
+        /// How many elements the list holds.
+        len: usize,
+        /// Whether one of them is null.
+        null: bool,
+    },
+}
+
+/// The rule that forbids `replace_many` the two lists of texts it is given, where both are typed in
+/// with `polars.lit`, in the order Polars checks them: a null list on either side gives nulls
+/// whatever the other holds and is checked no further; otherwise what replaces is one text or as many
+/// as the texts it replaces, and then no null is among them, where the single null of a list of one
+/// that replaces no pattern is broadcast to nothing. A list that an expression gives is no list
+/// typed in, and the rule reads none. For an expression of the table's columns the rows decide
+/// whether it is empty, a null list, how long it is and whether a null stands in it, and Polars
+/// accepts the pair for some rows whatever the other list is. An expression may also give the same
+/// list on every table, as a list typed in taken as its first value does, which the rule could read
+/// and does not, a gap of the walk (#258). The rule judges no pair of which one is an expression and
+/// leaves it to Polars.
+#[must_use]
+pub fn forbids_replacement_lists(
+    patterns: TypedTexts,
+    replacements: TypedTexts,
+) -> Option<(Rule, String)> {
+    let (
+        TypedTexts::List {
+            len: patterns_len,
+            null: patterns_null,
+        },
+        TypedTexts::List {
+            len: replacements_len,
+            null: replacements_null,
+        },
+    ) = (patterns, replacements)
+    else {
+        return None;
+    };
+    if replacements_len != 1 && replacements_len != patterns_len {
+        return Some((
+            Rule::ReplacementListMeetsThePatterns,
+            format!(
+                "can't broadcast a list of {replacements_len} to the {patterns_len} it replaces"
+            ),
+        ));
+    }
+    let replaces_nothing = patterns_len == 0 && replacements_len == 1;
+    (patterns_null || (replacements_null && !replaces_nothing)).then(|| {
+        (
+            Rule::ReplacementListsHoldNoNull,
+            "'patterns'/'replace_with' should not have nulls".to_owned(),
         )
     })
 }
@@ -1001,6 +1092,9 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::ConcatArrMeetsOneDtype
         | Rule::FormatPlacesAreTheArguments
         | Rule::FlatNumberIsNoList
+        | Rule::OverlappingIsNotLeftmost
+        | Rule::ReplacementListMeetsThePatterns
+        | Rule::ReplacementListsHoldNoNull
         | Rule::DurationIsValid
         | Rule::ElementDtypeIsImplemented
         | Rule::ElementDtypeIsMeasured

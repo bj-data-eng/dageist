@@ -4,7 +4,7 @@ use super::super::refusals::zfill_width;
 use super::super::{Arguments, BuildError, PatternMeans, backend_error};
 use super::reading::{index, one_character, pattern_with_literal, whole};
 use dageist_catalog::choices::{TEXT_ENCODING, UNICODE_FORM};
-use polars::prelude::{Expr, NULL, UnicodeForm, lit};
+use polars::prelude::{Expr, NULL, PolarsError, UnicodeForm, lit};
 
 /// The characters a trim takes off, which Python makes the null literal where none are given, and
 /// then Polars trims whitespace.
@@ -128,6 +128,56 @@ pub(super) fn str_contains(expr: Expr, arguments: &Arguments) -> Result<Expr, Bu
         expr.str()
             .contains(pattern, arguments.flag("strict", true)?)
     })
+}
+
+pub(super) fn str_contains_any(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.str().contains_any(
+        arguments.required_expression("patterns")?,
+        arguments.flag("ascii_case_insensitive", false)?,
+    ))
+}
+
+/// The flags `extract_many` and `find_many` are given, which Python refuses to read where matches
+/// that overlap are asked of the match that starts first, before it asks Polars.
+fn match_flags(arguments: &Arguments) -> Result<(bool, bool, bool), BuildError> {
+    let ascii_case_insensitive = arguments.flag("ascii_case_insensitive", false)?;
+    let overlapping = arguments.flag("overlapping", false)?;
+    let leftmost = arguments.flag("leftmost", false)?;
+    if overlapping && leftmost {
+        return Err(backend_error(PolarsError::InvalidOperation(
+            "can not match overlapping patterns when leftmost == True".into(),
+        )));
+    }
+    Ok((ascii_case_insensitive, overlapping, leftmost))
+}
+
+pub(super) fn str_extract_many(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let (ascii_case_insensitive, overlapping, leftmost) = match_flags(arguments)?;
+    Ok(expr.str().extract_many(
+        arguments.required_expression("patterns")?,
+        ascii_case_insensitive,
+        overlapping,
+        leftmost,
+    ))
+}
+
+pub(super) fn str_find_many(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let (ascii_case_insensitive, overlapping, leftmost) = match_flags(arguments)?;
+    Ok(expr.str().find_many(
+        arguments.required_expression("patterns")?,
+        ascii_case_insensitive,
+        overlapping,
+        leftmost,
+    ))
+}
+
+pub(super) fn str_replace_many(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.str().replace_many(
+        arguments.required_expression("patterns")?,
+        arguments.required_expression("replace_with")?,
+        arguments.flag("ascii_case_insensitive", false)?,
+        arguments.flag("leftmost", false)?,
+    ))
 }
 
 pub(super) fn str_count_matches(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {

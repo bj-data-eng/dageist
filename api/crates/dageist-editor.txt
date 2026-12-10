@@ -117,6 +117,7 @@ pub const fn dageist_editor::allowed::Chosen<'a>::with_numbers(self, numbers: &'
 pub const fn dageist_editor::allowed::Chosen<'a>::with_open_numbers(self, numbers: &'a [&'a str]) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_options(self, options: &'a [(&'a str, &'a str)]) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_patterns(self, patterns: &'a [(&'a str, &'a str)]) -> Self
+pub const fn dageist_editor::allowed::Chosen<'a>::with_replacement_lists(self, refused: core::option::Option<&'a (dageist_engine_contract::refusal::Rule, alloc::string::String)>) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_time_zones(self, time_zones: &'a [(&'a str, core::option::Option<&'a str>)]) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_unclassed(self, unclassed: &'a [&'a str]) -> Self
 pub const fn dageist_editor::allowed::Chosen<'a>::with_unread_rounds(self, unread: bool) -> Self
