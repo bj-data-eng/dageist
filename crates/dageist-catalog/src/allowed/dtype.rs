@@ -289,6 +289,21 @@ impl Representative {
         })
     }
 
+    /// Whether a dtype of this class holds a unit, a zone or a precision, in itself or in its
+    /// elements, that the class does not say: the tables measured it on one, and a column of the
+    /// class may hold another.
+    #[must_use]
+    pub const fn holds_a_part_the_class_does_not_say(self) -> bool {
+        match self {
+            Self::Datetime | Self::DatetimeZoned | Self::Duration | Self::Decimal => true,
+            Self::List(inner) | Self::Array(inner) => matches!(
+                inner,
+                Inner::Datetime | Inner::DatetimeZoned | Inner::Duration | Inner::Decimal
+            ),
+            _ => false,
+        }
+    }
+
     /// The example dtype the tables were measured on for this class.
     #[must_use]
     pub fn example_dtype(self) -> Dtype {

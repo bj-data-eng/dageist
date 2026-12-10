@@ -1,0 +1,142 @@
+use dageist_engine_contract::{Call, Given, Rule, Value};
+
+use crate::call::{key_count, key_flags_refused};
+use crate::entry;
+
+fn expression(name: &str) -> Value {
+    Value::Many(vec![Value::String(name.to_owned())])
+}
+
+fn flags(items: &[Option<bool>]) -> Value {
+    Value::Many(items.iter().copied().map(Value::Flag).collect())
+}
+
+fn refused(id: &'static str, arguments: Vec<Given>) -> Option<(&'static str, Rule, String)> {
+    let call = Call::from_parts(id, arguments);
+    key_flags_refused(&call, entry(id).expect("an entry"))
+}
+
+fn keys(count: usize) -> Value {
+    Value::Many(
+        (0..count)
+            .map(|at| Value::String(format!("k{at}")))
+            .collect(),
+    )
+}
+
+#[test]
+fn a_list_of_flags_of_the_length_of_the_keys_is_not_refused() {
+    for (id, keys_parameter, flags_parameter) in [
+        ("Expr.top_k_by", "by", "reverse"),
+        ("Expr.bottom_k_by", "by", "reverse"),
+        ("LazyFrame.top_k", "by", "reverse"),
+        ("LazyFrame.bottom_k", "by", "reverse"),
+        ("LazyFrame.sort", "by", "descending"),
+        ("LazyFrame.sort", "by", "nulls_last"),
+    ] {
+        for count in 1..4 {
+            let flags = flags(&vec![Some(true); count]);
+            let arguments = vec![
+                Given::new(keys_parameter, keys(count)),
+                Given::new(flags_parameter, flags),
+            ];
+            assert_eq!(
+                refused(id, arguments),
+                None,
+                "{id} {flags_parameter} {count}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_list_of_another_length_is_refused_in_the_words_of_python() {
+    let (parameter, rule, said) = refused(
+        "Expr.top_k_by",
+        vec![
+            Given::new("by", keys(2)),
+            Given::new("reverse", flags(&[Some(true)])),
+        ],
+    )
+    .expect("refused");
+    assert_eq!(parameter, "reverse");
+    assert_eq!(rule, Rule::KeyFlagsAreOneForEachKey);
+    assert_eq!(
+        said,
+        "the length of `reverse` (1) does not match the length of `by` (2)"
+    );
+    let (parameter, _, said) = refused(
+        "LazyFrame.sort",
+        vec![
+            Given::new("by", keys(1)),
+            Given::new("nulls_last", flags(&[Some(true), Some(false), Some(true)])),
+        ],
+    )
+    .expect("refused");
+    assert_eq!(parameter, "nulls_last");
+    assert_eq!(
+        said,
+        "the length of `nulls_last` (3) does not match the length of `by` (1)"
+    );
+}
+
+#[test]
+fn a_flag_that_is_not_set_is_refused_in_the_words_of_python() {
+    let (_, rule, said) = refused(
+        "LazyFrame.bottom_k",
+        vec![
+            Given::new("by", keys(2)),
+            Given::new("reverse", flags(&[Some(true), None])),
+        ],
+    )
+    .expect("refused");
+    assert_eq!(rule, Rule::KeyFlagsAreOneForEachKey);
+    assert_eq!(said, "'None' is not an instance of 'bool'");
+}
+
+#[test]
+fn the_keys_of_a_starred_parameter_count_with_the_one_before_it() {
+    let call = Call::from_parts(
+        "polars.arg_sort_by",
+        vec![
+            Given::new("exprs", Value::String("a".to_owned())),
+            Given::new("more_exprs", expression("b")),
+        ],
+    );
+    let entry = entry("polars.arg_sort_by").expect("an entry");
+    assert_eq!(key_count(&call, entry, "exprs"), 2);
+    let two = refused(
+        "polars.arg_sort_by",
+        vec![
+            Given::new("exprs", Value::String("a".to_owned())),
+            Given::new("more_exprs", expression("b")),
+            Given::new("descending", flags(&[Some(true), Some(false)])),
+        ],
+    );
+    assert_eq!(two, None);
+    let three = refused(
+        "polars.arg_sort_by",
+        vec![
+            Given::new("exprs", Value::String("a".to_owned())),
+            Given::new("more_exprs", expression("b")),
+            Given::new("descending", flags(&[Some(true); 3])),
+        ],
+    )
+    .expect("refused");
+    assert_eq!(three.0, "descending");
+}
+
+#[test]
+fn one_flag_and_an_entry_without_flags_are_never_refused() {
+    assert_eq!(
+        refused(
+            "Expr.top_k_by",
+            vec![
+                Given::new("by", keys(2)),
+                Given::new("reverse", Value::Flag(Some(true))),
+            ]
+        ),
+        None
+    );
+    assert_eq!(refused("Expr.sum", vec![]), None);
+}

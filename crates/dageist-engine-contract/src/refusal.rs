@@ -256,6 +256,14 @@ pub enum Rule {
     /// the conditions and the aggregates against the table the step reads, and the refusal is the
     /// engine's, given before Polars is asked.
     GroupWindowReadsTheTable,
+    /// The flags a call takes for each key, `reverse` of `top_k_by`, `bottom_k_by` and the steps
+    /// `top_k` and `bottom_k`, and `descending` and `nulls_last` of `arg_sort_by`, `sort_by` and the
+    /// step `sort`, are one flag, which is the flag of every key, or a list with one flag for each
+    /// key, each true or false: Python's `extend_bool` refuses a list of another length, `the length
+    /// of `reverse` (1) does not match the length of `by` (2)`, and its binding a flag of the list
+    /// that is not set, `'None' is not an instance of 'bool'`, before it asks Polars, whatever the
+    /// rows, in both its engines, on a table with rows or none.
+    KeyFlagsAreOneForEachKey,
     /// A join's own key, and the key of a window in what a group by evaluates in `agg` or `having`
     /// (what the window groups by, and what it orders by), is elementwise: it holds no aggregate beside a column,
     /// no column compared with a null, no comparison of missing values of a column of whole numbers
@@ -461,7 +469,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 73] = [
+    pub const ALL: [Self; 74] = [
         Self::AngleIsNotOfAStruct,
         Self::AppendWithoutUpcastMeetsOneDtype,
         Self::ArrayCutIsOfAConstant,
@@ -496,6 +504,7 @@ impl Rule {
         Self::JoinKeyNamesAreNotRepeated,
         Self::JsonPathIsValid,
         Self::KeptOrderNeedsKeysOfTheRows,
+        Self::KeyFlagsAreOneForEachKey,
         Self::KeyIsElementwise,
         Self::LiteralBesideValuesInAGroup,
         Self::LookupListIsTyped,
@@ -577,6 +586,7 @@ impl Rule {
             Self::IsInTakesAList => "is-in-takes-a-list",
             Self::JoinKeyNamesAreNotRepeated => "join-key-names-are-not-repeated",
             Self::KeptOrderNeedsKeysOfTheRows => "kept-order-needs-keys-of-the-rows",
+            Self::KeyFlagsAreOneForEachKey => "key-flags-are-one-for-each-key",
             Self::KeyIsElementwise => "key-is-elementwise",
             Self::LiteralBesideValuesInAGroup => "literal-beside-values-in-a-group",
             Self::LookupListIsTyped => "lookup-list-is-typed",

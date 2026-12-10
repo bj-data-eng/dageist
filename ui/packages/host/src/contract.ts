@@ -671,6 +671,7 @@ export const RULE_NAMES = [
   'folded-function-is-no-join-key',
   'group-keys-depend-on-the-table',
   'join-key-names-are-not-repeated',
+  'key-flags-are-one-for-each-key',
   'key-is-elementwise',
   'literal-beside-values-in-a-group',
   'moments-share-a-zone',

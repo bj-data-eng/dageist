@@ -1,6 +1,9 @@
 {
   "starts": [
     {
+      "entry": "LazyFrame.bottom_k"
+    },
+    {
       "entry": "LazyFrame.count"
     },
     {
@@ -83,6 +86,9 @@
     },
     {
       "entry": "LazyFrame.tail"
+    },
+    {
+      "entry": "LazyFrame.top_k"
     },
     {
       "entry": "LazyFrame.var"

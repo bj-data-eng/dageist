@@ -11,8 +11,8 @@ use crate::arguments::validate_argument_sequence;
 use crate::moment::{Part, Parts};
 use crate::parsing::Reading;
 use crate::{
-    ArgumentError, ArgumentValue, ArgumentView, DefaultValue, Entry, EntryKind, Kind, Shape,
-    ValueType,
+    ArgumentError, ArgumentValue, ArgumentView, DefaultValue, Entry, EntryKind, Kind, Parameter,
+    Shape, ValueType, Variadic,
 };
 
 /// Where a call may stand in a document.
@@ -407,6 +407,61 @@ pub fn week_mask_refused(call: &Call, entry: &Entry) -> Option<(Rule, String)> {
         })
         .collect::<Option<_>>()?;
     crate::allowed::forbids_week_mask(Some(&mask))
+}
+
+/// How many keys a call holds for the parameter `of`, which a parameter of flags is one for each of:
+/// the items of the parameter and of the starred parameter that follows it in Python's signature,
+/// where it has one. An argument that is no list is one key, and a parameter not given holds none.
+#[must_use]
+pub fn key_count(call: &Call, entry: &Entry, of: &str) -> usize {
+    items_of(call, of) + starred_after(entry, of).map_or(0, |next| items_of(call, next))
+}
+
+/// How many items the parameter `name` of `call` holds: those of a list, one for any other argument,
+/// and none when it is not given.
+#[must_use]
+pub fn items_of(call: &Call, name: &str) -> usize {
+    match call.argument(name) {
+        Some(Value::Many(items)) => items.len(),
+        Some(_) => 1,
+        None => 0,
+    }
+}
+
+/// The name of the starred parameter that follows `of` in Python's signature, if one does.
+#[must_use]
+pub fn starred_after(entry: &Entry, of: &str) -> Option<&'static str> {
+    let parameters = entry.parameters();
+    parameters
+        .iter()
+        .position(|parameter| parameter.name() == of)
+        .and_then(|at| parameters.get(at + 1))
+        .filter(|next| next.variadic() == Some(Variadic::Args))
+        .map(Parameter::name)
+}
+
+/// What the flags a call is given for each key are refused for, where one is a list typed in: the
+/// parameter that holds them and the rule and words that refuse it, as Python words it. None where
+/// the entry takes no flag for each key, or a parameter holds one flag or none.
+#[must_use]
+pub fn key_flags_refused(call: &Call, entry: &Entry) -> Option<(&'static str, Rule, String)> {
+    entry.parameters().iter().find_map(|parameter| {
+        let Shape::PerItem(of) = parameter.shape() else {
+            return None;
+        };
+        let Value::Many(items) = call.argument(parameter.name())? else {
+            return None;
+        };
+        let flags: Vec<Option<bool>> = items
+            .iter()
+            .map(|item| match item {
+                Value::Flag(flag) => Some(*flag),
+                _ => None,
+            })
+            .collect::<Option<_>>()?;
+        crate::allowed::forbids_key_flags(parameter.name(), of, &flags, key_count(call, entry, of))
+            .map(|(rule, said)| (parameter.name(), rule, said))
+    })
 }
 
 /// What the two lists of texts `replace_many` is given are refused for, where both are typed in: a

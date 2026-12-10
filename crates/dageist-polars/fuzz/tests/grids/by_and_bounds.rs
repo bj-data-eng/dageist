@@ -9,12 +9,12 @@
 //! dtype holds.
 //!
 //! Python refuses nothing of these before Polars is asked, as `expr.py` reads: `by` of the four
-//! methods that follow another column is one expression or a list of them, and a list of flags for
-//! `reverse` is extended to the keys. The catalogue holds `by` as one expression and `reverse` as
-//! one flag, so that no list of either is crossed, and the list form waits for a typed list kind.
-//! Polars refuses, whatever the values, a `by` of another length than what it follows, an `element`
-//! that is not one value, one that is no dtype the values hold, and the receivers that hold no
-//! bound.
+//! methods that follow another column is one expression or a list of them. `by` of `min_by` and
+//! `max_by` is one expression, and that of `top_k_by` and `bottom_k_by` a list of keys, of one key
+//! here and with one flag `reverse`: the grids of lists of keys and flags in `keys_and_flags.rs`
+//! cross the lists, and the flag for each key. Polars refuses, whatever the values, a `by` of
+//! another length than what it follows, an `element` that is not one value, one that is no dtype
+//! the values hold, and the receivers that hold no bound.
 //!
 //! What the grids cross:
 //!
@@ -239,6 +239,13 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     let mut arguments = spec.arguments.clone();
     for (name, given_as) in &spec.operands {
         let held = operand_expression(spec, given_as)?;
+        // The ranking methods take their keys as a list, of one key here: the grids of lists of
+        // keys and flags hold the rest.
+        let held = if spec.which.counts() && *name == "by" {
+            many(vec![held])
+        } else {
+            held
+        };
         arguments.insert((*name).to_owned(), held);
     }
     links.push(call(spec.which.id(), Value::Object(arguments)));

@@ -5,7 +5,8 @@
 //! does not. Whether it is one is a rule about Polars' defaults, which the
 //! engine holds: the step editor shows it.
 
-use dageist_catalog::{DefaultValue, Entry, Parameter, Role, Shape, Variadic};
+pub(super) use dageist_catalog::call::{items_of, key_count, starred_after};
+use dageist_catalog::{DefaultValue, Entry, Role, Shape};
 use dageist_engine_contract::{Call, Expression, Place, Segment, Start, Value};
 
 use super::model::{Step, admitted_entry};
@@ -54,13 +55,6 @@ fn is_default_for(call: &Call, entry: &Entry, parameter: &str) -> bool {
     }
 }
 
-/// How many items the parameter `of` holds, with the starred parameter
-/// that follows it in Python's signature, as `sort`'s `by` and `more_by`
-/// are the keys the flags for each key are given for.
-pub(super) fn key_count(call: &Call, entry: &Entry, of: &str) -> usize {
-    items_of(call, of) + starred_after(entry, of).map_or(0, |next| items_of(call, next))
-}
-
 /// Where the items of the parameter `name` begin among the keys of `of`,
 /// which are the items of `of` and then those of the starred parameter after
 /// it: at the first for `of` itself, after the items of `of` for the
@@ -73,28 +67,6 @@ pub(super) fn key_offset(call: &Call, entry: &Entry, of: &str, name: &str) -> Op
     } else {
         None
     }
-}
-
-/// How many items the parameter `name` holds: those of a list, one for any
-/// other argument, and none when it is not given.
-pub(super) fn items_of(call: &Call, name: &str) -> usize {
-    match call.argument(name) {
-        Some(Value::Many(items)) => items.len(),
-        Some(_) => 1,
-        None => 0,
-    }
-}
-
-/// The name of the starred parameter that follows `of` in Python's
-/// signature, if one does.
-fn starred_after(entry: &Entry, of: &str) -> Option<&'static str> {
-    let parameters = entry.parameters();
-    parameters
-        .iter()
-        .position(|parameter| parameter.name() == of)
-        .and_then(|at| parameters.get(at + 1))
-        .filter(|next| next.variadic() == Some(Variadic::Args))
-        .map(Parameter::name)
 }
 
 /// Whether one value is the default `default` of a parameter that plays

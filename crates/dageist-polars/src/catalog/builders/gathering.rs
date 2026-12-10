@@ -3,6 +3,7 @@
 
 use super::super::{Arguments, BuildError, backend_error};
 use super::functions::lazily;
+use super::reading::per_item_flags;
 use polars::lazy::dsl::{arg_sort_by, arg_where, concat_arr, concat_list, format_str, len};
 use polars::prelude::{Expr, SortMultipleOptions};
 
@@ -49,12 +50,13 @@ pub(super) fn polars_arg_where(arguments: &Arguments) -> Result<Expr, BuildError
 }
 
 /// The places the rows of the context would take if they were sorted by the expressions, the first
-/// first and the others where it ties. One flag says how every expression is ordered.
+/// first and the others where it ties. One flag says how every expression is ordered, or there is one
+/// for each.
 pub(super) fn polars_arg_sort_by(arguments: &Arguments) -> Result<Expr, BuildError> {
     let by = first_and_more(arguments)?;
     let options = SortMultipleOptions {
-        descending: vec![arguments.flag("descending", false)?; by.len()],
-        nulls_last: vec![arguments.flag("nulls_last", false)?; by.len()],
+        descending: per_item_flags(arguments, "descending", by.len(), false)?,
+        nulls_last: per_item_flags(arguments, "nulls_last", by.len(), false)?,
         maintain_order: arguments.flag("maintain_order", false)?,
         multithreaded: arguments.flag("multithreaded", true)?,
         limit: None,

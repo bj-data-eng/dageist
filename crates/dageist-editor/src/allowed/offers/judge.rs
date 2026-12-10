@@ -494,6 +494,20 @@ pub(super) fn judge(
             // tables, measured on microseconds, give as they were measured.
             result = Some(ResultDtype::of_dtype(Dtype::Datetime(known, zone.clone())));
         }
+        // A ranking that follows a column gives the dtype of the column. The tables measured it on
+        // one unit, zone and precision, so the walk claims an exact dtype only where it knows both
+        // the unit and the zone of the column, and the class alone where the column may hold a part
+        // that the chain does not follow: another zone, a precision, or a part of its elements.
+        if matches!(entry.id().as_str(), "Expr.top_k_by" | "Expr.bottom_k_by")
+            && let Some(class) = result.as_ref().and_then(ResultDtype::class)
+            && class.holds_a_part_the_class_does_not_say()
+        {
+            result = Some(match (class, chosen.unit, chosen.zone) {
+                (Representative::Datetime, Some(unit), _) => moment(unit, None),
+                (Representative::DatetimeZoned, Some(unit), Some(zone)) => moment(unit, Some(zone)),
+                _ => ResultDtype::of_class_alone(class),
+            });
+        }
         // A call that reads text as a time gives the date, the time of day or the moment it is told,
         // in the unit and the zone it is given or its format sets, and one that reads it as a whole
         // number gives the dtype it is given, which no table was measured for.

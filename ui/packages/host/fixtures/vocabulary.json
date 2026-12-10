@@ -46,6 +46,7 @@
     "join-key-names-are-not-repeated",
     "json-path-is-valid",
     "kept-order-needs-keys-of-the-rows",
+    "key-flags-are-one-for-each-key",
     "key-is-elementwise",
     "literal-beside-values-in-a-group",
     "lookup-list-is-typed",

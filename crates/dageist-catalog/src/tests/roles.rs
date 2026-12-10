@@ -138,10 +138,16 @@ fn a_parameter_that_holds_one_value_for_each_item_of_another_is_a_flag_or_a_choi
     assert_eq!(
         per_item,
         [
+            ("Expr.bottom_k_by", "reverse"),
             ("Expr.sort_by", "descending"),
             ("Expr.sort_by", "nulls_last"),
+            ("Expr.top_k_by", "reverse"),
+            ("LazyFrame.bottom_k", "reverse"),
             ("LazyFrame.sort", "descending"),
-            ("LazyFrame.sort", "nulls_last")
+            ("LazyFrame.sort", "nulls_last"),
+            ("LazyFrame.top_k", "reverse"),
+            ("polars.arg_sort_by", "descending"),
+            ("polars.arg_sort_by", "nulls_last")
         ]
     );
 }

@@ -28,7 +28,7 @@ use dageist_engine_contract::{Inputs, ListOrigin};
 use dageist_engine_contract::{RefusalSource, Stage};
 use dageist_fuzz::grid::{self, Judged};
 use dageist_polars::polars_types::from_polars_schema;
-use polars::prelude::{DataFrame, IntoLazy, Series};
+use polars::prelude::{DataFrame, Engine, IntoLazy, Series};
 use serde_json::Value;
 
 use crate::ask::{self, Connected};
@@ -227,6 +227,9 @@ pub struct Question {
     /// the schema of a step the walk allows and then refused or panicked on the rows or on the
     /// table with no rows: the schema is what Polars said before it read them.
     pub dtypes_beyond_the_rows: bool,
+    /// The engine Polars runs the rows with: the one it picks for the plan, unless a grid asks for
+    /// a call to be run by one of them, as the grid of a call of no key does.
+    pub engine: Engine,
 }
 
 impl Question {
@@ -241,7 +244,15 @@ impl Question {
             cannot_tell_counts: |_| false,
             empty_table: false,
             dtypes_beyond_the_rows: false,
+            engine: Engine::Auto,
         }
+    }
+
+    /// The same question, which runs the rows with `engine` and not with the one Polars picks.
+    #[must_use]
+    pub const fn on(mut self, engine: Engine) -> Self {
+        self.engine = engine;
+        self
     }
 
     /// The same question, which also asks Polars of a table with no rows where it accepted the
@@ -607,7 +618,7 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
         Some(Ok(_)) => {
             decided.set(ROWS);
             Some((
-                ask::collect(step, 0, &case.working, connected, 100).err(),
+                ask::collect_on(question.engine, step, 0, &case.working, connected, 100).err(),
                 false,
             ))
         }
@@ -642,7 +653,7 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
         let empty = case.working.clear();
         match panics::watch(|| match ask::schema_of(step, 0, &empty, connected) {
             Some(Err(refused)) => Some(refused.reason),
-            Some(Ok(_)) => ask::collect(step, 0, &empty, connected, 100).err(),
+            Some(Ok(_)) => ask::collect_on(question.engine, step, 0, &empty, connected, 100).err(),
             None => None,
         }) {
             Ok(Some(reason)) => polars = Some(format!("{ON_NO_ROWS}: {reason}")),
@@ -825,6 +836,53 @@ pub fn exact_end_dtype_difference(case: &Case) -> Option<String> {
         .iter()
         .find(|trace| trace.place == *expression.place())?;
     match trace.links.last()? {
+        ask::Said::Dtype(_, said, _) => exact_dtype_difference(&claimed, said),
+        _ => None,
+    }
+}
+
+/// Where the dtype the walk gives for what the `link`th call after the start of a step's expression
+/// gives, in full, with its unit, its zone, its width and its precision, is not the dtype Polars plans
+/// after that call, as the tables write it: the words of how. Nothing is said of a case the walk
+/// refuses or cannot tell, or of a call either gives no dtype of.
+#[must_use]
+pub fn exact_link_dtype_difference(case: &Case, link: usize) -> Option<String> {
+    let step = &case.document.steps()[0];
+    let inputs = case.connections.inputs();
+    let walk = with_engine(|context| {
+        step.walk(
+            0,
+            &from_polars_schema(case.working.schema()),
+            &inputs.facts(context.engine, context.request),
+            context.questions(),
+        )
+    })
+    .ok()?;
+    if walk.refusal().is_some() || walk.not_known().is_some() {
+        return None;
+    }
+    let expression = walk
+        .expressions()
+        .iter()
+        .min_by_key(|expression| expression.place().path().len())?;
+    // The first of the calls is the start, and the links follow it.
+    let claimed = expression
+        .calls()
+        .get(link + 1)?
+        .verdict()?
+        .allowance()?
+        .result()?
+        .dtype()?;
+    let claimed = dageist_catalog::allowed::dtype_name(claimed);
+    let no_tables = |_: &str| None;
+    let planned =
+        panics::watch(|| ask::plan(step, 0, &case.working, Connected::tables(&no_tables)))
+            .ok()??;
+    let trace = planned
+        .traces
+        .iter()
+        .find(|trace| trace.place == *expression.place())?;
+    match trace.links.get(link)? {
         ask::Said::Dtype(_, said, _) => exact_dtype_difference(&claimed, said),
         _ => None,
     }

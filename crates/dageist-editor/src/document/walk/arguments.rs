@@ -5,7 +5,10 @@ use super::literals::{literal_class, typed_list_of};
 use super::time::made_dtype;
 use super::{Operand, Walker};
 use crate::document::model::admitted_entry;
-use dageist_catalog::allowed::{Nested, Outer, Position as Slot, Representative, Shape};
+use dageist_catalog::allowed::{
+    Nested, Outer, Position as Slot, Representative, Shape, rule_refusal_because,
+};
+use dageist_catalog::call::key_flags_refused;
 use dageist_catalog::{Entry, Kind};
 use dageist_engine_contract::{
     Call, Dtype, EngineError, InputLiteral, Schema, Segment, Start, Value,
@@ -104,9 +107,16 @@ impl Walker<'_> {
     ) -> Result<Vec<(String, Operand)>, EngineError> {
         let entry = call.entry_id();
         let mut found = Vec::new();
+        // The flags given for each key are refused as Python refuses them, before Polars is asked.
+        let flags_refused = key_flags_refused(call, admitted_entry(call));
         for given in call.arguments() {
             self.path
                 .push(Segment::Parameter(given.parameter().to_owned()));
+            if let Some((parameter, rule, said)) = &flags_refused
+                && *parameter == given.parameter()
+            {
+                self.refuse(&rule_refusal_because(*rule, said), false);
+            }
             let slot = Slot::of_parameter(entry, given.parameter());
             self.slots.extend(slot);
             // What an expression held here ends: a filter's predicate does, and

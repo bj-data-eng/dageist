@@ -10,6 +10,7 @@ mod every_variant;
 mod group_values;
 mod grouping;
 mod inventory;
+mod key_flags;
 mod ownership_starting;
 mod patterns;
 mod roles;
