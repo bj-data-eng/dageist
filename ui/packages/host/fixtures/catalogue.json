@@ -10622,6 +10622,56 @@
       ]
     },
     {
+      "id": "Expr.str.contains_any",
+      "applies": "expression",
+      "grouped": null,
+      "family": "compare",
+      "name": "str.contains_any",
+      "hint": "true where the text holds any of a list of texts",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "patterns",
+          "shown": "patterns",
+          "label": "holds any of",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "ascii_case_insensitive",
+          "shown": "ascii_case_insensitive",
+          "label": "ignore the case of ASCII letters",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.str.count_matches",
       "applies": "expression",
       "grouped": null,
@@ -10865,6 +10915,98 @@
       ]
     },
     {
+      "id": "Expr.str.extract_many",
+      "applies": "expression",
+      "grouped": null,
+      "family": "search",
+      "name": "str.extract_many",
+      "hint": "the texts of a list that the text holds, in the order they are found",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "patterns",
+          "shown": "patterns",
+          "label": "texts to find",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "ascii_case_insensitive",
+          "shown": "ascii_case_insensitive",
+          "label": "ignore the case of ASCII letters",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "overlapping",
+          "shown": "overlapping",
+          "label": "keep matches that overlap",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "leftmost",
+          "shown": "leftmost",
+          "label": "take the match that starts first",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.str.find",
       "applies": "expression",
       "grouped": null,
@@ -10933,6 +11075,98 @@
           },
           "position": null,
           "offered": false
+        }
+      ]
+    },
+    {
+      "id": "Expr.str.find_many",
+      "applies": "expression",
+      "grouped": null,
+      "family": "search",
+      "name": "str.find_many",
+      "hint": "the places, in characters, where the texts of a list are found",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "patterns",
+          "shown": "patterns",
+          "label": "texts to find",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "ascii_case_insensitive",
+          "shown": "ascii_case_insensitive",
+          "label": "ignore the case of ASCII letters",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "overlapping",
+          "shown": "overlapping",
+          "label": "keep matches that overlap",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "leftmost",
+          "shown": "leftmost",
+          "label": "take the match that starts first",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
         }
       ]
     },
@@ -11379,6 +11613,94 @@
           "name": "literal",
           "shown": "literal",
           "label": "as plain text",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.str.replace_many",
+      "applies": "expression",
+      "grouped": null,
+      "family": "text",
+      "name": "str.replace_many",
+      "hint": "replace each text of a list that is found by the text of the same place in another",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "patterns",
+          "shown": "patterns",
+          "label": "texts to replace",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "replace_with",
+          "shown": "replace_with",
+          "label": "replaced by",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "ascii_case_insensitive",
+          "shown": "ascii_case_insensitive",
+          "label": "ignore the case of ASCII letters",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "leftmost",
+          "shown": "leftmost",
+          "label": "take the match that starts first",
           "kind": {
             "kind": "flag"
           },

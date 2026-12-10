@@ -522,7 +522,8 @@ fn read_bound(
 
 /// Whether `parameter` of `entry` is one that Python takes a list of plain values for as the list
 /// typed in that `pl.lit` of it is: the other list a method meets or joins, the places `gather`
-/// takes and the other array of `arr.dot`.
+/// takes, the other array of `arr.dot`, and the patterns, and what replaces them, that a method of
+/// text matches many of at once.
 fn takes_a_list_typed_in(entry: &Entry, parameter: &Parameter) -> bool {
     matches!(
         (entry.id().as_str(), parameter.name()),
@@ -535,6 +536,14 @@ fn takes_a_list_typed_in(entry: &Entry, parameter: &Parameter) -> bool {
                 | "Expr.arr.dot",
             "other"
         ) | ("Expr.list.gather", "indices")
+            | (
+                "Expr.str.contains_any"
+                    | "Expr.str.extract_many"
+                    | "Expr.str.find_many"
+                    | "Expr.str.replace_many",
+                "patterns"
+            )
+            | ("Expr.str.replace_many", "replace_with")
     )
 }
 

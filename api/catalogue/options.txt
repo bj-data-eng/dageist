@@ -34,7 +34,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 26404 combinations: 10870 allowed; 8378 refused when Polars resolved the schema, 7156 when it ran the rows, 0 when it ran the empty table.
+# 27184 combinations: 10898 allowed; 9130 refused when Polars resolved the schema, 7156 when it ran the rows, 0 when it ran the empty table.
 #
 Expr.all | Array(Int64, 2) | ignore_nulls=false | refused schema: expected boolean input for 'all()' (got array[i64, 2])
 Expr.all | Array(Int64, 2) | ignore_nulls=true | refused schema: expected boolean input for 'all_ignore_nulls()' (got array[i64, 2])
@@ -13890,6 +13890,58 @@ Expr.str.contains | UInt8 | literal=false, strict=false | refused schema: expect
 Expr.str.contains | UInt8 | literal=false, strict=true | refused schema: expected String type, got: u8
 Expr.str.contains | UInt8 | literal=true, strict=false | refused schema: expected String type, got: u8
 Expr.str.contains | UInt8 | literal=true, strict=true | refused schema: expected String type, got: u8
+Expr.str.contains_any | Array(Int64, 2) | ascii_case_insensitive=false | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | Array(Int64, 2) | ascii_case_insensitive=true | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | Boolean | ascii_case_insensitive=false | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | Boolean | ascii_case_insensitive=true | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | Date | ascii_case_insensitive=false | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | Date | ascii_case_insensitive=true | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | Datetime(us) | ascii_case_insensitive=false | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | Datetime(us) | ascii_case_insensitive=true | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | Datetime(us, UTC) | ascii_case_insensitive=false | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | Datetime(us, UTC) | ascii_case_insensitive=true | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | Decimal(10, 2) | ascii_case_insensitive=false | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | Decimal(10, 2) | ascii_case_insensitive=true | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | Duration(us) | ascii_case_insensitive=false | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | Duration(us) | ascii_case_insensitive=true | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | Float16 | ascii_case_insensitive=false | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | Float16 | ascii_case_insensitive=true | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | Float32 | ascii_case_insensitive=false | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | Float32 | ascii_case_insensitive=true | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | Float64 | ascii_case_insensitive=false | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | Float64 | ascii_case_insensitive=true | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | Int128 | ascii_case_insensitive=false | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | Int128 | ascii_case_insensitive=true | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | Int16 | ascii_case_insensitive=false | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | Int16 | ascii_case_insensitive=true | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | Int32 | ascii_case_insensitive=false | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | Int32 | ascii_case_insensitive=true | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | Int64 | ascii_case_insensitive=false | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | Int64 | ascii_case_insensitive=true | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | Int8 | ascii_case_insensitive=false | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | Int8 | ascii_case_insensitive=true | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | List(Int64) | ascii_case_insensitive=false | refused schema: str.contains_any operation not supported for dtypes `list[i64]` and `list[i64]`
+Expr.str.contains_any | List(Int64) | ascii_case_insensitive=true | refused schema: str.contains_any operation not supported for dtypes `list[i64]` and `list[i64]`
+Expr.str.contains_any | List(String) | ascii_case_insensitive=false | refused schema: str.contains_any operation not supported for dtypes `list[str]` and `list[str]`
+Expr.str.contains_any | List(String) | ascii_case_insensitive=true | refused schema: str.contains_any operation not supported for dtypes `list[str]` and `list[str]`
+Expr.str.contains_any | Null | ascii_case_insensitive=false | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | Null | ascii_case_insensitive=true | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | String | ascii_case_insensitive=false | allowed Boolean many
+Expr.str.contains_any | String | ascii_case_insensitive=true | allowed Boolean many
+Expr.str.contains_any | Struct(x: Int64, y: String) | ascii_case_insensitive=false | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | Struct(x: Int64, y: String) | ascii_case_insensitive=true | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | Time | ascii_case_insensitive=false | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | Time | ascii_case_insensitive=true | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | UInt128 | ascii_case_insensitive=false | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | UInt128 | ascii_case_insensitive=true | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | UInt16 | ascii_case_insensitive=false | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | UInt16 | ascii_case_insensitive=true | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | UInt32 | ascii_case_insensitive=false | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | UInt32 | ascii_case_insensitive=true | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | UInt64 | ascii_case_insensitive=false | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | UInt64 | ascii_case_insensitive=true | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | UInt8 | ascii_case_insensitive=false | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.contains_any | UInt8 | ascii_case_insensitive=true | refused schema: `str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
 Expr.str.count_matches | Array(Int64, 2) | literal=false | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
 Expr.str.count_matches | Array(Int64, 2) | literal=true | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
 Expr.str.count_matches | Boolean | literal=false | refused rows: invalid series dtype: expected `String`, got `bool` for series with name `a`
@@ -13994,6 +14046,318 @@ Expr.str.encode | UInt64 | encoding=base64 | refused rows: invalid series dtype:
 Expr.str.encode | UInt64 | encoding=hex | refused rows: invalid series dtype: expected `String`, got `u64` for series with name `a`
 Expr.str.encode | UInt8 | encoding=base64 | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
 Expr.str.encode | UInt8 | encoding=hex | refused rows: invalid series dtype: expected `String`, got `u8` for series with name `a`
+Expr.str.extract_many | Array(Int64, 2) | ascii_case_insensitive=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Array(Int64, 2) | ascii_case_insensitive=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Array(Int64, 2) | ascii_case_insensitive=false, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Array(Int64, 2) | ascii_case_insensitive=false, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Array(Int64, 2) | ascii_case_insensitive=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Array(Int64, 2) | ascii_case_insensitive=true, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Array(Int64, 2) | ascii_case_insensitive=true, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Array(Int64, 2) | ascii_case_insensitive=true, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Array(Int64, 2) | overlapping=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Array(Int64, 2) | overlapping=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Array(Int64, 2) | overlapping=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Array(Int64, 2) | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.extract_many | Boolean | ascii_case_insensitive=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Boolean | ascii_case_insensitive=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Boolean | ascii_case_insensitive=false, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Boolean | ascii_case_insensitive=false, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Boolean | ascii_case_insensitive=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Boolean | ascii_case_insensitive=true, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Boolean | ascii_case_insensitive=true, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Boolean | ascii_case_insensitive=true, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Boolean | overlapping=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Boolean | overlapping=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Boolean | overlapping=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Boolean | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.extract_many | Date | ascii_case_insensitive=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Date | ascii_case_insensitive=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Date | ascii_case_insensitive=false, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Date | ascii_case_insensitive=false, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Date | ascii_case_insensitive=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Date | ascii_case_insensitive=true, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Date | ascii_case_insensitive=true, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Date | ascii_case_insensitive=true, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Date | overlapping=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Date | overlapping=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Date | overlapping=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Date | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.extract_many | Datetime(us) | ascii_case_insensitive=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Datetime(us) | ascii_case_insensitive=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Datetime(us) | ascii_case_insensitive=false, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Datetime(us) | ascii_case_insensitive=false, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Datetime(us) | ascii_case_insensitive=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Datetime(us) | ascii_case_insensitive=true, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Datetime(us) | ascii_case_insensitive=true, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Datetime(us) | ascii_case_insensitive=true, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Datetime(us) | overlapping=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Datetime(us) | overlapping=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Datetime(us) | overlapping=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Datetime(us) | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.extract_many | Datetime(us, UTC) | ascii_case_insensitive=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Datetime(us, UTC) | ascii_case_insensitive=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Datetime(us, UTC) | ascii_case_insensitive=false, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Datetime(us, UTC) | ascii_case_insensitive=false, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Datetime(us, UTC) | ascii_case_insensitive=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Datetime(us, UTC) | ascii_case_insensitive=true, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Datetime(us, UTC) | ascii_case_insensitive=true, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Datetime(us, UTC) | ascii_case_insensitive=true, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Datetime(us, UTC) | overlapping=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Datetime(us, UTC) | overlapping=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Datetime(us, UTC) | overlapping=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Datetime(us, UTC) | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.extract_many | Decimal(10, 2) | ascii_case_insensitive=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Decimal(10, 2) | ascii_case_insensitive=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Decimal(10, 2) | ascii_case_insensitive=false, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Decimal(10, 2) | ascii_case_insensitive=false, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Decimal(10, 2) | ascii_case_insensitive=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Decimal(10, 2) | ascii_case_insensitive=true, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Decimal(10, 2) | ascii_case_insensitive=true, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Decimal(10, 2) | ascii_case_insensitive=true, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Decimal(10, 2) | overlapping=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Decimal(10, 2) | overlapping=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Decimal(10, 2) | overlapping=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Decimal(10, 2) | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.extract_many | Duration(us) | ascii_case_insensitive=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Duration(us) | ascii_case_insensitive=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Duration(us) | ascii_case_insensitive=false, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Duration(us) | ascii_case_insensitive=false, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Duration(us) | ascii_case_insensitive=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Duration(us) | ascii_case_insensitive=true, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Duration(us) | ascii_case_insensitive=true, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Duration(us) | ascii_case_insensitive=true, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Duration(us) | overlapping=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Duration(us) | overlapping=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Duration(us) | overlapping=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Duration(us) | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.extract_many | Float16 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Float16 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Float16 | ascii_case_insensitive=false, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Float16 | ascii_case_insensitive=false, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Float16 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Float16 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Float16 | ascii_case_insensitive=true, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Float16 | ascii_case_insensitive=true, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Float16 | overlapping=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Float16 | overlapping=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Float16 | overlapping=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Float16 | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.extract_many | Float32 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Float32 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Float32 | ascii_case_insensitive=false, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Float32 | ascii_case_insensitive=false, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Float32 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Float32 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Float32 | ascii_case_insensitive=true, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Float32 | ascii_case_insensitive=true, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Float32 | overlapping=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Float32 | overlapping=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Float32 | overlapping=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Float32 | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.extract_many | Float64 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Float64 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Float64 | ascii_case_insensitive=false, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Float64 | ascii_case_insensitive=false, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Float64 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Float64 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Float64 | ascii_case_insensitive=true, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Float64 | ascii_case_insensitive=true, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Float64 | overlapping=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Float64 | overlapping=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Float64 | overlapping=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Float64 | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.extract_many | Int128 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int128 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int128 | ascii_case_insensitive=false, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int128 | ascii_case_insensitive=false, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int128 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int128 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int128 | ascii_case_insensitive=true, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int128 | ascii_case_insensitive=true, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int128 | overlapping=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int128 | overlapping=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int128 | overlapping=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int128 | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.extract_many | Int16 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int16 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int16 | ascii_case_insensitive=false, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int16 | ascii_case_insensitive=false, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int16 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int16 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int16 | ascii_case_insensitive=true, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int16 | ascii_case_insensitive=true, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int16 | overlapping=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int16 | overlapping=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int16 | overlapping=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int16 | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.extract_many | Int32 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int32 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int32 | ascii_case_insensitive=false, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int32 | ascii_case_insensitive=false, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int32 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int32 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int32 | ascii_case_insensitive=true, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int32 | ascii_case_insensitive=true, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int32 | overlapping=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int32 | overlapping=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int32 | overlapping=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int32 | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.extract_many | Int64 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int64 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int64 | ascii_case_insensitive=false, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int64 | ascii_case_insensitive=false, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int64 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int64 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int64 | ascii_case_insensitive=true, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int64 | ascii_case_insensitive=true, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int64 | overlapping=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int64 | overlapping=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int64 | overlapping=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int64 | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.extract_many | Int8 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int8 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int8 | ascii_case_insensitive=false, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int8 | ascii_case_insensitive=false, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int8 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int8 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int8 | ascii_case_insensitive=true, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int8 | ascii_case_insensitive=true, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int8 | overlapping=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int8 | overlapping=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int8 | overlapping=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Int8 | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.extract_many | List(Int64) | ascii_case_insensitive=false, leftmost=false | refused schema: str.extract_many operation not supported for dtypes `list[i64]` and `list[i64]`
+Expr.str.extract_many | List(Int64) | ascii_case_insensitive=false, leftmost=true | refused schema: str.extract_many operation not supported for dtypes `list[i64]` and `list[i64]`
+Expr.str.extract_many | List(Int64) | ascii_case_insensitive=false, overlapping=false | refused schema: str.extract_many operation not supported for dtypes `list[i64]` and `list[i64]`
+Expr.str.extract_many | List(Int64) | ascii_case_insensitive=false, overlapping=true | refused schema: str.extract_many operation not supported for dtypes `list[i64]` and `list[i64]`
+Expr.str.extract_many | List(Int64) | ascii_case_insensitive=true, leftmost=false | refused schema: str.extract_many operation not supported for dtypes `list[i64]` and `list[i64]`
+Expr.str.extract_many | List(Int64) | ascii_case_insensitive=true, leftmost=true | refused schema: str.extract_many operation not supported for dtypes `list[i64]` and `list[i64]`
+Expr.str.extract_many | List(Int64) | ascii_case_insensitive=true, overlapping=false | refused schema: str.extract_many operation not supported for dtypes `list[i64]` and `list[i64]`
+Expr.str.extract_many | List(Int64) | ascii_case_insensitive=true, overlapping=true | refused schema: str.extract_many operation not supported for dtypes `list[i64]` and `list[i64]`
+Expr.str.extract_many | List(Int64) | overlapping=false, leftmost=false | refused schema: str.extract_many operation not supported for dtypes `list[i64]` and `list[i64]`
+Expr.str.extract_many | List(Int64) | overlapping=false, leftmost=true | refused schema: str.extract_many operation not supported for dtypes `list[i64]` and `list[i64]`
+Expr.str.extract_many | List(Int64) | overlapping=true, leftmost=false | refused schema: str.extract_many operation not supported for dtypes `list[i64]` and `list[i64]`
+Expr.str.extract_many | List(Int64) | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.extract_many | List(String) | ascii_case_insensitive=false, leftmost=false | refused schema: str.extract_many operation not supported for dtypes `list[str]` and `list[str]`
+Expr.str.extract_many | List(String) | ascii_case_insensitive=false, leftmost=true | refused schema: str.extract_many operation not supported for dtypes `list[str]` and `list[str]`
+Expr.str.extract_many | List(String) | ascii_case_insensitive=false, overlapping=false | refused schema: str.extract_many operation not supported for dtypes `list[str]` and `list[str]`
+Expr.str.extract_many | List(String) | ascii_case_insensitive=false, overlapping=true | refused schema: str.extract_many operation not supported for dtypes `list[str]` and `list[str]`
+Expr.str.extract_many | List(String) | ascii_case_insensitive=true, leftmost=false | refused schema: str.extract_many operation not supported for dtypes `list[str]` and `list[str]`
+Expr.str.extract_many | List(String) | ascii_case_insensitive=true, leftmost=true | refused schema: str.extract_many operation not supported for dtypes `list[str]` and `list[str]`
+Expr.str.extract_many | List(String) | ascii_case_insensitive=true, overlapping=false | refused schema: str.extract_many operation not supported for dtypes `list[str]` and `list[str]`
+Expr.str.extract_many | List(String) | ascii_case_insensitive=true, overlapping=true | refused schema: str.extract_many operation not supported for dtypes `list[str]` and `list[str]`
+Expr.str.extract_many | List(String) | overlapping=false, leftmost=false | refused schema: str.extract_many operation not supported for dtypes `list[str]` and `list[str]`
+Expr.str.extract_many | List(String) | overlapping=false, leftmost=true | refused schema: str.extract_many operation not supported for dtypes `list[str]` and `list[str]`
+Expr.str.extract_many | List(String) | overlapping=true, leftmost=false | refused schema: str.extract_many operation not supported for dtypes `list[str]` and `list[str]`
+Expr.str.extract_many | List(String) | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.extract_many | Null | ascii_case_insensitive=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Null | ascii_case_insensitive=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Null | ascii_case_insensitive=false, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Null | ascii_case_insensitive=false, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Null | ascii_case_insensitive=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Null | ascii_case_insensitive=true, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Null | ascii_case_insensitive=true, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Null | ascii_case_insensitive=true, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Null | overlapping=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Null | overlapping=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Null | overlapping=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Null | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.extract_many | String | ascii_case_insensitive=false, leftmost=false | allowed List(String) many
+Expr.str.extract_many | String | ascii_case_insensitive=false, leftmost=true | allowed List(String) many
+Expr.str.extract_many | String | ascii_case_insensitive=false, overlapping=false | allowed List(String) many
+Expr.str.extract_many | String | ascii_case_insensitive=false, overlapping=true | allowed List(String) many
+Expr.str.extract_many | String | ascii_case_insensitive=true, leftmost=false | allowed List(String) many
+Expr.str.extract_many | String | ascii_case_insensitive=true, leftmost=true | allowed List(String) many
+Expr.str.extract_many | String | ascii_case_insensitive=true, overlapping=false | allowed List(String) many
+Expr.str.extract_many | String | ascii_case_insensitive=true, overlapping=true | allowed List(String) many
+Expr.str.extract_many | String | overlapping=false, leftmost=false | allowed List(String) many
+Expr.str.extract_many | String | overlapping=false, leftmost=true | allowed List(String) many
+Expr.str.extract_many | String | overlapping=true, leftmost=false | allowed List(String) many
+Expr.str.extract_many | String | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.extract_many | Struct(x: Int64, y: String) | ascii_case_insensitive=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Struct(x: Int64, y: String) | ascii_case_insensitive=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Struct(x: Int64, y: String) | ascii_case_insensitive=false, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Struct(x: Int64, y: String) | ascii_case_insensitive=false, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Struct(x: Int64, y: String) | ascii_case_insensitive=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Struct(x: Int64, y: String) | ascii_case_insensitive=true, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Struct(x: Int64, y: String) | ascii_case_insensitive=true, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Struct(x: Int64, y: String) | ascii_case_insensitive=true, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Struct(x: Int64, y: String) | overlapping=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Struct(x: Int64, y: String) | overlapping=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Struct(x: Int64, y: String) | overlapping=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Struct(x: Int64, y: String) | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.extract_many | Time | ascii_case_insensitive=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Time | ascii_case_insensitive=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Time | ascii_case_insensitive=false, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Time | ascii_case_insensitive=false, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Time | ascii_case_insensitive=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Time | ascii_case_insensitive=true, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Time | ascii_case_insensitive=true, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Time | ascii_case_insensitive=true, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Time | overlapping=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Time | overlapping=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Time | overlapping=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | Time | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.extract_many | UInt128 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt128 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt128 | ascii_case_insensitive=false, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt128 | ascii_case_insensitive=false, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt128 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt128 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt128 | ascii_case_insensitive=true, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt128 | ascii_case_insensitive=true, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt128 | overlapping=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt128 | overlapping=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt128 | overlapping=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt128 | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.extract_many | UInt16 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt16 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt16 | ascii_case_insensitive=false, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt16 | ascii_case_insensitive=false, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt16 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt16 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt16 | ascii_case_insensitive=true, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt16 | ascii_case_insensitive=true, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt16 | overlapping=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt16 | overlapping=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt16 | overlapping=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt16 | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.extract_many | UInt32 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt32 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt32 | ascii_case_insensitive=false, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt32 | ascii_case_insensitive=false, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt32 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt32 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt32 | ascii_case_insensitive=true, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt32 | ascii_case_insensitive=true, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt32 | overlapping=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt32 | overlapping=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt32 | overlapping=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt32 | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.extract_many | UInt64 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt64 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt64 | ascii_case_insensitive=false, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt64 | ascii_case_insensitive=false, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt64 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt64 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt64 | ascii_case_insensitive=true, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt64 | ascii_case_insensitive=true, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt64 | overlapping=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt64 | overlapping=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt64 | overlapping=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt64 | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.extract_many | UInt8 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt8 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt8 | ascii_case_insensitive=false, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt8 | ascii_case_insensitive=false, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt8 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt8 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt8 | ascii_case_insensitive=true, overlapping=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt8 | ascii_case_insensitive=true, overlapping=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt8 | overlapping=false, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt8 | overlapping=false, leftmost=true | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt8 | overlapping=true, leftmost=false | refused schema: `str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.extract_many | UInt8 | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
 Expr.str.find | Array(Int64, 2) | literal=false, strict=false | refused schema: expected String type, got: array[i64, 2]
 Expr.str.find | Array(Int64, 2) | literal=false, strict=true | refused schema: expected String type, got: array[i64, 2]
 Expr.str.find | Array(Int64, 2) | literal=true, strict=false | refused schema: expected String type, got: array[i64, 2]
@@ -14098,6 +14462,318 @@ Expr.str.find | UInt8 | literal=false, strict=false | refused schema: expected S
 Expr.str.find | UInt8 | literal=false, strict=true | refused schema: expected String type, got: u8
 Expr.str.find | UInt8 | literal=true, strict=false | refused schema: expected String type, got: u8
 Expr.str.find | UInt8 | literal=true, strict=true | refused schema: expected String type, got: u8
+Expr.str.find_many | Array(Int64, 2) | ascii_case_insensitive=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Array(Int64, 2) | ascii_case_insensitive=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Array(Int64, 2) | ascii_case_insensitive=false, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Array(Int64, 2) | ascii_case_insensitive=false, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Array(Int64, 2) | ascii_case_insensitive=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Array(Int64, 2) | ascii_case_insensitive=true, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Array(Int64, 2) | ascii_case_insensitive=true, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Array(Int64, 2) | ascii_case_insensitive=true, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Array(Int64, 2) | overlapping=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Array(Int64, 2) | overlapping=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Array(Int64, 2) | overlapping=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Array(Int64, 2) | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.find_many | Boolean | ascii_case_insensitive=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Boolean | ascii_case_insensitive=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Boolean | ascii_case_insensitive=false, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Boolean | ascii_case_insensitive=false, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Boolean | ascii_case_insensitive=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Boolean | ascii_case_insensitive=true, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Boolean | ascii_case_insensitive=true, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Boolean | ascii_case_insensitive=true, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Boolean | overlapping=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Boolean | overlapping=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Boolean | overlapping=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Boolean | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.find_many | Date | ascii_case_insensitive=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Date | ascii_case_insensitive=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Date | ascii_case_insensitive=false, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Date | ascii_case_insensitive=false, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Date | ascii_case_insensitive=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Date | ascii_case_insensitive=true, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Date | ascii_case_insensitive=true, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Date | ascii_case_insensitive=true, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Date | overlapping=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Date | overlapping=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Date | overlapping=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Date | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.find_many | Datetime(us) | ascii_case_insensitive=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Datetime(us) | ascii_case_insensitive=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Datetime(us) | ascii_case_insensitive=false, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Datetime(us) | ascii_case_insensitive=false, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Datetime(us) | ascii_case_insensitive=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Datetime(us) | ascii_case_insensitive=true, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Datetime(us) | ascii_case_insensitive=true, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Datetime(us) | ascii_case_insensitive=true, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Datetime(us) | overlapping=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Datetime(us) | overlapping=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Datetime(us) | overlapping=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Datetime(us) | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.find_many | Datetime(us, UTC) | ascii_case_insensitive=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Datetime(us, UTC) | ascii_case_insensitive=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Datetime(us, UTC) | ascii_case_insensitive=false, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Datetime(us, UTC) | ascii_case_insensitive=false, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Datetime(us, UTC) | ascii_case_insensitive=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Datetime(us, UTC) | ascii_case_insensitive=true, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Datetime(us, UTC) | ascii_case_insensitive=true, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Datetime(us, UTC) | ascii_case_insensitive=true, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Datetime(us, UTC) | overlapping=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Datetime(us, UTC) | overlapping=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Datetime(us, UTC) | overlapping=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Datetime(us, UTC) | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.find_many | Decimal(10, 2) | ascii_case_insensitive=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Decimal(10, 2) | ascii_case_insensitive=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Decimal(10, 2) | ascii_case_insensitive=false, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Decimal(10, 2) | ascii_case_insensitive=false, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Decimal(10, 2) | ascii_case_insensitive=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Decimal(10, 2) | ascii_case_insensitive=true, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Decimal(10, 2) | ascii_case_insensitive=true, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Decimal(10, 2) | ascii_case_insensitive=true, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Decimal(10, 2) | overlapping=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Decimal(10, 2) | overlapping=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Decimal(10, 2) | overlapping=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Decimal(10, 2) | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.find_many | Duration(us) | ascii_case_insensitive=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Duration(us) | ascii_case_insensitive=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Duration(us) | ascii_case_insensitive=false, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Duration(us) | ascii_case_insensitive=false, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Duration(us) | ascii_case_insensitive=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Duration(us) | ascii_case_insensitive=true, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Duration(us) | ascii_case_insensitive=true, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Duration(us) | ascii_case_insensitive=true, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Duration(us) | overlapping=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Duration(us) | overlapping=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Duration(us) | overlapping=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Duration(us) | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.find_many | Float16 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Float16 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Float16 | ascii_case_insensitive=false, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Float16 | ascii_case_insensitive=false, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Float16 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Float16 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Float16 | ascii_case_insensitive=true, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Float16 | ascii_case_insensitive=true, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Float16 | overlapping=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Float16 | overlapping=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Float16 | overlapping=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Float16 | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.find_many | Float32 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Float32 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Float32 | ascii_case_insensitive=false, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Float32 | ascii_case_insensitive=false, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Float32 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Float32 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Float32 | ascii_case_insensitive=true, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Float32 | ascii_case_insensitive=true, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Float32 | overlapping=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Float32 | overlapping=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Float32 | overlapping=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Float32 | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.find_many | Float64 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Float64 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Float64 | ascii_case_insensitive=false, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Float64 | ascii_case_insensitive=false, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Float64 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Float64 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Float64 | ascii_case_insensitive=true, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Float64 | ascii_case_insensitive=true, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Float64 | overlapping=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Float64 | overlapping=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Float64 | overlapping=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Float64 | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.find_many | Int128 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int128 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int128 | ascii_case_insensitive=false, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int128 | ascii_case_insensitive=false, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int128 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int128 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int128 | ascii_case_insensitive=true, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int128 | ascii_case_insensitive=true, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int128 | overlapping=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int128 | overlapping=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int128 | overlapping=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int128 | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.find_many | Int16 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int16 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int16 | ascii_case_insensitive=false, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int16 | ascii_case_insensitive=false, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int16 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int16 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int16 | ascii_case_insensitive=true, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int16 | ascii_case_insensitive=true, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int16 | overlapping=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int16 | overlapping=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int16 | overlapping=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int16 | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.find_many | Int32 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int32 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int32 | ascii_case_insensitive=false, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int32 | ascii_case_insensitive=false, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int32 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int32 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int32 | ascii_case_insensitive=true, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int32 | ascii_case_insensitive=true, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int32 | overlapping=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int32 | overlapping=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int32 | overlapping=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int32 | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.find_many | Int64 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int64 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int64 | ascii_case_insensitive=false, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int64 | ascii_case_insensitive=false, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int64 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int64 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int64 | ascii_case_insensitive=true, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int64 | ascii_case_insensitive=true, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int64 | overlapping=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int64 | overlapping=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int64 | overlapping=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int64 | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.find_many | Int8 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int8 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int8 | ascii_case_insensitive=false, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int8 | ascii_case_insensitive=false, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int8 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int8 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int8 | ascii_case_insensitive=true, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int8 | ascii_case_insensitive=true, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int8 | overlapping=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int8 | overlapping=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int8 | overlapping=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Int8 | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.find_many | List(Int64) | ascii_case_insensitive=false, leftmost=false | refused schema: str.find_many operation not supported for dtypes `list[i64]` and `list[i64]`
+Expr.str.find_many | List(Int64) | ascii_case_insensitive=false, leftmost=true | refused schema: str.find_many operation not supported for dtypes `list[i64]` and `list[i64]`
+Expr.str.find_many | List(Int64) | ascii_case_insensitive=false, overlapping=false | refused schema: str.find_many operation not supported for dtypes `list[i64]` and `list[i64]`
+Expr.str.find_many | List(Int64) | ascii_case_insensitive=false, overlapping=true | refused schema: str.find_many operation not supported for dtypes `list[i64]` and `list[i64]`
+Expr.str.find_many | List(Int64) | ascii_case_insensitive=true, leftmost=false | refused schema: str.find_many operation not supported for dtypes `list[i64]` and `list[i64]`
+Expr.str.find_many | List(Int64) | ascii_case_insensitive=true, leftmost=true | refused schema: str.find_many operation not supported for dtypes `list[i64]` and `list[i64]`
+Expr.str.find_many | List(Int64) | ascii_case_insensitive=true, overlapping=false | refused schema: str.find_many operation not supported for dtypes `list[i64]` and `list[i64]`
+Expr.str.find_many | List(Int64) | ascii_case_insensitive=true, overlapping=true | refused schema: str.find_many operation not supported for dtypes `list[i64]` and `list[i64]`
+Expr.str.find_many | List(Int64) | overlapping=false, leftmost=false | refused schema: str.find_many operation not supported for dtypes `list[i64]` and `list[i64]`
+Expr.str.find_many | List(Int64) | overlapping=false, leftmost=true | refused schema: str.find_many operation not supported for dtypes `list[i64]` and `list[i64]`
+Expr.str.find_many | List(Int64) | overlapping=true, leftmost=false | refused schema: str.find_many operation not supported for dtypes `list[i64]` and `list[i64]`
+Expr.str.find_many | List(Int64) | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.find_many | List(String) | ascii_case_insensitive=false, leftmost=false | refused schema: str.find_many operation not supported for dtypes `list[str]` and `list[str]`
+Expr.str.find_many | List(String) | ascii_case_insensitive=false, leftmost=true | refused schema: str.find_many operation not supported for dtypes `list[str]` and `list[str]`
+Expr.str.find_many | List(String) | ascii_case_insensitive=false, overlapping=false | refused schema: str.find_many operation not supported for dtypes `list[str]` and `list[str]`
+Expr.str.find_many | List(String) | ascii_case_insensitive=false, overlapping=true | refused schema: str.find_many operation not supported for dtypes `list[str]` and `list[str]`
+Expr.str.find_many | List(String) | ascii_case_insensitive=true, leftmost=false | refused schema: str.find_many operation not supported for dtypes `list[str]` and `list[str]`
+Expr.str.find_many | List(String) | ascii_case_insensitive=true, leftmost=true | refused schema: str.find_many operation not supported for dtypes `list[str]` and `list[str]`
+Expr.str.find_many | List(String) | ascii_case_insensitive=true, overlapping=false | refused schema: str.find_many operation not supported for dtypes `list[str]` and `list[str]`
+Expr.str.find_many | List(String) | ascii_case_insensitive=true, overlapping=true | refused schema: str.find_many operation not supported for dtypes `list[str]` and `list[str]`
+Expr.str.find_many | List(String) | overlapping=false, leftmost=false | refused schema: str.find_many operation not supported for dtypes `list[str]` and `list[str]`
+Expr.str.find_many | List(String) | overlapping=false, leftmost=true | refused schema: str.find_many operation not supported for dtypes `list[str]` and `list[str]`
+Expr.str.find_many | List(String) | overlapping=true, leftmost=false | refused schema: str.find_many operation not supported for dtypes `list[str]` and `list[str]`
+Expr.str.find_many | List(String) | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.find_many | Null | ascii_case_insensitive=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Null | ascii_case_insensitive=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Null | ascii_case_insensitive=false, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Null | ascii_case_insensitive=false, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Null | ascii_case_insensitive=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Null | ascii_case_insensitive=true, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Null | ascii_case_insensitive=true, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Null | ascii_case_insensitive=true, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Null | overlapping=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Null | overlapping=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Null | overlapping=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Null | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.find_many | String | ascii_case_insensitive=false, leftmost=false | allowed List(UInt32) many
+Expr.str.find_many | String | ascii_case_insensitive=false, leftmost=true | allowed List(UInt32) many
+Expr.str.find_many | String | ascii_case_insensitive=false, overlapping=false | allowed List(UInt32) many
+Expr.str.find_many | String | ascii_case_insensitive=false, overlapping=true | allowed List(UInt32) many
+Expr.str.find_many | String | ascii_case_insensitive=true, leftmost=false | allowed List(UInt32) many
+Expr.str.find_many | String | ascii_case_insensitive=true, leftmost=true | allowed List(UInt32) many
+Expr.str.find_many | String | ascii_case_insensitive=true, overlapping=false | allowed List(UInt32) many
+Expr.str.find_many | String | ascii_case_insensitive=true, overlapping=true | allowed List(UInt32) many
+Expr.str.find_many | String | overlapping=false, leftmost=false | allowed List(UInt32) many
+Expr.str.find_many | String | overlapping=false, leftmost=true | allowed List(UInt32) many
+Expr.str.find_many | String | overlapping=true, leftmost=false | allowed List(UInt32) many
+Expr.str.find_many | String | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.find_many | Struct(x: Int64, y: String) | ascii_case_insensitive=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Struct(x: Int64, y: String) | ascii_case_insensitive=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Struct(x: Int64, y: String) | ascii_case_insensitive=false, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Struct(x: Int64, y: String) | ascii_case_insensitive=false, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Struct(x: Int64, y: String) | ascii_case_insensitive=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Struct(x: Int64, y: String) | ascii_case_insensitive=true, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Struct(x: Int64, y: String) | ascii_case_insensitive=true, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Struct(x: Int64, y: String) | ascii_case_insensitive=true, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Struct(x: Int64, y: String) | overlapping=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Struct(x: Int64, y: String) | overlapping=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Struct(x: Int64, y: String) | overlapping=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Struct(x: Int64, y: String) | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.find_many | Time | ascii_case_insensitive=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Time | ascii_case_insensitive=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Time | ascii_case_insensitive=false, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Time | ascii_case_insensitive=false, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Time | ascii_case_insensitive=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Time | ascii_case_insensitive=true, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Time | ascii_case_insensitive=true, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Time | ascii_case_insensitive=true, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Time | overlapping=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Time | overlapping=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Time | overlapping=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | Time | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.find_many | UInt128 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt128 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt128 | ascii_case_insensitive=false, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt128 | ascii_case_insensitive=false, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt128 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt128 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt128 | ascii_case_insensitive=true, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt128 | ascii_case_insensitive=true, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt128 | overlapping=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt128 | overlapping=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt128 | overlapping=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt128 | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.find_many | UInt16 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt16 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt16 | ascii_case_insensitive=false, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt16 | ascii_case_insensitive=false, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt16 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt16 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt16 | ascii_case_insensitive=true, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt16 | ascii_case_insensitive=true, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt16 | overlapping=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt16 | overlapping=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt16 | overlapping=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt16 | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.find_many | UInt32 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt32 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt32 | ascii_case_insensitive=false, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt32 | ascii_case_insensitive=false, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt32 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt32 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt32 | ascii_case_insensitive=true, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt32 | ascii_case_insensitive=true, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt32 | overlapping=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt32 | overlapping=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt32 | overlapping=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt32 | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.find_many | UInt64 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt64 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt64 | ascii_case_insensitive=false, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt64 | ascii_case_insensitive=false, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt64 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt64 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt64 | ascii_case_insensitive=true, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt64 | ascii_case_insensitive=true, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt64 | overlapping=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt64 | overlapping=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt64 | overlapping=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt64 | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
+Expr.str.find_many | UInt8 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt8 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt8 | ascii_case_insensitive=false, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt8 | ascii_case_insensitive=false, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt8 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt8 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt8 | ascii_case_insensitive=true, overlapping=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt8 | ascii_case_insensitive=true, overlapping=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt8 | overlapping=false, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt8 | overlapping=false, leftmost=true | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt8 | overlapping=true, leftmost=false | refused schema: `str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.find_many | UInt8 | overlapping=true, leftmost=true | refused schema: can not match overlapping patterns when leftmost == True
 Expr.str.join | Array(Int64, 2) | ignore_nulls=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'String')
 Expr.str.join | Array(Int64, 2) | ignore_nulls=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'String')
 Expr.str.join | Boolean | ignore_nulls=false | allowed String one
@@ -14358,6 +15034,110 @@ Expr.str.replace_all | UInt64 | literal=false | refused schema: expected String 
 Expr.str.replace_all | UInt64 | literal=true | refused schema: expected String type, got: u64
 Expr.str.replace_all | UInt8 | literal=false | refused schema: expected String type, got: u8
 Expr.str.replace_all | UInt8 | literal=true | refused schema: expected String type, got: u8
+Expr.str.replace_many | Array(Int64, 2) | ascii_case_insensitive=false, leftmost=false | refused schema: `str.replace_many` with a flat array[i64, 2] datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Array(Int64, 2) | ascii_case_insensitive=false, leftmost=true | refused schema: `str.replace_many` with a flat array[i64, 2] datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Array(Int64, 2) | ascii_case_insensitive=true, leftmost=false | refused schema: `str.replace_many` with a flat array[i64, 2] datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Array(Int64, 2) | ascii_case_insensitive=true, leftmost=true | refused schema: `str.replace_many` with a flat array[i64, 2] datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Boolean | ascii_case_insensitive=false, leftmost=false | refused schema: `str.replace_many` with a flat bool datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Boolean | ascii_case_insensitive=false, leftmost=true | refused schema: `str.replace_many` with a flat bool datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Boolean | ascii_case_insensitive=true, leftmost=false | refused schema: `str.replace_many` with a flat bool datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Boolean | ascii_case_insensitive=true, leftmost=true | refused schema: `str.replace_many` with a flat bool datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Date | ascii_case_insensitive=false, leftmost=false | refused schema: `str.replace_many` with a flat date datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Date | ascii_case_insensitive=false, leftmost=true | refused schema: `str.replace_many` with a flat date datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Date | ascii_case_insensitive=true, leftmost=false | refused schema: `str.replace_many` with a flat date datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Date | ascii_case_insensitive=true, leftmost=true | refused schema: `str.replace_many` with a flat date datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Datetime(us) | ascii_case_insensitive=false, leftmost=false | refused schema: `str.replace_many` with a flat datetime[μs] datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Datetime(us) | ascii_case_insensitive=false, leftmost=true | refused schema: `str.replace_many` with a flat datetime[μs] datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Datetime(us) | ascii_case_insensitive=true, leftmost=false | refused schema: `str.replace_many` with a flat datetime[μs] datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Datetime(us) | ascii_case_insensitive=true, leftmost=true | refused schema: `str.replace_many` with a flat datetime[μs] datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Datetime(us, UTC) | ascii_case_insensitive=false, leftmost=false | refused schema: `str.replace_many` with a flat datetime[μs, UTC] datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Datetime(us, UTC) | ascii_case_insensitive=false, leftmost=true | refused schema: `str.replace_many` with a flat datetime[μs, UTC] datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Datetime(us, UTC) | ascii_case_insensitive=true, leftmost=false | refused schema: `str.replace_many` with a flat datetime[μs, UTC] datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Datetime(us, UTC) | ascii_case_insensitive=true, leftmost=true | refused schema: `str.replace_many` with a flat datetime[μs, UTC] datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Decimal(10, 2) | ascii_case_insensitive=false, leftmost=false | refused schema: `str.replace_many` with a flat decimal[10,2] datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Decimal(10, 2) | ascii_case_insensitive=false, leftmost=true | refused schema: `str.replace_many` with a flat decimal[10,2] datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Decimal(10, 2) | ascii_case_insensitive=true, leftmost=false | refused schema: `str.replace_many` with a flat decimal[10,2] datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Decimal(10, 2) | ascii_case_insensitive=true, leftmost=true | refused schema: `str.replace_many` with a flat decimal[10,2] datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Duration(us) | ascii_case_insensitive=false, leftmost=false | refused schema: `str.replace_many` with a flat duration[μs] datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Duration(us) | ascii_case_insensitive=false, leftmost=true | refused schema: `str.replace_many` with a flat duration[μs] datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Duration(us) | ascii_case_insensitive=true, leftmost=false | refused schema: `str.replace_many` with a flat duration[μs] datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Duration(us) | ascii_case_insensitive=true, leftmost=true | refused schema: `str.replace_many` with a flat duration[μs] datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Float16 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.replace_many` with a flat f16 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Float16 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.replace_many` with a flat f16 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Float16 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.replace_many` with a flat f16 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Float16 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.replace_many` with a flat f16 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Float32 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.replace_many` with a flat f32 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Float32 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.replace_many` with a flat f32 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Float32 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.replace_many` with a flat f32 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Float32 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.replace_many` with a flat f32 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Float64 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.replace_many` with a flat f64 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Float64 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.replace_many` with a flat f64 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Float64 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.replace_many` with a flat f64 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Float64 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.replace_many` with a flat f64 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Int128 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.replace_many` with a flat i128 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Int128 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.replace_many` with a flat i128 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Int128 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.replace_many` with a flat i128 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Int128 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.replace_many` with a flat i128 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Int16 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.replace_many` with a flat i16 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Int16 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.replace_many` with a flat i16 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Int16 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.replace_many` with a flat i16 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Int16 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.replace_many` with a flat i16 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Int32 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.replace_many` with a flat i32 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Int32 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.replace_many` with a flat i32 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Int32 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.replace_many` with a flat i32 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Int32 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.replace_many` with a flat i32 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Int64 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.replace_many` with a flat i64 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Int64 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.replace_many` with a flat i64 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Int64 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.replace_many` with a flat i64 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Int64 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.replace_many` with a flat i64 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Int8 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.replace_many` with a flat i8 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Int8 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.replace_many` with a flat i8 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Int8 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.replace_many` with a flat i8 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Int8 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.replace_many` with a flat i8 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | List(Int64) | ascii_case_insensitive=false, leftmost=false | refused schema: str.replace_many operation not supported for dtypes `list[i64]`, `list[i64]` and `list[i64]`
+Expr.str.replace_many | List(Int64) | ascii_case_insensitive=false, leftmost=true | refused schema: str.replace_many operation not supported for dtypes `list[i64]`, `list[i64]` and `list[i64]`
+Expr.str.replace_many | List(Int64) | ascii_case_insensitive=true, leftmost=false | refused schema: str.replace_many operation not supported for dtypes `list[i64]`, `list[i64]` and `list[i64]`
+Expr.str.replace_many | List(Int64) | ascii_case_insensitive=true, leftmost=true | refused schema: str.replace_many operation not supported for dtypes `list[i64]`, `list[i64]` and `list[i64]`
+Expr.str.replace_many | List(String) | ascii_case_insensitive=false, leftmost=false | refused schema: str.replace_many operation not supported for dtypes `list[str]`, `list[str]` and `list[str]`
+Expr.str.replace_many | List(String) | ascii_case_insensitive=false, leftmost=true | refused schema: str.replace_many operation not supported for dtypes `list[str]`, `list[str]` and `list[str]`
+Expr.str.replace_many | List(String) | ascii_case_insensitive=true, leftmost=false | refused schema: str.replace_many operation not supported for dtypes `list[str]`, `list[str]` and `list[str]`
+Expr.str.replace_many | List(String) | ascii_case_insensitive=true, leftmost=true | refused schema: str.replace_many operation not supported for dtypes `list[str]`, `list[str]` and `list[str]`
+Expr.str.replace_many | Null | ascii_case_insensitive=false, leftmost=false | refused schema: `str.replace_many` with a flat null datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Null | ascii_case_insensitive=false, leftmost=true | refused schema: `str.replace_many` with a flat null datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Null | ascii_case_insensitive=true, leftmost=false | refused schema: `str.replace_many` with a flat null datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Null | ascii_case_insensitive=true, leftmost=true | refused schema: `str.replace_many` with a flat null datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | String | ascii_case_insensitive=false, leftmost=false | allowed String many
+Expr.str.replace_many | String | ascii_case_insensitive=false, leftmost=true | allowed String many
+Expr.str.replace_many | String | ascii_case_insensitive=true, leftmost=false | allowed String many
+Expr.str.replace_many | String | ascii_case_insensitive=true, leftmost=true | allowed String many
+Expr.str.replace_many | Struct(x: Int64, y: String) | ascii_case_insensitive=false, leftmost=false | refused schema: `str.replace_many` with a flat struct[2] datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Struct(x: Int64, y: String) | ascii_case_insensitive=false, leftmost=true | refused schema: `str.replace_many` with a flat struct[2] datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Struct(x: Int64, y: String) | ascii_case_insensitive=true, leftmost=false | refused schema: `str.replace_many` with a flat struct[2] datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Struct(x: Int64, y: String) | ascii_case_insensitive=true, leftmost=true | refused schema: `str.replace_many` with a flat struct[2] datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Time | ascii_case_insensitive=false, leftmost=false | refused schema: `str.replace_many` with a flat time datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Time | ascii_case_insensitive=false, leftmost=true | refused schema: `str.replace_many` with a flat time datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Time | ascii_case_insensitive=true, leftmost=false | refused schema: `str.replace_many` with a flat time datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | Time | ascii_case_insensitive=true, leftmost=true | refused schema: `str.replace_many` with a flat time datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | UInt128 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.replace_many` with a flat u128 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | UInt128 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.replace_many` with a flat u128 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | UInt128 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.replace_many` with a flat u128 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | UInt128 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.replace_many` with a flat u128 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | UInt16 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.replace_many` with a flat u16 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | UInt16 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.replace_many` with a flat u16 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | UInt16 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.replace_many` with a flat u16 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | UInt16 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.replace_many` with a flat u16 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | UInt32 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.replace_many` with a flat u32 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | UInt32 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.replace_many` with a flat u32 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | UInt32 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.replace_many` with a flat u32 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | UInt32 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.replace_many` with a flat u32 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | UInt64 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.replace_many` with a flat u64 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | UInt64 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.replace_many` with a flat u64 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | UInt64 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.replace_many` with a flat u64 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | UInt64 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.replace_many` with a flat u64 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | UInt8 | ascii_case_insensitive=false, leftmost=false | refused schema: `str.replace_many` with a flat u8 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | UInt8 | ascii_case_insensitive=false, leftmost=true | refused schema: `str.replace_many` with a flat u8 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | UInt8 | ascii_case_insensitive=true, leftmost=false | refused schema: `str.replace_many` with a flat u8 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
+Expr.str.replace_many | UInt8 | ascii_case_insensitive=true, leftmost=true | refused schema: `str.replace_many` with a flat u8 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.
 Expr.str.split | Array(Int64, 2) | inclusive=false, literal=false | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
 Expr.str.split | Array(Int64, 2) | inclusive=false, literal=true | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`
 Expr.str.split | Array(Int64, 2) | inclusive=false, strict=false | refused rows: invalid series dtype: expected `String`, got `array[i64, 2]` for series with name `a`

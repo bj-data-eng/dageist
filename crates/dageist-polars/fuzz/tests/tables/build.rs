@@ -210,6 +210,22 @@ pub(super) fn null_of(dtype: &DataType) -> Result<Expr, BuildError> {
     )
 }
 
+/// A list of texts typed in, `polars.lit` of it, which is one value of the dtype of a list of text.
+pub(super) fn text_list(texts: &[&str]) -> Result<Expr, BuildError> {
+    function(
+        "polars.lit",
+        vec![(
+            "value",
+            Argument::Many(
+                texts
+                    .iter()
+                    .map(|text| Argument::String((*text).to_owned()))
+                    .collect(),
+            ),
+        )],
+    )
+}
+
 /// The whole number 1 as a literal of `dtype`, which Polars refuses to make
 /// of a dtype it cannot cast a number to.
 pub(super) fn one_of(dtype: &DataType) -> Result<Expr, BuildError> {

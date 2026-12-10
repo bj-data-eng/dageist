@@ -389,6 +389,14 @@ fn the_corpus_holds_each_outcome_of_a_step_each_state_of_its_rows_and_each_cause
 /// allowed. These are the rest.
 const NOT_HELD: &[(&str, &str)] = &[
     (
+        "replacement-list-meets-the-patterns",
+        "no document the corpus plans gives `replace_many` two lists typed in of lengths that differ, for it edits the documents that are allowed and the lists it is offered are of one text; the grid of the methods that match many patterns holds each cell of it to Polars",
+    ),
+    (
+        "replacement-lists-hold-no-null",
+        "no document the corpus plans gives `replace_many` a list typed in with a null among its texts, for it edits the documents that are allowed and the lists it is offered hold texts only; the grid of the methods that match many patterns holds each cell of it to Polars",
+    ),
+    (
         "flat-number-is-no-list",
         "no document the corpus plans gives a number typed without a dtype as the places `list.gather` takes, as the other array of `arr.dot` or beside an array that `list.concat` joins, for it edits the documents that are allowed and offers these a column of lists or of arrays; the grids of the lists that meet another list hold each cell of it to Polars",
     ),

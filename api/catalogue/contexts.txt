@@ -95,11 +95,14 @@
 #   nanosecond-moment-has-a-year: a moment that text is read as in nanoseconds must be read by a format that holds a year, where Polars reads the format with its own parser, which reads only the directives of the year, the month, the day and the clock and a fraction of 3, 6 or 9 digits: that parser starts every moment at the first of January of the year 1 and sets another year only for `%Y` and `%y`, and 64 bits of nanoseconds hold no moment of the year 1, so that for each text it reads, a build of Polars that checks overflow panics, and the release wraps the moment into another, in both its engines and whatever the rows; a format that Polars hands to chrono, as one with a fraction after a point or a day of the year, and a call that is not exact, make no such moment; give the format a year, or read the moment in microseconds or milliseconds.
 #   one-column-is-needed: a filter's only predicate must be one column: an expression that gives several, as the unnest of a struct of several fields does, is ambiguous, and one that gives none, as the unnest of a struct of no field does, is empty, and Polars refuses both; beside another predicate each expression it expands to is a predicate of its own, which it takes.
 #   open-number-is-not-floor-divided-by-a-null: a number typed without a dtype, or one that the calls that keep it open make of it, may not be divided by a null typed without a dtype with `floordiv` or `truncdiv`, given the dtype Null or made of such nulls: Polars divides it through a kernel that borrows the null as a series of the dtype the open number falls back to, and panics where it is none, in both its engines; divide a number of a dtype of its own, a column or an aggregate, or give the null a dtype.
+#   overlapping-is-not-leftmost: `extract_many` and `find_many` are not asked for matches that overlap and for the match that starts first together: Python refuses the two flags set, with "can not match overlapping patterns when leftmost == True", before it asks Polars, whatever the texts and the rows.
 #   parameter-takes-one-value: a parameter that Polars reads as one value must be given one: not the rows, nor a count of values that the data or the arguments decide, and, for the count of rows that `shift` and `diff` look back by and the value `shift` fills with, not the one value that a method took of one value either, which Polars cannot tell is one before the rows run.
 #   pattern-is-valid: a pattern must be a valid regular expression.
 #   pivot-aggregate-gives-one-value: a pivot's aggregate must give one value for each group.
 #   place-is-not-a-struct: the place that `get` reads of each list or array is a whole number, or what Polars casts to one, and not a struct: Polars panics on one where the rows run, unwrapping the cast that failed.
 #   range-is-valid: a range or a repeat typed in must be one Polars can make and cut: a step other than nothing, an interval above nothing that its bounds are read in, bounds the dtype holds, a number of values that is not below nothing, and, of it, no length below nothing to cut any value by; and the number of values that `extend_constant` adds, typed in, must be read as a whole number from 0 to 2^64 less 1: a whole number from nothing up, a float above minus one and below 2^64, which is cut toward nothing, or a text of digits of such a whole number, and no null, no number of minus one or less or of 2^64 or more and no other text: Polars casts it to an unsigned whole number of 64 bits, refuses it in its in-memory engine and panics on it in its streaming engine, whatever the values are.
+#   replacement-list-meets-the-patterns: what `replace_many` replaces by, where it and the texts it replaces are both lists typed in, is one text or as many as the texts it replaces: Polars refuses any other length when the step runs, with "can't broadcast Series", on a table with rows or none, in both its engines, and meets the lengths before it looks for a null. A null list typed in as either gives nulls before that, whatever the other holds, which the rule does not refuse. The rule reads only lists typed in: where either list is an expression, whether the lengths fit is what the list it gives decides, which the rows decide for an expression of the table's columns and is the same on every table for one such as a list typed in taken as its first value, so the walk refuses no such pair and leaves it to Polars, which refuses it when the step runs if the lists do not fit.
+#   replacement-lists-hold-no-null: where `replace_many` is given two lists typed in, no text among either holds a null once their lengths fit. Polars refuses a null among the texts it replaces, and one among what replaces them, with "'patterns'/'replace_with' should not have nulls", whatever the texts and the rows, in both its engines. It takes the one null of a list of replacements beside a list typed in of no texts to replace, which is broadcast to nothing, and it gives nulls where either list is a null list typed in, whatever the other holds, which the rule does not refuse. The rule reads only lists typed in: where either list is an expression, whether it is a null list or a null stands in it is what the list it gives decides, which the rows decide for an expression of the table's columns and is the same on every table for one such as a list typed in taken as its first value, so the walk refuses no such pair and leaves it to Polars, which refuses it when the step runs if a null stands among the texts.
 #   replacement-values-match-in-number: a replacement takes as many new values as old ones, or one, and a strict one a default of as many values as what it follows, or one.
 #   rolling-key-matches-the-values: the key a rolling window of a length of time follows must be given as many values as the values the window follows: where the values the window follows hold any, Polars refuses a key of one value beside many values, of many beside one, and of none beside any, as of another length, in both its engines, on a table with rows or none; where they hold none, as on a table with no rows or after a condition that keeps no row, it takes a key of any number of values, which it does not read; a key whose count of values that the data or the arguments decide is not known to be theirs is refused too.
 #   rolling-min-samples-fits-the-window: the samples a rolling window needs to give a value may be no more than the window holds: Polars refuses a `min_samples` above the `window_size` of the sum, the smallest, the largest, the mean, the median, the standard deviation, the variance, a quantile and a rank of a window of a count of values, and the correlation and the covariance of two such windows, whatever the values, in its in-memory engine, and in its streaming engine where the values the window follows hold any, as one value or the rows of a table with rows do; where they hold none, as on a table with no rows or after a condition that keeps no row, its streaming engine gives nothing; the skew and the kurtosis give nothing for it and are not refused.
@@ -131,7 +134,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 35100 combinations: 24220 allowed; 4684 refused when Polars resolved the schema, 6196 when it ran the rows, 0 when it ran the empty table.
+# 35460 combinations: 24485 allowed; 4722 refused when Polars resolved the schema, 6253 when it ran the rows, 0 when it ran the empty table.
 #
 ChainedThen.otherwise | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed -
 ChainedThen.otherwise | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed -
@@ -25963,6 +25966,96 @@ Expr.str.contains | sort > over.partition_by | continues | String | - | - | allo
 Expr.str.contains | sort > over.partition_by | ends | String | - | - | allowed Boolean many
 Expr.str.contains | sort | continues | String | - | - | allowed Boolean many
 Expr.str.contains | sort | ends | String | - | - | allowed Boolean many
+Expr.str.contains_any | aggregate > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed Boolean many
+Expr.str.contains_any | aggregate > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | allowed Boolean many
+Expr.str.contains_any | aggregate > condition.value | continues | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | aggregate > condition.value | ends | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | aggregate > over.order_by | continues | String | List(String) | key-is-elementwise | allowed Boolean many
+Expr.str.contains_any | aggregate > over.order_by | ends | String | List(String) | key-is-elementwise | allowed Boolean many
+Expr.str.contains_any | aggregate > over.partition_by | continues | String | List(String) | key-is-elementwise | allowed Boolean many
+Expr.str.contains_any | aggregate > over.partition_by | ends | String | List(String) | key-is-elementwise | allowed Boolean many
+Expr.str.contains_any | aggregate | continues | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | aggregate | ends | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | filter > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed Boolean many
+Expr.str.contains_any | filter > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | allowed Boolean many
+Expr.str.contains_any | filter > condition.value | continues | String | List(String) | filter-predicate-is-boolean | allowed Boolean many
+Expr.str.contains_any | filter > condition.value | ends | String | List(String) | filter-predicate-is-boolean | allowed Boolean many
+Expr.str.contains_any | filter > over.order_by | continues | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | filter > over.order_by | ends | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | filter > over.partition_by | continues | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | filter > over.partition_by | ends | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | filter | continues | String | List(String) | filter-predicate-is-boolean | allowed Boolean many
+Expr.str.contains_any | filter | ends | String | List(String) | filter-predicate-is-boolean | allowed Boolean many
+Expr.str.contains_any | group_key > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed Boolean many
+Expr.str.contains_any | group_key > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | allowed Boolean many
+Expr.str.contains_any | group_key > condition.value | continues | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | group_key > condition.value | ends | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | group_key > over.order_by | continues | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | group_key > over.order_by | ends | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | group_key > over.partition_by | continues | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | group_key > over.partition_by | ends | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | group_key | continues | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | group_key | ends | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | having > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed Boolean many
+Expr.str.contains_any | having > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.str.contains_any | having > condition.value | continues | String | List(String) | having-casts-to-boolean | allowed Boolean many
+Expr.str.contains_any | having > condition.value | ends | String | List(String) | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.str.contains_any | having > over.order_by | continues | String | List(String) | key-is-elementwise | allowed Boolean many
+Expr.str.contains_any | having > over.order_by | ends | String | List(String) | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.str.contains_any | having > over.partition_by | continues | String | List(String) | key-is-elementwise | allowed Boolean many
+Expr.str.contains_any | having > over.partition_by | ends | String | List(String) | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.str.contains_any | having | continues | String | List(String) | having-casts-to-boolean,having-gives-one-value | allowed Boolean many
+Expr.str.contains_any | having | ends | String | List(String) | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.str.contains_any | join_left > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed Boolean many
+Expr.str.contains_any | join_left > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | allowed Boolean many
+Expr.str.contains_any | join_left > condition.value | continues | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | join_left > condition.value | ends | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | join_left > over.order_by | continues | String | List(String) | - | refused schema: all join key expressions must be elementwise.
+Expr.str.contains_any | join_left > over.order_by | ends | String | List(String) | - | refused schema: all join key expressions must be elementwise.
+Expr.str.contains_any | join_left > over.partition_by | continues | String | List(String) | - | refused schema: all join key expressions must be elementwise.
+Expr.str.contains_any | join_left > over.partition_by | ends | String | List(String) | - | refused schema: all join key expressions must be elementwise.
+Expr.str.contains_any | join_left | continues | String | List(String) | join-key-names-are-not-repeated,key-is-elementwise | allowed Boolean many
+Expr.str.contains_any | join_left | ends | String | List(String) | join-key-names-are-not-repeated,key-is-elementwise | allowed Boolean many
+Expr.str.contains_any | join_right > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed Boolean many
+Expr.str.contains_any | join_right > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | allowed Boolean many
+Expr.str.contains_any | join_right > condition.value | continues | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | join_right > condition.value | ends | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | join_right > over.order_by | continues | String | List(String) | - | refused schema: all join key expressions must be elementwise.
+Expr.str.contains_any | join_right > over.order_by | ends | String | List(String) | - | refused schema: all join key expressions must be elementwise.
+Expr.str.contains_any | join_right > over.partition_by | continues | String | List(String) | - | refused schema: all join key expressions must be elementwise.
+Expr.str.contains_any | join_right > over.partition_by | ends | String | List(String) | - | refused schema: all join key expressions must be elementwise.
+Expr.str.contains_any | join_right | continues | String | List(String) | join-key-names-are-not-repeated,key-is-elementwise | allowed Boolean many
+Expr.str.contains_any | join_right | ends | String | List(String) | join-key-names-are-not-repeated,key-is-elementwise | allowed Boolean many
+Expr.str.contains_any | pivot_aggregate > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed Boolean many
+Expr.str.contains_any | pivot_aggregate > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | allowed Boolean many
+Expr.str.contains_any | pivot_aggregate > condition.value | continues | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | pivot_aggregate > condition.value | ends | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | pivot_aggregate > over.order_by | continues | String | List(String) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.contains_any | pivot_aggregate > over.order_by | ends | String | List(String) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.contains_any | pivot_aggregate > over.partition_by | continues | String | List(String) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.contains_any | pivot_aggregate > over.partition_by | ends | String | List(String) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.contains_any | pivot_aggregate | continues | String | List(String) | pivot-aggregate-gives-one-value | allowed Boolean many
+Expr.str.contains_any | pivot_aggregate | ends | String | List(String) | pivot-aggregate-gives-one-value | allowed Boolean many
+Expr.str.contains_any | select > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed Boolean many
+Expr.str.contains_any | select > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | allowed Boolean many
+Expr.str.contains_any | select > condition.value | continues | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | select > condition.value | ends | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | select > over.order_by | continues | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | select > over.order_by | ends | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | select > over.partition_by | continues | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | select > over.partition_by | ends | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | select | continues | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | select | ends | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | sort > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed Boolean many
+Expr.str.contains_any | sort > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | allowed Boolean many
+Expr.str.contains_any | sort > condition.value | continues | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | sort > condition.value | ends | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | sort > over.order_by | continues | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | sort > over.order_by | ends | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | sort > over.partition_by | continues | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | sort > over.partition_by | ends | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | sort | continues | String | List(String) | - | allowed Boolean many
+Expr.str.contains_any | sort | ends | String | List(String) | - | allowed Boolean many
 Expr.str.count_matches | aggregate > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed UInt32 many
 Expr.str.count_matches | aggregate > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `u32` for series with name `a`
 Expr.str.count_matches | aggregate > condition.value | continues | String | - | - | allowed UInt32 many
@@ -26593,6 +26686,96 @@ Expr.str.extract_groups | sort > over.partition_by | continues | String | - | - 
 Expr.str.extract_groups | sort > over.partition_by | ends | String | - | - | allowed Struct(g: String) many
 Expr.str.extract_groups | sort | continues | String | - | - | allowed Struct(g: String) many
 Expr.str.extract_groups | sort | ends | String | - | - | allowed Struct(g: String) many
+Expr.str.extract_many | aggregate > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed List(String) many
+Expr.str.extract_many | aggregate > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[str]` for series with name `a`
+Expr.str.extract_many | aggregate > condition.value | continues | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | aggregate > condition.value | ends | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | aggregate > over.order_by | continues | String | List(String) | key-is-elementwise | allowed List(String) many
+Expr.str.extract_many | aggregate > over.order_by | ends | String | List(String) | key-is-elementwise | allowed List(String) many
+Expr.str.extract_many | aggregate > over.partition_by | continues | String | List(String) | key-is-elementwise | allowed List(String) many
+Expr.str.extract_many | aggregate > over.partition_by | ends | String | List(String) | key-is-elementwise | allowed List(String) many
+Expr.str.extract_many | aggregate | continues | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | aggregate | ends | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | filter > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed List(String) many
+Expr.str.extract_many | filter > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[str]` for series with name `a`
+Expr.str.extract_many | filter > condition.value | continues | String | List(String) | filter-predicate-is-boolean | allowed List(String) many
+Expr.str.extract_many | filter > condition.value | ends | String | List(String) | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `List(String)`
+Expr.str.extract_many | filter > over.order_by | continues | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | filter > over.order_by | ends | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | filter > over.partition_by | continues | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | filter > over.partition_by | ends | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | filter | continues | String | List(String) | filter-predicate-is-boolean | allowed List(String) many
+Expr.str.extract_many | filter | ends | String | List(String) | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `List(String)`
+Expr.str.extract_many | group_key > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed List(String) many
+Expr.str.extract_many | group_key > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[str]` for series with name `a`
+Expr.str.extract_many | group_key > condition.value | continues | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | group_key > condition.value | ends | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | group_key > over.order_by | continues | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | group_key > over.order_by | ends | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | group_key > over.partition_by | continues | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | group_key > over.partition_by | ends | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | group_key | continues | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | group_key | ends | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | having > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed List(String) many
+Expr.str.extract_many | having > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[str]` for series with name `a`
+Expr.str.extract_many | having > condition.value | continues | String | List(String) | having-casts-to-boolean | allowed List(String) many
+Expr.str.extract_many | having > condition.value | ends | String | List(String) | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'List(String)', to: 'Boolean')
+Expr.str.extract_many | having > over.order_by | continues | String | List(String) | key-is-elementwise | allowed List(String) many
+Expr.str.extract_many | having > over.order_by | ends | String | List(String) | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.str.extract_many | having > over.partition_by | continues | String | List(String) | key-is-elementwise | allowed List(String) many
+Expr.str.extract_many | having > over.partition_by | ends | String | List(String) | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.str.extract_many | having | continues | String | List(String) | having-casts-to-boolean,having-gives-one-value | allowed List(String) many
+Expr.str.extract_many | having | ends | String | List(String) | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'List(String)', to: 'Boolean')
+Expr.str.extract_many | join_left > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed List(String) many
+Expr.str.extract_many | join_left > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | allowed List(String) many
+Expr.str.extract_many | join_left > condition.value | continues | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | join_left > condition.value | ends | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | join_left > over.order_by | continues | String | List(String) | - | refused schema: all join key expressions must be elementwise.
+Expr.str.extract_many | join_left > over.order_by | ends | String | List(String) | - | refused schema: all join key expressions must be elementwise.
+Expr.str.extract_many | join_left > over.partition_by | continues | String | List(String) | - | refused schema: all join key expressions must be elementwise.
+Expr.str.extract_many | join_left > over.partition_by | ends | String | List(String) | - | refused schema: all join key expressions must be elementwise.
+Expr.str.extract_many | join_left | continues | String | List(String) | join-key-names-are-not-repeated,key-is-elementwise | allowed List(String) many
+Expr.str.extract_many | join_left | ends | String | List(String) | join-key-names-are-not-repeated,key-is-elementwise | allowed List(String) many
+Expr.str.extract_many | join_right > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed List(String) many
+Expr.str.extract_many | join_right > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[str]` for series with name `ra`
+Expr.str.extract_many | join_right > condition.value | continues | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | join_right > condition.value | ends | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | join_right > over.order_by | continues | String | List(String) | - | refused schema: all join key expressions must be elementwise.
+Expr.str.extract_many | join_right > over.order_by | ends | String | List(String) | - | refused schema: all join key expressions must be elementwise.
+Expr.str.extract_many | join_right > over.partition_by | continues | String | List(String) | - | refused schema: all join key expressions must be elementwise.
+Expr.str.extract_many | join_right > over.partition_by | ends | String | List(String) | - | refused schema: all join key expressions must be elementwise.
+Expr.str.extract_many | join_right | continues | String | List(String) | join-key-names-are-not-repeated,key-is-elementwise | allowed List(String) many
+Expr.str.extract_many | join_right | ends | String | List(String) | join-key-names-are-not-repeated,key-is-elementwise | allowed List(String) many
+Expr.str.extract_many | pivot_aggregate > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed List(String) many
+Expr.str.extract_many | pivot_aggregate > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[str]` for series with name `a`
+Expr.str.extract_many | pivot_aggregate > condition.value | continues | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | pivot_aggregate > condition.value | ends | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | pivot_aggregate > over.order_by | continues | String | List(String) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.extract_many | pivot_aggregate > over.order_by | ends | String | List(String) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.extract_many | pivot_aggregate > over.partition_by | continues | String | List(String) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.extract_many | pivot_aggregate > over.partition_by | ends | String | List(String) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.extract_many | pivot_aggregate | continues | String | List(String) | pivot-aggregate-gives-one-value | allowed List(String) many
+Expr.str.extract_many | pivot_aggregate | ends | String | List(String) | pivot-aggregate-gives-one-value | allowed List(String) many
+Expr.str.extract_many | select > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed List(String) many
+Expr.str.extract_many | select > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[str]` for series with name `a`
+Expr.str.extract_many | select > condition.value | continues | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | select > condition.value | ends | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | select > over.order_by | continues | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | select > over.order_by | ends | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | select > over.partition_by | continues | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | select > over.partition_by | ends | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | select | continues | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | select | ends | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | sort > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed List(String) many
+Expr.str.extract_many | sort > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[str]` for series with name `a`
+Expr.str.extract_many | sort > condition.value | continues | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | sort > condition.value | ends | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | sort > over.order_by | continues | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | sort > over.order_by | ends | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | sort > over.partition_by | continues | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | sort > over.partition_by | ends | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | sort | continues | String | List(String) | - | allowed List(String) many
+Expr.str.extract_many | sort | ends | String | List(String) | - | allowed List(String) many
 Expr.str.find | aggregate > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed UInt32 many
 Expr.str.find | aggregate > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `u32` for series with name `a`
 Expr.str.find | aggregate > condition.value | continues | String | - | - | allowed UInt32 many
@@ -26683,6 +26866,96 @@ Expr.str.find | sort > over.partition_by | continues | String | - | - | allowed 
 Expr.str.find | sort > over.partition_by | ends | String | - | - | allowed UInt32 many
 Expr.str.find | sort | continues | String | - | - | allowed UInt32 many
 Expr.str.find | sort | ends | String | - | - | allowed UInt32 many
+Expr.str.find_many | aggregate > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed List(UInt32) many
+Expr.str.find_many | aggregate > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[u32]` for series with name `a`
+Expr.str.find_many | aggregate > condition.value | continues | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | aggregate > condition.value | ends | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | aggregate > over.order_by | continues | String | List(String) | key-is-elementwise | allowed List(UInt32) many
+Expr.str.find_many | aggregate > over.order_by | ends | String | List(String) | key-is-elementwise | allowed List(UInt32) many
+Expr.str.find_many | aggregate > over.partition_by | continues | String | List(String) | key-is-elementwise | allowed List(UInt32) many
+Expr.str.find_many | aggregate > over.partition_by | ends | String | List(String) | key-is-elementwise | allowed List(UInt32) many
+Expr.str.find_many | aggregate | continues | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | aggregate | ends | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | filter > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed List(UInt32) many
+Expr.str.find_many | filter > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[u32]` for series with name `a`
+Expr.str.find_many | filter > condition.value | continues | String | List(String) | filter-predicate-is-boolean | allowed List(UInt32) many
+Expr.str.find_many | filter > condition.value | ends | String | List(String) | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `List(UInt32)`
+Expr.str.find_many | filter > over.order_by | continues | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | filter > over.order_by | ends | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | filter > over.partition_by | continues | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | filter > over.partition_by | ends | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | filter | continues | String | List(String) | filter-predicate-is-boolean | allowed List(UInt32) many
+Expr.str.find_many | filter | ends | String | List(String) | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `List(UInt32)`
+Expr.str.find_many | group_key > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed List(UInt32) many
+Expr.str.find_many | group_key > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[u32]` for series with name `a`
+Expr.str.find_many | group_key > condition.value | continues | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | group_key > condition.value | ends | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | group_key > over.order_by | continues | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | group_key > over.order_by | ends | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | group_key > over.partition_by | continues | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | group_key > over.partition_by | ends | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | group_key | continues | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | group_key | ends | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | having > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed List(UInt32) many
+Expr.str.find_many | having > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[u32]` for series with name `a`
+Expr.str.find_many | having > condition.value | continues | String | List(String) | having-casts-to-boolean | allowed List(UInt32) many
+Expr.str.find_many | having > condition.value | ends | String | List(String) | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'List(UInt32)', to: 'Boolean')
+Expr.str.find_many | having > over.order_by | continues | String | List(String) | key-is-elementwise | allowed List(UInt32) many
+Expr.str.find_many | having > over.order_by | ends | String | List(String) | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.str.find_many | having > over.partition_by | continues | String | List(String) | key-is-elementwise | allowed List(UInt32) many
+Expr.str.find_many | having > over.partition_by | ends | String | List(String) | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.str.find_many | having | continues | String | List(String) | having-casts-to-boolean,having-gives-one-value | allowed List(UInt32) many
+Expr.str.find_many | having | ends | String | List(String) | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'List(UInt32)', to: 'Boolean')
+Expr.str.find_many | join_left > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed List(UInt32) many
+Expr.str.find_many | join_left > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | allowed List(UInt32) many
+Expr.str.find_many | join_left > condition.value | continues | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | join_left > condition.value | ends | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | join_left > over.order_by | continues | String | List(String) | - | refused schema: all join key expressions must be elementwise.
+Expr.str.find_many | join_left > over.order_by | ends | String | List(String) | - | refused schema: all join key expressions must be elementwise.
+Expr.str.find_many | join_left > over.partition_by | continues | String | List(String) | - | refused schema: all join key expressions must be elementwise.
+Expr.str.find_many | join_left > over.partition_by | ends | String | List(String) | - | refused schema: all join key expressions must be elementwise.
+Expr.str.find_many | join_left | continues | String | List(String) | join-key-names-are-not-repeated,key-is-elementwise | allowed List(UInt32) many
+Expr.str.find_many | join_left | ends | String | List(String) | join-key-names-are-not-repeated,key-is-elementwise | allowed List(UInt32) many
+Expr.str.find_many | join_right > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed List(UInt32) many
+Expr.str.find_many | join_right > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[u32]` for series with name `ra`
+Expr.str.find_many | join_right > condition.value | continues | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | join_right > condition.value | ends | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | join_right > over.order_by | continues | String | List(String) | - | refused schema: all join key expressions must be elementwise.
+Expr.str.find_many | join_right > over.order_by | ends | String | List(String) | - | refused schema: all join key expressions must be elementwise.
+Expr.str.find_many | join_right > over.partition_by | continues | String | List(String) | - | refused schema: all join key expressions must be elementwise.
+Expr.str.find_many | join_right > over.partition_by | ends | String | List(String) | - | refused schema: all join key expressions must be elementwise.
+Expr.str.find_many | join_right | continues | String | List(String) | join-key-names-are-not-repeated,key-is-elementwise | allowed List(UInt32) many
+Expr.str.find_many | join_right | ends | String | List(String) | join-key-names-are-not-repeated,key-is-elementwise | allowed List(UInt32) many
+Expr.str.find_many | pivot_aggregate > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed List(UInt32) many
+Expr.str.find_many | pivot_aggregate > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[u32]` for series with name `a`
+Expr.str.find_many | pivot_aggregate > condition.value | continues | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | pivot_aggregate > condition.value | ends | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | pivot_aggregate > over.order_by | continues | String | List(String) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.find_many | pivot_aggregate > over.order_by | ends | String | List(String) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.find_many | pivot_aggregate > over.partition_by | continues | String | List(String) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.find_many | pivot_aggregate > over.partition_by | ends | String | List(String) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.find_many | pivot_aggregate | continues | String | List(String) | pivot-aggregate-gives-one-value | allowed List(UInt32) many
+Expr.str.find_many | pivot_aggregate | ends | String | List(String) | pivot-aggregate-gives-one-value | allowed List(UInt32) many
+Expr.str.find_many | select > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed List(UInt32) many
+Expr.str.find_many | select > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[u32]` for series with name `a`
+Expr.str.find_many | select > condition.value | continues | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | select > condition.value | ends | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | select > over.order_by | continues | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | select > over.order_by | ends | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | select > over.partition_by | continues | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | select > over.partition_by | ends | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | select | continues | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | select | ends | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | sort > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed List(UInt32) many
+Expr.str.find_many | sort > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[u32]` for series with name `a`
+Expr.str.find_many | sort > condition.value | continues | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | sort > condition.value | ends | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | sort > over.order_by | continues | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | sort > over.order_by | ends | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | sort > over.partition_by | continues | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | sort > over.partition_by | ends | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | sort | continues | String | List(String) | - | allowed List(UInt32) many
+Expr.str.find_many | sort | ends | String | List(String) | - | allowed List(UInt32) many
 Expr.str.from_code_point | aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed String many
 Expr.str.from_code_point | aggregate > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `str` for series with name `a`
 Expr.str.from_code_point | aggregate > condition.value | continues | Int64 | - | - | allowed String many
@@ -27673,6 +27946,96 @@ Expr.str.replace_all | sort > over.partition_by | continues | String | String | 
 Expr.str.replace_all | sort > over.partition_by | ends | String | String | - | allowed String many
 Expr.str.replace_all | sort | continues | String | String | - | allowed String many
 Expr.str.replace_all | sort | ends | String | String | - | allowed String many
+Expr.str.replace_many | aggregate > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed String many
+Expr.str.replace_many | aggregate > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `str` for series with name `a`
+Expr.str.replace_many | aggregate > condition.value | continues | String | List(String) | - | allowed String many
+Expr.str.replace_many | aggregate > condition.value | ends | String | List(String) | - | allowed String many
+Expr.str.replace_many | aggregate > over.order_by | continues | String | List(String) | key-is-elementwise | allowed String many
+Expr.str.replace_many | aggregate > over.order_by | ends | String | List(String) | key-is-elementwise | allowed String many
+Expr.str.replace_many | aggregate > over.partition_by | continues | String | List(String) | key-is-elementwise | allowed String many
+Expr.str.replace_many | aggregate > over.partition_by | ends | String | List(String) | key-is-elementwise | allowed String many
+Expr.str.replace_many | aggregate | continues | String | List(String) | - | allowed String many
+Expr.str.replace_many | aggregate | ends | String | List(String) | - | allowed String many
+Expr.str.replace_many | filter > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed String many
+Expr.str.replace_many | filter > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `str` for series with name `a`
+Expr.str.replace_many | filter > condition.value | continues | String | List(String) | filter-predicate-is-boolean | allowed String many
+Expr.str.replace_many | filter > condition.value | ends | String | List(String) | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `String`
+Expr.str.replace_many | filter > over.order_by | continues | String | List(String) | - | allowed String many
+Expr.str.replace_many | filter > over.order_by | ends | String | List(String) | - | allowed String many
+Expr.str.replace_many | filter > over.partition_by | continues | String | List(String) | - | allowed String many
+Expr.str.replace_many | filter > over.partition_by | ends | String | List(String) | - | allowed String many
+Expr.str.replace_many | filter | continues | String | List(String) | filter-predicate-is-boolean | allowed String many
+Expr.str.replace_many | filter | ends | String | List(String) | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `String`
+Expr.str.replace_many | group_key > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed String many
+Expr.str.replace_many | group_key > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `str` for series with name `a`
+Expr.str.replace_many | group_key > condition.value | continues | String | List(String) | - | allowed String many
+Expr.str.replace_many | group_key > condition.value | ends | String | List(String) | - | allowed String many
+Expr.str.replace_many | group_key > over.order_by | continues | String | List(String) | - | allowed String many
+Expr.str.replace_many | group_key > over.order_by | ends | String | List(String) | - | allowed String many
+Expr.str.replace_many | group_key > over.partition_by | continues | String | List(String) | - | allowed String many
+Expr.str.replace_many | group_key > over.partition_by | ends | String | List(String) | - | allowed String many
+Expr.str.replace_many | group_key | continues | String | List(String) | - | allowed String many
+Expr.str.replace_many | group_key | ends | String | List(String) | - | allowed String many
+Expr.str.replace_many | having > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed String many
+Expr.str.replace_many | having > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `str` for series with name `a`
+Expr.str.replace_many | having > condition.value | continues | String | List(String) | having-casts-to-boolean | allowed String many
+Expr.str.replace_many | having > condition.value | ends | String | List(String) | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'String', to: 'Boolean')
+Expr.str.replace_many | having > over.order_by | continues | String | List(String) | key-is-elementwise | allowed String many
+Expr.str.replace_many | having > over.order_by | ends | String | List(String) | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.str.replace_many | having > over.partition_by | continues | String | List(String) | key-is-elementwise | allowed String many
+Expr.str.replace_many | having > over.partition_by | ends | String | List(String) | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.str.replace_many | having | continues | String | List(String) | having-casts-to-boolean,having-gives-one-value | allowed String many
+Expr.str.replace_many | having | ends | String | List(String) | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'String', to: 'Boolean')
+Expr.str.replace_many | join_left > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed String many
+Expr.str.replace_many | join_left > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | allowed String many
+Expr.str.replace_many | join_left > condition.value | continues | String | List(String) | - | allowed String many
+Expr.str.replace_many | join_left > condition.value | ends | String | List(String) | - | allowed String many
+Expr.str.replace_many | join_left > over.order_by | continues | String | List(String) | - | refused schema: all join key expressions must be elementwise.
+Expr.str.replace_many | join_left > over.order_by | ends | String | List(String) | - | refused schema: all join key expressions must be elementwise.
+Expr.str.replace_many | join_left > over.partition_by | continues | String | List(String) | - | refused schema: all join key expressions must be elementwise.
+Expr.str.replace_many | join_left > over.partition_by | ends | String | List(String) | - | refused schema: all join key expressions must be elementwise.
+Expr.str.replace_many | join_left | continues | String | List(String) | join-key-names-are-not-repeated,key-is-elementwise | allowed String many
+Expr.str.replace_many | join_left | ends | String | List(String) | join-key-names-are-not-repeated,key-is-elementwise | allowed String many
+Expr.str.replace_many | join_right > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed String many
+Expr.str.replace_many | join_right > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `str` for series with name `ra`
+Expr.str.replace_many | join_right > condition.value | continues | String | List(String) | - | allowed String many
+Expr.str.replace_many | join_right > condition.value | ends | String | List(String) | - | allowed String many
+Expr.str.replace_many | join_right > over.order_by | continues | String | List(String) | - | refused schema: all join key expressions must be elementwise.
+Expr.str.replace_many | join_right > over.order_by | ends | String | List(String) | - | refused schema: all join key expressions must be elementwise.
+Expr.str.replace_many | join_right > over.partition_by | continues | String | List(String) | - | refused schema: all join key expressions must be elementwise.
+Expr.str.replace_many | join_right > over.partition_by | ends | String | List(String) | - | refused schema: all join key expressions must be elementwise.
+Expr.str.replace_many | join_right | continues | String | List(String) | join-key-names-are-not-repeated,key-is-elementwise | allowed String many
+Expr.str.replace_many | join_right | ends | String | List(String) | join-key-names-are-not-repeated,key-is-elementwise | allowed String many
+Expr.str.replace_many | pivot_aggregate > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed String many
+Expr.str.replace_many | pivot_aggregate > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `str` for series with name `a`
+Expr.str.replace_many | pivot_aggregate > condition.value | continues | String | List(String) | - | allowed String many
+Expr.str.replace_many | pivot_aggregate > condition.value | ends | String | List(String) | - | allowed String many
+Expr.str.replace_many | pivot_aggregate > over.order_by | continues | String | List(String) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.replace_many | pivot_aggregate > over.order_by | ends | String | List(String) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.replace_many | pivot_aggregate > over.partition_by | continues | String | List(String) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.replace_many | pivot_aggregate > over.partition_by | ends | String | List(String) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.str.replace_many | pivot_aggregate | continues | String | List(String) | pivot-aggregate-gives-one-value | allowed String many
+Expr.str.replace_many | pivot_aggregate | ends | String | List(String) | pivot-aggregate-gives-one-value | allowed String many
+Expr.str.replace_many | select > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed String many
+Expr.str.replace_many | select > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `str` for series with name `a`
+Expr.str.replace_many | select > condition.value | continues | String | List(String) | - | allowed String many
+Expr.str.replace_many | select > condition.value | ends | String | List(String) | - | allowed String many
+Expr.str.replace_many | select > over.order_by | continues | String | List(String) | - | allowed String many
+Expr.str.replace_many | select > over.order_by | ends | String | List(String) | - | allowed String many
+Expr.str.replace_many | select > over.partition_by | continues | String | List(String) | - | allowed String many
+Expr.str.replace_many | select > over.partition_by | ends | String | List(String) | - | allowed String many
+Expr.str.replace_many | select | continues | String | List(String) | - | allowed String many
+Expr.str.replace_many | select | ends | String | List(String) | - | allowed String many
+Expr.str.replace_many | sort > condition.predicate | continues | String | List(String) | condition-predicate-is-boolean | allowed String many
+Expr.str.replace_many | sort > condition.predicate | ends | String | List(String) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `str` for series with name `a`
+Expr.str.replace_many | sort > condition.value | continues | String | List(String) | - | allowed String many
+Expr.str.replace_many | sort > condition.value | ends | String | List(String) | - | allowed String many
+Expr.str.replace_many | sort > over.order_by | continues | String | List(String) | - | allowed String many
+Expr.str.replace_many | sort > over.order_by | ends | String | List(String) | - | allowed String many
+Expr.str.replace_many | sort > over.partition_by | continues | String | List(String) | - | allowed String many
+Expr.str.replace_many | sort > over.partition_by | ends | String | List(String) | - | allowed String many
+Expr.str.replace_many | sort | continues | String | List(String) | - | allowed String many
+Expr.str.replace_many | sort | ends | String | List(String) | - | allowed String many
 Expr.str.reverse | aggregate > condition.predicate | continues | String | - | condition-predicate-is-boolean | allowed String many
 Expr.str.reverse | aggregate > condition.predicate | ends | String | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `str` for series with name `a`
 Expr.str.reverse | aggregate > condition.value | continues | String | - | - | allowed String many

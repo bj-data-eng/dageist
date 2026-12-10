@@ -537,7 +537,7 @@ mod tests {
         let keep = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
         let _ = std::fs::remove_dir_all(&keep);
         let mut settings = Settings::new(
-            2_900_100,
+            2_900_101,
             30,
             Some(Focus::parse("abs, sqrt").unwrap().unwrap()),
             keep,

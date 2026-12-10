@@ -83,7 +83,7 @@ use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::{DataType, NamedFrom, Series, df};
 use serde_json::{Map, Value, json};
 
-use super::rolling::{Form, Stand, given, known_unbuildable, select};
+use super::rolling::{Form, NO_CLASS, Stand, given, known_unbuildable, select};
 use super::two_expressions::{SELECT_ONLY_ARGUMENTS, question as asked};
 use super::value_methods::{Operand, operands};
 
@@ -1295,17 +1295,136 @@ fn known() -> Vec<Known<Kind>> {
     known
 }
 
-/// The cell no grid can build among the patterns that read a column of text.
+/// What the walk and Polars say apart where the patterns are expressions of the table, and the
+/// places a call of text stands.
 fn known_texts() -> Vec<Known<Kind>> {
-    [Known::new(
-        Kind::Unbuildable,
-        Pattern::new()
-            .is("table", "texts that are all null as the patterns")
-            .is("patterns", "typed [a, a]"),
-        "a list typed in reads no column, so there is no column of text to make null as the \
+    [
+        Known::new(
+            Kind::Unbuildable,
+            Pattern::new()
+                .is("table", "texts that are all null as the patterns")
+                .is("patterns", "typed [a, a]"),
+            "a list typed in reads no column, so there is no column of text to make null as the \
              patterns",
-    )
-    .saying("the patterns read no column of text")]
+        )
+        .saying("the patterns read no column of text"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().is("place", "pivot aggregate"),
+            "Polars lets an aggregate that gives a value for each row of its group stand in a pivot \
+             where the walk refuses it: stricter by design",
+        )
+        .saying("rule pivot-aggregate-gives-one-value"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("place", "filter > condition.value")
+                .is("method", "Expr.str.contains_any"),
+            "the walk refuses a condition that gives the predicate of a filter and a null for the \
+             other rows by the rule filter-predicate-is-boolean, whatever the call is: Polars takes \
+             the condition as a Boolean, and the call is not why it is refused",
+        )
+        .saying("rule filter-predicate-is-boolean"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("method", ["Expr.str.extract_many", "Expr.str.find_many"])
+                .contains_one_of("patterns", [" the first row"]),
+            "the first row is one value on every table that has a row, which Polars meets with each \
+             of the rows of the others or takes as one value, and the walk reads it as a count the \
+             data decide, which is neither one value nor the table's rows: stricter by design",
+        )
+        .saying("rule values-meet-in-count"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("method", ["Expr.str.extract_many", "Expr.str.find_many"])
+                .contains_one_of(
+                    "patterns",
+                    [" the first 1 rows", " the first 3 rows"],
+                ),
+            "a head of one row is one list for the whole column, and a head of the three rows the \
+             table has is a list for each row, which Polars takes where the count is one or the \
+             table's, and the walk reads the count of a head as one the data decide, which is \
+             neither one value nor the table's rows: stricter by design",
+        )
+        .saying("rule values-meet-in-count"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("method", "Expr.str.replace_many")
+                .contains_one_of("patterns", ["imploded"]),
+            "the column of text that is imploded into the patterns holds a null in the rows of the \
+             world and in the table of texts that are all null, and as many texts as the rows, and \
+             Polars refuses a null among the patterns of `replace_many`, and a list of \
+             replacements that is neither one text nor as long as the patterns, when it runs: the \
+             rows decide, which the walk does not read",
+        )
+        .saying_one_of(&["should not have nulls", "can't broadcast"]),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("method", "Expr.str.replace_many")
+                .contains_one_of("replace_with", ["List(String) one value", "imploded"]),
+            "the number of the texts a column of lists or an implode of a column gives is what the \
+             rows hold, and Polars refuses a list of replacements that is neither one text nor as \
+             long as the patterns when it runs: the rows decide, which the walk does not read",
+        )
+        .saying_one_of(&["can't broadcast", "should not have nulls"]),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("method", "Expr.str.replace_many")
+                .contains_one_of("patterns", [" taken as an expression", "filtered to no rows"])
+                .contains_one_of("replace_with", ["typed "]),
+            "the patterns are a list that an expression gives the same on every table, a column \
+             filtered to no rows and imploded or a list typed in taken as its first value, which \
+             Polars refuses on every table that has rows, for a list of replacements that is neither \
+             one text nor as long as the patterns or for a null in either list; the rows decide \
+             none of it. The walk reads only a list typed in by the rules of the two lists, and not \
+             the list an expression gives, so it leaves the cell to Polars (#258)",
+        )
+        .saying_one_of(&["can't broadcast", "should not have nulls"]),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("method", "Expr.str.replace_many")
+                .contains_one_of("patterns", ["typed "])
+                .contains_one_of(
+                    "replace_with",
+                    [" taken as an expression", "filtered to no rows"],
+                ),
+            "what replaces the patterns is a list that an expression gives the same on every table, \
+             a column filtered to no rows and imploded or a list typed in taken as its first value, \
+             which Polars refuses on every table that has rows, for a list that is neither one text \
+             nor as long as the patterns or for a null in either list; the rows decide none of it. \
+             The walk reads only a list typed in by the rules of the two lists, and not the list an \
+             expression gives, so it leaves the cell to Polars (#258)",
+        )
+        .saying_one_of(&["can't broadcast", "should not have nulls"]),
+        Known::new(
+            Kind::BuildRefusesOnly,
+            Pattern::new()
+                .one_of("receiver", NO_CLASS)
+                .contains_one_of("flags", ["overlapping and leftmost"]),
+            "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell what \
+             a call gives of one or whether it takes it, and does not reach the rule that refuses \
+             matches that overlap and the match that starts first together, which Python refuses \
+             when the step is built (#237)",
+        )
+        .saying("can not match overlapping patterns"),
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new()
+                .is("method", "Expr.str.extract_many")
+                .is("patterns", "typed text [\"\"]"),
+            "Polars panics in `extract_many` with an empty text among the patterns over a text of \
+             characters of more than one byte, which it cuts inside a character; the call is meant \
+             to be accepted, and it gives an empty text for each place over a text of one byte \
+             characters (a Polars bug candidate, #292)",
+        )
+        .saying("is not a char boundary"),
+    ]
     .map(Known::shared)
     .into()
 }

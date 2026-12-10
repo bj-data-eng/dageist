@@ -422,6 +422,44 @@ const ELEMENT: Parameter = required("element", EXPRESSION, Shape::One)
     .not_broadcasting()
     .reading_one_value(OneValue::Scalar);
 
+/// `patterns` of `str.find_many` and `str.extract_many`: the texts to look for in each text, as a list
+/// typed in with `polars.lit` or an expression that gives a list of texts. Polars meets the list of
+/// each row with the text of the same row, and one list with the text of every row.
+const MANY_PATTERNS: Parameter = required("patterns", Kind::Expression(LIST), Shape::One);
+
+/// `patterns` of `str.contains_any` and `str.replace_many`: the texts to look for in every text, as
+/// one list for the whole column, which a list typed in with `polars.lit` is, or an expression that
+/// gives one list. Polars takes the first list it is given and refuses a list for each row.
+const PATTERNS_FOR_THE_COLUMN: Parameter = required("patterns", Kind::Expression(LIST), Shape::One)
+    .not_broadcasting()
+    .reading_one_value(OneValue::Scalar);
+
+/// `replace_with` of `str.replace_many`: what each pattern is replaced by, as one list for the whole
+/// column, of as many texts as the patterns or of one text for all of them. Python's signature gives
+/// it `NO_DEFAULT` only so that the mapping of the patterns to what replaces them can be given as the
+/// first argument, which a step does not hold: a call is refused without it.
+const REPLACE_WITH: Parameter = optional(
+    "replace_with",
+    Kind::Expression(LIST),
+    Shape::One,
+    "NO_DEFAULT",
+)
+.with_at_least_one()
+.not_broadcasting()
+.reading_one_value(OneValue::Scalar);
+
+/// `ascii_case_insensitive`: whether the patterns of a text-matching method match the letters of the
+/// ASCII range of either case.
+const ASCII_CASE_INSENSITIVE: Parameter = flag("ascii_case_insensitive", "False").keyword_only();
+
+/// `overlapping`: whether the matches that `find_many` and `extract_many` give may overlap, which
+/// Python refuses together with `leftmost`.
+const OVERLAPPING: Parameter = flag("overlapping", "False").keyword_only();
+
+/// `leftmost`: whether the match that starts first is the one that is taken, as the order of the
+/// patterns breaks a tie.
+const LEFTMOST: Parameter = flag("leftmost", "False").keyword_only();
+
 /// `characters`: what `strip_chars` and its two sides take off the text, which is whitespace where
 /// it is not given.
 const CHARACTERS: Parameter = optional("characters", EXPRESSION, Shape::One, "None");
@@ -2972,6 +3010,14 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.str.contains_any"),
+        family: Family::Compare,
+        accepts: STRING,
+        parameters: &[PATTERNS_FOR_THE_COLUMN, ASCII_CASE_INSENSITIVE],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.str.count_matches"),
         family: Family::Search,
         accepts: STRING,
@@ -3040,10 +3086,26 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.str.extract_many"),
+        family: Family::Search,
+        accepts: STRING,
+        parameters: &[MANY_PATTERNS, ASCII_CASE_INSENSITIVE, OVERLAPPING, LEFTMOST],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.str.find"),
         family: Family::Search,
         accepts: STRING,
         parameters: &[PATTERN_OR_TEXT, LITERAL, TYPED_STRICT],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.str.find_many"),
+        family: Family::Search,
+        accepts: STRING,
+        parameters: &[MANY_PATTERNS, ASCII_CASE_INSENSITIVE, OVERLAPPING, LEFTMOST],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -3152,6 +3214,19 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Text,
         accepts: STRING,
         parameters: &[PATTERN_OR_TEXT, REPLACEMENT, LITERAL],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.str.replace_many"),
+        family: Family::Text,
+        accepts: STRING,
+        parameters: &[
+            PATTERNS_FOR_THE_COLUMN,
+            REPLACE_WITH,
+            ASCII_CASE_INSENSITIVE,
+            LEFTMOST,
+        ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },

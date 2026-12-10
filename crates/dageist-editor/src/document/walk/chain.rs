@@ -42,7 +42,7 @@ use dageist_catalog::allowed::{
 };
 use dageist_catalog::call::{
     constants, durations, floats, json_paths, moment_parts, names, numbers, patterns, read_as,
-    time_zones, unread_rounds, week_mask_refused, zfill_too_wide,
+    replacement_lists_refused, time_zones, unread_rounds, week_mask_refused, zfill_too_wide,
 };
 use dageist_catalog::{Applies, Counting};
 use dageist_engine_contract::{
@@ -1441,6 +1441,7 @@ impl Walker<'_> {
         let moment = moment_parts(link, entry);
         let zfill_too_wide = zfill_too_wide(link, entry);
         let week_mask = week_mask_refused(link, entry);
+        let replacement_lists = replacement_lists_refused(link, entry);
         let time_zones = time_zones(link, entry);
         let place = OfferPlace::new(context, after);
         // Two arguments that meet in the supertype of their dtypes are judged each apart, so
@@ -1557,6 +1558,7 @@ impl Walker<'_> {
                     .with_moment(moment)
                     .with_zfill_too_wide(zfill_too_wide)
                     .with_week_mask(week_mask.as_ref())
+                    .with_replacement_lists(replacement_lists.as_ref())
                     .with_time_zones(&time_zones)
                     .following(unit)
                     .following_width(width)
@@ -1735,6 +1737,7 @@ impl Walker<'_> {
             .with_moment(moment)
             .with_zfill_too_wide(zfill_too_wide)
             .with_week_mask(week_mask.as_ref())
+            .with_replacement_lists(replacement_lists.as_ref())
             .with_time_zones(&time_zones)
             .following(unit)
             .following_width(width)

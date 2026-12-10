@@ -32,7 +32,7 @@ use dageist_polars::catalog::{Argument, Arguments};
 use super::build::{
     builder_for, column, condition_with, element, entry, expression, expressions, flag, function,
     grouped, integer, method, null_of, number_of, one_of, patterns, required_choices,
-    required_values, step,
+    required_values, step, text_list,
 };
 use super::probe::{Plan, measure, outcome};
 use super::sample::Frames;
@@ -137,7 +137,11 @@ fn argument_for(entry: &Entry, parameter: &str, value: Expr) -> Argument {
 /// So are the bounds, the number of samples, the value and the number of times of the functions that
 /// make a range or a repeat, which Polars reads as one value and refuses a column of: "non-scalar start
 /// passed".
-const SCALAR_ONLY: [(&str, &str); 34] = [
+///
+/// So are the patterns of `contains_any` and `replace_many`, and what `replace_many` replaces them
+/// by, which Polars reads as one list for the whole column and refuses a list for each row of:
+/// "must be a scalar value".
+const SCALAR_ONLY: [(&str, &str); 37] = [
     ("Expr.shift", "n"),
     ("Expr.shift", "fill_value"),
     ("Expr.diff", "n"),
@@ -172,6 +176,9 @@ const SCALAR_ONLY: [(&str, &str); 34] = [
     ("polars.repeat", "n"),
     ("polars.time_range", "start"),
     ("polars.time_range", "end"),
+    ("Expr.str.contains_any", "patterns"),
+    ("Expr.str.replace_many", "patterns"),
+    ("Expr.str.replace_many", "replace_with"),
 ];
 
 /// The parts of a date that the functions which make one take, whose calendar has no month and no
@@ -250,15 +257,29 @@ fn argument_expression(
         ("polars.repeat", "value")
             | ("Expr.index_of", "element")
             | ("Expr.extend_constant", "value")
+            | ("Expr.str.contains_any", "patterns")
+            | ("Expr.str.replace_many", "patterns" | "replace_with")
     ) && dtype == Representative::Null
     {
         // A null is the one value of the dtype Null, which no number casts to.
         null_of(&polars_example_dtype(dtype))
     } else if matches!(
         (entry, parameter),
+        ("Expr.str.contains_any", "patterns")
+            | ("Expr.str.replace_many", "patterns" | "replace_with")
+    ) && dtype == Representative::List(Inner::String)
+    {
+        // The list of texts is typed in, which is how a document gives one list for the whole
+        // column: the first value of a column of lists is a calculation of the rows, which no
+        // join's key or window's partition may be.
+        text_list(&["a", "b"])
+    } else if matches!(
+        (entry, parameter),
         ("polars.repeat", "value")
             | ("Expr.index_of", "element")
             | ("Expr.extend_constant", "value")
+            | ("Expr.str.contains_any", "patterns")
+            | ("Expr.str.replace_many", "patterns" | "replace_with")
     ) && (dtype.is_nested() || dtype == Representative::Struct)
     {
         // No number casts to a list, an array or a struct, and Polars repeats, extends a column with
@@ -509,6 +530,17 @@ fn companions(
         .ok()
         .map(|held| vec![("value", expression(held))])
         .unwrap_or_default(),
+        // What a text matching many patterns is given beside the one that is tested: a list of two
+        // texts, as many as the first list of the sample's lists of text holds, which Polars meets
+        // with the other, or one text for each.
+        ("Expr.str.replace_many", Some("patterns")) => text_list(&["1", "2"])
+            .ok()
+            .map(|held| vec![("replace_with", expression(held))])
+            .unwrap_or_default(),
+        ("Expr.str.replace_many", Some("replace_with")) => text_list(&["a", "b"])
+            .ok()
+            .map(|held| vec![("patterns", expression(held))])
+            .unwrap_or_default(),
         ("Expr.is_between", Some("lower_bound")) => vec![("upper_bound", own())],
         ("Expr.is_between", Some("upper_bound")) => vec![("lower_bound", own())],
         _ => Vec::new(),

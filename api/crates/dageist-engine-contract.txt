@@ -1396,11 +1396,14 @@ pub dageist_engine_contract::Rule::NanosecondMomentHasAYear
 pub dageist_engine_contract::Rule::NanosecondMomentIsHeld
 pub dageist_engine_contract::Rule::OneColumnIsNeeded
 pub dageist_engine_contract::Rule::OpenNumberIsNotFloorDividedByANull
+pub dageist_engine_contract::Rule::OverlappingIsNotLeftmost
 pub dageist_engine_contract::Rule::ParameterTakesOneValue
 pub dageist_engine_contract::Rule::PatternIsValid
 pub dageist_engine_contract::Rule::PivotAggregateGivesOneValue
 pub dageist_engine_contract::Rule::PlaceIsNotAStruct
 pub dageist_engine_contract::Rule::RangeIsValid
+pub dageist_engine_contract::Rule::ReplacementListMeetsThePatterns
+pub dageist_engine_contract::Rule::ReplacementListsHoldNoNull
 pub dageist_engine_contract::Rule::ReplacementValuesMatchInNumber
 pub dageist_engine_contract::Rule::RollingKeyMatchesTheValues
 pub dageist_engine_contract::Rule::RollingMinSamplesFitsTheWindow
@@ -1424,7 +1427,7 @@ pub dageist_engine_contract::Rule::WindowInputIsNotWidened
 pub dageist_engine_contract::Rule::WrittenNamesAreDistinct
 pub dageist_engine_contract::Rule::ZfillWidthFits
 impl dageist_engine_contract::Rule
-pub const dageist_engine_contract::Rule::ALL: [Self; 70]
+pub const dageist_engine_contract::Rule::ALL: [Self; 73]
 pub fn dageist_engine_contract::Rule::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::Rule::name(self) -> &'static str
 impl core::fmt::Display for dageist_engine_contract::Rule

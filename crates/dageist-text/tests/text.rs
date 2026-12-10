@@ -551,6 +551,10 @@ fn the_methods_that_take_another_list_are_written_as_python_takes_them_and_read_
         "lf.with_columns(pl.col(\"a\").list.gather(pl.lit([0, 2]), null_on_oob=True))\n",
         "lf.with_columns(pl.col(\"a\").arr.dot(pl.col(\"b\")))\n",
         "lf.with_columns(pl.col(\"a\").arr.dot(pl.lit([1, 2]).list.to_array(2)))\n",
+        "lf.with_columns(\n    pl.col(\"a\").str.contains_any(pl.lit([\"x\", \"y\"]), ascii_case_insensitive=True),\n)\n",
+        "lf.with_columns(pl.col(\"a\").str.extract_many(pl.lit([\"x\", \"y\"]), overlapping=True))\n",
+        "lf.with_columns(pl.col(\"a\").str.find_many(pl.col(\"b\"), leftmost=True))\n",
+        "lf.with_columns(pl.col(\"a\").str.replace_many(pl.lit([\"x\", \"y\"]), pl.lit([\"1\", \"2\"])))\n",
     ] {
         let document = read(text, TimeZonePolicy::Validate)
             .unwrap_or_else(|problem| panic!("{text}: {problem:?}"));
@@ -599,6 +603,14 @@ fn a_list_of_plain_values_given_to_a_method_that_takes_another_list_is_the_list_
         (
             "lf.with_columns(pl.col(\"a\").arr.dot([1, 2]))\n",
             "lf.with_columns(pl.col(\"a\").arr.dot(pl.lit([1, 2]).list.to_array(2)))\n",
+        ),
+        (
+            "lf.with_columns(pl.col(\"a\").str.contains_any([\"x\", \"y\"]))\n",
+            "lf.with_columns(pl.col(\"a\").str.contains_any(pl.lit([\"x\", \"y\"])))\n",
+        ),
+        (
+            "lf.with_columns(pl.col(\"a\").str.replace_many([\"x\", \"y\"], [\"1\", \"2\"]))\n",
+            "lf.with_columns(pl.col(\"a\").str.replace_many(pl.lit([\"x\", \"y\"]), pl.lit([\"1\", \"2\"])))\n",
         ),
     ] {
         let from_bare = read(bare, TimeZonePolicy::Validate)

@@ -4210,6 +4210,21 @@
       "slots": []
     },
     {
+      "entry": "Expr.str.contains_any",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method needs the value it applies to before it"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.str.count_matches",
       "verdict": {
         "kind": "refused",
@@ -4315,7 +4330,37 @@
       "slots": []
     },
     {
+      "entry": "Expr.str.extract_many",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method needs the value it applies to before it"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.str.find",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method needs the value it applies to before it"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.str.find_many",
       "verdict": {
         "kind": "refused",
         "refusal": {
@@ -4481,6 +4526,21 @@
     },
     {
       "entry": "Expr.str.replace_all",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method needs the value it applies to before it"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.str.replace_many",
       "verdict": {
         "kind": "refused",
         "refusal": {
