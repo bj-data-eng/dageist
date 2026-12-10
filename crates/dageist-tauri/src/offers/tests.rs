@@ -1006,6 +1006,7 @@ fn every_step_of_the_list_that_can_be_added_is_named() {
     // Worked out by hand from the steps the catalogue lists for a table: each that starts a
     // step, ordered by identifier. What a new step holds is the engine's to say as an edit.
     let entries: Vec<&str> = [
+        "bottom_k",
         "count",
         "drop",
         "drop_nans",
@@ -1034,6 +1035,7 @@ fn every_step_of_the_list_that_can_be_added_is_named() {
         "std",
         "sum",
         "tail",
+        "top_k",
         "var",
         "with_columns",
         "with_row_index",

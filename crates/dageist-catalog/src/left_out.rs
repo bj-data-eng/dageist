@@ -166,8 +166,6 @@ pub fn left_out() -> &'static [LeftOut] {
 //   argument and `quantile` giving `Expr.quantile` the share and the interpolation it is given, for
 //   each column Polars computes a quantile of; a step that chooses its columns by a Python type, or
 //   whose arguments meet each column as expressions, is a shape of its own.
-// - `LazyFrame.top_k` and `bottom_k` take `by` as expressions, which is a position none of the
-//   tables is measured in, as the keys of a sort are.
 // - `LazyFrame.cast` takes a mapping of columns to dtypes, a pairs parameter of a column and a
 //   dtype, and a dtype alone for every column. What Polars takes depends on the dtype of each
 //   column and the one it is cast to, which the tables say of `Expr.cast` for one column; a step
@@ -200,14 +198,6 @@ pub fn left_out() -> &'static [LeftOut] {
 //   and `polars.datetime`, takes in Python one of its words or an expression, which reads a word
 //   for each row. The catalogue takes the word, a choice, and the expression waits for a way to give
 //   a column of words where a choice stands.
-// - `by` and `reverse` of `Expr.top_k_by` and `bottom_k_by` take in Python one expression or a list of
-//   them, and one flag or a list with one for each key. The catalogue takes one expression and one
-//   flag, and the list of keys, with a flag for each, waits for a parameter that takes a list of
-//   flags, which no entry but the week mask of the business-day calls has.
-// - `descending` and `nulls_last` of `polars.arg_sort_by` take in Python one flag or a list with
-//   one for each expression. The catalogue takes one flag for all of them, and the list of flags
-//   waits for a parameter that takes a list of flags, as the flags of `top_k_by` do; `multithreaded` changes no result
-//   and is kept for Python's signature, not offered.
 const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.__abs__", Reason::NeverOffered),
     LeftOut::new("Expr.__add__", Reason::NeverOffered),
@@ -357,7 +347,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("LazyFrame.__le__", Reason::NeverOffered),
     LeftOut::new("LazyFrame.__lt__", Reason::NeverOffered),
     LeftOut::new("LazyFrame.__ne__", Reason::NeverOffered),
-    LeftOut::new("LazyFrame.bottom_k", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.cache", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.cast", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.clear", Reason::NotYetCatalogued),
@@ -405,7 +394,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("LazyFrame.sink_ndjson", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.sink_parquet", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.sql", Reason::NotYetCatalogued),
-    LeftOut::new("LazyFrame.top_k", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.unique", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.unnest", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.unpivot", Reason::NotYetCatalogued),

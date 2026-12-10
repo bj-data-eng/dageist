@@ -165,7 +165,11 @@ impl Position {
             // Polars plans `quantile` as the quantile of each column it computes, in a select, so its
             // share stands as the share of `Expr.quantile` in a select does.
             ("LazyFrame.quantile", "quantile") => Self::Outer(Outer::Select),
-            ("LazyFrame.sort", "by" | "more_by") => Self::Outer(Outer::Sort),
+            // Polars plans `top_k` and `bottom_k` as a sort by the same keys of which the first rows
+            // are kept, so their keys stand as the keys of a sort do.
+            ("LazyFrame.sort" | "LazyFrame.top_k" | "LazyFrame.bottom_k", "by" | "more_by") => {
+                Self::Outer(Outer::Sort)
+            }
             ("LazyFrame.join", "on" | "left_on") => Self::Outer(Outer::JoinLeft),
             ("LazyFrame.join", "right_on") => Self::Outer(Outer::JoinRight),
             ("LazyFrame.pivot", "aggregate_function") => Self::Outer(Outer::PivotAggregate),

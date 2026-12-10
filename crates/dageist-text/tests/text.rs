@@ -722,3 +722,37 @@ fn a_frame_aggregate_given_its_options_is_written_and_read_as_python_takes_them(
         );
     }
 }
+
+/// A list of keys and a flag for each key are written as Python takes them, for the steps that keep
+/// the rows of the highest and the lowest keys, the methods that rank the values of a column and the
+/// function that gives the places of the rows, and read back as the document they were written from.
+#[test]
+fn lists_of_keys_and_flags_are_written_and_read_as_python_takes_them() {
+    for text in [
+        "lf.top_k(2, by=[pl.col(\"a\"), pl.col(\"b\")], reverse=[True, False])\n",
+        "lf.bottom_k(2, by=pl.col(\"a\"), reverse=True)\n",
+        "lf.select(pl.col(\"a\").top_k_by([pl.col(\"a\"), pl.col(\"b\")], k=2, reverse=[False, True]))\n",
+        "lf.select(pl.col(\"a\").bottom_k_by(pl.col(\"b\"), k=3, reverse=True))\n",
+        "lf.select(\n    pl.arg_sort_by(\n        pl.col(\"a\"),\n        pl.col(\"b\"),\n        descending=[True, False],\n        nulls_last=[False, True],\n    ),\n)\n",
+    ] {
+        let document = read(text, TimeZonePolicy::Validate)
+            .unwrap_or_else(|problem| panic!("{text}: {problem:?}"));
+        assert_eq!(write(&document).expect("written"), text, "{text}");
+    }
+    // One key is read as the same step when it is given as a list of one.
+    let listed = "lf.bottom_k(2, by=[pl.col(\"a\")], reverse=True)\n";
+    let alone = "lf.bottom_k(2, by=pl.col(\"a\"), reverse=True)\n";
+    assert_eq!(
+        read(listed, TimeZonePolicy::Validate).expect("read"),
+        read(alone, TimeZonePolicy::Validate).expect("read")
+    );
+}
+
+/// A list of flags is read as the list it is, whatever its length: the walk, and not the reader,
+/// refuses a list that is not one flag for each key.
+#[test]
+fn a_list_of_flags_of_another_length_is_read_and_left_to_the_walk() {
+    let text = "lf.top_k(2, by=[pl.col(\"a\"), pl.col(\"b\")], reverse=[True])\n";
+    let document = read(text, TimeZonePolicy::Validate).expect("read");
+    assert_eq!(write(&document).expect("written"), text);
+}

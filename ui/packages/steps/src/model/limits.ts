@@ -209,6 +209,7 @@ export const GAPS: readonly Gap[] = [
   parameterGap('Expr.struct.drop', 'names', FIELDS_LOST),
   parameterGap('Expr.struct.field', 'name', FIELDS_LOST),
   // The steps no list adds: the editor adds the eight it has heads for.
+  stepGap('LazyFrame.bottom_k'),
   stepGap('LazyFrame.count'),
   stepGap('LazyFrame.drop'),
   stepGap('LazyFrame.drop_nans'),
@@ -230,6 +231,7 @@ export const GAPS: readonly Gap[] = [
   stepGap('LazyFrame.std'),
   stepGap('LazyFrame.sum'),
   stepGap('LazyFrame.tail'),
+  stepGap('LazyFrame.top_k'),
   stepGap('LazyFrame.var'),
   stepGap('LazyFrame.with_row_index'),
   // The parameters of a step that its head does not draw and its options do not offer.

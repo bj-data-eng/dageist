@@ -427,9 +427,9 @@ fn companions(
         ("Expr.dt.strftime", _) => vec![("format", Argument::String("iso".to_owned()))],
         // The keys that a sort by must be given, beside the further keys that are tested.
         ("Expr.sort_by", Some("more_by")) => vec![("by", expressions(vec![scope.start()]))],
-        // The key that a top or a bottom by must be given, beside the count that is tested.
+        // The keys that a top or a bottom by must be given, beside the count that is tested.
         ("Expr.top_k_by" | "Expr.bottom_k_by", Some("k")) => {
-            vec![("by", expression(scope.start()))]
+            vec![("by", expressions(vec![scope.start()]))]
         }
         // A place past the end is a null, where Polars refuses it as the data decide: a table of no
         // rows has no place at all, so a call that refuses one runs on none of them.
@@ -2104,6 +2104,10 @@ fn option_step(
             )]),
         )],
         "LazyFrame.sort" => vec![("by", expressions(vec![column("a")]))],
+        "LazyFrame.top_k" | "LazyFrame.bottom_k" => vec![
+            ("k", Argument::Integer(2)),
+            ("by", expressions(vec![column("a")])),
+        ],
         // The share of a quantile is one number, which Polars reads for each column it computes a
         // quantile of.
         "LazyFrame.quantile" => vec![(

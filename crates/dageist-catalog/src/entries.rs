@@ -336,17 +336,25 @@ const fn flag(name: &'static str, default: &'static str) -> Parameter {
 /// or none, which leaves Polars to infer the format from the rows.
 const FORMAT: Parameter = optional("format", Kind::Value(ValueType::String), Shape::One, "None");
 
-/// The parameters `top_k_by` and `bottom_k_by` take: the key that ranks the rows, which is one
-/// expression, the count of rows, which Polars reads as one value as `top_k`'s is, and whether the
-/// key ranks the other way. Python also takes a list of keys, and a flag for each; that form waits
-/// for a list kind, as `left_out.rs` says.
+/// The parameters `top_k_by` and `bottom_k_by` take: the keys that rank the rows, which are a list of
+/// expressions Python takes one or a list of, the count of rows, which Polars reads as one value as
+/// `top_k`'s is, and whether each key ranks the other way, one flag or one for each key.
 const K_BY: &[Parameter] = &[
-    required("by", EXPRESSION, Shape::One),
+    required("by", EXPRESSION, Shape::Many),
     optional("k", Kind::Expression(INTEGER), Shape::One, "5")
         .with_role(Role::Count)
         .not_broadcasting()
         .reading_one_value(OneValue::Scalar),
-    flag("reverse", "False").keyword_only(),
+    optional("reverse", Kind::Flag, Shape::PerItem("by"), "False").keyword_only(),
+];
+
+/// The parameters `LazyFrame.top_k` and `bottom_k` take: the number of rows, which Python's binding
+/// reads as an unsigned 32-bit number, the keys that rank the rows and whether each key ranks the
+/// other way, one flag or one for each key.
+const FRAME_K: &[Parameter] = &[
+    required("k", Kind::Value(ValueType::Integer), Shape::One),
+    required("by", EXPRESSION, Shape::Many).keyword_only(),
+    optional("reverse", Kind::Flag, Shape::PerItem("by"), "False").keyword_only(),
 ];
 
 /// The key `min_by` and `max_by` pick the value by: another column of the same rows. The one value
@@ -3658,6 +3666,14 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("LazyFrame.bottom_k"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: FRAME_K,
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
+    },
+    Entry {
         id: EntryId("LazyFrame.count"),
         family: Family::Steps,
         accepts: &[],
@@ -3993,6 +4009,14 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Frame,
     },
     Entry {
+        id: EntryId("LazyFrame.top_k"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: FRAME_K,
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
+    },
+    Entry {
         id: EntryId("LazyFrame.var"),
         family: Family::Steps,
         accepts: &[],
@@ -4228,8 +4252,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         parameters: &[
             required("exprs", EXPRESSION, Shape::One),
             starred("more_exprs", EXPRESSION),
-            flag("descending", "False").keyword_only(),
-            flag("nulls_last", "False").keyword_only(),
+            optional("descending", Kind::Flag, Shape::PerItem("exprs"), "False").keyword_only(),
+            optional("nulls_last", Kind::Flag, Shape::PerItem("exprs"), "False").keyword_only(),
             flag("multithreaded", "True").keyword_only().not_offered(),
             flag("maintain_order", "False").keyword_only(),
         ],

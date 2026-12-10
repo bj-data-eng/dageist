@@ -3,6 +3,7 @@
 use super::super::{Argument, Arguments, BuildError, backend_error};
 use super::aggregates::{ddof, quantile_method};
 use super::functions::untyped_literal;
+use super::ordering::ranked_by;
 use super::reading::{
     index, join_keys, name_of, optional_flag, per_item_flags, positional_and_named,
     predicates_and_constraints, refused, required_columns, unsigned,
@@ -42,6 +43,46 @@ pub(super) fn sort(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame,
         limit: None,
     };
     Ok(frame.sort_by_exprs(by, options))
+}
+
+/// The rows of the highest keys, as Python builds the step: the number of rows is an unsigned 32-bit
+/// number in the binding, the keys are a list and each is ranked the other way by its own flag, one
+/// flag being the flag of every key.
+pub(super) fn frame_top_k(
+    frame: LazyFrame,
+    arguments: &Arguments,
+) -> Result<LazyFrame, BuildError> {
+    let k = required_rows(arguments, "k")?;
+    let (by, reverse) = ranked_by(arguments)?;
+    Ok(frame.top_k(
+        k,
+        by,
+        SortMultipleOptions::new().with_order_descending_multi(reverse),
+    ))
+}
+
+/// The rows of the lowest keys, as [`frame_top_k`] builds the step.
+pub(super) fn frame_bottom_k(
+    frame: LazyFrame,
+    arguments: &Arguments,
+) -> Result<LazyFrame, BuildError> {
+    let k = required_rows(arguments, "k")?;
+    let (by, reverse) = ranked_by(arguments)?;
+    Ok(frame.bottom_k(
+        k,
+        by,
+        SortMultipleOptions::new().with_order_descending_multi(reverse),
+    ))
+}
+
+/// The number of rows a step must be given, as an unsigned 32-bit number.
+fn required_rows(arguments: &Arguments, parameter: &'static str) -> Result<u32, BuildError> {
+    if arguments.get(parameter).is_none() {
+        return Err(BuildError::Missing {
+            parameter: parameter.into(),
+        });
+    }
+    unsigned(arguments, parameter, 0)
 }
 
 /// The number of rows `tail` takes: Python's binding passes it on as an index, an unsigned 32-bit

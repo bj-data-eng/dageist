@@ -23,7 +23,8 @@ pub(super) fn optional_flag(
 }
 
 /// The flags of a parameter of shape per item: one for each of `count` items.
-/// One flag applies to every item, as Python's `extend_bool` does.
+/// One flag applies to every item, as Python's `extend_bool` does, and a list is as long as the
+/// items and holds no flag that is unset, which Python's binding refuses.
 pub(super) fn per_item_flags(
     arguments: &Arguments,
     parameter: &'static str,
@@ -34,9 +35,17 @@ pub(super) fn per_item_flags(
         Argument::Flag(value) => Ok(value.unwrap_or(default)),
         other => Err(Arguments::wrong(parameter, "a flag", other)),
     };
+    let listed = |argument: &Argument| match argument {
+        Argument::Flag(None) => Err(BuildError::WrongKind {
+            parameter: parameter.into(),
+            expected: "a flag that is true or false".into(),
+            found: "a flag that is not set".into(),
+        }),
+        other => one(other),
+    };
     match arguments.get(parameter) {
         None => Ok(vec![default; count]),
-        Some(Argument::Many(items)) if items.len() == count => items.iter().map(one).collect(),
+        Some(Argument::Many(items)) if items.len() == count => items.iter().map(listed).collect(),
         Some(Argument::Many(_)) => Err(BuildError::WrongKind {
             parameter: parameter.into(),
             expected: "one flag, or one for each item".into(),

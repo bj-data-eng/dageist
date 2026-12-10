@@ -7,7 +7,7 @@ use polars::prelude::{DataFrame, DataType, Expr, IntoLazy, NULL, TimeUnit, col, 
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
-use super::build::{expression_arg, flag, many, method, none, run};
+use super::build::{expression_arg, flag, integers, many, method, none, run, step};
 
 /// The frame `frame` selected through `expression`, as the column `out`.
 fn selected(frame: &DataFrame, expression: Expr) -> DataFrame {
@@ -180,35 +180,94 @@ fn top_k_by_and_bottom_k_by_give_five_rows_where_no_count_is_given() {
     );
 }
 
-/// The key is one expression and the flag one flag: a list of keys, a list of flags and a call with
-/// no key are no call, though Python takes a list of each, which waits for a typed list kind.
+/// Python takes a list of keys and a flag for each: the keys `b1` and `b2` of six rows rank them by
+/// `b1` first, and `b2` breaks the ties. The values are what Python Polars 2.2.0 gives of
+/// `top_k_by(["b1", "b2"], k, reverse=...)` and `bottom_k_by`, for each flag that is one flag or a
+/// list of two, so that each key's flag changes what is given: with one row asked for, `[false,
+/// false]` gives 50 and `[true, false]` 10, `[false, true]` 60 and `[true, true]` 20, and the lowest
+/// are 20, 60, 10 and 50. One flag is the flag of every key.
 #[test]
-fn top_k_by_and_bottom_k_by_take_one_key_and_one_flag() {
+fn top_k_by_and_bottom_k_by_rank_by_a_list_of_keys_each_with_its_flag() {
+    let frame = df!(
+        "x" => [10_i64, 20, 30, 40, 50, 60],
+        "b1" => [1_i64, 1, 2, 2, 3, 3],
+        "b2" => [6_i64, 5, 4, 3, 2, 1],
+    )
+    .unwrap();
+    let keys = || many(vec![expression_arg(col("b1")), expression_arg(col("b2"))]);
+    let given = |k: i64, reverse: Option<Argument>| {
+        let mut arguments = Arguments::new()
+            .with("by", keys())
+            .with("k", expression_arg(lit(k)));
+        if let Some(reverse) = reverse {
+            arguments = arguments.with("reverse", reverse);
+        }
+        arguments
+    };
+    let rows = |id: &str, k: i64, reverse: Option<Argument>| {
+        let mut found = whole(&frame, method(id, col("x"), &given(k, reverse)).unwrap());
+        found.sort();
+        found
+    };
+    let pair = |first: bool, second: bool| Some(many(vec![flag(first), flag(second)]));
+    let one = |id: &str, reverse| rows(id, 1, reverse);
+    assert_eq!(one("Expr.top_k_by", None), [Some(50)]);
+    assert_eq!(one("Expr.top_k_by", pair(false, false)), [Some(50)]);
+    assert_eq!(one("Expr.top_k_by", pair(true, false)), [Some(10)]);
+    assert_eq!(one("Expr.top_k_by", pair(false, true)), [Some(60)]);
+    assert_eq!(one("Expr.top_k_by", pair(true, true)), [Some(20)]);
+    assert_eq!(one("Expr.top_k_by", Some(flag(true))), [Some(20)]);
+    assert_eq!(one("Expr.bottom_k_by", None), [Some(20)]);
+    assert_eq!(one("Expr.bottom_k_by", pair(true, false)), [Some(60)]);
+    assert_eq!(one("Expr.bottom_k_by", pair(false, true)), [Some(10)]);
+    assert_eq!(one("Expr.bottom_k_by", pair(true, true)), [Some(50)]);
+    assert_eq!(one("Expr.bottom_k_by", Some(flag(true))), [Some(50)]);
+    assert_eq!(
+        rows("Expr.top_k_by", 2, pair(true, false)),
+        [Some(10), Some(20)]
+    );
+    assert_eq!(
+        rows("Expr.bottom_k_by", 2, pair(false, true)),
+        [Some(10), Some(20)]
+    );
+    // One key in a list is the key, and a list of one flag is its flag.
+    let alone = Arguments::new()
+        .with("by", many(vec![expression_arg(col("b2"))]))
+        .with("k", expression_arg(lit(1)))
+        .with("reverse", many(vec![flag(true)]));
+    let lowest = whole(&frame, method("Expr.top_k_by", col("x"), &alone).unwrap());
+    assert_eq!(lowest, [Some(60)]);
+}
+
+/// A call given no `by` is no call, and neither is a list of flags of another length or with a flag
+/// that is not set: Python refuses them, so the builder does too. A list of no key is a call, which
+/// Python passes on to Polars as it is.
+#[test]
+fn top_k_by_and_bottom_k_by_refuse_keys_and_flags_that_do_not_pair() {
     let one = Arguments::new()
         .with("by", expression_arg(col("by")))
         .with("k", expression_arg(lit(1)));
     for id in ["Expr.top_k_by", "Expr.bottom_k_by"] {
         assert!(method(id, col("x"), &one).is_ok(), "{id}");
-        let keys = Arguments::new().with(
-            "by",
-            many(vec![expression_arg(col("b1")), expression_arg(col("b2"))]),
-        );
-        assert!(
-            matches!(
-                method(id, col("x"), &keys),
-                Err(BuildError::WrongKind { parameter, .. }) if parameter == "by"
-            ),
-            "{id}: a list of keys"
-        );
-        let flags = one
+        let short = one
             .clone()
             .with("reverse", many(vec![flag(false), flag(true)]));
         assert!(
             matches!(
-                method(id, col("x"), &flags),
+                method(id, col("x"), &short),
                 Err(BuildError::WrongKind { parameter, .. }) if parameter == "reverse"
             ),
-            "{id}: a list of flags"
+            "{id}: two flags of one key"
+        );
+        let unset = one
+            .clone()
+            .with("reverse", many(vec![Argument::Flag(None)]));
+        assert!(
+            matches!(
+                method(id, col("x"), &unset),
+                Err(BuildError::WrongKind { parameter, .. }) if parameter == "reverse"
+            ),
+            "{id}: a flag that is not set"
         );
         assert!(
             matches!(
@@ -216,6 +275,164 @@ fn top_k_by_and_bottom_k_by_take_one_key_and_one_flag() {
                 Err(BuildError::Missing { parameter }) if parameter == "by"
             ),
             "{id}: no key"
+        );
+    }
+}
+
+/// The steps `top_k` and `bottom_k` keep the rows of the highest and the lowest keys and every column,
+/// as Python Polars 2.2.0 gives of `top_k(3, by=["b1", "b2"], reverse=...)` and `bottom_k` on six rows:
+/// `[false, false]` keeps 30, 50 and 60 and `[true, false]` 10, 20 and 30, `[false, true]` 40, 50 and
+/// 60 and `[true, true]` 10, 20 and 40, and the lowest are 10, 20 and 40 for `[false, false]`. One flag
+/// is the flag of every key, the schema of the table is kept, and a count of none keeps no row.
+#[test]
+fn top_k_and_bottom_k_keep_the_rows_of_the_highest_and_lowest_keys() {
+    let frame = df!(
+        "x" => [10_i64, 20, 30, 40, 50, 60],
+        "b1" => [1_i64, 1, 2, 2, 3, 3],
+        "b2" => [6_i64, 5, 4, 3, 2, 1],
+    )
+    .unwrap();
+    let keys = || many(vec![expression_arg(col("b1")), expression_arg(col("b2"))]);
+    let kept = |id: &str, k: i64, reverse: Option<Argument>| {
+        let mut arguments = Arguments::new()
+            .with("k", Argument::Integer(k))
+            .with("by", keys());
+        if let Some(reverse) = reverse {
+            arguments = arguments.with("reverse", reverse);
+        }
+        let rows = run(step(id, frame.clone().lazy(), &arguments).unwrap());
+        assert_eq!(
+            rows.get_column_names()
+                .iter()
+                .map(|name| name.as_str())
+                .collect::<Vec<_>>(),
+            ["x", "b1", "b2"],
+            "{id}: every column"
+        );
+        let mut found = integers(&rows, "x");
+        found.sort();
+        found
+    };
+    let pair = |first: bool, second: bool| Some(many(vec![flag(first), flag(second)]));
+    let rows = |values: [i64; 3]| values.map(Some);
+    assert_eq!(kept("LazyFrame.top_k", 3, None), rows([30, 50, 60]));
+    assert_eq!(
+        kept("LazyFrame.top_k", 3, pair(false, false)),
+        rows([30, 50, 60])
+    );
+    assert_eq!(
+        kept("LazyFrame.top_k", 3, pair(true, false)),
+        rows([10, 20, 30])
+    );
+    assert_eq!(
+        kept("LazyFrame.top_k", 3, pair(false, true)),
+        rows([40, 50, 60])
+    );
+    assert_eq!(
+        kept("LazyFrame.top_k", 3, pair(true, true)),
+        rows([10, 20, 40])
+    );
+    assert_eq!(
+        kept("LazyFrame.top_k", 3, Some(flag(true))),
+        rows([10, 20, 40])
+    );
+    assert_eq!(kept("LazyFrame.bottom_k", 3, None), rows([10, 20, 40]));
+    assert_eq!(
+        kept("LazyFrame.bottom_k", 3, pair(true, false)),
+        rows([40, 50, 60])
+    );
+    assert_eq!(
+        kept("LazyFrame.bottom_k", 3, pair(false, true)),
+        rows([10, 20, 30])
+    );
+    assert_eq!(
+        kept("LazyFrame.bottom_k", 3, pair(true, true)),
+        rows([30, 50, 60])
+    );
+    assert_eq!(
+        kept("LazyFrame.bottom_k", 3, Some(flag(true))),
+        rows([30, 50, 60])
+    );
+    assert_eq!(kept("LazyFrame.top_k", 1, pair(true, true)), [Some(20)]);
+    assert_eq!(kept("LazyFrame.bottom_k", 1, pair(true, true)), [Some(50)]);
+    assert_eq!(kept("LazyFrame.top_k", 0, None), []);
+    assert_eq!(kept("LazyFrame.bottom_k", 0, None), []);
+}
+
+/// A list of no key is a call that Python passes on as it is: the steps keep the first rows of the
+/// table in its order, as Python Polars 2.2.0 gives of `top_k(2, by=[])` and `bottom_k(2, by=[])` of
+/// the rows 10, 20 and 30 (10 and 20, in both engines), and the ranking methods of an expression
+/// build the call, which Polars panics on where it runs rows (a Polars bug candidate, #292), so it
+/// is not run.
+#[test]
+fn a_list_of_no_key_is_built_as_python_passes_it_on() {
+    let none = || many(vec![]);
+    let frame = || df!("x" => [10_i64, 20, 30]).unwrap().lazy();
+    for id in ["LazyFrame.top_k", "LazyFrame.bottom_k"] {
+        let arguments = Arguments::new()
+            .with("k", Argument::Integer(2))
+            .with("by", none());
+        let rows = run(step(id, frame(), &arguments).unwrap());
+        assert_eq!(integers(&rows, "x"), [Some(10), Some(20)], "{id}");
+    }
+    for id in ["Expr.top_k_by", "Expr.bottom_k_by"] {
+        let arguments = Arguments::new()
+            .with("by", none())
+            .with("k", expression_arg(lit(2)));
+        assert!(method(id, col("x"), &arguments).is_ok(), "{id}");
+    }
+}
+
+/// A step that is given no count or no key is no step, nor is one whose flags do not pair with its
+/// keys, or whose count is not a count: Python refuses each, so the builder does too.
+#[test]
+fn top_k_and_bottom_k_refuse_what_python_refuses() {
+    let frame = || df!("x" => [1_i64, 2], "b" => [2_i64, 1]).unwrap().lazy();
+    let whole_call = || {
+        Arguments::new()
+            .with("k", Argument::Integer(1))
+            .with("by", many(vec![expression_arg(col("b"))]))
+    };
+    for id in ["LazyFrame.top_k", "LazyFrame.bottom_k"] {
+        assert!(step(id, frame(), &whole_call()).is_ok(), "{id}");
+        let no_k = Arguments::new().with("by", many(vec![expression_arg(col("b"))]));
+        assert!(
+            matches!(
+                step(id, frame(), &no_k),
+                Err(BuildError::Missing { parameter }) if parameter == "k"
+            ),
+            "{id}: no count"
+        );
+        let no_by = Arguments::new().with("k", Argument::Integer(1));
+        assert!(
+            matches!(
+                step(id, frame(), &no_by),
+                Err(BuildError::Missing { parameter }) if parameter == "by"
+            ),
+            "{id}: no key"
+        );
+        let long = whole_call().with("reverse", many(vec![flag(true), flag(false)]));
+        assert!(
+            matches!(
+                step(id, frame(), &long),
+                Err(BuildError::WrongKind { parameter, .. }) if parameter == "reverse"
+            ),
+            "{id}: two flags of one key"
+        );
+        let unset = whole_call().with("reverse", many(vec![Argument::Flag(None)]));
+        assert!(
+            matches!(
+                step(id, frame(), &unset),
+                Err(BuildError::WrongKind { parameter, .. }) if parameter == "reverse"
+            ),
+            "{id}: a flag that is not set"
+        );
+        let negative = Arguments::new()
+            .with("k", Argument::Integer(-1))
+            .with("by", many(vec![expression_arg(col("b"))]));
+        assert!(
+            step(id, frame(), &negative).is_err(),
+            "{id}: a negative count"
         );
     }
 }

@@ -137,12 +137,17 @@ pub(super) fn bottom_k(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildE
     Ok(expr.bottom_k(cut_by(arguments, "k", 5)?))
 }
 
-/// The key `top_k_by` and `bottom_k_by` rank by, which is one expression, and whether it ranks the
-/// other way.
-fn ranked_by(arguments: &Arguments) -> Result<(Vec<Expr>, Vec<bool>), BuildError> {
-    let by = arguments.required_expression("by")?;
-    let reverse = arguments.flag("reverse", false)?;
-    Ok((vec![by], vec![reverse]))
+/// The keys `top_k_by`, `bottom_k_by` and the steps `top_k` and `bottom_k` rank by, and whether each
+/// ranks the other way: one flag is the flag of every key, as Python's `extend_bool` makes it.
+pub(super) fn ranked_by(arguments: &Arguments) -> Result<(Vec<Expr>, Vec<bool>), BuildError> {
+    if arguments.get("by").is_none() {
+        return Err(BuildError::Missing {
+            parameter: "by".into(),
+        });
+    }
+    let by = arguments.expressions("by")?;
+    let reverse = per_item_flags(arguments, "reverse", by.len(), false)?;
+    Ok((by, reverse))
 }
 
 pub(super) fn top_k_by(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {

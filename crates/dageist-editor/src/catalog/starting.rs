@@ -248,6 +248,7 @@ pub fn start_step(entry: &Entry, frame: &StepFrame<'_>) -> Option<StepStart> {
         )],
         "LazyFrame.filter" => vec![("predicates", Setting::List(vec![Setting::started_test()]))],
         "LazyFrame.sort" => vec![start_of("by")?],
+        "LazyFrame.top_k" | "LazyFrame.bottom_k" => vec![start_of("k")?, start_of("by")?],
         "LazyFrame.select" => vec![(
             "exprs",
             Setting::List(frame.columns.iter().cloned().map(Setting::Field).collect()),

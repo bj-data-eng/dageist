@@ -109,6 +109,9 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::KeptOrderNeedsKeysOfTheRows => {
             "where `maintain_order` keeps the order of the groups, a key must give one value or as many as the table has rows: Polars refuses a key that takes some of the values, as head, filter and drop_nulls do, for lengths that differ where the arguments or the data make it fewer, so give the key as a column, or leave the order unset"
         }
+        Rule::KeyFlagsAreOneForEachKey => {
+            "the flags a call takes for each key, `reverse` of `top_k_by`, `bottom_k_by` and the steps `top_k` and `bottom_k`, and `descending` and `nulls_last` of `arg_sort_by`, `sort_by` and the step `sort`, are one flag, which is the flag of every key, or a list with one flag for each key, each true or false: Python refuses a list of another length with `the length of `reverse` (1) does not match the length of `by` (2)`, and a flag of the list that is not set with `'None' is not an instance of 'bool'`, before it asks Polars, whatever the rows, in both its engines, on a table with rows or none"
+        }
         Rule::KeyIsElementwise => {
             "a join's key, and the key of a window in what a group by evaluates in `agg` or `having`, must be elementwise: an aggregate may not stand in it beside a column (`lower_bound` and `upper_bound` are none, as Polars plans each as a literal and drops what it follows), nor a method that takes some of the values, as head and filter do, unless it goes on to an aggregate, nor a column be compared with a null, nor a column of whole numbers be compared for missing values with a literal that is a number with a fraction or a whole number its dtype cannot hold, as Polars reads the literal (a literal of 16 bit floats or of Boolean, and a float that does not cast exactly, are kept), nor a replacement take a value that reads a column"
         }
@@ -281,6 +284,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::GroupedNamesAreDistinct
         | Rule::IsInTakesAList
         | Rule::KeptOrderNeedsKeysOfTheRows
+        | Rule::KeyFlagsAreOneForEachKey
         | Rule::LiteralBesideValuesInAGroup
         | Rule::LookupListIsTyped
         | Rule::StructKeyIsNotFilledWithANumber
@@ -468,6 +472,35 @@ pub fn forbids_week_mask(mask: Option<&[Option<bool>]>) -> Option<(Rule, String)
         (
             Rule::WeekMaskHasABusinessDay,
             "`week_mask` must have at least one business day".to_owned(),
+        )
+    })
+}
+
+/// The rule that forbids a call the flags it is given for each key, if one does, with Python's
+/// words: `flags` are those typed in as a list, each true, false or unset, for `keys` keys, and
+/// `parameter` and `of` the names of the parameter of flags and of the parameter that holds the keys.
+/// A list of another length is refused by `extend_bool`, and one that holds a flag that is unset by
+/// the binding, before Polars is asked.
+#[must_use]
+pub fn forbids_key_flags(
+    parameter: &str,
+    of: &str,
+    flags: &[Option<bool>],
+    keys: usize,
+) -> Option<(Rule, String)> {
+    if flags.len() != keys {
+        return Some((
+            Rule::KeyFlagsAreOneForEachKey,
+            format!(
+                "the length of `{parameter}` ({}) does not match the length of `{of}` ({keys})",
+                flags.len()
+            ),
+        ));
+    }
+    flags.contains(&None).then(|| {
+        (
+            Rule::KeyFlagsAreOneForEachKey,
+            "'None' is not an instance of 'bool'".to_owned(),
         )
     })
 }
@@ -1079,6 +1112,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::GroupWindowReadsTheTable
         | Rule::JoinKeyNamesAreNotRepeated
         | Rule::KeyIsElementwise
+        | Rule::KeyFlagsAreOneForEachKey
         | Rule::KeptOrderNeedsKeysOfTheRows
         | Rule::LiteralBesideValuesInAGroup
         | Rule::LookupListIsTyped

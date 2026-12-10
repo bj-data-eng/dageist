@@ -1952,6 +1952,40 @@ head = "Last rows"
 name = "n"
 label = "rows"
 
+[entries."LazyFrame.top_k"]
+name = "top_k"
+hint = "the rows where some fields are highest"
+head = "Highest rows"
+
+[entries."LazyFrame.top_k".parameters.k]
+name = "k"
+label = "rows"
+
+[entries."LazyFrame.top_k".parameters.by]
+name = "by"
+label = "ranked by"
+
+[entries."LazyFrame.top_k".parameters.reverse]
+name = "reverse"
+label = "take the lowest keys instead"
+
+[entries."LazyFrame.bottom_k"]
+name = "bottom_k"
+hint = "the rows where some fields are lowest"
+head = "Lowest rows"
+
+[entries."LazyFrame.bottom_k".parameters.k]
+name = "k"
+label = "rows"
+
+[entries."LazyFrame.bottom_k".parameters.by]
+name = "by"
+label = "ranked by"
+
+[entries."LazyFrame.bottom_k".parameters.reverse]
+name = "reverse"
+label = "take the highest keys instead"
+
 [entries."LazyFrame.with_columns"]
 name = "with_columns"
 hint = "a new column from a chain"

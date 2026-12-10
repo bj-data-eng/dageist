@@ -1734,7 +1734,7 @@
             "kind": "expression"
           },
           "shape": {
-            "shape": "one"
+            "shape": "many"
           },
           "default": {
             "kind": "required"
@@ -1773,7 +1773,8 @@
             "kind": "flag"
           },
           "shape": {
-            "shape": "one"
+            "shape": "perItem",
+            "of": "by"
           },
           "default": {
             "kind": "flag",
@@ -13145,7 +13146,7 @@
             "kind": "expression"
           },
           "shape": {
-            "shape": "one"
+            "shape": "many"
           },
           "default": {
             "kind": "required"
@@ -13184,7 +13185,8 @@
             "kind": "flag"
           },
           "shape": {
-            "shape": "one"
+            "shape": "perItem",
+            "of": "by"
           },
           "default": {
             "kind": "flag",
@@ -13551,6 +13553,78 @@
             "kind": "required"
           },
           "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "LazyFrame.bottom_k",
+      "applies": "frame",
+      "grouped": null,
+      "family": "steps",
+      "name": "bottom_k",
+      "hint": "the rows where some fields are lowest",
+      "head": "Lowest rows",
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "k",
+          "shown": "k",
+          "label": "rows",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "by",
+          "shown": "by",
+          "label": "ranked by",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": {
+            "kind": "outer",
+            "name": "sort"
+          },
+          "offered": true
+        },
+        {
+          "name": "reverse",
+          "shown": "reverse",
+          "label": "take the highest keys instead",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "perItem",
+            "of": "by"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
           "position": null,
           "offered": true
         }
@@ -15051,6 +15125,78 @@
       ]
     },
     {
+      "id": "LazyFrame.top_k",
+      "applies": "frame",
+      "grouped": null,
+      "family": "steps",
+      "name": "top_k",
+      "hint": "the rows where some fields are highest",
+      "head": "Highest rows",
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "k",
+          "shown": "k",
+          "label": "rows",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "by",
+          "shown": "by",
+          "label": "ranked by",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": {
+            "kind": "outer",
+            "name": "sort"
+          },
+          "offered": true
+        },
+        {
+          "name": "reverse",
+          "shown": "reverse",
+          "label": "take the lowest keys instead",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "perItem",
+            "of": "by"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "LazyFrame.var",
       "applies": "frame",
       "grouped": null,
@@ -15886,7 +16032,8 @@
             "kind": "flag"
           },
           "shape": {
-            "shape": "one"
+            "shape": "perItem",
+            "of": "exprs"
           },
           "default": {
             "kind": "flag",
@@ -15907,7 +16054,8 @@
             "kind": "flag"
           },
           "shape": {
-            "shape": "one"
+            "shape": "perItem",
+            "of": "exprs"
           },
           "default": {
             "kind": "flag",

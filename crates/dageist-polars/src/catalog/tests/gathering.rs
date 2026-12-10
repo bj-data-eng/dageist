@@ -5,7 +5,7 @@
 
 use polars::prelude::{DataFrame, DataType, Expr, IntoLazy, col, df, lit};
 
-use crate::catalog::Arguments;
+use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
 use super::build::{expression_arg, flag, function, many, run, schema, text};
@@ -299,6 +299,109 @@ fn arg_sort_by_breaks_a_tie_with_the_next_expression_under_the_same_flag() {
         sorted(&["q", "b"], &[("descending", true)]),
         [Some(3), Some(1), Some(0), Some(2)]
     );
+}
+
+/// A list of flags gives one flag to each expression, as Python gives for `pl.arg_sort_by("q", "b",
+/// descending=[...])` on the table: the first key's flag moves the rows of `q` and the second's the
+/// ties of `b`, so `[true, false]` is `[3, 0, 1, 2]` and `[false, true]` is `[3, 2, 1, 0]`, where `[false,
+/// false]` is `[3, 2, 0, 1]`. A list with one flag for each is what one flag is, which is the flag of
+/// every expression.
+#[test]
+fn arg_sort_by_gives_each_expression_its_own_descending_flag() {
+    let with = |name: &'static str, flags: Argument| {
+        positions(
+            "polars.arg_sort_by",
+            &first_and_more(&["q", "b"]).with(name, flags),
+        )
+    };
+    let pair = |first: bool, second: bool| many(vec![flag(first), flag(second)]);
+    assert_eq!(
+        with("descending", pair(false, false)),
+        [Some(3), Some(2), Some(0), Some(1)]
+    );
+    assert_eq!(
+        with("descending", pair(true, false)),
+        [Some(3), Some(0), Some(1), Some(2)]
+    );
+    assert_eq!(
+        with("descending", pair(false, true)),
+        [Some(3), Some(2), Some(1), Some(0)]
+    );
+    assert_eq!(
+        with("descending", pair(true, true)),
+        [Some(3), Some(1), Some(0), Some(2)]
+    );
+    assert_eq!(
+        with("descending", flag(true)),
+        with("descending", pair(true, true))
+    );
+}
+
+/// The same of `nulls_last`: on rows whose first key ties and whose second key has a null, `[false,
+/// true]` puts that null last, `[2, 1, 0, 3]`, where `[false, false]` and `[true, false]` put it
+/// first, `[0, 2, 1, 3]`, as Python gives; and the flag of the first key moves its null, `[2, 0, 1, 3]` of
+/// `[true, false]` on the table.
+#[test]
+fn arg_sort_by_gives_each_expression_its_own_nulls_last_flag() {
+    let frame =
+        df!("k1" => [1_i64, 1, 1, 2], "k2" => [None, Some(5_i64), Some(3), Some(0)]).unwrap();
+    let ranked = |flags: Argument| {
+        let built = function(
+            "polars.arg_sort_by",
+            &first_and_more(&["k1", "k2"]).with("nulls_last", flags),
+        )
+        .unwrap();
+        run(frame.clone().lazy().select([built.alias("out")]))
+            .column("out")
+            .unwrap()
+            .u32()
+            .unwrap()
+            .iter()
+            .collect::<Vec<_>>()
+    };
+    let pair = |first: bool, second: bool| many(vec![flag(first), flag(second)]);
+    assert_eq!(
+        ranked(pair(false, false)),
+        [Some(0), Some(2), Some(1), Some(3)]
+    );
+    assert_eq!(
+        ranked(pair(false, true)),
+        [Some(2), Some(1), Some(0), Some(3)]
+    );
+    assert_eq!(
+        ranked(pair(true, false)),
+        [Some(0), Some(2), Some(1), Some(3)]
+    );
+    assert_eq!(ranked(flag(true)), ranked(pair(true, true)));
+    let by = first_and_more(&["q", "b"]).with("nulls_last", pair(true, false));
+    assert_eq!(
+        positions("polars.arg_sort_by", &by),
+        [Some(2), Some(0), Some(1), Some(3)]
+    );
+}
+
+/// A list of flags of another length, or with a flag that is not set, is no call, as in Python.
+#[test]
+fn arg_sort_by_refuses_flags_that_do_not_pair_with_its_expressions() {
+    for name in ["descending", "nulls_last"] {
+        let short = first_and_more(&["q", "b"]).with(name, many(vec![flag(true)]));
+        assert!(
+            matches!(
+                function("polars.arg_sort_by", &short),
+                Err(BuildError::WrongKind { parameter, .. }) if parameter == name
+            ),
+            "{name}: one flag for two expressions"
+        );
+        let unset =
+            first_and_more(&["q", "b"]).with(name, many(vec![flag(true), Argument::Flag(None)]));
+        assert!(
+            matches!(
+                function("polars.arg_sort_by", &unset),
+                Err(BuildError::WrongKind { parameter, .. }) if parameter == name
+            ),
+            "{name}: a flag that is not set"
+        );
+    }
 }
 
 /// What the builders make are expressions of the table's rows, one value to a row.

@@ -340,6 +340,7 @@ describe('which steps can be added', () => {
 
   it('has one for each step of the list that can be, ordered by identifier', () => {
     expect(starts.map((start) => start.entry)).toEqual([
+      'LazyFrame.bottom_k',
       'LazyFrame.count',
       'LazyFrame.drop',
       'LazyFrame.drop_nans',
@@ -368,6 +369,7 @@ describe('which steps can be added', () => {
       'LazyFrame.std',
       'LazyFrame.sum',
       'LazyFrame.tail',
+      'LazyFrame.top_k',
       'LazyFrame.var',
       'LazyFrame.with_columns',
       'LazyFrame.with_row_index',

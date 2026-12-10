@@ -821,6 +821,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("Expr.var", Build::Expression(aggregates::variance)),
     ("Expr.x_log_y", Build::Expression(arithmetic::x_log_y)),
     ("Expr.xor", Build::Expression(arithmetic::xor)),
+    ("LazyFrame.bottom_k", Build::Frame(frames::frame_bottom_k)),
     ("LazyFrame.count", Build::Frame(frames::frame_count)),
     ("LazyFrame.drop", Build::Frame(frames::frame_drop)),
     ("LazyFrame.drop_nans", Build::Frame(frames::frame_drop_nans)),
@@ -858,6 +859,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("LazyFrame.std", Build::Frame(frames::frame_std)),
     ("LazyFrame.sum", Build::Frame(frames::frame_sum)),
     ("LazyFrame.tail", Build::Frame(frames::frame_tail)),
+    ("LazyFrame.top_k", Build::Frame(frames::frame_top_k)),
     ("LazyFrame.var", Build::Frame(frames::frame_var)),
     ("LazyFrame.with_columns", Build::Frame(frames::with_columns)),
     (

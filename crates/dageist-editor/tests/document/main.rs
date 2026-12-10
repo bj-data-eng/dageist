@@ -15,6 +15,7 @@ mod holidays;
 mod horizontal;
 mod inputs;
 mod join_keys;
+mod key_flags;
 mod lengths;
 mod list_pairs;
 mod lists;

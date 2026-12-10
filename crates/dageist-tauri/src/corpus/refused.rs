@@ -104,6 +104,7 @@ pub(super) fn cause_cases() -> Vec<Case> {
     ];
     cases.extend(typed_list_cases());
     cases.extend(week_mask_cases());
+    cases.extend(key_cases());
     cases.extend(holidays_cases());
     cases
 }
@@ -169,6 +170,56 @@ fn week_mask_cases() -> Vec<Case> {
         name: "a week mask of seven days that are all off".to_owned(),
         document: selected(start, vec![all_off]),
     }]
+}
+
+/// The documents of keys and flags that Python refuses before it asks Polars. No call at a place
+/// gives them: the tables measure the flags at their default and a ranking by one key.
+fn key_cases() -> Vec<Case> {
+    let integer = column_of(Representative::Int64);
+    let key = || {
+        Value::Expression(
+            checked_expression(
+                Start::Call(call(
+                    "polars.col",
+                    vec![("name", Value::Columns(vec![integer.clone()]))],
+                )),
+                vec![],
+            )
+            .expect("a chain"),
+        )
+    };
+    let flags =
+        |items: &[bool]| Value::Many(items.iter().map(|flag| Value::Flag(Some(*flag))).collect());
+    let ranked = |given: Vec<Given>| {
+        selected(
+            call(
+                "polars.col",
+                vec![("name", Value::Columns(vec![integer.clone()]))],
+            ),
+            vec![Call::from_parts("Expr.top_k_by", given)],
+        )
+    };
+    vec![
+        Case {
+            name: "a ranking given two flags for one key".to_owned(),
+            document: ranked(vec![
+                Given::new("by", Value::Many(vec![key()])),
+                Given::new("reverse", flags(&[true, false])),
+            ]),
+        },
+        Case {
+            name: "a step that keeps the rows of the highest keys given two flags for one key"
+                .to_owned(),
+            document: one_step(
+                "LazyFrame.top_k",
+                vec![
+                    ("k", Value::Integer(1)),
+                    ("by", Value::Many(vec![key()])),
+                    ("reverse", flags(&[true, false])),
+                ],
+            ),
+        },
+    ]
 }
 
 /// The document of holidays that are a date and not a list of dates, which Polars refuses when it
