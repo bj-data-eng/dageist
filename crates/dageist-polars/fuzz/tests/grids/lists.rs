@@ -1529,37 +1529,10 @@ fn option_arguments(setting: &axes::Setting, entry: &Entry) -> Value {
     Value::Object(options)
 }
 
-/// Why each item of the inventory of a list or an array namespace, which the catalogue does not
-/// hold and these grids do not cross, is left out.
+/// Why each item of the inventory of a list or an array namespace, which these grids do not cross,
+/// is left out: what the catalogue does not hold, and the methods that take another list, which the
+/// grids of `list_pairs` hold.
 const SET_ASIDE: [(&str, &str); 20] = [
-    (
-        "Expr.list.concat",
-        "it takes other lists, which wait for a kind for a typed list of literals",
-    ),
-    (
-        "Expr.list.gather",
-        "it takes places as a list, which waits for a kind for a typed list of literals",
-    ),
-    (
-        "Expr.list.set_difference",
-        "it takes another list, which waits for a kind for a typed list of literals",
-    ),
-    (
-        "Expr.list.set_intersection",
-        "it takes another list, which waits for a kind for a typed list of literals",
-    ),
-    (
-        "Expr.list.set_symmetric_difference",
-        "it takes another list, which waits for a kind for a typed list of literals",
-    ),
-    (
-        "Expr.list.set_union",
-        "it takes another list, which waits for a kind for a typed list of literals",
-    ),
-    (
-        "Expr.arr.dot",
-        "it takes another array, which waits for a kind for a typed list of literals",
-    ),
     (
         "Expr.list.explode",
         "it gives a value for each element, a count the walk has no way to say",
@@ -1600,6 +1573,34 @@ const SET_ASIDE: [(&str, &str); 20] = [
     (
         "Expr.arr.reverse",
         "Polars panics where an aggregate, a cut or a window follows it",
+    ),
+    (
+        "Expr.list.concat",
+        "it takes another list, which the grids of `list_pairs` cross with every class, form and place",
+    ),
+    (
+        "Expr.list.gather",
+        "it takes a list of places, which the grids of `list_pairs` cross with every class, form and place",
+    ),
+    (
+        "Expr.list.set_union",
+        "it takes another list, which the grids of `list_pairs` cross with every class, form and place",
+    ),
+    (
+        "Expr.list.set_difference",
+        "it takes another list, which the grids of `list_pairs` cross with every class, form and place",
+    ),
+    (
+        "Expr.list.set_intersection",
+        "it takes another list, which the grids of `list_pairs` cross with every class, form and place",
+    ),
+    (
+        "Expr.list.set_symmetric_difference",
+        "it takes another list, which the grids of `list_pairs` cross with every class, form and place",
+    ),
+    (
+        "Expr.arr.dot",
+        "it takes another array, which the grids of `list_pairs` cross with every class, form and place",
     ),
     (
         "Expr.list.to_struct",

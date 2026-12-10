@@ -782,6 +782,89 @@ pub fn exact_start_dtype_difference(case: &Case) -> Option<String> {
     }
 }
 
+/// Where the dtype the walk gives for what the last call of a step's expression gives, in full, with
+/// its unit, its zone, its width and its precision, is not the dtype Polars plans after that call,
+/// as the tables write it: the words of how. Both are asked of the case alone, and nothing is said
+/// of a case the walk refuses or cannot tell, or of a call whose dtype either gives no part of, or
+/// gives a dtype with a part it does not know. What the call follows is not compared: only what the
+/// call itself gives.
+#[must_use]
+pub fn exact_end_dtype_difference(case: &Case) -> Option<String> {
+    let step = &case.document.steps()[0];
+    let inputs = case.connections.inputs();
+    let walk = with_engine(|context| {
+        step.walk(
+            0,
+            &from_polars_schema(case.working.schema()),
+            &inputs.facts(context.engine, context.request),
+            context.questions(),
+        )
+    })
+    .ok()?;
+    if walk.refusal().is_some() || walk.not_known().is_some() {
+        return None;
+    }
+    let expression = walk
+        .expressions()
+        .iter()
+        .min_by_key(|expression| expression.place().path().len())?;
+    let claimed = expression
+        .calls()
+        .last()?
+        .verdict()?
+        .allowance()?
+        .result()?
+        .dtype()?;
+    let claimed = dageist_catalog::allowed::dtype_name(claimed);
+    let no_tables = |_: &str| None;
+    let planned =
+        panics::watch(|| ask::plan(step, 0, &case.working, Connected::tables(&no_tables)))
+            .ok()??;
+    let trace = planned
+        .traces
+        .iter()
+        .find(|trace| trace.place == *expression.place())?;
+    match trace.links.last()? {
+        ask::Said::Dtype(_, said, _) => exact_dtype_difference(&claimed, said),
+        _ => None,
+    }
+}
+
+/// The words of how the dtype the walk claims, in full, is not the dtype Polars plans, both as the
+/// tables write them, where the claim is open only at the places it writes `?`; none where they agree.
+#[must_use]
+pub fn exact_dtype_difference(claimed: &str, planned: &str) -> Option<String> {
+    (!agrees_where_open(claimed, planned))
+        .then(|| format!("the walk gives {claimed}, Polars plans {planned}"))
+}
+
+/// Whether the dtype Polars plans, written as the tables write it, is what the walk claims, where
+/// the claim is open at the places it writes `?`: a part of the dtype that the walk does not
+/// follow, as the unit, the zone or the precision of the elements of a list, which any text there
+/// agrees with. Everything else of the claim must be the plan's, in the order it is written.
+#[must_use]
+pub fn agrees_where_open(claimed: &str, planned: &str) -> bool {
+    let mut pieces = claimed.split('?');
+    let Some(first) = pieces.next() else {
+        return claimed == planned;
+    };
+    let Some(mut rest) = planned.strip_prefix(first) else {
+        return false;
+    };
+    let pieces: Vec<&str> = pieces.collect();
+    let Some((last, middle)) = pieces.split_last() else {
+        return rest.is_empty();
+    };
+    for piece in middle {
+        // What stands for the `?` is some text, and the piece after it is the next that is found.
+        let Some(at) = rest.find(piece).filter(|at| *at > 0) else {
+            return false;
+        };
+        rest = &rest[at + piece.len()..];
+    }
+    rest.len() > last.len() && rest.ends_with(last)
+}
+
 /// Where the class the walk gives at the start of an expression or after a link is not the dtype
 /// Polars gives there, as the fuzz harness compares them: the words of the first place that
 /// differs. A place the walk gives no class of, or Polars no dtype of, is not compared, and what the

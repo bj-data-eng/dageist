@@ -608,3 +608,80 @@ fn one_cell(label: &str) -> Case {
     )
     .expect("a cell")
 }
+
+#[test]
+fn a_dtype_the_walk_leaves_open_agrees_with_what_polars_plans_only_where_it_is_open() {
+    use dageist_polars_fuzz::judge::agrees_where_open;
+    assert!(agrees_where_open("Int64", "Int64"));
+    assert!(!agrees_where_open("Int64", "Int32"));
+    assert!(agrees_where_open("List(?)", "List(Datetime(μs, UTC))"));
+    assert!(agrees_where_open("List(?)", "List(Array(Int64, 2))"));
+    // Where the claim is open the plan must still be what the rest of the claim says.
+    assert!(!agrees_where_open("List(?)", "Int64"));
+    assert!(!agrees_where_open("List(?)", "Array(Int64, 2)"));
+    assert!(!agrees_where_open("List(?)", "List()"));
+    assert!(agrees_where_open("Array(?, 2)", "Array(Date, 2)"));
+    assert!(!agrees_where_open("Array(?, 2)", "Array(Date, 3)"));
+    assert!(agrees_where_open(
+        "Struct(x: ?, y: ?)",
+        "Struct(x: Int64, y: String)"
+    ));
+    assert!(!agrees_where_open("Struct(x: ?, y: ?)", "Struct(x: Int64)"));
+}
+
+#[test]
+fn the_dtype_the_walk_claims_for_the_end_of_an_expression_is_held_to_what_polars_plans() {
+    use dageist_polars_fuzz::judge::exact_end_dtype_difference;
+    let case = |label: &str, calls: Vec<serde_json::Value>| {
+        let column = World::get().column(label);
+        Case::of_step(
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![column_then(&column.name, calls)]) }),
+            World::get().of(&[label]),
+            Connections::new(),
+        )
+        .expect("a cell")
+    };
+    // The absolute value of a whole number is the dtype the walk claims and Polars plans.
+    assert_eq!(
+        exact_end_dtype_difference(&case("Int64", vec![call("Expr.abs", json!({}))])),
+        None
+    );
+    // A list joined to itself: the walk claims the list of an element whose parts it does not
+    // follow, which Polars plans as the list of moments, as the claim is open there and only there.
+    let name = World::get().column("List(Datetime(us))").name.clone();
+    let moments = case(
+        "List(Datetime(us))",
+        vec![call(
+            "Expr.list.concat",
+            json!({ "other": many(vec![column_then(&name, Vec::new())]) }),
+        )],
+    );
+    assert_eq!(exact_end_dtype_difference(&moments), None);
+}
+
+#[test]
+fn a_dtype_the_walk_claims_that_polars_does_not_plan_is_a_difference_in_words() {
+    use dageist_polars_fuzz::judge::exact_dtype_difference;
+    assert_eq!(exact_dtype_difference("Int64", "Int64"), None);
+    assert_eq!(
+        exact_dtype_difference("Int64", "Int32").as_deref(),
+        Some("the walk gives Int64, Polars plans Int32")
+    );
+    // The unit, the zone, the width and the part of a nested dtype are held, where the claim is not
+    // open: only a `?` is open.
+    for (claimed, planned) in [
+        ("Datetime(\u{3bc}s, UTC)", "Datetime(ns, UTC)"),
+        ("Datetime(\u{3bc}s, UTC)", "Datetime(\u{3bc}s)"),
+        ("Array(Int64, 2)", "Array(Int64, 3)"),
+        ("List(Int64)", "List(Float64)"),
+        ("List(?)", "Int64"),
+    ] {
+        assert_eq!(
+            exact_dtype_difference(claimed, planned),
+            Some(format!("the walk gives {claimed}, Polars plans {planned}")),
+            "{claimed} against {planned}"
+        );
+    }
+    assert_eq!(exact_dtype_difference("List(?)", "List(Date)"), None);
+}

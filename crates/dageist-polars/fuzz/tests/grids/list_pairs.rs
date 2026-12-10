@@ -1,0 +1,1283 @@
+//! The methods of lists that take another list, held to Polars over grids, both ways.
+//!
+//! The methods are `Expr.list.concat`, which Python builds as `concat_list([self, *other])`;
+//! `Expr.list.gather`, which takes the places of the elements to keep as a list of whole numbers;
+//! `Expr.list.set_union`, `set_difference`, `set_intersection` and `set_symmetric_difference`, which
+//! meet the elements of two lists as sets; and `Expr.arr.dot`, which multiplies two arrays of one
+//! width by their positions and sums.
+//!
+//! Python refuses nothing of these before Polars is asked, as `list.py` and `array.py` read, but it
+//! turns what it is given into an expression: a Python collection is `pl.lit(collection)`, a list
+//! typed in, which is one value of the dtype `List(T)`, and `dot` makes a sequence an array with
+//! `lit(sequence).list.to_array(len(sequence))`, so a document writes that as the calls it is. A
+//! list that stands where Polars takes an array is refused by Polars, whatever the rows.
+//!
+//! What the grids cross:
+//!
+//! - the receiver and the other list, each a column of every class and dtype of the world, lists
+//!   and arrays of every element dtype included: every class beside every class;
+//! - the other expression in every form: a column, one value of it, its first row, a literal and a
+//!   typed null of the class, a number typed in at the edges of the whole numbers and of the numbers
+//!   with a fraction given each dtype or none, and a null given each dtype or none, beside a receiver
+//!   of a few classes in every form;
+//! - the other list typed in: every sequence of kinds of element, the list of one element of each
+//!   class with the dtype of a list of it, and a list given every dtype word, and the same list made
+//!   an array by `to_array`, beside a list and an array receiver and one that is neither;
+//! - the other list made of expressions: a list that `concat_list` makes of a column of every class,
+//!   and an array that `concat_arr` makes of one, of every width one to three;
+//! - the receiver and the other list of every unit, zone and precision, each stored and built, which
+//!   Polars reads at every depth of the lists and the arrays;
+//! - the places of `gather`, with `null_on_oob` not set, true and false;
+//! - arrays built of null, of Int64 and of text at every width one to three, each as the receiver
+//!   and as the other list, beside the stored arrays: the width an operand that is a null array
+//!   leaves open, and the one a null array that is the receiver does not;
+//! - several lists given to `concat`, each a column or one built, crossed over every class of the
+//!   receiver, of the second list and of the third;
+//! - the `set_*` methods beside structs: the lists of a struct the world holds and the lists built
+//!   of them, beside a receiver of every class and as the receiver, which are the pairs whose
+//!   elements Polars makes a struct, and which it panics on only where it makes them one of a field.
+//!   The tables have no class for a list of structs, so the walk cannot tell what the call gives of
+//!   one and a refusal of Polars stands as a panic does: the grid cannot tell the one from the other
+//!   there, and the evidence of the rule `element-dtype-is-implemented` for these pairs is the test
+//!   of `tables/panics.rs`, which runs each pair in a process of its own, in each engine;
+//! - the `set_*` methods given a null as the other list, typed in each dtype word or none and a
+//!   typed null of each class, beside a receiver of every class, at every place an expression
+//!   stands, a group and a window and the order of a window among them (the grid
+//!   `list-set-null-classes`): Polars means to accept a set beside a null, so the walk allows it,
+//!   and where Polars panics on it the cell is a Polars bug candidate (#292) that a `Known` line
+//!   names; the grid `list-set-nulls` crosses the same sets with the nulls a document can make,
+//!   on each side, at every place and after the calls that tell the engines apart;
+//! - every place an expression stands: those of the tables, a window that does not join and one that
+//!   does, and a pivot's aggregate.
+//!
+//! Polars is asked as a step, in the rows of a table of three and of a table of none, as the tables
+//! count a combination. A cell is agreed on where the walk and Polars both allow it with the dtype
+//! Polars gives, the full name of it where both allow the call in a select, or both refuse it, and
+//! the dtype of the schema is compared even where the rows then fail.
+//!
+//! What the axes leave out, and why:
+//!
+//! - a list of lists, which a document does not hold, and the dtype of an array given to a list,
+//!   which a document cannot write: the framework's axes of typed lists say so;
+//! - the classes of the receiver and of the other list are crossed in a select only, with every
+//!   class beside every class by the grid of the pairs and a few classes by the rest: a place does
+//!   not read an argument differently, and the grid of every place crosses each method with the
+//!   arguments it is given where a cell varies nothing;
+//! - the arrays built have the widths one to three, which are the widths the world's arrays and the
+//!   arrays `dot` is given decide: no step makes an array of no values;
+//! - `list.concat` of more than one list is crossed with columns of one class and a column of the
+//!   class that decides what `concat_list` meets, as the grid of `concat_list` crosses three
+//!   expressions.
+
+use dageist_catalog::allowed::{Context, Outer, Representative};
+use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
+use dageist_polars_fuzz::doc::{self, call, chain, column, many, then};
+use dageist_polars_fuzz::judge::{Case, Connections, Kind, Outcome, Question};
+use dageist_polars_fuzz::lists::{self, Listed};
+use dageist_polars_fuzz::literals::Written;
+use dageist_polars_fuzz::places;
+use dageist_polars_fuzz::world::{Column, World};
+use polars::prelude::df;
+use serde_json::{Map, Value, json};
+
+use super::rolling::{Form, NO_CLASS, Stand, given, known_unbuildable, select};
+use super::two_expressions::{OF_EVERY_UNIT, SELECT_ONLY_ARGUMENTS, question as asked};
+use super::value_methods::{Operand, known_operands, operand_forms, operands};
+
+/// A method of the batch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Which {
+    Concat,
+    Gather,
+    Union,
+    Difference,
+    Intersection,
+    SymmetricDifference,
+    Dot,
+}
+
+impl Which {
+    const ALL: [Self; 7] = [
+        Self::Concat,
+        Self::Gather,
+        Self::Union,
+        Self::Difference,
+        Self::Intersection,
+        Self::SymmetricDifference,
+        Self::Dot,
+    ];
+
+    const fn id(self) -> &'static str {
+        match self {
+            Self::Concat => "Expr.list.concat",
+            Self::Gather => "Expr.list.gather",
+            Self::Union => "Expr.list.set_union",
+            Self::Difference => "Expr.list.set_difference",
+            Self::Intersection => "Expr.list.set_intersection",
+            Self::SymmetricDifference => "Expr.list.set_symmetric_difference",
+            Self::Dot => "Expr.arr.dot",
+        }
+    }
+
+    /// The name of the parameter that is the other list.
+    const fn parameter(self) -> &'static str {
+        match self {
+            Self::Gather => "indices",
+            _ => "other",
+        }
+    }
+
+    /// Whether the parameter takes several expressions, which Python gives as a list.
+    const fn takes_several(self) -> bool {
+        matches!(self, Self::Concat)
+    }
+}
+
+/// Every method that keeps as an axis named `name`, and the rest left out for `why`.
+fn methods(name: &'static str, keep: impl Fn(Which) -> bool, why: &'static str) -> Choices<Which> {
+    let mut axis = Choices::new(name);
+    for which in Which::ALL {
+        axis = if keep(which) {
+            axis.with(which.id(), which)
+        } else {
+            axis.leave_out(which.id(), why)
+        };
+    }
+    axis
+}
+
+fn every_method(name: &'static str) -> Choices<Which> {
+    methods(name, |_| true, "every method is crossed")
+}
+
+/// How a column is wrapped to make the list or the array a call gathers it into.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Wrap {
+    /// A list of it, which `concat_list` of it gives.
+    List,
+    /// An array of that many of it, which `concat_arr` of it that often gives.
+    Array(usize),
+}
+
+/// An expression a cell holds: the receiver, or the other list.
+#[derive(Debug, Clone)]
+enum Held {
+    /// A column of the world, and how it is given.
+    Column(Column, Form),
+    /// A value typed in, and the dtype it is given where it has one.
+    Literal(Written, Option<String>),
+    /// A list typed in with `polars.lit`, and the dtype it is given where it has one.
+    Typed(Listed, Option<String>),
+    /// A list typed in, made an array of the width of its elements by `list.to_array`.
+    TypedArray(Listed, Option<String>),
+    /// A column gathered into a list, or into an array, by the function that makes one.
+    Built(Column, Wrap),
+    /// A column made the one field of a struct by `polars.struct`, and the struct gathered into a list
+    /// or an array.
+    Structed(Column, Wrap),
+}
+
+impl Held {
+    fn column(column: &Column) -> Self {
+        Self::Column(column.clone(), Form::Column)
+    }
+
+    /// The column the expression reads, where it reads one.
+    fn reads(&self) -> Option<&Column> {
+        match self {
+            Self::Column(held, _) | Self::Built(held, _) | Self::Structed(held, _) => Some(held),
+            Self::Literal(..) | Self::Typed(..) | Self::TypedArray(..) => None,
+        }
+    }
+}
+
+impl From<Operand> for Held {
+    fn from(operand: Operand) -> Self {
+        match operand {
+            Operand::Column(held, form) => Self::Column(held, form),
+            Operand::Literal(written, word) => Self::Literal(written, word),
+        }
+    }
+}
+
+/// The expression `held` is, as an argument of a call at `stand`.
+fn expression_of(held: &Held, stand: Stand) -> Result<Value, String> {
+    match held {
+        Held::Column(column, form) => {
+            let (start, links) = given(column, *form, stand, "as an expression")?;
+            Ok(chain(start, links))
+        }
+        Held::Literal(written, word) => Ok(written.expression(word.as_deref())),
+        Held::Typed(list, word) => Ok(list.expression(word.as_deref())),
+        Held::TypedArray(list, word) => Ok(then(
+            list.expression(word.as_deref()),
+            [call(
+                "Expr.list.to_array",
+                json!({ "width": doc::integer(i64::try_from(list.items().len()).unwrap_or(0)) }),
+            )],
+        )),
+        Held::Built(column, wrap) => {
+            let (start, links) = given(column, Form::Column, stand, "as an expression")?;
+            Ok(gathered(chain(start, links), *wrap))
+        }
+        Held::Structed(column, wrap) => {
+            let (start, links) = given(column, Form::Column, stand, "as an expression")?;
+            let record = chain(
+                call(
+                    "polars.struct",
+                    json!({ "exprs": many(vec![chain(start, links)]) }),
+                ),
+                Vec::new(),
+            );
+            Ok(gathered(record, *wrap))
+        }
+    }
+}
+
+/// `item` gathered into a list, or into an array of that many of it, by the function that makes one.
+fn gathered(item: Value, wrap: Wrap) -> Value {
+    match wrap {
+        Wrap::List => chain(
+            call("polars.concat_list", json!({ "exprs": item })),
+            Vec::new(),
+        ),
+        Wrap::Array(width) => {
+            let mut arguments = Map::new();
+            arguments.insert("exprs".to_owned(), item.clone());
+            if width > 1 {
+                arguments.insert(
+                    "more_exprs".to_owned(),
+                    many(vec![item; width.saturating_sub(1)]),
+                );
+            }
+            chain(
+                call("polars.concat_arr", Value::Object(arguments)),
+                Vec::new(),
+            )
+        }
+    }
+}
+
+/// What stands beside the call in a select.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Beside {
+    Nothing,
+    AColumn,
+}
+
+/// What a cell asks: one call of a method, at a place.
+#[derive(Debug, Clone)]
+struct Spec {
+    which: Which,
+    receiver: Held,
+    /// The other lists, in order: one for every method but `concat`, which takes several.
+    others: Vec<Held>,
+    null_on_oob: Option<bool>,
+    beside: Beside,
+    stand: Stand,
+}
+
+/// The expression the cell asks.
+fn expression(spec: &Spec) -> Result<Value, String> {
+    let start = expression_of(&spec.receiver, spec.stand)?;
+    let mut held = Vec::new();
+    for other in &spec.others {
+        held.push(expression_of(other, spec.stand)?);
+    }
+    let mut arguments = Map::new();
+    if spec.which.takes_several() {
+        arguments.insert(spec.which.parameter().to_owned(), many(held));
+    } else if let Some(first) = held.into_iter().next() {
+        arguments.insert(spec.which.parameter().to_owned(), first);
+    }
+    if let Some(set) = spec.null_on_oob {
+        arguments.insert("null_on_oob".to_owned(), doc::flag(set));
+    }
+    Ok(then(
+        start,
+        [call(spec.which.id(), Value::Object(arguments))],
+    ))
+}
+
+fn select_context() -> Context {
+    Context::step(Outer::Select)
+}
+
+/// The case of the cell: the expression at its place, on a table of the columns the cell holds.
+fn case_of(spec: &Spec) -> Result<Case, String> {
+    let held = expression(spec)?;
+    let mut labels: Vec<&str> = Vec::new();
+    labels.extend(spec.receiver.reads().map(|held| held.label.as_str()));
+    for other in &spec.others {
+        labels.extend(other.reads().map(|held| held.label.as_str()));
+    }
+    let values = labels
+        .first()
+        .map_or("n", |label| World::get().column(label).name.as_str());
+    let working = World::get().of(&labels);
+    let beside = match spec.beside {
+        Beside::Nothing => None,
+        Beside::AColumn => Some(column("n")),
+    };
+    match spec.stand {
+        Stand::Context(context) if context == select_context() && beside.is_some() => {
+            let mut items = vec![held];
+            items.extend(beside);
+            Case::of_step(
+                "LazyFrame.select",
+                json!({ "exprs": many(items) }),
+                working,
+                Connections::new(),
+            )
+        }
+        Stand::Context(context) => places::at(context, held, working),
+        Stand::Window | Stand::WindowThatJoins => {
+            let mut over = json!({ "partition_by": many(vec![column("k")]) });
+            if spec.stand == Stand::WindowThatJoins {
+                over["mapping_strategy"] = json!({ "choice": "join" });
+            }
+            let mut items = vec![then(held, [call("Expr.over", over)])];
+            items.extend(beside);
+            Case::of_step(
+                "LazyFrame.select",
+                json!({ "exprs": many(items) }),
+                working,
+                Connections::new(),
+            )
+        }
+        Stand::PivotAggregate => Case::of_step(
+            "LazyFrame.pivot",
+            json!({
+                "on": { "columns": ["k"] },
+                "on_columns": { "table": "on_k" },
+                "index": { "columns": ["n"] },
+                "values": { "columns": [values] },
+                "aggregate_function": held,
+            }),
+            working,
+            Connections::new().table("on_k", df!("k" => ["a", "b"]).expect("the values")),
+        ),
+    }
+}
+
+fn question() -> Question {
+    asked()
+}
+
+/// One cell of the grids.
+struct Point {
+    which: Option<Which>,
+    receiver: Held,
+    others: Vec<Held>,
+    null_on_oob: Option<bool>,
+    beside: Beside,
+    stand: Option<Stand>,
+}
+
+impl Default for Point {
+    fn default() -> Self {
+        Self {
+            which: None,
+            receiver: Held::column(World::get().column("List(Int64)")),
+            others: Vec::new(),
+            null_on_oob: None,
+            beside: Beside::Nothing,
+            stand: None,
+        }
+    }
+}
+
+impl Point {
+    fn spec(&self) -> Result<Spec, String> {
+        let which = self.which.ok_or("no method")?;
+        let others = if self.others.is_empty() {
+            vec![base_other(which)]
+        } else {
+            self.others.clone()
+        };
+        Ok(Spec {
+            which,
+            receiver: self.receiver.clone(),
+            others,
+            null_on_oob: self.null_on_oob,
+            beside: self.beside,
+            stand: self.stand.unwrap_or_else(select),
+        })
+    }
+
+    /// The method is `which`, and the receiver is the one the method takes where a cell varies
+    /// nothing.
+    fn call(&mut self, which: Which) {
+        self.which = Some(which);
+        self.receiver = base_receiver(which);
+        self.null_on_oob = None;
+    }
+
+    /// The receiver is `column`, a column.
+    fn receive(&mut self, column: &Column) {
+        self.receiver = Held::column(column);
+    }
+
+    /// The other list is `other`, the only one.
+    fn give(&mut self, other: Held) {
+        self.others = vec![other];
+    }
+}
+
+/// The receiver a call is given where a cell varies nothing: the list or the array the method takes.
+fn base_receiver(which: Which) -> Held {
+    let label = if which == Which::Dot {
+        "Array(Int64, 2)"
+    } else {
+        "List(Int64)"
+    };
+    Held::column(World::get().column(label))
+}
+
+/// The other list a call is given where a cell varies nothing: a column of the dtype the method
+/// takes, and for `gather` the places of the first element.
+fn base_other(which: Which) -> Held {
+    match which {
+        Which::Dot => Held::column(World::get().column("Array(Int64, 2)")),
+        Which::Gather => Held::Typed(Listed::of(vec![Written::Integer(0)]), None),
+        _ => Held::column(World::get().column("List(Int64)")),
+    }
+}
+
+fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
+    let spec = point.spec();
+    let held = spec.as_ref().is_ok_and(|spec| spec.stand == select());
+    let case = spec.and_then(|spec| case_of(&spec));
+    let held_to_polars = case
+        .as_ref()
+        .ok()
+        .filter(|_| held)
+        .map(dageist_polars_fuzz::judge::exact_end_dtype_difference);
+    let judged = question.judge(case);
+    match (judged.outcome(), held_to_polars.flatten()) {
+        (Outcome::BothAllow, Some(difference)) => Judged::new(Outcome::DtypeDiffers(difference)),
+        _ => judged,
+    }
+}
+
+fn receivers() -> Choices<Column> {
+    World::get().columns_of_run("receiver")
+}
+
+/// The grid of every class beside every class, each a column.
+fn pairs_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("list-pairs")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(every_method("method"), |point, which| point.call(*which))
+        .axis(receivers(), |point, first| point.receive(first))
+        .axis(World::get().columns_of_run("other"), |point, second| {
+            point.give(Held::column(second));
+        })
+        .judge(|point| judged(point, &question))
+}
+
+/// The grid of the forms of the other expression, beside a receiver of a few classes in every form.
+fn forms_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("list-forms")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(every_method("method"), |point, which| point.call(*which))
+        .axis(receivers(), |point, first| point.receive(first))
+        .axis(operand_forms(), |point, form| {
+            if let Held::Column(_, held) = &mut point.receiver {
+                *held = *form;
+            }
+        })
+        .axis(operands("other"), |point, second| {
+            point.give(second.clone().into());
+        })
+        .judge(|point| judged(point, &question))
+}
+
+/// The lists typed in: every sequence of kinds of element, up to two, and the list of one element
+/// of each class with the dtype of a list of it.
+fn typed_lists() -> Choices<Held> {
+    let mut axis = Choices::new("other");
+    for (label, list) in lists::sequences(2).iter() {
+        axis = axis.with(format!("typed {label}"), Held::Typed(list.clone(), None));
+    }
+    for class in Representative::ALL {
+        if let Some((list, word)) = lists::one_of_class(class) {
+            axis = axis.with(
+                format!("typed {}", list.label_as(Some(&word))),
+                Held::Typed(list, Some(word)),
+            );
+        }
+    }
+    axis
+}
+
+/// The same lists made arrays of the width of their elements.
+fn typed_arrays() -> Choices<Held> {
+    let mut axis = Choices::new("other");
+    for (label, list) in lists::sequences(2).iter() {
+        axis = axis.with(
+            format!("typed {label} as an array"),
+            Held::TypedArray(list.clone(), None),
+        );
+    }
+    for class in Representative::ALL {
+        if let Some((list, word)) = lists::one_of_class(class) {
+            axis = axis.with(
+                format!("typed {} as an array", list.label_as(Some(&word))),
+                Held::TypedArray(list, Some(word)),
+            );
+        }
+    }
+    axis
+}
+
+/// The grid of the lists typed in.
+fn typed_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("list-typed")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(every_method("method"), |point, which| point.call(*which))
+        .axis(receivers(), |point, first| point.receive(first))
+        .axis(typed_lists().and(typed_arrays()), |point, second| {
+            point.give(second.clone())
+        })
+        .judge(|point| judged(point, &question))
+}
+
+/// The grid of the lists typed in, given every dtype word, beside a list and an array.
+fn typed_words_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("list-typed-words")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(every_method("method"), |point, which| point.call(*which))
+        .axis(receivers(), |point, first| point.receive(first))
+        .axis(lists::dtype_words_of_run(), |point, word| {
+            let list = Listed::of(vec![Written::Integer(1), Written::Integer(0)]);
+            point.give(Held::Typed(list, word.clone()));
+        })
+        .judge(|point| judged(point, &question))
+}
+
+/// How a column is gathered: into a list of it, or into an array of one to three of it.
+const WRAPS: [(&str, Wrap); 4] = [
+    ("a list of", Wrap::List),
+    ("an array of one", Wrap::Array(1)),
+    ("an array of two", Wrap::Array(2)),
+    ("an array of three", Wrap::Array(3)),
+];
+
+/// The lists and the arrays that a function makes of a column of every class.
+fn built(name: &'static str) -> Choices<Held> {
+    let mut axis = Choices::new(name);
+    for (label, column) in World::get().columns_of_run("column").iter() {
+        for (wrap_label, wrap) in WRAPS {
+            axis = axis.with(
+                format!("{wrap_label} {label}"),
+                Held::Built(column.clone(), wrap),
+            );
+        }
+    }
+    axis
+}
+
+/// The grid of the lists and the arrays that expressions make.
+fn built_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("list-built")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(every_method("method"), |point, which| point.call(*which))
+        .axis(receivers(), |point, first| point.receive(first))
+        .axis(built("other"), |point, second| point.give(second.clone()))
+        .judge(|point| judged(point, &question))
+}
+
+/// The grid of the units, the zones and the precisions of the elements, stored and built, at every
+/// depth: the receiver and the other list are each a column of a moment, a length of time or a
+/// decimal, stored in a list or an array or made by a function, beside each other.
+fn units_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("list-units")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(every_method("method"), |point, which| point.call(*which))
+        .axis(stored_units("receiver"), |point, first| {
+            point.receiver = first.clone();
+        })
+        .axis(stored_units("other"), |point, second| {
+            point.give(second.clone());
+        })
+        .judge(|point| judged(point, &question))
+}
+
+/// The lists and the arrays of every unit, zone and precision, stored in the world and built from
+/// the column of the unit.
+fn stored_units(name: &'static str) -> Choices<Held> {
+    let mut axis = Choices::new(name);
+    for label in OF_EVERY_UNIT {
+        let column = World::get().column(label);
+        axis = axis.with(
+            format!("built list of {label}"),
+            Held::Built(column.clone(), Wrap::List),
+        );
+        axis = axis.with(
+            format!("built array of {label}"),
+            Held::Built(column.clone(), Wrap::Array(2)),
+        );
+    }
+    for (label, column) in World::get().columns("stored").iter() {
+        let inner = label
+            .strip_prefix("List(")
+            .or_else(|| label.strip_prefix("Array("));
+        if column.depth() == 1
+            && inner.is_some_and(|inner| OF_EVERY_UNIT.iter().any(|unit| inner.starts_with(unit)))
+        {
+            axis = axis.with(format!("stored {label}"), Held::column(column));
+        }
+    }
+    axis
+}
+
+/// The places `gather` takes, with `null_on_oob` not set, true and false.
+fn oob_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("list-gather-oob")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(
+            methods(
+                "method",
+                |which| which == Which::Gather,
+                "only `gather` takes `null_on_oob`",
+            ),
+            |point, which| point.call(*which),
+        )
+        .axis(receivers(), |point, first| point.receive(first))
+        .axis(
+            Choices::of(
+                "null_on_oob",
+                [
+                    ("not set", None),
+                    ("true", Some(true)),
+                    ("false", Some(false)),
+                ],
+            ),
+            |point, set| point.null_on_oob = *set,
+        )
+        .axis(
+            Choices::of(
+                "places",
+                [
+                    (
+                        "the first",
+                        Held::Typed(Listed::of(vec![Written::Integer(0)]), None),
+                    ),
+                    (
+                        "the first and one past the end",
+                        Held::Typed(
+                            Listed::of(vec![Written::Integer(0), Written::Integer(9)]),
+                            None,
+                        ),
+                    ),
+                    (
+                        "the last",
+                        Held::Typed(Listed::of(vec![Written::Integer(-1)]), None),
+                    ),
+                    (
+                        "a column of lists",
+                        Held::column(World::get().column("List(Int64)")),
+                    ),
+                ],
+            ),
+            |point, places| point.give(places.clone()),
+        )
+        .judge(|point| judged(point, &question))
+}
+
+/// The arrays a width is crossed with, stored and built of a whole number and of a null, beside which
+/// an array of nulls is no other width's, and typed in.
+fn widths(name: &'static str, typed: bool) -> Choices<Held> {
+    let numbers = World::get().column("Int64");
+    let nulls = World::get().column("Null");
+    let mut axis = Choices::new(name)
+        .with(
+            "stored of two",
+            Held::column(World::get().column("Array(Int64, 2)")),
+        )
+        .with(
+            "stored nulls of two",
+            Held::column(World::get().column("Array(Null, 2)")),
+        );
+    for width in 1..=3 {
+        axis = axis
+            .with(
+                format!("built of {width}"),
+                Held::Built(numbers.clone(), Wrap::Array(width)),
+            )
+            .with(
+                format!("built nulls of {width}"),
+                Held::Built(nulls.clone(), Wrap::Array(width)),
+            );
+    }
+    if typed {
+        axis = axis
+            .with(
+                "typed of two as an array",
+                Held::TypedArray(
+                    Listed::of(vec![Written::Integer(2), Written::Integer(3)]),
+                    None,
+                ),
+            )
+            .with(
+                "typed of three as an array",
+                Held::TypedArray(
+                    Listed::of(vec![
+                        Written::Integer(2),
+                        Written::Integer(3),
+                        Written::Integer(4),
+                    ]),
+                    None,
+                ),
+            )
+            .with(
+                "typed of two",
+                Held::Typed(
+                    Listed::of(vec![Written::Integer(2), Written::Integer(3)]),
+                    None,
+                ),
+            );
+    }
+    axis
+}
+
+/// The grid of the widths of the arrays `concat` joins and `dot` multiplies, stored, built and typed
+/// in, of whole numbers and of nulls, as the receiver and as the other array.
+fn widths_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("list-array-widths")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(
+            methods(
+                "method",
+                |which| matches!(which, Which::Dot | Which::Concat),
+                "only `dot` and `concat` read the width of an array",
+            ),
+            |point, which| point.call(*which),
+        )
+        .axis(widths("receiver", false), |point, receiver| {
+            point.receiver = receiver.clone();
+        })
+        .axis(widths("other", true), |point, other| {
+            point.give(other.clone())
+        })
+        .judge(|point| judged(point, &question))
+}
+
+/// The grid of several lists given to `concat`: every class beside every class beside every class.
+fn several_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("list-concat-several")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(
+            methods(
+                "method",
+                Which::takes_several,
+                "only `concat` takes several lists",
+            ),
+            |point, which| point.call(*which),
+        )
+        .axis(receivers(), |point, first| point.receive(first))
+        .axis(World::get().columns_of_run("second"), |point, second| {
+            point.others = vec![Held::column(second)];
+        })
+        .axis(World::get().columns_of_run("third"), |point, third| {
+            point.others.push(Held::column(third));
+        })
+        .judge(|point| judged(point, &question))
+}
+
+/// The lists and the arrays of structs: the struct of the world gathered, and a struct of the one
+/// field that each class of the world makes, each gathered into a list and into an array of one to
+/// three.
+fn structs(name: &'static str) -> Choices<Held> {
+    let mut axis = Choices::new(name);
+    let record = World::get().column("Struct(x: Int64, y: String)");
+    for (wrap_label, wrap) in WRAPS {
+        axis = axis.with(
+            format!("{wrap_label} Struct(x: Int64, y: String)"),
+            Held::Built(record.clone(), wrap),
+        );
+    }
+    for (label, column) in World::get().columns_of_run("field").iter() {
+        for (wrap_label, wrap) in WRAPS {
+            axis = axis.with(
+                format!("{wrap_label} struct of {label}"),
+                Held::Structed(column.clone(), wrap),
+            );
+        }
+    }
+    axis
+}
+
+/// The grid of the sets of lists beside a list or an array of structs, which Polars panics on for
+/// some elements: every class beside the structs, and the structs beside themselves.
+fn set_structs_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("list-set-structs")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(sets("method"), |point, which| point.call(*which))
+        .axis(
+            World::get()
+                .columns("receiver")
+                .map(|column| Held::column(&column))
+                .and(structs("receiver")),
+            |point, first| point.receiver = first.clone(),
+        )
+        .axis(structs("other"), |point, second| point.give(second.clone()))
+        .judge(|point| judged(point, &question))
+}
+
+/// The grid of the sets of lists of structs beside a list or an array of every class.
+fn struct_receivers_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("list-set-struct-receivers")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(sets("method"), |point, which| point.call(*which))
+        .axis(structs("receiver"), |point, first| {
+            point.receiver = first.clone();
+        })
+        .axis(World::get().columns_of_run("other"), |point, second| {
+            point.give(Held::column(second));
+        })
+        .judge(|point| judged(point, &question))
+}
+
+/// The four sets of lists, and every other method left out for `why`.
+fn sets(name: &'static str) -> Choices<Which> {
+    methods(
+        name,
+        |which| {
+            matches!(
+                which,
+                Which::Union | Which::Difference | Which::Intersection | Which::SymmetricDifference
+            )
+        },
+        "only the sets of lists meet the elements of two lists as sets",
+    )
+}
+
+/// The other list of a set that is a null: one typed in, given each dtype word or none, and the null
+/// of the dtype of a column of every class.
+fn null_others() -> Choices<Held> {
+    let mut axis = Choices::new("other");
+    for (word_label, word) in lists::dtype_words_of_run().iter() {
+        axis = axis.with(
+            format!("null as {word_label}"),
+            Held::Literal(Written::Null, word.clone()),
+        );
+    }
+    for (label, column) in World::get().columns_of_run("operand").iter() {
+        axis = axis.with(
+            format!("{label} a typed null"),
+            Held::Column(column.clone(), Form::TypedNull),
+        );
+    }
+    axis
+}
+
+/// The grid of the sets of lists beside a null, at every place: Polars asserts the lengths of the
+/// validity of the lists and the null where it meets one list beside the lists of a group.
+fn set_nulls_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("list-set-null-classes")
+        .axis(Stand::axis("place"), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(sets("method"), |point, which| point.call(*which))
+        .axis(receivers(), |point, first| point.receive(first))
+        .axis(null_others(), |point, second| point.give(second.clone()))
+        .judge(|point| judged(point, &question))
+}
+
+/// The grid of every place, for each method with the arguments it is given where a cell varies
+/// nothing, beside a column or not.
+fn places_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("list-places")
+        .axis(Stand::axis("place"), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(every_method("method"), |point, which| point.call(*which))
+        .axis(
+            Choices::of(
+                "beside",
+                [("nothing", Beside::Nothing), ("a column", Beside::AColumn)],
+            ),
+            |point, beside| point.beside = *beside,
+        )
+        .judge(|point| judged(point, &question))
+}
+
+/// The cells no grid can build, and the dtypes the tables have no class of.
+fn known() -> Vec<Known<Kind>> {
+    let mut known = known_unbuildable();
+    known.extend(
+        [
+            Known::new(
+                Kind::CannotTellPolarsAllows,
+                Pattern::new().one_of("receiver", NO_CLASS),
+                "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
+                 what a call gives of one or whether it takes it, and does not offer it (#237)",
+            )
+            .saying("is not known"),
+            Known::new(
+                Kind::CannotTellPolarsAllows,
+                Pattern::new().contains_one_of("other", NO_CLASS),
+                "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
+                 what a call gives of one beside another expression or whether it takes it, and \
+                 does not offer it (#237)",
+            )
+            .saying("is not known"),
+        ]
+        .map(Known::shared),
+    );
+    known.extend(known_operands());
+    known.extend(known_meetings());
+    known
+}
+
+/// The methods that meet the elements of two lists as sets.
+const SETS: [&str; 4] = [
+    "Expr.list.set_difference",
+    "Expr.list.set_intersection",
+    "Expr.list.set_symmetric_difference",
+    "Expr.list.set_union",
+];
+
+/// A built or stored list or array of what the tables have no class for: a list of arrays, of lists
+/// or of structs.
+const NO_CLASS_ELEMENTS: [&str; 12] = [
+    "a list of Array(",
+    "a list of List(",
+    "a list of Struct(",
+    "an array of one Array(",
+    "an array of two Array(",
+    "an array of three Array(",
+    "an array of one List(",
+    "an array of two List(",
+    "an array of three List(",
+    "an array of one Struct(",
+    "an array of two Struct(",
+    "an array of three Struct(",
+];
+
+/// What the grids leave to a `Known` line: the data, the schema and the rows of a set method, the
+/// number typed in without a dtype and the null given a dtype, and the first row.
+fn known_meetings() -> Vec<Known<Kind>> {
+    let typed_null = ["a typed null", "null as "];
+    let first_row = "the first row is one value on every table that has a row, which Polars meets \
+                     with each of the rows of the others or takes as one value, and the walk reads \
+                     it as a count the data decide, which is neither one value nor the table's \
+                     rows: stricter by design (#232)";
+    [
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().is("method", "Expr.list.gather").one_of(
+                "places",
+                [
+                    "the first and one past the end",
+                    "the last",
+                    "a column of lists",
+                ],
+            ),
+            "an index of `list.gather` lies beyond a list of the table, which the data decide: the \
+             places the grid gives are those of a list of one element or two, and a stored list \
+             holds fewer",
+        )
+        .saying("gather indices are out of bounds"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("method", "Expr.list.gather")
+                .contains_one_of(
+                    "other",
+                    [
+                        "List(",
+                        "typed [",
+                        "a list of Int8",
+                        "a list of UInt8",
+                        "built list of Int64",
+                    ],
+                ),
+            "an index of `list.gather` lies beyond a list of the table, which the data decide: the \
+             places that are given are a column of lists or a list typed in, whose values a stored \
+             list may not hold as many as",
+        )
+        .saying("gather indices are out of bounds"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("method", "Expr.list.gather")
+                .one_of("dtype", ["none", "List(Int8)", "List(UInt8)"]),
+            "an index of `list.gather` lies beyond a list of the table, which the data decide: the \
+             places typed in under each dtype word are those of a list of one element or two, and a \
+             stored list holds fewer",
+        )
+        .saying("gather indices are out of bounds"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().one_of("method", SETS),
+            "Polars plans the dtype of a set of two lists as the receiver's and gives the elements \
+             of the supertype of both by the rows, so the dtype of its schema is not that of its \
+             rows, which the tables record as a refusal and the walk keeps (a Polars bug \
+             candidate, #292)",
+        )
+        .saying("the schema says"),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new()
+                .one_of("method", SETS)
+                .contains_one_of("other", ["struct of "]),
+            "the tables have no class for a list of structs, so the walk cannot tell what a set \
+             gives of a list beside one, and does not offer it (#237)",
+        )
+        .saying("the dtype of an argument of"),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new()
+                .one_of("method", SETS)
+                .contains_one_of("receiver", ["a list of struct of "]),
+            "the tables have no class for a list of structs, so the walk cannot tell what a set \
+             gives of one beside another list, and does not offer it (#237)",
+        )
+        .saying("the dtype before"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("method", SETS)
+                .contains_one_of("other", ["typed ["]),
+            "Polars casts a list typed in to the dtype of the list it meets, as one value, where \
+             the tables, measured with columns, record the conversion of a column it refuses \
+             (#258)",
+        )
+        .saying("not supported"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("method", "Expr.list.concat")
+                .contains_one_of("other", typed_null),
+            "Polars converts a typed null without casting any value, to a list, a moment or text, \
+             where the tables measure the unsupported conversion of the non-null values of the \
+             dtype (#228)",
+        )
+        .saying_one_of(&[
+            "casting from ",
+            "conversion from ",
+            "must specify one field in the struct",
+        ]),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("method", "Expr.list.concat")
+                .is("form", "a typed null"),
+            "Polars converts a typed null receiver without casting any value, where the tables \
+             measure the unsupported conversion of the non-null values of the dtype (#228)",
+        )
+        .saying_one_of(&[
+            "casting from ",
+            "conversion from ",
+            "must specify one field in the struct",
+        ]),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new()
+                .is("method", "Expr.list.concat")
+                .contains_one_of("other", [" as none"]),
+            "a number typed in without a dtype is an operand whose dtype the walk leaves not known, \
+             where Polars settles it beside the receiver (#227)",
+        )
+        .saying("the dtype of an argument of"),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new()
+                .is("method", "Expr.list.concat")
+                .contains_one_of("other", NO_CLASS_ELEMENTS),
+            "the tables have no class for a list of arrays, of lists or of structs, so the walk \
+             cannot tell what a call gives of one beside another expression or whether it takes \
+             it, and does not offer it (#237)",
+        )
+        .saying("is not known"),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new()
+                .is("method", "Expr.list.concat")
+                .starts("third", ""),
+            "Polars joins three lists or more by the supertype of one after another, to which it \
+             casts each, which the pairs of the tables do not say, so the walk gives no dtype of \
+             a call of three or more lists of more than one class and leaves it to Polars (#384)",
+        )
+        .saying("the dtype of an argument of"),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new()
+                .one_of("method", [SETS[0], SETS[1], SETS[2], SETS[3]])
+                .contains_one_of(
+                    "other",
+                    ["null as List(List(", "null as List(Array(", "null as List(Struct("],
+                ),
+            "the tables have no class for a list of lists, of arrays or of structs, so the walk \
+             cannot tell what a set gives of a null of that dtype beside a list, and does not \
+             offer it (#237)",
+        )
+        .saying("is not known"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("method", "Expr.list.concat")
+                .contains_one_of("other", NO_CLASS_ELEMENTS),
+            "the tables do not measure the method on a list or an array of that element dtype, \
+             which Polars may panic on, so the rule element-dtype-is-measured leaves it out: \
+             stricter by design",
+        )
+        .saying("rule element-dtype-is-measured"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("receiver", "List(Null)")
+                .one_of("method", SETS)
+                .contains_one_of("other", NO_CLASS),
+            "the tables have no class for Binary, Categorical or Enum, so the walk cannot judge a \
+             list or an array built of one beside a list of nulls, and refuses it at the rows, \
+             where Polars takes it (#237)",
+        )
+        .saying("to list type"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().is("form", "the first row"),
+            first_row,
+        )
+        .saying("rule values-meet-in-count"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().contains_one_of("other", [" the first row"]),
+            first_row,
+        )
+        .saying("rule values-meet-in-count"),
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new()
+                .is("method", "Expr.list.concat")
+                .contains_one_of("other", ["as Date", "as Datetime"]),
+            "a date typed in past the dates `Date` holds, and a moment at the edge of the 64-bit \
+             range, are read as text by Polars as it gathers them into a list of text, and panic in \
+             the limit of the calendar's range, which Polars already tracks (#292)",
+        )
+        .saying_one_of(&["out-of-range date", "invalid or out-of-range datetime"]),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().is("place", "pivot aggregate"),
+            "Polars lets an aggregate that gives a value for each row of its group stand in a pivot \
+             where the walk refuses it: stricter by design",
+        )
+        .saying("rule pivot-aggregate-gives-one-value"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("place", "pivot aggregate")
+                .one_of("method", SETS),
+            "the tables measure a set method in a pivot's aggregate beside a column of the table's \
+             three rows and a group of one, and Polars' kernel asserts that two lists are as many \
+             as one another and panics, where the grid's other list is the group's own values, as \
+             many: the data decide",
+        )
+        .saying("Polars panicked"),
+    ]
+    .map(Known::shared)
+    .into()
+}
+
+#[test]
+fn every_class_beside_every_class_is_what_polars_says() {
+    pairs_grid().assert_agree(&known(), 1_000);
+}
+
+#[test]
+fn every_form_of_the_other_expression_is_what_polars_says() {
+    forms_grid().assert_agree(&known(), 1_000);
+}
+
+#[test]
+fn a_list_typed_in_is_what_polars_says() {
+    typed_grid().assert_agree(&known(), 1_000);
+}
+
+#[test]
+fn a_list_typed_in_with_every_dtype_word_is_what_polars_says() {
+    typed_words_grid().assert_agree(&known(), 1_000);
+}
+
+#[test]
+fn a_list_or_an_array_made_of_expressions_is_what_polars_says() {
+    built_grid().assert_agree(&known(), 1_000);
+}
+
+#[test]
+fn every_unit_zone_and_precision_in_a_list_is_what_polars_says() {
+    units_grid().assert_agree(&known(), 1_000);
+}
+
+#[test]
+fn the_places_gather_takes_are_what_polars_says() {
+    oob_grid().assert_agree(&known(), 80);
+}
+
+#[test]
+fn the_widths_of_arrays_are_what_polars_says() {
+    widths_grid().assert_agree(&known(), 100);
+}
+
+#[test]
+fn several_lists_given_to_concat_are_what_polars_says() {
+    several_grid().assert_agree(&known(), 100);
+}
+
+#[test]
+fn each_method_is_what_polars_says_in_every_place() {
+    places_grid().assert_agree(&known(), 500);
+}
+
+#[test]
+fn a_set_of_lists_beside_structs_is_what_polars_says() {
+    set_structs_grid().assert_agree(&known(), 1_000);
+}
+
+#[test]
+fn a_set_of_lists_of_structs_beside_every_class_is_what_polars_says() {
+    struct_receivers_grid().assert_agree(&known(), 1_000);
+}
+
+#[test]
+fn a_set_of_lists_beside_a_null_is_what_polars_says_at_every_place() {
+    set_nulls_grid().assert_agree(&known(), 1_000);
+}
