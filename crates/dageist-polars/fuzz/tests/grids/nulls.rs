@@ -15,7 +15,7 @@ use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Questi
 use dageist_polars_fuzz::literals::{self, Literal, Written};
 use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::world::{Column, World};
-use polars::prelude::{IntoLazy, col, df};
+use polars::prelude::{Engine, IntoLazy, col, df};
 use serde_json::{Value, json};
 
 #[derive(Default)]
@@ -69,6 +69,7 @@ fn key_question() -> Question {
         cannot_tell_counts: |_| false,
         empty_table: false,
         dtypes_beyond_the_rows: false,
+        engine: Engine::Auto,
     }
 }
 

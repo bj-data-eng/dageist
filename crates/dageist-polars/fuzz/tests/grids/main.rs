@@ -20,6 +20,7 @@ mod group_window;
 mod horizontal;
 mod join_keys;
 mod kernels;
+mod keys_and_flags;
 mod lengths;
 mod list_pairs;
 mod list_set_nulls;

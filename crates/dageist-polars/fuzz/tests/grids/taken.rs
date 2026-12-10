@@ -1070,7 +1070,10 @@ fn scalar_verdict(point: &ScalarPoint, frame: &DataFrame) -> Verdict {
     }
     // The key that ranks the values of `top_k_by` and `bottom_k_by`, whose count is tested.
     if matches!(param.method(), "Expr.top_k_by" | "Expr.bottom_k_by") && param.name() == "k" {
-        arguments.push(("by", Value::Expression(chain(column("a"), Vec::new()))));
+        arguments.push((
+            "by",
+            Value::Many(vec![Value::Expression(chain(column("a"), Vec::new()))]),
+        ));
     }
     // The other of the two parameters `extend_constant` needs: the value, or how many times.
     if param.method() == "Expr.extend_constant" {
