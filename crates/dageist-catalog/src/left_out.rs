@@ -181,12 +181,9 @@ pub fn left_out() -> &'static [LeftOut] {
 //   column and the one it is cast to, which the tables say of `Expr.cast` for one column; a step
 //   is judged by it for each pair, which is the shape `fill_null` waits for as well.
 // - The methods of `Expr.list` and `Expr.arr` that are left take more than the list or the array
-//   they follow, and wait for what each takes. The methods that take no expression argument, or a
-//   value, a place, a count or a separator, are catalogued, on a column of every element dtype:
-//   - `list.concat`, `gather` and the four `set_*` methods, and `arr.dot`, take another list or
-//     array, which is a list typed in with `polars.lit` or a column of the lists' own element
-//     dtype, and no grid holds what they take of a typed list to Polars yet. The `set_*` methods
-//     also panic on a list of `Null`;
+//   they follow, and wait for what each takes. The methods that take no expression argument, a
+//   value, a place, a count, a separator or another list are catalogued, on a column of every
+//   element dtype:
 //   - `arr.reverse`, which Python builds as an evaluation of `element().reverse()` over each array,
 //     makes an array that Polars panics on where an aggregate, a cut or a window follows it, with
 //     "not all elements have the specified width", for every element dtype, so it is left out until
@@ -252,7 +249,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.__xor__", Reason::NeverOffered),
     LeftOut::new("Expr.alias", Reason::NotYetCatalogued),
     LeftOut::new("Expr.arr.agg", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.arr.dot", Reason::NotYetCatalogued),
     LeftOut::new("Expr.arr.eval", Reason::NotYetCatalogued),
     LeftOut::new("Expr.arr.explode", Reason::NotYetCatalogued),
     LeftOut::new("Expr.arr.reverse", Reason::NotYetCatalogued),
@@ -295,20 +291,11 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.item", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.__getitem__", Reason::NeverOffered),
     LeftOut::new("Expr.list.agg", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.list.concat", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.eval", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.explode", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.filter", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.list.gather", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.item", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.sample", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.list.set_difference", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.list.set_intersection", Reason::NotYetCatalogued),
-    LeftOut::new(
-        "Expr.list.set_symmetric_difference",
-        Reason::NotYetCatalogued,
-    ),
-    LeftOut::new("Expr.list.set_union", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.to_map", Reason::NotYetCatalogued),
     LeftOut::new("Expr.map.contains_key", Reason::NotYetCatalogued),
     LeftOut::new("Expr.map.entries", Reason::NotYetCatalogued),

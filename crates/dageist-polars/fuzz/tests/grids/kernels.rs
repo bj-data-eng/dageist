@@ -616,6 +616,40 @@ fn given_known() -> Vec<Known<Kind>> {
     vec![
         Known::new(
             Kind::PolarsRefusesOnly,
+            Pattern::new().is("method", "Expr.list.gather(indices)"),
+            "an index the grid gives lies beyond a list of the table, which the data decide",
+        )
+        .saying("gather indices are out of bounds")
+        .shared(),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("method", "Expr.list.concat(other)")
+                .is("receiver", "null")
+                .is("argument", "null"),
+            "the tables do not measure the method on a list of `Null` elements, which a null \
+             joined to a null makes and Polars may panic on, so the rule element-dtype-is-measured \
+             leaves it out: stricter by design",
+        )
+        .saying("rule element-dtype-is-measured")
+        .shared(),
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new()
+                .is("method", "Expr.list.set_difference(other)")
+                .is("argument", "null"),
+            "Polars means to accept a set of two lists beside a null, and its kernel reads the validity \
+             of the one value beside the validity of the lists of many groups and panics in some \
+             places and after some calls, whatever the values (a Polars bug candidate, #292); the grid \
+             `list-set-nulls` crosses every place and what follows the call",
+        )
+        .saying_one_of(&[
+            "assertion `left == right` failed",
+            "validity mask length must match the number of values",
+        ])
+        .shared(),
+        Known::new(
+            Kind::PolarsRefusesOnly,
             Pattern::new().is("method", "Expr.str.to_integer(base)"),
             "the base of a conversion into a whole number is read from the values of a column, an \
              aggregate or a literal, and the text it reads in it, when a row is read: Polars \

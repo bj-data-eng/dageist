@@ -1335,6 +1335,28 @@ fn known_literal_clipped_by_a_struct() -> Vec<Known<Kind>> {
 fn known_panics_the_walk_does_not_refuse_yet() -> Vec<Known<Kind>> {
     vec![
         Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("column", "Struct(x: Int64, y: String)")
+                .is("parameter", "Expr.list.concat(other)"),
+            "a number typed in beside a struct that `concat` joins it to, which Polars refuses as it \
+             cannot choose a field of the struct to take the number as, where the walk does not know \
+             the dtype of an open number (#227)",
+        )
+        .saying("must specify one field in the struct")
+        .shared(),
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new()
+                .one_of("column", ["List(String)", "String"])
+                .one_of("dtype", ["Datetime(us)", "Datetime(us, UTC)"])
+                .is("parameter", "Expr.list.concat(other)"),
+            "a number given the dtype of a moment that `concat` joins to text, which Polars panics on \
+             where it builds a moment out of range from them: a Polars bug candidate (#292)",
+        )
+        .saying("invalid or out-of-range datetime")
+        .shared(),
+        Known::new(
             Kind::PolarsPanicked,
             Pattern::new()
                 .is("column", "Struct(x: Int64, y: String)")

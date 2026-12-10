@@ -113,6 +113,29 @@ fn known_parameters() -> Vec<Known<Kind>> {
     known.push(
         Known::new(
             Kind::WalkRefusesOnly,
+            Pattern::new().is("parameter", "Expr.list.set_difference(other)"),
+            "Polars plans the dtype of a set of two lists as the receiver's and gives the elements \
+             of the supertype of both by the rows, so the dtype of its schema is not that of its \
+             rows, which the tables record as a refusal and the walk keeps (a Polars bug \
+             candidate, #292)",
+        )
+        .saying("the schema says")
+        .shared(),
+    );
+    known.push(
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().is("parameter", "Expr.list.set_difference(other)"),
+            "Polars casts a list typed in to the dtype of the list it meets, as one value, where \
+             the tables, measured with columns, record the conversion of a column it refuses \
+             (#258)",
+        )
+        .saying("not supported")
+        .shared(),
+    );
+    known.push(
+        Known::new(
+            Kind::WalkRefusesOnly,
             Pattern::new().contains_one_of("column", ["List(", "Array("]),
             "the tables do not measure the method on a list or an array of that element dtype, \
              which Polars may panic on, so the rule element-dtype-is-measured leaves it out: \

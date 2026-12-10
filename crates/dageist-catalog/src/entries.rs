@@ -407,6 +407,10 @@ const fn a_length(name: &'static str) -> Parameter {
     required(name, EXPRESSION, Shape::One).with_role(Role::Length)
 }
 
+/// `other`: the list a method sets beside the one it follows, as a set of its elements: a column, an
+/// expression, or a list typed in, whose elements Polars meets with the receiver's.
+const PEER: Parameter = required("other", EXPRESSION, Shape::One).with_role(Role::Peer);
+
 /// `item`: what `contains` asks each list or array to hold, which Polars reads as the value it is and
 /// does not adapt to the dtype of the elements.
 const ITEM: Parameter = required("item", EXPRESSION, Shape::One).with_role(Role::Member);
@@ -722,6 +726,14 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Search,
         accepts: ARRAY,
         parameters: &[ELEMENT],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.arr.dot"),
+        family: Family::Aggregate,
+        accepts: ARRAY,
+        parameters: &[PEER],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -1911,6 +1923,14 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.list.concat"),
+        family: Family::Pieces,
+        accepts: ANY,
+        parameters: &[required("other", EXPRESSION, Shape::Many).with_role(Role::Peer)],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.list.contains"),
         family: Family::Compare,
         accepts: LIST,
@@ -1955,6 +1975,17 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Rows,
         accepts: LIST,
         parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.list.gather"),
+        family: Family::Rows,
+        accepts: LIST,
+        parameters: &[
+            required("indices", EXPRESSION, Shape::One),
+            flag("null_on_oob", "False").keyword_only(),
+        ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -2062,6 +2093,38 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Order,
         accepts: LIST,
         parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.list.set_difference"),
+        family: Family::Compare,
+        accepts: LIST,
+        parameters: &[PEER],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.list.set_intersection"),
+        family: Family::Compare,
+        accepts: LIST,
+        parameters: &[PEER],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.list.set_symmetric_difference"),
+        family: Family::Compare,
+        accepts: LIST,
+        parameters: &[PEER],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.list.set_union"),
+        family: Family::Compare,
+        accepts: LIST,
+        parameters: &[PEER],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },

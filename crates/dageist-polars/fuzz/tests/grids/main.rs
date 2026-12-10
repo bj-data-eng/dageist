@@ -20,6 +20,8 @@ mod horizontal;
 mod join_keys;
 mod kernels;
 mod lengths;
+mod list_pairs;
+mod list_set_nulls;
 mod lists;
 mod literal;
 mod lookup_open;

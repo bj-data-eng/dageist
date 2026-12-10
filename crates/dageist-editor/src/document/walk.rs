@@ -22,6 +22,7 @@ mod arguments;
 mod chain;
 mod conditions;
 pub(super) mod counts;
+mod flat_numbers;
 mod forms;
 mod gathered;
 mod holidays;

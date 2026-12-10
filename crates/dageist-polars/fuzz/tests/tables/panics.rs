@@ -201,3 +201,560 @@ fn no_combination_the_rule_does_not_name_is_refused_by_it_or_panics_in_the_table
         );
     }
 }
+
+// The sets of two lists that panic, each in a process of its own and in each engine: a list of whole
+// numbers or of text and one of structs, the lists of structs beside one another, a null beside a
+// struct, a list or an array, which Polars has no kernel for and the rule `element-dtype-is-implemented`
+// refuses as it refuses a list of `Boolean` ("not yet supported in list 'set' operations"); and a null
+// beside the lists of a group, a window or a select, which Polars means to accept and panics on as a
+// bug (#292), where no rule refuses it and the grid `list-set-nulls` names the cells.
+
+/// Set in the process that probes a set of two lists, to the method, the combination and the
+/// engine, as `method|combination|engine`.
+const SET_PROBE: &str = "DAGEIST_PANIC_SET_PROBE";
+
+/// The four sets of two lists.
+const SETS: [&str; 4] = [
+    "Expr.list.set_union",
+    "Expr.list.set_difference",
+    "Expr.list.set_intersection",
+    "Expr.list.set_symmetric_difference",
+];
+
+/// The engines a combination is run in, by the name the probe is given: Polars' default, which runs
+/// its streaming engine where it can, its in-memory engine, and its streaming engine.
+const ENGINES: [(&str, polars::prelude::Engine); 3] = [
+    ("auto", polars::prelude::Engine::Auto),
+    ("in-memory", polars::prelude::Engine::InMemory),
+    ("streaming", polars::prelude::Engine::Streaming),
+];
+
+/// What a combination is: the dtypes of the elements of the two lists that the rule reads, and
+/// where the probe runs them. `panics` is whether Polars panics on it in each of `ENGINES`, which
+/// the probe checks in a process of its own for each; the rule that names the elements must refuse
+/// exactly the pairs that panic. A null beside the lists is no pair: Polars means to accept it, and
+/// its panic is a Polars bug candidate that no rule refuses (#292).
+struct Combination {
+    name: &'static str,
+    /// The elements of the receiver and of the other list, where the combination is two lists.
+    elements: Option<(
+        dageist_engine_contract::Dtype,
+        dageist_engine_contract::Dtype,
+    )>,
+    /// Where a null stands beside a list of whole numbers, and the rows run.
+    null_in: Option<&'static str>,
+    panics: [bool; 3],
+}
+
+fn one_field(name: &str, dtype: dageist_engine_contract::Dtype) -> dageist_engine_contract::Dtype {
+    dageist_engine_contract::Dtype::Struct(vec![dageist_engine_contract::Field::new(name, dtype)])
+}
+
+fn two_fields(first: &str, second: &str) -> dageist_engine_contract::Dtype {
+    use dageist_engine_contract::{Dtype, Field};
+    Dtype::Struct(vec![
+        Field::new(first, Dtype::Int64),
+        Field::new(second, Dtype::String),
+    ])
+}
+
+fn combinations() -> Vec<Combination> {
+    use dageist_engine_contract::{Dtype, Field};
+    let pair = |name, first, second, panics| Combination {
+        name,
+        elements: Some((first, second)),
+        null_in: None,
+        panics: [panics; 3],
+    };
+    // A null Polars panics on in each engine, in a place or after a call that decides it.
+    let null_in = |name, place, panics| Combination {
+        name,
+        elements: None,
+        null_in: Some(place),
+        panics: [panics; 3],
+    };
+    let reordered = Dtype::Struct(vec![
+        Field::new("y", Dtype::String),
+        Field::new("x", Dtype::Int64),
+    ]);
+    let other_dtypes = Dtype::Struct(vec![
+        Field::new("x", Dtype::Float32),
+        Field::new("y", Dtype::Int64),
+    ]);
+    vec![
+        pair(
+            "whole-numbers-beside-a-struct-of-one-field",
+            Dtype::Int64,
+            one_field("x", Dtype::Int64),
+            true,
+        ),
+        pair(
+            "a-struct-of-one-field-beside-whole-numbers",
+            one_field("x", Dtype::Int64),
+            Dtype::Int64,
+            true,
+        ),
+        pair(
+            "whole-numbers-beside-a-struct-of-another-field-name",
+            Dtype::Int64,
+            one_field("y", Dtype::Int64),
+            true,
+        ),
+        pair(
+            "whole-numbers-beside-a-struct-of-two-fields",
+            Dtype::Int64,
+            two_fields("x", "y"),
+            false,
+        ),
+        pair(
+            "text-beside-a-struct-of-two-fields",
+            Dtype::String,
+            two_fields("x", "y"),
+            false,
+        ),
+        pair(
+            "text-beside-a-struct-of-one-field",
+            Dtype::String,
+            one_field("x", Dtype::String),
+            false,
+        ),
+        pair(
+            "flags-beside-a-struct-of-one-field",
+            Dtype::Boolean,
+            one_field("x", Dtype::Boolean),
+            false,
+        ),
+        pair(
+            "structs-of-the-same-fields",
+            two_fields("x", "y"),
+            two_fields("x", "y"),
+            true,
+        ),
+        pair(
+            "structs-of-the-same-fields-in-another-order",
+            two_fields("x", "y"),
+            reordered,
+            true,
+        ),
+        pair(
+            "structs-of-the-same-names-of-other-dtypes",
+            two_fields("x", "y"),
+            other_dtypes,
+            true,
+        ),
+        pair(
+            "structs-of-one-field-of-other-dtypes",
+            one_field("x", Dtype::Int64),
+            one_field("x", Dtype::String),
+            true,
+        ),
+        pair(
+            "structs-of-other-names",
+            two_fields("x", "y"),
+            two_fields("a", "b"),
+            false,
+        ),
+        pair(
+            "a-struct-of-one-field-beside-a-struct-of-two",
+            one_field("x", Dtype::Int64),
+            two_fields("x", "y"),
+            false,
+        ),
+        pair(
+            "nulls-beside-a-struct-of-one-field",
+            Dtype::Null,
+            one_field("x", Dtype::Int64),
+            true,
+        ),
+        pair(
+            "nulls-beside-a-struct-of-two-fields",
+            Dtype::Null,
+            two_fields("x", "y"),
+            true,
+        ),
+        pair(
+            "a-struct-of-two-fields-beside-nulls",
+            two_fields("x", "y"),
+            Dtype::Null,
+            true,
+        ),
+        pair("nulls-beside-nulls", Dtype::Null, Dtype::Null, true),
+        pair(
+            "nulls-beside-lists",
+            Dtype::Null,
+            Dtype::List(Box::new(Dtype::Int64)),
+            true,
+        ),
+        pair(
+            "lists-beside-nulls",
+            Dtype::List(Box::new(Dtype::Int64)),
+            Dtype::Null,
+            true,
+        ),
+        pair(
+            "nulls-beside-arrays",
+            Dtype::Null,
+            Dtype::Array(Box::new(Dtype::Int64), 2),
+            true,
+        ),
+        pair(
+            "arrays-beside-nulls",
+            Dtype::Array(Box::new(Dtype::Int64), 2),
+            Dtype::Null,
+            true,
+        ),
+        pair(
+            "nulls-beside-whole-numbers",
+            Dtype::Null,
+            Dtype::Int64,
+            false,
+        ),
+        pair("text-beside-nulls", Dtype::String, Dtype::Null, false),
+        // The kernel names the element it has no code for in one place: a list of `Boolean` is
+        // refused with an error ("boolean type not yet supported in list 'set' operations"), which
+        // shows that an element the kernel lacks is meant to be refused, and the structs and the
+        // nulls above, which fall to the `not implemented for dtype` panic of the macro that picks the
+        // code, are the same refusal reached as a panic.
+        pair(
+            "booleans-beside-booleans",
+            Dtype::Boolean,
+            Dtype::Boolean,
+            false,
+        ),
+        null_in("a-null-beside-the-lists-of-a-group", "group", true),
+        null_in("a-null-beside-the-lists-of-a-window", "window", true),
+        null_in(
+            "a-null-beside-the-lists-of-a-window-ordered-by-it",
+            "order",
+            true,
+        ),
+        null_in(
+            "a-null-receiver-beside-the-lists-of-a-group",
+            "receiver-group",
+            true,
+        ),
+        null_in(
+            "a-null-beside-the-lists-of-a-select-imploded",
+            "select-implode",
+            true,
+        ),
+        // A null that the default engine takes in a select, and its in-memory engine does not.
+        Combination {
+            name: "a-null-beside-the-lists-of-a-select",
+            elements: None,
+            null_in: Some("select"),
+            panics: [false, true, false],
+        },
+        // A null that a condition of one value gives, and one that a call keeps, panic as the null
+        // does; a condition on a column gives a null for each row, which Polars takes as it takes a
+        // list.
+        null_in(
+            "a-condition-on-a-literal-of-nulls-beside-the-lists-of-a-group",
+            "group-literal-condition",
+            true,
+        ),
+        null_in(
+            "a-null-that-shift-keeps-beside-the-lists-of-a-group",
+            "group-shift",
+            true,
+        ),
+        null_in(
+            "a-condition-on-a-column-of-nulls-beside-the-lists-of-a-group",
+            "group-column-condition",
+            false,
+        ),
+        null_in("a-list-in-a-group", "list-in-group", false),
+    ]
+}
+
+/// The polars dtype of a dtype of the contract.
+fn polars_dtype(dtype: &dageist_engine_contract::Dtype) -> DataType {
+    dageist_polars::polars_types::try_to_polars_dtype(dtype).expect("a dtype Polars has")
+}
+
+/// One value of the dtype `dtype`, as the probe fills a list with.
+fn one_value(dtype: &dageist_engine_contract::Dtype) -> polars::prelude::AnyValue<'static> {
+    use dageist_engine_contract::Dtype;
+    use polars::prelude::{AnyValue, Series};
+    let of = |value: AnyValue<'static>, inner: &Dtype| {
+        Series::from_any_values_and_dtype("".into(), &[value], &polars_dtype(inner), true)
+            .expect("a series of one value")
+    };
+    match dtype {
+        Dtype::Int64 => AnyValue::Int64(1),
+        Dtype::Float32 => AnyValue::Float32(1.0),
+        Dtype::Boolean => AnyValue::Boolean(true),
+        Dtype::String => AnyValue::StringOwned("x".into()),
+        Dtype::Null => AnyValue::Null,
+        Dtype::List(inner) => AnyValue::List(of(one_value(inner), inner)),
+        Dtype::Array(inner, width) => AnyValue::Array(
+            Series::from_any_values_and_dtype(
+                "".into(),
+                &vec![one_value(inner); *width],
+                &polars_dtype(inner),
+                true,
+            )
+            .expect("a series of the width"),
+            *width,
+        ),
+        Dtype::Struct(fields) => AnyValue::StructOwned(Box::new((
+            fields
+                .iter()
+                .map(|field| one_value(field.dtype()))
+                .collect(),
+            fields
+                .iter()
+                .map(|field| {
+                    polars::prelude::Field::new(field.name().into(), polars_dtype(field.dtype()))
+                })
+                .collect(),
+        ))),
+        other => panic!("{other:?} is no element the probe knows"),
+    }
+}
+
+/// A column named `name` of `rows` lists of one element of the dtype `element`.
+fn lists_of(
+    name: &str,
+    element: &dageist_engine_contract::Dtype,
+    rows: usize,
+) -> polars::prelude::Series {
+    use polars::prelude::{AnyValue, Series};
+    let held = Series::from_any_values_and_dtype(
+        "".into(),
+        &[one_value(element)],
+        &polars_dtype(element),
+        true,
+    )
+    .expect("a list of one element");
+    Series::from_any_values_and_dtype(
+        name.into(),
+        &vec![AnyValue::List(held); rows],
+        &DataType::List(Box::new(polars_dtype(element))),
+        true,
+    )
+    .expect("a column of lists")
+}
+
+/// Runs the probe named by `SET_PROBE`: it exits 0 if Polars panicked, 1 if it ran, 2 if it refused.
+/// It does nothing without it.
+#[test]
+fn probe_a_set_of_two_lists_that_polars_panics_on() {
+    use polars::prelude::{Series, WindowMapping, lit};
+    let Ok(wanted) = std::env::var(SET_PROBE) else {
+        return;
+    };
+    let mut parts = wanted.split('|');
+    let (method, name, engine) = (
+        parts.next().expect("a method"),
+        parts.next().expect("a combination"),
+        parts.next().expect("an engine"),
+    );
+    let engine = ENGINES
+        .iter()
+        .find(|(known, _)| *known == engine)
+        .expect("an engine")
+        .1;
+    let combination = combinations()
+        .into_iter()
+        .find(|combination| combination.name == name)
+        .expect("a combination");
+    let _session = dageist_polars::PolarsSession::start();
+    let frames = Frames::new(
+        Representative::Int64,
+        Representative::Int64,
+        &DataType::Int64,
+    );
+    let set = |receiver: Expr, other: Expr| match method {
+        "Expr.list.set_union" => receiver.list().union(other),
+        "Expr.list.set_difference" => receiver.list().set_difference(other),
+        "Expr.list.set_intersection" => receiver.list().set_intersection(other),
+        "Expr.list.set_symmetric_difference" => receiver.list().set_symmetric_difference(other),
+        other => panic!("{other} is no set the probe knows"),
+    };
+    // Columns of lists of one element each, of the dtypes the combination names.
+    let numbers = || col("l");
+    // As Python Polars writes `lit(None, dtype=List(Int64))`: the null literal, cast to the dtype.
+    let null = || lit(polars::prelude::NULL).cast(DataType::List(Box::new(DataType::Int64)));
+    let mut table = frames.rows.clone();
+    let rows = table.height();
+    let (first, second) = combination.elements.clone().unwrap_or((
+        dageist_engine_contract::Dtype::Int64,
+        dageist_engine_contract::Dtype::Int64,
+    ));
+    // A column of lists of whole numbers that are not alike, as a table holds them, where a null
+    // stands beside it; the lists of one element each where two lists of elements meet.
+    let numbers_held = {
+        use polars::prelude::{AnyValue, NamedFrom};
+        let lists: Vec<AnyValue> = [vec![1_i64, 2], vec![3], vec![2]]
+            .iter()
+            .cycle()
+            .take(rows)
+            .map(|held| AnyValue::List(Series::new("".into(), held.as_slice())))
+            .collect();
+        Series::from_any_values_and_dtype(
+            "l".into(),
+            &lists,
+            &DataType::List(Box::new(DataType::Int64)),
+            true,
+        )
+        .expect("a column of lists")
+    };
+    let l = if combination.elements.is_some() {
+        lists_of("l", &first, rows)
+    } else {
+        numbers_held
+    };
+    table.with_column(l.into()).expect("a column of the rows");
+    table
+        .with_column(lists_of("o", &second, rows).into())
+        .expect("a column of the rows");
+    let lazy = table.lazy();
+    let ran = catch_unwind(AssertUnwindSafe(|| {
+        if combination.elements.is_some() {
+            return lazy
+                .select([set(col("l"), col("o")).alias("out")])
+                .collect_with_engine(engine)
+                .map(|_| ());
+        }
+        match combination.null_in.expect("a place") {
+            "group" => lazy
+                .group_by([col("g")])
+                .agg([set(numbers(), null()).alias("out")])
+                .collect_with_engine(engine)
+                .map(|_| ()),
+            "window" => lazy
+                .select([set(numbers(), null())
+                    .over_with_options(Some([col("g")]), None, WindowMapping::GroupsToRows)
+                    .expect("a window")
+                    .alias("out")])
+                .collect_with_engine(engine)
+                .map(|_| ()),
+            "order" => lazy
+                .select([col("k")
+                    .over_with_options(
+                        None::<[Expr; 1]>,
+                        Some(([set(numbers(), null())], Default::default())),
+                        WindowMapping::GroupsToRows,
+                    )
+                    .expect("a window")
+                    .alias("out")])
+                .collect_with_engine(engine)
+                .map(|_| ()),
+            "receiver-group" => lazy
+                .group_by([col("g")])
+                .agg([set(null(), numbers()).alias("out")])
+                .collect_with_engine(engine)
+                .map(|_| ()),
+            "select-implode" => lazy
+                .select([set(numbers(), null()).implode(true).alias("out")])
+                .collect_with_engine(engine)
+                .map(|_| ()),
+            "select" => lazy
+                .select([set(numbers(), null()).alias("out")])
+                .collect_with_engine(engine)
+                .map(|_| ()),
+            "group-literal-condition" => lazy
+                .group_by([col("g")])
+                .agg([set(
+                    numbers(),
+                    polars::prelude::when(lit(true))
+                        .then(null())
+                        .otherwise(null()),
+                )
+                .alias("out")])
+                .collect_with_engine(engine)
+                .map(|_| ()),
+            "group-column-condition" => lazy
+                .group_by([col("g")])
+                .agg([set(
+                    numbers(),
+                    polars::prelude::when(col("k").gt(lit(0)))
+                        .then(null())
+                        .otherwise(null()),
+                )
+                .alias("out")])
+                .collect_with_engine(engine)
+                .map(|_| ()),
+            "group-shift" => lazy
+                .group_by([col("g")])
+                .agg([set(numbers(), null().shift(lit(1))).alias("out")])
+                .collect_with_engine(engine)
+                .map(|_| ()),
+            "list-in-group" => lazy
+                .group_by([col("g")])
+                .agg([set(numbers(), numbers()).alias("out")])
+                .collect_with_engine(engine)
+                .map(|_| ()),
+            other => panic!("{other} is no place the probe knows"),
+        }
+    }));
+    std::process::exit(match ran {
+        Err(_) => 0,
+        Ok(Ok(_)) => 1,
+        Ok(Err(_)) => 2,
+    });
+}
+
+#[test]
+fn polars_panics_on_each_set_of_two_lists_the_rule_names_and_on_the_nulls_it_means_to_accept() {
+    let mut wrong = Vec::new();
+    for combination in combinations() {
+        for method in SETS {
+            for (at, (engine, _)) in ENGINES.iter().enumerate() {
+                let status = Command::new(std::env::current_exe().expect("the test program"))
+                    .args([
+                        "--exact",
+                        "allowed::tests::panics::probe_a_set_of_two_lists_that_polars_panics_on",
+                        "--test-threads=1",
+                    ])
+                    .env(SET_PROBE, format!("{method}|{}|{engine}", combination.name))
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .status()
+                    .expect("the test program runs");
+                let panicked = status.code() == Some(0);
+                if panicked != combination.panics[at] {
+                    wrong.push(format!(
+                        "{method} on {} in {engine}: Polars {} (exit {:?})",
+                        combination.name,
+                        if panicked { "panics" } else { "does not panic" },
+                        status.code()
+                    ));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+#[test]
+fn the_rule_refuses_the_sets_of_two_lists_polars_panics_on_for_want_of_a_kernel() {
+    for combination in combinations() {
+        // A null beside the lists of a group, a window or a select is a Polars bug the walk allows.
+        let Some((first, second)) = &combination.elements else {
+            continue;
+        };
+        for method in SETS {
+            // The elements that Polars has no kernel for, refused where they panic and nowhere
+            // else, which they do in every engine alike.
+            let receiver = dageist_engine_contract::Dtype::List(Box::new(first.clone()));
+            let other = dageist_engine_contract::Dtype::List(Box::new(second.clone()));
+            assert!(
+                combination
+                    .panics
+                    .iter()
+                    .all(|panics| *panics == combination.panics[0]),
+                "{}: the pair panics in one engine and not another",
+                combination.name
+            );
+            assert_eq!(
+                dageist_catalog::allowed::forbids_argument(method, "other", &receiver, &other)
+                    .is_some(),
+                combination.panics[0],
+                "{method} on {}",
+                combination.name
+            );
+        }
+    }
+}

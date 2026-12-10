@@ -28,6 +28,7 @@ fn only_the_operands_the_fill_the_row_count_the_power_the_divisors_and_the_share
             ("Expr.approx_quantile", "quantile", Role::Share),
             ("Expr.arr.contains", "item", Role::Member),
             ("Expr.arr.count_matches", "element", Role::Element),
+            ("Expr.arr.dot", "other", Role::Peer),
             ("Expr.arr.get", "index", Role::Count),
             ("Expr.arr.head", "n", Role::Count),
             ("Expr.arr.shift", "n", Role::Count),
@@ -57,12 +58,17 @@ fn only_the_operands_the_fill_the_row_count_the_power_the_divisors_and_the_share
             ("Expr.is_close", "other", Role::Operand),
             ("Expr.le", "other", Role::Operand),
             ("Expr.limit", "n", Role::Count),
+            ("Expr.list.concat", "other", Role::Peer),
             ("Expr.list.contains", "item", Role::Member),
             ("Expr.list.count_matches", "element", Role::Element),
             ("Expr.list.gather_every", "n", Role::Count),
             ("Expr.list.gather_every", "offset", Role::Count),
             ("Expr.list.get", "index", Role::Count),
             ("Expr.list.head", "n", Role::Count),
+            ("Expr.list.set_difference", "other", Role::Peer),
+            ("Expr.list.set_intersection", "other", Role::Peer),
+            ("Expr.list.set_symmetric_difference", "other", Role::Peer),
+            ("Expr.list.set_union", "other", Role::Peer),
             ("Expr.list.shift", "n", Role::Count),
             ("Expr.list.slice", "length", Role::Count),
             ("Expr.list.slice", "offset", Role::Count),
@@ -277,4 +283,32 @@ fn only_the_parameters_polars_reads_as_one_value_say_how_they_must_be_given_it()
             ("polars.time_range", "start", catalog::OneValue::Scalar),
         ]
     );
+}
+
+#[test]
+fn a_number_typed_in_is_neither_adapted_nor_kept_beside_the_peer_of_a_list_method() {
+    use crate::allowed::{Loose, operand_adapts, receiver_beside};
+
+    // Polars gives a number the dtype of what a list method meets it with only where the values
+    // meet as a list: the tables cannot say what it becomes beside a peer, so the walk keeps it
+    // open and leaves the call to the rules and the rows.
+    let mut peers = 0;
+    for entry in catalog::entries() {
+        for parameter in entry.parameters() {
+            if parameter.role() != Role::Peer {
+                continue;
+            }
+            peers += 1;
+            let id = entry.id().as_str();
+            for number in [Loose::integer(1), Loose::float()] {
+                assert_eq!(
+                    receiver_beside(entry, parameter.name(), number),
+                    None,
+                    "{id}"
+                );
+            }
+            assert!(!operand_adapts(entry, parameter.name()), "{id}");
+        }
+    }
+    assert_eq!(peers, 6, "the four sets, concat and arr.dot");
 }

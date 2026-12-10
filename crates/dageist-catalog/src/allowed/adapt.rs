@@ -285,7 +285,8 @@ pub fn receiver_beside(entry: &Entry, name: &str, number: Loose) -> Option<Recei
         | Role::Length
         | Role::Share
         | Role::Element
-        | Role::Member => None,
+        | Role::Member
+        | Role::Peer => None,
     }
 }
 

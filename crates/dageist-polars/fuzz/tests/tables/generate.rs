@@ -419,7 +419,9 @@ fn companions(
         ("Expr.list.gather_every", Some("offset")) => vec![("n", expression(integer(2)))],
         // A place past the end of a list or an array is a null, as it is of `gather`: the lists of
         // the sample have no third value, and the data decide whether a place is past the end.
-        ("Expr.list.get" | "Expr.arr.get", _) => vec![("null_on_oob", Argument::Flag(Some(true)))],
+        ("Expr.list.get" | "Expr.arr.get" | "Expr.list.gather", _) => {
+            vec![("null_on_oob", Argument::Flag(Some(true)))]
+        }
         // A window of a length of time is of the unit its key counts in: two rows of a whole
         // number of 32 or 64 bits, and two days of a date or a moment.
         (rolling, _) if rolling.starts_with("Expr.rolling_") && rolling.ends_with("_by") => {

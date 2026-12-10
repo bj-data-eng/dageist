@@ -42,7 +42,7 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
             "the place that `get` reads of each list or array is a whole number, or what Polars casts to one, and not a struct: Polars panics on one where the rows run, unwrapping the cast that failed"
         }
         Rule::ArraysMeetAtOneWidth => {
-            "arrays that meet, as the operands of a method or the values of a condition, and give an array, or that one is looked up in, must be of one width, which must be known: Polars refuses to add arrays of two widths or to look one up in the other, and gives a list where it fills one with the other or takes one for a value of a condition and the other for another"
+            "arrays that meet, as the operands of a method or the values of a condition, and give an array, or that one is looked up in, or that `list.concat` joins into a list, or `arr.dot` multiplies by their positions, must be of one width, which must be known: Polars refuses to add arrays of two widths or to look one up in the other, and `arr.dot` of two widths when it works out the schema, whatever the rows, in both its engines; it refuses `list.concat` of two widths only where the rows run, in both its engines, and takes it on a table with none, which the rule refuses all the same (an array of nothing but nulls that `list.concat` is given as an operand is free of the width, and the one it follows is not); it gives a list where it fills one with the other or takes one for a value of a condition and the other for another"
         }
         Rule::ElementDtypeIsMeasured => {
             "a method whose answer depends on the element dtype of a list or an array must be given one the tables measure it on, the whole numbers, the floats, text, booleans, dates and datetimes: Polars is not asked of another, which it may panic on"
@@ -67,6 +67,9 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
             "the columns that the items of a select or of with_columns write must be named differently: an unnest and a field read write the names of the fields, and Polars refuses two items that write one name"
         }
         Rule::FilterPredicateIsBoolean => "a filter's predicate must be Boolean",
+        Rule::FlatNumberIsNoList => {
+            "a number typed without a dtype is not given as the places `list.gather` takes, as the other array of `arr.dot`, or beside an array that `list.concat` joins it to: Polars refuses `list.gather` and `arr.dot` of it when it works out the schema, as a flat value where a list of whole numbers or an array is wanted (`indices must be a list of integers, not a flat dyn int`, `arr.dot expects Array inputs, got dyn int`), and `list.concat` of it when the step runs, as a value that has no supertype with the array, even on a table with no rows, for it works out the schema as a list of an unknown dtype, all of them whatever the values and in both its engines; type it in as a list, or as an array with `to_array`, or take the column"
+        }
         Rule::FoldedFunctionIsNoJoinKey => {
             "a moment or a length of time made of numbers typed in is folded by Polars into a literal named by an alias, which a join's key may not hold: give it a column among its parts, or make it in a step before the join"
         }
@@ -245,6 +248,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::AppendWithoutUpcastMeetsOneDtype
         | Rule::ConcatArrMeetsOneDtype
         | Rule::FormatPlacesAreTheArguments
+        | Rule::FlatNumberIsNoList
         | Rule::DurationIsValid
         | Rule::ElementDtypeIsImplemented
         | Rule::ElementDtypeIsMeasured
@@ -593,6 +597,75 @@ pub fn key_count_rule(entry: &str) -> Rule {
     }
 }
 
+/// Whether `entry` is one of the four sets of two lists, which are given the other list as `other`.
+#[must_use]
+pub fn is_a_set_of_lists(entry: &str) -> bool {
+    matches!(
+        entry,
+        "Expr.list.set_union"
+            | "Expr.list.set_difference"
+            | "Expr.list.set_intersection"
+            | "Expr.list.set_symmetric_difference"
+    )
+}
+
+/// Whether a set of two lists, which gives the list of the elements both are made of, meets its
+/// elements in a dtype that its kernel has no implementation for, so that it panics where the rows
+/// run: `first` and `second` are the dtypes of the elements of the two lists, and a null column is a
+/// list of nulls as it stands. Polars makes the elements of two lists of the dtype it finds a
+/// supertype of them in. The kernel has none for a struct, and one is met where a number meets a
+/// struct of one field, where a null meets any struct, and where two structs have the same names of
+/// fields, in the order of either and of any dtypes, for it merges structs by their names. Text
+/// meets a struct as text, and a moment, a `Boolean`, a binary or a list does not meet one, which
+/// Polars refuses with an error, as it refuses a number beside a struct of two fields or more, and
+/// two structs of other names, where the rows run. The kernel has none either for the elements
+/// `Null` where they meet a null, a list or an array, which it makes of them the dtype of the other.
+#[must_use]
+pub fn meets_without_a_kernel(first: &Dtype, second: &Dtype) -> bool {
+    fn is_a_number(dtype: &Dtype) -> bool {
+        matches!(
+            dtype,
+            Dtype::Int8
+                | Dtype::Int16
+                | Dtype::Int32
+                | Dtype::Int64
+                | Dtype::Int128
+                | Dtype::UInt8
+                | Dtype::UInt16
+                | Dtype::UInt32
+                | Dtype::UInt64
+                | Dtype::UInt128
+                | Dtype::Float16
+                | Dtype::Float32
+                | Dtype::Float64
+        )
+    }
+    match (first, second) {
+        (Dtype::Struct(one), Dtype::Struct(other)) => {
+            one.len() == other.len()
+                && one
+                    .iter()
+                    .all(|field| other.iter().any(|held| held.name() == field.name()))
+        }
+        (Dtype::Null, Dtype::Struct(_) | Dtype::Null | Dtype::List(_) | Dtype::Array(..))
+        | (Dtype::Struct(_) | Dtype::List(_) | Dtype::Array(..), Dtype::Null) => true,
+        (number, Dtype::Struct(fields)) | (Dtype::Struct(fields), number) => {
+            is_a_number(number) && fields.len() == 1
+        }
+        _ => false,
+    }
+}
+
+/// The dtype of the elements of a list or an array, none for another dtype, and a null column
+/// is met as the nulls it holds.
+const fn elements_of(dtype: &Dtype) -> Option<&Dtype> {
+    match dtype {
+        Dtype::List(element) | Dtype::Array(element, _) => Some(element),
+        Dtype::Null => Some(&Dtype::Null),
+        _ => None,
+    }
+}
+
 /// The rule that forbids `entry` to be given an argument of the dtype `argument` for `parameter`
 /// after a value of the dtype `receiver`, with what is the matter, if one does: `is_in` looks the
 /// value up in a list or an array, and Polars deprecates a collection nested as deeply as the
@@ -614,6 +687,24 @@ pub fn forbids_argument(
             Rule::PlaceIsNotAStruct,
             format!(
                 "{} is read at a place that is {}, which Polars panics on",
+                dtype_name(receiver),
+                dtype_name(argument)
+            ),
+        ));
+    }
+    // The kernel of the sets of two lists has no implementation for the elements `Null` and `Struct`:
+    // it panics where the rows run when the elements of the two lists meet in one.
+    if is_a_set_of_lists(entry)
+        && parameter == "other"
+        && matches!(receiver, Dtype::List(_))
+        && elements_of(receiver)
+            .zip(elements_of(argument))
+            .is_some_and(|(first, second)| meets_without_a_kernel(first, second))
+    {
+        return Some((
+            Rule::ElementDtypeIsImplemented,
+            format!(
+                "Polars has no set of {} to meet {} with, and panics",
                 dtype_name(receiver),
                 dtype_name(argument)
             ),
@@ -909,6 +1000,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::AppendWithoutUpcastMeetsOneDtype
         | Rule::ConcatArrMeetsOneDtype
         | Rule::FormatPlacesAreTheArguments
+        | Rule::FlatNumberIsNoList
         | Rule::DurationIsValid
         | Rule::ElementDtypeIsImplemented
         | Rule::ElementDtypeIsMeasured

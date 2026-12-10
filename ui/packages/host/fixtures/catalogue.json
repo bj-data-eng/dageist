@@ -917,6 +917,35 @@
       ]
     },
     {
+      "id": "Expr.arr.dot",
+      "applies": "expression",
+      "grouped": null,
+      "family": "aggregate",
+      "name": "arr.dot",
+      "hint": "sum of the products of each array with another",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "other",
+          "shown": "other",
+          "label": "other array",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.arr.first",
       "applies": "expression",
       "grouped": null,
@@ -5661,6 +5690,35 @@
       "parameters": []
     },
     {
+      "id": "Expr.list.concat",
+      "applies": "expression",
+      "grouped": null,
+      "family": "pieces",
+      "name": "list.concat",
+      "hint": "each list followed by the elements of others",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "other",
+          "shown": "other",
+          "label": "other lists",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.list.contains",
       "applies": "expression",
       "grouped": null,
@@ -5826,6 +5884,56 @@
       "head": null,
       "lazy": true,
       "parameters": []
+    },
+    {
+      "id": "Expr.list.gather",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rows",
+      "name": "list.gather",
+      "hint": "the values at the places of each list",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "indices",
+          "shown": "indices",
+          "label": "places",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "null_on_oob",
+          "shown": "null_on_oob",
+          "label": "empty past the end",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
     },
     {
       "id": "Expr.list.gather_every",
@@ -6099,6 +6207,122 @@
       "head": null,
       "lazy": true,
       "parameters": []
+    },
+    {
+      "id": "Expr.list.set_difference",
+      "applies": "expression",
+      "grouped": null,
+      "family": "compare",
+      "name": "list.set_difference",
+      "hint": "the values of each list that the other list lacks",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "other",
+          "shown": "other",
+          "label": "other list",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.list.set_intersection",
+      "applies": "expression",
+      "grouped": null,
+      "family": "compare",
+      "name": "list.set_intersection",
+      "hint": "the values that each list shares with the other list",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "other",
+          "shown": "other",
+          "label": "other list",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.list.set_symmetric_difference",
+      "applies": "expression",
+      "grouped": null,
+      "family": "compare",
+      "name": "list.set_symmetric_difference",
+      "hint": "the values that only one of each list and the other list holds",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "other",
+          "shown": "other",
+          "label": "other list",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.list.set_union",
+      "applies": "expression",
+      "grouped": null,
+      "family": "compare",
+      "name": "list.set_union",
+      "hint": "the values that each list or the other list holds",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "other",
+          "shown": "other",
+          "label": "other list",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
     },
     {
       "id": "Expr.list.shift",

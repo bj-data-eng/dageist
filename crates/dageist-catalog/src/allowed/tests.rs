@@ -623,7 +623,8 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
         Rule::EwmKeyMatchesTheValues => Some(Rule::FieldIsOfTheStruct),
         Rule::FieldIsOfTheStruct => Some(Rule::FieldNamesFitTheStruct),
         Rule::FieldNamesFitTheStruct => Some(Rule::FilterPredicateIsBoolean),
-        Rule::FilterPredicateIsBoolean => Some(Rule::FoldedFunctionIsNoJoinKey),
+        Rule::FilterPredicateIsBoolean => Some(Rule::FlatNumberIsNoList),
+        Rule::FlatNumberIsNoList => Some(Rule::FoldedFunctionIsNoJoinKey),
         Rule::FoldedFunctionIsNoJoinKey => Some(Rule::FormatPlacesAreTheArguments),
         Rule::FormatPlacesAreTheArguments => Some(Rule::GroupKeysDependOnTheTable),
         Rule::GroupKeysDependOnTheTable => Some(Rule::GroupWindowReadsTheTable),
@@ -774,4 +775,184 @@ fn a_template_is_a_place_for_each_expression_and_no_other_brace() {
             "{template:?} of {arguments} expressions: {refused}"
         );
     }
+}
+
+const SETS_OF_LISTS: [&str; 4] = [
+    "Expr.list.set_union",
+    "Expr.list.set_difference",
+    "Expr.list.set_intersection",
+    "Expr.list.set_symmetric_difference",
+];
+
+fn records(fields: &[(&str, Dtype)]) -> Dtype {
+    use dageist_engine_contract::Field;
+    Dtype::Struct(
+        fields
+            .iter()
+            .map(|(name, dtype)| Field::new(*name, dtype.clone()))
+            .collect(),
+    )
+}
+
+fn list_of(element: Dtype) -> Dtype {
+    Dtype::List(Box::new(element))
+}
+
+#[test]
+fn a_set_of_lists_is_refused_the_structs_polars_makes_the_elements_of_both_of_and_panics_on() {
+    use crate::allowed::rules::forbids_argument;
+
+    // Polars probed, 2.2.0, a table with rows: the pairs of elements it panics on, in both engines,
+    // and on a table with none it takes them.
+    let one = records(&[("x", Dtype::Int64)]);
+    let one_of_text = records(&[("x", Dtype::String)]);
+    let two = records(&[("x", Dtype::Int64), ("y", Dtype::String)]);
+    let other_name = records(&[("z", Dtype::Int64)]);
+    let panics = |first: Dtype, second: Dtype| {
+        SETS_OF_LISTS.iter().all(|set| {
+            matches!(
+                forbids_argument(
+                    set,
+                    "other",
+                    &list_of(first.clone()),
+                    &list_of(second.clone())
+                ),
+                Some((Rule::ElementDtypeIsImplemented, _))
+            )
+        })
+    };
+    let passes = |first: Dtype, second: Dtype| {
+        SETS_OF_LISTS.iter().all(|set| {
+            forbids_argument(
+                set,
+                "other",
+                &list_of(first.clone()),
+                &list_of(second.clone()),
+            )
+            .is_none()
+        })
+    };
+    // A number beside a struct of one field, whatever the field, and either way round.
+    assert!(panics(Dtype::Int64, one.clone()));
+    assert!(panics(Dtype::Float32, one.clone()));
+    assert!(panics(Dtype::UInt8, one_of_text.clone()));
+    assert!(panics(one.clone(), Dtype::Int64));
+    // A null beside any struct.
+    assert!(panics(Dtype::Null, one.clone()));
+    assert!(panics(Dtype::Null, two.clone()));
+    assert!(panics(two.clone(), Dtype::Null));
+    // Two structs of the same fields, of one or of two, in either order, and of other dtypes: Polars
+    // merges them by their names (probed: {x, y} beside {y, x} panics as {x, y} beside itself).
+    let reordered = records(&[("y", Dtype::String), ("x", Dtype::Int64)]);
+    let other_dtypes = records(&[("x", Dtype::Float32), ("y", Dtype::Int64)]);
+    assert!(panics(one.clone(), one_of_text));
+    assert!(panics(two.clone(), two.clone()));
+    assert!(panics(two.clone(), reordered.clone()));
+    assert!(panics(reordered, two.clone()));
+    assert!(panics(two.clone(), other_dtypes));
+    // A null beside nulls, lists and arrays, either way round: Polars has no kernel for the elements
+    // that meet a null in them, where the rows run, and takes a null beside numbers and text.
+    for held in [
+        Dtype::Null,
+        list_of(Dtype::Int64),
+        Dtype::Array(Box::new(Dtype::Int64), 2),
+    ] {
+        assert!(panics(Dtype::Null, held.clone()));
+        assert!(panics(held, Dtype::Null));
+    }
+    assert!(passes(Dtype::Null, Dtype::Int64));
+    assert!(passes(Dtype::String, Dtype::Null));
+    assert!(passes(Dtype::Null, Dtype::Boolean));
+    // A number beside a struct of two fields is a refusal where the rows run, which Polars gives as
+    // an error, and text beside a struct is text.
+    assert!(passes(Dtype::Int64, two.clone()));
+    assert!(passes(Dtype::String, one.clone()));
+    assert!(passes(Dtype::String, two.clone()));
+    // Structs of other fields do not meet, which Polars refuses as an error, and nor do a moment, a
+    // flag or a list beside a struct.
+    assert!(passes(one.clone(), other_name));
+    assert!(passes(one.clone(), two));
+    assert!(passes(Dtype::Boolean, one.clone()));
+    assert!(passes(Dtype::Date, one.clone()));
+    assert!(passes(list_of(Dtype::Int64), one.clone()));
+    // A column of the dtype Null is met as a list of nulls, beside every element that has no kernel
+    // for a null.
+    for (receiver, refused) in [
+        (list_of(Dtype::Null), true),
+        (list_of(one.clone()), true),
+        (list_of(list_of(Dtype::Int64)), true),
+        (list_of(Dtype::Int64), false),
+    ] {
+        assert_eq!(
+            forbids_argument("Expr.list.set_union", "other", &receiver, &Dtype::Null).is_some(),
+            refused,
+            "{receiver:?}"
+        );
+    }
+    // An array is no receiver of a set, which Polars refuses at the schema ("expected List data type"),
+    // so it is no panic of the rule's.
+    for receiver in [
+        Dtype::Array(Box::new(Dtype::Null), 2),
+        Dtype::Array(Box::new(one.clone()), 1),
+    ] {
+        assert!(
+            forbids_argument(
+                "Expr.list.set_union",
+                "other",
+                &receiver,
+                &list_of(Dtype::Null)
+            )
+            .is_none(),
+            "{receiver:?}"
+        );
+    }
+    // An array is met as a list is, and no other method is asked.
+    let array_of_one = Dtype::Array(Box::new(records(&[("x", Dtype::Int64)])), 1);
+    assert!(
+        forbids_argument(
+            "Expr.list.set_union",
+            "other",
+            &list_of(Dtype::Int64),
+            &array_of_one
+        )
+        .is_some()
+    );
+    assert!(
+        forbids_argument(
+            "Expr.list.concat",
+            "other",
+            &list_of(Dtype::Int64),
+            &array_of_one
+        )
+        .is_none()
+    );
+}
+
+#[test]
+fn the_elements_of_a_set_of_lists_are_refused_what_the_rule_names_and_nothing_else() {
+    use crate::allowed::rules::forbids_argument;
+
+    let one = records(&[("x", Dtype::Int64)]);
+    let two = records(&[("x", Dtype::Int64), ("y", Dtype::String)]);
+    let numbers = list_of(Dtype::Int64);
+    for set in SETS_OF_LISTS {
+        let refused = forbids_argument(set, "other", &numbers, &list_of(one.clone()))
+            .expect("a number beside a struct of one field panics");
+        assert_eq!(
+            refused.0,
+            Rule::ElementDtypeIsImplemented,
+            "{set}: {refused:?}"
+        );
+        assert!(
+            forbids_argument(set, "other", &numbers, &list_of(two.clone())).is_none(),
+            "{set}"
+        );
+        assert!(
+            forbids_argument(set, "other", &list_of(Dtype::String), &list_of(one.clone()))
+                .is_none(),
+            "{set}"
+        );
+    }
+    // No other method is refused by it.
+    assert!(forbids_argument("Expr.list.concat", "other", &numbers, &list_of(one)).is_none());
 }

@@ -145,6 +145,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         "Expr.arr.count_matches",
         Build::Expression(nested_values::arr_count_matches),
     ),
+    ("Expr.arr.dot", Build::Expression(nested_values::arr_dot)),
     ("Expr.arr.first", Build::Expression(nested::arr_first)),
     ("Expr.arr.get", Build::Expression(nested_values::arr_get)),
     ("Expr.arr.head", Build::Expression(nested_values::arr_head)),
@@ -429,6 +430,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("Expr.list.arg_max", Build::Expression(nested::list_arg_max)),
     ("Expr.list.arg_min", Build::Expression(nested::list_arg_min)),
     (
+        "Expr.list.concat",
+        Build::Expression(nested_values::list_concat),
+    ),
+    (
         "Expr.list.contains",
         Build::Expression(nested_values::list_contains),
     ),
@@ -445,6 +450,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         Build::Expression(nested::list_drop_nulls),
     ),
     ("Expr.list.first", Build::Expression(nested::list_first)),
+    (
+        "Expr.list.gather",
+        Build::Expression(nested_values::list_gather),
+    ),
     (
         "Expr.list.gather_every",
         Build::Expression(nested_values::list_gather_every),
@@ -469,6 +478,22 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         Build::Expression(nested::list_n_unique),
     ),
     ("Expr.list.reverse", Build::Expression(nested::list_reverse)),
+    (
+        "Expr.list.set_difference",
+        Build::Expression(nested_values::list_set_difference),
+    ),
+    (
+        "Expr.list.set_intersection",
+        Build::Expression(nested_values::list_set_intersection),
+    ),
+    (
+        "Expr.list.set_symmetric_difference",
+        Build::Expression(nested_values::list_set_symmetric_difference),
+    ),
+    (
+        "Expr.list.set_union",
+        Build::Expression(nested_values::list_set_union),
+    ),
     (
         "Expr.list.shift",
         Build::Expression(nested_values::list_shift),

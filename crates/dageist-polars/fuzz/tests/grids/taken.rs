@@ -784,6 +784,10 @@ fn fill_known() -> Vec<Known<VerdictKind>> {
                 "the call produces a list, and the control of filling a list with that list is refused by the walk",
             ),
             (
+                "Expr.list.concat(other)",
+                "the call produces a list, and the control of filling a list with that list is refused by the walk",
+            ),
+            (
                 "Expr.str.split_exact(by)",
                 "the call produces a struct, and the walk refuses the control at the struct fill",
             ),

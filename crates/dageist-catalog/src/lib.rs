@@ -444,6 +444,11 @@ pub enum Role {
     /// dtype to the elements: a whole number is an `Int32` there, which is refused beside elements
     /// that are floats, dates or text, and a number with a fraction is a `Float64`.
     Member,
+    /// The other list of a call that sets two lists beside each other, as `set_union`'s other is:
+    /// the elements of the list the method follows are met with the elements of this one. A list
+    /// typed in is a list of its own dtype that Polars meets with the receiver's elements, where a
+    /// number typed in is no list and adapts to nothing.
+    Peer,
 }
 
 impl Role {

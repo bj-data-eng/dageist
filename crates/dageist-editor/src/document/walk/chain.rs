@@ -31,14 +31,14 @@ use crate::document::model::admitted_entry;
 use crate::document::ranges::{Made, made_by};
 use dageist_catalog::allowed::table::{meets, meets_by_supertype};
 use dageist_catalog::allowed::{
-    Context, Count, Loose, Nested, Outer, Receiver, Representative, ResultDtype, Shape,
+    Context, Count, Inner, Loose, Nested, Outer, Receiver, Representative, ResultDtype, Shape,
     adapted_dtype, adapts_numbers_only, could_be_taken_by_a_number, format_refusal, is_count,
     is_left_unresolved, is_refused_as_a_count, is_required, keeps_its_dtype, key_count_rule,
     operand_adapts, receiver_beside, refusal_of_a_connected_list,
     rule_forbids_a_folded_function_in_a_join_key, rule_forbids_a_key_known_not_elementwise,
     rule_forbids_a_moment_nanoseconds_do_not_hold,
     rule_forbids_a_parameter_given_more_than_one_value, rule_forbids_a_range_that_cannot_be_made,
-    rule_refusal, rule_refusal_because,
+    rule_refusal, rule_refusal_because, unknown_dtype,
 };
 use dageist_catalog::call::{
     constants, durations, floats, json_paths, moment_parts, names, numbers, patterns, read_as,
@@ -46,7 +46,7 @@ use dageist_catalog::call::{
 };
 use dageist_catalog::{Applies, Counting};
 use dageist_engine_contract::{
-    Call, EngineError, Expression, InputLiteral, Rule, Segment, Start, TimeUnit, Value,
+    Call, Dtype, EngineError, Expression, InputLiteral, Rule, Segment, Start, TimeUnit, Value,
 };
 use std::borrow::Cow;
 
@@ -1480,6 +1480,26 @@ impl Walker<'_> {
         if fills_with_a_null_of_another_dtype {
             meeting.push("value");
         }
+        // Polars joins three lists or more by the supertype of one after another, to which it casts
+        // each, which the pairs of the tables do not say, so what `list.concat` gives of several
+        // lists of more than one class is not known (#384).
+        let joined_classes: Vec<Representative> = receiver
+            .into_iter()
+            .chain(
+                given
+                    .iter()
+                    .filter(|(name, _)| *name == "other")
+                    .map(|(_, class)| *class),
+            )
+            .collect();
+        if entry.id().as_str() == "Expr.list.concat"
+            && joined_classes.len() > 2
+            && joined_classes
+                .iter()
+                .any(|class| *class != joined_classes[0])
+        {
+            meeting.push("other");
+        }
         let supertyped = !meeting.is_empty();
         // What the tables are not told is not guessed: an argument whose dtype
         // is not known leaves the call to be offered for any dtype that fits,
@@ -1732,6 +1752,29 @@ impl Walker<'_> {
             None => chosen,
         };
         let verdict = allowed::offer(entry, &place, &chosen, self.questions)?;
+        // A call that meets two lists gives a list whose elements have the unit, the zone or the
+        // precision of what it meets, which the class the tables measured does not say: the class
+        // is all that is known of it.
+        let verdict = match verdict {
+            Verdict::Allowed(allowance) if is_a_meeting_of_lists(entry.id().as_str()) => {
+                let class_alone = allowance.result().and_then(|result| {
+                    let dtype = result.dtype()?;
+                    if !has_a_part(dtype) && !holds_an_array(dtype) {
+                        return None;
+                    }
+                    Some(match result.class() {
+                        Some(class) => ResultDtype::of_class_alone(class),
+                        // A list of arrays has no class: the walk knows it is a list.
+                        None => ResultDtype::of_dtype(Dtype::List(Box::new(unknown_dtype()))),
+                    })
+                });
+                Verdict::Allowed(match class_alone {
+                    Some(result) => allowance.with_result_dtype(result),
+                    None => allowance,
+                })
+            }
+            other => other,
+        };
         if matches!(
             &verdict,
             Verdict::Allowed(found) if matches!(found.can_end(), Ending::NotKnown(Unknown::AnUnnestAsAKey))
@@ -1749,26 +1792,35 @@ impl Walker<'_> {
             }
             Verdict::Allowed(allowance) => allowance,
         };
-        // Arrays that meet and give an array, or that one is looked up in, are of one width, which
-        // is known: Polars refuses a sum of arrays of two widths or to look one up in the other,
-        // and gives a list where it fills one with the other. What an array is partitioned or
-        // sorted by does not meet it.
+        // Arrays that meet and give an array, or that one is looked up in, or that are joined into a
+        // list or multiplied, are of one width, which is known: Polars refuses a sum of arrays of two
+        // widths or to look one up in the other, and gives a list where it fills one with the other.
+        // What an array is partitioned or sorted by does not meet it.
+        // An array of nothing but nulls that `concat` joins as an operand is a null for each of its
+        // places, whatever its width, which Polars takes beside an array of any width. As the array
+        // the call follows it is the width it is: Polars refuses it beside an array of another.
+        let joins_nulls = |dtype: Option<Representative>| {
+            entry.id().as_str() == "Expr.list.concat"
+                && dtype == Some(Representative::Array(Inner::Null))
+        };
         if (matches!(
             allowance.result().and_then(ResultDtype::class),
             Some(Representative::Array(_))
-        ) || entry.id().as_str() == "Expr.is_in")
-            && matches!(
-                &cur,
-                Cur::Value {
-                    dtype: Some(Representative::Array(_)),
-                    ..
-                }
-            )
-        {
+        ) || matches!(
+            entry.id().as_str(),
+            "Expr.is_in" | "Expr.list.concat" | "Expr.arr.dot"
+        )) && matches!(
+            &cur,
+            Cur::Value {
+                dtype: Some(Representative::Array(_)),
+                ..
+            }
+        ) {
             let met: Vec<Option<usize>> = arguments
                 .iter()
                 .filter(|(name, operand)| {
                     matches!(operand.dtype, Some(Representative::Array(_)))
+                        && !joins_nulls(operand.dtype)
                         && meets_the_receiver(entry, name)
                 })
                 .map(|(_, operand)| operand.width)
@@ -2121,6 +2173,28 @@ impl Walker<'_> {
 /// given: a correlation or a covariance of two columns is one number.
 fn gives_one_value(function: &str) -> bool {
     matches!(function, "polars.corr" | "polars.cov")
+}
+
+/// Whether a dtype holds an array at some depth of its lists, whose width the class does not say.
+fn holds_an_array(dtype: &Dtype) -> bool {
+    match dtype {
+        Dtype::Array(..) => true,
+        Dtype::List(element) => holds_an_array(element),
+        _ => false,
+    }
+}
+
+/// Whether the method joins two lists, or meets their elements as sets, and gives a list of what it
+/// meets: `list.concat` and the four set methods of lists.
+fn is_a_meeting_of_lists(entry: &str) -> bool {
+    matches!(
+        entry,
+        "Expr.list.concat"
+            | "Expr.list.set_union"
+            | "Expr.list.set_difference"
+            | "Expr.list.set_intersection"
+            | "Expr.list.set_symmetric_difference"
+    )
 }
 
 /// Whether a function that starts an expression from two expressions meets them in a count: they

@@ -167,6 +167,14 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                 {
                     expression_arg(lit(0))
                 }
+                // The first place of every list, as one list of the place, which Polars gathers
+                // from lists of any length at least one.
+                Kind::Expression(_)
+                    if entry.id().as_str() == "Expr.list.gather"
+                        && parameter.name() == "indices" =>
+                {
+                    expression_arg(concat_list([lit(0)]).expect("a list of one place"))
+                }
                 // The key a rolling window of a length of time, or an exponentially weighted method
                 // that follows time, follows: a moment of the table, which rises, whatever the
                 // values are.

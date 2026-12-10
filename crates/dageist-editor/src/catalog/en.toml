@@ -3105,6 +3105,14 @@ hint = "how many times the value occurs in each array"
 name = "element"
 label = "value"
 
+[entries."Expr.arr.dot"]
+name = "arr.dot"
+hint = "sum of the products of each array with another"
+
+[entries."Expr.arr.dot".parameters.other]
+name = "other"
+label = "other array"
+
 [entries."Expr.arr.first"]
 name = "arr.first"
 hint = "first value of each array"
@@ -3277,6 +3285,14 @@ hint = "place of the largest value of each list"
 name = "list.arg_min"
 hint = "place of the smallest value of each list"
 
+[entries."Expr.list.concat"]
+name = "list.concat"
+hint = "each list followed by the elements of others"
+
+[entries."Expr.list.concat".parameters.other]
+name = "other"
+label = "other lists"
+
 [entries."Expr.list.contains"]
 name = "list.contains"
 hint = "whether each list holds the value"
@@ -3320,6 +3336,18 @@ hint = "each list without its empty values"
 [entries."Expr.list.first"]
 name = "list.first"
 hint = "first value of each list"
+
+[entries."Expr.list.gather"]
+name = "list.gather"
+hint = "the values at the places of each list"
+
+[entries."Expr.list.gather".parameters.indices]
+name = "indices"
+label = "places"
+
+[entries."Expr.list.gather".parameters.null_on_oob]
+name = "null_on_oob"
+label = "empty past the end"
 
 [entries."Expr.list.gather_every"]
 name = "list.gather_every"
@@ -3396,6 +3424,38 @@ hint = "number of different values in each list"
 [entries."Expr.list.reverse"]
 name = "list.reverse"
 hint = "the values of each list in reverse order"
+
+[entries."Expr.list.set_difference"]
+name = "list.set_difference"
+hint = "the values of each list that the other list lacks"
+
+[entries."Expr.list.set_difference".parameters.other]
+name = "other"
+label = "other list"
+
+[entries."Expr.list.set_intersection"]
+name = "list.set_intersection"
+hint = "the values that each list shares with the other list"
+
+[entries."Expr.list.set_intersection".parameters.other]
+name = "other"
+label = "other list"
+
+[entries."Expr.list.set_symmetric_difference"]
+name = "list.set_symmetric_difference"
+hint = "the values that only one of each list and the other list holds"
+
+[entries."Expr.list.set_symmetric_difference".parameters.other]
+name = "other"
+label = "other list"
+
+[entries."Expr.list.set_union"]
+name = "list.set_union"
+hint = "the values that each list or the other list holds"
+
+[entries."Expr.list.set_union".parameters.other]
+name = "other"
+label = "other list"
 
 [entries."Expr.list.shift"]
 name = "list.shift"

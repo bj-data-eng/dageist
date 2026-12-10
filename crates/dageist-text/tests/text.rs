@@ -537,3 +537,117 @@ fn what_lit_cannot_hold_is_refused_with_the_kinds_it_takes_a_list_of_them_among_
         "{reason}"
     );
 }
+
+#[test]
+fn the_methods_that_take_another_list_are_written_as_python_takes_them_and_read_back() {
+    for text in [
+        "lf.with_columns(pl.col(\"a\").list.set_union(pl.col(\"b\")))\n",
+        "lf.with_columns(pl.col(\"a\").list.set_difference(pl.lit([1, 2])))\n",
+        "lf.with_columns(pl.col(\"a\").list.set_intersection(pl.col(\"b\")))\n",
+        "lf.with_columns(pl.col(\"a\").list.set_symmetric_difference(pl.col(\"b\")))\n",
+        "lf.with_columns(pl.col(\"a\").list.concat([pl.col(\"b\"), pl.col(\"c\")]))\n",
+        "lf.with_columns(pl.col(\"a\").list.concat(pl.lit([1, 2])))\n",
+        "lf.with_columns(pl.col(\"a\").list.gather(pl.col(\"i\")))\n",
+        "lf.with_columns(pl.col(\"a\").list.gather(pl.lit([0, 2]), null_on_oob=True))\n",
+        "lf.with_columns(pl.col(\"a\").arr.dot(pl.col(\"b\")))\n",
+        "lf.with_columns(pl.col(\"a\").arr.dot(pl.lit([1, 2]).list.to_array(2)))\n",
+    ] {
+        let document = read(text, TimeZonePolicy::Validate)
+            .unwrap_or_else(|problem| panic!("{text}: {problem:?}"));
+        assert_eq!(write(&document).expect("written"), text);
+        assert_eq!(
+            read(
+                &write(&document).expect("written"),
+                TimeZonePolicy::Validate
+            )
+            .expect("read"),
+            document
+        );
+    }
+}
+
+#[test]
+fn a_list_of_plain_values_given_to_a_method_that_takes_another_list_is_the_list_typed_in_python_reads()
+ {
+    // Python reads `[1, 2]` given where it takes another list or the places to gather as the list
+    // typed in that `pl.lit([1, 2])` is, one value, and not as two numbers each an expression.
+    for (bare, typed) in [
+        (
+            "lf.with_columns(pl.col(\"a\").list.set_union([1, 2]))\n",
+            "lf.with_columns(pl.col(\"a\").list.set_union(pl.lit([1, 2])))\n",
+        ),
+        (
+            "lf.with_columns(pl.col(\"a\").list.set_difference([\"x\", None]))\n",
+            "lf.with_columns(pl.col(\"a\").list.set_difference(pl.lit([\"x\", None])))\n",
+        ),
+        (
+            "lf.with_columns(pl.col(\"a\").list.set_intersection([1.5, 2]))\n",
+            "lf.with_columns(pl.col(\"a\").list.set_intersection(pl.lit([1.5, 2])))\n",
+        ),
+        (
+            "lf.with_columns(pl.col(\"a\").list.set_symmetric_difference([True, False]))\n",
+            "lf.with_columns(pl.col(\"a\").list.set_symmetric_difference(pl.lit([True, False])))\n",
+        ),
+        (
+            "lf.with_columns(pl.col(\"a\").list.concat([1, 2]))\n",
+            "lf.with_columns(pl.col(\"a\").list.concat(pl.lit([1, 2])))\n",
+        ),
+        (
+            "lf.with_columns(pl.col(\"a\").list.gather([0, 2], null_on_oob=True))\n",
+            "lf.with_columns(pl.col(\"a\").list.gather(pl.lit([0, 2]), null_on_oob=True))\n",
+        ),
+        (
+            "lf.with_columns(pl.col(\"a\").arr.dot([1, 2]))\n",
+            "lf.with_columns(pl.col(\"a\").arr.dot(pl.lit([1, 2]).list.to_array(2)))\n",
+        ),
+    ] {
+        let from_bare = read(bare, TimeZonePolicy::Validate)
+            .unwrap_or_else(|problem| panic!("{bare}: {problem:?}"));
+        let from_typed = read(typed, TimeZonePolicy::Validate)
+            .unwrap_or_else(|problem| panic!("{typed}: {problem:?}"));
+        assert_eq!(from_bare, from_typed, "{bare}");
+        assert_eq!(write(&from_bare).expect("written"), typed);
+    }
+}
+
+#[test]
+fn a_list_given_to_concat_that_holds_an_expression_is_still_several_values() {
+    let text = "lf.with_columns(pl.col(\"a\").list.concat([pl.col(\"b\"), 1]))\n";
+    let document = read(text, TimeZonePolicy::Validate).expect("read");
+    assert_eq!(write(&document).expect("written"), text);
+}
+
+#[test]
+fn a_list_of_texts_given_to_concat_is_refused_and_never_read_as_a_list_typed_in() {
+    // Python reads a list whose first item is a text as columns to join, and only a list of other
+    // plain values as one more list. The reader takes no text as a column, so it refuses `["b", "c"]`
+    // as a text where an expression goes, and reads it as no list typed in, which would be another
+    // meaning than Python's.
+    let refused = read(
+        "lf.with_columns(pl.col(\"a\").list.concat([\"b\", \"c\"]))\n",
+        TimeZonePolicy::Validate,
+    )
+    .expect_err("a list of texts is no list of columns");
+    assert!(
+        matches!(refused.problem(), Problem::TextForAnExpression),
+        "{:?}",
+        refused.problem()
+    );
+    // The columns it stands for, written as columns, are read, and are no list typed in.
+    let columns = "lf.with_columns(pl.col(\"a\").list.concat([pl.col(\"b\"), pl.col(\"c\")]))\n";
+    let typed = "lf.with_columns(pl.col(\"a\").list.concat(pl.lit([\"b\", \"c\"])))\n";
+    let columns = read(columns, TimeZonePolicy::Validate).expect("read");
+    let typed = read(typed, TimeZonePolicy::Validate).expect("read");
+    assert_ne!(columns, typed);
+    // A first item that is a number makes the whole list one typed in, a text among the rest too.
+    let numbers_first = read(
+        "lf.with_columns(pl.col(\"a\").list.concat([1, \"b\"]))\n",
+        TimeZonePolicy::Validate,
+    )
+    .expect("read");
+    let written = write(&numbers_first).expect("written");
+    assert_eq!(
+        written,
+        "lf.with_columns(pl.col(\"a\").list.concat(pl.lit([1, \"b\"])))\n"
+    );
+}
