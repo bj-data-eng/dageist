@@ -223,7 +223,9 @@ pub enum Rule {
     /// unwrap of the cast that failed.
     PlaceIsNotAStruct,
     /// Arrays that meet and give an array are of one width, which is known: Polars refuses to add
-    /// arrays of two widths and gives a list where it fills one with the other.
+    /// arrays of two widths, and to multiply them by their positions when it works out the schema; it
+    /// refuses to join them into a list only where the rows run, and takes them on a table with none.
+    /// It gives a list where it fills one with the other.
     ArraysMeetAtOneWidth,
     /// The least and the greatest value of a dtype, `lower_bound` and `upper_bound`, are not asked of a
     /// number typed without a dtype, or what keeps it open: Polars cannot say the bound of the open
@@ -424,11 +426,19 @@ pub enum Rule {
     /// text, on a table with rows or none, in both its engines. A format that is not exact, and the
     /// format of a time of day, Polars does not compile so.
     TimeFormatIsReadable,
+    /// A number typed in without a dtype is not given where Polars takes a list or an array of another
+    /// expression: as the places `list.gather` takes, as the other array of `arr.dot`, or as the value
+    /// that `list.concat` joins to an array. Polars refuses it, whatever the rows, in both its engines:
+    /// for `list.gather` and `arr.dot` when it works out the schema, as a flat value where a list of
+    /// whole numbers or an array is wanted; for `list.concat` when the step runs, even on a table with
+    /// no rows, as a value of no supertype with the array, for it works out the schema as a list of an
+    /// unknown dtype.
+    FlatNumberIsNoList,
 }
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 69] = [
+    pub const ALL: [Self; 70] = [
         Self::AngleIsNotOfAStruct,
         Self::AppendWithoutUpcastMeetsOneDtype,
         Self::ArrayCutIsOfAConstant,
@@ -448,6 +458,7 @@ impl Rule {
         Self::FieldIsOfTheStruct,
         Self::FieldNamesFitTheStruct,
         Self::FilterPredicateIsBoolean,
+        Self::FlatNumberIsNoList,
         Self::FoldedFunctionIsNoJoinKey,
         Self::FormatPlacesAreTheArguments,
         Self::GroupKeysDependOnTheTable,
@@ -526,6 +537,7 @@ impl Rule {
             Self::FieldIsOfTheStruct => "field-is-of-the-struct",
             Self::FieldNamesFitTheStruct => "field-names-fit-the-struct",
             Self::FilterPredicateIsBoolean => "filter-predicate-is-boolean",
+            Self::FlatNumberIsNoList => "flat-number-is-no-list",
             Self::FoldedFunctionIsNoJoinKey => "folded-function-is-no-join-key",
             Self::GroupKeysDependOnTheTable => "group-keys-depend-on-the-table",
             Self::GroupWindowReadsTheTable => "group-window-reads-the-table",

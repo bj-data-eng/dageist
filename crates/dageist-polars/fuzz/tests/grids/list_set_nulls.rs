@@ -52,7 +52,7 @@
 //!   from.
 
 use dageist_catalog::allowed::{Context, Nested, Outer};
-use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Verdicts};
+use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::doc::{self, call, chain, column, many, named, then, whole};
 use dageist_polars_fuzz::judge::{Case, Connections, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::Written;
@@ -563,9 +563,160 @@ fn set_nulls_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
+/// The labels of the nulls the grid crosses that are one value: a literal with no dtype, one typed
+/// and one cast, and the conditions whose predicate is a literal or an aggregate.
+fn one_value_nulls() -> Vec<String> {
+    Given::all()
+        .into_iter()
+        .filter(|(_, given)| {
+            matches!(
+                given,
+                Given::Untyped
+                    | Given::Typed
+                    | Given::Cast
+                    | Given::Condition(Predicate::Literal | Predicate::Aggregate, _)
+            )
+        })
+        .map(|(label, _)| label)
+        .collect()
+}
+
 /// What the grid leaves to a `Known` line.
 fn known() -> Vec<Known<Kind>> {
-    Vec::new()
+    let mut one_value = one_value_nulls();
+    one_value.push("the first of a column of lists, diff by 0".to_owned());
+    let at_then: Vec<String> = Given::all()
+        .into_iter()
+        .filter(|(_, given)| matches!(given, Given::Condition(_, false)))
+        .map(|(label, _)| label)
+        .collect();
+    vec![
+        // The Polars bug candidates: the walk models what Polars is meant to accept, which is a set
+        // beside a null of one value and beside the values that make a validity of the wrong length.
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new().one_of("null", one_value),
+            "Polars means to accept a set beside a null or a value that is no list of its rows, and its \
+             kernel reads the validity of the one value beside the validity of the lists of many rows or \
+             groups and panics, in the places and after the calls its engines decide (a Polars bug \
+             candidate, #292)",
+        )
+        .saying_one_of(&[
+            "validity mask length must match the number of values",
+            "assertion `left == right` failed",
+        ]),
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new()
+                .one_of(
+                    "null",
+                    [
+                        "a condition on a column, a null and a null",
+                        "a condition on a column, a null alone",
+                    ],
+                )
+                .is("place", "window over one value")
+                .is("tail", "first"),
+            "Polars means to accept a set beside a null for each row, and in a window over one value, \
+             which makes one group of the table, its kernel panics on the validity of the lists of the \
+             group once `first` follows the call (a Polars bug candidate, #292)",
+        )
+        .saying("assertion `left == right` failed"),
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new().one_of(
+                "null",
+                [
+                    "the first of a column of lists, floordiv one",
+                    "the first of a column of lists, truncdiv one",
+                ],
+            ),
+            "`floordiv` and `truncdiv` of the first of a column of lists by a number run alone in every \
+             place, and beside a set Polars panics on an assertion about lengths in the places and \
+             after the calls its engines decide, its in-memory engine in more of them than its \
+             streaming engine (a Polars bug candidate, #292)",
+        )
+        .saying("assertion `left == right` failed"),
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new().is(
+                "null",
+                "the first of a column of lists, list.head by is_empty of a typed null",
+            ),
+            "Polars means to accept a count that is the `is_empty` of a typed null, which it takes in a \
+             select and panics on in a group by and a window (`entered unreachable code`), where a \
+             count that reads a column and a literal run in all three (a Polars bug candidate, #292)",
+        )
+        .saying("entered unreachable code"),
+        // What the walk cannot tell or refuses of the places and calls around the set.
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().is("side", "receiver").one_of("null", at_then),
+            "the walk allows a method only after a condition that is ended, where Polars takes one left \
+             at its `then`: stricter by design",
+        )
+        .saying("a method cannot follow a condition that is at its then"),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new().is("tail", "implode"),
+            "the walk gives what `implode` makes of a list, a list of lists, no dtype to follow into a \
+             window, a condition or a predicate, where Polars settles it (#237)",
+        )
+        .saying("is not known"),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new().is("null", "an imploded typed null added to the first of a column"),
+            "`implode` of a typed null list is a list of lists, which the tables have no class for, so \
+             the walk gives no dtype to what an operator makes of it, where Polars settles it (#237)",
+        )
+        .saying("the dtype before Expr.add is not known"),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new().is("null", "a null cast to a list"),
+            "the walk gives a null cast to a list no dtype to meet the other list with, where Polars \
+             settles it (#228)",
+        )
+        .saying("is not known"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().is("place", "filter > condition.value"),
+            "the walk refuses a condition that gives the predicate of a filter and a null for the \
+             other rows by the rule filter-predicate-is-boolean, whatever the call is: Polars takes \
+             the condition as a Boolean, and the call is not why it is refused",
+        )
+        .saying("rule filter-predicate-is-boolean"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().is("place", "pivot aggregate"),
+            "the tables measure a set method in a pivot's aggregate on the rows of the table, where \
+             Polars' kernel asserts that the two lists are as many as one another and panics on the \
+             group of one beside the lists of the table, and the walk keeps the refusal the tables \
+             record: the data decide, and the panic is a Polars bug candidate (#292)",
+        )
+        .saying("Polars panicked"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of(
+                    "null",
+                    [
+                        "a null whole number imploded",
+                        "the first of a column of lists, diff by 0",
+                    ],
+                )
+                .one_of(
+                    "place",
+                    [
+                        "aggregate > over.order_by",
+                        "aggregate > over.partition_by",
+                        "join_left",
+                    ],
+                ),
+            "`diff` and `implode` are not elementwise, so the tables refuse them as the key of a window \
+             in an aggregate and of a join where Polars takes the value of a list: stricter by design",
+        )
+        .saying_one_of(&["non-elementwise", "must be elementwise"]),
+    ]
 }
 
 #[test]

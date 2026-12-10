@@ -3,13 +3,14 @@
 //! the front or as many values before the end as the count is, which Polars' own methods write the
 //! same way, and `arr.slice`, `head` and `tail` give a list unless `as_array` asks for an array.
 
+use polars::lazy::dsl::concat_list;
 use polars::prelude::{DataType, Expr, NULL, Operator, PolarsResult, lit};
 use polars::series::ops::NullBehavior;
 
 use dageist_catalog::choices::NULL_BEHAVIOR;
 use dageist_engine_contract::BuildError;
 
-use super::{Argument, Arguments, builders::reading::index};
+use super::{Argument, Arguments, backend_error, builders::reading::index};
 
 type Built = Result<Expr, BuildError>;
 
@@ -63,6 +64,52 @@ fn cut(
         expected: "a cut Polars makes".into(),
         found: error.to_string().into(),
     })
+}
+
+/// `concat`, which Python builds as `concat_list([self, *other])`.
+pub(super) fn list_concat(expr: Expr, arguments: &Arguments) -> Built {
+    if arguments.get("other").is_none() {
+        return Err(BuildError::Missing {
+            parameter: "other".into(),
+        });
+    }
+    let mut exprs = vec![expr];
+    exprs.extend(arguments.expressions("other")?);
+    concat_list(exprs).map_err(backend_error)
+}
+
+/// `dot`, the sum of the products of the elements of two arrays at the same places.
+pub(super) fn arr_dot(expr: Expr, arguments: &Arguments) -> Built {
+    Ok(expr.arr().dot(arguments.required_expression("other")?))
+}
+
+pub(super) fn list_gather(expr: Expr, arguments: &Arguments) -> Built {
+    Ok(expr.list().gather(
+        arguments.required_expression("indices")?,
+        arguments.flag("null_on_oob", false)?,
+    ))
+}
+
+pub(super) fn list_set_union(expr: Expr, arguments: &Arguments) -> Built {
+    Ok(expr.list().union(arguments.required_expression("other")?))
+}
+
+pub(super) fn list_set_difference(expr: Expr, arguments: &Arguments) -> Built {
+    Ok(expr
+        .list()
+        .set_difference(arguments.required_expression("other")?))
+}
+
+pub(super) fn list_set_intersection(expr: Expr, arguments: &Arguments) -> Built {
+    Ok(expr
+        .list()
+        .set_intersection(arguments.required_expression("other")?))
+}
+
+pub(super) fn list_set_symmetric_difference(expr: Expr, arguments: &Arguments) -> Built {
+    Ok(expr
+        .list()
+        .set_symmetric_difference(arguments.required_expression("other")?))
 }
 
 pub(super) fn list_contains(expr: Expr, arguments: &Arguments) -> Built {

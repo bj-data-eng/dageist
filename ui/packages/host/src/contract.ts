@@ -729,6 +729,7 @@ export const RULE_NAMES = [
   'holidays-are-a-list-of-dates',
   'week-mask-has-a-business-day',
   'week-mask-is-seven-flags',
+  'flat-number-is-no-list',
 ] as const;
 
 /** The name of a rule the engine holds that Polars does not. */

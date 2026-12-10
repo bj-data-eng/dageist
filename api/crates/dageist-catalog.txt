@@ -100,7 +100,7 @@ pub const dageist_catalog::allowed::table::CORE_NESTED: [dageist_catalog::allowe
 pub const dageist_catalog::allowed::table::COUNTS: &str
 pub const dageist_catalog::allowed::table::DTYPES: &str
 pub const dageist_catalog::allowed::table::MEETING: [&str; 16]
-pub const dageist_catalog::allowed::table::NOT_MEASURED: [(&str, &str); 17]
+pub const dageist_catalog::allowed::table::NOT_MEASURED: [(&str, &str); 18]
 pub const dageist_catalog::allowed::table::OPTIONS: &str
 pub const dageist_catalog::allowed::table::SENSITIVE: [&str; 47]
 pub fn dageist_catalog::allowed::table::dtype_name(dtype: &dageist_engine_contract::types::Dtype) -> alloc::string::String
@@ -670,6 +670,7 @@ pub dageist_catalog::Role::Filler
 pub dageist_catalog::Role::Length
 pub dageist_catalog::Role::Member
 pub dageist_catalog::Role::Operand
+pub dageist_catalog::Role::Peer
 pub dageist_catalog::Role::Plain
 pub dageist_catalog::Role::RoundedDivisor
 pub dageist_catalog::Role::Share

@@ -57,7 +57,7 @@
 #   array-cut-is-of-a-constant: the offset and the length of the first values, the last values and a part of an array cut as an array, with `as_array` set, are constant whole numbers: Polars reads them from the expressions as they are typed, refuses a column, a number with a fraction typed in without a whole number dtype, a text or a null when it builds the expression, saying that the offset or the length must be a constant whole number, and panics where one is a calculation, a sum or a product of numbers typed in, or a difference past the whole numbers.
 #   array-place-is-in-the-width: a place typed in as a whole number that `get` reads of each array lies within the width of the array unless `null_on_oob` is set: Polars refuses a place beyond it, as `get(3)` and `get(-4)` of arrays of three are, where it reads the schema.
 #   array-cut-keeps-its-dtype: the first values, the last values and a part of an array of moments, dates, times, lengths of time or decimals are not cut as an array, with `as_array` set: Polars gives the schema of the array it makes the dtype of its elements, and the rows of it the whole numbers they are stored as.
-#   arrays-meet-at-one-width: arrays that meet, as the operands of a method or the values of a condition, and give an array, or that one is looked up in, must be of one width, which must be known: Polars refuses to add arrays of two widths or to look one up in the other, and gives a list where it fills one with the other or takes one for a value of a condition and the other for another.
+#   arrays-meet-at-one-width: arrays that meet, as the operands of a method or the values of a condition, and give an array, or that one is looked up in, or that `list.concat` joins into a list, or `arr.dot` multiplies by their positions, must be of one width, which must be known: Polars refuses to add arrays of two widths or to look one up in the other, and `arr.dot` of two widths when it works out the schema, whatever the rows, in both its engines; it refuses `list.concat` of two widths only where the rows run, in both its engines, and takes it on a table with none, which the rule refuses all the same (an array of nothing but nulls that `list.concat` is given as an operand is free of the width, and the one it follows is not); it gives a list where it fills one with the other or takes one for a value of a condition and the other for another.
 #   bound-needs-a-dtype: `lower_bound` and `upper_bound` may not be asked of a number typed without a dtype, or one that the calls that keep it open make of it: Polars cannot say the bound of the open dtype it keeps such a number as, and refuses it when it plans the step, whatever the values, in both its engines, on a table with rows or none; give the number a dtype, as `pl.lit(1, dtype=pl.Int64)` does, or ask a column.
 #   concat-arr-meets-one-dtype: the expressions that `concat_arr` gathers into an array are of one dtype, to the unit, the zone and the precision they are counted in: Polars refuses moments or lengths of time in two units, decimals of two precisions and a number typed without a dtype beside any other, where it reads their dtypes before it reads a row, in both its engines, whatever the values, on a table with rows or none; arrays of different widths are gathered into one as wide as all of them together, and the dtypes that differ by more than that are the ones the tables say it refuses.
 #   condition-predicate-is-boolean: a condition's predicate must be Boolean.
@@ -71,6 +71,7 @@
 #   field-is-of-the-struct: a field that a method reads or drops must be one of the fields of the struct it follows: Polars refuses a name that is none, as one that was renamed or dropped before is.
 #   field-names-fit-the-struct: the names given to the fields of a struct must be as many as its fields where it is renamed, or as the places of the array it is made of, and no two fields of a struct may be named alike: Polars refuses names of another number and two fields of one name.
 #   filter-predicate-is-boolean: a filter's predicate must be Boolean.
+#   flat-number-is-no-list: a number typed without a dtype is not given as the places `list.gather` takes, as the other array of `arr.dot`, or beside an array that `list.concat` joins it to: Polars refuses `list.gather` and `arr.dot` of it when it works out the schema, as a flat value where a list of whole numbers or an array is wanted (`indices must be a list of integers, not a flat dyn int`, `arr.dot expects Array inputs, got dyn int`), and `list.concat` of it when the step runs, as a value that has no supertype with the array, even on a table with no rows, for it works out the schema as a list of an unknown dtype, all of them whatever the values and in both its engines; type it in as a list, or as an array with `to_array`, or take the column.
 #   folded-function-is-no-join-key: a moment or a length of time made of numbers typed in is folded by Polars into a literal named by an alias, which a join's key may not hold: give it a column among its parts, or make it in a step before the join.
 #   format-places-are-the-arguments: the template `format` writes holds one `{}` place for each expression it is given, writes a brace as itself by doubling it, and holds no other place: Polars refuses a place for which no expression is given, an expression for which there is no place, and a brace that opens or closes nothing, when the call is built, in both its engines, whatever the values, on a table with rows or none, and the numbered, named and specified places that it also reads are not offered.
 #   group-keys-depend-on-the-table: a group by that goes on to count its groups needs a key that depends on the table, or keys that are one value each: where no key depends on the table, as a column, a selection of columns, the length of the table, a window over its rows, a rolling window and the field of a struct do, and one is not one value, as a range, a repeat, a linear space, a connected list, a literal's head, the value counts of a literal that are unnested or what is made of them value by value are not, Polars' streaming engine plans the groups by sizing them from a column of the table, and where every aggregate reads none either, as `len` does, the table has been pruned to no column and the plan panics on `input_schema.get_at_index(0).unwrap()` (`crates/polars-stream/src/physical_plan/lower_group_by.rs:1244`, Python Polars 2.2.0); the engine asks Polars' own analysis of each key against the table the step reads, as the group by is built, whether it depends on the table and whether it is one value, and a key Polars cannot resolve is not one value; a key that depends on the table, as a column does, or is one value, as a literal, an aggregate of values or a condition of literals is, and an aggregate of a column, of a literal, or none at all, give it a plan that works, where no key is a window, which `group-window-reads-the-table` refuses; give a key that reads a column, or make the values in a step before the group by.
@@ -130,7 +131,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 34470 combinations: 23792 allowed; 4614 refused when Polars resolved the schema, 6064 when it ran the rows, 0 when it ran the empty table.
+# 35100 combinations: 24220 allowed; 4684 refused when Polars resolved the schema, 6196 when it ran the rows, 0 when it ran the empty table.
 #
 ChainedThen.otherwise | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed -
 ChainedThen.otherwise | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed -
@@ -2652,6 +2653,96 @@ Expr.arr.count_matches | sort > over.partition_by | continues | Array(Int64, 2) 
 Expr.arr.count_matches | sort > over.partition_by | ends | Array(Int64, 2) | Int8 | - | allowed UInt32 many
 Expr.arr.count_matches | sort | continues | Array(Int64, 2) | Int8 | - | allowed UInt32 many
 Expr.arr.count_matches | sort | ends | Array(Int64, 2) | Int8 | - | allowed UInt32 many
+Expr.arr.dot | aggregate > condition.predicate | continues | Array(Int64, 2) | Array(Int64, 2) | condition-predicate-is-boolean | allowed Int64 many
+Expr.arr.dot | aggregate > condition.predicate | ends | Array(Int64, 2) | Array(Int64, 2) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `a`
+Expr.arr.dot | aggregate > condition.value | continues | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | aggregate > condition.value | ends | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | aggregate > over.order_by | continues | Array(Int64, 2) | Array(Int64, 2) | key-is-elementwise | allowed Int64 many
+Expr.arr.dot | aggregate > over.order_by | ends | Array(Int64, 2) | Array(Int64, 2) | key-is-elementwise | allowed Int64 many
+Expr.arr.dot | aggregate > over.partition_by | continues | Array(Int64, 2) | Array(Int64, 2) | key-is-elementwise | allowed Int64 many
+Expr.arr.dot | aggregate > over.partition_by | ends | Array(Int64, 2) | Array(Int64, 2) | key-is-elementwise | allowed Int64 many
+Expr.arr.dot | aggregate | continues | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | aggregate | ends | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | filter > condition.predicate | continues | Array(Int64, 2) | Array(Int64, 2) | condition-predicate-is-boolean | allowed Int64 many
+Expr.arr.dot | filter > condition.predicate | ends | Array(Int64, 2) | Array(Int64, 2) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `a`
+Expr.arr.dot | filter > condition.value | continues | Array(Int64, 2) | Array(Int64, 2) | filter-predicate-is-boolean | allowed Int64 many
+Expr.arr.dot | filter > condition.value | ends | Array(Int64, 2) | Array(Int64, 2) | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Int64`
+Expr.arr.dot | filter > over.order_by | continues | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | filter > over.order_by | ends | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | filter > over.partition_by | continues | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | filter > over.partition_by | ends | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | filter | continues | Array(Int64, 2) | Array(Int64, 2) | filter-predicate-is-boolean | allowed Int64 many
+Expr.arr.dot | filter | ends | Array(Int64, 2) | Array(Int64, 2) | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Int64`
+Expr.arr.dot | group_key > condition.predicate | continues | Array(Int64, 2) | Array(Int64, 2) | condition-predicate-is-boolean | allowed Int64 many
+Expr.arr.dot | group_key > condition.predicate | ends | Array(Int64, 2) | Array(Int64, 2) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `a`
+Expr.arr.dot | group_key > condition.value | continues | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | group_key > condition.value | ends | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | group_key > over.order_by | continues | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | group_key > over.order_by | ends | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | group_key > over.partition_by | continues | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | group_key > over.partition_by | ends | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | group_key | continues | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | group_key | ends | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | having > condition.predicate | continues | Array(Int64, 2) | Array(Int64, 2) | condition-predicate-is-boolean | allowed Int64 many
+Expr.arr.dot | having > condition.predicate | ends | Array(Int64, 2) | Array(Int64, 2) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `a`
+Expr.arr.dot | having > condition.value | continues | Array(Int64, 2) | Array(Int64, 2) | having-casts-to-boolean | allowed Int64 many
+Expr.arr.dot | having > condition.value | ends | Array(Int64, 2) | Array(Int64, 2) | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Int64', to: 'Boolean')
+Expr.arr.dot | having > over.order_by | continues | Array(Int64, 2) | Array(Int64, 2) | key-is-elementwise | allowed Int64 many
+Expr.arr.dot | having > over.order_by | ends | Array(Int64, 2) | Array(Int64, 2) | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.arr.dot | having > over.partition_by | continues | Array(Int64, 2) | Array(Int64, 2) | key-is-elementwise | allowed Int64 many
+Expr.arr.dot | having > over.partition_by | ends | Array(Int64, 2) | Array(Int64, 2) | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.arr.dot | having | continues | Array(Int64, 2) | Array(Int64, 2) | having-casts-to-boolean,having-gives-one-value | allowed Int64 many
+Expr.arr.dot | having | ends | Array(Int64, 2) | Array(Int64, 2) | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Int64', to: 'Boolean')
+Expr.arr.dot | join_left > condition.predicate | continues | Array(Int64, 2) | Array(Int64, 2) | condition-predicate-is-boolean | allowed Int64 many
+Expr.arr.dot | join_left > condition.predicate | ends | Array(Int64, 2) | Array(Int64, 2) | condition-predicate-is-boolean | allowed Int64 many
+Expr.arr.dot | join_left > condition.value | continues | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | join_left > condition.value | ends | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | join_left > over.order_by | continues | Array(Int64, 2) | Array(Int64, 2) | - | refused schema: all join key expressions must be elementwise.
+Expr.arr.dot | join_left > over.order_by | ends | Array(Int64, 2) | Array(Int64, 2) | - | refused schema: all join key expressions must be elementwise.
+Expr.arr.dot | join_left > over.partition_by | continues | Array(Int64, 2) | Array(Int64, 2) | - | refused schema: all join key expressions must be elementwise.
+Expr.arr.dot | join_left > over.partition_by | ends | Array(Int64, 2) | Array(Int64, 2) | - | refused schema: all join key expressions must be elementwise.
+Expr.arr.dot | join_left | continues | Array(Int64, 2) | Array(Int64, 2) | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.arr.dot | join_left | ends | Array(Int64, 2) | Array(Int64, 2) | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.arr.dot | join_right > condition.predicate | continues | Array(Int64, 2) | Array(Int64, 2) | condition-predicate-is-boolean | allowed Int64 many
+Expr.arr.dot | join_right > condition.predicate | ends | Array(Int64, 2) | Array(Int64, 2) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `ra`
+Expr.arr.dot | join_right > condition.value | continues | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | join_right > condition.value | ends | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | join_right > over.order_by | continues | Array(Int64, 2) | Array(Int64, 2) | - | refused schema: all join key expressions must be elementwise.
+Expr.arr.dot | join_right > over.order_by | ends | Array(Int64, 2) | Array(Int64, 2) | - | refused schema: all join key expressions must be elementwise.
+Expr.arr.dot | join_right > over.partition_by | continues | Array(Int64, 2) | Array(Int64, 2) | - | refused schema: all join key expressions must be elementwise.
+Expr.arr.dot | join_right > over.partition_by | ends | Array(Int64, 2) | Array(Int64, 2) | - | refused schema: all join key expressions must be elementwise.
+Expr.arr.dot | join_right | continues | Array(Int64, 2) | Array(Int64, 2) | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.arr.dot | join_right | ends | Array(Int64, 2) | Array(Int64, 2) | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.arr.dot | pivot_aggregate > condition.predicate | continues | Array(Int64, 2) | Array(Int64, 2) | condition-predicate-is-boolean | allowed Int64 many
+Expr.arr.dot | pivot_aggregate > condition.predicate | ends | Array(Int64, 2) | Array(Int64, 2) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `a`
+Expr.arr.dot | pivot_aggregate > condition.value | continues | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | pivot_aggregate > condition.value | ends | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | pivot_aggregate > over.order_by | continues | Array(Int64, 2) | Array(Int64, 2) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.arr.dot | pivot_aggregate > over.order_by | ends | Array(Int64, 2) | Array(Int64, 2) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.arr.dot | pivot_aggregate > over.partition_by | continues | Array(Int64, 2) | Array(Int64, 2) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.arr.dot | pivot_aggregate > over.partition_by | ends | Array(Int64, 2) | Array(Int64, 2) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.arr.dot | pivot_aggregate | continues | Array(Int64, 2) | Array(Int64, 2) | pivot-aggregate-gives-one-value | allowed Int64 many
+Expr.arr.dot | pivot_aggregate | ends | Array(Int64, 2) | Array(Int64, 2) | pivot-aggregate-gives-one-value | allowed Int64 many
+Expr.arr.dot | select > condition.predicate | continues | Array(Int64, 2) | Array(Int64, 2) | condition-predicate-is-boolean | allowed Int64 many
+Expr.arr.dot | select > condition.predicate | ends | Array(Int64, 2) | Array(Int64, 2) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `a`
+Expr.arr.dot | select > condition.value | continues | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | select > condition.value | ends | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | select > over.order_by | continues | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | select > over.order_by | ends | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | select > over.partition_by | continues | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | select > over.partition_by | ends | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | select | continues | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | select | ends | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | sort > condition.predicate | continues | Array(Int64, 2) | Array(Int64, 2) | condition-predicate-is-boolean | allowed Int64 many
+Expr.arr.dot | sort > condition.predicate | ends | Array(Int64, 2) | Array(Int64, 2) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `a`
+Expr.arr.dot | sort > condition.value | continues | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | sort > condition.value | ends | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | sort > over.order_by | continues | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | sort > over.order_by | ends | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | sort > over.partition_by | continues | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | sort > over.partition_by | ends | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | sort | continues | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
+Expr.arr.dot | sort | ends | Array(Int64, 2) | Array(Int64, 2) | - | allowed Int64 many
 Expr.arr.first | aggregate > condition.predicate | continues | Array(Int64, 2) | - | condition-predicate-is-boolean | allowed Int64 many
 Expr.arr.first | aggregate > condition.predicate | ends | Array(Boolean, 2) | - | condition-predicate-is-boolean | allowed Boolean many
 Expr.arr.first | aggregate > condition.value | continues | Array(Int64, 2) | - | - | allowed Int64 many
@@ -16602,6 +16693,96 @@ Expr.list.arg_min | sort > over.partition_by | continues | List(Int64) | - | - |
 Expr.list.arg_min | sort > over.partition_by | ends | List(Int64) | - | - | allowed UInt32 many
 Expr.list.arg_min | sort | continues | List(Int64) | - | - | allowed UInt32 many
 Expr.list.arg_min | sort | ends | List(Int64) | - | - | allowed UInt32 many
+Expr.list.concat | aggregate > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.concat | aggregate > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.concat | aggregate > condition.value | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | aggregate > condition.value | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | aggregate > over.order_by | continues | Int64 | Int64 | key-is-elementwise | allowed List(Int64) many
+Expr.list.concat | aggregate > over.order_by | ends | Int64 | Int64 | key-is-elementwise | allowed List(Int64) many
+Expr.list.concat | aggregate > over.partition_by | continues | Int64 | Int64 | key-is-elementwise | allowed List(Int64) many
+Expr.list.concat | aggregate > over.partition_by | ends | Int64 | Int64 | key-is-elementwise | allowed List(Int64) many
+Expr.list.concat | aggregate | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | aggregate | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | filter > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.concat | filter > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.concat | filter > condition.value | continues | Int64 | Int64 | filter-predicate-is-boolean | allowed List(Int64) many
+Expr.list.concat | filter > condition.value | ends | Int64 | Int64 | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `List(Int64)`
+Expr.list.concat | filter > over.order_by | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | filter > over.order_by | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | filter > over.partition_by | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | filter > over.partition_by | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | filter | continues | Int64 | Int64 | filter-predicate-is-boolean | allowed List(Int64) many
+Expr.list.concat | filter | ends | Int64 | Int64 | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `List(Int64)`
+Expr.list.concat | group_key > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.concat | group_key > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.concat | group_key > condition.value | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | group_key > condition.value | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | group_key > over.order_by | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | group_key > over.order_by | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | group_key > over.partition_by | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | group_key > over.partition_by | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | group_key | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | group_key | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | having > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.concat | having > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.concat | having > condition.value | continues | Int64 | Int64 | having-casts-to-boolean | allowed List(Int64) many
+Expr.list.concat | having > condition.value | ends | Int64 | Int64 | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'List(Int64)', to: 'Boolean')
+Expr.list.concat | having > over.order_by | continues | Int64 | Int64 | key-is-elementwise | allowed List(Int64) many
+Expr.list.concat | having > over.order_by | ends | Int64 | Int64 | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.list.concat | having > over.partition_by | continues | Int64 | Int64 | key-is-elementwise | allowed List(Int64) many
+Expr.list.concat | having > over.partition_by | ends | Int64 | Int64 | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.list.concat | having | continues | Int64 | Int64 | having-casts-to-boolean,having-gives-one-value | allowed List(Int64) many
+Expr.list.concat | having | ends | Int64 | Int64 | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'List(Int64)', to: 'Boolean')
+Expr.list.concat | join_left > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.concat | join_left > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.concat | join_left > condition.value | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | join_left > condition.value | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | join_left > over.order_by | continues | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.list.concat | join_left > over.order_by | ends | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.list.concat | join_left > over.partition_by | continues | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.list.concat | join_left > over.partition_by | ends | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.list.concat | join_left | continues | Int64 | Int64 | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+Expr.list.concat | join_left | ends | Int64 | Int64 | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+Expr.list.concat | join_right > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.concat | join_right > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `ra`
+Expr.list.concat | join_right > condition.value | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | join_right > condition.value | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | join_right > over.order_by | continues | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.list.concat | join_right > over.order_by | ends | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.list.concat | join_right > over.partition_by | continues | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.list.concat | join_right > over.partition_by | ends | Int64 | Int64 | - | refused schema: all join key expressions must be elementwise.
+Expr.list.concat | join_right | continues | Int64 | Int64 | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+Expr.list.concat | join_right | ends | Int64 | Int64 | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+Expr.list.concat | pivot_aggregate > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.concat | pivot_aggregate > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.concat | pivot_aggregate > condition.value | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | pivot_aggregate > condition.value | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | pivot_aggregate > over.order_by | continues | Int64 | Int64 | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.list.concat | pivot_aggregate > over.order_by | ends | Int64 | Int64 | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.list.concat | pivot_aggregate > over.partition_by | continues | Int64 | Int64 | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.list.concat | pivot_aggregate > over.partition_by | ends | Int64 | Int64 | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.list.concat | pivot_aggregate | continues | Int64 | Int64 | pivot-aggregate-gives-one-value | allowed List(Int64) many
+Expr.list.concat | pivot_aggregate | ends | Int64 | Int64 | pivot-aggregate-gives-one-value | allowed List(Int64) many
+Expr.list.concat | select > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.concat | select > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.concat | select > condition.value | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | select > condition.value | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | select > over.order_by | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | select > over.order_by | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | select > over.partition_by | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | select > over.partition_by | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | select | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | select | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | sort > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.concat | sort > condition.predicate | ends | Int64 | Int64 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.concat | sort > condition.value | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | sort > condition.value | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | sort > over.order_by | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | sort > over.order_by | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | sort > over.partition_by | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | sort > over.partition_by | ends | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | sort | continues | Int64 | Int64 | - | allowed List(Int64) many
+Expr.list.concat | sort | ends | Int64 | Int64 | - | allowed List(Int64) many
 Expr.list.contains | aggregate > condition.predicate | continues | List(Int64) | Int8 | condition-predicate-is-boolean | allowed Boolean many
 Expr.list.contains | aggregate > condition.predicate | ends | List(Int64) | Int8 | condition-predicate-is-boolean | allowed Boolean many
 Expr.list.contains | aggregate > condition.value | continues | List(Int64) | Int8 | - | allowed Boolean many
@@ -17052,6 +17233,96 @@ Expr.list.first | sort > over.partition_by | continues | List(Int64) | - | - | a
 Expr.list.first | sort > over.partition_by | ends | List(Int64) | - | - | allowed Int64 many
 Expr.list.first | sort | continues | List(Int64) | - | - | allowed Int64 many
 Expr.list.first | sort | ends | List(Int64) | - | - | allowed Int64 many
+Expr.list.gather | aggregate > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.gather | aggregate > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.gather | aggregate > condition.value | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | aggregate > condition.value | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | aggregate > over.order_by | continues | List(Int64) | List(Int64) | key-is-elementwise | allowed List(Int64) many
+Expr.list.gather | aggregate > over.order_by | ends | List(Int64) | List(Int64) | key-is-elementwise | allowed List(Int64) many
+Expr.list.gather | aggregate > over.partition_by | continues | List(Int64) | List(Int64) | key-is-elementwise | allowed List(Int64) many
+Expr.list.gather | aggregate > over.partition_by | ends | List(Int64) | List(Int64) | key-is-elementwise | allowed List(Int64) many
+Expr.list.gather | aggregate | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | aggregate | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | filter > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.gather | filter > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.gather | filter > condition.value | continues | List(Int64) | List(Int64) | filter-predicate-is-boolean | allowed List(Int64) many
+Expr.list.gather | filter > condition.value | ends | List(Int64) | List(Int64) | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `List(Int64)`
+Expr.list.gather | filter > over.order_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | filter > over.order_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | filter > over.partition_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | filter > over.partition_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | filter | continues | List(Int64) | List(Int64) | filter-predicate-is-boolean | allowed List(Int64) many
+Expr.list.gather | filter | ends | List(Int64) | List(Int64) | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `List(Int64)`
+Expr.list.gather | group_key > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.gather | group_key > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.gather | group_key > condition.value | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | group_key > condition.value | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | group_key > over.order_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | group_key > over.order_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | group_key > over.partition_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | group_key > over.partition_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | group_key | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | group_key | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | having > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.gather | having > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.gather | having > condition.value | continues | List(Int64) | List(Int64) | having-casts-to-boolean | allowed List(Int64) many
+Expr.list.gather | having > condition.value | ends | List(Int64) | List(Int64) | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'List(Int64)', to: 'Boolean')
+Expr.list.gather | having > over.order_by | continues | List(Int64) | List(Int64) | key-is-elementwise | allowed List(Int64) many
+Expr.list.gather | having > over.order_by | ends | List(Int64) | List(Int64) | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.list.gather | having > over.partition_by | continues | List(Int64) | List(Int64) | key-is-elementwise | allowed List(Int64) many
+Expr.list.gather | having > over.partition_by | ends | List(Int64) | List(Int64) | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.list.gather | having | continues | List(Int64) | List(Int64) | having-casts-to-boolean,having-gives-one-value | allowed List(Int64) many
+Expr.list.gather | having | ends | List(Int64) | List(Int64) | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'List(Int64)', to: 'Boolean')
+Expr.list.gather | join_left > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.gather | join_left > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.gather | join_left > condition.value | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | join_left > condition.value | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | join_left > over.order_by | continues | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.gather | join_left > over.order_by | ends | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.gather | join_left > over.partition_by | continues | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.gather | join_left > over.partition_by | ends | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.gather | join_left | continues | List(Int64) | List(Int64) | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+Expr.list.gather | join_left | ends | List(Int64) | List(Int64) | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+Expr.list.gather | join_right > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.gather | join_right > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `ra`
+Expr.list.gather | join_right > condition.value | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | join_right > condition.value | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | join_right > over.order_by | continues | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.gather | join_right > over.order_by | ends | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.gather | join_right > over.partition_by | continues | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.gather | join_right > over.partition_by | ends | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.gather | join_right | continues | List(Int64) | List(Int64) | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+Expr.list.gather | join_right | ends | List(Int64) | List(Int64) | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+Expr.list.gather | pivot_aggregate > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.gather | pivot_aggregate > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.gather | pivot_aggregate > condition.value | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | pivot_aggregate > condition.value | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | pivot_aggregate > over.order_by | continues | List(Int64) | List(Int64) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.list.gather | pivot_aggregate > over.order_by | ends | List(Int64) | List(Int64) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.list.gather | pivot_aggregate > over.partition_by | continues | List(Int64) | List(Int64) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.list.gather | pivot_aggregate > over.partition_by | ends | List(Int64) | List(Int64) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.list.gather | pivot_aggregate | continues | List(Int64) | List(Int64) | pivot-aggregate-gives-one-value | allowed List(Int64) many
+Expr.list.gather | pivot_aggregate | ends | List(Int64) | List(Int64) | pivot-aggregate-gives-one-value | allowed List(Int64) many
+Expr.list.gather | select > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.gather | select > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.gather | select > condition.value | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | select > condition.value | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | select > over.order_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | select > over.order_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | select > over.partition_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | select > over.partition_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | select | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | select | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | sort > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.gather | sort > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.gather | sort > condition.value | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | sort > condition.value | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | sort > over.order_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | sort > over.order_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | sort > over.partition_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | sort > over.partition_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | sort | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.gather | sort | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
 Expr.list.gather_every | aggregate > condition.predicate | continues | List(Int64) | Int8 | condition-predicate-is-boolean | allowed List(Int64) many
 Expr.list.gather_every | aggregate > condition.predicate | ends | List(Int64) | Int8 | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
 Expr.list.gather_every | aggregate > condition.value | continues | List(Int64) | Int8 | - | allowed List(Int64) many
@@ -18132,6 +18403,366 @@ Expr.list.reverse | sort > over.partition_by | continues | List(Int64) | - | - |
 Expr.list.reverse | sort > over.partition_by | ends | List(Int64) | - | - | allowed List(Int64) many
 Expr.list.reverse | sort | continues | List(Int64) | - | - | allowed List(Int64) many
 Expr.list.reverse | sort | ends | List(Int64) | - | - | allowed List(Int64) many
+Expr.list.set_difference | aggregate > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_difference | aggregate > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.set_difference | aggregate > condition.value | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | aggregate > condition.value | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | aggregate > over.order_by | continues | List(Int64) | List(Int64) | key-is-elementwise | allowed List(Int64) many
+Expr.list.set_difference | aggregate > over.order_by | ends | List(Int64) | List(Int64) | key-is-elementwise | allowed List(Int64) many
+Expr.list.set_difference | aggregate > over.partition_by | continues | List(Int64) | List(Int64) | key-is-elementwise | allowed List(Int64) many
+Expr.list.set_difference | aggregate > over.partition_by | ends | List(Int64) | List(Int64) | key-is-elementwise | allowed List(Int64) many
+Expr.list.set_difference | aggregate | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | aggregate | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | filter > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_difference | filter > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.set_difference | filter > condition.value | continues | List(Int64) | List(Int64) | filter-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_difference | filter > condition.value | ends | List(Int64) | List(Int64) | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `List(Int64)`
+Expr.list.set_difference | filter > over.order_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | filter > over.order_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | filter > over.partition_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | filter > over.partition_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | filter | continues | List(Int64) | List(Int64) | filter-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_difference | filter | ends | List(Int64) | List(Int64) | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `List(Int64)`
+Expr.list.set_difference | group_key > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_difference | group_key > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.set_difference | group_key > condition.value | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | group_key > condition.value | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | group_key > over.order_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | group_key > over.order_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | group_key > over.partition_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | group_key > over.partition_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | group_key | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | group_key | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | having > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_difference | having > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.set_difference | having > condition.value | continues | List(Int64) | List(Int64) | having-casts-to-boolean | allowed List(Int64) many
+Expr.list.set_difference | having > condition.value | ends | List(Int64) | List(Int64) | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'List(Int64)', to: 'Boolean')
+Expr.list.set_difference | having > over.order_by | continues | List(Int64) | List(Int64) | key-is-elementwise | allowed List(Int64) many
+Expr.list.set_difference | having > over.order_by | ends | List(Int64) | List(Int64) | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.list.set_difference | having > over.partition_by | continues | List(Int64) | List(Int64) | key-is-elementwise | allowed List(Int64) many
+Expr.list.set_difference | having > over.partition_by | ends | List(Int64) | List(Int64) | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.list.set_difference | having | continues | List(Int64) | List(Int64) | having-casts-to-boolean,having-gives-one-value | allowed List(Int64) many
+Expr.list.set_difference | having | ends | List(Int64) | List(Int64) | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'List(Int64)', to: 'Boolean')
+Expr.list.set_difference | join_left > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_difference | join_left > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_difference | join_left > condition.value | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | join_left > condition.value | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | join_left > over.order_by | continues | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.set_difference | join_left > over.order_by | ends | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.set_difference | join_left > over.partition_by | continues | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.set_difference | join_left > over.partition_by | ends | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.set_difference | join_left | continues | List(Int64) | List(Int64) | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+Expr.list.set_difference | join_left | ends | List(Int64) | List(Int64) | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+Expr.list.set_difference | join_right > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_difference | join_right > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `ra`
+Expr.list.set_difference | join_right > condition.value | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | join_right > condition.value | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | join_right > over.order_by | continues | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.set_difference | join_right > over.order_by | ends | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.set_difference | join_right > over.partition_by | continues | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.set_difference | join_right > over.partition_by | ends | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.set_difference | join_right | continues | List(Int64) | List(Int64) | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+Expr.list.set_difference | join_right | ends | List(Int64) | List(Int64) | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+Expr.list.set_difference | pivot_aggregate > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: Polars panicked: assertion `left == right` failed left: 3 right: 1
+Expr.list.set_difference | pivot_aggregate > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: Polars panicked: assertion `left == right` failed left: 3 right: 1
+Expr.list.set_difference | pivot_aggregate > condition.value | continues | List(Int64) | List(Int64) | - | refused rows: Polars panicked: assertion `left == right` failed left: 3 right: 1
+Expr.list.set_difference | pivot_aggregate > condition.value | ends | List(Int64) | List(Int64) | - | refused rows: Polars panicked: assertion `left == right` failed left: 3 right: 1
+Expr.list.set_difference | pivot_aggregate > over.order_by | continues | List(Int64) | List(Int64) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.list.set_difference | pivot_aggregate > over.order_by | ends | List(Int64) | List(Int64) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.list.set_difference | pivot_aggregate > over.partition_by | continues | List(Int64) | List(Int64) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.list.set_difference | pivot_aggregate > over.partition_by | ends | List(Int64) | List(Int64) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.list.set_difference | pivot_aggregate | continues | List(Int64) | List(Int64) | pivot-aggregate-gives-one-value | refused rows: Polars panicked: assertion `left == right` failed left: 3 right: 1
+Expr.list.set_difference | pivot_aggregate | ends | List(Int64) | List(Int64) | pivot-aggregate-gives-one-value | refused rows: Polars panicked: assertion `left == right` failed left: 3 right: 1
+Expr.list.set_difference | select > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_difference | select > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.set_difference | select > condition.value | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | select > condition.value | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | select > over.order_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | select > over.order_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | select > over.partition_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | select > over.partition_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | select | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | select | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | sort > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_difference | sort > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.set_difference | sort > condition.value | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | sort > condition.value | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | sort > over.order_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | sort > over.order_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | sort > over.partition_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | sort > over.partition_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | sort | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_difference | sort | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | aggregate > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_intersection | aggregate > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.set_intersection | aggregate > condition.value | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | aggregate > condition.value | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | aggregate > over.order_by | continues | List(Int64) | List(Int64) | key-is-elementwise | allowed List(Int64) many
+Expr.list.set_intersection | aggregate > over.order_by | ends | List(Int64) | List(Int64) | key-is-elementwise | allowed List(Int64) many
+Expr.list.set_intersection | aggregate > over.partition_by | continues | List(Int64) | List(Int64) | key-is-elementwise | allowed List(Int64) many
+Expr.list.set_intersection | aggregate > over.partition_by | ends | List(Int64) | List(Int64) | key-is-elementwise | allowed List(Int64) many
+Expr.list.set_intersection | aggregate | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | aggregate | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | filter > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_intersection | filter > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.set_intersection | filter > condition.value | continues | List(Int64) | List(Int64) | filter-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_intersection | filter > condition.value | ends | List(Int64) | List(Int64) | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `List(Int64)`
+Expr.list.set_intersection | filter > over.order_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | filter > over.order_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | filter > over.partition_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | filter > over.partition_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | filter | continues | List(Int64) | List(Int64) | filter-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_intersection | filter | ends | List(Int64) | List(Int64) | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `List(Int64)`
+Expr.list.set_intersection | group_key > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_intersection | group_key > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.set_intersection | group_key > condition.value | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | group_key > condition.value | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | group_key > over.order_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | group_key > over.order_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | group_key > over.partition_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | group_key > over.partition_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | group_key | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | group_key | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | having > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_intersection | having > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.set_intersection | having > condition.value | continues | List(Int64) | List(Int64) | having-casts-to-boolean | allowed List(Int64) many
+Expr.list.set_intersection | having > condition.value | ends | List(Int64) | List(Int64) | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'List(Int64)', to: 'Boolean')
+Expr.list.set_intersection | having > over.order_by | continues | List(Int64) | List(Int64) | key-is-elementwise | allowed List(Int64) many
+Expr.list.set_intersection | having > over.order_by | ends | List(Int64) | List(Int64) | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.list.set_intersection | having > over.partition_by | continues | List(Int64) | List(Int64) | key-is-elementwise | allowed List(Int64) many
+Expr.list.set_intersection | having > over.partition_by | ends | List(Int64) | List(Int64) | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.list.set_intersection | having | continues | List(Int64) | List(Int64) | having-casts-to-boolean,having-gives-one-value | allowed List(Int64) many
+Expr.list.set_intersection | having | ends | List(Int64) | List(Int64) | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'List(Int64)', to: 'Boolean')
+Expr.list.set_intersection | join_left > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_intersection | join_left > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_intersection | join_left > condition.value | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | join_left > condition.value | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | join_left > over.order_by | continues | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.set_intersection | join_left > over.order_by | ends | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.set_intersection | join_left > over.partition_by | continues | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.set_intersection | join_left > over.partition_by | ends | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.set_intersection | join_left | continues | List(Int64) | List(Int64) | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+Expr.list.set_intersection | join_left | ends | List(Int64) | List(Int64) | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+Expr.list.set_intersection | join_right > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_intersection | join_right > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `ra`
+Expr.list.set_intersection | join_right > condition.value | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | join_right > condition.value | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | join_right > over.order_by | continues | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.set_intersection | join_right > over.order_by | ends | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.set_intersection | join_right > over.partition_by | continues | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.set_intersection | join_right > over.partition_by | ends | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.set_intersection | join_right | continues | List(Int64) | List(Int64) | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+Expr.list.set_intersection | join_right | ends | List(Int64) | List(Int64) | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+Expr.list.set_intersection | pivot_aggregate > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: Polars panicked: assertion `left == right` failed left: 3 right: 1
+Expr.list.set_intersection | pivot_aggregate > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: Polars panicked: assertion `left == right` failed left: 3 right: 1
+Expr.list.set_intersection | pivot_aggregate > condition.value | continues | List(Int64) | List(Int64) | - | refused rows: Polars panicked: assertion `left == right` failed left: 3 right: 1
+Expr.list.set_intersection | pivot_aggregate > condition.value | ends | List(Int64) | List(Int64) | - | refused rows: Polars panicked: assertion `left == right` failed left: 3 right: 1
+Expr.list.set_intersection | pivot_aggregate > over.order_by | continues | List(Int64) | List(Int64) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.list.set_intersection | pivot_aggregate > over.order_by | ends | List(Int64) | List(Int64) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.list.set_intersection | pivot_aggregate > over.partition_by | continues | List(Int64) | List(Int64) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.list.set_intersection | pivot_aggregate > over.partition_by | ends | List(Int64) | List(Int64) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.list.set_intersection | pivot_aggregate | continues | List(Int64) | List(Int64) | pivot-aggregate-gives-one-value | refused rows: Polars panicked: assertion `left == right` failed left: 3 right: 1
+Expr.list.set_intersection | pivot_aggregate | ends | List(Int64) | List(Int64) | pivot-aggregate-gives-one-value | refused rows: Polars panicked: assertion `left == right` failed left: 3 right: 1
+Expr.list.set_intersection | select > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_intersection | select > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.set_intersection | select > condition.value | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | select > condition.value | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | select > over.order_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | select > over.order_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | select > over.partition_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | select > over.partition_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | select | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | select | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | sort > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_intersection | sort > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.set_intersection | sort > condition.value | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | sort > condition.value | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | sort > over.order_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | sort > over.order_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | sort > over.partition_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | sort > over.partition_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | sort | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_intersection | sort | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | aggregate > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_symmetric_difference | aggregate > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.set_symmetric_difference | aggregate > condition.value | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | aggregate > condition.value | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | aggregate > over.order_by | continues | List(Int64) | List(Int64) | key-is-elementwise | allowed List(Int64) many
+Expr.list.set_symmetric_difference | aggregate > over.order_by | ends | List(Int64) | List(Int64) | key-is-elementwise | allowed List(Int64) many
+Expr.list.set_symmetric_difference | aggregate > over.partition_by | continues | List(Int64) | List(Int64) | key-is-elementwise | allowed List(Int64) many
+Expr.list.set_symmetric_difference | aggregate > over.partition_by | ends | List(Int64) | List(Int64) | key-is-elementwise | allowed List(Int64) many
+Expr.list.set_symmetric_difference | aggregate | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | aggregate | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | filter > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_symmetric_difference | filter > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.set_symmetric_difference | filter > condition.value | continues | List(Int64) | List(Int64) | filter-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_symmetric_difference | filter > condition.value | ends | List(Int64) | List(Int64) | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `List(Int64)`
+Expr.list.set_symmetric_difference | filter > over.order_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | filter > over.order_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | filter > over.partition_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | filter > over.partition_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | filter | continues | List(Int64) | List(Int64) | filter-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_symmetric_difference | filter | ends | List(Int64) | List(Int64) | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `List(Int64)`
+Expr.list.set_symmetric_difference | group_key > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_symmetric_difference | group_key > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.set_symmetric_difference | group_key > condition.value | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | group_key > condition.value | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | group_key > over.order_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | group_key > over.order_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | group_key > over.partition_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | group_key > over.partition_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | group_key | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | group_key | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | having > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_symmetric_difference | having > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.set_symmetric_difference | having > condition.value | continues | List(Int64) | List(Int64) | having-casts-to-boolean | allowed List(Int64) many
+Expr.list.set_symmetric_difference | having > condition.value | ends | List(Int64) | List(Int64) | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'List(Int64)', to: 'Boolean')
+Expr.list.set_symmetric_difference | having > over.order_by | continues | List(Int64) | List(Int64) | key-is-elementwise | allowed List(Int64) many
+Expr.list.set_symmetric_difference | having > over.order_by | ends | List(Int64) | List(Int64) | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.list.set_symmetric_difference | having > over.partition_by | continues | List(Int64) | List(Int64) | key-is-elementwise | allowed List(Int64) many
+Expr.list.set_symmetric_difference | having > over.partition_by | ends | List(Int64) | List(Int64) | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.list.set_symmetric_difference | having | continues | List(Int64) | List(Int64) | having-casts-to-boolean,having-gives-one-value | allowed List(Int64) many
+Expr.list.set_symmetric_difference | having | ends | List(Int64) | List(Int64) | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'List(Int64)', to: 'Boolean')
+Expr.list.set_symmetric_difference | join_left > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_symmetric_difference | join_left > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_symmetric_difference | join_left > condition.value | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | join_left > condition.value | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | join_left > over.order_by | continues | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.set_symmetric_difference | join_left > over.order_by | ends | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.set_symmetric_difference | join_left > over.partition_by | continues | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.set_symmetric_difference | join_left > over.partition_by | ends | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.set_symmetric_difference | join_left | continues | List(Int64) | List(Int64) | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+Expr.list.set_symmetric_difference | join_left | ends | List(Int64) | List(Int64) | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+Expr.list.set_symmetric_difference | join_right > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_symmetric_difference | join_right > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `ra`
+Expr.list.set_symmetric_difference | join_right > condition.value | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | join_right > condition.value | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | join_right > over.order_by | continues | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.set_symmetric_difference | join_right > over.order_by | ends | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.set_symmetric_difference | join_right > over.partition_by | continues | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.set_symmetric_difference | join_right > over.partition_by | ends | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.set_symmetric_difference | join_right | continues | List(Int64) | List(Int64) | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+Expr.list.set_symmetric_difference | join_right | ends | List(Int64) | List(Int64) | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+Expr.list.set_symmetric_difference | pivot_aggregate > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: Polars panicked: assertion `left == right` failed left: 3 right: 1
+Expr.list.set_symmetric_difference | pivot_aggregate > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: Polars panicked: assertion `left == right` failed left: 3 right: 1
+Expr.list.set_symmetric_difference | pivot_aggregate > condition.value | continues | List(Int64) | List(Int64) | - | refused rows: Polars panicked: assertion `left == right` failed left: 3 right: 1
+Expr.list.set_symmetric_difference | pivot_aggregate > condition.value | ends | List(Int64) | List(Int64) | - | refused rows: Polars panicked: assertion `left == right` failed left: 3 right: 1
+Expr.list.set_symmetric_difference | pivot_aggregate > over.order_by | continues | List(Int64) | List(Int64) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.list.set_symmetric_difference | pivot_aggregate > over.order_by | ends | List(Int64) | List(Int64) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.list.set_symmetric_difference | pivot_aggregate > over.partition_by | continues | List(Int64) | List(Int64) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.list.set_symmetric_difference | pivot_aggregate > over.partition_by | ends | List(Int64) | List(Int64) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.list.set_symmetric_difference | pivot_aggregate | continues | List(Int64) | List(Int64) | pivot-aggregate-gives-one-value | refused rows: Polars panicked: assertion `left == right` failed left: 3 right: 1
+Expr.list.set_symmetric_difference | pivot_aggregate | ends | List(Int64) | List(Int64) | pivot-aggregate-gives-one-value | refused rows: Polars panicked: assertion `left == right` failed left: 3 right: 1
+Expr.list.set_symmetric_difference | select > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_symmetric_difference | select > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.set_symmetric_difference | select > condition.value | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | select > condition.value | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | select > over.order_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | select > over.order_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | select > over.partition_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | select > over.partition_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | select | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | select | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | sort > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_symmetric_difference | sort > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.set_symmetric_difference | sort > condition.value | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | sort > condition.value | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | sort > over.order_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | sort > over.order_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | sort > over.partition_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | sort > over.partition_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | sort | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_symmetric_difference | sort | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | aggregate > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_union | aggregate > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.set_union | aggregate > condition.value | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | aggregate > condition.value | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | aggregate > over.order_by | continues | List(Int64) | List(Int64) | key-is-elementwise | allowed List(Int64) many
+Expr.list.set_union | aggregate > over.order_by | ends | List(Int64) | List(Int64) | key-is-elementwise | allowed List(Int64) many
+Expr.list.set_union | aggregate > over.partition_by | continues | List(Int64) | List(Int64) | key-is-elementwise | allowed List(Int64) many
+Expr.list.set_union | aggregate > over.partition_by | ends | List(Int64) | List(Int64) | key-is-elementwise | allowed List(Int64) many
+Expr.list.set_union | aggregate | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | aggregate | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | filter > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_union | filter > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.set_union | filter > condition.value | continues | List(Int64) | List(Int64) | filter-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_union | filter > condition.value | ends | List(Int64) | List(Int64) | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `List(Int64)`
+Expr.list.set_union | filter > over.order_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | filter > over.order_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | filter > over.partition_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | filter > over.partition_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | filter | continues | List(Int64) | List(Int64) | filter-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_union | filter | ends | List(Int64) | List(Int64) | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `List(Int64)`
+Expr.list.set_union | group_key > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_union | group_key > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.set_union | group_key > condition.value | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | group_key > condition.value | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | group_key > over.order_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | group_key > over.order_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | group_key > over.partition_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | group_key > over.partition_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | group_key | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | group_key | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | having > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_union | having > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.set_union | having > condition.value | continues | List(Int64) | List(Int64) | having-casts-to-boolean | allowed List(Int64) many
+Expr.list.set_union | having > condition.value | ends | List(Int64) | List(Int64) | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'List(Int64)', to: 'Boolean')
+Expr.list.set_union | having > over.order_by | continues | List(Int64) | List(Int64) | key-is-elementwise | allowed List(Int64) many
+Expr.list.set_union | having > over.order_by | ends | List(Int64) | List(Int64) | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.list.set_union | having > over.partition_by | continues | List(Int64) | List(Int64) | key-is-elementwise | allowed List(Int64) many
+Expr.list.set_union | having > over.partition_by | ends | List(Int64) | List(Int64) | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.list.set_union | having | continues | List(Int64) | List(Int64) | having-casts-to-boolean,having-gives-one-value | allowed List(Int64) many
+Expr.list.set_union | having | ends | List(Int64) | List(Int64) | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'List(Int64)', to: 'Boolean')
+Expr.list.set_union | join_left > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_union | join_left > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_union | join_left > condition.value | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | join_left > condition.value | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | join_left > over.order_by | continues | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.set_union | join_left > over.order_by | ends | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.set_union | join_left > over.partition_by | continues | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.set_union | join_left > over.partition_by | ends | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.set_union | join_left | continues | List(Int64) | List(Int64) | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+Expr.list.set_union | join_left | ends | List(Int64) | List(Int64) | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+Expr.list.set_union | join_right > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_union | join_right > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `ra`
+Expr.list.set_union | join_right > condition.value | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | join_right > condition.value | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | join_right > over.order_by | continues | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.set_union | join_right > over.order_by | ends | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.set_union | join_right > over.partition_by | continues | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.set_union | join_right > over.partition_by | ends | List(Int64) | List(Int64) | - | refused schema: all join key expressions must be elementwise.
+Expr.list.set_union | join_right | continues | List(Int64) | List(Int64) | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+Expr.list.set_union | join_right | ends | List(Int64) | List(Int64) | join-key-names-are-not-repeated,key-is-elementwise | allowed List(Int64) many
+Expr.list.set_union | pivot_aggregate > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: Polars panicked: assertion `left == right` failed left: 3 right: 1
+Expr.list.set_union | pivot_aggregate > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: Polars panicked: assertion `left == right` failed left: 3 right: 1
+Expr.list.set_union | pivot_aggregate > condition.value | continues | List(Int64) | List(Int64) | - | refused rows: Polars panicked: assertion `left == right` failed left: 3 right: 1
+Expr.list.set_union | pivot_aggregate > condition.value | ends | List(Int64) | List(Int64) | - | refused rows: Polars panicked: assertion `left == right` failed left: 3 right: 1
+Expr.list.set_union | pivot_aggregate > over.order_by | continues | List(Int64) | List(Int64) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.list.set_union | pivot_aggregate > over.order_by | ends | List(Int64) | List(Int64) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.list.set_union | pivot_aggregate > over.partition_by | continues | List(Int64) | List(Int64) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.list.set_union | pivot_aggregate > over.partition_by | ends | List(Int64) | List(Int64) | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.list.set_union | pivot_aggregate | continues | List(Int64) | List(Int64) | pivot-aggregate-gives-one-value | refused rows: Polars panicked: assertion `left == right` failed left: 3 right: 1
+Expr.list.set_union | pivot_aggregate | ends | List(Int64) | List(Int64) | pivot-aggregate-gives-one-value | refused rows: Polars panicked: assertion `left == right` failed left: 3 right: 1
+Expr.list.set_union | select > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_union | select > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.set_union | select > condition.value | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | select > condition.value | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | select > over.order_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | select > over.order_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | select > over.partition_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | select > over.partition_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | select | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | select | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | sort > condition.predicate | continues | List(Int64) | List(Int64) | condition-predicate-is-boolean | allowed List(Int64) many
+Expr.list.set_union | sort > condition.predicate | ends | List(Int64) | List(Int64) | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
+Expr.list.set_union | sort > condition.value | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | sort > condition.value | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | sort > over.order_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | sort > over.order_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | sort > over.partition_by | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | sort > over.partition_by | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | sort | continues | List(Int64) | List(Int64) | - | allowed List(Int64) many
+Expr.list.set_union | sort | ends | List(Int64) | List(Int64) | - | allowed List(Int64) many
 Expr.list.shift | aggregate > condition.predicate | continues | List(Int64) | - | condition-predicate-is-boolean | allowed List(Int64) many
 Expr.list.shift | aggregate > condition.predicate | ends | List(Int64) | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `list[i64]` for series with name `a`
 Expr.list.shift | aggregate > condition.value | continues | List(Int64) | - | - | allowed List(Int64) many

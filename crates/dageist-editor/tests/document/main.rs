@@ -16,6 +16,7 @@ mod horizontal;
 mod inputs;
 mod join_keys;
 mod lengths;
+mod list_pairs;
 mod lists;
 mod moments_walked;
 mod nanosecond_moments;

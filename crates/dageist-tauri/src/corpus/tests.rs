@@ -88,13 +88,16 @@ fn calls_of(document: &Document) -> Vec<&Call> {
 /// values only with an argument that meets the count is one the corpus can give no such argument
 /// of: a list of many values is refused by the rule that the values a call meets meet in count,
 /// and the argument that `is_in` is allowed is a collection imploded, which the corpus does not
-/// give. A field
+/// give; the other array of `arr.dot` and the places of `list.gather` are in the same case, a
+/// column of many values or a number that Polars refuses as no array and no list. A field
 /// read after a count of structs is the other: the values that differ are counted by `value_counts`,
 /// whose fields are the column's own name and the count, so the one name the corpus gives a field
 /// is no field of it. Renaming the fields is the third: a method added to a chain is given no names,
 /// and a struct is refused names that are not as many as its fields.
-const NOT_PLACED: [(&str, &str); 5] = [
+const NOT_PLACED: [(&str, &str); 7] = [
+    ("Expr.arr.dot", "counted"),
     ("Expr.is_in", "counted"),
+    ("Expr.list.gather", "counted"),
     ("Expr.struct.field", "counted"),
     ("Expr.struct.rename_fields", "counted"),
     ("Expr.struct.rename_fields", "many"),
@@ -385,6 +388,10 @@ fn the_corpus_holds_each_outcome_of_a_step_each_state_of_its_rows_and_each_cause
 /// and two moments of different zones, for each of which a document is made by editing one that is
 /// allowed. These are the rest.
 const NOT_HELD: &[(&str, &str)] = &[
+    (
+        "flat-number-is-no-list",
+        "no document the corpus plans gives a number typed without a dtype as the places `list.gather` takes, as the other array of `arr.dot` or beside an array that `list.concat` joins, for it edits the documents that are allowed and offers these a column of lists or of arrays; the grids of the lists that meet another list hold each cell of it to Polars",
+    ),
     (
         "angle-is-not-of-a-struct",
         "no document the corpus plans takes the angle of a struct, for it edits the documents that are allowed and offers the angle only a number; the grid of the angle of a struct in `struct_angle.rs` holds each cell of it to Polars, which overflows its stack on a struct as the first argument and panics on one as the second",

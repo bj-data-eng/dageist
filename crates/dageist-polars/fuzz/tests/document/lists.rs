@@ -1368,6 +1368,60 @@ fn a_refused_method_of_lists_is_reported_where_it_stands_with_the_words_of_the_w
     );
 }
 
+/// A set of two lists whose elements Polars makes a struct of one field panics, and the walk cannot
+/// tell the dtype of a stored list of structs, so the run refuses it before Polars is asked, as
+/// `element-dtype-is-implemented`: the list of whole numbers beside the list of structs is refused,
+/// and the list of whole numbers beside itself is run.
+#[test]
+fn a_set_of_a_list_of_whole_numbers_and_a_list_of_one_field_structs_is_refused_where_it_runs() {
+    let whole_numbers = column_of(Representative::List(Inner::Int64));
+    let run_set = |receiver: &str, other: &str| {
+        let (value, _) = step_of(
+            Place::Select,
+            receiver,
+            vec![call(
+                "Expr.list.set_union",
+                json!({ "other": field(other) }),
+            )],
+        );
+        let read =
+            Document::read(&document(vec![value]), TimeZonePolicy::Validate).expect("a document");
+        let report = read
+            .run_on(
+                &inputs(),
+                &working_rows(&frame()),
+                engine_context(&RequestContext::within(std::time::Duration::from_secs(
+                    3600,
+                ))),
+            )
+            .expect("a schema");
+        match report.steps()[0].outcome() {
+            Outcome::Refused(refusal) => Some(match refusal.cause() {
+                RunCause::NotAllowed(said) => match said.source() {
+                    dageist_engine_contract::RefusalSource::Rule(rule) => rule.name().to_owned(),
+                    other => format!("{other:?}"),
+                },
+                other => other.to_string(),
+            }),
+            _ => None,
+        }
+    };
+    assert_eq!(
+        run_set(&whole_numbers, "deep_struct").as_deref(),
+        Some("element-dtype-is-implemented")
+    );
+    // A list of structs as the receiver is one the tables did not measure.
+    assert_eq!(
+        run_set("deep_struct", &whole_numbers).as_deref(),
+        Some("element-dtype-is-measured")
+    );
+    assert_eq!(
+        run_set(&whole_numbers, &whole_numbers),
+        None,
+        "two lists of whole numbers are run"
+    );
+}
+
 #[test]
 fn the_walk_names_the_classes_of_the_native_columns_by_the_tables() {
     // The frame holds a column of each class, and a column of lists of lists, which has none.

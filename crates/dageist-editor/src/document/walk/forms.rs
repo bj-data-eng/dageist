@@ -46,6 +46,13 @@ impl Walker<'_> {
                 &said,
             )));
         }
+        // A number typed without a dtype is no list of places, no array to multiply by and no value
+        // of a supertype with an array, which Polars finds when it works out the schema.
+        if let Some(said) =
+            self.flat_number_refused(entry, cur, follows_an_untyped_number, arguments)
+        {
+            return Ok(Some(rule_refusal_because(Rule::FlatNumberIsNoList, &said)));
+        }
         // A window is refused a value of one row that a part widened, whose output is longer than
         // its input.
         if widened && entry.id().as_str() == "Expr.over" {

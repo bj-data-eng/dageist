@@ -11,7 +11,7 @@ use dageist_engine_contract::{
     Call, DocumentDtype, Expression, Segment, Start, StepId, TimeZonePolicy, Value,
 };
 use dageist_syntax::{
-    Argument, ArgumentKind, Chain, Comment, Expr, ExprKind, Link, LiteralValue, Span,
+    Argument, ArgumentKind, Chain, Comment, Expr, ExprKind, Link, Literal, LiteralValue, Span,
 };
 
 use crate::error::{Problem, ReadError};
@@ -355,7 +355,7 @@ fn bind(
                     gathered.span = gathered.span.to(value.span);
                 }
                 Some(parameter) => {
-                    bound.push(Some(read_bound(parameter, value, policy)?));
+                    bound.push(Some(read_bound(entry, parameter, value, policy)?));
                     next += 1;
                 }
                 None => {
@@ -397,7 +397,7 @@ fn bind(
                 let starred =
                     star.filter(|parameter| parameter.name() == keyword && double.is_none());
                 if let Some(parameter) = named.or(starred) {
-                    bound.push(Some(read_bound(parameter, value, policy)?));
+                    bound.push(Some(read_bound(entry, parameter, value, policy)?));
                 } else if let Some(Kind::Pairs(_, kind)) = double.map(Parameter::kind) {
                     let gathered = pairs.get_or_insert_with(|| {
                         pairs_at = Some(bound.len());
@@ -486,10 +486,17 @@ fn bind(
 /// The argument for `parameter`, in its shape: a parameter of many takes a list, or one item that
 /// is a list of one; one of an item each takes one or a list.
 fn read_bound(
+    entry: &Entry,
     parameter: &Parameter,
     written: &Expr,
     policy: TimeZonePolicy,
 ) -> Result<Bound, ReadError> {
+    // Python reads a list of plain values given where a list is met or a list of places is taken
+    // as one list typed in, `pl.lit` of it, and not as the values of the list each as an expression.
+    let typed = takes_a_list_typed_in(entry, parameter)
+        .then(|| typed_list(entry, written))
+        .flatten();
+    let written = typed.as_ref().unwrap_or(written);
     let (value, spans) = match (parameter.shape(), &written.kind) {
         (Shape::Many | Shape::PerItem(_), ExprKind::List(list)) => {
             read_list(parameter.kind(), list, written.span, policy)?
@@ -510,6 +517,91 @@ fn read_bound(
         name: parameter.name(),
         value,
         spans,
+    })
+}
+
+/// Whether `parameter` of `entry` is one that Python takes a list of plain values for as the list
+/// typed in that `pl.lit` of it is: the other list a method meets or joins, the places `gather`
+/// takes and the other array of `arr.dot`.
+fn takes_a_list_typed_in(entry: &Entry, parameter: &Parameter) -> bool {
+    matches!(
+        (entry.id().as_str(), parameter.name()),
+        (
+            "Expr.list.concat"
+                | "Expr.list.set_union"
+                | "Expr.list.set_difference"
+                | "Expr.list.set_intersection"
+                | "Expr.list.set_symmetric_difference"
+                | "Expr.arr.dot",
+            "other"
+        ) | ("Expr.list.gather", "indices")
+    )
+}
+
+/// What Python makes of a list of plain values given to `parameter` of `entry`, where it takes it
+/// for a list typed in: `pl.lit(list)`, which `arr.dot` makes an array of the length of the list,
+/// `pl.lit(list).list.to_array(len(list))`. A list that `concat` is given whose first item is a text
+/// is a list of columns, which Python reads as one, so it is none of these; the list of an `Expr`
+/// or a `Series` is no list of plain values.
+fn typed_list(entry: &Entry, written: &Expr) -> Option<Expr> {
+    let ExprKind::List(items) = &written.kind else {
+        return None;
+    };
+    if items.is_empty()
+        || !items
+            .iter()
+            .all(|item| matches!(item.kind, ExprKind::Literal(_)))
+    {
+        return None;
+    }
+    let concatenating = entry.id().as_str() == "Expr.list.concat";
+    if concatenating
+        && matches!(
+            &items[0].kind,
+            ExprKind::Literal(Literal {
+                value: LiteralValue::String(_),
+                ..
+            })
+        )
+    {
+        return None;
+    }
+    let span = written.span;
+    let attribute = |name: &str| Link::Attribute {
+        dot: span,
+        name: name.to_owned(),
+        name_span: span,
+        comments: Vec::new(),
+    };
+    let called = |argument: Expr| Link::Call {
+        span,
+        arguments: vec![Argument {
+            span,
+            kind: ArgumentKind::Positional(argument),
+        }],
+    };
+    let mut links = vec![attribute("lit"), called(written.clone())];
+    if entry.id().as_str() == "Expr.arr.dot" {
+        let width = items.len().to_string();
+        links.push(attribute("list"));
+        links.push(attribute("to_array"));
+        links.push(called(Expr {
+            span,
+            kind: ExprKind::Literal(Literal {
+                written: width.clone(),
+                value: LiteralValue::Integer(width),
+            }),
+        }));
+    }
+    Some(Expr {
+        span,
+        kind: ExprKind::Chain(Chain {
+            head: Box::new(Expr {
+                span,
+                kind: ExprKind::Name(POLARS.to_owned()),
+            }),
+            links,
+        }),
     })
 }
 

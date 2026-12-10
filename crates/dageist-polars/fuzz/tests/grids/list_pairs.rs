@@ -1085,7 +1085,7 @@ fn known_meetings() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .is("method", "Expr.list.concat")
+                .one_of("method", ["Expr.list.concat", SETS[0], SETS[1], SETS[2], SETS[3]])
                 .contains_one_of("other", typed_null),
             "Polars converts a typed null without casting any value, to a list, a moment or text, \
              where the tables measure the unsupported conversion of the non-null values of the \
@@ -1096,6 +1096,17 @@ fn known_meetings() -> Vec<Known<Kind>> {
             "conversion from ",
             "must specify one field in the struct",
         ]),
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new()
+                .one_of("method", SETS)
+                .contains_one_of("other", ["a typed null", "null as "]),
+            "Polars means to accept a set beside a null, and its kernel reads the validity of the one \
+             value beside the validity of the lists of many rows or groups, and panics in the places \
+             and after the calls its engines decide, in a group, a window and the order of one (a \
+             Polars bug candidate, #292); the grid `list-set-nulls` crosses what follows the call",
+        )
+        .saying("assertion `left == right` failed"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()

@@ -655,6 +655,26 @@ fn known_nested_values(axis: &'static str) -> Vec<Known<Kind>> {
         )
         .saying("df.columns().iter().zip(self.schema.iter_values())")
         .shared(),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().contains_one_of(axis, ["list.concat"]),
+            "`concat` is given a number typed in without a dtype, whose dtype the walk leaves not \
+             known, and so does not see that the list it gives is no `Boolean` for the predicate \
+             of a `having` (#227)",
+        )
+        .saying("cannot cast List type")
+        .shared(),
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new().contains_one_of(axis, ["list.concat"]),
+            "`concat` of a column and a number typed in without a dtype plans the lists of the \
+             column's dtype, where the rows hold the supertype with the number's, and a key made \
+             of it fails Polars' own check of the planned dtype, the `debug_assert!` of \
+             `polars-expr/src/hash_keys.rs`, which fires only in a build with debug assertions, as \
+             this one is: a Polars bug candidate, #292",
+        )
+        .saying("df.columns().iter().zip(self.schema.iter_values())")
+        .shared(),
     ]
 }
 
