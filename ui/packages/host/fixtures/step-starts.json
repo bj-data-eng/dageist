@@ -1,6 +1,9 @@
 {
   "starts": [
     {
+      "entry": "LazyFrame.count"
+    },
+    {
       "entry": "LazyFrame.drop"
     },
     {
@@ -37,7 +40,25 @@
       "entry": "LazyFrame.limit"
     },
     {
+      "entry": "LazyFrame.max"
+    },
+    {
+      "entry": "LazyFrame.mean"
+    },
+    {
+      "entry": "LazyFrame.median"
+    },
+    {
+      "entry": "LazyFrame.min"
+    },
+    {
+      "entry": "LazyFrame.null_count"
+    },
+    {
       "entry": "LazyFrame.pivot"
+    },
+    {
+      "entry": "LazyFrame.quantile"
     },
     {
       "entry": "LazyFrame.rename"
@@ -55,7 +76,16 @@
       "entry": "LazyFrame.sort"
     },
     {
+      "entry": "LazyFrame.std"
+    },
+    {
+      "entry": "LazyFrame.sum"
+    },
+    {
       "entry": "LazyFrame.tail"
+    },
+    {
+      "entry": "LazyFrame.var"
     },
     {
       "entry": "LazyFrame.with_columns"

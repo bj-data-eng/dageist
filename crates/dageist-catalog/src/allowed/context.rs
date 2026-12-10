@@ -162,6 +162,9 @@ impl Position {
                 Self::Outer(Outer::Select)
             }
             ("LazyFrame.filter", "predicates") => Self::Outer(Outer::Filter),
+            // Polars plans `quantile` as the quantile of each column it computes, in a select, so its
+            // share stands as the share of `Expr.quantile` in a select does.
+            ("LazyFrame.quantile", "quantile") => Self::Outer(Outer::Select),
             ("LazyFrame.sort", "by" | "more_by") => Self::Outer(Outer::Sort),
             ("LazyFrame.join", "on" | "left_on") => Self::Outer(Outer::JoinLeft),
             ("LazyFrame.join", "right_on") => Self::Outer(Outer::JoinRight),

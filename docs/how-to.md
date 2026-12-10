@@ -824,7 +824,8 @@ of a namespace by a name that ends in a dot, `dt.`, and a function that starts a
 takes expressions, such as the ones that make a date or a moment, by its name, `date`, or its
 identifier, `polars.date`. A function that takes none, `col` and `lit`, is no focus. A step of a table that
 the target draws for itself, as it holds no chain (`reverse`, `head`, `limit`, `tail`, `slice`, `first`,
-`last`, `gather_every`, `drop`, `drop_nulls`, `drop_nans`, `fill_nan` and `with_row_index`), is named by
+`last`, `gather_every`, `drop`, `drop_nulls`, `drop_nans`, `fill_nan`, `with_row_index`, `max`, `min`, `mean`,
+`median`, `sum`, `std`, `var`, `quantile`, `null_count` and `count`), is named by
 its identifier, `LazyFrame.head`, and `LazyFrame.` names all of them, for a name such as `reverse` is that
 of the method of an expression. The pivot, whose aggregate is evaluated against the values of a group and so
 starts from `element` most of the time, is named by `LazyFrame.pivot` alone. A step that groups, whose keys, aggregates

@@ -116,6 +116,7 @@ describe('the words that stand at a place', () => {
         ...catalogue.entries,
         reorder('LazyFrame.select'),
         reorder('LazyFrame.with_columns'),
+        reorder('LazyFrame.quantile'),
       ]),
     };
     expect(wordsAt(reordered, SELECT, 'start').map((word) => word.word)).toEqual([

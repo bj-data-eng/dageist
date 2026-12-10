@@ -2072,6 +2072,12 @@ fn option_step(
             )]),
         )],
         "LazyFrame.sort" => vec![("by", expressions(vec![column("a")]))],
+        // The share of a quantile is one number, which Polars reads for each column it computes a
+        // quantile of.
+        "LazyFrame.quantile" => vec![(
+            "quantile",
+            Argument::Expression(polars::prelude::lit(0.5_f64)),
+        )],
         "LazyFrame.drop" => vec![(
             "columns",
             Argument::Many(vec![Argument::Columns(vec!["a".to_owned()])]),

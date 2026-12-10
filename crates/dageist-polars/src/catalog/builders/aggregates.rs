@@ -91,17 +91,23 @@ pub(super) fn variance(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildE
     Ok(expr.var(ddof(arguments)?))
 }
 
+/// The way a quantile is found between two values, as Python's `interpolation` words it.
+pub(super) fn quantile_method(arguments: &Arguments) -> Result<QuantileMethod, BuildError> {
+    Ok(
+        match arguments.choice("interpolation", QUANTILE_METHOD, "nearest")? {
+            "higher" => QuantileMethod::Higher,
+            "lower" => QuantileMethod::Lower,
+            "midpoint" => QuantileMethod::Midpoint,
+            "linear" => QuantileMethod::Linear,
+            "equiprobable" => QuantileMethod::Equiprobable,
+            _ => QuantileMethod::Nearest,
+        },
+    )
+}
+
 pub(super) fn quantile(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let quantile = arguments.required_expression("quantile")?;
-    let method = match arguments.choice("interpolation", QUANTILE_METHOD, "nearest")? {
-        "higher" => QuantileMethod::Higher,
-        "lower" => QuantileMethod::Lower,
-        "midpoint" => QuantileMethod::Midpoint,
-        "linear" => QuantileMethod::Linear,
-        "equiprobable" => QuantileMethod::Equiprobable,
-        _ => QuantileMethod::Nearest,
-    };
-    Ok(expr.quantile(quantile, method))
+    Ok(expr.quantile(quantile, quantile_method(arguments)?))
 }
 
 pub(super) fn approx_quantile(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {

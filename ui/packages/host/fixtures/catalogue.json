@@ -13235,6 +13235,17 @@
       ]
     },
     {
+      "id": "LazyFrame.count",
+      "applies": "frame",
+      "grouped": null,
+      "family": "steps",
+      "name": "count",
+      "hint": "how many values each column holds that are not empty",
+      "head": "Count values",
+      "lazy": true,
+      "parameters": []
+    },
+    {
       "id": "LazyFrame.drop",
       "applies": "frame",
       "grouped": null,
@@ -14016,6 +14027,61 @@
       ]
     },
     {
+      "id": "LazyFrame.max",
+      "applies": "frame",
+      "grouped": null,
+      "family": "steps",
+      "name": "max",
+      "hint": "the largest value of each column",
+      "head": "Largest of each column",
+      "lazy": true,
+      "parameters": []
+    },
+    {
+      "id": "LazyFrame.mean",
+      "applies": "frame",
+      "grouped": null,
+      "family": "steps",
+      "name": "mean",
+      "hint": "the average of each column",
+      "head": "Average of each column",
+      "lazy": true,
+      "parameters": []
+    },
+    {
+      "id": "LazyFrame.median",
+      "applies": "frame",
+      "grouped": null,
+      "family": "steps",
+      "name": "median",
+      "hint": "the middle value of each column",
+      "head": "Median of each column",
+      "lazy": true,
+      "parameters": []
+    },
+    {
+      "id": "LazyFrame.min",
+      "applies": "frame",
+      "grouped": null,
+      "family": "steps",
+      "name": "min",
+      "hint": "the smallest value of each column",
+      "head": "Smallest of each column",
+      "lazy": true,
+      "parameters": []
+    },
+    {
+      "id": "LazyFrame.null_count",
+      "applies": "frame",
+      "grouped": null,
+      "family": "steps",
+      "name": "null_count",
+      "hint": "how many empty values each column holds",
+      "head": "Count empty values",
+      "lazy": true,
+      "parameters": []
+    },
+    {
       "id": "LazyFrame.pivot",
       "applies": "frame",
       "grouped": null,
@@ -14184,6 +14250,85 @@
           "defaultSetting": {
             "kind": "word",
             "value": "auto"
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "LazyFrame.quantile",
+      "applies": "frame",
+      "grouped": null,
+      "family": "steps",
+      "name": "quantile",
+      "hint": "the value a share of the values of each column fall below",
+      "head": "Quantile of each column",
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "quantile",
+          "shown": "quantile",
+          "label": "share, from 0 to 1",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": {
+            "kind": "outer",
+            "name": "select"
+          },
+          "offered": true
+        },
+        {
+          "name": "interpolation",
+          "shown": "interpolation",
+          "label": "between two values",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "nearest",
+                "shown": "nearest"
+              },
+              {
+                "word": "higher",
+                "shown": "higher"
+              },
+              {
+                "word": "lower",
+                "shown": "lower"
+              },
+              {
+                "word": "midpoint",
+                "shown": "midpoint"
+              },
+              {
+                "word": "linear",
+                "shown": "linear"
+              },
+              {
+                "word": "equiprobable",
+                "shown": "equiprobable"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "text",
+            "value": "nearest"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "nearest"
           },
           "position": null,
           "offered": true
@@ -14503,6 +14648,52 @@
       ]
     },
     {
+      "id": "LazyFrame.std",
+      "applies": "frame",
+      "grouped": null,
+      "family": "steps",
+      "name": "std",
+      "hint": "how far the values of each column spread from their average",
+      "head": "Spread of each column",
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "ddof",
+          "shown": "ddof",
+          "label": "count less",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 1
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 1,
+            "shown": "1"
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "LazyFrame.sum",
+      "applies": "frame",
+      "grouped": null,
+      "family": "steps",
+      "name": "sum",
+      "hint": "the total of each column",
+      "head": "Total of each column",
+      "lazy": true,
+      "parameters": []
+    },
+    {
       "id": "LazyFrame.tail",
       "applies": "frame",
       "grouped": null,
@@ -14531,6 +14722,41 @@
             "kind": "integer",
             "value": 5,
             "shown": "5"
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "LazyFrame.var",
+      "applies": "frame",
+      "grouped": null,
+      "family": "steps",
+      "name": "var",
+      "hint": "square of how far the values of each column spread from their average",
+      "head": "Variance of each column",
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "ddof",
+          "shown": "ddof",
+          "label": "count less",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 1
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 1,
+            "shown": "1"
           },
           "position": null,
           "offered": true

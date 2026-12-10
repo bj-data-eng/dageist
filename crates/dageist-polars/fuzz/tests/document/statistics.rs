@@ -234,6 +234,20 @@ fn a_quantile_is_a_float_and_the_interpolation_says_where_between_two_values_it_
     close(at(0.25, Some("midpoint")), 0.5, "midpoint");
     close(at(0.25, Some("linear")), 0.5, "linear");
     close(at(0.25, Some("equiprobable")), 0.0, "equiprobable");
+    // Two fifths of the way along six steps is at 2.4, between the third value, 1, and the fourth,
+    // 2, where `nearest` and `equiprobable` give the third and `higher` the fourth, which a
+    // quarter does not tell apart.
+    close(at(0.4, None), 1.0, "two fifths, nearest, the default");
+    close(at(0.4, Some("nearest")), 1.0, "nearest at two fifths");
+    close(at(0.4, Some("higher")), 2.0, "higher at two fifths");
+    close(at(0.4, Some("lower")), 1.0, "lower at two fifths");
+    close(at(0.4, Some("midpoint")), 1.5, "midpoint at two fifths");
+    close(at(0.4, Some("linear")), 1.4, "linear at two fifths");
+    close(
+        at(0.4, Some("equiprobable")),
+        1.0,
+        "equiprobable at two fifths",
+    );
 }
 
 #[test]

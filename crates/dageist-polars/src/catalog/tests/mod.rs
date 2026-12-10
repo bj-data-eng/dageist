@@ -10,6 +10,7 @@ mod condition;
 mod dates;
 mod durations;
 mod ewm;
+mod frame_aggregates;
 mod gathering;
 mod grouping;
 mod horizontal;

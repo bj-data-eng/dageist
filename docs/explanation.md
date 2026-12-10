@@ -1803,12 +1803,13 @@ probe is in [the how-to](how-to.md#ask-polars-only-a-size-you-have-counted).
 
 ### The Steps That Cut And Number A Table
 
-Thirteen more steps of a lazy frame are in the family Steps beside `filter`, `sort` and `rename`, each
+Twenty-three more steps of a lazy frame are in the family Steps beside `filter`, `sort` and `rename`, each
 under Polars' own name: `reverse`, `head`, `limit`, `tail`, `slice`, `first`, `last` and `gather_every`
 keep some of the rows, `drop` removes columns, `drop_nulls` and `drop_nans` drop the rows that hold a
 null or a NaN, `fill_nan` fills the NaN of the floating-point columns and `with_row_index` puts a count of
-the rows first. They are built as Python Polars 2.2.0 builds them, and the hints are where the plain
-words go.
+the rows first, and the ten frame aggregates `max`, `min`, `mean`, `median`, `sum`, `std`, `var`, `quantile`,
+`null_count` and `count` reduce every column to one value. They are built as Python Polars 2.2.0 builds them, and
+the hints are where the plain words go.
 
 A step's result is a table, so the number of its rows is not stated before the rows run, as it is
 for the methods of an expression that give as many values as the data decide: the engine reads the
@@ -1839,8 +1840,9 @@ What Polars does with each is what the document tests say, and some of it is not
   columns; a name the table lacks is refused. Given a `subset`, `drop_nans` takes a column Polars can test
   for a NaN, and refuses another when it runs rows, with the words of `is_nan`: a whole number holds no
   NaN and is no reason to drop a row, text is refused. The walk says so beforehand, by asking the tables
-  of `is_nan` for each column the `subset` names, which is the one step the tables judge by the
-  method that Polars makes of it. A `subset` that is empty looks at no column.
+  of `is_nan` for each column the `subset` names. It and `quantile`, among the frame aggregates below, are
+  the steps the tables judge by the method that Polars makes of them. A `subset` that is empty looks at no
+  column.
 - `fill_nan` takes `value` as Python makes it of a number, a text, a flag or none: a literal with no
   dtype, which Polars fills the NaN of each floating-point column with, and where it is text the column
   becomes text. A whole number or a text column holds no NaN and keeps its dtype. Python also takes an
@@ -1862,12 +1864,45 @@ reason in `left_out.rs`:
   `cast` takes a dtype for each column, a pair no view draws yet, and is judged by the tables of `Expr.cast`
   for every pair; `top_k` and `bottom_k` take their keys as expressions. A step that is judged by the table
   of a method for each of its columns, with the arguments it gives each, is a shape of its own, of which
-  `drop_nans` is the case with no argument.
-- The frame aggregates `max`, `min`, `sum`, `mean`, `median`, `std`, `var`, `quantile`, `count` and
-  `null_count` are functions of the table of their own, and not the methods of an expression that
-  share their names: the sum of text is a null, which `Expr.sum` refuses, so no table says what each gives
-  for each dtype. `explode` refuses any column that is no list or array, which no table measures, and
-  `polars.concat` takes several tables, which no step takes.
+  `drop_nans` is the case with no argument and `quantile` the case of one share for every column.
+- `explode` refuses any column that is no list or array, which no table measures, and `polars.concat` takes
+  several tables, which no step takes.
+
+#### The Frame Aggregates
+
+Python builds each of `LazyFrame.max`, `min`, `mean`, `median`, `sum`, `std`, `var`, `quantile`, `null_count`
+and `count` from the native frame method, and not from `pl.all().<method>()`, so the table has one row and the
+columns it had. It runs the native method beside a column of its own, as it does `gather_every` and `reverse`,
+so a table of no column gives the one row of no column, in both of Polars' engines, where the native method
+alone gives it as many rows as it had, or none; the build does the same. Polars plans a column whose dtype the
+method does not compute as a null of that dtype, where the method of an expression of that name refuses the
+dtype: the sum of text, of a date, of a nested column and the mean of text are nulls here and refused by
+`Expr.sum` and `Expr.mean`. So no step refuses a column by its dtype, and the dtype a column gets is the one
+Polars plans, which the engine reports and the walk does not claim, because a step holds no expression for it
+to give a class to. What each gives, as Polars 2.2.0 plans it in both engines, on a table with rows, with none
+and with every value null:
+
+| Step | Gives | In the method of an expression |
+| --- | --- | --- |
+| `max`, `min` | the dtype of the column, whatever it is, a list, an array, a struct and a `Null` included | the same |
+| `mean`, `median` | a `Float64` for whole numbers, a decimal and a flag; a float as itself; a date as a `Datetime` in microseconds; a time, a moment and a length of time as themselves; any other dtype as itself, with a null for its value | the same where it takes the dtype; text, a binary, a categorical, an enum and the nested dtypes are refused |
+| `sum` | what `Expr.sum` gives: an `Int64` for the whole numbers of 8 and 16 bits, signed or not; a `UInt32` for flags; a decimal of 38 digits and the scale it had; the whole numbers of 32 and 64 bits (`Int32`, `Int64`, `UInt32` and `UInt64`), the floats and a length of time as themselves; any other dtype as itself, with a null for its value | the same where it takes the dtype; text, a date, a time, a moment and the nested dtypes are refused |
+| `std`, `var` | a `Float64` for whole numbers, a decimal and a flag; a float as itself; any other dtype as itself, a date, a time, a moment and a length of time included, with a null for its value | the same where it takes the dtype; the rest are refused |
+| `quantile` | a `Float64` for whole numbers and decimals; a float as itself; a date as a `Datetime` in microseconds; a time, a moment and a length of time as themselves; a flag and any other dtype as itself, with a null for its value | the same, but that a flag is a `Float64`; text and the rest are refused |
+| `null_count`, `count` | a `UInt32` for every dtype | the same |
+
+`std` and `var` take `ddof` as the methods of an expression do, a byte, which Python refuses outside 0 to
+255 as it turns the number into one; the catalogue refuses it when it builds the step, as it does for the
+methods of an expression (issue [259](https://github.com/bj-data-eng/dageist/issues/259)). `quantile` takes its share as the method
+of an expression does, a number or one value of an expression, and one of the six interpolations.
+
+Polars reads the share once for each column it computes a quantile of, which are numbers, decimals and the
+temporal dtypes, and refuses it with the words of `Expr.quantile`: a share that is no number, or the rows of a
+column where one value is wanted. It reads it for none where the table holds only flags, text, nulls and nested
+columns, and then allows whatever the share is. The walk asks the table of `Expr.quantile` for each column that
+Polars computes, with the share it is given and the interpolation, and asks one value of the share as it does a
+parameter of a method that reads one. A share outside 0 to 1 is refused by Polars as the method of an expression
+refuses it, and the walk reads no value of a share (issue [224](https://github.com/bj-data-eng/dageist/issues/224)).
 
 ### The Pattern Kind
 
@@ -2534,11 +2569,12 @@ Today the declared gaps are these:
 - The parameters of a start or a condition that it does not set: `col`'s further
   names, `lit`'s dtype and its object flag, and the keyword constraints of a
   condition.
-- The thirteen steps no list adds: the list holds the eight the editor has heads
+- The twenty-three steps no list adds: the list holds the eight the editor has heads
   for, `with_columns`, `filter`, `sort`, `group_by`, `select`, `rename`, `join` and `pivot`,
-  and `drop`, `drop_nans`, `drop_nulls`, `fill_nan`, `first`, `gather_every`,
-  `head`, `last`, `limit`, `reverse`, `slice`, `tail` and `with_row_index` are
-  drawn by their parameters alone, so a document may hold one and nothing adds it
+  and `count`, `drop`, `drop_nans`, `drop_nulls`, `fill_nan`, `first`, `gather_every`, `head`,
+  `last`, `limit`, `max`, `mean`, `median`, `min`, `null_count`, `quantile`, `reverse`, `slice`,
+  `std`, `sum`, `tail`, `var` and `with_row_index` are drawn by their parameters alone, so a
+  document may hold one and nothing adds it
   ([#137](https://github.com/bj-data-eng/dageist/issues/137)).
 - The parameters of a step that its head does not draw and its options do not
   offer: a sort's `more_by`, because the fields to order by are one list, and a
@@ -3506,7 +3542,8 @@ which reads the one column `u` that both tables hold, sets of the options of
 each call, the whole numbers that a rounding keeps, and one bound or both for a `clip`; or one of the
 [steps that cut and number a table](#the-steps-that-cut-and-number-a-table), which holds no chain and is
 drawn with the arguments Polars takes of it (counts and offsets, names of the columns of the sample table, a
-name the table lacks only where `drop` is not strict, the value `fill_nan` fills with), whatever the dtypes of
+name the table lacks only where `drop` is not strict, the value `fill_nan` fills with, the `ddof` of a spread and
+the share of a quantile), whatever the dtypes of
 `a` and `b` are. For each it takes the engine's
 [walk](#which-combinations-polars-allows) of the case, which asks `offer` at the
 place each call stands in whether the call may stand and what it gives, whether

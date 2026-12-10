@@ -10,7 +10,8 @@ use polars::prelude::{DataFrame, DataType, IntoLazy, NamedFrom, Series};
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, document, engine_context, many, native_dtype, step, working_rows,
+    RequestContext, call, chain, document, engine_context, field_then, many, native_dtype, step,
+    working_rows,
 };
 
 fn table() -> DataFrame {
@@ -518,4 +519,80 @@ fn reverse_of_a_table_without_columns_keeps_its_height() {
         step("s", "LazyFrame.reverse", json!({})),
     ]);
     assert_eq!(rows_through(&text, "s").expect("rows").len(), 4);
+}
+
+#[test]
+fn the_aggregates_of_a_table_without_columns_give_the_one_row_python_gives() {
+    // Python builds each of the ten aggregates of a frame beside a column of its own that it drops,
+    // so a table with no column gives the table of one row and no column, `(1, 0)` in both of its
+    // engines, where the native method gives it as many rows as it had, or none.
+    let half = chain(
+        call("polars.lit", json!({ "value": { "float": 0.5 } })),
+        vec![],
+    );
+    for (entry, arguments) in [
+        ("LazyFrame.max", json!({})),
+        ("LazyFrame.min", json!({})),
+        ("LazyFrame.mean", json!({})),
+        ("LazyFrame.median", json!({})),
+        ("LazyFrame.sum", json!({})),
+        ("LazyFrame.std", json!({})),
+        ("LazyFrame.var", json!({})),
+        ("LazyFrame.quantile", json!({ "quantile": half })),
+        ("LazyFrame.null_count", json!({})),
+        ("LazyFrame.count", json!({})),
+    ] {
+        let text = document(vec![
+            step(
+                "t",
+                "LazyFrame.drop",
+                json!({ "columns": many(vec![columns(&["a", "f", "s"])]) }),
+            ),
+            step("s", entry, arguments),
+        ]);
+        assert_eq!(rows_through(&text, "s").expect("rows").len(), 1, "{entry}");
+    }
+}
+
+/// The step after an aggregate meets the table the aggregate plans, which the engine reports to the
+/// walk: the column `s` of text is still text after a `max`, so a call of numbers is refused of it,
+/// and it is a count of `UInt32` after a `null_count`, which that call takes. Python 2.2.0 plans
+/// the same for `LazyFrame.max()` and `LazyFrame.null_count()` of a table of that text column.
+#[test]
+fn a_step_after_an_aggregate_is_judged_on_the_dtypes_the_aggregate_plans() {
+    let then_abs = |aggregate: &str| {
+        document(vec![
+            step("t", aggregate, json!({})),
+            step(
+                "s",
+                "LazyFrame.select",
+                json!({ "exprs": many(vec![field_then("s", vec![call("Expr.abs", json!({}))])]) }),
+            ),
+        ])
+    };
+    let second = |aggregate: &str| match report(&then_abs(aggregate)).steps()[1].outcome() {
+        Outcome::Valid { schema, .. } => Ok(schema
+            .iter()
+            .map(|field| (field.name().to_owned(), native_dtype(field.dtype())))
+            .collect::<Vec<_>>()),
+        other => Err(format!("{other:?}")),
+    };
+    for text in [
+        "LazyFrame.max",
+        "LazyFrame.min",
+        "LazyFrame.sum",
+        "LazyFrame.mean",
+    ] {
+        assert!(
+            second(text).is_err(),
+            "{text} leaves `s` text, which abs refuses"
+        );
+    }
+    for count in ["LazyFrame.null_count", "LazyFrame.count"] {
+        assert_eq!(
+            second(count).expect("a count of `UInt32` takes abs"),
+            [("s".to_owned(), DataType::UInt32)],
+            "{count}"
+        );
+    }
 }
