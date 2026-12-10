@@ -140,10 +140,20 @@ enum Plain {
     DropNans,
     FillNan,
     WithRowIndex,
+    Max,
+    Min,
+    Mean,
+    Median,
+    Sum,
+    Std,
+    Var,
+    Quantile,
+    NullCount,
+    Count,
 }
 
 impl Plain {
-    const ALL: [Self; 13] = [
+    const ALL: [Self; 23] = [
         Self::Reverse,
         Self::Head,
         Self::Limit,
@@ -157,6 +167,16 @@ impl Plain {
         Self::DropNans,
         Self::FillNan,
         Self::WithRowIndex,
+        Self::Max,
+        Self::Min,
+        Self::Mean,
+        Self::Median,
+        Self::Sum,
+        Self::Std,
+        Self::Var,
+        Self::Quantile,
+        Self::NullCount,
+        Self::Count,
     ];
 
     const fn id(self) -> &'static str {
@@ -174,6 +194,16 @@ impl Plain {
             Self::DropNans => "LazyFrame.drop_nans",
             Self::FillNan => "LazyFrame.fill_nan",
             Self::WithRowIndex => "LazyFrame.with_row_index",
+            Self::Max => "LazyFrame.max",
+            Self::Min => "LazyFrame.min",
+            Self::Mean => "LazyFrame.mean",
+            Self::Median => "LazyFrame.median",
+            Self::Sum => "LazyFrame.sum",
+            Self::Std => "LazyFrame.std",
+            Self::Var => "LazyFrame.var",
+            Self::Quantile => "LazyFrame.quantile",
+            Self::NullCount => "LazyFrame.null_count",
+            Self::Count => "LazyFrame.count",
         }
     }
 }
@@ -186,7 +216,7 @@ impl Host {
     /// The hosts a case is drawn for where no focus names a step: the grouping is drawn only where
     /// `DAGEIST_FUZZ_FOCUS` names `LazyFrame.group_by`, for a campaign without a focus finds
     /// disagreements that the grids and the limits of the grouping do not settle.
-    const ALL: [(usize, Self); 21] = [
+    const ALL: [(usize, Self); 31] = [
         (22, Self::Select),
         (8, Self::WithColumns),
         (16, Self::Filter),
@@ -208,6 +238,16 @@ impl Host {
         (PLAIN_WEIGHT, Self::Plain(Plain::DropNans)),
         (PLAIN_WEIGHT, Self::Plain(Plain::FillNan)),
         (PLAIN_WEIGHT, Self::Plain(Plain::WithRowIndex)),
+        (PLAIN_WEIGHT, Self::Plain(Plain::Max)),
+        (PLAIN_WEIGHT, Self::Plain(Plain::Min)),
+        (PLAIN_WEIGHT, Self::Plain(Plain::Mean)),
+        (PLAIN_WEIGHT, Self::Plain(Plain::Median)),
+        (PLAIN_WEIGHT, Self::Plain(Plain::Sum)),
+        (PLAIN_WEIGHT, Self::Plain(Plain::Std)),
+        (PLAIN_WEIGHT, Self::Plain(Plain::Var)),
+        (PLAIN_WEIGHT, Self::Plain(Plain::Quantile)),
+        (PLAIN_WEIGHT, Self::Plain(Plain::NullCount)),
+        (PLAIN_WEIGHT, Self::Plain(Plain::Count)),
     ];
 
     fn step(self) -> &'static str {
@@ -1044,7 +1084,33 @@ impl Gen<'_> {
             .unwrap_or(true);
         let mut given: Vec<(&str, Value)> = Vec::new();
         match plain {
-            Plain::Reverse | Plain::First | Plain::Last => {}
+            Plain::Reverse
+            | Plain::First
+            | Plain::Last
+            | Plain::Max
+            | Plain::Min
+            | Plain::Mean
+            | Plain::Median
+            | Plain::Sum
+            | Plain::NullCount
+            | Plain::Count => {}
+            Plain::Std | Plain::Var => {
+                if self.draw.chance(60) {
+                    let ddof = self.draw.pick(&[0_i64, 1, 2, 3, 255]);
+                    given.push(("ddof", Value::Integer(ddof)));
+                }
+            }
+            Plain::Quantile => {
+                // A share between 0 and 1, which the option table of the share cannot hold: the
+                // value of a share is the grids', and a campaign asks the shares Polars takes.
+                let share = self.draw.pick(&[0.0_f64, 0.25, 0.5, 0.75, 1.0]);
+                let literal = checked_expression(
+                    Start::Call(call("polars.lit", vec![("value", Value::Float(share))])),
+                    Vec::new(),
+                )
+                .expect("a literal");
+                given.push(("quantile", Value::Expression(literal)));
+            }
             Plain::GatherEvery => {
                 // Polars refuses an `n` of zero, which no table says.
                 let every = self.draw.pick(&[1_i64, 2, 3, 9]);
@@ -3949,7 +4015,7 @@ mod tests {
     }
 
     /// The identifiers of the steps drawn for themselves.
-    const STEPS: [&str; 13] = [
+    const STEPS: [&str; 23] = [
         "LazyFrame.reverse",
         "LazyFrame.head",
         "LazyFrame.limit",
@@ -3963,6 +4029,16 @@ mod tests {
         "LazyFrame.drop_nans",
         "LazyFrame.fill_nan",
         "LazyFrame.with_row_index",
+        "LazyFrame.max",
+        "LazyFrame.min",
+        "LazyFrame.mean",
+        "LazyFrame.median",
+        "LazyFrame.sum",
+        "LazyFrame.std",
+        "LazyFrame.var",
+        "LazyFrame.quantile",
+        "LazyFrame.null_count",
+        "LazyFrame.count",
     ];
 
     #[test]

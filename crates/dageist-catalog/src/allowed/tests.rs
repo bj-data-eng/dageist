@@ -106,6 +106,23 @@ fn every_position_names_the_entry_and_parameter_that_hold_it() {
     }
 }
 
+/// Polars plans a frame's `quantile` as the quantile of each column in a select, so its share is
+/// held where the share of `Expr.quantile` is, in a select, and no other parameter of it is held.
+#[test]
+fn the_share_of_the_frame_quantile_stands_in_a_select() {
+    assert_eq!(
+        Position::of_parameter("LazyFrame.quantile", "quantile"),
+        Some(Position::Outer(Outer::Select))
+    );
+    assert_eq!(
+        Position::of_parameter("LazyFrame.quantile", "interpolation"),
+        None
+    );
+    for id in ["LazyFrame.std", "LazyFrame.var"] {
+        assert_eq!(Position::of_parameter(id, "ddof"), None, "{id}");
+    }
+}
+
 #[test]
 fn a_place_is_judged_by_its_outer_position_and_its_innermost_nested_one() {
     let positions = [

@@ -167,15 +167,12 @@ pub fn left_out() -> &'static [LeftOut] {
 //   a text the text, and a strategy goes to every column, and `shift` takes its rows and its fill
 //   as expressions. Whether Polars takes a column depends on its dtype and on what each is given,
 //   as the tables of the method say, so the step is judged by the table of that method for every
-//   column. `drop_nans` is the one step that is, for it gives `is_nan` no argument; a step whose
-//   arguments meet each column is a shape of its own.
+//   column. `drop_nans` and `quantile` are the steps that are, `drop_nans` giving `is_nan` no
+//   argument and `quantile` giving `Expr.quantile` the share and the interpolation it is given, for
+//   each column Polars computes a quantile of; a step that chooses its columns by a Python type, or
+//   whose arguments meet each column as expressions, is a shape of its own.
 // - `LazyFrame.top_k` and `bottom_k` take `by` as expressions, which is a position none of the
 //   tables is measured in, as the keys of a sort are.
-// - `LazyFrame.max`, `min`, `sum`, `mean`, `median`, `std`, `var`, `quantile`, `count` and
-//   `null_count` aggregate every column by a function of the table of their own, and not by the
-//   method of an expression of that name: the sum of a column of text is a null, which `Expr.sum`
-//   refuses. No table measures what each gives for each dtype, and `quantile` takes its quantile
-//   as an expression.
 // - `LazyFrame.cast` takes a mapping of columns to dtypes, a pairs parameter of a column and a
 //   dtype, and a dtype alone for every column. What Polars takes depends on the dtype of each
 //   column and the one it is cast to, which the tables say of `Expr.cast` for one column; a step
@@ -379,7 +376,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("LazyFrame.collect_batches", Reason::NeverOffered),
     LeftOut::new("LazyFrame.collect_schema", Reason::NeverOffered),
     LeftOut::new("LazyFrame.columns", Reason::NeverOffered),
-    LeftOut::new("LazyFrame.count", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.describe", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.deserialize", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.dtypes", Reason::NeverOffered),
@@ -397,15 +393,9 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("LazyFrame.lazy", Reason::NeverOffered),
     LeftOut::new("LazyFrame.map_batches", Reason::TakesPythonFunction),
     LeftOut::new("LazyFrame.match_to_schema", Reason::NotYetCatalogued),
-    LeftOut::new("LazyFrame.max", Reason::NotYetCatalogued),
-    LeftOut::new("LazyFrame.mean", Reason::NotYetCatalogued),
-    LeftOut::new("LazyFrame.median", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.merge_sorted", Reason::NotYetCatalogued),
-    LeftOut::new("LazyFrame.min", Reason::NotYetCatalogued),
-    LeftOut::new("LazyFrame.null_count", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.pipe", Reason::TakesPythonFunction),
     LeftOut::new("LazyFrame.pipe_with_schema", Reason::TakesPythonFunction),
-    LeftOut::new("LazyFrame.quantile", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.remote", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.remove", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.rolling", Reason::NotYetCatalogued),
@@ -424,14 +414,11 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("LazyFrame.sink_ndjson", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.sink_parquet", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.sql", Reason::NotYetCatalogued),
-    LeftOut::new("LazyFrame.std", Reason::NotYetCatalogued),
-    LeftOut::new("LazyFrame.sum", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.top_k", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.unique", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.unnest", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.unpivot", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.update", Reason::NotYetCatalogued),
-    LeftOut::new("LazyFrame.var", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.width", Reason::NeverOffered),
     LeftOut::new("LazyFrame.with_columns_seq", Reason::NotYetCatalogued),
     LeftOut::new("LazyGroupBy.map_groups", Reason::TakesPythonFunction),

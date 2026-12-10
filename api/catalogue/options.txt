@@ -34,7 +34,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 26398 combinations: 10864 allowed; 8378 refused when Polars resolved the schema, 7156 when it ran the rows, 0 when it ran the empty table.
+# 26404 combinations: 10870 allowed; 8378 refused when Polars resolved the schema, 7156 when it ran the rows, 0 when it ran the empty table.
 #
 Expr.all | Array(Int64, 2) | ignore_nulls=false | refused schema: expected boolean input for 'all()' (got array[i64, 2])
 Expr.all | Array(Int64, 2) | ignore_nulls=true | refused schema: expected boolean input for 'all_ignore_nulls()' (got array[i64, 2])
@@ -21066,6 +21066,12 @@ LazyFrame.pivot | - | maintain_order=false, column_naming=auto | allowed -
 LazyFrame.pivot | - | maintain_order=false, column_naming=combine | allowed -
 LazyFrame.pivot | - | maintain_order=true, column_naming=auto | allowed -
 LazyFrame.pivot | - | maintain_order=true, column_naming=combine | allowed -
+LazyFrame.quantile | - | interpolation=equiprobable | allowed -
+LazyFrame.quantile | - | interpolation=higher | allowed -
+LazyFrame.quantile | - | interpolation=linear | allowed -
+LazyFrame.quantile | - | interpolation=lower | allowed -
+LazyFrame.quantile | - | interpolation=midpoint | allowed -
+LazyFrame.quantile | - | interpolation=nearest | allowed -
 LazyFrame.rename | - | strict=false | allowed -
 LazyFrame.rename | - | strict=true | allowed -
 LazyFrame.sort | - | descending=false, maintain_order=false | allowed -

@@ -3583,6 +3583,14 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("LazyFrame.count"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
+    },
+    Entry {
         id: EntryId("LazyFrame.drop"),
         family: Family::Steps,
         accepts: &[],
@@ -3725,6 +3733,46 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Frame,
     },
     Entry {
+        id: EntryId("LazyFrame.max"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
+    },
+    Entry {
+        id: EntryId("LazyFrame.mean"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
+    },
+    Entry {
+        id: EntryId("LazyFrame.median"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
+    },
+    Entry {
+        id: EntryId("LazyFrame.min"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
+    },
+    Entry {
+        id: EntryId("LazyFrame.null_count"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
+    },
+    Entry {
         id: EntryId("LazyFrame.pivot"),
         family: Family::Steps,
         accepts: &[],
@@ -3753,6 +3801,25 @@ pub(super) const ENTRIES: &[Entry] = &[
         ],
         // Building the step collects the table given for `on_columns`, which runs its query.
         laziness: Laziness::NeedsCollect,
+        kind: EntryKind::Frame,
+    },
+    Entry {
+        id: EntryId("LazyFrame.quantile"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: &[
+            required("quantile", Kind::Expression(NUMERIC), Shape::One)
+                .with_role(Role::Share)
+                .not_broadcasting()
+                .reading_one_value(OneValue::Scalar),
+            optional(
+                "interpolation",
+                Kind::Choice(QUANTILE_METHOD),
+                Shape::One,
+                "'nearest'",
+            ),
+        ],
+        laziness: Laziness::Lazy,
         kind: EntryKind::Frame,
     },
     Entry {
@@ -3822,6 +3889,22 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Frame,
     },
     Entry {
+        id: EntryId("LazyFrame.std"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: &[DDOF],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
+    },
+    Entry {
+        id: EntryId("LazyFrame.sum"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
+    },
+    Entry {
         id: EntryId("LazyFrame.tail"),
         family: Family::Steps,
         accepts: &[],
@@ -3831,6 +3914,14 @@ pub(super) const ENTRIES: &[Entry] = &[
             Shape::One,
             "5",
         )],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
+    },
+    Entry {
+        id: EntryId("LazyFrame.var"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: &[DDOF],
         laziness: Laziness::Lazy,
         kind: EntryKind::Frame,
     },

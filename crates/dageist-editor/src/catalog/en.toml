@@ -1583,6 +1583,80 @@ head = "First rows"
 name = "n"
 label = "rows"
 
+[entries."LazyFrame.count"]
+name = "count"
+hint = "how many values each column holds that are not empty"
+head = "Count values"
+
+[entries."LazyFrame.max"]
+name = "max"
+hint = "the largest value of each column"
+head = "Largest of each column"
+
+[entries."LazyFrame.mean"]
+name = "mean"
+hint = "the average of each column"
+head = "Average of each column"
+
+[entries."LazyFrame.median"]
+name = "median"
+hint = "the middle value of each column"
+head = "Median of each column"
+
+[entries."LazyFrame.min"]
+name = "min"
+hint = "the smallest value of each column"
+head = "Smallest of each column"
+
+[entries."LazyFrame.null_count"]
+name = "null_count"
+hint = "how many empty values each column holds"
+head = "Count empty values"
+
+[entries."LazyFrame.quantile"]
+name = "quantile"
+hint = "the value a share of the values of each column fall below"
+head = "Quantile of each column"
+
+[entries."LazyFrame.quantile".parameters.quantile]
+name = "quantile"
+label = "share, from 0 to 1"
+
+[entries."LazyFrame.quantile".parameters.interpolation]
+name = "interpolation"
+label = "between two values"
+
+[entries."LazyFrame.quantile".parameters.interpolation.choices]
+nearest = "nearest"
+higher = "higher"
+lower = "lower"
+midpoint = "midpoint"
+linear = "linear"
+equiprobable = "equiprobable"
+
+[entries."LazyFrame.std"]
+name = "std"
+hint = "how far the values of each column spread from their average"
+head = "Spread of each column"
+
+[entries."LazyFrame.std".parameters.ddof]
+name = "ddof"
+label = "count less"
+
+[entries."LazyFrame.sum"]
+name = "sum"
+hint = "the total of each column"
+head = "Total of each column"
+
+[entries."LazyFrame.var"]
+name = "var"
+hint = "square of how far the values of each column spread from their average"
+head = "Variance of each column"
+
+[entries."LazyFrame.var".parameters.ddof]
+name = "ddof"
+label = "count less"
+
 [entries."LazyFrame.join"]
 name = "join"
 hint = "columns from another table, by a key"

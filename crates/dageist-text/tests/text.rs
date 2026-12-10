@@ -651,3 +651,62 @@ fn a_list_of_texts_given_to_concat_is_refused_and_never_read_as_a_list_typed_in(
         "lf.with_columns(pl.col(\"a\").list.concat(pl.lit([1, \"b\"])))\n"
     );
 }
+
+/// The ten frame aggregates, each as the editor adds it and as Python writes it: a step with no
+/// argument writes `lf.max()`, and reading the text gives the step the editor added back.
+#[test]
+fn a_frame_aggregate_the_editor_adds_writes_as_python_calls_it_and_reads_back() {
+    for name in [
+        "max",
+        "min",
+        "mean",
+        "median",
+        "sum",
+        "std",
+        "var",
+        "null_count",
+        "count",
+    ] {
+        let document = added(
+            &Document::new(Vec::new()).expect("no steps"),
+            0,
+            &format!("LazyFrame.{name}"),
+        );
+        let text = write(&document).expect("written");
+        assert_eq!(text, format!("lf.{name}()\n"), "{name}");
+        assert_eq!(
+            read(&text, TimeZonePolicy::Validate).expect("read"),
+            document,
+            "{name}"
+        );
+    }
+}
+
+/// A choice is written by its keyword, and each option is read from the
+/// positions and the names Python takes them in.
+#[test]
+fn a_frame_aggregate_given_its_options_is_written_and_read_as_python_takes_them() {
+    for (text, again) in [
+        ("lf.std(0)", "lf.std(0)\n"),
+        ("lf.var(ddof=3)", "lf.var(3)\n"),
+        ("lf.quantile(0.25)", "lf.quantile(0.25)\n"),
+        (
+            "lf.quantile(0.25, \"linear\")",
+            "lf.quantile(0.25, interpolation=\"linear\")\n",
+        ),
+        (
+            "lf.quantile(pl.col(\"a\").max(), interpolation=\"midpoint\")",
+            "lf.quantile(pl.col(\"a\").max(), interpolation=\"midpoint\")\n",
+        ),
+    ] {
+        let document = read(text, TimeZonePolicy::Validate).expect("read");
+        assert_eq!(document.steps().len(), 1, "{text}");
+        let written = write(&document).expect("written");
+        assert_eq!(written, again, "{text}");
+        assert_eq!(
+            read(&written, TimeZonePolicy::Validate).expect("read"),
+            document,
+            "{text}"
+        );
+    }
+}

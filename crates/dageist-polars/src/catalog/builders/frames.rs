@@ -1,6 +1,7 @@
 //! Builders of the steps that apply to a frame.
 
 use super::super::{Argument, Arguments, BuildError, backend_error};
+use super::aggregates::{ddof, quantile_method};
 use super::functions::untyped_literal;
 use super::reading::{
     index, join_keys, name_of, optional_flag, per_item_flags, positional_and_named,
@@ -340,4 +341,59 @@ pub(super) fn pivot(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame
         separator.into(),
         column_naming,
     ))
+}
+
+/// The largest value of each column, which Polars plans as a null of the dtype for a column it takes
+/// no largest of. Each of the ten aggregates is built as Python's `LazyFrame` method builds it, on
+/// the table with its column of height (`_height_preserving`), so that a table of no columns gives
+/// the one row Python gives it, where the native method gives it as many rows as it had, or none.
+pub(super) fn frame_max(frame: LazyFrame, _: &Arguments) -> Result<LazyFrame, BuildError> {
+    Ok(height_preserving(frame, LazyFrame::max))
+}
+
+pub(super) fn frame_min(frame: LazyFrame, _: &Arguments) -> Result<LazyFrame, BuildError> {
+    Ok(height_preserving(frame, LazyFrame::min))
+}
+
+pub(super) fn frame_mean(frame: LazyFrame, _: &Arguments) -> Result<LazyFrame, BuildError> {
+    Ok(height_preserving(frame, LazyFrame::mean))
+}
+
+pub(super) fn frame_median(frame: LazyFrame, _: &Arguments) -> Result<LazyFrame, BuildError> {
+    Ok(height_preserving(frame, LazyFrame::median))
+}
+
+pub(super) fn frame_sum(frame: LazyFrame, _: &Arguments) -> Result<LazyFrame, BuildError> {
+    Ok(height_preserving(frame, LazyFrame::sum))
+}
+
+pub(super) fn frame_null_count(frame: LazyFrame, _: &Arguments) -> Result<LazyFrame, BuildError> {
+    Ok(height_preserving(frame, LazyFrame::null_count))
+}
+
+pub(super) fn frame_count(frame: LazyFrame, _: &Arguments) -> Result<LazyFrame, BuildError> {
+    Ok(height_preserving(frame, LazyFrame::count))
+}
+
+pub(super) fn frame_std(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame, BuildError> {
+    let ddof = ddof(arguments)?;
+    Ok(height_preserving(frame, |frame| frame.std(ddof)))
+}
+
+pub(super) fn frame_var(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame, BuildError> {
+    let ddof = ddof(arguments)?;
+    Ok(height_preserving(frame, |frame| frame.var(ddof)))
+}
+
+/// The quantile of each column, whose share is one expression, as Python's `quantile` takes a number or an
+/// expression.
+pub(super) fn frame_quantile(
+    frame: LazyFrame,
+    arguments: &Arguments,
+) -> Result<LazyFrame, BuildError> {
+    let share = arguments.required_expression("quantile")?;
+    let method = quantile_method(arguments)?;
+    Ok(height_preserving(frame, |frame| {
+        frame.quantile(share, method)
+    }))
 }

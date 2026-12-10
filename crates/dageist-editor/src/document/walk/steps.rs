@@ -1,13 +1,14 @@
 //! The checks of a step as a whole: its grouping, its shortcuts and its NaN tests.
 
 use super::arguments::option_words;
-use super::{WalkRefusal, Walker};
+use super::counts::given_other_than_one_value;
+use super::{Operand, WalkRefusal, Walker};
 use crate::allowed;
 use crate::allowed::{After, Chosen, OfferPlace, Verdict};
 use crate::document::model::{Step, admitted_entry};
 use dageist_catalog::allowed::{
     Context, Count, Outer, Representative, Shape, rule_forbids_a_grouped_name_given_twice,
-    rule_refusal,
+    rule_forbids_a_parameter_given_more_than_one_value, rule_refusal,
 };
 use dageist_engine_contract::{Call, EngineError, Place, Rule, Segment, Value};
 
@@ -156,6 +157,95 @@ impl Walker<'_> {
                 allowed::offer(entry, &place, &chosen, self.questions)?
             {
                 self.path = vec![Segment::Link(finish_at)];
+                self.refuse(&refusal, false);
+                self.path.clear();
+                return Ok(());
+            }
+        }
+        Ok(())
+    }
+
+    /// Asks whether the share a frame's `quantile` is given may stand: one value, and a number, as
+    /// the table of `Expr.quantile` says for each column Polars computes a quantile of. Polars
+    /// reads the share once for each such column and refuses it with that method's words, and
+    /// reads it for none where every column is text, a flag or of a dtype it plans as a null.
+    pub(super) fn quantile_share(
+        &mut self,
+        found: &[(String, Operand)],
+    ) -> Result<(), EngineError> {
+        if self.step.entry_id() != "LazyFrame.quantile" {
+            return Ok(());
+        }
+        let Some(method) = dageist_catalog::entry("Expr.quantile") else {
+            return Ok(());
+        };
+        let Some(share) = found
+            .iter()
+            .find(|(name, _)| name == "quantile")
+            .and_then(|(_, operand)| operand.dtype)
+        else {
+            return Ok(());
+        };
+        let (words, _) = option_words(self.step, admitted_entry(self.step));
+        let options: Vec<(&str, &str)> = words
+            .iter()
+            .map(|(name, word)| (name.as_str(), word.as_str()))
+            .collect();
+        let shares = [("quantile", share)];
+        let float = [("quantile", Representative::Float64)];
+        // The columns Polars computes a quantile of: those the method of an expression takes,
+        // but a flag, which the step leaves a null, and a column of the dtype Null, which it
+        // plans as one.
+        let mut places = Vec::new();
+        for field in self.source.iter() {
+            let Some(class) = Representative::of(field.dtype()) else {
+                continue;
+            };
+            if matches!(class, Representative::Boolean | Representative::Null) {
+                continue;
+            }
+            let place = OfferPlace::new(
+                Context::step(Outer::Select),
+                After::Value {
+                    dtype: class,
+                    shape: Shape::Many,
+                },
+            );
+            let computes = matches!(
+                allowed::offer(
+                    method,
+                    &place,
+                    &Chosen::default().with_arguments(&float),
+                    self.questions,
+                )?,
+                Verdict::Allowed(_)
+            );
+            if computes {
+                places.push(place);
+            }
+        }
+        if places.is_empty() {
+            return Ok(());
+        }
+        // The share is one value, which Polars checks as it reads it for the first of them.
+        if let Some((parameter, given)) =
+            given_other_than_one_value(admitted_entry(self.step), found)
+            && let Err(refusal) =
+                rule_forbids_a_parameter_given_more_than_one_value(parameter, given)
+        {
+            self.path = vec![Segment::Parameter(parameter.to_owned())];
+            self.refuse(&refusal, false);
+            self.path.clear();
+            return Ok(());
+        }
+        let chosen = Chosen::default()
+            .with_options(&options)
+            .with_arguments(&shares);
+        for place in &places {
+            if let Verdict::Refused(refusal) =
+                allowed::offer(method, place, &chosen, self.questions)?
+            {
+                self.path = vec![Segment::Parameter("quantile".to_owned())];
                 self.refuse(&refusal, false);
                 self.path.clear();
                 return Ok(());

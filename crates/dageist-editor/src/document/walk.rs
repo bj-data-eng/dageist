@@ -271,7 +271,7 @@ impl Step {
             refusal: None,
             not_known: None,
         };
-        walker.arguments(self.call(), false)?;
+        let given = walker.arguments(self.call(), false)?;
         // The calls on a group by follow the call that groups, each in the place of its link.
         for (at, link) in self.links().iter().enumerate() {
             walker.path = vec![Segment::Link(at)];
@@ -284,6 +284,7 @@ impl Step {
         walker.written_names_are_distinct();
         walker.step_options(self.call());
         walker.nan_test_columns()?;
+        walker.quantile_share(&given)?;
         walker.cut_by_a_number();
         walker.key_names();
         questions.request.check()?;

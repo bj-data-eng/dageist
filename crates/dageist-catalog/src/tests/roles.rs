@@ -105,6 +105,7 @@ fn only_the_operands_the_fill_the_row_count_the_power_the_divisors_and_the_share
             ("Expr.truncdiv", "other", Role::RoundedDivisor),
             ("Expr.x_log_y", "y", Role::Operand),
             ("Expr.xor", "other", Role::Operand),
+            ("LazyFrame.quantile", "quantile", Role::Share),
         ]
     );
 }
@@ -264,6 +265,7 @@ fn only_the_parameters_polars_reads_as_one_value_say_how_they_must_be_given_it()
             ("Expr.slice", "offset", catalog::OneValue::Scalar),
             ("Expr.top_k", "k", catalog::OneValue::Scalar),
             ("Expr.top_k_by", "k", catalog::OneValue::Scalar),
+            ("LazyFrame.quantile", "quantile", catalog::OneValue::Scalar),
             ("polars.date_range", "end", catalog::OneValue::Scalar),
             ("polars.date_range", "start", catalog::OneValue::Scalar),
             ("polars.datetime_range", "end", catalog::OneValue::Scalar),
