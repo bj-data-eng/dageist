@@ -618,8 +618,10 @@ pub const fn dageist_editor::document::WalkedExpression::context(&self) -> core:
 pub const fn dageist_editor::document::WalkedExpression::count(&self) -> core::option::Option<dageist_catalog::allowed::count::Count>
 pub const fn dageist_editor::document::WalkedExpression::ending(&self) -> core::option::Option<&dageist_editor::allowed::Ending>
 pub fn dageist_editor::document::WalkedExpression::fields(&self) -> &[core::option::Option<dageist_editor::allowed::Fields>]
+pub fn dageist_editor::document::WalkedExpression::names(&self) -> &[core::option::Option<alloc::vec::Vec<alloc::string::String>>]
 pub const fn dageist_editor::document::WalkedExpression::place(&self) -> &dageist_engine_contract::location::Place
 pub fn dageist_editor::document::WalkedExpression::places(&self) -> alloc::vec::Vec<core::option::Option<dageist_editor::allowed::OfferPlace>>
+pub fn dageist_editor::document::WalkedExpression::written_names(&self) -> core::option::Option<&[alloc::string::String]>
 pub const dageist_editor::document::MAX_NESTING: usize
 pub const dageist_editor::document::VERSION: u32
 pub fn dageist_editor::document::checked_call<'a>(entry: &'static dageist_catalog::Entry, arguments: impl core::iter::traits::collect::IntoIterator<Item = (&'a str, dageist_engine_contract::call::Value)>) -> core::result::Result<dageist_engine_contract::call::Call, dageist_editor::document::DocumentRefusal>

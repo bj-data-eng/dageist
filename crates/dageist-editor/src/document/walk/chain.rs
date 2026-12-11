@@ -125,6 +125,8 @@ impl Walker<'_> {
                 count: None,
                 fields: Vec::new(),
                 output_name: None,
+                names: Vec::new(),
+                item_names: None,
             });
             return Ok(unsaid);
         };
@@ -602,6 +604,8 @@ impl Walker<'_> {
             Start::Call(start) if start.entry_id() == "polars.struct" => start_given,
             start => start_name(start, expression.links(), self.questions)?,
         };
+        // The names the chain gives at its start and after each link, in the order of its calls.
+        let mut held_names: Vec<Option<Vec<String>>> = vec![name.clone().map(|held| vec![held])];
         let mut folds_to_a_repeat = false;
         // Whether a link unnests a struct that has no field: it gives no expression, and what
         // follows it is none either.
@@ -654,6 +658,7 @@ impl Walker<'_> {
                 gives_no_expression = true;
                 calls.push(Standing::not_asked());
                 held_fields.push(None);
+                held_names.push(None);
                 cur = Cur::Dead;
                 self.path.pop();
                 continue;
@@ -816,6 +821,7 @@ impl Walker<'_> {
             name = name_after(link, name, fields_followed.as_ref());
             fields = self.fields_after(&standing);
             held_fields.push(fields);
+            held_names.push(name.clone().map(|held| vec![held]));
             widened = widens(entry, &arguments, receiver_shape, &next, widened);
             if branches_are_one
                 && all_single
@@ -972,8 +978,10 @@ impl Walker<'_> {
         let held_place = (held_here
             || (held.is_some() && context == Context::step(Outer::GroupKey)))
         .then(|| place.clone());
+        let mut item_names = None;
         if held_here {
             let names = self.names_written(expression, &calls, name.as_ref());
+            item_names.clone_from(&names);
             let by_a_field = expression
                 .links()
                 .iter()
@@ -1003,6 +1011,8 @@ impl Walker<'_> {
                 .map(|at| at.map(|at| self.fieldsets[at.0].clone()))
                 .collect(),
             output_name: name.clone(),
+            names: held_names,
+            item_names,
         });
         let name_at = name.clone().map(|held| {
             self.names.push(held);
