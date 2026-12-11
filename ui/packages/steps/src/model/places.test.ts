@@ -115,7 +115,10 @@ describe('the words that stand at a place', () => {
       entries: new Map([
         ...catalogue.entries,
         reorder('LazyFrame.select'),
+        reorder('LazyFrame.select_seq'),
         reorder('LazyFrame.with_columns'),
+        reorder('LazyFrame.with_columns_seq'),
+        reorder('LazyFrame.gather'),
         reorder('LazyFrame.quantile'),
         reorder('LazyFrame.shift'),
         reorder('LazyFrame.fill_null'),

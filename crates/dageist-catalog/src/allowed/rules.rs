@@ -127,6 +127,9 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::ShiftFillMeetsTheShiftedDtype => {
             "the dtype shifted and the dtype of the fill have none in common: a list, an array, a struct, a binary, a categorical or an enum is not shifted with a number written without a dtype; a binary, a categorical or an enum is shifted with no fill, a text, a null of the dtype Null or a value of its own dtype, and not with a number, a flag, a decimal, a date, a time of day, a moment, a length of time, a list, an array or a struct, written in or given a dtype, nor a null of such a dtype; and a value of a binary, a categorical or an enum fills no column but a text, a column of the dtype Null and one of its own dtype. Polars' development branch refuses all of these when it plans the shift, with `failed to determine supertype` or `got invalid or ambiguous dtypes`, except a struct shifted with a number written without a dtype, which it plans as the dtype of the number, an upcast it marks to raise an error in 3.0; Polars 2.2.0 does not refuse any of them when it plans the shift, and when it runs it refuses some, panics on some and gives a column for others; a list, an array or a struct shifted with a value of a class of the tables is left to the tables, which refuse a text as the fill of a list or an array, as Polars does; fill the column with a value of its own dtype, or leave the fill out"
         }
+        Rule::GatherIndicesAreWholeNumbers => {
+            "the indices of the step `gather` are whole numbers: Polars refuses indices of any other dtype, a number with a fraction, a text, a flag, a date or a moment, a list, an array, a struct and the dtype Null included, with `gather` indices must have integer dtype when it plans the step, whatever the rows, in both its engines, on a table with rows or none; a list of whole numbers typed in is a series of 64-bit whole numbers, and a number of any whole-number dtype is taken; cast the indices to a whole-number dtype, or leave out a place that is none"
+        }
         Rule::ExplodeTakesAColumn => {
             "the step `explode` is given at least one column, as `columns` or `more_columns`: Polars refuses a list of none with `no columns provided in explode` when it plans the step, whatever the rows, in both its engines, on a table with rows or none; name the columns to explode"
         }
@@ -321,6 +324,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::UniqueKeysAreNotEmpty
         | Rule::ExplodeTakesAColumn
         | Rule::ExplodeTakesListsAndArrays
+        | Rule::GatherIndicesAreWholeNumbers
         | Rule::UnnestTakesStructs
         | Rule::UnnestFieldsMeetNoColumn
         | Rule::UnpivotNamesMeetNoColumn
@@ -558,6 +562,33 @@ pub fn forbids_explode_of_none(names: usize) -> Option<(Rule, String)> {
         (
             Rule::ExplodeTakesAColumn,
             "no columns provided in explode".to_owned(),
+        )
+    })
+}
+
+/// The rule that forbids the step `gather` indices of a class that is no whole number.
+#[must_use]
+pub fn forbids_gather_indices_of(class: Representative) -> Option<(Rule, String)> {
+    let whole = matches!(
+        class,
+        Representative::Int8
+            | Representative::Int16
+            | Representative::Int32
+            | Representative::Int64
+            | Representative::Int128
+            | Representative::UInt8
+            | Representative::UInt16
+            | Representative::UInt32
+            | Representative::UInt64
+            | Representative::UInt128
+    );
+    (!whole).then(|| {
+        (
+            Rule::GatherIndicesAreWholeNumbers,
+            format!(
+                "`gather` indices must have integer dtype, got `{}`",
+                dtype_name(&class.example_dtype())
+            ),
         )
     })
 }
@@ -1431,6 +1462,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::UniqueKeysAreNotEmpty
         | Rule::ExplodeTakesAColumn
         | Rule::ExplodeTakesListsAndArrays
+        | Rule::GatherIndicesAreWholeNumbers
         | Rule::UnnestTakesStructs
         | Rule::UnnestFieldsMeetNoColumn
         | Rule::UnpivotNamesMeetNoColumn

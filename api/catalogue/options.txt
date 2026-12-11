@@ -34,7 +34,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 27216 combinations: 10930 allowed; 9130 refused when Polars resolved the schema, 7156 when it ran the rows, 0 when it ran the empty table.
+# 27218 combinations: 10932 allowed; 9130 refused when Polars resolved the schema, 7156 when it ran the rows, 0 when it ran the empty table.
 #
 Expr.all | Array(Int64, 2) | ignore_nulls=false | refused schema: expected boolean input for 'all()' (got array[i64, 2])
 Expr.all | Array(Int64, 2) | ignore_nulls=true | refused schema: expected boolean input for 'all_ignore_nulls()' (got array[i64, 2])
@@ -21480,6 +21480,8 @@ LazyFrame.fill_null | - | strategy=one, matches_supertype=false | allowed -
 LazyFrame.fill_null | - | strategy=one, matches_supertype=true | allowed -
 LazyFrame.fill_null | - | strategy=zero, matches_supertype=false | allowed -
 LazyFrame.fill_null | - | strategy=zero, matches_supertype=true | allowed -
+LazyFrame.gather | - | null_on_oob=false | allowed -
+LazyFrame.gather | - | null_on_oob=true | allowed -
 LazyFrame.group_by | - | maintain_order=false | allowed -
 LazyFrame.group_by | - | maintain_order=true | allowed -
 LazyFrame.join | - | allow_parallel=false, force_parallel=false | allowed -

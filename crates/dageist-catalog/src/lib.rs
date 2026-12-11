@@ -536,6 +536,7 @@ pub struct Parameter {
     offered: bool,
     duration_string: Option<DurationUse>,
     takes_no_time_zone: bool,
+    takes_a_list_of_whole_numbers: bool,
     json_path: bool,
     broadcasts_in_a_window: bool,
     one_value: Option<OneValue>,
@@ -566,6 +567,7 @@ impl Parameter {
             offered: true,
             duration_string: None,
             takes_no_time_zone: false,
+            takes_a_list_of_whole_numbers: false,
             json_path: false,
             broadcasts_in_a_window: true,
             one_value: None,
@@ -725,6 +727,20 @@ impl Parameter {
             "only a time zone may be none"
         );
         self.takes_no_time_zone = true;
+        self
+    }
+
+    /// The same parameter, an expression that may also be a list of whole numbers typed in, as
+    /// Python's `gather` takes its `indices`: Python makes the list a series of 64-bit whole
+    /// numbers and selects it from the table, as it does any other expression. The list is the
+    /// parameter's own value and no expression, which is why this marks the parameter and does not
+    /// make a kind of its own.
+    const fn or_list_of_whole_numbers(mut self) -> Self {
+        assert!(
+            matches!(self.kind, Kind::Expression(_)) && matches!(self.shape, Shape::One),
+            "only an expression given once may be a list of whole numbers"
+        );
+        self.takes_a_list_of_whole_numbers = true;
         self
     }
 
@@ -920,6 +936,13 @@ impl Parameter {
     #[must_use]
     pub const fn takes_no_time_zone(&self) -> bool {
         self.takes_no_time_zone
+    }
+
+    /// Whether the parameter, an expression, may also be a list of whole numbers typed in, which
+    /// Python reads as a series of 64-bit whole numbers, as `gather`'s `indices` is.
+    #[must_use]
+    pub const fn takes_a_list_of_whole_numbers(&self) -> bool {
+        self.takes_a_list_of_whole_numbers
     }
 
     /// The method that reads the expression the parameter holds as a duration string where it is

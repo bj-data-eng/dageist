@@ -88,7 +88,10 @@ impl Walker<'_> {
     /// adds columns to a table gives them as many values as the table has rows, so none is a count
     /// of values that the data or the arguments decide, as the first values of a column are.
     pub(super) fn selected_items_meet(&mut self) {
-        let adds = self.step.entry_id() == "LazyFrame.with_columns";
+        let adds = matches!(
+            self.step.entry_id(),
+            "LazyFrame.with_columns" | "LazyFrame.with_columns_seq"
+        );
         let mut met = (Shape::One, Count::NotKnown);
         for at in 0..self.selected.len() {
             let (place, shape, count) = self.selected[at].clone();

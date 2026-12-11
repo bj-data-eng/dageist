@@ -342,6 +342,7 @@ pub fn dageist_catalog::allowed::forbids_end(context: dageist_catalog::allowed::
 pub fn dageist_catalog::allowed::forbids_explode_of(dtype: &dageist_engine_contract::types::Dtype) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_explode_of_none(names: usize) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_fill_given(given: dageist_catalog::allowed::FillGiven<'_>) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
+pub fn dageist_catalog::allowed::forbids_gather_indices_of(class: dageist_catalog::allowed::Representative) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_key_flags(parameter: &str, of: &str, flags: &[core::option::Option<bool>], keys: usize) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_match_flags(entry: &str, options: &[(&str, &str)]) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_non_elementwise_key(context: dageist_catalog::allowed::Context) -> core::option::Option<dageist_engine_contract::refusal::Rule>
@@ -808,6 +809,7 @@ pub const fn dageist_catalog::Parameter::plain_text_flag(&self) -> core::option:
 pub const fn dageist_catalog::Parameter::role(&self) -> dageist_catalog::Role
 pub const fn dageist_catalog::Parameter::shape(&self) -> dageist_catalog::Shape
 pub const fn dageist_catalog::Parameter::shares_a_dtype_with(&self) -> core::option::Option<&'static str>
+pub const fn dageist_catalog::Parameter::takes_a_list_of_whole_numbers(&self) -> bool
 pub const fn dageist_catalog::Parameter::takes_no_time_zone(&self) -> bool
 pub const fn dageist_catalog::Parameter::variadic(&self) -> core::option::Option<dageist_catalog::Variadic>
 pub const fn dageist_catalog::Parameter::writes(&self) -> dageist_catalog::Writes

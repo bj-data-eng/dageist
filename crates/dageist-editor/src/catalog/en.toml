@@ -1637,6 +1637,19 @@ name = "first"
 hint = "the first row"
 head = "First row"
 
+[entries."LazyFrame.gather"]
+name = "gather"
+hint = "the rows at the given places"
+head = "Rows at places"
+
+[entries."LazyFrame.gather".parameters.indices]
+name = "indices"
+label = "places"
+
+[entries."LazyFrame.gather".parameters.null_on_oob]
+name = "null_on_oob"
+label = "empty past the end"
+
 [entries."LazyFrame.gather_every"]
 name = "gather_every"
 hint = "every nth row"
@@ -1891,6 +1904,19 @@ label = "column names"
 auto = "auto"
 combine = "combine"
 
+[entries."LazyFrame.remove"]
+name = "remove"
+hint = "the table without the rows where every condition holds"
+head = "Remove rows"
+
+[entries."LazyFrame.remove".parameters.predicates]
+name = "predicates"
+label = "conditions"
+
+[entries."LazyFrame.remove".parameters.constraints]
+name = "constraints"
+label = "columns equal to"
+
 [entries."LazyFrame.rename"]
 name = "rename"
 hint = "columns under new names"
@@ -1919,6 +1945,19 @@ name = "exprs"
 label = "columns"
 
 [entries."LazyFrame.select".parameters.named_exprs]
+name = "named_exprs"
+label = "new columns"
+
+[entries."LazyFrame.select_seq"]
+name = "select_seq"
+hint = "some of the columns, worked out one after another from the table given"
+head = "Select in order"
+
+[entries."LazyFrame.select_seq".parameters.exprs]
+name = "exprs"
+label = "columns"
+
+[entries."LazyFrame.select_seq".parameters.named_exprs]
 name = "named_exprs"
 label = "new columns"
 
@@ -2143,6 +2182,19 @@ name = "exprs"
 label = "columns"
 
 [entries."LazyFrame.with_columns".parameters.named_exprs]
+name = "named_exprs"
+label = "new columns"
+
+[entries."LazyFrame.with_columns_seq"]
+name = "with_columns_seq"
+hint = "new columns, worked out one after another from the table given"
+head = "Add column in order"
+
+[entries."LazyFrame.with_columns_seq".parameters.exprs]
+name = "exprs"
+label = "columns"
+
+[entries."LazyFrame.with_columns_seq".parameters.named_exprs]
 name = "named_exprs"
 label = "new columns"
 

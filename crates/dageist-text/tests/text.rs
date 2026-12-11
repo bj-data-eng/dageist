@@ -850,3 +850,74 @@ fn a_cast_of_what_is_neither_pairs_nor_a_dtype_is_refused_where_it_is_written() 
         assert!(read(text, TimeZonePolicy::Validate).is_err(), "{text}");
     }
 }
+
+#[test]
+fn the_steps_that_remove_gather_and_run_in_order_are_written_as_python_takes_them_and_read_back() {
+    for text in [
+        "lf.remove(pl.col(\"a\").gt(1))\n",
+        "lf.remove(pl.col(\"a\").gt(1), pl.col(\"b\").is_null(), c=2)\n",
+        "lf.remove(a=1, b=2)\n",
+        "lf.gather([0, 2])\n",
+        "lf.gather([0, 2], null_on_oob=True)\n",
+        "lf.gather([-1, 2])\n",
+        "lf.gather([])\n",
+        "lf.gather(pl.col(\"i\"))\n",
+        "lf.select_seq(pl.col(\"a\"), x=pl.col(\"b\").add(1))\n",
+        "lf.with_columns_seq(pl.col(\"a\").add(1), x=pl.col(\"b\"))\n",
+    ] {
+        let document = read(text, TimeZonePolicy::Validate)
+            .unwrap_or_else(|problem| panic!("{text}: {problem:?}"));
+        assert_eq!(write(&document).expect("written"), text);
+        assert_eq!(
+            read(
+                &write(&document).expect("written"),
+                TimeZonePolicy::Validate
+            )
+            .expect("read"),
+            document
+        );
+    }
+}
+
+/// Python makes `Series("", places, dtype=Int64)` of any list, so a list that holds a null is valid
+/// there; a document holds no null among the whole numbers of a list, and the reader refuses it.
+#[test]
+fn a_list_of_anything_but_whole_numbers_given_to_gather_is_refused_at_the_item() {
+    for (text, end, words) in [
+        (
+            "lf.gather([0.5, 1])",
+            15,
+            "indices takes a whole number, not a number",
+        ),
+        (
+            "lf.gather([\"a\"])",
+            15,
+            "indices takes a whole number, not text",
+        ),
+        (
+            "lf.gather([True])",
+            16,
+            "indices takes a whole number, not a flag",
+        ),
+        (
+            "lf.gather([[0]])",
+            15,
+            "indices takes a whole number, not a list",
+        ),
+        (
+            "lf.gather([None, 1])",
+            16,
+            "indices takes a whole number, not a flag",
+        ),
+    ] {
+        refused(
+            text,
+            (1, 12, end),
+            |problem| {
+                matches!(problem, Problem::Refused(refusal)
+                    if refusal.place().path() == [Segment::Parameter("indices".to_owned()), Segment::Item(0)])
+            },
+            words,
+        );
+    }
+}

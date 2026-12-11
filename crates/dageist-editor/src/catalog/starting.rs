@@ -242,17 +242,19 @@ pub fn start_step(entry: &Entry, frame: &StepFrame<'_>) -> Option<StepStart> {
             .map_or(Setting::ToGive, |name| Setting::Word(name.clone()))
     };
     let arguments: Vec<(&'static str, Setting)> = match entry.id().as_str() {
-        "LazyFrame.with_columns" => vec![(
+        "LazyFrame.with_columns" | "LazyFrame.with_columns_seq" => vec![(
             "named_exprs",
             Setting::Pairs(vec![(
                 Setting::Text("new_column".to_owned()),
                 Setting::ToGive,
             )]),
         )],
-        "LazyFrame.filter" => vec![("predicates", Setting::List(vec![Setting::started_test()]))],
+        "LazyFrame.filter" | "LazyFrame.remove" => {
+            vec![("predicates", Setting::List(vec![Setting::started_test()]))]
+        }
         "LazyFrame.sort" => vec![start_of("by")?],
         "LazyFrame.top_k" | "LazyFrame.bottom_k" => vec![start_of("k")?, start_of("by")?],
-        "LazyFrame.select" => vec![(
+        "LazyFrame.select" | "LazyFrame.select_seq" => vec![(
             "exprs",
             Setting::List(frame.columns.iter().cloned().map(Setting::Field).collect()),
         )],
@@ -283,6 +285,7 @@ pub fn start_step(entry: &Entry, frame: &StepFrame<'_>) -> Option<StepStart> {
         "LazyFrame.fill_null" => vec![("strategy", Setting::Word(FILL_BY.to_owned()))],
         "LazyFrame.slice" => vec![start_of("offset")?],
         "LazyFrame.gather_every" => vec![start_of("n")?],
+        "LazyFrame.gather" => vec![start_of("indices")?],
         // What Polars does with each of these as it is: five rows, every column, the rows as
         // they are, a count from zero, and one value of every column, with a `ddof` of one for the
         // spread; a shift of one row, a table with no row, and each row that differs once.

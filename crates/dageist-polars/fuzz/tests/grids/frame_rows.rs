@@ -3,12 +3,14 @@
 //!
 //! What Python does before it asks Polars, as `lazyframe/frame.py` of the release reads:
 //!
-//! - `remove` is `_filter` with `invert`: with no constraint, none or the one predicate `True` is
-//!   `clear()` and the one `False` is the table as it is; otherwise each predicate that is a bare
-//!   `False` is skipped, a bare `True` is `clear()`, a bare number or a text that is no column is a
-//!   `TypeError`, and nothing left to remove by is a `TypeError`; what is left, with each constraint as
-//!   `col(name).eq(value)`, is one predicate (`all_horizontal` of several), which the native `remove`
-//!   keeps the rows it is not true of by, so a row where it is null is kept;
+//! - `remove` is `_filter` with `invert`: with no predicate and no constraint it is `clear()`; otherwise
+//!   each constraint is `col(name).eq(value)`, and the predicates and constraints are one predicate
+//!   (`all_horizontal` of several), which the native `remove` keeps the rows it is not true of by, so
+//!   a row where it is null is kept. Python reads a predicate that is a bare `True` or `False` apart
+//!   (it skips a `False`, clears the table for a `True`, and raises `TypeError` for a bare number or a
+//!   text that is no column), which a document does not write: its `True` is `polars.lit(True)`, an
+//!   expression like any other (issue 408 tracks telling the two apart), so the several forms below
+//!   hold the flags as expressions;
 //! - `gather` makes a list of whole numbers an `Int64` series and any other `indices` an expression
 //!   (a whole number written alone is `lit` of it), selects it from the table, and gives the native
 //!   `gather` that table of indices, which Polars refuses unless it is one column of a whole-number
@@ -21,9 +23,10 @@
 //! - `remove`'s one predicate for a column of every class, as a column, one value of it, its first
 //!   row, a literal of its class, a null of its dtype and a number typed in, on three tables (three
 //!   rows with a null among them, no rows, every column all null) and in each of Polars' engines;
-//!   one constraint, the column equal to each of those forms; and the forms of several predicates and
-//!   constraints that Python reads apart: none, a flag written alone as `True` or `False`, alone, among
-//!   others and twice, a flag column, a constraint, and both;
+//!   one constraint, the column equal to each of those forms; the forms of several predicates and
+//!   constraints that a document holds: none, a flag as `lit` of `True` or `False`, alone, among others
+//!   and twice, a flag column, a constraint, and both; and a predicate of every class, those forms of
+//!   it, before and after a flag column, which Polars combines with `all_horizontal`, casting;
 //! - `gather`'s indices for a column of every class, as a column, one value of it, its first row, a
 //!   literal of its class and a null of its dtype, with `null_on_oob` unset, true and false; every
 //!   whole number a document writes at its edges, and lists of whole numbers typed in, at the
@@ -32,33 +35,37 @@
 //! - `select_seq` and `with_columns_seq` of one item, for a column of every class as each form of an
 //!   expression, and of several items, named ones, items that make a name twice, items of a count
 //!   of values and none, each held to the step that is not sequential, over the same table;
+//! - the rows `remove` and `gather` take from a table that holds a column of every class, held to the
+//!   rows Polars' own method gives or to the places told by hand: a flag column and a literal flag,
+//!   and places in the rows, past them and negative, with `null_on_oob` set and not;
 //! - the dtype each column is given and the rows each step gives, in the schema the step plans and the
 //!   rows it runs, held to what the native method gives or to what the places select by hand;
 //! - a select after each step, judged on the table the step gives, in each of Polars' engines.
 //!
 //! What the axes leave out, and why, each on its axis and named in the tally:
 //!
-//! - a `True` or a `False` that is a column or a mask: Python reads a list of flags, a series and an
-//!   array as a mask, which a document holds no value of;
-//! - a text written alone as a predicate, which Python reads as the name of a column and a document
-//!   writes as the text it is (issue 408 tracks what a bare value is);
-//! - a `LazyFrame` of indices, which waits on a node of its own;
-//! - a null among the places typed in: a document has no null of a list of whole numbers.
+//! - a flag, a number or a text written alone as a predicate, as Python reads it: a document writes
+//!   its values as `lit` of them (issue 408 tracks what a bare value is);
+//! - a series or an array of flags as a mask, which a document holds none of;
+//! - a `LazyFrame` of indices, since another table is another node, and a `Series` or an array of
+//!   indices, which a document holds none of;
+//! - a null among the places typed in: a document has no null of a list of whole numbers;
+//! - a key of a constraint that names no column, which Polars refuses whatever the rows.
 
-use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Verdicts};
+use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::ask::{self, Connected};
-use dageist_polars_fuzz::doc::{call, chain, column, column_then, integer, many, named};
+use dageist_polars_fuzz::doc::{call, chain, column, column_then, integer, many, named, whole};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 use dageist_polars_fuzz::panics;
 use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::{
     Column as FrameColumn, DataFrame, Engine, Expr, IdxCa, IdxSize, IntoLazy, NewChunkedArray,
-    Series, col, lit,
+    Series, all_horizontal, col, lit,
 };
 use serde_json::{Map, Value, json};
 
-use super::rolling::{Form, given, known_unbuildable, select};
+use super::rolling::{Form, NO_CLASS, given, known_unbuildable, select};
 
 const REMOVE: &str = "LazyFrame.remove";
 const GATHER: &str = "LazyFrame.gather";
@@ -111,8 +118,14 @@ fn engines() -> Choices<Engine> {
 }
 
 /// How a step is told to be given the places or the predicate: the forms of an expression a column
-/// stands as.
+/// stands as, and what Python reads apart where a value is written alone.
 fn forms() -> Choices<Form> {
+    value_forms().leave_out(WRITTEN_ALONE.0, WRITTEN_ALONE.1)
+}
+
+/// The forms of an expression a column stands as, with no leave-out: the forms of the value of a
+/// constraint, which Python reads as `col(name).eq(value)` however it is written.
+fn value_forms() -> Choices<Form> {
     Choices::of(
         "form",
         [
@@ -125,6 +138,43 @@ fn forms() -> Choices<Form> {
         ],
     )
 }
+
+/// What a grid leaves out of the forms of a value: Python reads one written alone.
+const WRITTEN_ALONE: (&str, &str) = (
+    "a flag, a number or a text written alone",
+    "Python reads a value written alone apart from the expression `lit` of it (as a predicate a \
+     flag clears the table or is skipped, and a text names a column), which a document does \
+     not write: its values are `lit` of them, which the forms of the grid hold (#408)",
+);
+
+/// The forms of a predicate: those of an expression, and not the mask Python takes a series or an
+/// array of flags to be.
+fn predicate_forms() -> Choices<Form> {
+    forms().leave_out(MASK.0, MASK.1)
+}
+
+/// What a grid of a predicate leaves out: Python reads a series or an array of flags as a mask.
+const MASK: (&str, &str) = (
+    "a series or an array of flags as a mask",
+    "Python reads a series or an array of flags given as a predicate as a flag for each row of the \
+     table, and a document holds none: it writes no series and no array, its predicates are \
+     expressions, and several of them are the items of the parameter",
+);
+
+/// What a grid of gather's indices leaves out of them, which none of its forms is.
+const LAZY_FRAME_OF_INDICES: (&str, &str) = (
+    "a LazyFrame of indices",
+    "Python takes the places from another table where it is given a `LazyFrame`, and another table \
+     is another node, which the step does not take as a parameter",
+);
+
+/// What a grid of gather's indices leaves out of them: Python takes a series or an array of them.
+const SERIES_OF_INDICES: (&str, &str) = (
+    "a Series or an array of indices",
+    "Python makes a `Series` or an `ndarray` of whole numbers the places, as it makes a list of \
+     them an `Int64` series, and a document holds no series and no array: its places are a list of \
+     whole numbers typed in or an expression",
+);
 
 /// The forms that cross a gather's indices: a number typed in is crossed by its own grid, at the
 /// edges of the whole numbers.
@@ -144,6 +194,8 @@ fn index_forms() -> Choices<Form> {
         "the whole numbers a document writes are crossed at their edges by the grid of the places \
          typed in, which also crosses lists of them",
     )
+    .leave_out(LAZY_FRAME_OF_INDICES.0, LAZY_FRAME_OF_INDICES.1)
+    .leave_out(SERIES_OF_INDICES.0, SERIES_OF_INDICES.1)
 }
 
 /// What a cell holds beside the arguments of the step to hold the dtypes and the rows to.
@@ -155,8 +207,6 @@ enum Native {
     Gather { by: By, null_on_oob: bool },
     /// The step that is not sequential, `select` or `with_columns`, given the same arguments.
     Sibling(&'static str),
-    /// The table as it is, which a step that removes none of its rows gives.
-    Same,
     /// No row of the table, which a step that removes every row gives.
     Cleared,
 }
@@ -183,6 +233,8 @@ struct Point {
     then: Option<Option<&'static str>>,
     /// Why the cell cannot be made, where an axis could not build its part.
     unbuildable: Option<String>,
+    /// Which of the helpers' three rows the step keeps, said by hand, held on the table of three rows.
+    kept: Option<[bool; 3]>,
 }
 
 impl Point {
@@ -280,7 +332,7 @@ fn remove_predicate_verdicts() -> Verdicts<Outcome> {
             point.column = Some(held.clone());
             point.base = Some(with_helpers(held));
         })
-        .axis(forms(), |point, form| {
+        .axis(predicate_forms(), |point, form| {
             let held = point.column.clone().expect("a column");
             match expression_of(&held, *form) {
                 Ok(expression) => point.set("predicates", many(vec![expression])),
@@ -298,17 +350,25 @@ fn remove_predicate_verdicts() -> Verdicts<Outcome> {
 
 #[test]
 fn the_predicate_of_a_remove_is_what_polars_says() {
-    remove_predicate_verdicts().assert_agree(&known(), 1_000);
+    remove_predicate_verdicts().assert_agree(&known_remove_predicate(), 1_000);
 }
 
 fn remove_constraint_verdicts() -> Verdicts<Outcome> {
     Grid::<Point>::new("frame-remove-constraint")
-        .axis(classes(), |point, held| {
-            point.entry = Some(REMOVE);
-            point.column = Some(held.clone());
-            point.base = Some(with_helpers(held));
-        })
-        .axis(forms(), |point, form| {
+        .axis(
+            classes().leave_out(
+                "a key that names no column",
+                "Polars refuses a constraint whose keyword names no column of the table as a column it \
+                 cannot find, whatever the rows; the grid names each constraint by the column it \
+                 compares",
+            ),
+            |point, held| {
+                point.entry = Some(REMOVE);
+                point.column = Some(held.clone());
+                point.base = Some(with_helpers(held));
+            },
+        )
+        .axis(value_forms(), |point, form| {
             let held = point.column.clone().expect("a column");
             match expression_of(&held, *form) {
                 Ok(expression) => {
@@ -326,19 +386,25 @@ fn remove_constraint_verdicts() -> Verdicts<Outcome> {
 
 #[test]
 fn the_constraint_of_a_remove_is_what_polars_says() {
-    remove_constraint_verdicts().assert_agree(&known(), 1_000);
+    remove_constraint_verdicts().assert_agree(&known_remove_constraint(), 1_000);
 }
 
 /// A way a remove is given its predicates and constraints that Python reads apart, over the helpers:
 /// `f` of flags with a null, `n` of whole numbers with a repeat and `m` of whole numbers all
-/// different.
+/// different. A flag a document writes is `polars.lit` of it, an expression, which Python combines
+/// with the others by `all_horizontal`, and not the bare `True` or `False` it makes a table of
+/// before it builds anything (issue 408 tracks what a bare value is).
 struct Several {
     label: &'static str,
     predicates: Option<Vec<Value>>,
     constraints: Option<Vec<(&'static str, Value)>>,
-    /// What the step gives of the helpers' three rows: the rows it keeps, or none where Python
-    /// refuses it.
-    kept: Option<[bool; 3]>,
+    /// The expression Polars' own `remove` is given, built with Polars' own functions: none where the
+    /// step is given nothing to remove by, which Python clears the table of.
+    own: Option<Expr>,
+    /// Which of the helpers' three rows the step keeps, as it is said by hand from their values: `f`
+    /// is true, false and null, `n` is 1, 1 and 2, and `m` is 3, 4 and 5; a row a condition is null of
+    /// is kept.
+    kept: [bool; 3],
 }
 
 fn flag_written(value: bool) -> Value {
@@ -348,123 +414,128 @@ fn flag_written(value: bool) -> Value {
     )
 }
 
+fn equals_one(name: &'static str, number: i64) -> (&'static str, Value) {
+    (name, whole(number))
+}
+
+fn all_of(parts: Vec<Expr>) -> Expr {
+    all_horizontal(parts).expect("expressions that combine")
+}
+
 fn several_forms() -> Vec<Several> {
     let f = || column("f");
-    let n_is_one = || {
-        (
-            "n",
-            chain(
-                call("polars.lit", json!({ "value": { "integer": 1 } })),
-                Vec::new(),
-            ),
-        )
-    };
     vec![
-        // `f` is true, false and null, so the rows it keeps are those it is not true of.
         Several {
             label: "no predicate and no constraint",
             predicates: None,
             constraints: None,
-            kept: Some([false; 3]),
+            own: None,
+            kept: [false; 3],
         },
         Several {
             label: "an empty list of predicates",
             predicates: Some(vec![]),
             constraints: None,
-            kept: Some([false; 3]),
+            own: None,
+            kept: [false; 3],
         },
         Several {
-            label: "True alone",
+            label: "a literal true alone",
             predicates: Some(vec![flag_written(true)]),
             constraints: None,
-            kept: Some([false; 3]),
+            own: Some(lit(true)),
+            kept: [false; 3],
         },
         Several {
-            label: "False alone",
+            label: "a literal false alone",
             predicates: Some(vec![flag_written(false)]),
             constraints: None,
-            kept: Some([true; 3]),
+            own: Some(lit(false)),
+            kept: [true; 3],
         },
         Several {
             label: "a flag column",
             predicates: Some(vec![f()]),
             constraints: None,
-            kept: Some([false, true, true]),
+            own: Some(col("f")),
+            kept: [false, true, true],
         },
         Several {
-            label: "a flag column and True",
+            label: "a flag column and a literal true",
             predicates: Some(vec![f(), flag_written(true)]),
             constraints: None,
-            kept: Some([false; 3]),
+            own: Some(all_of(vec![col("f"), lit(true)])),
+            kept: [false, true, true],
         },
         Several {
-            label: "True and a flag column",
+            label: "a literal true and a flag column",
             predicates: Some(vec![flag_written(true), f()]),
             constraints: None,
-            kept: Some([false; 3]),
+            own: Some(all_of(vec![lit(true), col("f")])),
+            kept: [false, true, true],
         },
         Several {
-            label: "a flag column and False",
+            label: "a flag column and a literal false",
             predicates: Some(vec![f(), flag_written(false)]),
             constraints: None,
-            kept: Some([false, true, true]),
+            own: Some(all_of(vec![col("f"), lit(false)])),
+            kept: [true; 3],
         },
         Several {
-            label: "False and a flag column",
+            label: "a literal false and a flag column",
             predicates: Some(vec![flag_written(false), f()]),
             constraints: None,
-            kept: Some([false, true, true]),
+            own: Some(all_of(vec![lit(false), col("f")])),
+            kept: [true; 3],
         },
         Several {
-            label: "False twice",
+            label: "a literal false twice",
             predicates: Some(vec![flag_written(false), flag_written(false)]),
             constraints: None,
-            kept: None,
+            own: Some(all_of(vec![lit(false), lit(false)])),
+            kept: [true; 3],
         },
         Several {
             label: "a flag column twice",
             predicates: Some(vec![f(), f()]),
             constraints: None,
-            kept: Some([false, true, true]),
+            own: Some(all_of(vec![col("f"), col("f")])),
+            kept: [false, true, true],
         },
         Several {
             label: "a constraint",
             predicates: None,
-            constraints: Some(vec![n_is_one()]),
-            kept: Some([false, false, true]),
+            constraints: Some(vec![equals_one("n", 1)]),
+            own: Some(col("n").eq(lit(1))),
+            kept: [false, false, true],
         },
         Several {
             label: "a flag column and a constraint",
             predicates: Some(vec![f()]),
-            constraints: Some(vec![n_is_one()]),
-            kept: Some([false, true, true]),
+            constraints: Some(vec![equals_one("n", 1)]),
+            own: Some(all_of(vec![col("f"), col("n").eq(lit(1))])),
+            kept: [false, true, true],
         },
         Several {
-            label: "False and a constraint",
+            label: "a literal false and a constraint",
             predicates: Some(vec![flag_written(false)]),
-            constraints: Some(vec![n_is_one()]),
-            kept: Some([false, false, true]),
+            constraints: Some(vec![equals_one("n", 1)]),
+            own: Some(all_of(vec![lit(false), col("n").eq(lit(1))])),
+            kept: [true; 3],
         },
         Several {
-            label: "True and a constraint",
+            label: "a literal true and a constraint",
             predicates: Some(vec![flag_written(true)]),
-            constraints: Some(vec![n_is_one()]),
-            kept: Some([false; 3]),
+            constraints: Some(vec![equals_one("n", 1)]),
+            own: Some(all_of(vec![lit(true), col("n").eq(lit(1))])),
+            kept: [false, false, true],
         },
         Several {
             label: "two constraints",
             predicates: None,
-            constraints: Some(vec![
-                n_is_one(),
-                (
-                    "m",
-                    chain(
-                        call("polars.lit", json!({ "value": { "integer": 3 } })),
-                        Vec::new(),
-                    ),
-                ),
-            ]),
-            kept: Some([false, true, true]),
+            constraints: Some(vec![equals_one("n", 1), equals_one("m", 3)]),
+            own: Some(all_of(vec![col("n").eq(lit(1)), col("m").eq(lit(3))])),
+            kept: [false, true, true],
         },
     ]
 }
@@ -477,6 +548,8 @@ fn several_axis() -> Choices<usize> {
             .enumerate()
             .map(|(at, written)| (written.label, at)),
     )
+    .leave_out(WRITTEN_ALONE.0, WRITTEN_ALONE.1)
+    .leave_out(MASK.0, MASK.1)
 }
 
 fn remove_several_verdicts() -> Verdicts<Outcome> {
@@ -501,35 +574,79 @@ fn remove_several_verdicts() -> Verdicts<Outcome> {
             if let Some(constraints) = &written.constraints {
                 point.set("constraints", named(constraints.clone()));
             }
-            point.native = Some(match written.kept {
-                Some([false, false, false]) | None => Native::Cleared,
-                Some([true, true, true]) => Native::Same,
-                Some(kept) => Native::Remove(kept_by(kept)),
+            point.native = Some(match &written.own {
+                Some(own) => Native::Remove(own.clone()),
+                None => Native::Cleared,
             });
+            point.kept = Some(written.kept);
         })
         .axis(tables(), |point, table| point.table = Some(*table))
         .axis(engines(), |point, engine| point.engine = Some(*engine))
         .judge(|point| judged_with_dtypes(point, &question_of(point)))
 }
 
-/// An expression that is true of the rows a step does not keep, which Polars' own `remove` then
-/// removes, as it does of the helpers' three rows.
-fn kept_by(kept: [bool; 3]) -> Expr {
-    // The rows are numbered by `m`, which is 3, 4 and 5.
-    let gone: Vec<Expr> = kept
-        .iter()
-        .zip(3_i64..)
-        .filter(|(kept, _)| !**kept)
-        .map(|(_, number)| col("m").eq(lit(number)))
-        .collect();
-    gone.into_iter()
-        .reduce(|first, second| first.or(second))
-        .unwrap_or_else(|| lit(false))
+#[test]
+fn several_predicates_and_constraints_of_a_remove_are_what_polars_says() {
+    remove_several_verdicts().assert_agree(&known_remove_constraint(), 40);
+}
+
+/// Where a predicate of a class stands beside the flag column `f`.
+fn orders() -> Choices<bool> {
+    Choices::of(
+        "order",
+        [
+            ("before the flag column", true),
+            ("after the flag column", false),
+        ],
+    )
+}
+
+fn remove_pair_verdicts() -> Verdicts<Outcome> {
+    Grid::<Point>::new("frame-remove-pair")
+        .axis(classes(), |point, held| {
+            point.entry = Some(REMOVE);
+            point.column = Some(held.clone());
+            point.base = Some(with_helpers(held));
+        })
+        .axis(predicate_forms(), |point, form| {
+            let held = point.column.clone().expect("a column");
+            match expression_of(&held, *form) {
+                Ok(expression) => point.set("predicates", many(vec![expression])),
+                Err(reason) => point.unbuildable = Some(reason),
+            }
+            point.native = own_expression(&held, *form).map(Native::Remove);
+        })
+        .axis(orders(), |point, before| {
+            // The flag column is the other predicate, before the one of the cell or after it.
+            if let Some(items) = point
+                .arguments
+                .get_mut("predicates")
+                .and_then(|predicates| predicates.get_mut("many"))
+                .and_then(Value::as_array_mut)
+            {
+                if *before {
+                    items.push(column("f"));
+                } else {
+                    items.insert(0, column("f"));
+                }
+            }
+            if let Some(Native::Remove(own)) = point.native.take() {
+                let flag = col("f");
+                point.native = Some(Native::Remove(all_of(if *before {
+                    vec![own, flag]
+                } else {
+                    vec![flag, own]
+                })));
+            }
+        })
+        .axis(tables(), |point, table| point.table = Some(*table))
+        .axis(engines(), |point, engine| point.engine = Some(*engine))
+        .judge(|point| judged_with_dtypes(point, &question_of(point)))
 }
 
 #[test]
-fn several_predicates_and_constraints_of_a_remove_are_what_polars_says() {
-    remove_several_verdicts().assert_agree(&known(), 40);
+fn a_predicate_of_every_class_beside_a_flag_is_what_polars_says() {
+    remove_pair_verdicts().assert_agree(&known_remove_pair(), 1_000);
 }
 
 // ---------------------------------------------------------------------------
@@ -568,12 +685,9 @@ fn gather_class_verdicts() -> Verdicts<Outcome> {
                 Ok(expression) => point.set("indices", expression),
                 Err(reason) => point.unbuildable = Some(reason),
             }
-            point.native = Some(match own_expression(&held, *form) {
-                Some(own) => Native::Gather {
-                    by: By::Expression(own),
-                    null_on_oob: false,
-                },
-                None => Native::Same,
+            point.native = own_expression(&held, *form).map(|own| Native::Gather {
+                by: By::Expression(own),
+                null_on_oob: false,
             });
         })
         .axis(null_on_oobs(), |point, flag| {
@@ -586,7 +700,7 @@ fn gather_class_verdicts() -> Verdicts<Outcome> {
 
 #[test]
 fn the_indices_of_a_gather_of_every_class_are_what_polars_says() {
-    gather_class_verdicts().assert_agree(&known(), 5_000);
+    gather_class_verdicts().assert_agree(&known_gather_class(), 5_000);
 }
 
 /// The places a document writes: each whole number at the edges, and lists of them.
@@ -651,6 +765,8 @@ fn places() -> Choices<Places> {
         "a list of whole numbers of another dtype than Int64",
         "Python makes every list an Int64 series, so no list has another dtype",
     )
+    .leave_out(LAZY_FRAME_OF_INDICES.0, LAZY_FRAME_OF_INDICES.1)
+    .leave_out(SERIES_OF_INDICES.0, SERIES_OF_INDICES.1)
 }
 
 fn gather_places_verdicts() -> Verdicts<Outcome> {
@@ -659,7 +775,9 @@ fn gather_places_verdicts() -> Verdicts<Outcome> {
             Choices::of("column", [("the helpers and a text", ())]).leave_out(
                 "a column of every class",
                 "what the places are read as does not depend on the class of a column the table \
-                 holds: the grid of every class crosses each class as the column the indices are",
+                 holds: the grid of the rows of every class takes the rows at places from a table \
+                 that holds a column of each class, and the grid of every class crosses each class \
+                 as the column the indices are",
             ),
             |point, ()| {
                 point.entry = Some(GATHER);
@@ -681,7 +799,7 @@ fn gather_places_verdicts() -> Verdicts<Outcome> {
 
 #[test]
 fn the_places_of_a_gather_typed_in_are_what_polars_says() {
-    gather_places_verdicts().assert_agree(&known(), 1_000);
+    gather_places_verdicts().assert_agree(&known_gather_places(), 1_000);
 }
 
 /// An expression of whole numbers that tells apart what the places are made of: the columns that
@@ -705,24 +823,12 @@ fn index_expressions() -> Vec<(&'static str, Value, Option<Expr>)> {
         ),
         (
             "the first row of n",
-            column_then(
-                "n",
-                vec![call(
-                    "Expr.head",
-                    json!({ "n": dageist_polars_fuzz::doc::whole(1) }),
-                )],
-            ),
+            column_then("n", vec![call("Expr.head", json!({ "n": whole(1) }))]),
             Some(n().head(Some(1))),
         ),
         (
             "the first two rows of n",
-            column_then(
-                "n",
-                vec![call(
-                    "Expr.head",
-                    json!({ "n": dageist_polars_fuzz::doc::whole(2) }),
-                )],
-            ),
+            column_then("n", vec![call("Expr.head", json!({ "n": whole(2) }))]),
             Some(n().head(Some(2))),
         ),
         (
@@ -768,7 +874,9 @@ fn gather_expression_verdicts() -> Verdicts<Outcome> {
                     .iter()
                     .enumerate()
                     .map(|(at, (label, _, _))| (*label, at)),
-            ),
+            )
+            .leave_out(LAZY_FRAME_OF_INDICES.0, LAZY_FRAME_OF_INDICES.1)
+            .leave_out(SERIES_OF_INDICES.0, SERIES_OF_INDICES.1),
             |point, at| {
                 let (_, written, own) = &index_expressions()[*at];
                 point.set("indices", written.clone());
@@ -786,7 +894,109 @@ fn gather_expression_verdicts() -> Verdicts<Outcome> {
 
 #[test]
 fn an_expression_of_indices_is_what_polars_says() {
-    gather_expression_verdicts().assert_agree(&known(), 200);
+    gather_expression_verdicts().assert_agree(&known_gather_places(), 200);
+}
+
+/// What a table that holds a column of a class is asked to give: the rows `remove` takes of it, or
+/// the rows `gather` takes at places.
+struct Rows {
+    label: &'static str,
+    entry: &'static str,
+    arguments: Vec<(&'static str, Value)>,
+    native: Native,
+}
+
+fn gathered(label: &'static str, places: &[i64], null_on_oob: Option<bool>) -> Rows {
+    let mut arguments = vec![(
+        "indices",
+        many(places.iter().map(|place| integer(*place)).collect()),
+    )];
+    if let Some(flag) = null_on_oob {
+        arguments.push(("null_on_oob", json!({ "flag": flag })));
+    }
+    Rows {
+        label,
+        entry: GATHER,
+        arguments,
+        native: Native::Gather {
+            by: By::Places(places.iter().copied().map(Some).collect()),
+            null_on_oob: null_on_oob.unwrap_or(false),
+        },
+    }
+}
+
+fn rows_taken() -> Vec<Rows> {
+    vec![
+        gathered("places in the rows", &[0, 2], None),
+        gathered(
+            "places in the rows, null_on_oob true",
+            &[2, 0, 0],
+            Some(true),
+        ),
+        gathered("a negative place", &[-1, 1], None),
+        gathered(
+            "a negative place past the rows, null_on_oob true",
+            &[-4, 0],
+            Some(true),
+        ),
+        gathered(
+            "a place past the rows, null_on_oob true",
+            &[0, 3],
+            Some(true),
+        ),
+        gathered(
+            "a place past the rows, null_on_oob false",
+            &[0, 3],
+            Some(false),
+        ),
+        gathered("no place", &[], None),
+        Rows {
+            label: "a flag column removed by",
+            entry: REMOVE,
+            arguments: vec![("predicates", many(vec![column("f")]))],
+            native: Native::Remove(col("f")),
+        },
+        Rows {
+            label: "a literal true removed by",
+            entry: REMOVE,
+            arguments: vec![("predicates", many(vec![flag_written(true)]))],
+            native: Native::Remove(lit(true)),
+        },
+    ]
+}
+
+fn rows_axis() -> Choices<usize> {
+    Choices::of(
+        "rows",
+        rows_taken()
+            .iter()
+            .enumerate()
+            .map(|(at, rows)| (rows.label, at)),
+    )
+}
+
+fn rows_of_every_class_verdicts() -> Verdicts<Outcome> {
+    Grid::<Point>::new("frame-rows-every-class")
+        .axis(classes(), |point, held| {
+            point.column = Some(held.clone());
+            point.base = Some(with_helpers(held));
+        })
+        .axis(rows_axis(), |point, at| {
+            let rows = &rows_taken()[*at];
+            point.entry = Some(rows.entry);
+            for (parameter, value) in &rows.arguments {
+                point.set(parameter, value.clone());
+            }
+            point.native = Some(rows.native.clone());
+        })
+        .axis(tables(), |point, table| point.table = Some(*table))
+        .axis(engines(), |point, engine| point.engine = Some(*engine))
+        .judge(|point| judged_with_dtypes(point, &question_of(point)))
+}
+
+#[test]
+fn the_rows_taken_of_a_column_of_every_class_are_what_polars_says() {
+    rows_of_every_class_verdicts().assert_agree(&known_rows_taken(), 1_000);
 }
 
 // ---------------------------------------------------------------------------
@@ -833,7 +1043,7 @@ fn seq_item_verdicts() -> Verdicts<Outcome> {
 
 #[test]
 fn an_item_of_a_sequential_step_is_what_polars_says() {
-    seq_item_verdicts().assert_agree(&known(), 1_000);
+    seq_item_verdicts().assert_agree(&known_seq_item(), 1_000);
 }
 
 /// How the items of a sequential step are written, over the helpers `k`, `n`, `m` and `f`.
@@ -844,13 +1054,7 @@ struct Items {
 }
 
 fn head_of(name: &str, count: i64) -> Value {
-    column_then(
-        name,
-        vec![call(
-            "Expr.head",
-            json!({ "n": dageist_polars_fuzz::doc::whole(count) }),
-        )],
-    )
+    column_then(name, vec![call("Expr.head", json!({ "n": whole(count) }))])
 }
 
 fn sum_of(name: &str) -> Value {
@@ -858,13 +1062,7 @@ fn sum_of(name: &str) -> Value {
 }
 
 fn added(name: &str) -> Value {
-    column_then(
-        name,
-        vec![call(
-            "Expr.add",
-            json!({ "other": dageist_polars_fuzz::doc::whole(1) }),
-        )],
-    )
+    column_then(name, vec![call("Expr.add", json!({ "other": whole(1) }))])
 }
 
 fn several_items() -> Vec<Items> {
@@ -998,7 +1196,7 @@ fn seq_several_verdicts() -> Verdicts<Outcome> {
 
 #[test]
 fn several_items_of_a_sequential_step_are_what_polars_says() {
-    seq_several_verdicts().assert_agree(&known(), 400);
+    seq_several_verdicts().assert_agree(&known_seq_several(), 300);
 }
 
 // ---------------------------------------------------------------------------
@@ -1012,7 +1210,6 @@ fn native(point: &Point, frame: &DataFrame) -> Result<Option<DataFrame>, String>
     let lazy = frame.clone().lazy();
     let made = match native {
         Native::Remove(predicate) => lazy.remove(predicate.clone()),
-        Native::Same => return Ok(Some(frame.clone())),
         Native::Cleared => return Ok(Some(frame.clear())),
         Native::Gather { by, null_on_oob } => match by {
             By::Expression(expression) => lazy
@@ -1133,6 +1330,32 @@ fn same_dtypes(point: &Point) -> Result<(), String> {
             ));
         }
     }
+    if let (Some(kept), Some(Table::Rows)) = (point.kept, point.table) {
+        let wanted: Vec<i64> = kept
+            .iter()
+            .zip(3_i64..)
+            .filter(|(kept, _)| **kept)
+            .map(|(_, number)| number)
+            .collect();
+        let got: Vec<Option<i64>> = ran
+            .column("m")
+            .map_err(|error| error.to_string())?
+            .i64()
+            .map_err(|error| error.to_string())?
+            .iter()
+            .collect();
+        if got
+            != wanted
+                .iter()
+                .map(|number| Some(*number))
+                .collect::<Vec<_>>()
+        {
+            return Err(format!(
+                "the step keeps the rows numbered {got:?} by m, where the values of f, n and m \
+                 say {wanted:?}"
+            ));
+        }
+    }
     if ran.height() != expected.height() {
         return Err(format!(
             "the step runs to {} rows, where Polars' own method gives {}",
@@ -1159,12 +1382,32 @@ fn same_dtypes(point: &Point) -> Result<(), String> {
 }
 
 /// A cell the walk and Polars both allow is held to the dtypes and the rows Polars' own method gives.
+///
+/// Where the walk cannot tell the step and Polars allows it, it is held to them as well, so that what
+/// a step gives is checked where the walk reads none of its arguments. Where Polars refuses a place
+/// as out of bounds, the places are told by hand to be.
 fn judged_with_dtypes(point: &Point, question: &Question) -> Judged<Outcome> {
     let judged = question.with_dtypes().judge(case(point));
-    if !matches!(judged.outcome(), Outcome::BothAllow) {
-        return judged;
-    }
-    match same_dtypes(point) {
+    let held_to_polars = match judged.outcome() {
+        Outcome::BothAllow | Outcome::CannotTellPolarsAllows { .. } => same_dtypes(point),
+        Outcome::PolarsRefusesOnly { polars } if polars.contains("out of bounds") => {
+            match case(point).and_then(|case| native(point, &case.working)) {
+                Err(words) if words.contains("out of bounds") => Ok(()),
+                Err(words) => Err(format!(
+                    "Polars says a place is out of bounds, where its own method says {words}"
+                )),
+                // No method of Polars' own is asked of a form that is a literal, whose place the
+                // grid of the places typed in tells by hand.
+                Ok(None) => Ok(()),
+                Ok(Some(_)) => Err(
+                    "Polars says a place is out of bounds, where its own method gives the rows"
+                        .to_owned(),
+                ),
+            }
+        }
+        _ => return judged,
+    };
+    match held_to_polars {
         Ok(()) => judged,
         Err(words) => Judged::new(Outcome::DtypeDiffers(words)).decided_by("the dtypes"),
     }
@@ -1288,12 +1531,326 @@ fn then_verdicts() -> Verdicts<Outcome> {
 
 #[test]
 fn a_select_after_each_step_is_judged_on_the_dtypes_polars_gives() {
-    then_verdicts().assert_agree(&known(), 1_000);
+    then_verdicts().assert_agree(&known_then(), 1_000);
 }
 
 // ---------------------------------------------------------------------------
 // What the walk and Polars say apart
 
-fn known() -> Vec<Known<Kind>> {
-    known_unbuildable()
+/// The classes the tables have none of, which the walk cannot class (issue 237), where a call follows
+/// a column of one: the words of the calls the walk cannot tell the dtype before.
+fn no_class_cannot_tell(calls: &'static [&'static str]) -> Known<Kind> {
+    Known::new(
+        Kind::CannotTellPolarsAllows,
+        Pattern::new().one_of("column", NO_CLASS),
+        "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell what a \
+         call on one of them gives, where Polars allows the calls it can make of them (#237)",
+    )
+    .saying_one_of(calls)
+}
+
+/// The first row of a column, beside a predicate or in a condition: a count the data decide.
+fn first_row_of_a_predicate() -> Known<Kind> {
+    Known::new(
+        Kind::WalkRefusesOnly,
+        Pattern::new().is("form", "the first row"),
+        "the first row is one row on every table that has one, which Polars takes as the one value \
+         it is where it is a predicate, and the walk reads it as a count the data decide, which is \
+         neither one value nor the table's rows, and refuses it as it does a filter's: stricter by \
+         design (#232)",
+    )
+    .saying_one_of(&[
+        "rule values-meet-in-count",
+        "may not end an expression in filter",
+    ])
+}
+
+/// What Polars' `remove` and the walk say apart in a predicate.
+fn known_remove_predicate() -> Vec<Known<Kind>> {
+    let mut known = known_unbuildable();
+    known.extend([
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new(),
+            "Polars' `remove` is the filter turned over, `predicate.neq_missing(lit(true))`, which compares a \
+             predicate of another dtype with a flag and takes it, where its documentation gives a \
+             predicate that evaluates to a Boolean and a filter refuses any other: the walk judges the \
+             predicate as a filter's, as its documentation reads: stricter by design (a Polars bug \
+             candidate, #292)",
+        )
+        .saying("rule filter-predicate-is-boolean"),
+        first_row_of_a_predicate(),
+        no_class_cannot_tell(&[
+            "the dtype before Expr.first is not known",
+            "the dtype before Expr.head is not known",
+        ]),
+    ]);
+    known
+}
+
+/// The classes `all_horizontal` casts to a flag when it combines the predicates of a remove, and
+/// that are not a flag: the numbers and the dtype Null, which Polars 2.2.0 casts on every table.
+const CASTS_TO_A_FLAG: [&str; 5] = ["Int8", "UInt8", "Float16", "Decimal(10, 2)", "Null"];
+
+/// The forms of a predicate other than a number typed in, which is of no class of a column.
+const ALL_BUT_A_NUMBER_TYPED_IN: [&str; 5] = [
+    "a column",
+    "one value",
+    "the first row",
+    "a literal",
+    "a null of the dtype",
+];
+
+/// The forms of a predicate that read the column of the cell, a value of which reaches the cast.
+const FORMS_THAT_READ_THE_COLUMN: [&str; 3] = ["a column", "one value", "the first row"];
+
+/// The tables on which no value reaches the cast that `all_horizontal` makes.
+const NO_VALUE_REACHES_THE_CAST: [&str; 2] = ["no rows", "every column all null"];
+
+/// The classes of the grid that are no flag and that `all_horizontal` cannot cast to one.
+fn uncastable_classes() -> Vec<String> {
+    classes()
+        .iter()
+        .map(|(label, _)| label.to_string())
+        .filter(|label| label != "Boolean" && !CASTS_TO_A_FLAG.contains(&label.as_str()))
+        .collect()
+}
+
+/// What Polars' `remove` and the walk say apart in a predicate of any class beside a flag column.
+fn known_remove_pair() -> Vec<Known<Kind>> {
+    let mut known = known_unbuildable();
+    known.extend([
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("column", CASTS_TO_A_FLAG)
+                .one_of("form", ALL_BUT_A_NUMBER_TYPED_IN),
+            "Polars combines several predicates of a remove with `all_horizontal`, which casts a \
+             predicate of a whole number, a floating-point number, a decimal or the dtype Null to a \
+             flag, where a filter refuses any that is not a flag: the walk judges each predicate as \
+             a filter's, as the documentation of `remove` reads: stricter by design (a Polars bug \
+             candidate, #292)",
+        )
+        .saying("rule filter-predicate-is-boolean"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().is("form", "a number typed in"),
+            "Polars combines several predicates of a remove with `all_horizontal`, which casts a \
+             number typed in to a flag, whatever the class of the column of the cell, where a \
+             filter refuses any predicate that is not a flag: the walk judges each predicate as a \
+             filter's, as the documentation of `remove` reads: stricter by design (a Polars bug \
+             candidate, #292)",
+        )
+        .saying("rule filter-predicate-is-boolean"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of(
+                    "column",
+                    uncastable_classes()
+                        .into_iter()
+                        .filter(|label| label != "String"),
+                )
+                .is("form", "a null of the dtype"),
+            "Polars combines several predicates of a remove with `all_horizontal`, whose cast of a \
+             null of a class it cannot cast, such as a date, a binary or a list, holds no value to \
+             refuse, so it runs the step on every table, where a filter refuses any predicate that \
+             is not a flag: the walk judges each predicate as a filter's, as the documentation of \
+             `remove` reads: stricter by design (a Polars bug candidate, #292)",
+        )
+        .saying("rule filter-predicate-is-boolean"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("column", "String")
+                .is("form", "a null of the dtype")
+                .one_of("table", NO_VALUE_REACHES_THE_CAST),
+            "Polars combines several predicates of a remove with `all_horizontal`, which refuses a \
+             null of the dtype of a text at the cast on a table of three rows, as it does a text, \
+             and skips the cast where no value reaches it, as in a table of no rows and in one of \
+             nulls, where it runs the step; a filter refuses any predicate that is not a flag: the \
+             walk judges each predicate as a filter's, as the documentation of `remove` reads: \
+             stricter by design (a Polars bug candidate, #292)",
+        )
+        .saying("rule filter-predicate-is-boolean"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("column", uncastable_classes())
+                .one_of("form", FORMS_THAT_READ_THE_COLUMN)
+                .one_of("table", NO_VALUE_REACHES_THE_CAST),
+            "Polars combines several predicates of a remove with `all_horizontal`, which refuses a \
+             predicate of another class, such as a text, a date or a list, at the cast where a \
+             value reaches it and skips the cast where none does, as in a table of no rows and in \
+             one of nulls, where it runs the step; a filter refuses any predicate that is not a \
+             flag: the walk judges each predicate as a filter's, as the documentation of `remove` \
+             reads: stricter by design (a Polars bug candidate, #292)",
+        )
+        .saying("rule filter-predicate-is-boolean"),
+        first_row_of_a_predicate(),
+        no_class_cannot_tell(&[
+            "the dtype before Expr.first is not known",
+            "the dtype before Expr.head is not known",
+        ]),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new()
+                .one_of("column", NO_CLASS)
+                .one_of("table", NO_VALUE_REACHES_THE_CAST),
+            "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
+             whether a predicate that is a column of one of them is a flag, where Polars casts it \
+             to one on a table of no rows and on one of nulls (#237)",
+        )
+        .saying("the dtype of the start is not given"),
+    ]);
+    known
+}
+
+/// What the walk leaves of the value of a keyword constraint.
+fn known_remove_constraint() -> Vec<Known<Kind>> {
+    let mut known = known_unbuildable();
+    known.push(
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new(),
+            "the walk judges the value of a keyword constraint in no context, as it does a filter's, \
+             though Polars plans it as the other side of an equality with the column (#179)",
+        )
+        .saying("no named position holds the expression"),
+    );
+    known
+}
+
+/// A place past the rows of the table, which the data decide.
+fn out_of_bounds() -> Known<Kind> {
+    Known::new(
+        Kind::PolarsRefusesOnly,
+        Pattern::new().one_of("null_on_oob", ["unset", "false"]),
+        "a place past the rows of the table is refused where `null_on_oob` is not true, which the \
+         data decide: where the grid gives the places, it tells by hand that they are past the \
+         rows of the table it runs on, which has three rows or none, and where it gives a column \
+         Polars' own method of the same indices says so",
+    )
+    .saying("gather indices are out of bounds")
+}
+
+/// What Polars' `gather` and the walk say apart in the rows taken of a column of every class: a
+/// place past the rows, which the data decide.
+fn known_rows_taken() -> Vec<Known<Kind>> {
+    let mut known = known_unbuildable();
+    known.push(
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().one_of(
+                "rows",
+                [
+                    "places in the rows",
+                    "a negative place",
+                    "a place past the rows, null_on_oob false",
+                ],
+            ),
+            "a place past the rows of the table is refused where `null_on_oob` is not true, which the \
+             data decide: the places are in the rows of a table of three rows and past those of one of \
+             none, and the grid tells by hand that they are past the rows of the table it runs on",
+        )
+        .saying("gather indices are out of bounds"),
+    );
+    known
+}
+
+/// What Polars' `gather` and the walk say apart in the indices of every class.
+fn known_gather_class() -> Vec<Known<Kind>> {
+    let mut known = known_unbuildable();
+    known.extend([
+        out_of_bounds(),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().one_of("column", NO_CLASS),
+            "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell that \
+             indices of one of them are no whole number, which Polars refuses (#237)",
+        )
+        .saying("`gather` indices must have integer dtype"),
+    ]);
+    known
+}
+
+/// What Polars' `gather` and the walk say apart in the places typed in and in an expression of them.
+fn known_gather_places() -> Vec<Known<Kind>> {
+    let mut known = known_unbuildable();
+    known.push(out_of_bounds());
+    known
+}
+
+/// What the sequential steps and the walk say apart in one item.
+fn known_seq_item() -> Vec<Known<Kind>> {
+    let mut known = known_unbuildable();
+    known.extend([
+        no_class_cannot_tell(&[
+            "the dtype before Expr.first is not known",
+            "the dtype before Expr.head is not known",
+        ]),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("step", "with_columns_seq")
+                .is("form", "the first row"),
+            "the first row is one row on every table that has one, which Polars broadcasts to the rows of \
+             the table as it does one value, and the walk reads it as a count the data decide, which \
+             is neither one value nor the table's rows, and refuses it as a column `with_columns` adds, \
+             which has as many values as the table has rows: stricter by design (#232)",
+        )
+        .saying("rule values-meet-in-count"),
+    ]);
+    known
+}
+
+/// What the sequential steps and the walk say apart in several items.
+fn known_seq_several() -> Vec<Known<Kind>> {
+    let mut known = known_unbuildable();
+    known.extend([
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().is("items", "one value beside a column"),
+            "the first row is one row on every table that has one, which Polars broadcasts as the one \
+             value it is, and the walk reads it as a count the data decide, which is neither one \
+             value nor the table's rows, and refuses it beside a column: stricter by design (#232)",
+        )
+        .saying("rule values-meet-in-count"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().is("table", "no rows").one_of(
+                "items",
+                [
+                    "two values beside a column",
+                    "two values beside a sum",
+                    "two values of a column",
+                    "two values of two columns",
+                ],
+            ),
+            "the first two values of a column are as many as the rows of a table of no rows, which is \
+             none, so Polars meets them with the rows there, and the walk reads two values as a count \
+             the data decide, which is neither one value nor the table's rows: the sample's rows by \
+             chance (#232)",
+        )
+        .saying("rule values-meet-in-count"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new(),
+            "the walk does not refuse two outputs of one name in a step, as it does not in the step \
+             that is not sequential (#161)",
+        )
+        .saying_one_of(&["duplicate output name", "is duplicate"]),
+    ]);
+    known
+}
+
+/// What a select after a step and the walk say apart.
+fn known_then() -> Vec<Known<Kind>> {
+    let mut known = known_unbuildable();
+    known.push(no_class_cannot_tell(&[
+        "the dtype before Expr.first is not known",
+        "the dtype before Expr.is_null is not known",
+        "the dtype before Expr.max is not known",
+    ]));
+    known
 }

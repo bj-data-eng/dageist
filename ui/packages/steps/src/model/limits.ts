@@ -149,9 +149,13 @@ const FIELDS_LOST =
 const NOT_A_STEP_OF_THE_LIST =
   'the list of steps holds the eight steps the editor has heads for; this step is drawn by its parameters alone, so a document may hold it and no list adds it (#137)';
 
+/** Why the step gather is not added from the list of steps, and why the list of places it holds is drawn as a gap. */
+const GATHER_PLACES_AS_A_LIST =
+  'the list of steps holds the eight steps the editor has heads for; this step is drawn by its parameters alone, so a document may hold it and no list adds it (#137), and its places typed in as a list of whole numbers, which the engine allows, are drawn as an empty expression slot, since the editor draws an expression there and no list';
+
 /** Declares the step `entry`, which no list adds. */
-function stepGap(entry: string): Gap {
-  return { cover: { kind: 'step', entry }, reason: NOT_A_STEP_OF_THE_LIST };
+function stepGap(entry: string, reason = NOT_A_STEP_OF_THE_LIST): Gap {
+  return { cover: { kind: 'step', entry }, reason };
 }
 
 /** Declares the entry `entry`, which the editor cannot pick or make, for `reason`. */
@@ -220,6 +224,7 @@ export const GAPS: readonly Gap[] = [
   stepGap('LazyFrame.fill_nan'),
   stepGap('LazyFrame.fill_null'),
   stepGap('LazyFrame.first'),
+  stepGap('LazyFrame.gather', GATHER_PLACES_AS_A_LIST),
   stepGap('LazyFrame.gather_every'),
   stepGap('LazyFrame.head'),
   stepGap('LazyFrame.last'),
@@ -230,7 +235,9 @@ export const GAPS: readonly Gap[] = [
   stepGap('LazyFrame.min'),
   stepGap('LazyFrame.null_count'),
   stepGap('LazyFrame.quantile'),
+  stepGap('LazyFrame.remove'),
   stepGap('LazyFrame.reverse'),
+  stepGap('LazyFrame.select_seq'),
   stepGap('LazyFrame.shift'),
   stepGap('LazyFrame.slice'),
   stepGap('LazyFrame.std'),
@@ -241,6 +248,7 @@ export const GAPS: readonly Gap[] = [
   stepGap('LazyFrame.unnest'),
   stepGap('LazyFrame.unpivot'),
   stepGap('LazyFrame.var'),
+  stepGap('LazyFrame.with_columns_seq'),
   stepGap('LazyFrame.with_row_index'),
   // The parameters of a step that its head does not draw and its options do not offer.
   {

@@ -2134,6 +2134,11 @@ fn option_step(
             )]),
         )],
         "LazyFrame.explode" => vec![("columns", Argument::Columns(vec!["a".to_owned()]))],
+        // A gather is given no place. Whether a place is past the rows is what the rows decide, and the
+        // option table is measured on a table with rows and on one with none, so a place would be
+        // refused on the one and taken on the other, which no option decides: the option is
+        // measured as Polars takes its words, and the grids hold what the places do.
+        "LazyFrame.gather" => vec![("indices", Argument::Many(Vec::new()))],
         other => panic!("teach the generator what {other} needs to run, as it has options"),
     };
     given.extend(options);

@@ -37,6 +37,9 @@
       "entry": "LazyFrame.first"
     },
     {
+      "entry": "LazyFrame.gather"
+    },
+    {
       "entry": "LazyFrame.gather_every"
     },
     {
@@ -76,6 +79,9 @@
       "entry": "LazyFrame.quantile"
     },
     {
+      "entry": "LazyFrame.remove"
+    },
+    {
       "entry": "LazyFrame.rename"
     },
     {
@@ -83,6 +89,9 @@
     },
     {
       "entry": "LazyFrame.select"
+    },
+    {
+      "entry": "LazyFrame.select_seq"
     },
     {
       "entry": "LazyFrame.shift"
@@ -119,6 +128,9 @@
     },
     {
       "entry": "LazyFrame.with_columns"
+    },
+    {
+      "entry": "LazyFrame.with_columns_seq"
     },
     {
       "entry": "LazyFrame.with_row_index"

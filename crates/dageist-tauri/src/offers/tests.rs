@@ -1018,6 +1018,7 @@ fn every_step_of_the_list_that_can_be_added_is_named() {
         "fill_null",
         "filter",
         "first",
+        "gather",
         "gather_every",
         "group_by",
         "head",
@@ -1031,9 +1032,11 @@ fn every_step_of_the_list_that_can_be_added_is_named() {
         "null_count",
         "pivot",
         "quantile",
+        "remove",
         "rename",
         "reverse",
         "select",
+        "select_seq",
         "shift",
         "slice",
         "sort",
@@ -1046,6 +1049,7 @@ fn every_step_of_the_list_that_can_be_added_is_named() {
         "unpivot",
         "var",
         "with_columns",
+        "with_columns_seq",
         "with_row_index",
     ]
     .into_iter()

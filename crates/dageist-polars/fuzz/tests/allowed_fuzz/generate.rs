@@ -103,6 +103,12 @@ enum Host {
     Select,
     WithColumns,
     Filter,
+    /// `remove`, which holds the predicates of a filter and removes the rows they are true of.
+    Remove,
+    /// `select_seq`, which holds the expressions of a select.
+    SelectSeq,
+    /// `with_columns_seq`, which holds the expressions of a with_columns.
+    WithColumnsSeq,
     Sort,
     JoinLeft,
     JoinRight,
@@ -158,10 +164,11 @@ enum Plain {
     Explode,
     Unnest,
     Unpivot,
+    Gather,
 }
 
 impl Plain {
-    const ALL: [Self; 31] = [
+    const ALL: [Self; 32] = [
         Self::Reverse,
         Self::Head,
         Self::Limit,
@@ -193,6 +200,7 @@ impl Plain {
         Self::Explode,
         Self::Unnest,
         Self::Unpivot,
+        Self::Gather,
     ];
 
     const fn id(self) -> &'static str {
@@ -228,6 +236,7 @@ impl Plain {
             Self::Explode => "LazyFrame.explode",
             Self::Unnest => "LazyFrame.unnest",
             Self::Unpivot => "LazyFrame.unpivot",
+            Self::Gather => "LazyFrame.gather",
         }
     }
 }
@@ -240,7 +249,7 @@ impl Host {
     /// The hosts a case is drawn for where no focus names a step: the grouping is drawn only where
     /// `DAGEIST_FUZZ_FOCUS` names `LazyFrame.group_by`, for a campaign without a focus finds
     /// disagreements that the grids and the limits of the grouping do not settle.
-    const ALL: [(usize, Self); 39] = [
+    const ALL: [(usize, Self); 43] = [
         (22, Self::Select),
         (8, Self::WithColumns),
         (16, Self::Filter),
@@ -280,6 +289,10 @@ impl Host {
         (PLAIN_WEIGHT, Self::Plain(Plain::Explode)),
         (PLAIN_WEIGHT, Self::Plain(Plain::Unnest)),
         (PLAIN_WEIGHT, Self::Plain(Plain::Unpivot)),
+        (PLAIN_WEIGHT, Self::Plain(Plain::Gather)),
+        (PLAIN_WEIGHT, Self::Remove),
+        (PLAIN_WEIGHT, Self::SelectSeq),
+        (PLAIN_WEIGHT, Self::WithColumnsSeq),
     ];
 
     fn step(self) -> &'static str {
@@ -288,6 +301,9 @@ impl Host {
             Self::Select => "LazyFrame.select",
             Self::WithColumns => "LazyFrame.with_columns",
             Self::Filter => "LazyFrame.filter",
+            Self::Remove => "LazyFrame.remove",
+            Self::SelectSeq => "LazyFrame.select_seq",
+            Self::WithColumnsSeq => "LazyFrame.with_columns_seq",
             Self::Sort => "LazyFrame.sort",
             Self::JoinLeft | Self::JoinRight | Self::JoinOn => "LazyFrame.join",
             Self::Pivot => "LazyFrame.pivot",
@@ -300,8 +316,8 @@ impl Host {
     /// The parameter of the step that holds the chain.
     fn parameter(self) -> &'static str {
         match self {
-            Self::Select | Self::WithColumns => "exprs",
-            Self::Filter => "predicates",
+            Self::Select | Self::WithColumns | Self::SelectSeq | Self::WithColumnsSeq => "exprs",
+            Self::Filter | Self::Remove => "predicates",
             Self::Sort => "by",
             Self::JoinLeft => "left_on",
             Self::JoinRight => "right_on",
@@ -965,7 +981,7 @@ impl Gen<'_> {
         let mut slots = vec![
             Slot::of_parameter(step_id, host.parameter()).expect("a host holds a named position"),
         ];
-        let goal = if matches!(host, Host::Filter | Host::Having) {
+        let goal = if matches!(host, Host::Filter | Host::Remove | Host::Having) {
             Goal::Boolean
         } else {
             Goal::Anything
@@ -981,7 +997,7 @@ impl Gen<'_> {
             }
             // A filter, and a having, may hold a predicate beside another, which Polars judges as
             // it does not judge one alone. A grouping may be by more than one key.
-            Host::Filter | Host::Having | Host::GroupKey if self.draw.chance(30) => {
+            Host::Filter | Host::Remove | Host::Having | Host::GroupKey if self.draw.chance(30) => {
                 self.budget = 6;
                 let second = self.chain(&mut slots, 0, goal).expression;
                 (vec![first.expression, second], Vec::new())
@@ -1000,8 +1016,10 @@ impl Gen<'_> {
             )
         };
         let mut given: Vec<(&str, Value)> = match host {
-            Host::Select | Host::WithColumns => vec![("exprs", many(held.clone()))],
-            Host::Filter => vec![("predicates", many(held.clone()))],
+            Host::Select | Host::WithColumns | Host::SelectSeq | Host::WithColumnsSeq => {
+                vec![("exprs", many(held.clone()))]
+            }
+            Host::Filter | Host::Remove => vec![("predicates", many(held.clone()))],
             Host::Sort => vec![("by", as_list(held_one()))],
             Host::JoinLeft => vec![
                 ("other", Value::Table(OTHER.to_owned())),
@@ -1299,6 +1317,17 @@ impl Gen<'_> {
                     given.push(("value_name", Value::String(name.to_owned())));
                 }
             }
+            Plain::Gather => {
+                // The places are those of a list typed in, held to the rows the tables have, none
+                // among them, by the option that gives a row of nulls for a place past them: a place
+                // past the rows is Polars' to refuse as the rows decide, and the grids hold it.
+                let count = self.draw.pick(&[0_usize, 1, 2, 3]);
+                let places = (0..count)
+                    .map(|_| Value::Integer(self.draw.pick(&[0_i64, 1, 2, -1, -2, 7])))
+                    .collect();
+                given.push(("indices", Value::Many(places)));
+                given.push(("null_on_oob", Value::Flag(Some(true))));
+            }
             Plain::GatherEvery => {
                 // Polars refuses an `n` of zero, which no table says.
                 let every = self.draw.pick(&[1_i64, 2, 3, 9]);
@@ -1359,7 +1388,11 @@ impl Gen<'_> {
                 }
             }
         }
-        given.extend(options);
+        given.extend(
+            options
+                .into_iter()
+                .filter(|(name, _)| !(plain == Plain::Gather && *name == "null_on_oob")),
+        );
         let step = Step::new(StepId::new(STEP).expect("an identifier"), call(id, given))
             .expect("a step of a lazy frame");
         Document::new(vec![step]).expect("one step")
@@ -4203,7 +4236,7 @@ mod tests {
     }
 
     /// The identifiers of the steps drawn for themselves, as the generator knows them.
-    const ALL_STEPS: [&str; 31] = [
+    const ALL_STEPS: [&str; 32] = [
         "LazyFrame.reverse",
         "LazyFrame.head",
         "LazyFrame.limit",
@@ -4235,6 +4268,7 @@ mod tests {
         "LazyFrame.explode",
         "LazyFrame.unnest",
         "LazyFrame.unpivot",
+        "LazyFrame.gather",
     ];
 
     /// The steps of [`ALL_STEPS`] that the catalogue holds, which the generator draws.

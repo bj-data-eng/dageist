@@ -244,6 +244,14 @@ fn check<A: ArgumentValue>(
         (Shape::Many, other) if purpose == CheckPurpose::Admission => {
             Err(ArgumentError::wrong(name, "a list", &other))
         }
+        // A list of whole numbers typed in, where the parameter is an expression that takes one.
+        (Shape::One, ArgumentView::Many(items)) if parameter.takes_a_list_of_whole_numbers() => {
+            for (at, item) in items.iter().enumerate() {
+                check_kind(name, Kind::Value(ValueType::Integer), item.view(), purpose)
+                    .map_err(|error| error.under(ArgumentPart::Item(at)))?;
+            }
+            Ok(())
+        }
         // A list typed in holds values of one deep, never another list.
         (Shape::One, ArgumentView::Many(items)) if kind == Kind::Value(ValueType::AnyOrList) => {
             for (at, item) in items.iter().enumerate() {
