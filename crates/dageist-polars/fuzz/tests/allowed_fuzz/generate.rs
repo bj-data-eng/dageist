@@ -150,10 +150,14 @@ enum Plain {
     Quantile,
     NullCount,
     Count,
+    Shift,
+    FillNull,
+    Clear,
+    Unique,
 }
 
 impl Plain {
-    const ALL: [Self; 23] = [
+    const ALL: [Self; 27] = [
         Self::Reverse,
         Self::Head,
         Self::Limit,
@@ -177,6 +181,10 @@ impl Plain {
         Self::Quantile,
         Self::NullCount,
         Self::Count,
+        Self::Shift,
+        Self::FillNull,
+        Self::Clear,
+        Self::Unique,
     ];
 
     const fn id(self) -> &'static str {
@@ -204,6 +212,10 @@ impl Plain {
             Self::Quantile => "LazyFrame.quantile",
             Self::NullCount => "LazyFrame.null_count",
             Self::Count => "LazyFrame.count",
+            Self::Shift => "LazyFrame.shift",
+            Self::FillNull => "LazyFrame.fill_null",
+            Self::Clear => "LazyFrame.clear",
+            Self::Unique => "LazyFrame.unique",
         }
     }
 }
@@ -216,7 +228,7 @@ impl Host {
     /// The hosts a case is drawn for where no focus names a step: the grouping is drawn only where
     /// `DAGEIST_FUZZ_FOCUS` names `LazyFrame.group_by`, for a campaign without a focus finds
     /// disagreements that the grids and the limits of the grouping do not settle.
-    const ALL: [(usize, Self); 31] = [
+    const ALL: [(usize, Self); 35] = [
         (22, Self::Select),
         (8, Self::WithColumns),
         (16, Self::Filter),
@@ -248,6 +260,10 @@ impl Host {
         (PLAIN_WEIGHT, Self::Plain(Plain::Quantile)),
         (PLAIN_WEIGHT, Self::Plain(Plain::NullCount)),
         (PLAIN_WEIGHT, Self::Plain(Plain::Count)),
+        (PLAIN_WEIGHT, Self::Plain(Plain::Shift)),
+        (PLAIN_WEIGHT, Self::Plain(Plain::FillNull)),
+        (PLAIN_WEIGHT, Self::Plain(Plain::Clear)),
+        (PLAIN_WEIGHT, Self::Plain(Plain::Unique)),
     ];
 
     fn step(self) -> &'static str {
@@ -356,6 +372,29 @@ struct MadeOf {
 
 fn entry(id: &str) -> &'static Entry {
     dageist_catalog::entry(id).unwrap_or_else(|| panic!("the catalogue has no entry {id}"))
+}
+
+/// The expression of the literal `value`, as a parameter that takes an expression is given one.
+fn literal_of(value: Value) -> Value {
+    let literal = checked_expression(
+        Start::Call(call("polars.lit", vec![("value", value)])),
+        Vec::new(),
+    )
+    .expect("a literal");
+    Value::Expression(literal)
+}
+
+/// The expression of the column `name`.
+fn column_of(name: &str) -> Value {
+    let column = checked_expression(
+        Start::Call(call(
+            "polars.col",
+            vec![("name", Value::Columns(vec![name.to_owned()]))],
+        )),
+        Vec::new(),
+    )
+    .expect("a column");
+    Value::Expression(column)
 }
 
 fn call(id: &str, given: Vec<(&str, Value)>) -> Call {
@@ -574,12 +613,33 @@ const FOCUS_PERCENT: usize = 25;
 /// How often, in a hundred, a campaign focused on steps draws one of them for the case.
 const FOCUS_STEP_PERCENT: usize = 60;
 
+/// The steps drawn for themselves that the catalogue holds, which are all of [`Plain::ALL`] once the
+/// catalogue holds each, and the ones before a step is catalogued, so that the generator stands at a
+/// commit that has not catalogued a step it knows.
+fn plains() -> Vec<Plain> {
+    Plain::ALL
+        .into_iter()
+        .filter(|plain| dageist_catalog::entry(plain.id()).is_some())
+        .collect()
+}
+
+/// The hosts a case is drawn for, of the steps the catalogue holds, as [`plains`] keeps them.
+fn hosts() -> Vec<(usize, Host)> {
+    Host::ALL
+        .into_iter()
+        .filter(|(_, host)| match host {
+            Host::Plain(plain) => dageist_catalog::entry(plain.id()).is_some(),
+            _ => true,
+        })
+        .collect()
+}
+
 /// The steps a case may be drawn for, which a focus names by their identifiers: the steps that
 /// hold no chain, which `LazyFrame.` names together, the pivot, whose aggregate starts from the
 /// values of a group, and the grouping, whose keys, aggregates and predicates are chains and whose
 /// shortcuts are steps of their own: each of the two is named by its own identifier alone.
 fn focus_steps() -> Vec<&'static Entry> {
-    Plain::ALL
+    plains()
         .iter()
         .map(|plain| entry(plain.id()))
         .chain([entry(Host::Pivot.step()), entry(Host::GroupKey.step())])
@@ -764,7 +824,7 @@ pub fn generate(bytes: &[u8], focus: Option<&Focus>) -> Option<Case> {
             structs.argument = Some(draw_fieldset(&mut draw, 0));
         }
     }
-    let host = draw.weighted(&Host::ALL);
+    let host = draw.weighted(&hosts());
     // A campaign focused on steps draws one of them for most cases, and nothing more is drawn
     // for one that is focused on methods only.
     let host = match focus.filter(|focus| !focus.steps.is_empty()) {
@@ -780,7 +840,7 @@ pub fn generate(bytes: &[u8], focus: Option<&Focus>) -> Option<Case> {
                     Host::Shortcut,
                 ])
             } else {
-                Plain::ALL
+                plains()
                     .into_iter()
                     .find(|plain| plain.id() == step.id().as_str())
                     .map_or(host, Host::Plain)
@@ -1110,6 +1170,58 @@ impl Gen<'_> {
                 )
                 .expect("a literal");
                 given.push(("quantile", Value::Expression(literal)));
+            }
+            Plain::Shift => {
+                // The counts Polars takes either way, and a fill of one literal.
+                if self.draw.chance(70) {
+                    let count = self.draw.pick(&[-2_i64, -1, 0, 1, 2, 5]);
+                    given.push(("n", literal_of(Value::Integer(count))));
+                }
+                if self.draw.chance(40) {
+                    let fill = self.draw.pick(&[0_i64, 1, -1, 100]);
+                    given.push(("fill_value", literal_of(Value::Integer(fill))));
+                }
+            }
+            Plain::FillNull => {
+                if self.draw.chance(50) {
+                    // The strategies `mean` and `one` are left out: a column of text or of flags
+                    // refuses them only where it holds a null to fill, which the tables were
+                    // measured on and the columns `f`, `g` and `h` of the sample do not hold, so
+                    // that Polars allows the step where the walk, which asks the tables, refuses
+                    // it. The grid `frame-fill-null-strategies` holds them, on columns of every
+                    // class with a null.
+                    let strategy = self
+                        .draw
+                        .pick(&["forward", "backward", "min", "max", "zero"]);
+                    given.push(("strategy", Value::Choice(strategy.to_owned())));
+                    // A limit is Python's only beside the strategy `forward` or `backward`.
+                    if matches!(strategy, "forward" | "backward") && self.draw.chance(40) {
+                        let limit = self.draw.pick(&[0_i64, 1, 2, 5]);
+                        given.push(("limit", Value::Integer(limit)));
+                    }
+                } else {
+                    let value = match self.draw.below(4) {
+                        0 => Value::Integer(0),
+                        1 => Value::Float(0.5),
+                        2 => Value::String("x".to_owned()),
+                        _ => Value::Flag(Some(true)),
+                    };
+                    given.push(("value", literal_of(value)));
+                }
+            }
+            Plain::Clear => {
+                // A table of `n` rows of nulls is as many rows as the harness holds a table to.
+                if self.draw.chance(70) {
+                    let rows = self.draw.pick(&[0_i64, 1, 2, 3, 10]);
+                    given.push(("n", Value::Integer(rows)));
+                }
+            }
+            Plain::Unique => {
+                if self.draw.chance(60) {
+                    let names = self.names(false);
+                    let keys = names.iter().map(|name| column_of(name)).collect();
+                    given.push(("subset", Value::Many(keys)));
+                }
             }
             Plain::GatherEvery => {
                 // Polars refuses an `n` of zero, which no table says.
@@ -4014,8 +4126,8 @@ mod tests {
         );
     }
 
-    /// The identifiers of the steps drawn for themselves.
-    const STEPS: [&str; 23] = [
+    /// The identifiers of the steps drawn for themselves, as the generator knows them.
+    const ALL_STEPS: [&str; 27] = [
         "LazyFrame.reverse",
         "LazyFrame.head",
         "LazyFrame.limit",
@@ -4039,14 +4151,26 @@ mod tests {
         "LazyFrame.quantile",
         "LazyFrame.null_count",
         "LazyFrame.count",
+        "LazyFrame.shift",
+        "LazyFrame.fill_null",
+        "LazyFrame.clear",
+        "LazyFrame.unique",
     ];
+
+    /// The steps of [`ALL_STEPS`] that the catalogue holds, which the generator draws.
+    fn steps() -> Vec<&'static str> {
+        ALL_STEPS
+            .into_iter()
+            .filter(|id| dageist_catalog::entry(id).is_some())
+            .collect()
+    }
 
     #[test]
     fn a_focus_names_a_step_by_its_identifier_and_all_of_them_by_the_owner_and_a_dot() {
         let one = Focus::parse("LazyFrame.head").unwrap().unwrap();
         assert_eq!(one.names(), "LazyFrame.head");
         let all = Focus::parse("LazyFrame.").unwrap().unwrap();
-        assert_eq!(all.names().split(", ").collect::<Vec<_>>(), STEPS);
+        assert_eq!(all.names().split(", ").collect::<Vec<_>>(), steps());
         // A step is named with methods and functions, each once.
         let mixed = Focus::parse("over, LazyFrame.head, LazyFrame.head, date")
             .unwrap()
@@ -4066,14 +4190,14 @@ mod tests {
                 continue;
             };
             let written = case.document.write();
-            for id in STEPS {
+            for id in steps() {
                 if written.contains(&format!("\"entry\":\"{id}\"")) {
                     drawn.insert(id);
                 }
             }
         }
         assert_eq!(drawn.into_iter().collect::<Vec<_>>(), {
-            let mut every = STEPS.to_vec();
+            let mut every = steps();
             every.sort_unstable();
             every
         });
@@ -4115,7 +4239,7 @@ mod tests {
         assert_eq!(focus.names(), "LazyFrame.pivot");
         // The owner and a dot name the steps that hold no chain, as they did.
         let all = Focus::parse("LazyFrame.").unwrap().unwrap();
-        assert_eq!(all.names().split(", ").collect::<Vec<_>>(), STEPS);
+        assert_eq!(all.names().split(", ").collect::<Vec<_>>(), steps());
         let (mut cases, mut pivots, mut from_the_group) = (0, 0, 0);
         for offset in 0..2000_u64 {
             let Some(case) = generate(&entropy(offset), Some(&focus)) else {
