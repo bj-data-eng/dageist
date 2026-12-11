@@ -491,6 +491,30 @@ pub(super) fn gives(
                 .map(|fields| Gives::Struct(Some(fields)))
                 .map_err(|error| repeated(error.name()))
         }
+        "Expr.name.prefix_fields" | "Expr.name.suffix_fields" if follows_a_struct => {
+            let Some(fields) = held else {
+                return Ok(Gives::Undecided);
+            };
+            let prefixed = entry.id().as_str() == "Expr.name.prefix_fields";
+            let text = given(chosen, if prefixed { "prefix" } else { "suffix" })
+                .first()
+                .copied()
+                .unwrap_or_default();
+            let renamed = fields
+                .iter()
+                .map(|field| {
+                    let name = field.name();
+                    field.named(&if prefixed {
+                        format!("{text}{name}")
+                    } else {
+                        format!("{name}{text}")
+                    })
+                })
+                .collect();
+            Fields::new(renamed)
+                .map(|fields| Gives::Struct(Some(fields)))
+                .map_err(|error| repeated(error.name()))
+        }
         "Expr.struct.unnest" if follows_a_struct => Ok(match held {
             // A struct of one field is one column, as the field it holds is read.
             Some(fields) => match fields.0.as_slice() {

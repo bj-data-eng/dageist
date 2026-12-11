@@ -143,8 +143,9 @@ impl WalkedExpression {
     }
 
     /// The names of the columns the expression gives at its start and after each of its links, in
-    /// the order of [`calls`](Self::calls), each as the walk found them, and none where it does not
-    /// know them: a start that gives several columns, or a name a call after it decides.
+    /// the order of [`calls`](Self::calls), each as the walk found them, one for each column the
+    /// expression gives, and none where it does not know them: a pattern, which picks columns the
+    /// walk does not read, or a name that no call before decided.
     #[must_use]
     pub fn names(&self) -> &[Option<Vec<String>>] {
         &self.names
@@ -504,6 +505,8 @@ struct Around<'a> {
     alone: bool,
     /// Whether the link after it is an aggregate, which takes one value of what it gives.
     meets_an_aggregate: bool,
+    /// Whether the expression the link is part of reads no column, which `name.keep` needs.
+    reads_no_column: bool,
 }
 
 /// What a chain has so far.

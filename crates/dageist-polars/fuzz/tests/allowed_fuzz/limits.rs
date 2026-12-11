@@ -465,6 +465,15 @@ pub enum Limit {
     /// is not a valid one, which has no place, in a case that holds a method that writes a moment as
     /// text, given a format: the case run again with each format made `iso` is not refused for it.
     AFormatTheDtypeCannotWrite,
+    /// A conversion of text to a date, a moment or a time of day that is given no format reads its
+    /// format from the first value it meets, which Polars cannot do where a join's key must be
+    /// elementwise, and refuses the key as it builds the join, whatever the rows. The tables measured
+    /// the conversions given a format. Polars refusing the schema of a join with the refusal that
+    /// every key must be elementwise, which has no place, in a case whose key holds a conversion
+    /// given no format: the case run again with each conversion given a format is not refused for
+    /// it. The grid of the conversions of text holds the same refusal at each place of a join's key, as
+    /// a `Known` line that cites #421, which tracks giving the walk a rule for it.
+    AFormatPolarsInfersInAJoinKey,
     /// `dt.replace`, and the functions that make a date, a moment, a time or a length of time of
     /// parts, convert each part they are given to a whole number of the width of the part and
     /// refuse a value outside the calendar's range, and one that does not convert, when the rows
@@ -578,7 +587,7 @@ pub enum Limit {
 
 impl Limit {
     /// Every limit, which the kept cases cover each by one.
-    pub const ALL: [Self; 46] = [
+    pub const ALL: [Self; 47] = [
         Self::AnExplodeChangesTheLengths,
         Self::ALiteral,
         Self::AGroupAggregate,
@@ -613,6 +622,7 @@ impl Limit {
         Self::ALiteralTextBesideManyReplacementValues,
         Self::AReplacementOfAnAggregateInAWindowKey,
         Self::AFormatTheDtypeCannotWrite,
+        Self::AFormatPolarsInfersInAJoinKey,
         Self::APartOfADateThatDependsOnTheRows,
         Self::AMomentBeyondTheRangeOfAUnit,
         Self::AMomentOfOneValueFilledInAnotherZone,
@@ -679,6 +689,7 @@ impl Limit {
                 "a-replacement-of-an-aggregate-in-a-window-key"
             }
             Self::AFormatTheDtypeCannotWrite => "a-format-the-dtype-cannot-write",
+            Self::AFormatPolarsInfersInAJoinKey => "a-format-polars-infers-in-a-join-key",
             Self::APartOfADateThatDependsOnTheRows => "a-part-of-a-date-that-depends-on-the-rows",
             Self::AMomentBeyondTheRangeOfAUnit => "a-moment-beyond-the-range-of-a-unit",
             Self::AMomentOfOneValueFilledInAnotherZone => {
@@ -815,6 +826,9 @@ impl Limit {
             }
             Self::AFormatTheDtypeCannotWrite => {
                 "a format writes the fields a dtype has and Polars refuses one it has none for, where the tables measured the format iso, which every dtype takes"
+            }
+            Self::AFormatPolarsInfersInAJoinKey => {
+                "a conversion of text given no format reads it from the first value it meets, which is no elementwise call, so Polars refuses it in a join's key, where the tables measured the conversions given a format (#421)"
             }
             Self::AReplacementOfAnAggregateInAWindowKey => {
                 "Polars' streaming engine does not meet a text of one value with each value of a replacement in the order key of a window, which it does in a select, where the tables measured it"
@@ -3293,6 +3307,48 @@ fn refused_for_a_format_with_iso(case: &Case) -> Option<bool> {
     })
 }
 
+/// What Polars says of a join whose key is not elementwise.
+fn is_a_key_that_is_not_elementwise(reason: &str) -> bool {
+    reason.contains("all join key expressions must be elementwise")
+}
+
+/// Whether the call reads text as a date, a moment or a time of day and is given no format.
+fn is_a_conversion_given_no_format(call: &Call) -> bool {
+    matches!(
+        call.entry_id(),
+        "Expr.str.to_date" | "Expr.str.to_datetime" | "Expr.str.to_time" | "Expr.str.strptime"
+    ) && call.argument("format").is_none()
+}
+
+/// The case with each conversion of text that is given no format given one.
+fn case_with_formats_given(case: &Case) -> Option<Case> {
+    case_changed(case, &|call| {
+        if !is_a_conversion_given_no_format(call) {
+            return None;
+        }
+        let mut given: Vec<(&str, Value)> = call
+            .arguments()
+            .iter()
+            .map(|given| (given.parameter(), given.value().clone()))
+            .collect();
+        given.push(("format", Value::String("%Y-%m-%d".to_owned())));
+        checked_call(dageist_catalog::entry(call.entry_id())?, given).ok()
+    })
+}
+
+/// Whether Polars refuses the case for a key that is not elementwise still when each conversion
+/// of text is given a format: the format it infers is then no cause. `None` where no conversion is
+/// given none.
+fn refused_for_an_inferred_format(case: &Case) -> Option<bool> {
+    changed(case_with_formats_given(case), case).map(|control| {
+        (0..RUNS).any(|_| {
+            observe(&control)
+                .refusal
+                .is_some_and(|refusal| is_a_key_that_is_not_elementwise(&refusal.reason))
+        })
+    })
+}
+
 /// What Polars says of a replacement whose value has other numbers of values than the text it
 /// follows.
 const A_VALUE_OF_ANOTHER_LENGTH: &str = "does not match string column length";
@@ -4538,6 +4594,18 @@ fn applies(
                 } else {
                     false
                 }
+        }
+        (Limit::AFormatPolarsInfersInAJoinKey, Disagreement::PolarsRefuses(refusal)) => {
+            // The inferred format is the cause where Polars stops refusing the key once each
+            // conversion is given one.
+            is(step, "LazyFrame.join")
+                && unplaced(refusal)
+                && refusal.stage == Stage::Schema
+                && is_a_key_that_is_not_elementwise(&refusal.reason)
+                && keys(case, true)
+                    .iter()
+                    .any(|(_, key)| any_call(key, &is_a_conversion_given_no_format))
+                && refused_for_an_inferred_format(case) == Some(false)
         }
         (Limit::AFormatTheDtypeCannotWrite, Disagreement::PolarsRefuses(refusal)) => {
             // The format is the cause where Polars stops refusing the dtype once each format is
@@ -10843,6 +10911,60 @@ mod tests {
             call("polars.lit", vec![("value", Value::Integer(rows))]),
             &[],
         )
+    }
+
+    #[test]
+    fn a_conversion_of_text_given_no_format_is_excused_in_a_key_only_where_a_format_ends_the_refusal()
+     {
+        let reason = "all join key expressions must be elementwise.";
+        let inferred = chain_of(column("g"), vec![call("Expr.str.to_date", Vec::new())]);
+        let case = join(inferred.clone(), chain(column("key"), &[]));
+        assert_eq!(
+            polars_refuses(&case, Some(step_place()), Stage::Schema, reason, Vec::new()),
+            vec![Limit::AFormatPolarsInfersInAJoinKey]
+        );
+        // The control: Polars refuses the case that is given a format no more, so the format
+        // was why. Where the conversion is given one, the case is its own control and shows nothing.
+        let given = chain_of(
+            column("g"),
+            vec![call(
+                "Expr.str.to_date",
+                vec![("format", Value::String("%Y-%m-%d".to_owned()))],
+            )],
+        );
+        let case = join(given, chain(column("key"), &[]));
+        assert_eq!(
+            polars_refuses(&case, Some(step_place()), Stage::Schema, reason, Vec::new()),
+            vec![]
+        );
+        // Another key that is no elementwise call is why Polars refuses it still with a format
+        // given: the control refuses it, so the limit excuses nothing.
+        let case = case_of(call(
+            "LazyFrame.join",
+            vec![
+                ("other", Value::Table("other".to_owned())),
+                (
+                    "left_on",
+                    many(vec![inferred, chain(column("k"), &["Expr.cum_max"])]),
+                ),
+                (
+                    "right_on",
+                    many(vec![chain(column("key"), &[]), chain(column("rk"), &[])]),
+                ),
+            ],
+        ));
+        assert_eq!(
+            polars_refuses(&case, Some(step_place()), Stage::Schema, reason, Vec::new()),
+            vec![]
+        );
+    }
+
+    #[test]
+    fn a_kept_case_of_a_format_polars_infers_in_a_key_is_excused() {
+        assert_eq!(
+            excused_by_kept("uncovered-a-format-polars-infers-in-a-join-key.case"),
+            vec![Limit::AFormatPolarsInfersInAJoinKey]
+        );
     }
 
     #[test]

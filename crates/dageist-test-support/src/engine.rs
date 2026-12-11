@@ -61,6 +61,13 @@ impl FixtureEngine {
         engine
     }
 
+    /// This engine, which also takes every text for a regular expression.
+    #[must_use]
+    pub fn accepting_patterns(mut self) -> Self {
+        self.questions.pattern = Some(|_| Ok(()));
+        self
+    }
+
     /// The range questions the editor has asked this engine, in the order asked.
     #[must_use]
     pub fn range_requests(&self) -> Vec<RangeRequest> {

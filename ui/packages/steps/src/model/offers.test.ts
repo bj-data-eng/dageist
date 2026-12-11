@@ -51,19 +51,20 @@ describe('the methods the engine offers after a timestamp', () => {
     families.flatMap((family) => family.offers).find((offer) => offer.name === name);
 
   it('are grouped by family, the shortest group first, and those of a length in the catalogue order', () => {
-    // The methods of each family: window one, cumulative, rounding and the fields of a struct five,
-    // order, maths, the search of text and nulls nine, logic ten, checks eleven, arithmetic twelve,
+    // The methods of each family: window one, cumulative and rounding five, the fields of a struct seven,
+    // order, maths, the search of text, nulls and names nine, logic ten, checks eleven, arithmetic twelve,
     // pieces of text thirteen, trigonometry fifteen, conversion sixteen, text seventeen, compare twenty-three,
     // rolling twenty-six, rows forty-four, temporal forty-five, and aggregate sixty.
     expect(families.map((family) => [family.key, family.offers.length])).toEqual([
       ['window', 1],
       ['cumulative', 5],
       ['rounding', 5],
-      ['structs', 5],
+      ['structs', 7],
       ['order', 9],
       ['maths', 9],
       ['search', 9],
       ['nulls', 9],
+      ['names', 9],
       ['logic', 10],
       ['checks', 11],
       ['arithmetic', 12],

@@ -26,15 +26,34 @@
 //! - `replace` with patterns that match nothing, the name, a part of it, every character, a group and
 //!   a pattern Polars cannot read, and values that name a group, a number of one, a dollar sign;
 //! - every method at the start of an expression that gives one column, several (names, a name and
-//!   `more_names`, a pattern that picks one, several and none), a literal, a count and a call that
-//!   names its result (`polars.struct`, a range, a reading of a field of a struct, an unnest);
+//!   `more_names`, a name written twice, a pattern that picks one, several and none), a literal, a
+//!   count and a call that names its result (`polars.struct`, a range, a reading of a field of a
+//!   struct, an unnest), and at each start whose first column read depends on the order Polars reads
+//!   an expression in: a condition with the column in its value, its other value, its predicate and
+//!   its last predicate, one whose predicate is a constraint, a sum, a coalesce, a maximum, a
+//!   duration, a datetime and a window with their keywords written out of the order the catalogue
+//!   declares them in, and a call given two names of one `col`, where the calls that make one
+//!   function of every column they are given (the horizontal ones, `coalesce`, the concatenations
+//!   and `struct`) write one column and the others, an operator, an angle, a correlation and a
+//!   format, write each; the starts of a filter by a keyword constraint are in the axis too, which
+//!   the walk refuses, so they are held to that and no name of them is compared;
 //! - a name method followed by another call, by a name method and by `alias`, and `alias` followed
-//!   by each of them, with `keep` among them;
+//!   by each of them, with `keep` among them; a strip after a name that holds the text it takes off
+//!   twice, and a change of case after an alias of a letter that changes with it (a sharp s, a
+//!   capital sigma that ends a word and a capital i with a dot), on a column of whole numbers and a
+//!   struct;
 //! - every method in every place an expression stands: a select, a filter, a sort, a join's key,
-//!   the key and the aggregates of a group by, a `having`, and inside another expression;
+//!   the key and the aggregates of a group by, a `having`, and inside another expression, on a
+//!   column of whole numbers and a struct, the names compared at each of them;
+//! - `alias` and the methods of `name` in a join's key, on the left, on the right, on both and in
+//!   `on`, after a start, after a name method, before one and inside a longer chain, on a column of
+//!   whole numbers, one of text and a struct, where the walk's refusal of an alias is held to be the
+//!   rule `alias-is-no-join-key`'s, and a key repeated by every start, which Polars refuses as a pair
+//!   made twice;
 //! - `prefix_fields` and `suffix_fields` of a struct of one field of every class, of two and of a
 //!   struct that holds a struct, followed by the read of a field, the old and the new name;
-//! - two items of a select that write one name, which stays with #161.
+//! - two items of a select that write one name, which stays with #161, and the same two items
+//!   with different names and with an alias that removes the repeat.
 //!
 //! What the axes leave out, and why, each on its axis and named in the tally:
 //!
@@ -43,22 +62,27 @@
 //!   every column of a table, and a selector of columns by their dtype is none either;
 //! - a quick run keeps one column of each kind of class for the grids that cross the classes, which
 //!   holds where the unit, zone, precision or scale of a column changes nothing a name method does:
-//!   it reads the name and, of the dtype, the fields of a struct, which the grid of structs crosses
-//!   with every class of field;
-//! - the names a step writes are compared for a select, whose schema is the names of its items;
-//!   a step that keeps the columns it is given, or writes a group's keys beside its aggregates, is
-//!   held to what it allows and refuses, and to the names of each expression a chain gives at its
-//!   start and after each link.
+//!   it reads the name and, of the dtype, the fields of a struct, which the grids that cross a struct
+//!   cross it with every class of field;
+//! - the place `join_right` is left out of the grid of the places, where a join's left key stands on
+//!   both sides: the grid of a join's keys holds a key in `right_on` alone;
+//! - the names a step writes are compared for the expressions of each place, a select, a filter, a
+//!   sort, a join's key, a group's key and its aggregates and `having`, as the walk and Polars give
+//!   them to the expression apart from the name a step gives its item; a step that keeps the columns
+//!   it is given, or writes a group's keys beside its aggregates, is held to what it allows and
+//!   refuses, and to the names of each expression a chain gives at its start and after each link.
 
 use dageist_catalog::allowed::{Context, Outer, Representative};
+use dageist_engine_contract::{RefusalSource, Rule};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
-use dageist_polars_fuzz::doc::{call, chain, column, column_call, columns, flag, many, pattern, string, whole};
+use dageist_polars_fuzz::doc::{
+    call, chain, column, column_call, column_then, columns, dtype, flag, many, named, pattern,
+    string, whole,
+};
 use dageist_polars_fuzz::judge::{Case, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::world::{Column, World, values_of};
-use polars::prelude::{
-    DataFrame, Engine, IntoSeries, NamedFrom, Series, StructChunked,
-};
+use polars::prelude::{DataFrame, DataType, Engine, IntoSeries, NamedFrom, Series, StructChunked};
 use serde_json::{Value, json};
 
 use super::rolling::{NO_CLASS, known_unbuildable};
@@ -81,6 +105,12 @@ enum Text {
     Dollar,
     /// A dot and a star, which a pattern reads as every character.
     Dot,
+    /// A sharp s, which is two letters in upper case.
+    SharpS,
+    /// A capital sigma that ends a word, which is a final sigma in lower case.
+    FinalSigma,
+    /// A capital I with a dot above, which is two characters in lower case.
+    DottedI,
 }
 
 impl Text {
@@ -94,6 +124,9 @@ impl Text {
             Self::NonAscii => "É".to_owned(),
             Self::Dollar => "$1".to_owned(),
             Self::Dot => ".*".to_owned(),
+            Self::SharpS => "ß".to_owned(),
+            Self::FinalSigma => "ΑΣ".to_owned(),
+            Self::DottedI => "İ".to_owned(),
         }
     }
 
@@ -107,6 +140,9 @@ impl Text {
             Self::NonAscii => "a letter that is no ASCII",
             Self::Dollar => "a dollar sign and a digit",
             Self::Dot => "a dot and a star",
+            Self::SharpS => "a sharp s",
+            Self::FinalSigma => "a capital sigma that ends a word",
+            Self::DottedI => "a capital i with a dot",
         }
     }
 }
@@ -254,9 +290,9 @@ impl Naming {
                 pattern.label(),
                 value.label(),
                 match literal {
-                    None => "",
-                    Some(true) => ", literal",
-                    Some(false) => ", not literal",
+                    None => ", literal unset",
+                    Some(true) => ", literal true",
+                    Some(false) => ", literal false",
                 }
             ),
         }
@@ -372,15 +408,158 @@ enum Start {
     FieldOfAStruct,
     /// The fields of a struct column, as columns.
     UnnestOfAStruct,
+    /// `when(f).then(column).otherwise(1)`: the column is the first value.
+    ThenColumn,
+    /// `when(f).then(1).otherwise(column)`: the column is the other value.
+    OtherwiseColumn,
+    /// `when(column.is_null()).then(1).otherwise(2)`: the column is read by the predicate only.
+    PredicateColumn,
+    /// `when(f).then(1).when(column.is_null()).then(2).otherwise(3)`: the column is read by the
+    /// last predicate, which Polars reads before the first.
+    LastPredicateColumn,
+    /// `when(n=1).then(1).otherwise(2)`: the column read is the key of a constraint.
+    ConstraintOnly,
+    /// `when(f, n=1).then(1).otherwise(2)`: a flag beside a constraint.
+    FlagAndConstraint,
+    /// `lit(1).filter(true, m=1)`: the key of a constraint is the only column read.
+    NumberFilteredByConstraint,
+    /// `lit(1).filter(f, m=1)`: a flag beside a constraint.
+    NumberFilteredByFlagAndConstraint,
+    /// `column.filter(true, m=1)`: the column filtered.
+    ColumnFilteredByConstraint,
+    /// `m + column`: the left side is read first.
+    ColumnAddedToAnother,
+    /// `1 + column`: a number on the left reads no column.
+    ColumnAddedToANumber,
+    /// `coalesce(m, column)` with its arguments written the other way round.
+    CoalesceOutOfOrder,
+    /// `max_horizontal(m, column)`.
+    MaxOfTwo,
+    /// `duration(weeks=column, hours=n)` with the keywords written the other way round.
+    DurationOutOfOrder,
+    /// `datetime(year=column, month=1, day=n)` with the keywords written the other way round.
+    DatetimeOutOfOrder,
+    /// `lit(1).over(partition_by=column, order_by=m)` with the keywords written the other way
+    /// round.
+    WindowOutOfOrder,
+    /// `col(column, column)`: Polars drops the name it has met.
+    RepeatedName,
+    /// `col(column, k, column)`: the repeat is dropped where others stand between.
+    RepeatedAmongOthers,
+    /// A call given `col(column, partner)` as an input.
+    Nested(Nest),
+    /// `Expr.list.concat`, which makes one function of the columns it is given, with the list of
+    /// the cell and two lists of its dtype beside it standing where the shape says.
+    ConcatLists(ConcatShape),
+}
+
+/// Where the several columns of a list concatenation stand.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ConcatShape {
+    /// `col(a, b).list.concat(col(c))`: the receiver names two columns.
+    ReceiverOfTwo,
+    /// `col(c).list.concat(col(a, b))`: the argument names two.
+    ArgumentOfTwo,
+    /// `lit(1).implode().list.concat(col(a, b))`: a receiver that reads no column.
+    ListOfALiteral,
+    /// `when(m).then(col(a, b)).otherwise(col(c)).list.concat(col(c))`: a condition of two names.
+    ListOfACondition,
+}
+
+impl ConcatShape {
+    const ALL: [(&'static str, Self); 4] = [
+        (
+            "a list concatenation whose receiver is two names",
+            Self::ReceiverOfTwo,
+        ),
+        (
+            "a list concatenation whose argument is two names",
+            Self::ArgumentOfTwo,
+        ),
+        (
+            "a list concatenation of a literal and two names",
+            Self::ListOfALiteral,
+        ),
+        (
+            "a list concatenation after a condition of two names",
+            Self::ListOfACondition,
+        ),
+    ];
+
+    /// The names of the two lists beside the list of the cell, which names the third.
+    fn names_of(held: &Column) -> (String, String, String) {
+        (
+            format!("first_of_{}", held.name),
+            format!("second_of_{}", held.name),
+            held.name.clone(),
+        )
+    }
+
+    fn start(self, held: &Column) -> (Value, Vec<Value>) {
+        let (short, middle, long) = Self::names_of(held);
+        let two = || {
+            chain(
+                call("polars.col", json!({ "name": columns(&[&short, &middle]) })),
+                Vec::new(),
+            )
+        };
+        let concat = |other: Value| call("Expr.list.concat", json!({ "other": many(vec![other]) }));
+        match self {
+            Self::ReceiverOfTwo => (
+                call("polars.col", json!({ "name": columns(&[&short, &middle]) })),
+                vec![concat(column(&long))],
+            ),
+            Self::ArgumentOfTwo => (column_call(&long), vec![concat(two())]),
+            Self::ListOfALiteral => (
+                typed_start(1),
+                vec![call("Expr.implode", json!({})), concat(two())],
+            ),
+            Self::ListOfACondition => (
+                when(vec![is_null("m")]),
+                vec![
+                    then_of(two()),
+                    otherwise_of(column(&long)),
+                    concat(column(&long)),
+                ],
+            ),
+        }
+    }
+}
+
+/// A call given the several columns of a `col` as an input. The calls of the first group make one
+/// function of every column their inputs expand into, so they write one column, as Polars'
+/// `function_input_wildcard_expansion` says; the calls of the second are made again for each column
+/// an input expands into, so they write as many.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Nest {
+    SumHorizontal,
+    MinHorizontal,
+    MaxHorizontal,
+    MeanHorizontal,
+    AllHorizontal,
+    AnyHorizontal,
+    CumSumHorizontal,
+    Coalesce,
+    ConcatStr,
+    ConcatList,
+    ConcatArr,
+    Struct,
+    Add,
+    Arctan2,
+    Corr,
+    Format,
 }
 
 impl Start {
-    const ALL: [(&'static str, Self); 14] = [
+    const ALL: [(&'static str, Self); 48] = [
         ("a column", Self::Column),
         ("two names", Self::TwoNames),
         ("a name and more names", Self::MoreNames),
         ("a pattern that picks one column", Self::PatternOfOne),
-        ("a pattern that picks several columns", Self::PatternOfSeveral),
+        (
+            "a pattern that picks several columns",
+            Self::PatternOfSeveral,
+        ),
         ("a pattern that picks no column", Self::PatternOfNone),
         ("a number typed in", Self::Literal),
         ("a text typed in", Self::LiteralText),
@@ -390,6 +569,79 @@ impl Start {
         ("a struct whose field is named", Self::NamedStruct),
         ("a field of a struct", Self::FieldOfAStruct),
         ("the fields of a struct, unnested", Self::UnnestOfAStruct),
+        ("a condition whose value is the column", Self::ThenColumn),
+        (
+            "a condition whose otherwise is the column",
+            Self::OtherwiseColumn,
+        ),
+        (
+            "a condition whose predicate reads the column",
+            Self::PredicateColumn,
+        ),
+        (
+            "two conditions, the column in the last",
+            Self::LastPredicateColumn,
+        ),
+        ("a condition on a constraint", Self::ConstraintOnly),
+        (
+            "a condition on a flag and a constraint",
+            Self::FlagAndConstraint,
+        ),
+        (
+            "a number filtered by a constraint",
+            Self::NumberFilteredByConstraint,
+        ),
+        (
+            "a number filtered by a flag and a constraint",
+            Self::NumberFilteredByFlagAndConstraint,
+        ),
+        (
+            "the column filtered by a constraint",
+            Self::ColumnFilteredByConstraint,
+        ),
+        ("a column added to the column", Self::ColumnAddedToAnother),
+        ("a number added to the column", Self::ColumnAddedToANumber),
+        ("a coalesce written out of order", Self::CoalesceOutOfOrder),
+        ("a maximum of two columns", Self::MaxOfTwo),
+        ("a duration written out of order", Self::DurationOutOfOrder),
+        ("a datetime written out of order", Self::DatetimeOutOfOrder),
+        ("a window written out of order", Self::WindowOutOfOrder),
+        ("a name written twice", Self::RepeatedName),
+        (
+            "a name written twice with another between",
+            Self::RepeatedAmongOthers,
+        ),
+        ("a sum across two names", Self::Nested(Nest::SumHorizontal)),
+        (
+            "a minimum across two names",
+            Self::Nested(Nest::MinHorizontal),
+        ),
+        (
+            "a maximum across two names",
+            Self::Nested(Nest::MaxHorizontal),
+        ),
+        (
+            "a mean across two names",
+            Self::Nested(Nest::MeanHorizontal),
+        ),
+        ("all of two names", Self::Nested(Nest::AllHorizontal)),
+        ("any of two names", Self::Nested(Nest::AnyHorizontal)),
+        (
+            "running sums across two names",
+            Self::Nested(Nest::CumSumHorizontal),
+        ),
+        ("a coalesce of two names", Self::Nested(Nest::Coalesce)),
+        ("a text joined of two names", Self::Nested(Nest::ConcatStr)),
+        ("a list joined of two names", Self::Nested(Nest::ConcatList)),
+        (
+            "an array joined of two names",
+            Self::Nested(Nest::ConcatArr),
+        ),
+        ("a struct of two names", Self::Nested(Nest::Struct)),
+        ("a number added to two names", Self::Nested(Nest::Add)),
+        ("an angle of two names", Self::Nested(Nest::Arctan2)),
+        ("a correlation of two names", Self::Nested(Nest::Corr)),
+        ("a text formatted of two names", Self::Nested(Nest::Format)),
     ];
 
     /// The start and the links that follow it.
@@ -426,7 +678,10 @@ impl Start {
                 call("polars.col", json!({ "name": columns(&["^zzz$"]) })),
                 Vec::new(),
             ),
-            Self::Literal => (call("polars.lit", json!({ "value": { "integer": 1 } })), Vec::new()),
+            Self::Literal => (
+                call("polars.lit", json!({ "value": { "integer": 1 } })),
+                Vec::new(),
+            ),
             Self::LiteralText => (
                 call("polars.lit", json!({ "value": { "string": "a" } })),
                 Vec::new(),
@@ -463,14 +718,233 @@ impl Start {
                     json!({ "name": { "field": "x" } }),
                 )],
             ),
-            Self::UnnestOfAStruct => (column_call("s"), vec![call("Expr.struct.unnest", json!({}))]),
+            Self::UnnestOfAStruct => (
+                column_call("s"),
+                vec![call("Expr.struct.unnest", json!({}))],
+            ),
+            Self::ThenColumn => (
+                when(vec![column("f")]),
+                vec![then_of(column(name)), otherwise_of(typed(1))],
+            ),
+            Self::OtherwiseColumn => (
+                when(vec![column("f")]),
+                vec![then_of(typed(1)), otherwise_of(column(name))],
+            ),
+            Self::PredicateColumn => (
+                when(vec![is_null(name)]),
+                vec![then_of(typed(1)), otherwise_of(typed(2))],
+            ),
+            Self::LastPredicateColumn => (
+                when(vec![column("f")]),
+                vec![
+                    then_of(typed(1)),
+                    call(
+                        "Then.when",
+                        json!({ "predicates": many(vec![is_null(name)]) }),
+                    ),
+                    call("ChainedWhen.then", json!({ "statement": typed(2) })),
+                    call("ChainedThen.otherwise", json!({ "statement": typed(3) })),
+                ],
+            ),
+            Self::ConstraintOnly => (
+                when_by(Vec::new(), vec![("n", typed(1))]),
+                vec![then_of(typed(1)), otherwise_of(typed(2))],
+            ),
+            Self::FlagAndConstraint => (
+                when_by(vec![column("f")], vec![("n", typed(1))]),
+                vec![then_of(typed(1)), otherwise_of(typed(2))],
+            ),
+            Self::NumberFilteredByConstraint => (
+                typed_start(1),
+                vec![filter_by(vec![true_flag()], vec![("m", typed(1))])],
+            ),
+            Self::NumberFilteredByFlagAndConstraint => (
+                typed_start(1),
+                vec![filter_by(vec![column("f")], vec![("m", typed(1))])],
+            ),
+            Self::ColumnFilteredByConstraint => (
+                column_call(name),
+                vec![filter_by(vec![true_flag()], vec![("m", typed(1))])],
+            ),
+            Self::ColumnAddedToAnother => (
+                column_call("m"),
+                vec![call("Expr.add", json!({ "other": column(name) }))],
+            ),
+            Self::ColumnAddedToANumber => (
+                typed_start(1),
+                vec![call("Expr.add", json!({ "other": column(name) }))],
+            ),
+            Self::CoalesceOutOfOrder => (
+                call(
+                    "polars.coalesce",
+                    json!({ "more_exprs": many(vec![column(name)]), "exprs": column("m") }),
+                ),
+                Vec::new(),
+            ),
+            Self::MaxOfTwo => (
+                call(
+                    "polars.max_horizontal",
+                    json!({ "exprs": many(vec![column("m"), column(name)]) }),
+                ),
+                Vec::new(),
+            ),
+            Self::DurationOutOfOrder => (
+                call(
+                    "polars.duration",
+                    json!({ "hours": column("n"), "weeks": column(name) }),
+                ),
+                Vec::new(),
+            ),
+            Self::DatetimeOutOfOrder => (
+                call(
+                    "polars.datetime",
+                    json!({ "day": column("n"), "month": typed(1), "year": column(name) }),
+                ),
+                Vec::new(),
+            ),
+            Self::RepeatedName => (
+                call("polars.col", json!({ "name": columns(&[name, name]) })),
+                Vec::new(),
+            ),
+            Self::RepeatedAmongOthers => (
+                call("polars.col", json!({ "name": columns(&[name, "k", name]) })),
+                Vec::new(),
+            ),
+            Self::Nested(nest) => nest.start(name),
+            Self::ConcatLists(shape) => shape.start(held),
+            Self::WindowOutOfOrder => (
+                typed_start(1),
+                vec![call(
+                    "Expr.over",
+                    json!({
+                        "order_by": many(vec![column("m")]),
+                        "partition_by": many(vec![column(name)]),
+                    }),
+                )],
+            ),
+        }
+    }
+}
+
+impl Nest {
+    /// The column read beside the column of the cell in the one `col`, which a dtype of its own
+    /// that the call accepts beside the first: a whole number for the numeric calls, a flag for
+    /// `all` and `any`, and a text for the two calls that write one, where the pair of a number and
+    /// a text is the case they are held for.
+    const fn partner(self) -> &'static str {
+        match self {
+            Self::AllHorizontal | Self::AnyHorizontal => "f",
+            Self::ConcatStr | Self::Format => "k",
+            _ => "m",
         }
     }
 
-    /// Whether the start reads the struct column `s`.
-    const fn reads_a_struct(&self) -> bool {
-        matches!(self, Self::FieldOfAStruct | Self::UnnestOfAStruct)
+    /// The call, given the column of the cell and its partner as the several columns of one `col`.
+    fn start(self, name: &str) -> (Value, Vec<Value>) {
+        let two = || {
+            chain(
+                call(
+                    "polars.col",
+                    json!({ "name": columns(&[name, self.partner()]) }),
+                ),
+                Vec::new(),
+            )
+        };
+        let starred = |entry: &str| {
+            (
+                call(entry, json!({ "exprs": many(vec![two()]) })),
+                Vec::new(),
+            )
+        };
+        let first = |entry: &str| (call(entry, json!({ "exprs": two() })), Vec::new());
+        match self {
+            Self::SumHorizontal => starred("polars.sum_horizontal"),
+            Self::MinHorizontal => starred("polars.min_horizontal"),
+            Self::MaxHorizontal => starred("polars.max_horizontal"),
+            Self::MeanHorizontal => starred("polars.mean_horizontal"),
+            Self::AllHorizontal => starred("polars.all_horizontal"),
+            Self::AnyHorizontal => starred("polars.any_horizontal"),
+            Self::CumSumHorizontal => starred("polars.cum_sum_horizontal"),
+            Self::Struct => starred("polars.struct"),
+            Self::Coalesce => first("polars.coalesce"),
+            Self::ConcatStr => first("polars.concat_str"),
+            Self::ConcatList => first("polars.concat_list"),
+            Self::ConcatArr => first("polars.concat_arr"),
+            Self::Add => (
+                typed_start(1),
+                vec![call("Expr.add", json!({ "other": two() }))],
+            ),
+            Self::Arctan2 => (
+                call("polars.arctan2", json!({ "y": two(), "x": column("m") })),
+                Vec::new(),
+            ),
+            Self::Corr => (
+                call("polars.corr", json!({ "a": two(), "b": column("m") })),
+                Vec::new(),
+            ),
+            Self::Format => (
+                call(
+                    "polars.format",
+                    json!({ "f_string": { "string": "{}" }, "args": many(vec![two()]) }),
+                ),
+                Vec::new(),
+            ),
+        }
     }
+}
+
+/// `when` of predicates.
+fn when(predicates: Vec<Value>) -> Value {
+    call("polars.when", json!({ "predicates": many(predicates) }))
+}
+
+/// `when` of predicates and of constraints, each a column and the value it must equal.
+fn when_by(predicates: Vec<Value>, constraints: Vec<(&str, Value)>) -> Value {
+    let mut arguments = json!({ "constraints": named(constraints) });
+    if !predicates.is_empty() {
+        arguments["predicates"] = many(predicates);
+    }
+    call("polars.when", arguments)
+}
+
+/// A whole number of 64 bits typed in, whose dtype the walk knows.
+fn typed(number: i64) -> Value {
+    chain(typed_start(number), Vec::new())
+}
+
+fn typed_start(number: i64) -> Value {
+    call(
+        "polars.lit",
+        json!({ "value": { "integer": number }, "dtype": dtype("Int64") }),
+    )
+}
+
+fn then_of(statement: Value) -> Value {
+    call("When.then", json!({ "statement": statement }))
+}
+
+fn otherwise_of(statement: Value) -> Value {
+    call("Then.otherwise", json!({ "statement": statement }))
+}
+
+/// `filter` of predicates and of constraints.
+fn filter_by(predicates: Vec<Value>, constraints: Vec<(&str, Value)>) -> Value {
+    call(
+        "Expr.filter",
+        json!({ "predicates": many(predicates), "constraints": named(constraints) }),
+    )
+}
+
+fn is_null(name: &str) -> Value {
+    column_then(name, vec![call("Expr.is_null", json!({}))])
+}
+
+/// The flag `true`, typed in.
+fn true_flag() -> Value {
+    chain(
+        call("polars.lit", json!({ "value": { "flag": true } })),
+        Vec::new(),
+    )
 }
 
 fn regex_escape(name: &str) -> String {
@@ -514,10 +988,10 @@ fn working_of(point: &Point) -> Result<DataFrame, String> {
 
 fn expression(point: &Point) -> Result<Value, String> {
     let held = point.column.as_ref().ok_or("no column")?;
-    let (start, mut links) = point
-        .start
-        .as_ref()
-        .map_or_else(|| (column_call(&held.name), Vec::new()), |start| start.start(held));
+    let (start, mut links) = point.start.as_ref().map_or_else(
+        || (column_call(&held.name), Vec::new()),
+        |start| start.start(held),
+    );
     links.extend(point.calls.iter().map(|naming| naming.call(&held.name)));
     links.extend(point.after.iter().cloned());
     Ok(chain(start, links))
@@ -607,20 +1081,32 @@ fn class_verdicts() -> Verdicts<Outcome> {
 
 #[test]
 fn every_method_of_a_name_on_a_column_of_every_class_is_what_polars_says() {
-    class_verdicts().assert_agree(&known(), 1_000);
+    class_verdicts().assert_agree(&known_regular_expressions(), 1_000);
 }
 
 // ---------------------------------------------------------------------------
 // every text
 
+/// Whether the column is the struct of the world, whose label is the dtype it holds.
+fn is_a_struct(held: &Column) -> bool {
+    held.class == Some(Representative::Struct)
+}
+
+/// The column of whole numbers and the struct of the world.
+fn numbers_and_a_struct(name: &'static str, reason: &'static str) -> Choices<Column> {
+    World::get().columns(name).keep_unless(|label, held| {
+        (label != "Int64" && !is_a_struct(held)).then(|| reason.to_owned())
+    })
+}
+
 fn two_columns() -> Choices<Column> {
-    World::get()
-        .columns("column")
-        .keep_unless(|label, _| (label != "Int64" && label != "Struct").then(|| {
+    World::get().columns("column").keep_unless(|label, held| {
+        (label != "Int64" && !is_a_struct(held)).then(|| {
             "the texts are crossed with a column of whole numbers, which every method takes, and \
              with a struct, which the methods of fields take: the other classes read the name alone"
                 .to_owned()
-        }))
+        })
+    })
 }
 
 fn text_verdicts() -> Verdicts<Outcome> {
@@ -655,7 +1141,7 @@ fn text_verdicts() -> Verdicts<Outcome> {
 
 #[test]
 fn every_text_of_every_method_of_a_name_is_what_polars_says() {
-    text_verdicts().assert_agree(&known(), 1_000);
+    text_verdicts().assert_agree(&known_regular_expressions_of_texts(), 240);
 }
 
 // ---------------------------------------------------------------------------
@@ -706,7 +1192,7 @@ fn replace_verdicts() -> Verdicts<Outcome> {
 
 #[test]
 fn replace_of_a_pattern_and_a_value_is_what_polars_says() {
-    replace_verdicts().assert_agree(&known(), 400);
+    replace_verdicts().assert_agree(&known_regular_expressions(), 280);
 }
 
 // ---------------------------------------------------------------------------
@@ -741,6 +1227,83 @@ fn start_verdicts() -> Verdicts<Outcome> {
         .judge(judged)
 }
 
+/// The calls after a list concatenation: the name it keeps and what is made of it.
+fn concat_calls() -> Vec<Naming> {
+    namings(&[Text::StartOfName], false)
+}
+
+/// A concatenation of lists, where the columns of the receiver or of the argument are several: Polars
+/// makes one column of them, named for the first, which `keep` goes back to.
+fn concat_verdicts() -> Verdicts<Outcome> {
+    Grid::<Point>::new("output-names-concat-links")
+        .axis(list_classes(), |point, held| {
+            point.column = Some(held.clone());
+            point.base = Some(with_two_lists_beside(held));
+        })
+        .axis(
+            Choices::of(
+                "start",
+                ConcatShape::ALL
+                    .iter()
+                    .map(|(label, shape)| (*label, Start::ConcatLists(*shape))),
+            ),
+            |point, start| point.start = Some(start.clone()),
+        )
+        .axis(calls_axis("call", concat_calls()), |point, naming| {
+            point.calls = vec![naming.clone()];
+        })
+        .axis(tables(), |point, table| point.table = Some(*table))
+        .judge(judged)
+}
+
+#[test]
+fn a_list_concatenation_of_several_columns_is_named_as_polars_names_it() {
+    concat_verdicts().assert_agree(&known_concat_links(), 100);
+}
+
+/// The lists and the arrays of the world, each of which stands for the columns of its dtype in a
+/// concatenation. No list or array of the world is left out: a cell compares the names of the
+/// columns, which do not depend on the dtype of the elements, and the walk gives the concatenation
+/// of several columns no dtype. Polars 2.2.0 plans the receiver, argument and condition shapes for
+/// every one of them. It refuses the literal shape, `lit(1).implode().list.concat(col(a, b))` with
+/// the literal an `Int64`, wherever it finds no supertype of the literal's dtype and what the
+/// columns hold, which is so of every array and of no list of the world. It refuses `prefix_fields`
+/// and `suffix_fields` in every shape, as a concatenation gives no struct. A cell Polars refuses is
+/// "the walk cannot tell, Polars refuses" and compares no name. A column that is neither a list nor
+/// an array has nothing for the call to concatenate.
+fn list_classes() -> Choices<Column> {
+    World::get()
+        .columns_of_run("column")
+        .keep_unless(|_, held| match held.dtype {
+            DataType::List(_) | DataType::Array(..) => None,
+            _ => Some(
+                "`Expr.list.concat` concatenates the lists of its receiver and its argument, and \
+                 a column that holds no list or array has none"
+                    .to_owned(),
+            ),
+        })
+}
+
+/// The column of the cell, a list or an array, beside the helpers, and after it two copies of it,
+/// named `first_of_<name>` and `second_of_<name>`. The three lists of a cell share one dtype: a mix
+/// of element dtypes changes the dtype Polars gives the concatenation, or has Polars refuse it
+/// where it finds no supertype of the dtypes or cannot cast one list to the dtype of another, and
+/// never changes a name, and the walk gives the concatenation of several columns no dtype (#419),
+/// so nothing the grid judges is lost.
+fn with_two_lists_beside(held: &Column) -> DataFrame {
+    let (first, second, _) = ConcatShape::names_of(held);
+    let mut frame = World::get().of(&[held.label.as_str()]);
+    for name in [first, second] {
+        let mut copy = frame
+            .column(held.name.as_str())
+            .expect("the column of the cell")
+            .clone();
+        copy.rename(name.into());
+        frame.with_column(copy).expect("a column of three rows");
+    }
+    frame
+}
+
 /// The column of the cell and the struct `s` of the fields `x` and `y`, beside the helpers.
 fn with_a_struct(held: &Column) -> DataFrame {
     let mut frame = World::get().of(&[held.label.as_str()]);
@@ -759,7 +1322,7 @@ fn with_a_struct(held: &Column) -> DataFrame {
 
 #[test]
 fn every_start_of_an_expression_is_named_as_polars_names_it() {
-    start_verdicts().assert_agree(&known(), 400);
+    start_verdicts().assert_agree(&known_starts_without_a_dtype(), 400);
 }
 
 // ---------------------------------------------------------------------------
@@ -789,10 +1352,27 @@ fn followers() -> Choices<Vec<Naming>> {
     }
     axis.push(("keep".to_owned(), vec![Naming::Keep]));
     axis.push(("to_uppercase".to_owned(), vec![Naming::ToUppercase]));
+    // A text a name holds twice loses it once to a strip, and a letter that changes with the case
+    // changes it by the characters, not by the bytes, in the name an alias wrote.
+    axis.push((
+        "strip_prefix of the start of the name".to_owned(),
+        vec![Naming::StripPrefix(Text::StartOfName)],
+    ));
     axis.push((
         "strip_suffix of the end of the name".to_owned(),
         vec![Naming::StripSuffix(Text::EndOfName)],
     ));
+    for text in [Text::SharpS, Text::FinalSigma, Text::DottedI] {
+        for (word, change) in [
+            ("to_lowercase", Naming::ToLowercase),
+            ("to_uppercase", Naming::ToUppercase),
+        ] {
+            axis.push((
+                format!("alias of {}, then {word}", text.label()),
+                vec![Naming::Alias(text), change],
+            ));
+        }
+    }
     Choices::of("then", axis)
 }
 
@@ -802,7 +1382,10 @@ fn goes_on() -> Choices<Vec<Value>> {
         "after",
         [
             ("nothing", Vec::new()),
-            ("a cast to text", vec![call("Expr.cast", json!({ "dtype": { "dtype": "String" } }))]),
+            (
+                "a cast to text",
+                vec![call("Expr.cast", json!({ "dtype": { "dtype": "String" } }))],
+            ),
             ("is_null", vec![call("Expr.is_null", json!({}))]),
             ("first", vec![call("Expr.first", json!({}))]),
             ("reverse", vec![call("Expr.reverse", json!({}))]),
@@ -814,11 +1397,10 @@ fn chain_verdicts() -> Verdicts<Outcome> {
     let calls = namings(&[Text::StartOfName, Text::NotInName], false);
     Grid::<Point>::new("output-names-chains")
         .axis(
-            World::get()
-                .columns("column")
-                .keep_unless(|label, _| (label != "Int64" && label != "Struct").then(|| {
-                    "the chain reads the name and the dtype of a column of whole numbers, and the fields of a struct".to_owned()
-                })),
+            numbers_and_a_struct(
+                "column",
+                "the chain reads the name and the dtype of a column of whole numbers, and the fields of a struct",
+            ),
             set_column,
         )
         .axis(calls_axis("call", calls), |point, naming| {
@@ -841,11 +1423,10 @@ fn place_verdicts() -> Verdicts<Outcome> {
     let calls = namings(&[Text::StartOfName], false);
     Grid::<Point>::new("output-names-places")
         .axis(
-            World::get()
-                .columns("column")
-                .keep_unless(|label, _| (label != "Int64" && label != "Struct").then(|| {
-                    "where an expression stands is decided by its dtype and the calls, and a column of whole numbers and a struct hold both".to_owned()
-                })),
+            numbers_and_a_struct(
+                "column",
+                "where an expression stands is decided by its dtype and the calls, and a column of whole numbers and a struct hold both",
+            ),
             set_column,
         )
         .axis(calls_axis("call", calls), |point, naming| {
@@ -889,11 +1470,12 @@ fn shapes() -> Choices<Shape> {
 fn struct_of(held: &Column, shape: Shape) -> Result<DataFrame, String> {
     let field = match held.class {
         Some(class) => values_of(class, "x"),
-        None => World::get()
-            .frame()
-            .column(&held.name)
-            .ok()
-            .map(|series| series.as_materialized_series().clone().with_name("x".into())),
+        None => World::get().frame().column(&held.name).ok().map(|series| {
+            series
+                .as_materialized_series()
+                .clone()
+                .with_name("x".into())
+        }),
     }
     .ok_or_else(|| format!("no struct of a field of {} can be made", held.label))?;
     let one = StructChunked::from_series("s".into(), 3, [field.clone()].iter())
@@ -915,7 +1497,9 @@ fn struct_of(held: &Column, shape: Shape) -> Result<DataFrame, String> {
         }
     };
     let mut frame = World::get().of(&[]);
-    frame.with_column(built.into()).map_err(|error| error.to_string())?;
+    frame
+        .with_column(built.into())
+        .map_err(|error| error.to_string())?;
     Ok(frame)
 }
 
@@ -926,11 +1510,17 @@ fn field_followers() -> Choices<Vec<Value>> {
             ("nothing", Vec::new()),
             (
                 "the field x read",
-                vec![call("Expr.struct.field", json!({ "name": { "field": "x" } }))],
+                vec![call(
+                    "Expr.struct.field",
+                    json!({ "name": { "field": "x" } }),
+                )],
             ),
             (
                 "the field p_x read",
-                vec![call("Expr.struct.field", json!({ "name": { "field": "p_x" } }))],
+                vec![call(
+                    "Expr.struct.field",
+                    json!({ "name": { "field": "p_x" } }),
+                )],
             ),
             (
                 "the fields unnested",
@@ -971,7 +1561,9 @@ fn field_verdicts() -> Verdicts<Outcome> {
         .axis(calls_axis("call", calls), |point, naming| {
             point.calls = vec![naming.clone()];
         })
-        .axis(field_followers(), |point, after| point.after = after.clone())
+        .axis(field_followers(), |point, after| {
+            point.after = after.clone()
+        })
         .axis(tables(), |point, table| point.table = Some(*table))
         .judge(judged_struct)
 }
@@ -998,6 +1590,34 @@ fn the_fields_of_a_struct_of_every_class_are_named_as_polars_names_them() {
 // ---------------------------------------------------------------------------
 // two items that write one name
 
+/// What the second item of a select is made of, beside the first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Second {
+    /// The same column and the same call, which writes the name of the first.
+    Same,
+    /// The call, and an alias after it that writes another name than the first's.
+    ThenAnAlias,
+    /// Another column with the same call.
+    AnotherColumn,
+}
+
+fn seconds() -> Choices<Second> {
+    Choices::of(
+        "second item",
+        [
+            ("the same call on the same column", Second::Same),
+            ("the call, then an alias", Second::ThenAnAlias),
+            ("the call on another column", Second::AnotherColumn),
+        ],
+    )
+}
+
+#[derive(Default, Clone)]
+struct Pair {
+    point: Point,
+    second: Option<Second>,
+}
+
 fn duplicate_verdicts() -> Verdicts<Outcome> {
     let calls = [
         Naming::Alias(Text::NotInName),
@@ -1005,24 +1625,35 @@ fn duplicate_verdicts() -> Verdicts<Outcome> {
         Naming::Keep,
         Naming::ToLowercase,
     ];
-    Grid::<Point>::new("output-names-duplicates")
+    Grid::<Pair>::new("output-names-duplicates")
         .axis(
             Choices::of("column", [("a column of whole numbers", ())]),
-            |point, ()| {
+            |pair, ()| {
                 let held = World::get().column("Int64").clone();
-                set_column(point, &held);
+                set_column(&mut pair.point, &held);
             },
         )
-        .axis(
-            calls_axis("call", calls.to_vec()),
-            |point, naming| point.calls = vec![naming.clone()],
-        )
-        .judge(|point| {
+        .axis(calls_axis("call", calls.to_vec()), |pair, naming| {
+            pair.point.calls = vec![naming.clone()]
+        })
+        .axis(seconds(), |pair, second| pair.second = Some(*second))
+        .judge(|pair| {
+            let point = &pair.point;
             let held = point.column.clone().expect("a column");
-            let item = |name: &str| chain(column_call(name), point.calls.iter().map(|n| n.call(name)).collect());
+            let item = |name: &str, more: Option<Naming>| {
+                let mut links: Vec<Value> = point.calls.iter().map(|n| n.call(name)).collect();
+                links.extend(more.map(|naming| naming.call(name)));
+                chain(column_call(name), links)
+            };
+            let first = item(&held.name, None);
+            let second = match pair.second.expect("a second item") {
+                Second::Same => item(&held.name, None),
+                Second::ThenAnAlias => item(&held.name, Some(Naming::Alias(Text::StartOfName))),
+                Second::AnotherColumn => item("k", None),
+            };
             let built = Case::of_step(
                 "LazyFrame.select",
-                json!({ "exprs": many(vec![item(&held.name), item(&held.name)]) }),
+                json!({ "exprs": many(vec![first, second]) }),
                 point.base.clone().expect("a table"),
                 dageist_polars_fuzz::judge::Connections::new(),
             );
@@ -1032,7 +1663,313 @@ fn duplicate_verdicts() -> Verdicts<Outcome> {
 
 #[test]
 fn two_items_that_write_one_name_are_what_polars_says() {
-    duplicate_verdicts().assert_agree(&known(), 4);
+    duplicate_verdicts().assert_agree(&known_duplicates(), 12);
+}
+
+// ---------------------------------------------------------------------------
+// a join's keys
+
+/// A call a key of a join holds, after its start.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Link {
+    Name(Naming),
+    Plain(Value),
+}
+
+impl Link {
+    fn call(&self, name: &str) -> Value {
+        match self {
+            Self::Name(naming) => naming.call(name),
+            Self::Plain(value) => value.clone(),
+        }
+    }
+
+    const fn is_an_alias(&self) -> bool {
+        matches!(self, Self::Name(Naming::Alias(_)))
+    }
+}
+
+/// The calls a key holds after its start.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct KeyShape(Vec<Link>);
+
+impl KeyShape {
+    fn has_an_alias(&self) -> bool {
+        self.0.iter().any(Link::is_an_alias)
+    }
+}
+
+/// Where the keys of a join are given.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Keys {
+    /// The shape stands in `left_on` and in `right_on`.
+    BothSides,
+    /// The shape stands in `left_on`, and `right_on` is the column.
+    LeftOnly,
+    /// The shape stands in `right_on`, and `left_on` is the column.
+    RightOnly,
+    /// The shape stands in `on`, which pairs a key with itself.
+    On,
+}
+
+fn key_places() -> Choices<Keys> {
+    Choices::of(
+        "keys",
+        [
+            ("left_on and right_on", Keys::BothSides),
+            ("left_on only", Keys::LeftOnly),
+            ("right_on only", Keys::RightOnly),
+            ("on", Keys::On),
+        ],
+    )
+}
+
+fn key_shapes() -> Choices<KeyShape> {
+    let named = Link::Name;
+    let plain = |entry: &str| Link::Plain(call(entry, json!({})));
+    let shapes: [(&str, Vec<Link>); 11] = [
+        ("alias", vec![named(Naming::Alias(Text::NotInName))]),
+        (
+            "name.prefix, then alias",
+            vec![
+                named(Naming::Prefix(Text::StartOfName)),
+                named(Naming::Alias(Text::NotInName)),
+            ],
+        ),
+        (
+            "alias, then name.prefix",
+            vec![
+                named(Naming::Alias(Text::NotInName)),
+                named(Naming::Prefix(Text::StartOfName)),
+            ],
+        ),
+        (
+            "alias, then name.keep",
+            vec![named(Naming::Alias(Text::NotInName)), named(Naming::Keep)],
+        ),
+        (
+            "alias, then is_null",
+            vec![named(Naming::Alias(Text::NotInName)), plain("Expr.is_null")],
+        ),
+        (
+            "is_null, then alias",
+            vec![plain("Expr.is_null"), named(Naming::Alias(Text::NotInName))],
+        ),
+        (
+            "is_null, then alias, then not_",
+            vec![
+                plain("Expr.is_null"),
+                named(Naming::Alias(Text::NotInName)),
+                plain("Expr.not_"),
+            ],
+        ),
+        ("nothing", Vec::new()),
+        (
+            "name.prefix",
+            vec![named(Naming::Prefix(Text::StartOfName))],
+        ),
+        ("name.keep", vec![named(Naming::Keep)]),
+        (
+            "name.to_uppercase, then name.suffix",
+            vec![
+                named(Naming::ToUppercase),
+                named(Naming::Suffix(Text::NotInName)),
+            ],
+        ),
+    ];
+    Choices::of(
+        "key",
+        shapes
+            .into_iter()
+            .map(|(label, links)| (label, KeyShape(links))),
+    )
+}
+
+/// What a cell of the grids of a join's keys holds.
+#[derive(Default, Clone)]
+struct JoinPoint {
+    column: Option<Column>,
+    base: Option<DataFrame>,
+    shape: Option<KeyShape>,
+    keys: Option<Keys>,
+    /// The start of the second key of a pair, where the cell holds two.
+    start: Option<Start>,
+    /// What follows the second key's start.
+    after: Vec<Link>,
+}
+
+/// The column of the cell and its shape as a key.
+fn key_of(held: &Column, shape: &KeyShape) -> Value {
+    chain(
+        column_call(&held.name),
+        shape.0.iter().map(|link| link.call(&held.name)).collect(),
+    )
+}
+
+/// The join of the table with itself, which both sides hold the columns of, on the keys of the cell.
+fn join_case(base: &DataFrame, arguments: serde_json::Map<String, Value>) -> Result<Case, String> {
+    let mut arguments = arguments;
+    arguments.insert("other".to_owned(), json!({ "table": "other" }));
+    Case::of_step(
+        "LazyFrame.join",
+        Value::Object(arguments),
+        base.clone(),
+        dageist_polars_fuzz::judge::Connections::new().table("other", base.clone()),
+    )
+}
+
+fn join_of_a_shape(point: &JoinPoint) -> Result<Case, String> {
+    let held = point.column.as_ref().ok_or("no column")?;
+    let base = point.base.as_ref().ok_or("no table")?;
+    let shape = point.shape.as_ref().ok_or("no key")?;
+    let keyed = key_of(held, shape);
+    let plain = column(&held.name);
+    let mut arguments = serde_json::Map::new();
+    match point.keys.ok_or("no place of the keys")? {
+        Keys::BothSides => {
+            arguments.insert("left_on".to_owned(), many(vec![keyed.clone()]));
+            arguments.insert("right_on".to_owned(), many(vec![keyed]));
+        }
+        Keys::LeftOnly => {
+            arguments.insert("left_on".to_owned(), many(vec![keyed]));
+            arguments.insert("right_on".to_owned(), many(vec![plain]));
+        }
+        Keys::RightOnly => {
+            arguments.insert("left_on".to_owned(), many(vec![plain]));
+            arguments.insert("right_on".to_owned(), many(vec![keyed]));
+        }
+        Keys::On => {
+            arguments.insert("on".to_owned(), many(vec![keyed]));
+        }
+    }
+    join_case(base, arguments)
+}
+
+/// Where a key holds an alias, the walk's refusal is to be the rule's: the tables measured `alias`
+/// in each key, and Polars refuses it whatever it follows, so a walk with no rule refuses the same
+/// cells by the tables, and a grid that counted any refusal would not tell the two apart.
+fn refused_by_the_rule_of_alias() -> Question {
+    Question {
+        walk_counts: |refusal| {
+            matches!(
+                refusal.refusal().source(),
+                RefusalSource::Rule(Rule::AliasIsNoJoinKey)
+            )
+        },
+        ..question()
+    }
+}
+
+fn join_key_verdicts() -> Verdicts<Outcome> {
+    Grid::<JoinPoint>::new("output-names-join-keys")
+        .axis(
+            Choices::of(
+                "column",
+                [
+                    ("Int64", World::get().column("Int64").clone()),
+                    ("String", World::get().column("String").clone()),
+                    (
+                        "a struct",
+                        World::get()
+                            .columns("c")
+                            .iter()
+                            .find(|(_, held)| is_a_struct(held))
+                            .map(|(_, held)| held.clone())
+                            .expect("the world holds a struct"),
+                    ),
+                ],
+            )
+            .leave_out(
+                "every other class",
+                "a key is a name and calls that no class changes; the classes a join can pair and \
+                 whose refusals differ are a number, a text and a struct, and the grids of the \
+                 join keys hold the rest",
+            ),
+            |point, held| {
+                point.column = Some(held.clone());
+                point.base = Some(World::get().of(&[held.label.as_str()]));
+            },
+        )
+        .axis(key_shapes(), |point, shape| {
+            point.shape = Some(shape.clone())
+        })
+        .axis(key_places(), |point, keys| point.keys = Some(*keys))
+        .judge(|point| {
+            let alias = point.shape.as_ref().is_some_and(KeyShape::has_an_alias);
+            let question = if alias {
+                refused_by_the_rule_of_alias()
+            } else {
+                question()
+            };
+            question.judge(join_of_a_shape(point))
+        })
+}
+
+#[test]
+fn an_alias_in_a_join_key_is_refused_by_its_rule_and_a_name_method_is_not() {
+    join_key_verdicts().assert_agree(&known(), 100);
+}
+
+fn join_pair_verdicts() -> Verdicts<Outcome> {
+    Grid::<JoinPoint>::new("output-names-join-pairs")
+        .axis(
+            Choices::of("column", [("Int64", World::get().column("Int64").clone())]),
+            |point, held| {
+                point.column = Some(held.clone());
+                point.base = Some(World::get().of(&[held.label.as_str()]));
+            },
+        )
+        .axis(
+            starts().keep_unless(|label, _| {
+                (label == "a text typed in").then(|| {
+                    "its key is a text where the key it is paired with is a whole number, which \
+                     Polars refuses as a join of two dtypes whatever the names, and this grid \
+                     holds the names of the keys"
+                        .to_owned()
+                })
+            }),
+            |point, start| point.start = Some(start.clone()),
+        )
+        .axis(
+            Choices::of(
+                "then",
+                [
+                    ("name.keep", vec![Link::Name(Naming::Keep)]),
+                    (
+                        "name.prefix of no text",
+                        vec![Link::Name(Naming::Prefix(Text::Empty))],
+                    ),
+                ],
+            ),
+            |point, after| point.after = after.clone(),
+        )
+        .judge(|point| question().judge(join_pair_case(point)))
+}
+
+/// The join whose second pair is a key of the start and what follows it, against the column.
+fn join_pair_case(point: &JoinPoint) -> Result<Case, String> {
+    let held = point.column.clone().ok_or("no column")?;
+    let base = point.base.as_ref().ok_or("no table")?;
+    let start = point.start.as_ref().ok_or("no start")?;
+    let (first, mut links) = start.start(&held);
+    links.extend(point.after.iter().map(|link| link.call(&held.name)));
+    // The first pair is the column and the column; the second pair repeats it where the key that
+    // follows is named for the same column, and Polars refuses a pair made twice.
+    let mut arguments = serde_json::Map::new();
+    arguments.insert(
+        "left_on".to_owned(),
+        many(vec![column(&held.name), chain(first, links)]),
+    );
+    arguments.insert(
+        "right_on".to_owned(),
+        many(vec![column(&held.name), column(&held.name)]),
+    );
+    join_case(base, arguments)
+}
+
+#[test]
+fn a_key_named_by_the_first_column_it_reads_repeats_a_pair_as_polars_says() {
+    join_pair_verdicts().assert_agree(&known(), 30);
 }
 
 // ---------------------------------------------------------------------------
@@ -1048,6 +1985,234 @@ fn known() -> Vec<Known<Kind>> {
     )
     .saying("is not known")
     .shared()]);
-    let _ = Representative::Int64;
+    known
+}
+
+/// The calls of `replace` whose pattern is read as a regular expression or whose value names a group.
+fn known_regular_expressions() -> Vec<Known<Kind>> {
+    let mut known = known();
+    known.push(
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new()
+                .starts("call", "name.replace")
+                .contains_one_of(
+                    "call",
+                    [
+                        "a dollar sign and a digit",
+                        "a dot and a star",
+                        "any one character",
+                        "two groups of one character",
+                        "the second group, then the first",
+                    ],
+                )
+                .contains_one_of("call", [", literal unset", ", literal false"]),
+            "`replace` reads its pattern as a regular expression unless `literal` is set, and a \
+             dollar sign in its value names a group the pattern captured; the walk matches \
+             neither, so it gives no name to what follows, where Polars names it (#420)",
+        )
+        .saying("the names the expression gives are not known"),
+    );
+    known
+}
+
+/// The calls of `replace` of the texts, where the column that stands in is a struct, whose name holds a
+/// character the walk does not read as plain text.
+fn known_regular_expressions_of_texts() -> Vec<Known<Kind>> {
+    let mut known = known_regular_expressions();
+    known.push(
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new()
+                .starts("call", "name.replace")
+                .contains_one_of("call", ["the whole name"])
+                .contains_one_of("call", [", literal unset", ", literal false"])
+                .one_of("column", ["Struct(x: Int64, y: String)"]),
+            "the name of the column of structs holds a colon, which the walk does not read as plain \
+             text in a pattern, so it gives no name to what follows a `replace` of the whole of it, \
+             where Polars names it (#420)",
+        )
+        .saying("the names the expression gives are not known"),
+    );
+    known
+}
+
+/// The starts that name several columns, which the walk gives no dtype.
+fn known_several_columns() -> Vec<Known<Kind>> {
+    let mut known = known();
+    known.push(
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new().one_of(
+                "start",
+                [
+                    "two names",
+                    "a name and more names",
+                    "a name written twice with another between",
+                    "the fields of a struct, unnested",
+                ],
+            ),
+            "a start that names several columns or unnests the fields of a struct gives the walk \
+             each name, which the grid holds to the names Polars plans, and no dtype, so it asks no \
+             method from there on, where Polars plans the method on each column it gives (#419)",
+        )
+        .saying("the dtype before"),
+    );
+    known.push(
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new().one_of(
+                "start",
+                [
+                    "a coalesce of two names",
+                    "a list joined of two names",
+                    "a struct of two names",
+                    "a sum across two names",
+                    "a text formatted of two names",
+                    "a text joined of two names",
+                    "an angle of two names",
+                    "a minimum across two names",
+                    "a maximum across two names",
+                    "a mean across two names",
+                    "all of two names",
+                    "any of two names",
+                    "running sums across two names",
+                    "an array joined of two names",
+                    "a correlation of two names",
+                    "a number added to two names",
+                ],
+            ),
+            "a call given the several columns of one `col` as an input has no dtype for that input in \
+             the walk, which names what it gives where it can and asks nothing of the call from \
+             there on, where Polars plans the call, which it makes of every column the input \
+             expands into or of all of them at once (#419)",
+        )
+        .saying_one_of(&[
+            "the dtype of an argument",
+            "the names the expression gives are not known",
+        ]),
+    );
+    known
+}
+
+/// The starts that give no dtype to a method that follows them.
+fn known_starts_without_a_dtype() -> Vec<Known<Kind>> {
+    let mut known = known_several_columns();
+    known.push(
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new().one_of(
+                "start",
+                [
+                    "a pattern that picks no column",
+                    "a pattern that picks one column",
+                    "a pattern that picks several columns",
+                ],
+            ),
+            "a start that picks columns by a pattern gives the walk no names and no dtype, for it \
+             reads no pattern against the columns of a table, so it asks no method from there on, \
+             where Polars plans the method on each column the pattern picks (#419)",
+        )
+        .saying("the names the expression gives are not known"),
+    );
+    known.push(
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().one_of(
+                "start",
+                [
+                    "a number filtered by a constraint",
+                    "a number filtered by a flag and a constraint",
+                    "the column filtered by a constraint",
+                ],
+            ),
+            "the tables hold lines for `Expr.filter` given predicates only, none given a keyword \
+             constraint, whose value no context names, so the walk refuses the start by its \
+             structure and compares no name of it, where Polars allows it (#179)",
+        )
+        .saying("the tables hold nothing for Expr.filter"),
+    );
+    known.push(
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().is("start", "a struct whose field is named"),
+            "the tables hold nothing for `polars.struct` given named inputs, so the walk refuses \
+             the start by its structure, where Polars allows it (#211)",
+        )
+        .saying("the tables hold nothing for polars.struct"),
+    );
+    known
+}
+
+/// The concatenations of lists whose receiver, argument or condition names several columns.
+fn known_concat_links() -> Vec<Known<Kind>> {
+    let mut known = known();
+    known.push(
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new().is("start", "a list concatenation whose receiver is two names"),
+            "the walk names what the concatenation gives, which the grid holds to the names Polars \
+             plans, and has no dtype before `Expr.list.concat` for a receiver of several columns, \
+             so it asks nothing of the methods after it, where Polars makes the concatenation once \
+             of all the columns and plans what follows on its one column (#419)",
+        )
+        .saying("the dtype before"),
+    );
+    known.push(
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new().one_of(
+                "start",
+                [
+                    "a list concatenation whose argument is two names",
+                    "a list concatenation of a literal and two names",
+                    "a list concatenation after a condition of two names",
+                ],
+            ),
+            "a concatenation given an input that names several columns, as one `col` or as the \
+             value of a condition, has no dtype for that input in the walk, which names what it \
+             gives where it can, says nothing of the dtype the concatenation gives and asks \
+             nothing of the methods after it, where Polars plans the concatenation, which it makes \
+             once of all of them (#419)",
+        )
+        .saying_one_of(&[
+            "the dtype of an argument",
+            "the names the expression gives are not known",
+        ]),
+    );
+    known.push(
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new().is(
+                "start",
+                "a list concatenation after a condition of two names",
+            ),
+            "a value of a condition that names several columns has no dtype in the walk, which \
+             cannot tell whether the expression may end there, where Polars makes the \
+             concatenation once, of all the columns the value names (#419)",
+        )
+        .saying("the dtype of the start is not given"),
+    );
+    known
+}
+
+/// Two items that write one name.
+fn known_duplicates() -> Vec<Known<Kind>> {
+    let mut known = known();
+    known.push(
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().one_of(
+                "second item",
+                [
+                    "the same call on the same column",
+                    "the call on another column",
+                ],
+            ),
+            "the walk checks the names a step writes only where a field of a struct writes one, so \
+             it allows two items of a select that write one name, which Polars refuses (#161)",
+        )
+        .saying("duplicate output name"),
+    );
     known
 }

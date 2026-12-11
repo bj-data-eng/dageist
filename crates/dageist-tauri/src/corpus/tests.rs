@@ -389,6 +389,10 @@ fn the_corpus_holds_each_outcome_of_a_step_each_state_of_its_rows_and_each_cause
 /// allowed. These are the rest.
 const NOT_HELD: &[(&str, &str)] = &[
     (
+        "name-keep-needs-a-column",
+        "no document the corpus plans keeps the name of an expression that reads no column, a number or a text typed in, the count of the rows or a range; one was not tried, and may be built; the grid of the starts of a name holds each cell of it to Polars",
+    ),
+    (
         "replacement-list-meets-the-patterns",
         "no document the corpus plans gives `replace_many` two lists typed in of lengths that differ, for it edits the documents that are allowed and the lists it is offered are of one text; the grid of the methods that match many patterns holds each cell of it to Polars",
     ),
@@ -630,6 +634,10 @@ const UNKNOWN_NOT_HELD: &[(&str, &str)] = &[
     (
         "arithmetic-on-a-struct",
         "no document the corpus plans calculates with a struct, whose fields it does not make; one was not tried, and may be built",
+    ),
+    (
+        "the-starts-dtype",
+        "no document the corpus plans names two different columns in one `col`, for it gives each name of the call the one column it plans with; one was not tried, and may be built",
     ),
     (
         "structs-of-other-fields-meet",

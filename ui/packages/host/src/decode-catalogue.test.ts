@@ -73,6 +73,7 @@ describe('the catalogue the host sends', () => {
       'logic',
       'nulls',
       'conversion',
+      'names',
       'start',
       'condition',
     ]);

@@ -1353,6 +1353,7 @@ pub dageist_engine_contract::Resolution::Refused(alloc::sync::Arc<dageist_engine
 pub dageist_engine_contract::Resolution::Several(alloc::vec::Vec<dageist_engine_contract::Dtype>)
 pub dageist_engine_contract::Resolution::Unfinished
 pub enum dageist_engine_contract::Rule
+pub dageist_engine_contract::Rule::AliasIsNoJoinKey
 pub dageist_engine_contract::Rule::AngleIsNotOfAStruct
 pub dageist_engine_contract::Rule::AppendWithoutUpcastMeetsOneDtype
 pub dageist_engine_contract::Rule::ArrayCutIsOfAConstant
@@ -1398,6 +1399,7 @@ pub dageist_engine_contract::Rule::LiteralBesideValuesInAGroup
 pub dageist_engine_contract::Rule::LookupListIsTyped
 pub dageist_engine_contract::Rule::MomentIsNotShiftedInAnOpenNumber
 pub dageist_engine_contract::Rule::MomentsShareAZone
+pub dageist_engine_contract::Rule::NameKeepNeedsAColumn
 pub dageist_engine_contract::Rule::NanosecondMomentHasAYear
 pub dageist_engine_contract::Rule::NanosecondMomentIsHeld
 pub dageist_engine_contract::Rule::OneColumnIsNeeded
@@ -1440,7 +1442,7 @@ pub dageist_engine_contract::Rule::WindowInputIsNotWidened
 pub dageist_engine_contract::Rule::WrittenNamesAreDistinct
 pub dageist_engine_contract::Rule::ZfillWidthFits
 impl dageist_engine_contract::Rule
-pub const dageist_engine_contract::Rule::ALL: [Self; 86]
+pub const dageist_engine_contract::Rule::ALL: [Self; 88]
 pub fn dageist_engine_contract::Rule::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::Rule::name(self) -> &'static str
 impl core::fmt::Display for dageist_engine_contract::Rule

@@ -27,6 +27,7 @@ pub fn dageist_test_support::document_json::whole(number: i64) -> serde_json::va
 pub mod dageist_test_support::engine
 pub struct dageist_test_support::engine::FixtureEngine
 impl dageist_test_support::engine::FixtureEngine
+pub fn dageist_test_support::engine::FixtureEngine::accepting_patterns(self) -> Self
 pub fn dageist_test_support::engine::FixtureEngine::column(&self, dtype: dageist_engine_contract::types::Dtype) -> dageist_engine_contract::handles::ConnectedColumn
 pub fn dageist_test_support::engine::FixtureEngine::context<'a>(&'a self, request: &'a dageist_engine_contract::request::RequestContext) -> dageist_engine_contract::execution::EngineContext<'a, Self>
 pub fn dageist_test_support::engine::FixtureEngine::frame(&self, schema: dageist_engine_contract::types::Schema) -> dageist_engine_contract::handles::Frame
@@ -56,6 +57,7 @@ pub mod dageist_test_support::questions
 pub struct dageist_test_support::questions::FixtureQuestions
 pub dageist_test_support::questions::FixtureQuestions::basic_literals: bool
 pub dageist_test_support::questions::FixtureQuestions::duration: core::option::Option<dageist_test_support::questions::DurationReply>
+pub dageist_test_support::questions::FixtureQuestions::pattern: core::option::Option<dageist_test_support::questions::PatternReply>
 pub dageist_test_support::questions::FixtureQuestions::range: core::option::Option<dageist_test_support::questions::RangeReply>
 pub dageist_test_support::questions::FixtureQuestions::ranges_asked: std::sync::poison::mutex::Mutex<alloc::vec::Vec<dageist_engine_contract::polars::range::RangeRequest>>
 pub dageist_test_support::questions::FixtureQuestions::time_zone_policy: dageist_engine_contract::timezone::TimeZonePolicy
@@ -65,7 +67,7 @@ pub fn dageist_test_support::questions::FixtureQuestions::range_requests(&self) 
 impl dageist_engine_contract::polars::interface::LocalPolarsQuestions for dageist_test_support::questions::FixtureQuestions
 pub fn dageist_test_support::questions::FixtureQuestions::check_duration(&self, context: &dageist_engine_contract::request::RequestContext, text: &str, using: dageist_engine_contract::polars::duration::DurationUse, on: &dageist_engine_contract::polars::duration::MomentDtype) -> core::result::Result<(), dageist_engine_contract::polars::interface::QueryError<dageist_engine_contract::polars::duration::DurationError>>
 pub fn dageist_test_support::questions::FixtureQuestions::check_json_path(&self, _: &dageist_engine_contract::request::RequestContext, text: &str) -> core::result::Result<(), dageist_engine_contract::polars::interface::QueryError<dageist_engine_contract::polars::pattern::PatternError>>
-pub fn dageist_test_support::questions::FixtureQuestions::check_pattern(&self, _: &dageist_engine_contract::request::RequestContext, text: &str) -> core::result::Result<(), dageist_engine_contract::polars::interface::QueryError<dageist_engine_contract::polars::pattern::PatternError>>
+pub fn dageist_test_support::questions::FixtureQuestions::check_pattern(&self, context: &dageist_engine_contract::request::RequestContext, text: &str) -> core::result::Result<(), dageist_engine_contract::polars::interface::QueryError<dageist_engine_contract::polars::pattern::PatternError>>
 pub fn dageist_test_support::questions::FixtureQuestions::literal_dtype(&self, context: &dageist_engine_contract::request::RequestContext, value: &dageist_engine_contract::scalar::LiteralValue) -> core::result::Result<core::option::Option<dageist_engine_contract::types::Dtype>, dageist_engine_contract::polars::interface::QueryError<dageist_engine_contract::polars::literal::LiteralError>>
 pub fn dageist_test_support::questions::FixtureQuestions::pattern_groups(&self, _: &dageist_engine_contract::request::RequestContext, text: &str) -> core::result::Result<alloc::vec::Vec<alloc::string::String>, dageist_engine_contract::polars::interface::QueryError<dageist_engine_contract::polars::pattern::PatternError>>
 pub fn dageist_test_support::questions::FixtureQuestions::range_count(&self, context: &dageist_engine_contract::request::RequestContext, request: &dageist_engine_contract::polars::range::RangeRequest) -> core::result::Result<dageist_engine_contract::polars::range::RangeCount, dageist_engine_contract::polars::interface::QueryError<dageist_engine_contract::polars::range::RangeError>>
@@ -73,5 +75,6 @@ pub fn dageist_test_support::questions::FixtureQuestions::read_date(&self, _: &d
 pub fn dageist_test_support::questions::FixtureQuestions::time_zone_policy(&self) -> dageist_engine_contract::timezone::TimeZonePolicy
 pub fn dageist_test_support::questions::FixtureQuestions::typed_literal(&self, context: &dageist_engine_contract::request::RequestContext, value: &dageist_engine_contract::scalar::LiteralValue, dtype: &dageist_engine_contract::dtype::DocumentDtype) -> core::result::Result<dageist_engine_contract::scalar::Scalar, dageist_engine_contract::polars::interface::QueryError<dageist_engine_contract::polars::literal::LiteralError>>
 pub type dageist_test_support::questions::DurationReply = fn(&str, dageist_engine_contract::polars::duration::DurationUse, &dageist_engine_contract::polars::duration::MomentDtype) -> core::result::Result<(), dageist_engine_contract::polars::duration::DurationError>
+pub type dageist_test_support::questions::PatternReply = fn(&str) -> core::result::Result<(), dageist_engine_contract::polars::pattern::PatternError>
 pub type dageist_test_support::questions::RangeReply = fn(&dageist_engine_contract::polars::range::RangeRequest) -> core::result::Result<dageist_engine_contract::polars::range::RangeCount, dageist_engine_contract::polars::range::RangeError>
 pub type dageist_test_support::questions::TypedLiteralReply = fn(&dageist_engine_contract::scalar::LiteralValue, &dageist_engine_contract::dtype::DocumentDtype) -> core::result::Result<dageist_engine_contract::scalar::Scalar, dageist_engine_contract::polars::literal::LiteralError>

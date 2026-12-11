@@ -746,6 +746,8 @@ export const RULE_NAMES = [
   'overlapping-is-not-leftmost',
   'replacement-list-meets-the-patterns',
   'replacement-lists-hold-no-null',
+  'alias-is-no-join-key',
+  'name-keep-needs-a-column',
 ] as const;
 
 /** The name of a rule the engine holds that Polars does not. */

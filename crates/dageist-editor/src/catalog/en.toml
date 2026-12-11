@@ -71,6 +71,9 @@ title = "Nulls · fill, drop, count"
 [families.conversion]
 title = "Conversion · dtype, swapped values"
 
+[families.names]
+title = "Names · what a column is called"
+
 [families.start]
 title = "Start · a column or a value"
 
@@ -3923,6 +3926,90 @@ label = "field"
 [entries."Expr.struct.field".parameters.more_names]
 name = "more_names"
 label = "more fields"
+
+[entries."Expr.alias"]
+name = "alias"
+hint = "call the column this gives by a name of its own"
+
+[entries."Expr.alias".parameters.name]
+name = "name"
+label = "name"
+
+[entries."Expr.name.keep"]
+name = "name.keep"
+hint = "call the column the name of the column it was read from, undoing an alias"
+
+[entries."Expr.name.prefix"]
+name = "name.prefix"
+hint = "put a text before the name of the column"
+
+[entries."Expr.name.prefix".parameters.prefix]
+name = "prefix"
+label = "prefix"
+
+[entries."Expr.name.suffix"]
+name = "name.suffix"
+hint = "put a text after the name of the column"
+
+[entries."Expr.name.suffix".parameters.suffix]
+name = "suffix"
+label = "suffix"
+
+[entries."Expr.name.strip_prefix"]
+name = "name.strip_prefix"
+hint = "take a text off the start of the name of the column, once, where the name starts with it"
+
+[entries."Expr.name.strip_prefix".parameters.prefix]
+name = "prefix"
+label = "prefix"
+
+[entries."Expr.name.strip_suffix"]
+name = "name.strip_suffix"
+hint = "take a text off the end of the name of the column, once, where the name ends with it"
+
+[entries."Expr.name.strip_suffix".parameters.suffix]
+name = "suffix"
+label = "suffix"
+
+[entries."Expr.name.to_lowercase"]
+name = "name.to_lowercase"
+hint = "write the name of the column in lower case"
+
+[entries."Expr.name.to_uppercase"]
+name = "name.to_uppercase"
+hint = "write the name of the column in upper case"
+
+[entries."Expr.name.replace"]
+name = "name.replace"
+hint = "replace what a pattern matches in the name of the column by a text where $1 and ${name} stand for what a group matched"
+
+[entries."Expr.name.replace".parameters.pattern]
+name = "pattern"
+label = "pattern"
+
+[entries."Expr.name.replace".parameters.value]
+name = "value"
+label = "with"
+
+[entries."Expr.name.replace".parameters.literal]
+name = "literal"
+label = "as plain text"
+
+[entries."Expr.name.prefix_fields"]
+name = "name.prefix_fields"
+hint = "put a text before the name of each field of the struct"
+
+[entries."Expr.name.prefix_fields".parameters.prefix]
+name = "prefix"
+label = "prefix"
+
+[entries."Expr.name.suffix_fields"]
+name = "name.suffix_fields"
+hint = "put a text after the name of each field of the struct"
+
+[entries."Expr.name.suffix_fields".parameters.suffix]
+name = "suffix"
+label = "suffix"
 
 [entries."Expr.struct.rename_fields"]
 name = "struct.rename_fields"

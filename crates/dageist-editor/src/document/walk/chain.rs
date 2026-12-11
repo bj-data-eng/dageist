@@ -16,7 +16,9 @@ use super::nulls::{
     Comparisons, is_a_null, is_not_elementwise, keeps_a_null,
     starts_from_a_moment_with_a_null_part, starts_from_a_null, with_null_columns_as_literals,
 };
-use super::output_names::{name_after, start_name};
+use super::output_names::{
+    Root, name_after, named_by_col, names_after, picks_by_a_pattern, root_through, start_name,
+};
 use super::structs::{StructInput, width_after};
 use super::time::{Met, incompatible_bounds, is_folded_into_a_literal, range_class, unit_after};
 use super::whole_numbers::{Fold, fold_of_a_missing_comparison};
@@ -605,7 +607,14 @@ impl Walker<'_> {
             start => start_name(start, expression.links(), self.questions)?,
         };
         // The names the chain gives at its start and after each link, in the order of its calls.
-        let mut held_names: Vec<Option<Vec<String>>> = vec![name.clone().map(|held| vec![held])];
+        // A `col` that names several columns gives the name of each, where a pattern gives names the
+        // walk does not read, and what follows a pattern gives as many columns as it does.
+        let mut listed: Option<Vec<String>> = match expression.start() {
+            Start::Call(start) if start.entry_id() == "polars.col" => named_by_col(start),
+            _ => name.clone().map(|held| vec![held]),
+        };
+        let mut listed_is_open = picks_by_a_pattern(expression.start());
+        let mut held_names: Vec<Option<Vec<String>>> = vec![listed.clone()];
         let mut folds_to_a_repeat = false;
         // Whether a link unnests a struct that has no field: it gives no expression, and what
         // follows it is none either.
@@ -715,6 +724,8 @@ impl Walker<'_> {
             gives_no_expression |= link.entry_id() == "Expr.struct.unnest"
                 && fields_followed.as_ref().is_some_and(Fields::is_empty);
             let name_before = name.clone();
+            // The column whose name `name.keep` keeps: the first the expression reads up to this call.
+            let root = root_through(expression, at + 1);
             let entry = admitted_entry(link);
             // The difference of one value is a null, as nothing comes before it.
             let null_kept = (null_so_far
@@ -752,6 +763,7 @@ impl Walker<'_> {
                     literal: is_made_of_literals(expression, at),
                     alone: held.is_some(),
                     meets_an_aggregate: expression.links().get(at + 1).is_some_and(is_one_value),
+                    reads_no_column: root == Root::Absent,
                 },
             )?;
             // An aggregate that directly follows the literal that starts the chain is a value
@@ -818,10 +830,17 @@ impl Walker<'_> {
                 .and_then(allowed::Allowance::width)
                 .or_else(|| width_after(width, &standing));
             zone = self.zone_after(entry, zone, &standing);
-            name = name_after(link, name, fields_followed.as_ref());
+            name = name_after(link, name, fields_followed.as_ref(), &root);
+            // An unnest of a struct whose fields are not known gives as many columns as it has.
+            listed_is_open |= link.entry_id() == "Expr.struct.unnest" && fields_followed.is_none();
+            listed = if listed_is_open {
+                None
+            } else {
+                names_after(link, listed.as_deref(), fields_followed.as_ref(), &root)
+            };
             fields = self.fields_after(&standing);
             held_fields.push(fields);
-            held_names.push(name.clone().map(|held| vec![held]));
+            held_names.push(listed.clone());
             widened = widens(entry, &arguments, receiver_shape, &next, widened);
             if branches_are_one
                 && all_single

@@ -52,6 +52,7 @@
 #
 # The rules column names the rules that govern the line, which dageist holds and Polars
 # does not. The outcome is Polars' alone, whatever the rules say. The rules are:
+#   alias-is-no-join-key: `alias` may not stand in a join's key: Polars refuses it wherever it stands in the key, with "'alias' is not allowed in a join key, use 'with_columns' first", whatever the rows; name the column in a step before the join, or name it with a method of `name`, which a key may hold.
 #   angle-is-not-of-a-struct: the angle of a point, `arctan2`, is not asked of a struct, as the `y` or as the `x`: Polars reads the `y` as numbers and overflows its stack where a row of a struct holds a value, which ends the process in both its engines, whatever the fields, and panics where it unwraps the cast of a struct given as the `x`, in both its engines; a table with no row, and a struct that is null in every row, give nothing, which the rule refuses as well. Take the angle of a field of the struct, or of a column.
 #   append-without-upcast-meets-one-dtype: an append that is told not to upcast, `upcast` set to false, is given the dtype of the values it follows: Polars joins two columns of one dtype and refuses two that differ, as a whole number beside a float, a moment in a unit beside another, or a number typed in without a dtype beside any, in both its engines, whatever the values; leave `upcast` at true, which meets the two in the dtype that holds both.
 #   array-cut-is-of-a-constant: the offset and the length of the first values, the last values and a part of an array cut as an array, with `as_array` set, are constant whole numbers: Polars reads them from the expressions as they are typed, refuses a column, a number with a fraction typed in without a whole number dtype, a text or a null when it builds the expression, saying that the offset or the length must be a constant whole number, and panics where one is a calculation, a sum or a product of numbers typed in, or a difference past the whole numbers.
@@ -97,6 +98,7 @@
 #   lookup-list-is-typed: a value made of literals alone, or that reads a whole number other than an Int32, may not be looked up with is_in in a list gathered from numbers typed without a dtype, as a repeat of one is, or what the calls that keep it open make of it, nor in what the calls that keep a list make of such a list: Polars makes the set to look in as a series of the open dtype, which it cannot make, and panics, for a value of literals; the open numbers fall back to an Int32, which a whole number of another dtype is refused beside, or panics beside where a group by or a window runs it in memory, so give the numbers a dtype, or cast the column to an Int32.
 #   moment-is-not-shifted-in-an-open-number: a date, a moment, a length of time or a time of day may not be shifted with a fill that is a number typed without a dtype, or one that the calls that keep it open make of it: Polars plans the shift as the dtype of what it shifts and builds the fill as another, and its streaming engine panics where it reads the values it built, in some places and not in others, so the fill is required to have a dtype wherever the shift stands; give the fill a dtype, as `pl.lit(1, dtype=pl.Int64)` does, or leave the fill out.
 #   moments-share-a-zone: moments that are compared, subtracted, filled, bound by one another, met by the least, the greatest, the sum, the mean or the first that is not null of several expressions, gathered into a list or an array, the two expressions of a rolling correlation or covariance, or given as the values of a condition or as a replacement's new values and default, must be in one time zone: Polars finds no dtype that two zones have in common, and fails where a shift is filled with a moment of another zone.
+#   name-keep-needs-a-column: `name.keep` keeps the name of the first column an expression reads, and Polars refuses an expression that reads none, one made of numbers or text typed in, the count of the rows or a range of typed numbers, with "`name.keep_name` expected at least one column name", whatever the rows: read a column in it, or name it with `alias`.
 #   nanosecond-moment-is-held: a moment made in nanoseconds of parts typed in must be one that nanoseconds hold, from 1677-09-21 00:12:43.145224192 to 2262-04-11 23:47:16.854775807, and of no part that the rows decide: Polars converts the parts with chrono and unwraps the conversion of a moment that an i64 of nanoseconds does not hold, and panics on it when it runs the rows, in every build.
 #   nanosecond-moment-has-a-year: a moment that text is read as in nanoseconds must be read by a format that holds a year, where Polars reads the format with its own parser, which reads only the directives of the year, the month, the day and the clock and a fraction of 3, 6 or 9 digits: that parser starts every moment at the first of January of the year 1 and sets another year only for `%Y` and `%y`, and 64 bits of nanoseconds hold no moment of the year 1, so that for each text it reads, a build of Polars that checks overflow panics, and the release wraps the moment into another, in both its engines and whatever the rows; a format that Polars hands to chrono, as one with a fraction after a point or a day of the year, and a call that is not exact, make no such moment; give the format a year, or read the moment in microseconds or milliseconds.
 #   one-column-is-needed: a filter's only predicate must be one column: an expression that gives several, as the unnest of a struct of several fields does, is ambiguous, and one that gives none, as the unnest of a struct of no field does, is empty, and Polars refuses both; beside another predicate each expression it expands to is a predicate of its own, which it takes.
@@ -147,7 +149,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 35460 combinations: 24485 allowed; 4722 refused when Polars resolved the schema, 6253 when it ran the rows, 0 when it ran the empty table.
+# 36450 combinations: 25258 allowed; 4826 refused when Polars resolved the schema, 6366 when it ran the rows, 0 when it ran the empty table.
 #
 ChainedThen.otherwise | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed -
 ChainedThen.otherwise | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed -
@@ -599,6 +601,96 @@ Expr.add | sort > over.partition_by | continues | Int64 | Int64 | - | allowed In
 Expr.add | sort > over.partition_by | ends | Int64 | Int64 | - | allowed Int64 many
 Expr.add | sort | continues | Int64 | Int64 | - | allowed Int64 many
 Expr.add | sort | ends | Int64 | Int64 | - | allowed Int64 many
+Expr.alias | aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.alias | aggregate > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.alias | aggregate > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.alias | aggregate > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.alias | aggregate > over.order_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.alias | aggregate > over.order_by | ends | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.alias | aggregate > over.partition_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.alias | aggregate > over.partition_by | ends | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.alias | aggregate | continues | Int64 | - | - | allowed Int64 many
+Expr.alias | aggregate | ends | Int64 | - | - | allowed Int64 many
+Expr.alias | filter > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.alias | filter > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.alias | filter > condition.value | continues | Int64 | - | filter-predicate-is-boolean | allowed Int64 many
+Expr.alias | filter > condition.value | ends | Boolean | - | filter-predicate-is-boolean | allowed Boolean many
+Expr.alias | filter > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.alias | filter > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.alias | filter > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.alias | filter > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.alias | filter | continues | Int64 | - | filter-predicate-is-boolean | allowed Int64 many
+Expr.alias | filter | ends | Boolean | - | filter-predicate-is-boolean | allowed Boolean many
+Expr.alias | group_key > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.alias | group_key > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.alias | group_key > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.alias | group_key > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.alias | group_key > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.alias | group_key > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.alias | group_key > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.alias | group_key > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.alias | group_key | continues | Int64 | - | - | allowed Int64 many
+Expr.alias | group_key | ends | Int64 | - | - | allowed Int64 many
+Expr.alias | having > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.alias | having > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.alias | having > condition.value | continues | Int64 | - | having-casts-to-boolean | allowed Int64 many
+Expr.alias | having > condition.value | ends | Boolean | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.alias | having > over.order_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.alias | having > over.order_by | ends | Int64 | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.alias | having > over.partition_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.alias | having > over.partition_by | ends | Int64 | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.alias | having | continues | Int64 | - | having-casts-to-boolean,having-gives-one-value | allowed Int64 many
+Expr.alias | having | ends | Boolean | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.alias | join_left > condition.predicate | continues | Int64 | - | alias-is-no-join-key,condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+Expr.alias | join_left > condition.predicate | ends | Boolean | - | alias-is-no-join-key,condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+Expr.alias | join_left > condition.value | continues | Int64 | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+Expr.alias | join_left > condition.value | ends | Int64 | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+Expr.alias | join_left > over.order_by | continues | Int64 | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+Expr.alias | join_left > over.order_by | ends | Int64 | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+Expr.alias | join_left > over.partition_by | continues | Int64 | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+Expr.alias | join_left > over.partition_by | ends | Int64 | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+Expr.alias | join_left | continues | Int64 | - | alias-is-no-join-key,join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+Expr.alias | join_left | ends | Int64 | - | alias-is-no-join-key,join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+Expr.alias | join_right > condition.predicate | continues | Int64 | - | alias-is-no-join-key,condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+Expr.alias | join_right > condition.predicate | ends | Boolean | - | alias-is-no-join-key,condition-predicate-is-boolean | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+Expr.alias | join_right > condition.value | continues | Int64 | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+Expr.alias | join_right > condition.value | ends | Int64 | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+Expr.alias | join_right > over.order_by | continues | Int64 | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+Expr.alias | join_right > over.order_by | ends | Int64 | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+Expr.alias | join_right > over.partition_by | continues | Int64 | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+Expr.alias | join_right > over.partition_by | ends | Int64 | - | alias-is-no-join-key | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+Expr.alias | join_right | continues | Int64 | - | alias-is-no-join-key,join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+Expr.alias | join_right | ends | Int64 | - | alias-is-no-join-key,join-key-names-are-not-repeated,key-is-elementwise | refused schema: 'alias' is not allowed in a join key, use 'with_columns' first
+Expr.alias | pivot_aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.alias | pivot_aggregate > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.alias | pivot_aggregate > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.alias | pivot_aggregate > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.alias | pivot_aggregate > over.order_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.alias | pivot_aggregate > over.order_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.alias | pivot_aggregate > over.partition_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.alias | pivot_aggregate > over.partition_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.alias | pivot_aggregate | continues | Int64 | - | pivot-aggregate-gives-one-value | allowed Int64 many
+Expr.alias | pivot_aggregate | ends | Int64 | - | pivot-aggregate-gives-one-value | allowed Int64 many
+Expr.alias | select > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.alias | select > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.alias | select > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.alias | select > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.alias | select > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.alias | select > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.alias | select > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.alias | select > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.alias | select | continues | Int64 | - | - | allowed Int64 many
+Expr.alias | select | ends | Int64 | - | - | allowed Int64 many
+Expr.alias | sort > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.alias | sort > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.alias | sort > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.alias | sort > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.alias | sort > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.alias | sort > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.alias | sort > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.alias | sort > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.alias | sort | continues | Int64 | - | - | allowed Int64 many
+Expr.alias | sort | ends | Int64 | - | - | allowed Int64 many
 Expr.all | aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Boolean one
 Expr.all | aggregate > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | allowed Boolean one
 Expr.all | aggregate > condition.value | continues | Int64 | - | - | allowed Boolean one
@@ -21029,6 +21121,906 @@ Expr.n_unique | sort > over.partition_by | continues | Int64 | - | - | allowed U
 Expr.n_unique | sort > over.partition_by | ends | Int64 | - | - | allowed UInt32 one
 Expr.n_unique | sort | continues | Int64 | - | - | allowed UInt32 one
 Expr.n_unique | sort | ends | Int64 | - | - | allowed UInt32 one
+Expr.name.keep | aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.keep | aggregate > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.keep | aggregate > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.keep | aggregate > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.keep | aggregate > over.order_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.keep | aggregate > over.order_by | ends | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.keep | aggregate > over.partition_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.keep | aggregate > over.partition_by | ends | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.keep | aggregate | continues | Int64 | - | - | allowed Int64 many
+Expr.name.keep | aggregate | ends | Int64 | - | - | allowed Int64 many
+Expr.name.keep | filter > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.keep | filter > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.keep | filter > condition.value | continues | Int64 | - | filter-predicate-is-boolean | allowed Int64 many
+Expr.name.keep | filter > condition.value | ends | Boolean | - | filter-predicate-is-boolean | allowed Boolean many
+Expr.name.keep | filter > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.keep | filter > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.keep | filter > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.keep | filter > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.keep | filter | continues | Int64 | - | filter-predicate-is-boolean | allowed Int64 many
+Expr.name.keep | filter | ends | Boolean | - | filter-predicate-is-boolean | allowed Boolean many
+Expr.name.keep | group_key > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.keep | group_key > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.keep | group_key > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.keep | group_key > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.keep | group_key > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.keep | group_key > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.keep | group_key > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.keep | group_key > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.keep | group_key | continues | Int64 | - | - | allowed Int64 many
+Expr.name.keep | group_key | ends | Int64 | - | - | allowed Int64 many
+Expr.name.keep | having > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.keep | having > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.keep | having > condition.value | continues | Int64 | - | having-casts-to-boolean | allowed Int64 many
+Expr.name.keep | having > condition.value | ends | Boolean | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.keep | having > over.order_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.keep | having > over.order_by | ends | Int64 | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.keep | having > over.partition_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.keep | having > over.partition_by | ends | Int64 | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.keep | having | continues | Int64 | - | having-casts-to-boolean,having-gives-one-value | allowed Int64 many
+Expr.name.keep | having | ends | Boolean | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.keep | join_left > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.keep | join_left > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.keep | join_left > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.keep | join_left > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.keep | join_left > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.keep | join_left > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.keep | join_left > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.keep | join_left > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.keep | join_left | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.name.keep | join_left | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.name.keep | join_right > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.keep | join_right > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.keep | join_right > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.keep | join_right > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.keep | join_right > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.keep | join_right > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.keep | join_right > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.keep | join_right > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.keep | join_right | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.name.keep | join_right | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.name.keep | pivot_aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.keep | pivot_aggregate > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.keep | pivot_aggregate > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.keep | pivot_aggregate > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.keep | pivot_aggregate > over.order_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.keep | pivot_aggregate > over.order_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.keep | pivot_aggregate > over.partition_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.keep | pivot_aggregate > over.partition_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.keep | pivot_aggregate | continues | Int64 | - | pivot-aggregate-gives-one-value | allowed Int64 many
+Expr.name.keep | pivot_aggregate | ends | Int64 | - | pivot-aggregate-gives-one-value | allowed Int64 many
+Expr.name.keep | select > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.keep | select > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.keep | select > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.keep | select > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.keep | select > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.keep | select > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.keep | select > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.keep | select > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.keep | select | continues | Int64 | - | - | allowed Int64 many
+Expr.name.keep | select | ends | Int64 | - | - | allowed Int64 many
+Expr.name.keep | sort > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.keep | sort > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.keep | sort > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.keep | sort > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.keep | sort > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.keep | sort > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.keep | sort > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.keep | sort > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.keep | sort | continues | Int64 | - | - | allowed Int64 many
+Expr.name.keep | sort | ends | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.prefix | aggregate > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.prefix | aggregate > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | aggregate > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | aggregate > over.order_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.prefix | aggregate > over.order_by | ends | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.prefix | aggregate > over.partition_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.prefix | aggregate > over.partition_by | ends | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.prefix | aggregate | continues | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | aggregate | ends | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | filter > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.prefix | filter > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.prefix | filter > condition.value | continues | Int64 | - | filter-predicate-is-boolean | allowed Int64 many
+Expr.name.prefix | filter > condition.value | ends | Boolean | - | filter-predicate-is-boolean | allowed Boolean many
+Expr.name.prefix | filter > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | filter > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | filter > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | filter > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | filter | continues | Int64 | - | filter-predicate-is-boolean | allowed Int64 many
+Expr.name.prefix | filter | ends | Boolean | - | filter-predicate-is-boolean | allowed Boolean many
+Expr.name.prefix | group_key > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.prefix | group_key > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.prefix | group_key > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | group_key > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | group_key > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | group_key > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | group_key > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | group_key > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | group_key | continues | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | group_key | ends | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | having > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.prefix | having > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.prefix | having > condition.value | continues | Int64 | - | having-casts-to-boolean | allowed Int64 many
+Expr.name.prefix | having > condition.value | ends | Boolean | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.prefix | having > over.order_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.prefix | having > over.order_by | ends | Int64 | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.prefix | having > over.partition_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.prefix | having > over.partition_by | ends | Int64 | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.prefix | having | continues | Int64 | - | having-casts-to-boolean,having-gives-one-value | allowed Int64 many
+Expr.name.prefix | having | ends | Boolean | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.prefix | join_left > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.prefix | join_left > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.prefix | join_left > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | join_left > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | join_left > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.prefix | join_left > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.prefix | join_left > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.prefix | join_left > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.prefix | join_left | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.name.prefix | join_left | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.name.prefix | join_right > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.prefix | join_right > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.prefix | join_right > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | join_right > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | join_right > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.prefix | join_right > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.prefix | join_right > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.prefix | join_right > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.prefix | join_right | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.name.prefix | join_right | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.name.prefix | pivot_aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.prefix | pivot_aggregate > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.prefix | pivot_aggregate > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | pivot_aggregate > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | pivot_aggregate > over.order_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.prefix | pivot_aggregate > over.order_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.prefix | pivot_aggregate > over.partition_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.prefix | pivot_aggregate > over.partition_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.prefix | pivot_aggregate | continues | Int64 | - | pivot-aggregate-gives-one-value | allowed Int64 many
+Expr.name.prefix | pivot_aggregate | ends | Int64 | - | pivot-aggregate-gives-one-value | allowed Int64 many
+Expr.name.prefix | select > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.prefix | select > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.prefix | select > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | select > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | select > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | select > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | select > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | select > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | select | continues | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | select | ends | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | sort > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.prefix | sort > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.prefix | sort > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | sort > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | sort > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | sort > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | sort > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | sort > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | sort | continues | Int64 | - | - | allowed Int64 many
+Expr.name.prefix | sort | ends | Int64 | - | - | allowed Int64 many
+Expr.name.prefix_fields | aggregate > condition.predicate | continues | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | aggregate > condition.predicate | ends | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `struct[2]` for series with name `a`
+Expr.name.prefix_fields | aggregate > condition.value | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | aggregate > condition.value | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | aggregate > over.order_by | continues | Struct(x: Int64, y: String) | - | key-is-elementwise | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | aggregate > over.order_by | ends | Struct(x: Int64, y: String) | - | key-is-elementwise | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | aggregate > over.partition_by | continues | Struct(x: Int64, y: String) | - | key-is-elementwise | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | aggregate > over.partition_by | ends | Struct(x: Int64, y: String) | - | key-is-elementwise | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | aggregate | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | aggregate | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | filter > condition.predicate | continues | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | filter > condition.predicate | ends | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `struct[2]` for series with name `a`
+Expr.name.prefix_fields | filter > condition.value | continues | Struct(x: Int64, y: String) | - | filter-predicate-is-boolean | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | filter > condition.value | ends | Struct(x: Int64, y: String) | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Struct({'zx': Int64, 'zy': String})`
+Expr.name.prefix_fields | filter > over.order_by | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | filter > over.order_by | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | filter > over.partition_by | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | filter > over.partition_by | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | filter | continues | Struct(x: Int64, y: String) | - | filter-predicate-is-boolean | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | filter | ends | Struct(x: Int64, y: String) | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Struct({'zx': Int64, 'zy': String})`
+Expr.name.prefix_fields | group_key > condition.predicate | continues | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | group_key > condition.predicate | ends | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `struct[2]` for series with name `a`
+Expr.name.prefix_fields | group_key > condition.value | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | group_key > condition.value | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | group_key > over.order_by | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | group_key > over.order_by | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | group_key > over.partition_by | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | group_key > over.partition_by | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | group_key | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | group_key | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | having > condition.predicate | continues | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | having > condition.predicate | ends | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `struct[2]` for series with name `a`
+Expr.name.prefix_fields | having > condition.value | continues | Struct(x: Int64, y: String) | - | having-casts-to-boolean | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | having > condition.value | ends | Struct(x: Int64, y: String) | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Struct({'zx': Int64, 'zy': String})', to: 'Boolean')
+Expr.name.prefix_fields | having > over.order_by | continues | Struct(x: Int64, y: String) | - | key-is-elementwise | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | having > over.order_by | ends | Struct(x: Int64, y: String) | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.prefix_fields | having > over.partition_by | continues | Struct(x: Int64, y: String) | - | key-is-elementwise | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | having > over.partition_by | ends | Struct(x: Int64, y: String) | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.prefix_fields | having | continues | Struct(x: Int64, y: String) | - | having-casts-to-boolean,having-gives-one-value | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | having | ends | Struct(x: Int64, y: String) | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Struct({'zx': Int64, 'zy': String})', to: 'Boolean')
+Expr.name.prefix_fields | join_left > condition.predicate | continues | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | join_left > condition.predicate | ends | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | join_left > condition.value | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | join_left > condition.value | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | join_left > over.order_by | continues | Struct(x: Int64, y: String) | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.prefix_fields | join_left > over.order_by | ends | Struct(x: Int64, y: String) | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.prefix_fields | join_left > over.partition_by | continues | Struct(x: Int64, y: String) | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.prefix_fields | join_left > over.partition_by | ends | Struct(x: Int64, y: String) | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.prefix_fields | join_left | continues | Struct(x: Int64, y: String) | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | join_left | ends | Struct(x: Int64, y: String) | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | join_right > condition.predicate | continues | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | join_right > condition.predicate | ends | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `struct[2]` for series with name `ra`
+Expr.name.prefix_fields | join_right > condition.value | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | join_right > condition.value | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | join_right > over.order_by | continues | Struct(x: Int64, y: String) | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.prefix_fields | join_right > over.order_by | ends | Struct(x: Int64, y: String) | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.prefix_fields | join_right > over.partition_by | continues | Struct(x: Int64, y: String) | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.prefix_fields | join_right > over.partition_by | ends | Struct(x: Int64, y: String) | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.prefix_fields | join_right | continues | Struct(x: Int64, y: String) | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | join_right | ends | Struct(x: Int64, y: String) | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | pivot_aggregate > condition.predicate | continues | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | pivot_aggregate > condition.predicate | ends | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `struct[2]` for series with name `a`
+Expr.name.prefix_fields | pivot_aggregate > condition.value | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | pivot_aggregate > condition.value | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | pivot_aggregate > over.order_by | continues | Struct(x: Int64, y: String) | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.prefix_fields | pivot_aggregate > over.order_by | ends | Struct(x: Int64, y: String) | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.prefix_fields | pivot_aggregate > over.partition_by | continues | Struct(x: Int64, y: String) | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.prefix_fields | pivot_aggregate > over.partition_by | ends | Struct(x: Int64, y: String) | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.prefix_fields | pivot_aggregate | continues | Struct(x: Int64, y: String) | - | pivot-aggregate-gives-one-value | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | pivot_aggregate | ends | Struct(x: Int64, y: String) | - | pivot-aggregate-gives-one-value | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | select > condition.predicate | continues | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | select > condition.predicate | ends | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `struct[2]` for series with name `a`
+Expr.name.prefix_fields | select > condition.value | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | select > condition.value | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | select > over.order_by | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | select > over.order_by | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | select > over.partition_by | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | select > over.partition_by | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | select | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | select | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | sort > condition.predicate | continues | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | sort > condition.predicate | ends | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `struct[2]` for series with name `a`
+Expr.name.prefix_fields | sort > condition.value | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | sort > condition.value | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | sort > over.order_by | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | sort > over.order_by | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | sort > over.partition_by | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | sort > over.partition_by | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | sort | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | sort | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.replace | aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.replace | aggregate > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.replace | aggregate > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.replace | aggregate > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.replace | aggregate > over.order_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.replace | aggregate > over.order_by | ends | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.replace | aggregate > over.partition_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.replace | aggregate > over.partition_by | ends | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.replace | aggregate | continues | Int64 | - | - | allowed Int64 many
+Expr.name.replace | aggregate | ends | Int64 | - | - | allowed Int64 many
+Expr.name.replace | filter > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.replace | filter > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.replace | filter > condition.value | continues | Int64 | - | filter-predicate-is-boolean | allowed Int64 many
+Expr.name.replace | filter > condition.value | ends | Boolean | - | filter-predicate-is-boolean | allowed Boolean many
+Expr.name.replace | filter > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.replace | filter > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.replace | filter > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.replace | filter > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.replace | filter | continues | Int64 | - | filter-predicate-is-boolean | allowed Int64 many
+Expr.name.replace | filter | ends | Boolean | - | filter-predicate-is-boolean | allowed Boolean many
+Expr.name.replace | group_key > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.replace | group_key > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.replace | group_key > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.replace | group_key > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.replace | group_key > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.replace | group_key > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.replace | group_key > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.replace | group_key > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.replace | group_key | continues | Int64 | - | - | allowed Int64 many
+Expr.name.replace | group_key | ends | Int64 | - | - | allowed Int64 many
+Expr.name.replace | having > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.replace | having > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.replace | having > condition.value | continues | Int64 | - | having-casts-to-boolean | allowed Int64 many
+Expr.name.replace | having > condition.value | ends | Boolean | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.replace | having > over.order_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.replace | having > over.order_by | ends | Int64 | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.replace | having > over.partition_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.replace | having > over.partition_by | ends | Int64 | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.replace | having | continues | Int64 | - | having-casts-to-boolean,having-gives-one-value | allowed Int64 many
+Expr.name.replace | having | ends | Boolean | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.replace | join_left > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.replace | join_left > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.replace | join_left > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.replace | join_left > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.replace | join_left > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.replace | join_left > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.replace | join_left > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.replace | join_left > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.replace | join_left | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.name.replace | join_left | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.name.replace | join_right > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.replace | join_right > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.replace | join_right > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.replace | join_right > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.replace | join_right > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.replace | join_right > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.replace | join_right > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.replace | join_right > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.replace | join_right | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.name.replace | join_right | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.name.replace | pivot_aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.replace | pivot_aggregate > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.replace | pivot_aggregate > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.replace | pivot_aggregate > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.replace | pivot_aggregate > over.order_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.replace | pivot_aggregate > over.order_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.replace | pivot_aggregate > over.partition_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.replace | pivot_aggregate > over.partition_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.replace | pivot_aggregate | continues | Int64 | - | pivot-aggregate-gives-one-value | allowed Int64 many
+Expr.name.replace | pivot_aggregate | ends | Int64 | - | pivot-aggregate-gives-one-value | allowed Int64 many
+Expr.name.replace | select > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.replace | select > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.replace | select > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.replace | select > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.replace | select > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.replace | select > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.replace | select > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.replace | select > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.replace | select | continues | Int64 | - | - | allowed Int64 many
+Expr.name.replace | select | ends | Int64 | - | - | allowed Int64 many
+Expr.name.replace | sort > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.replace | sort > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.replace | sort > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.replace | sort > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.replace | sort > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.replace | sort > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.replace | sort > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.replace | sort > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.replace | sort | continues | Int64 | - | - | allowed Int64 many
+Expr.name.replace | sort | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.strip_prefix | aggregate > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.strip_prefix | aggregate > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | aggregate > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | aggregate > over.order_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.strip_prefix | aggregate > over.order_by | ends | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.strip_prefix | aggregate > over.partition_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.strip_prefix | aggregate > over.partition_by | ends | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.strip_prefix | aggregate | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | aggregate | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | filter > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.strip_prefix | filter > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.strip_prefix | filter > condition.value | continues | Int64 | - | filter-predicate-is-boolean | allowed Int64 many
+Expr.name.strip_prefix | filter > condition.value | ends | Boolean | - | filter-predicate-is-boolean | allowed Boolean many
+Expr.name.strip_prefix | filter > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | filter > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | filter > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | filter > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | filter | continues | Int64 | - | filter-predicate-is-boolean | allowed Int64 many
+Expr.name.strip_prefix | filter | ends | Boolean | - | filter-predicate-is-boolean | allowed Boolean many
+Expr.name.strip_prefix | group_key > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.strip_prefix | group_key > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.strip_prefix | group_key > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | group_key > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | group_key > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | group_key > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | group_key > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | group_key > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | group_key | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | group_key | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | having > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.strip_prefix | having > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.strip_prefix | having > condition.value | continues | Int64 | - | having-casts-to-boolean | allowed Int64 many
+Expr.name.strip_prefix | having > condition.value | ends | Boolean | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.strip_prefix | having > over.order_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.strip_prefix | having > over.order_by | ends | Int64 | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.strip_prefix | having > over.partition_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.strip_prefix | having > over.partition_by | ends | Int64 | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.strip_prefix | having | continues | Int64 | - | having-casts-to-boolean,having-gives-one-value | allowed Int64 many
+Expr.name.strip_prefix | having | ends | Boolean | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.strip_prefix | join_left > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.strip_prefix | join_left > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.strip_prefix | join_left > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | join_left > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | join_left > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.strip_prefix | join_left > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.strip_prefix | join_left > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.strip_prefix | join_left > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.strip_prefix | join_left | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.name.strip_prefix | join_left | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.name.strip_prefix | join_right > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.strip_prefix | join_right > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.strip_prefix | join_right > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | join_right > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | join_right > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.strip_prefix | join_right > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.strip_prefix | join_right > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.strip_prefix | join_right > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.strip_prefix | join_right | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.name.strip_prefix | join_right | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.name.strip_prefix | pivot_aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.strip_prefix | pivot_aggregate > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.strip_prefix | pivot_aggregate > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | pivot_aggregate > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | pivot_aggregate > over.order_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.strip_prefix | pivot_aggregate > over.order_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.strip_prefix | pivot_aggregate > over.partition_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.strip_prefix | pivot_aggregate > over.partition_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.strip_prefix | pivot_aggregate | continues | Int64 | - | pivot-aggregate-gives-one-value | allowed Int64 many
+Expr.name.strip_prefix | pivot_aggregate | ends | Int64 | - | pivot-aggregate-gives-one-value | allowed Int64 many
+Expr.name.strip_prefix | select > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.strip_prefix | select > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.strip_prefix | select > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | select > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | select > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | select > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | select > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | select > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | select | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | select | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | sort > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.strip_prefix | sort > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.strip_prefix | sort > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | sort > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | sort > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | sort > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | sort > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | sort > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | sort | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_prefix | sort | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.strip_suffix | aggregate > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.strip_suffix | aggregate > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | aggregate > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | aggregate > over.order_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.strip_suffix | aggregate > over.order_by | ends | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.strip_suffix | aggregate > over.partition_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.strip_suffix | aggregate > over.partition_by | ends | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.strip_suffix | aggregate | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | aggregate | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | filter > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.strip_suffix | filter > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.strip_suffix | filter > condition.value | continues | Int64 | - | filter-predicate-is-boolean | allowed Int64 many
+Expr.name.strip_suffix | filter > condition.value | ends | Boolean | - | filter-predicate-is-boolean | allowed Boolean many
+Expr.name.strip_suffix | filter > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | filter > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | filter > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | filter > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | filter | continues | Int64 | - | filter-predicate-is-boolean | allowed Int64 many
+Expr.name.strip_suffix | filter | ends | Boolean | - | filter-predicate-is-boolean | allowed Boolean many
+Expr.name.strip_suffix | group_key > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.strip_suffix | group_key > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.strip_suffix | group_key > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | group_key > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | group_key > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | group_key > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | group_key > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | group_key > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | group_key | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | group_key | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | having > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.strip_suffix | having > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.strip_suffix | having > condition.value | continues | Int64 | - | having-casts-to-boolean | allowed Int64 many
+Expr.name.strip_suffix | having > condition.value | ends | Boolean | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.strip_suffix | having > over.order_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.strip_suffix | having > over.order_by | ends | Int64 | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.strip_suffix | having > over.partition_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.strip_suffix | having > over.partition_by | ends | Int64 | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.strip_suffix | having | continues | Int64 | - | having-casts-to-boolean,having-gives-one-value | allowed Int64 many
+Expr.name.strip_suffix | having | ends | Boolean | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.strip_suffix | join_left > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.strip_suffix | join_left > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.strip_suffix | join_left > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | join_left > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | join_left > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.strip_suffix | join_left > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.strip_suffix | join_left > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.strip_suffix | join_left > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.strip_suffix | join_left | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.name.strip_suffix | join_left | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.name.strip_suffix | join_right > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.strip_suffix | join_right > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.strip_suffix | join_right > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | join_right > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | join_right > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.strip_suffix | join_right > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.strip_suffix | join_right > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.strip_suffix | join_right > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.strip_suffix | join_right | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.name.strip_suffix | join_right | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.name.strip_suffix | pivot_aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.strip_suffix | pivot_aggregate > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.strip_suffix | pivot_aggregate > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | pivot_aggregate > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | pivot_aggregate > over.order_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.strip_suffix | pivot_aggregate > over.order_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.strip_suffix | pivot_aggregate > over.partition_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.strip_suffix | pivot_aggregate > over.partition_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.strip_suffix | pivot_aggregate | continues | Int64 | - | pivot-aggregate-gives-one-value | allowed Int64 many
+Expr.name.strip_suffix | pivot_aggregate | ends | Int64 | - | pivot-aggregate-gives-one-value | allowed Int64 many
+Expr.name.strip_suffix | select > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.strip_suffix | select > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.strip_suffix | select > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | select > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | select > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | select > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | select > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | select > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | select | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | select | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | sort > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.strip_suffix | sort > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.strip_suffix | sort > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | sort > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | sort > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | sort > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | sort > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | sort > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | sort | continues | Int64 | - | - | allowed Int64 many
+Expr.name.strip_suffix | sort | ends | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.suffix | aggregate > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.suffix | aggregate > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | aggregate > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | aggregate > over.order_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.suffix | aggregate > over.order_by | ends | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.suffix | aggregate > over.partition_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.suffix | aggregate > over.partition_by | ends | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.suffix | aggregate | continues | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | aggregate | ends | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | filter > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.suffix | filter > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.suffix | filter > condition.value | continues | Int64 | - | filter-predicate-is-boolean | allowed Int64 many
+Expr.name.suffix | filter > condition.value | ends | Boolean | - | filter-predicate-is-boolean | allowed Boolean many
+Expr.name.suffix | filter > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | filter > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | filter > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | filter > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | filter | continues | Int64 | - | filter-predicate-is-boolean | allowed Int64 many
+Expr.name.suffix | filter | ends | Boolean | - | filter-predicate-is-boolean | allowed Boolean many
+Expr.name.suffix | group_key > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.suffix | group_key > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.suffix | group_key > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | group_key > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | group_key > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | group_key > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | group_key > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | group_key > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | group_key | continues | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | group_key | ends | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | having > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.suffix | having > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.suffix | having > condition.value | continues | Int64 | - | having-casts-to-boolean | allowed Int64 many
+Expr.name.suffix | having > condition.value | ends | Boolean | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.suffix | having > over.order_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.suffix | having > over.order_by | ends | Int64 | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.suffix | having > over.partition_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.suffix | having > over.partition_by | ends | Int64 | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.suffix | having | continues | Int64 | - | having-casts-to-boolean,having-gives-one-value | allowed Int64 many
+Expr.name.suffix | having | ends | Boolean | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.suffix | join_left > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.suffix | join_left > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.suffix | join_left > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | join_left > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | join_left > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.suffix | join_left > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.suffix | join_left > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.suffix | join_left > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.suffix | join_left | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.name.suffix | join_left | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.name.suffix | join_right > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.suffix | join_right > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.suffix | join_right > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | join_right > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | join_right > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.suffix | join_right > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.suffix | join_right > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.suffix | join_right > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.suffix | join_right | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.name.suffix | join_right | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.name.suffix | pivot_aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.suffix | pivot_aggregate > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.suffix | pivot_aggregate > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | pivot_aggregate > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | pivot_aggregate > over.order_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.suffix | pivot_aggregate > over.order_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.suffix | pivot_aggregate > over.partition_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.suffix | pivot_aggregate > over.partition_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.suffix | pivot_aggregate | continues | Int64 | - | pivot-aggregate-gives-one-value | allowed Int64 many
+Expr.name.suffix | pivot_aggregate | ends | Int64 | - | pivot-aggregate-gives-one-value | allowed Int64 many
+Expr.name.suffix | select > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.suffix | select > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.suffix | select > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | select > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | select > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | select > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | select > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | select > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | select | continues | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | select | ends | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | sort > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.suffix | sort > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.suffix | sort > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | sort > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | sort > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | sort > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | sort > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | sort > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | sort | continues | Int64 | - | - | allowed Int64 many
+Expr.name.suffix | sort | ends | Int64 | - | - | allowed Int64 many
+Expr.name.suffix_fields | aggregate > condition.predicate | continues | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | aggregate > condition.predicate | ends | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `struct[2]` for series with name `a`
+Expr.name.suffix_fields | aggregate > condition.value | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | aggregate > condition.value | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | aggregate > over.order_by | continues | Struct(x: Int64, y: String) | - | key-is-elementwise | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | aggregate > over.order_by | ends | Struct(x: Int64, y: String) | - | key-is-elementwise | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | aggregate > over.partition_by | continues | Struct(x: Int64, y: String) | - | key-is-elementwise | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | aggregate > over.partition_by | ends | Struct(x: Int64, y: String) | - | key-is-elementwise | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | aggregate | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | aggregate | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | filter > condition.predicate | continues | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | filter > condition.predicate | ends | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `struct[2]` for series with name `a`
+Expr.name.suffix_fields | filter > condition.value | continues | Struct(x: Int64, y: String) | - | filter-predicate-is-boolean | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | filter > condition.value | ends | Struct(x: Int64, y: String) | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Struct({'xz': Int64, 'yz': String})`
+Expr.name.suffix_fields | filter > over.order_by | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | filter > over.order_by | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | filter > over.partition_by | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | filter > over.partition_by | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | filter | continues | Struct(x: Int64, y: String) | - | filter-predicate-is-boolean | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | filter | ends | Struct(x: Int64, y: String) | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Struct({'xz': Int64, 'yz': String})`
+Expr.name.suffix_fields | group_key > condition.predicate | continues | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | group_key > condition.predicate | ends | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `struct[2]` for series with name `a`
+Expr.name.suffix_fields | group_key > condition.value | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | group_key > condition.value | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | group_key > over.order_by | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | group_key > over.order_by | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | group_key > over.partition_by | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | group_key > over.partition_by | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | group_key | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | group_key | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | having > condition.predicate | continues | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | having > condition.predicate | ends | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `struct[2]` for series with name `a`
+Expr.name.suffix_fields | having > condition.value | continues | Struct(x: Int64, y: String) | - | having-casts-to-boolean | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | having > condition.value | ends | Struct(x: Int64, y: String) | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Struct({'xz': Int64, 'yz': String})', to: 'Boolean')
+Expr.name.suffix_fields | having > over.order_by | continues | Struct(x: Int64, y: String) | - | key-is-elementwise | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | having > over.order_by | ends | Struct(x: Int64, y: String) | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.suffix_fields | having > over.partition_by | continues | Struct(x: Int64, y: String) | - | key-is-elementwise | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | having > over.partition_by | ends | Struct(x: Int64, y: String) | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.suffix_fields | having | continues | Struct(x: Int64, y: String) | - | having-casts-to-boolean,having-gives-one-value | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | having | ends | Struct(x: Int64, y: String) | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Struct({'xz': Int64, 'yz': String})', to: 'Boolean')
+Expr.name.suffix_fields | join_left > condition.predicate | continues | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | join_left > condition.predicate | ends | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | join_left > condition.value | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | join_left > condition.value | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | join_left > over.order_by | continues | Struct(x: Int64, y: String) | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.suffix_fields | join_left > over.order_by | ends | Struct(x: Int64, y: String) | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.suffix_fields | join_left > over.partition_by | continues | Struct(x: Int64, y: String) | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.suffix_fields | join_left > over.partition_by | ends | Struct(x: Int64, y: String) | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.suffix_fields | join_left | continues | Struct(x: Int64, y: String) | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | join_left | ends | Struct(x: Int64, y: String) | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | join_right > condition.predicate | continues | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | join_right > condition.predicate | ends | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `struct[2]` for series with name `ra`
+Expr.name.suffix_fields | join_right > condition.value | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | join_right > condition.value | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | join_right > over.order_by | continues | Struct(x: Int64, y: String) | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.suffix_fields | join_right > over.order_by | ends | Struct(x: Int64, y: String) | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.suffix_fields | join_right > over.partition_by | continues | Struct(x: Int64, y: String) | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.suffix_fields | join_right > over.partition_by | ends | Struct(x: Int64, y: String) | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.suffix_fields | join_right | continues | Struct(x: Int64, y: String) | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | join_right | ends | Struct(x: Int64, y: String) | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | pivot_aggregate > condition.predicate | continues | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | pivot_aggregate > condition.predicate | ends | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `struct[2]` for series with name `a`
+Expr.name.suffix_fields | pivot_aggregate > condition.value | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | pivot_aggregate > condition.value | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | pivot_aggregate > over.order_by | continues | Struct(x: Int64, y: String) | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.suffix_fields | pivot_aggregate > over.order_by | ends | Struct(x: Int64, y: String) | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.suffix_fields | pivot_aggregate > over.partition_by | continues | Struct(x: Int64, y: String) | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.suffix_fields | pivot_aggregate > over.partition_by | ends | Struct(x: Int64, y: String) | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.suffix_fields | pivot_aggregate | continues | Struct(x: Int64, y: String) | - | pivot-aggregate-gives-one-value | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | pivot_aggregate | ends | Struct(x: Int64, y: String) | - | pivot-aggregate-gives-one-value | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | select > condition.predicate | continues | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | select > condition.predicate | ends | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `struct[2]` for series with name `a`
+Expr.name.suffix_fields | select > condition.value | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | select > condition.value | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | select > over.order_by | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | select > over.order_by | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | select > over.partition_by | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | select > over.partition_by | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | select | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | select | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | sort > condition.predicate | continues | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | sort > condition.predicate | ends | Struct(x: Int64, y: String) | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `struct[2]` for series with name `a`
+Expr.name.suffix_fields | sort > condition.value | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | sort > condition.value | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | sort > over.order_by | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | sort > over.order_by | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | sort > over.partition_by | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | sort > over.partition_by | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | sort | continues | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | sort | ends | Struct(x: Int64, y: String) | - | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.to_lowercase | aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.to_lowercase | aggregate > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.to_lowercase | aggregate > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | aggregate > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | aggregate > over.order_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.to_lowercase | aggregate > over.order_by | ends | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.to_lowercase | aggregate > over.partition_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.to_lowercase | aggregate > over.partition_by | ends | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.to_lowercase | aggregate | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | aggregate | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | filter > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.to_lowercase | filter > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.to_lowercase | filter > condition.value | continues | Int64 | - | filter-predicate-is-boolean | allowed Int64 many
+Expr.name.to_lowercase | filter > condition.value | ends | Boolean | - | filter-predicate-is-boolean | allowed Boolean many
+Expr.name.to_lowercase | filter > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | filter > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | filter > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | filter > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | filter | continues | Int64 | - | filter-predicate-is-boolean | allowed Int64 many
+Expr.name.to_lowercase | filter | ends | Boolean | - | filter-predicate-is-boolean | allowed Boolean many
+Expr.name.to_lowercase | group_key > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.to_lowercase | group_key > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.to_lowercase | group_key > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | group_key > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | group_key > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | group_key > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | group_key > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | group_key > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | group_key | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | group_key | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | having > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.to_lowercase | having > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.to_lowercase | having > condition.value | continues | Int64 | - | having-casts-to-boolean | allowed Int64 many
+Expr.name.to_lowercase | having > condition.value | ends | Boolean | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.to_lowercase | having > over.order_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.to_lowercase | having > over.order_by | ends | Int64 | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.to_lowercase | having > over.partition_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.to_lowercase | having > over.partition_by | ends | Int64 | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.to_lowercase | having | continues | Int64 | - | having-casts-to-boolean,having-gives-one-value | allowed Int64 many
+Expr.name.to_lowercase | having | ends | Boolean | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.to_lowercase | join_left > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.to_lowercase | join_left > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.to_lowercase | join_left > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | join_left > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | join_left > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.to_lowercase | join_left > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.to_lowercase | join_left > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.to_lowercase | join_left > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.to_lowercase | join_left | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.name.to_lowercase | join_left | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.name.to_lowercase | join_right > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.to_lowercase | join_right > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.to_lowercase | join_right > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | join_right > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | join_right > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.to_lowercase | join_right > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.to_lowercase | join_right > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.to_lowercase | join_right > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.to_lowercase | join_right | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.name.to_lowercase | join_right | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.name.to_lowercase | pivot_aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.to_lowercase | pivot_aggregate > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.to_lowercase | pivot_aggregate > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | pivot_aggregate > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | pivot_aggregate > over.order_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.to_lowercase | pivot_aggregate > over.order_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.to_lowercase | pivot_aggregate > over.partition_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.to_lowercase | pivot_aggregate > over.partition_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.to_lowercase | pivot_aggregate | continues | Int64 | - | pivot-aggregate-gives-one-value | allowed Int64 many
+Expr.name.to_lowercase | pivot_aggregate | ends | Int64 | - | pivot-aggregate-gives-one-value | allowed Int64 many
+Expr.name.to_lowercase | select > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.to_lowercase | select > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.to_lowercase | select > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | select > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | select > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | select > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | select > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | select > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | select | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | select | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | sort > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.to_lowercase | sort > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.to_lowercase | sort > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | sort > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | sort > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | sort > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | sort > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | sort > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | sort | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_lowercase | sort | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.to_uppercase | aggregate > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.to_uppercase | aggregate > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | aggregate > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | aggregate > over.order_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.to_uppercase | aggregate > over.order_by | ends | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.to_uppercase | aggregate > over.partition_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.to_uppercase | aggregate > over.partition_by | ends | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.to_uppercase | aggregate | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | aggregate | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | filter > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.to_uppercase | filter > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.to_uppercase | filter > condition.value | continues | Int64 | - | filter-predicate-is-boolean | allowed Int64 many
+Expr.name.to_uppercase | filter > condition.value | ends | Boolean | - | filter-predicate-is-boolean | allowed Boolean many
+Expr.name.to_uppercase | filter > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | filter > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | filter > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | filter > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | filter | continues | Int64 | - | filter-predicate-is-boolean | allowed Int64 many
+Expr.name.to_uppercase | filter | ends | Boolean | - | filter-predicate-is-boolean | allowed Boolean many
+Expr.name.to_uppercase | group_key > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.to_uppercase | group_key > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.to_uppercase | group_key > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | group_key > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | group_key > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | group_key > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | group_key > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | group_key > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | group_key | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | group_key | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | having > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.to_uppercase | having > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.to_uppercase | having > condition.value | continues | Int64 | - | having-casts-to-boolean | allowed Int64 many
+Expr.name.to_uppercase | having > condition.value | ends | Boolean | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.to_uppercase | having > over.order_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.to_uppercase | having > over.order_by | ends | Int64 | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.to_uppercase | having > over.partition_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.name.to_uppercase | having > over.partition_by | ends | Int64 | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.to_uppercase | having | continues | Int64 | - | having-casts-to-boolean,having-gives-one-value | allowed Int64 many
+Expr.name.to_uppercase | having | ends | Boolean | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.name.to_uppercase | join_left > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.to_uppercase | join_left > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.to_uppercase | join_left > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | join_left > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | join_left > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.to_uppercase | join_left > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.to_uppercase | join_left > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.to_uppercase | join_left > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.to_uppercase | join_left | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.name.to_uppercase | join_left | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.name.to_uppercase | join_right > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.to_uppercase | join_right > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.to_uppercase | join_right > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | join_right > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | join_right > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.to_uppercase | join_right > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.to_uppercase | join_right > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.to_uppercase | join_right > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.name.to_uppercase | join_right | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.name.to_uppercase | join_right | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.name.to_uppercase | pivot_aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.to_uppercase | pivot_aggregate > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.to_uppercase | pivot_aggregate > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | pivot_aggregate > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | pivot_aggregate > over.order_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.to_uppercase | pivot_aggregate > over.order_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.to_uppercase | pivot_aggregate > over.partition_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.to_uppercase | pivot_aggregate > over.partition_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.name.to_uppercase | pivot_aggregate | continues | Int64 | - | pivot-aggregate-gives-one-value | allowed Int64 many
+Expr.name.to_uppercase | pivot_aggregate | ends | Int64 | - | pivot-aggregate-gives-one-value | allowed Int64 many
+Expr.name.to_uppercase | select > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.to_uppercase | select > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.to_uppercase | select > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | select > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | select > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | select > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | select > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | select > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | select | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | select | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | sort > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.name.to_uppercase | sort > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.name.to_uppercase | sort > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | sort > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | sort > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | sort > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | sort > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | sort > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | sort | continues | Int64 | - | - | allowed Int64 many
+Expr.name.to_uppercase | sort | ends | Int64 | - | - | allowed Int64 many
 Expr.nan_max | aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 one
 Expr.nan_max | aggregate > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean one
 Expr.nan_max | aggregate > condition.value | continues | Int64 | - | - | allowed Int64 one
