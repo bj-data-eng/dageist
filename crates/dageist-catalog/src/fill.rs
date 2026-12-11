@@ -1,0 +1,108 @@
+//! Which columns Python's `LazyFrame.fill_null` fills, written once for the walk and the builder.
+//!
+//! Python picks them by the Python type of `value` (`lazyframe/frame.py`): a number or a flag
+//! written as Python writes it, with no dtype, fills the columns of the dtypes its type lists and
+//! the columns of the dtype Null; any other `value`, a literal given a dtype among them, is an
+//! expression, and with every strategy it fills every column.
+
+use dageist_engine_contract::{Call, Expression, Start, Value};
+
+use crate::allowed::Representative;
+
+/// What a number or a flag written with no dtype is in Python.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Scalar {
+    /// A whole number, Python's `int`.
+    Whole,
+    /// A number with a fraction, Python's `float`.
+    Fraction,
+    /// `True` or `False`, Python's `bool`, which Python tells from an `int` first.
+    Flag,
+}
+
+/// The Python scalar the `value` of a `fill_null` call is, where it is a number or a flag written
+/// bare, as Python does. A literal given a dtype is an expression to Python, whatever its value is,
+/// and so is every other expression: they are no scalar.
+#[must_use]
+pub fn scalar_of(call: &Call) -> Option<Scalar> {
+    let Value::Expression(expression) = call.argument("value")? else {
+        return None;
+    };
+    bare_scalar(expression)
+}
+
+/// The Python scalar `expression` is where it is `polars.lit` of a number or a flag alone, with no
+/// dtype and no method after it, which the text of a document writes bare.
+#[must_use]
+pub fn bare_scalar(expression: &Expression) -> Option<Scalar> {
+    let Start::Call(literal) = expression.start() else {
+        return None;
+    };
+    if !expression.links().is_empty()
+        || literal.entry_id() != "polars.lit"
+        || literal.arguments().len() != 1
+    {
+        return None;
+    }
+    match literal.argument("value")? {
+        Value::Integer(_) => Some(Scalar::Whole),
+        Value::Float(_) => Some(Scalar::Fraction),
+        Value::Flag(Some(_)) => Some(Scalar::Flag),
+        _ => None,
+    }
+}
+
+/// Whether Python's `fill_null` fills a column of the class `class` where `value` is the Python
+/// `scalar` and `matches_supertype` is `supertype`, or fills every column where `scalar` is none:
+/// the dtypes it lists and the dtype Null.
+#[must_use]
+pub const fn fills(class: Representative, scalar: Option<Scalar>, supertype: bool) -> bool {
+    use Representative as R;
+    let Some(scalar) = scalar else {
+        return true;
+    };
+    if matches!(class, R::Null) {
+        return true;
+    }
+    match scalar {
+        Scalar::Flag => matches!(class, R::Boolean),
+        _ if supertype => matches!(
+            class,
+            R::Int8
+                | R::Int16
+                | R::Int32
+                | R::Int64
+                | R::Int128
+                | R::UInt8
+                | R::UInt16
+                | R::UInt32
+                | R::UInt64
+                | R::Float32
+                | R::Float64
+                | R::Decimal
+        ),
+        Scalar::Whole => matches!(class, R::Int64),
+        Scalar::Fraction => matches!(class, R::Float64),
+    }
+}
+
+/// The classes of the tables that `fills` picks for the Python `scalar`.
+#[must_use]
+pub fn filled_classes(scalar: Scalar, supertype: bool) -> Vec<Representative> {
+    Representative::MEASURED
+        .into_iter()
+        .filter(|class| fills(*class, Some(scalar), supertype))
+        .collect()
+}
+
+impl Scalar {
+    /// The name of the Python type, as Python's refusals word it.
+    #[must_use]
+    pub const fn python_type(self) -> &'static str {
+        match self {
+            Self::Whole => "int",
+            Self::Fraction => "float",
+            Self::Flag => "bool",
+        }
+    }
+}

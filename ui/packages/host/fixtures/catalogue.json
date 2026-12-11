@@ -13631,6 +13631,41 @@
       ]
     },
     {
+      "id": "LazyFrame.clear",
+      "applies": "frame",
+      "grouped": null,
+      "family": "steps",
+      "name": "clear",
+      "hint": "a table of the same columns, empty or with rows of empty values",
+      "head": "Clear table",
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "n",
+          "shown": "n",
+          "label": "rows of empty values",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 0
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 0,
+            "shown": "0"
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "LazyFrame.count",
       "applies": "frame",
       "grouped": null,
@@ -13774,6 +13809,124 @@
             "kind": "required"
           },
           "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "LazyFrame.fill_null",
+      "applies": "frame",
+      "grouped": null,
+      "family": "steps",
+      "name": "fill_null",
+      "hint": "empty values replaced in the columns a value or a strategy fills",
+      "head": "Fill empty values",
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "value",
+          "shown": "value",
+          "label": "with",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": {
+            "kind": "outer",
+            "name": "select"
+          },
+          "offered": true
+        },
+        {
+          "name": "strategy",
+          "shown": "strategy",
+          "label": "or by",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "forward",
+                "shown": "forward"
+              },
+              {
+                "word": "backward",
+                "shown": "backward"
+              },
+              {
+                "word": "min",
+                "shown": "min"
+              },
+              {
+                "word": "max",
+                "shown": "max"
+              },
+              {
+                "word": "mean",
+                "shown": "mean"
+              },
+              {
+                "word": "zero",
+                "shown": "zero"
+              },
+              {
+                "word": "one",
+                "shown": "one"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "limit",
+          "shown": "limit",
+          "label": "at most this many in a row",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "matches_supertype",
+          "shown": "matches_supertype",
+          "label": "fill every kind of number",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": true
+          },
           "position": null,
           "offered": true
         }
@@ -14858,6 +15011,63 @@
       ]
     },
     {
+      "id": "LazyFrame.shift",
+      "applies": "frame",
+      "grouped": null,
+      "family": "steps",
+      "name": "shift",
+      "hint": "the value n rows earlier in every column",
+      "head": "Shift columns",
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "n",
+          "shown": "n",
+          "label": "rows",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "integer",
+            "value": 1
+          },
+          "defaultSetting": {
+            "kind": "integer",
+            "value": 1,
+            "shown": "1"
+          },
+          "position": {
+            "kind": "outer",
+            "name": "select"
+          },
+          "offered": true
+        },
+        {
+          "name": "fill_value",
+          "shown": "fill_value",
+          "label": "fill with",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": {
+            "kind": "outer",
+            "name": "select"
+          },
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "LazyFrame.slice",
       "applies": "frame",
       "grouped": null,
@@ -15182,6 +15392,98 @@
           "shape": {
             "shape": "perItem",
             "of": "by"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "LazyFrame.unique",
+      "applies": "frame",
+      "grouped": null,
+      "family": "steps",
+      "name": "unique",
+      "hint": "each different row once",
+      "head": "Unique rows",
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "subset",
+          "shown": "subset",
+          "label": "compared by",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": {
+            "kind": "outer",
+            "name": "select"
+          },
+          "offered": true
+        },
+        {
+          "name": "keep",
+          "shown": "keep",
+          "label": "keep",
+          "kind": {
+            "kind": "choice",
+            "words": [
+              {
+                "word": "first",
+                "shown": "first"
+              },
+              {
+                "word": "last",
+                "shown": "last"
+              },
+              {
+                "word": "any",
+                "shown": "any"
+              },
+              {
+                "word": "none",
+                "shown": "none"
+              }
+            ]
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "text",
+            "value": "any"
+          },
+          "defaultSetting": {
+            "kind": "word",
+            "value": "any"
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "maintain_order",
+          "shown": "maintain_order",
+          "label": "keep the order",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
           },
           "default": {
             "kind": "flag",

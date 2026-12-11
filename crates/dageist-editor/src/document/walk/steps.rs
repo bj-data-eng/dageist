@@ -10,7 +10,10 @@ use dageist_catalog::allowed::{
     Context, Count, Outer, Representative, Shape, rule_forbids_a_grouped_name_given_twice,
     rule_forbids_a_parameter_given_more_than_one_value, rule_refusal,
 };
-use dageist_engine_contract::{Call, EngineError, Place, Rule, Segment, Value};
+use dageist_catalog::fill;
+use dageist_engine_contract::{
+    Call, EngineError, Expression, Given, Place, Rule, Segment, Start, StepId, Value,
+};
 
 impl Walker<'_> {
     /// The checks of a step that groups: the columns it gives are named differently, and a
@@ -250,6 +253,102 @@ impl Walker<'_> {
                 self.path.clear();
                 return Ok(());
             }
+        }
+        Ok(())
+    }
+
+    /// Walks the method of an expression that Python runs over the columns of the table for `shift` and
+    /// `fill_null`: a select of `col(name).method(...)` of each column it picks, with the arguments the
+    /// step is given. Python's `shift` takes every column, and its `fill_null` the columns of the dtypes
+    /// that the Python type of its value lists where that is a number or a flag written alone, and every
+    /// column where it is any other expression or a strategy. What the tables say of the method for the
+    /// dtype of each column, and what the walk of a chain says of the arguments it meets there, is
+    /// said of the step, at the argument that is refused.
+    pub(super) fn run_over_columns(&mut self) -> Result<(), EngineError> {
+        let (method, parameters): (&str, &[&str]) = match self.step.entry_id() {
+            "LazyFrame.shift" => ("Expr.shift", &["n", "fill_value"]),
+            "LazyFrame.fill_null" => ("Expr.fill_null", &["value", "strategy", "limit"]),
+            _ => return Ok(()),
+        };
+        let scalar = (self.step.entry_id() == "LazyFrame.fill_null")
+            .then(|| fill::scalar_of(self.step))
+            .flatten();
+        let supertype = !matches!(
+            self.step.argument("matches_supertype"),
+            Some(Value::Flag(Some(false)))
+        );
+        let mut names = Vec::new();
+        for field in self.source.iter() {
+            // A dtype that has no class is none of the numbers, the flag and the dtype Null that
+            // Python lists, so a number or a flag written bare does not fill it.
+            let picked = match (scalar, Representative::of(field.dtype())) {
+                (None, _) => true,
+                (Some(scalar), Some(class)) => fill::fills(class, Some(scalar), supertype),
+                (Some(_), None) => false,
+            };
+            if picked {
+                names.push(field.name().to_owned());
+            }
+        }
+        if names.is_empty() {
+            return Ok(());
+        }
+        let given: Vec<Given> = self
+            .step
+            .arguments()
+            .iter()
+            .filter(|given| parameters.contains(&given.parameter()))
+            .cloned()
+            .collect();
+        let items = names
+            .into_iter()
+            .map(|name| {
+                let column = Call::from_parts(
+                    "polars.col",
+                    vec![Given::new("name", Value::Columns(vec![name]))],
+                );
+                Value::Expression(Expression::from_parts(
+                    Start::Call(column),
+                    vec![Call::from_parts(method, given.clone())],
+                ))
+            })
+            .collect();
+        let select = Call::from_parts(
+            "LazyFrame.select",
+            vec![Given::new("exprs", Value::Many(items))],
+        );
+        let id = self
+            .base
+            .step_id()
+            .cloned()
+            .unwrap_or_else(|| StepId::new("step").expect("nonempty step ID"));
+        // `Step::new` refuses a call that is no catalogued method of a lazy frame and a group by that
+        // is not finished. A select is neither, so the select of the columns picked is always a step.
+        let step = Step::new(id, select).expect("a select of columns is a step");
+        let index = self.base.step_index().unwrap_or(0);
+        let walk = step.walk(index, self.source, self.inputs, self.questions)?;
+        if let Some(found) = walk.refusal() {
+            // The way to the argument of the method, which is the argument of the step.
+            let way = found.place().path();
+            let at = way
+                .iter()
+                .position(|segment| matches!(segment, Segment::Link(_)))
+                .map_or(way.len(), |at| at + 1);
+            let place = way[at..]
+                .iter()
+                .cloned()
+                .fold(self.base.clone(), Place::then);
+            self.refusal.get_or_insert(WalkRefusal {
+                place,
+                refusal: found.refusal().clone(),
+                at_end: found.at_end(),
+                argument_unknown: found.argument_unknown(),
+            });
+        }
+        if let Some(words) = walk.not_known()
+            && self.not_known.is_none()
+        {
+            self.not_known = Some(words.to_owned());
         }
         Ok(())
     }

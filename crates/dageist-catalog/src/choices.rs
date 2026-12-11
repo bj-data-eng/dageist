@@ -34,6 +34,9 @@ pub const CLOSED: &[&str] = &["both", "left", "right", "none"];
 /// The words Python's `fill_null` takes for `strategy`, which `parse_fill_null_strategy` in the
 /// binding reads. `forward` and `backward` are the strategies `limit` bounds.
 pub const FILL_STRATEGY: &[&str] = &["forward", "backward", "min", "max", "mean", "zero", "one"];
+/// The words Python's `unique` takes for `keep`, which of the rows that repeat it keeps: the first or
+/// the last, any one, or none of them.
+pub const UNIQUE_KEEP: &[&str] = &["first", "last", "any", "none"];
 /// The words Python's `rank` takes for `method`, which the binding reads.
 pub const RANK_METHOD: &[&str] = &["average", "min", "max", "dense", "ordinal", "random"];
 /// The words Python's `corr` takes for `method`, which Python checks: the correlation of the values

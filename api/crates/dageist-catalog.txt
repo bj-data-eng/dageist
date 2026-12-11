@@ -173,6 +173,12 @@ impl dageist_catalog::allowed::Nested
 pub const dageist_catalog::allowed::Nested::ALL: [Self; 4]
 pub const fn dageist_catalog::allowed::Nested::host(self) -> (&'static str, &'static str)
 pub const fn dageist_catalog::allowed::Nested::name(self) -> &'static str
+pub enum dageist_catalog::allowed::Opaque
+pub dageist_catalog::allowed::Opaque::Binary
+pub dageist_catalog::allowed::Opaque::Categorical
+pub dageist_catalog::allowed::Opaque::Enum
+impl dageist_catalog::allowed::Opaque
+pub fn dageist_catalog::allowed::Opaque::of(dtype: &dageist_engine_contract::types::Dtype) -> core::option::Option<Self>
 pub enum dageist_catalog::allowed::Outcome
 pub dageist_catalog::allowed::Outcome::Allowed(core::option::Option<dageist_catalog::allowed::table::Produces>)
 pub dageist_catalog::allowed::Outcome::Refused(dageist_catalog::allowed::table::Reason)
@@ -250,6 +256,13 @@ impl dageist_catalog::allowed::table::Shape
 pub const dageist_catalog::allowed::table::Shape::ALL: [Self; 3]
 pub fn dageist_catalog::allowed::table::Shape::from_name(word: &str) -> core::option::Option<Self>
 pub const fn dageist_catalog::allowed::table::Shape::name(self) -> &'static str
+pub enum dageist_catalog::allowed::ShiftFill
+pub dageist_catalog::allowed::ShiftFill::Class(dageist_catalog::allowed::Representative)
+pub dageist_catalog::allowed::ShiftFill::Opaque(dageist_catalog::allowed::Opaque)
+pub dageist_catalog::allowed::ShiftFill::OpenNumber
+pub enum dageist_catalog::allowed::Shifted
+pub dageist_catalog::allowed::Shifted::Class(dageist_catalog::allowed::Representative)
+pub dageist_catalog::allowed::Shifted::Opaque(dageist_catalog::allowed::Opaque)
 pub enum dageist_catalog::allowed::TypedTexts
 pub dageist_catalog::allowed::TypedTexts::List
 pub dageist_catalog::allowed::TypedTexts::List::len: usize
@@ -269,6 +282,10 @@ pub const fn dageist_catalog::allowed::Context::outer(&self) -> dageist_catalog:
 pub const fn dageist_catalog::allowed::Context::step(outer: dageist_catalog::allowed::Outer) -> Self
 impl core::fmt::Display for dageist_catalog::allowed::Context
 pub fn dageist_catalog::allowed::Context::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct dageist_catalog::allowed::FillGiven<'word>
+pub dageist_catalog::allowed::FillGiven::limit: bool
+pub dageist_catalog::allowed::FillGiven::strategy: core::option::Option<&'word str>
+pub dageist_catalog::allowed::FillGiven::value: bool
 pub struct dageist_catalog::allowed::Loose(_)
 impl dageist_catalog::allowed::Loose
 pub fn dageist_catalog::allowed::Loose::beside(self, other: dageist_catalog::allowed::Representative) -> core::option::Option<dageist_catalog::allowed::Representative>
@@ -322,6 +339,7 @@ pub fn dageist_catalog::allowed::forbids_constants(entry: &str, constants: &[(&s
 pub fn dageist_catalog::allowed::forbids_conversion(entry: &str, names: &[(&str, &str)], numbers: &[(&str, i64)], constants: &[(&str, dageist_catalog::call::Constant)], options: &[(&str, &str)], time_zones: &[(&str, core::option::Option<&str>)], read_as: core::option::Option<&dageist_engine_contract::types::Dtype>) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_decay(entry: &str, floats: core::option::Option<&[(&str, f64)]>) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_end(context: dageist_catalog::allowed::Context, result: core::option::Option<&dageist_catalog::allowed::ResultDtype>, shape: dageist_catalog::allowed::table::Shape, among_others: usize) -> core::option::Option<dageist_engine_contract::refusal::Rule>
+pub fn dageist_catalog::allowed::forbids_fill_given(given: dageist_catalog::allowed::FillGiven<'_>) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_key_flags(parameter: &str, of: &str, flags: &[core::option::Option<bool>], keys: usize) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_match_flags(entry: &str, options: &[(&str, &str)]) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_non_elementwise_key(context: dageist_catalog::allowed::Context) -> core::option::Option<dageist_engine_contract::refusal::Rule>
@@ -329,6 +347,9 @@ pub fn dageist_catalog::allowed::forbids_numbers(entry: &str, numbers: &[(&str, 
 pub fn dageist_catalog::allowed::forbids_receiver(entry: &str, receiver: &dageist_engine_contract::types::Dtype) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_repeated_key_names(context: dageist_catalog::allowed::Context) -> core::option::Option<dageist_engine_contract::refusal::Rule>
 pub fn dageist_catalog::allowed::forbids_replacement_lists(patterns: dageist_catalog::allowed::TypedTexts, replacements: dageist_catalog::allowed::TypedTexts) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
+pub fn dageist_catalog::allowed::forbids_shift_fill(shifted: dageist_catalog::allowed::Shifted, fill: dageist_catalog::allowed::ShiftFill) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
+pub fn dageist_catalog::allowed::forbids_unique_bare_key(kind: &str) -> (dageist_engine_contract::refusal::Rule, alloc::string::String)
+pub fn dageist_catalog::allowed::forbids_unique_keys(keys: usize) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_week_mask(mask: core::option::Option<&[core::option::Option<bool>]>) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::format_refusal(template: &str, arguments: usize) -> core::option::Option<alloc::string::String>
 pub fn dageist_catalog::allowed::governing(entry: &str, context: dageist_catalog::allowed::Context) -> alloc::vec::Vec<dageist_engine_contract::refusal::Rule>
@@ -414,6 +435,7 @@ pub const fn dageist_catalog::call::GroupStage::is_unfinished(self) -> bool
 pub const fn dageist_catalog::call::GroupStage::name(self) -> &'static str
 pub fn dageist_catalog::call::constants(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, dageist_catalog::call::Constant)>
 pub fn dageist_catalog::call::durations<'a>(call: &'a dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, &'a str, dageist_engine_contract::polars::duration::DurationUse)>
+pub fn dageist_catalog::call::fill_given_refused(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<(core::option::Option<&'static str>, dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::call::first_non_finite(given: &[dageist_engine_contract::call::Given]) -> core::option::Option<alloc::vec::Vec<dageist_engine_contract::location::Segment>>
 pub fn dageist_catalog::call::floats(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, f64)>
 pub fn dageist_catalog::call::items_of(call: &dageist_engine_contract::call::Call, name: &str) -> usize
@@ -428,6 +450,7 @@ pub fn dageist_catalog::call::read_as(call: &dageist_engine_contract::call::Call
 pub fn dageist_catalog::call::replacement_lists_refused(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::call::starred_after(entry: &dageist_catalog::Entry, of: &str) -> core::option::Option<&'static str>
 pub fn dageist_catalog::call::time_zones<'a>(call: &'a dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, core::option::Option<&'a str>)>
+pub fn dageist_catalog::call::unique_keys_refused(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<(&'static str, dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::call::unread_rounds(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> bool
 pub fn dageist_catalog::call::validate_givens(entry: &dageist_catalog::Entry, given: &[dageist_engine_contract::call::Given]) -> core::result::Result<(), dageist_catalog::ArgumentError>
 pub fn dageist_catalog::call::week_mask_refused(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
@@ -456,7 +479,19 @@ pub const dageist_catalog::choices::SEARCH_SIDE: &[&str]
 pub const dageist_catalog::choices::TEXT_ENCODING: &[&str]
 pub const dageist_catalog::choices::TIME_UNIT: &[&str]
 pub const dageist_catalog::choices::UNICODE_FORM: &[&str]
+pub const dageist_catalog::choices::UNIQUE_KEEP: &[&str]
 pub const dageist_catalog::choices::VALIDATE: &[&str]
+pub mod dageist_catalog::fill
+pub enum dageist_catalog::fill::Scalar
+pub dageist_catalog::fill::Scalar::Flag
+pub dageist_catalog::fill::Scalar::Fraction
+pub dageist_catalog::fill::Scalar::Whole
+impl dageist_catalog::fill::Scalar
+pub const fn dageist_catalog::fill::Scalar::python_type(self) -> &'static str
+pub fn dageist_catalog::fill::bare_scalar(expression: &dageist_engine_contract::call::Expression) -> core::option::Option<dageist_catalog::fill::Scalar>
+pub fn dageist_catalog::fill::filled_classes(scalar: dageist_catalog::fill::Scalar, supertype: bool) -> alloc::vec::Vec<dageist_catalog::allowed::Representative>
+pub const fn dageist_catalog::fill::fills(class: dageist_catalog::allowed::Representative, scalar: core::option::Option<dageist_catalog::fill::Scalar>, supertype: bool) -> bool
+pub fn dageist_catalog::fill::scalar_of(call: &dageist_engine_contract::call::Call) -> core::option::Option<dageist_catalog::fill::Scalar>
 pub mod dageist_catalog::moment
 pub enum dageist_catalog::moment::Part
 pub dageist_catalog::moment::Part::Fraction(f64)

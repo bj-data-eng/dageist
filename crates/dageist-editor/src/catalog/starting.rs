@@ -193,6 +193,9 @@ const PIVOT_AGGREGATE: &str = "first";
 /// keeps them.
 const JOIN_HOW: &str = "left";
 
+/// What a new fill of empty values fills them with: the value before each, which every dtype has.
+const FILL_BY: &str = "forward";
+
 /// The comparison a new filter, and a new line of a condition, starts with: its field and what
 /// it is compared with are still to be given.
 const FILTER_COMPARISON: Comparison = Comparison::Equal;
@@ -276,11 +279,12 @@ pub fn start_step(entry: &Entry, frame: &StepFrame<'_>) -> Option<StepStart> {
         "LazyFrame.drop" => vec![start_of("columns")?],
         "LazyFrame.fill_nan" => vec![start_of("value")?],
         "LazyFrame.quantile" => vec![start_of("quantile")?],
+        "LazyFrame.fill_null" => vec![("strategy", Setting::Word(FILL_BY.to_owned()))],
         "LazyFrame.slice" => vec![start_of("offset")?],
         "LazyFrame.gather_every" => vec![start_of("n")?],
         // What Polars does with each of these as it is: five rows, every column, the rows as
         // they are, a count from zero, and one value of every column, with a `ddof` of one for the
-        // spread.
+        // spread; a shift of one row, a table with no row, and each row that differs once.
         "LazyFrame.drop_nans"
         | "LazyFrame.drop_nulls"
         | "LazyFrame.first"
@@ -298,6 +302,9 @@ pub fn start_step(entry: &Entry, frame: &StepFrame<'_>) -> Option<StepStart> {
         | "LazyFrame.std"
         | "LazyFrame.sum"
         | "LazyFrame.var"
+        | "LazyFrame.clear"
+        | "LazyFrame.shift"
+        | "LazyFrame.unique"
         | "LazyFrame.with_row_index" => Vec::new(),
         _ => return None,
     };

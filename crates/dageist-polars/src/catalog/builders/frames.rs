@@ -3,17 +3,24 @@
 use super::super::{Argument, Arguments, BuildError, backend_error};
 use super::aggregates::{ddof, quantile_method};
 use super::functions::untyped_literal;
-use super::ordering::ranked_by;
+use super::ordering::{ranked_by, shift};
 use super::reading::{
     index, join_keys, name_of, optional_flag, per_item_flags, positional_and_named,
     predicates_and_constraints, refused, required_columns, unsigned,
 };
-use dageist_catalog::choices::{BUILD_SIDE, COLUMN_NAMING, HOW, MAINTAIN_ORDER, VALIDATE};
+use super::values::fill_null;
+use crate::polars_types::try_to_polars_dtype;
+use dageist_catalog::allowed::Representative;
+use dageist_catalog::choices::{
+    BUILD_SIDE, COLUMN_NAMING, HOW, MAINTAIN_ORDER, UNIQUE_KEEP, VALIDATE,
+};
+use dageist_catalog::fill;
+use polars::error::PolarsError;
 use polars::frame::PivotColumnNaming;
 use polars::prelude::{
-    AnyValue, DataType, JoinBuildSide, JoinCoalesce, JoinType, JoinValidation, LazyFrame,
-    MaintainOrderJoin, Scalar, Selector, Slice, SortMultipleOptions, all, all_horizontal, by_name,
-    col, cols, element, lit,
+    AnyValue, Column, DataFrame, DataType, DataTypeSelector, Expr, IntoLazy, JoinBuildSide,
+    JoinCoalesce, JoinType, JoinValidation, LazyFrame, MaintainOrderJoin, Scalar, Selector, Slice,
+    SortMultipleOptions, UniqueKeepStrategy, all, all_horizontal, by_name, col, cols, element, lit,
 };
 use std::sync::Arc;
 
@@ -171,6 +178,125 @@ pub(super) fn frame_gather_every(
     Ok(height_preserving(frame, |frame| {
         frame.select([col("*").gather_every(n, offset)])
     }))
+}
+
+/// As Python's `_height_preserving_select` runs `into_expr` over every column but its own column of
+/// height: a select of that column and the expression, on the table with it, so that a table of no
+/// columns keeps its rows.
+fn height_preserving_select(
+    frame: LazyFrame,
+    into_expr: impl FnOnce(Expr) -> Result<Expr, BuildError>,
+) -> Result<LazyFrame, BuildError> {
+    let rest = (all() - by_name([HEIGHT_COLUMN], true, true)).as_expr();
+    let expr = into_expr(rest)?;
+    Ok(height_preserving(frame, |frame| {
+        frame.select([col(HEIGHT_COLUMN), expr])
+    }))
+}
+
+/// `shift` runs the method of an expression over every column, with the count and the fill it is
+/// given.
+pub(super) fn frame_shift(
+    frame: LazyFrame,
+    arguments: &Arguments,
+) -> Result<LazyFrame, BuildError> {
+    height_preserving_select(frame, |columns| shift(columns, arguments))
+}
+
+/// The dtypes of the classes that Python's `fill_null` fills where its `value` is the Python `scalar`
+/// and `matches_supertype` is `supertype`, as the one catalogue of what it picks lists them.
+fn picked_dtypes(scalar: fill::Scalar, supertype: bool) -> Result<DataTypeSelector, BuildError> {
+    let mut selector: Option<DataTypeSelector> = None;
+    for class in fill::filled_classes(scalar, supertype) {
+        let each = if class == Representative::Decimal {
+            DataTypeSelector::Decimal
+        } else {
+            let dtype = try_to_polars_dtype(&class.example_dtype()).map_err(backend_error)?;
+            DataTypeSelector::AnyOf([dtype].into())
+        };
+        selector = Some(match selector {
+            None => each,
+            Some(held) => held | each,
+        });
+    }
+    selector.ok_or_else(|| refused("Python's fill_null picks no dtype"))
+}
+
+/// As Python's `fill_null` fills a table: where its value is a number or a flag written with no dtype,
+/// the columns of the dtypes that Python type lists and the dtype Null, and the rest as they are;
+/// where it is any other expression, a literal given a dtype among them, or a strategy, every column,
+/// on the table with its column of height.
+pub(super) fn frame_fill_null(
+    frame: LazyFrame,
+    arguments: &Arguments,
+) -> Result<LazyFrame, BuildError> {
+    let supertype = arguments.flag("matches_supertype", true)?;
+    if let Some(scalar) = arguments.bare("value") {
+        let filled = fill_null(
+            picked_dtypes(scalar, supertype)?.as_selector().as_expr(),
+            arguments,
+        )?;
+        return Ok(frame.with_columns([filled]));
+    }
+    height_preserving_select(frame, |columns| fill_null(columns, arguments))
+}
+
+/// As Python's `clear` makes a table of the schema of the one it is given: with no row where `n` is
+/// zero, which it takes as `limit(0)`, and otherwise with `n` rows of nulls, each column an empty
+/// one of its dtype extended by `n` nulls, and with none where the table has no column, which the
+/// frame it makes of the schema has no height for. Python refuses an `n` below zero.
+pub(super) fn frame_clear(
+    mut frame: LazyFrame,
+    arguments: &Arguments,
+) -> Result<LazyFrame, BuildError> {
+    let n = unsigned(arguments, "n", 0)?;
+    if n == 0 {
+        return Ok(frame.slice(Slice::head(0)));
+    }
+    let schema = frame.collect_schema().map_err(backend_error)?;
+    if schema.is_empty() {
+        return Ok(frame.slice(Slice::head(0)));
+    }
+    let rows = n as usize;
+    let columns = schema
+        .iter()
+        .map(|(name, dtype)| {
+            Column::new_empty(name.clone(), dtype).extend_constant(AnyValue::Null, rows)
+        })
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(backend_error)?;
+    let table = DataFrame::new(rows, columns).map_err(backend_error)?;
+    Ok(table.lazy())
+}
+
+/// As Python's `unique` takes its keys: a list of expressions, or none for every column, and one of
+/// its four words for which of the rows that repeat it keeps.
+pub(super) fn frame_unique(
+    frame: LazyFrame,
+    arguments: &Arguments,
+) -> Result<LazyFrame, BuildError> {
+    let subset = match arguments.get("subset") {
+        None => None,
+        Some(_) => Some(arguments.expressions("subset")?),
+    };
+    // Python reads each key as a column name, a selector or an expression, and refuses a number or a
+    // flag written bare before it asks Polars.
+    if let Some(scalar) = arguments.bare_items("subset").iter().flatten().next() {
+        return Err(backend_error(PolarsError::InvalidOperation(
+            format!("cannot turn '{}' into selector", scalar.python_type()).into(),
+        )));
+    }
+    let keep = match arguments.choice("keep", UNIQUE_KEEP, "any")? {
+        "first" => UniqueKeepStrategy::First,
+        "last" => UniqueKeepStrategy::Last,
+        "none" => UniqueKeepStrategy::None,
+        _ => UniqueKeepStrategy::Any,
+    };
+    Ok(if arguments.flag("maintain_order", false)? {
+        frame.unique_stable_generic(subset, keep)
+    } else {
+        frame.unique_generic(subset, keep)
+    })
 }
 
 pub(super) fn frame_reverse(frame: LazyFrame, _: &Arguments) -> Result<LazyFrame, BuildError> {

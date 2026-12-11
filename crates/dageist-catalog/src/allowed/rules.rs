@@ -112,6 +112,21 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::KeyFlagsAreOneForEachKey => {
             "the flags a call takes for each key, `reverse` of `top_k_by`, `bottom_k_by` and the steps `top_k` and `bottom_k`, and `descending` and `nulls_last` of `arg_sort_by`, `sort_by` and the step `sort`, are one flag, which is the flag of every key, or a list with one flag for each key, each true or false: Python refuses a list of another length with `the length of `reverse` (1) does not match the length of `by` (2)`, and a flag of the list that is not set with `'None' is not an instance of 'bool'`, before it asks Polars, whatever the rows, in both its engines, on a table with rows or none"
         }
+        Rule::UniqueKeysAreNotEmpty => {
+            "the keys that the step `unique` compares the rows by, where they are given as a list, are at least one: Polars refuses a list of none with `at least one key is required in a group_by operation` when it collects the rows, whatever they are, in both its engines, on a table with rows or none, and its streaming engine panics on it where `keep` is `any`, its default, or `first`, in either order of the rows, where it gives the error the in-memory engine does for `last` and `none`; leave `subset` out to compare the rows by every column"
+        }
+        Rule::UniqueKeyIsNotABareValue => {
+            "a key of the step `unique` that is a number or a flag written alone is no column, selector or expression: Python refuses it with `cannot turn 'int' into selector` before it asks Polars, whatever the rows, in both its engines, on a table with rows or none, where it reads a text as the name of a column and a literal given a dtype as an expression; give the number or the flag a dtype, as `pl.lit(1, dtype=pl.Int64)` does, or key the rows by a column"
+        }
+        Rule::FillNullTakesAValueOrAStrategy => {
+            "`fill_null` is given a value or a strategy, and not both and not neither: Python refuses both with `cannot specify both `value` and `strategy``, and neither with `must specify either a fill `value` or `strategy``, before it asks Polars, whatever the rows, in both its engines, on a table with rows or none, in the method of an expression and in the step alike; a `limit` given alone is neither"
+        }
+        Rule::FillNullLimitNeedsADirection => {
+            "a `limit` of `fill_null` is given beside the strategy `forward` or `backward` and no other: Python refuses it beside any other strategy, and beside a value, with `can only specify `limit` when strategy is set to 'backward' or 'forward'`, before it asks Polars, whatever the rows, in both its engines, on a table with rows or none, in the method of an expression and in the step alike"
+        }
+        Rule::ShiftFillMeetsTheShiftedDtype => {
+            "the dtype shifted and the dtype of the fill have none in common: a list, an array, a struct, a binary, a categorical or an enum is not shifted with a number written without a dtype; a binary, a categorical or an enum is shifted with no fill, a text, a null of the dtype Null or a value of its own dtype, and not with a number, a flag, a decimal, a date, a time of day, a moment, a length of time, a list, an array or a struct, written in or given a dtype, nor a null of such a dtype; and a value of a binary, a categorical or an enum fills no column but a text, a column of the dtype Null and one of its own dtype. Polars' development branch refuses all of these when it plans the shift, with `failed to determine supertype` or `got invalid or ambiguous dtypes`, except a struct shifted with a number written without a dtype, which it plans as the dtype of the number, an upcast it marks to raise an error in 3.0; Polars 2.2.0 does not refuse any of them when it plans the shift, and when it runs it refuses some, panics on some and gives a column for others; a list, an array or a struct shifted with a value of a class of the tables is left to the tables, which refuse a text as the fill of a list or an array, as Polars does; fill the column with a value of its own dtype, or leave the fill out"
+        }
         Rule::KeyIsElementwise => {
             "a join's key, and the key of a window in what a group by evaluates in `agg` or `having`, must be elementwise: an aggregate may not stand in it beside a column (`lower_bound` and `upper_bound` are none, as Polars plans each as a literal and drops what it follows), nor a method that takes some of the values, as head and filter do, unless it goes on to an aggregate, nor a column be compared with a null, nor a column of whole numbers be compared for missing values with a literal that is a number with a fraction or a whole number its dtype cannot hold, as Polars reads the literal (a literal of 16 bit floats or of Boolean, and a float that does not cast exactly, are kept), nor a replacement take a value that reads a column"
         }
@@ -285,6 +300,11 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::IsInTakesAList
         | Rule::KeptOrderNeedsKeysOfTheRows
         | Rule::KeyFlagsAreOneForEachKey
+        | Rule::UniqueKeysAreNotEmpty
+        | Rule::UniqueKeyIsNotABareValue
+        | Rule::FillNullTakesAValueOrAStrategy
+        | Rule::FillNullLimitNeedsADirection
+        | Rule::ShiftFillMeetsTheShiftedDtype
         | Rule::LiteralBesideValuesInAGroup
         | Rule::LookupListIsTyped
         | Rule::StructKeyIsNotFilledWithANumber
@@ -472,6 +492,159 @@ pub fn forbids_week_mask(mask: Option<&[Option<bool>]>) -> Option<(Rule, String)
         (
             Rule::WeekMaskHasABusinessDay,
             "`week_mask` must have at least one business day".to_owned(),
+        )
+    })
+}
+
+/// The rule that forbids the step `unique` the keys it is given, if one does: a list of none, which
+/// Polars refuses when it collects the rows. `keys` is how many keys the list holds.
+#[must_use]
+pub fn forbids_unique_keys(keys: usize) -> Option<(Rule, String)> {
+    (keys == 0).then(|| {
+        (
+            Rule::UniqueKeysAreNotEmpty,
+            "at least one key is required in a group_by operation".to_owned(),
+        )
+    })
+}
+
+/// The rule that forbids the step `unique` a key that is a number or a flag written alone, which
+/// Python reads as no column, selector or expression. `kind` names its Python type, as Python's
+/// words do: `int`, `float` or `bool`.
+#[must_use]
+pub fn forbids_unique_bare_key(kind: &str) -> (Rule, String) {
+    (
+        Rule::UniqueKeyIsNotABareValue,
+        format!("cannot turn '{kind}' into selector"),
+    )
+}
+
+/// What `fill_null` is given: whether a value, a strategy and a limit are, and which strategy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FillGiven<'word> {
+    /// Whether a value is given.
+    pub value: bool,
+    /// The strategy, where one is given.
+    pub strategy: Option<&'word str>,
+    /// Whether a limit is given.
+    pub limit: bool,
+}
+
+/// The rule that forbids `fill_null` what it is given, if one does, with Python's words and in the
+/// order Python checks them: a value and a strategy together, neither of them, and a limit beside
+/// anything but the strategy `forward` or `backward`.
+#[must_use]
+pub fn forbids_fill_given(given: FillGiven<'_>) -> Option<(Rule, String)> {
+    if given.value && given.strategy.is_some() {
+        return Some((
+            Rule::FillNullTakesAValueOrAStrategy,
+            "cannot specify both `value` and `strategy`".to_owned(),
+        ));
+    }
+    if !given.value && given.strategy.is_none() {
+        return Some((
+            Rule::FillNullTakesAValueOrAStrategy,
+            "must specify either a fill `value` or `strategy`".to_owned(),
+        ));
+    }
+    (given.limit && !matches!(given.strategy, Some("forward" | "backward"))).then(|| {
+        (
+            Rule::FillNullLimitNeedsADirection,
+            "can only specify `limit` when strategy is set to 'backward' or 'forward'".to_owned(),
+        )
+    })
+}
+
+/// A dtype the tables have no class of that a shift meets: a binary, a categorical and an enum, which
+/// Polars fills with text and nulls and with a value of the same dtype, and with none other.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Opaque {
+    /// `Binary`.
+    Binary,
+    /// `Categorical`.
+    Categorical,
+    /// `Enum`.
+    Enum,
+}
+
+impl Opaque {
+    /// The dtype of the tables' no class that `dtype` is, if it is one of the three.
+    #[must_use]
+    pub fn of(dtype: &Dtype) -> Option<Self> {
+        match dtype {
+            Dtype::Unclassified { name, .. } => match name.as_str() {
+                "Binary" => Some(Self::Binary),
+                "Categorical" => Some(Self::Categorical),
+                "Enum" => Some(Self::Enum),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+}
+
+/// What a shift shifts, as far as the rule reads it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Shifted {
+    /// A value of a class of the tables.
+    Class(Representative),
+    /// A value of a dtype of the tables' no class.
+    Opaque(Opaque),
+}
+
+/// What a shift is filled with, as far as the rule reads it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShiftFill {
+    /// A number typed without a dtype, which Polars keeps open.
+    OpenNumber,
+    /// A value of a class of the tables, a null given a dtype among them.
+    Class(Representative),
+    /// A value of a dtype of the tables' no class.
+    Opaque(Opaque),
+}
+
+/// The rule that forbids `shift` the fill it is given beside what it shifts, if one does: the two have
+/// no dtype in common. Polars' development branch refuses such a pair when it plans the shift, all
+/// but a struct shifted with a number written without a dtype, an upcast it marks to raise an error
+/// in 3.0; Polars 2.2.0 does not refuse them when it plans them, and refuses some, panics on some and
+/// gives a column for others when it runs them. A list, an array or a struct has one with a
+/// value of a class of the tables, which the tables judge, and with none written without a dtype; a
+/// binary, a categorical or an enum has one with a text, the dtype Null and a value of its own dtype,
+/// and with no number, flag, decimal, date, time of day, moment, length of time, list, array or
+/// struct; and a value of such
+/// a dtype fills a text, the dtype Null and its own dtype, and no other, a nested one included. The
+/// tables judge the fills of a class beside a class, which are left to them where neither is a dtype
+/// of no class.
+#[must_use]
+pub fn forbids_shift_fill(shifted: Shifted, fill: ShiftFill) -> Option<(Rule, String)> {
+    let nested_or_opaque = |shifted: Shifted| match shifted {
+        Shifted::Opaque(_) => true,
+        Shifted::Class(class) => matches!(
+            class,
+            Representative::List(_) | Representative::Array(_) | Representative::Struct
+        ),
+    };
+    let takes_any_dtype = |shifted: Shifted| {
+        matches!(
+            shifted,
+            Shifted::Class(Representative::String | Representative::Null)
+        )
+    };
+    let refused = match fill {
+        ShiftFill::OpenNumber => nested_or_opaque(shifted),
+        ShiftFill::Class(class) => {
+            matches!(shifted, Shifted::Opaque(_))
+                && !matches!(class, Representative::String | Representative::Null)
+        }
+        ShiftFill::Opaque(fill) => match shifted {
+            Shifted::Opaque(shifted) => shifted != fill,
+            shifted => !takes_any_dtype(shifted),
+        },
+    };
+    refused.then(|| {
+        (
+            Rule::ShiftFillMeetsTheShiftedDtype,
+            "the dtype shifted and the dtype of the fill have none in common".to_owned(),
         )
     })
 }
@@ -1113,6 +1286,11 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::JoinKeyNamesAreNotRepeated
         | Rule::KeyIsElementwise
         | Rule::KeyFlagsAreOneForEachKey
+        | Rule::UniqueKeysAreNotEmpty
+        | Rule::UniqueKeyIsNotABareValue
+        | Rule::FillNullTakesAValueOrAStrategy
+        | Rule::FillNullLimitNeedsADirection
+        | Rule::ShiftFillMeetsTheShiftedDtype
         | Rule::KeptOrderNeedsKeysOfTheRows
         | Rule::LiteralBesideValuesInAGroup
         | Rule::LookupListIsTyped

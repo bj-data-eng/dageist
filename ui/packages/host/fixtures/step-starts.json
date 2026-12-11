@@ -4,6 +4,9 @@
       "entry": "LazyFrame.bottom_k"
     },
     {
+      "entry": "LazyFrame.clear"
+    },
+    {
       "entry": "LazyFrame.count"
     },
     {
@@ -17,6 +20,9 @@
     },
     {
       "entry": "LazyFrame.fill_nan"
+    },
+    {
+      "entry": "LazyFrame.fill_null"
     },
     {
       "entry": "LazyFrame.filter"
@@ -73,6 +79,9 @@
       "entry": "LazyFrame.select"
     },
     {
+      "entry": "LazyFrame.shift"
+    },
+    {
       "entry": "LazyFrame.slice"
     },
     {
@@ -89,6 +98,9 @@
     },
     {
       "entry": "LazyFrame.top_k"
+    },
+    {
+      "entry": "LazyFrame.unique"
     },
     {
       "entry": "LazyFrame.var"

@@ -756,3 +756,43 @@ fn a_list_of_flags_of_another_length_is_read_and_left_to_the_walk() {
     let document = read(text, TimeZonePolicy::Validate).expect("read");
     assert_eq!(write(&document).expect("written"), text);
 }
+
+/// The steps that fill, shift, clear and uniquify a table, each as Python takes its options: the
+/// count and the fill of a shift, a number written alone as the value of a fill, and the keys of a
+/// unique as a list. Reading what is written gives the same document back.
+#[test]
+fn the_frame_fills_are_written_and_read_as_python_takes_them() {
+    for (text, again) in [
+        ("lf.shift()", "lf.shift()\n"),
+        ("lf.shift(2)", "lf.shift(2)\n"),
+        ("lf.shift(n=-1)", "lf.shift(-1)\n"),
+        ("lf.shift(2, fill_value=0)", "lf.shift(2, fill_value=0)\n"),
+        ("lf.fill_null(0)", "lf.fill_null(0)\n"),
+        ("lf.fill_null(value=0.5)", "lf.fill_null(0.5)\n"),
+        (
+            "lf.fill_null(0, matches_supertype=False)",
+            "lf.fill_null(0, matches_supertype=False)\n",
+        ),
+        (
+            "lf.fill_null(strategy=\"forward\", limit=1)",
+            "lf.fill_null(strategy=\"forward\", limit=1)\n",
+        ),
+        ("lf.clear()", "lf.clear()\n"),
+        ("lf.clear(2)", "lf.clear(2)\n"),
+        ("lf.unique()", "lf.unique()\n"),
+        (
+            "lf.unique(pl.col(\"a\"), keep=\"last\", maintain_order=True)",
+            "lf.unique(pl.col(\"a\"), keep=\"last\", maintain_order=True)\n",
+        ),
+    ] {
+        let document = read(text, TimeZonePolicy::Validate).expect("read");
+        assert_eq!(document.steps().len(), 1, "{text}");
+        let written = write(&document).expect("written");
+        assert_eq!(written, again, "{text}");
+        assert_eq!(
+            read(&written, TimeZonePolicy::Validate).expect("read"),
+            document,
+            "{text}"
+        );
+    }
+}

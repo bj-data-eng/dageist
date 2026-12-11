@@ -264,14 +264,21 @@ fn a_case_that_does_not_end_stops_the_campaign_with_a_status_and_the_run_from_th
     let cases = whole.log.len();
     assert!(cases >= 12, "{cases}");
 
-    // The same cases, with a thread that panics in the fourth and a case that never ends,
-    // the first of those from the ninth on that counts, since a case that does not end counts.
+    // The same cases, with a case that never ends, the first of those from the ninth on that
+    // counts, since a case that does not end counts, and a thread that panics in the last case
+    // before it that counts: the campaign keeps the latest panic as the likely cause, and a thread
+    // of Polars that panics in a case of the seed, as one does and the walk foresees, is an earlier
+    // panic than that.
     let hangs = (8..cases)
         .find(|at| whole.counted[*at])
         .expect("a counted case");
+    let panics = (3..hangs)
+        .rev()
+        .find(|at| whole.counted[*at])
+        .expect("a counted case before it");
     let number = hangs as u64 + 1;
     let directory = fresh("timeout-stopped");
-    std::fs::write(directory.join("panics"), hex(&whole.log[3])).unwrap();
+    std::fs::write(directory.join("panics"), hex(&whole.log[panics])).unwrap();
     std::fs::write(directory.join("block"), hex(&whole.log[hangs])).unwrap();
     let stopped = run_child(
         &directory,
@@ -297,10 +304,10 @@ fn a_case_that_does_not_end_stops_the_campaign_with_a_status_and_the_run_from_th
         panic!("the case that hung is kept as a timeout: {files:?}");
     };
     assert_eq!(std::fs::read(timeout).unwrap(), whole.log[hangs]);
-    let [panicked] = named("-4-panicked.case")[..] else {
-        panic!("the fourth case is kept as the likely cause: {files:?}");
+    let [panicked] = named(&format!("-{}-panicked.case", panics + 1))[..] else {
+        panic!("the case that panicked is kept as the likely cause: {files:?}");
     };
-    assert_eq!(std::fs::read(panicked).unwrap(), whole.log[3]);
+    assert_eq!(std::fs::read(panicked).unwrap(), whole.log[panics]);
     let env =
         String::from_utf8(file_of(&kept, "timeout.env").expect("the setting to go on")).unwrap();
     let start = number + 1;

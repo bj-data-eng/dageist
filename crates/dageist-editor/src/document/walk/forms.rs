@@ -2,8 +2,9 @@
 //! refuses by a rule of its own before it asks the tables.
 
 use dageist_catalog::allowed::{
-    Context, Outer, Representative, Shape, rule_forbids_a_literal_beside_values_in_a_group,
-    rule_forbids_a_range_that_cannot_be_made, rule_refusal, rule_refusal_because,
+    Context, Outer, Representative, Shape, ShiftFill, Shifted, forbids_shift_fill,
+    rule_forbids_a_literal_beside_values_in_a_group, rule_forbids_a_range_that_cannot_be_made,
+    rule_refusal, rule_refusal_because,
 };
 use dageist_catalog::call::week_mask_refused;
 use dageist_engine_contract::{Call, EngineError, Refusal, Rule, Value};
@@ -29,6 +30,7 @@ impl Walker<'_> {
             follows_an_untyped_number,
             widened,
             literal: receiver_is_literal,
+            opaque: receiver_opaque,
             alone,
             meets_an_aggregate,
             ..
@@ -176,6 +178,35 @@ impl Walker<'_> {
                 .any(|(name, operand)| name == "fill_value" && operand.open_as_met)
         {
             return Ok(Some(rule_refusal(Rule::MomentIsNotShiftedInAnOpenNumber)));
+        }
+        // A shift filled with a value that has no dtype in common with what it shifts: a list, an array,
+        // a struct, a binary, a categorical or an enum filled with a number written without a dtype, a
+        // binary, a categorical or an enum filled with a value of another dtype than a text, the dtype
+        // Null and its own, or a value of one of those dtypes filling another. Polars' development
+        // branch refuses such a pair when it plans the shift, all but a struct filled with a number
+        // written without a dtype, an upcast it marks to raise an error in 3.0; Polars 2.2.0 does not
+        // refuse them when it plans them, and refuses some, panics on some and gives a column for
+        // others when it runs them.
+        if link.entry_id() == "Expr.shift"
+            && let Some((_, fill)) = arguments.iter().find(|(name, _)| name == "fill_value")
+            && let Some(shifted) = receiver_opaque.map(Shifted::Opaque).or(match cur {
+                Cur::Value {
+                    dtype: Some(class), ..
+                } => Some(Shifted::Class(*class)),
+                _ => None,
+            })
+            && let Some(filled) = if fill.open_as_met {
+                Some(ShiftFill::OpenNumber)
+            } else if let Some(opaque) = fill.opaque {
+                Some(ShiftFill::Opaque(opaque))
+            } else if fill.known {
+                fill.dtype.map(ShiftFill::Class)
+            } else {
+                None
+            }
+            && let Some((rule, said)) = forbids_shift_fill(shifted, filled)
+        {
+            return Ok(Some(rule_refusal_because(rule, &said)));
         }
         // A literal clipped by a struct: Polars reads the struct as the bound of the number it clips
         // through a kernel that borrows the number's series from it, and panics, where it refuses

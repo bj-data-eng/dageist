@@ -105,7 +105,10 @@ fn only_the_operands_the_fill_the_row_count_the_power_the_divisors_and_the_share
             ("Expr.truncdiv", "other", Role::RoundedDivisor),
             ("Expr.x_log_y", "y", Role::Operand),
             ("Expr.xor", "other", Role::Operand),
+            ("LazyFrame.fill_null", "value", Role::Filler),
             ("LazyFrame.quantile", "quantile", Role::Share),
+            ("LazyFrame.shift", "fill_value", Role::Filler),
+            ("LazyFrame.shift", "n", Role::Count),
         ]
     );
 }
@@ -190,6 +193,7 @@ fn a_parameter_that_is_needed_without_being_required_is_one_of_which_a_step_give
             ("Expr.replace", "new"),
             ("Expr.replace_strict", "new"),
             ("Expr.str.replace_many", "replace_with"),
+            ("LazyFrame.fill_null", "value"),
             ("polars.all_horizontal", "exprs"),
             ("polars.any_horizontal", "exprs"),
             ("polars.cum_sum_horizontal", "exprs"),
@@ -291,6 +295,8 @@ fn only_the_parameters_polars_reads_as_one_value_say_how_they_must_be_given_it()
             ("Expr.top_k", "k", catalog::OneValue::Scalar),
             ("Expr.top_k_by", "k", catalog::OneValue::Scalar),
             ("LazyFrame.quantile", "quantile", catalog::OneValue::Scalar),
+            ("LazyFrame.shift", "fill_value", catalog::OneValue::Scalar),
+            ("LazyFrame.shift", "n", catalog::OneValue::Scalar),
             ("polars.date_range", "end", catalog::OneValue::Scalar),
             ("polars.date_range", "start", catalog::OneValue::Scalar),
             ("polars.datetime_range", "end", catalog::OneValue::Scalar),

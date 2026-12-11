@@ -335,6 +335,42 @@ pub enum Rule {
     /// a condition, and the new values of a replacement and its default, where they are moments, are in
     /// one time zone: Polars finds no dtype that two zones have in common.
     MomentsShareAZone,
+    /// The keys that `unique` compares the rows by, where they are typed in as a list, are at least
+    /// one: Polars refuses a list of none, `at least one key is required in a group_by operation`,
+    /// when it collects the rows, whatever they are, and its streaming engine panics on it where
+    /// `keep` is `any`, which is its default, or `first`, in either order of the rows; where `keep` is
+    /// `last` or `none` the streaming engine gives the error the in-memory engine does. A call given no
+    /// list compares the rows by every column.
+    UniqueKeysAreNotEmpty,
+    /// A key of `unique` is not a number or a flag written alone: Python reads the keys of `subset` as
+    /// column names, selectors and expressions, and refuses a number, a float or a flag that is none of
+    /// them, `cannot turn 'int' into selector`, before it asks Polars, whatever the rows. A literal
+    /// given a dtype is an expression, and so is one that is not written alone.
+    UniqueKeyIsNotABareValue,
+    /// `fill_null` is given a value or a strategy, and not both and not neither: Python refuses both,
+    /// `cannot specify both `value` and `strategy``, and neither, `must specify either a fill `value` or
+    /// `strategy``, before it asks Polars, whatever the rows, in the method of an expression and in the
+    /// step alike. A `limit` given alone is neither, and is said so.
+    FillNullTakesAValueOrAStrategy,
+    /// A `limit` of `fill_null` is given beside the strategy `forward` or `backward`, which are the
+    /// strategies it bounds: Python refuses it beside any other strategy, and beside a value,
+    /// `can only specify `limit` when strategy is set to 'backward' or 'forward'`, before it asks
+    /// Polars, whatever the rows.
+    FillNullLimitNeedsADirection,
+    /// The dtype shifted and the dtype of the fill have none in common. A list, an array, a struct,
+    /// a binary, a categorical or an enum is not shifted with a number written without a dtype; a
+    /// binary, a categorical or an enum is shifted with no fill, a text, a null of the dtype Null or
+    /// a value of its own dtype, and with no number, flag, decimal, date, time of day, moment,
+    /// length of time, list, array or struct, written in or given a dtype, nor a null of such a
+    /// dtype; and a value of a binary, a categorical or an enum fills no column but a text, a
+    /// column of the dtype Null and one of its own dtype. Polars' development branch refuses all of
+    /// these when it plans the shift, except a struct shifted with a number written without a
+    /// dtype, which it plans as the dtype of the number, an upcast it marks to raise an error in
+    /// 3.0; Polars 2.2.0 does not refuse any of them when it plans the shift, and when it runs it
+    /// refuses some, panics on some and gives a column for others. A list, an array or a struct
+    /// shifted with a value of a class of the tables is left to the tables, which refuse a text as
+    /// the fill of a list or an array, as Polars does.
+    ShiftFillMeetsTheShiftedDtype,
     /// The values a call meets are one value, which meets each of the others, or as many as one
     /// another: a count that the data or the arguments decide is not the table's rows, and not
     /// another such count it is not known to equal.
@@ -469,7 +505,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 74] = [
+    pub const ALL: [Self; 79] = [
         Self::AngleIsNotOfAStruct,
         Self::AppendWithoutUpcastMeetsOneDtype,
         Self::ArrayCutIsOfAConstant,
@@ -488,6 +524,8 @@ impl Rule {
         Self::EwmKeyMatchesTheValues,
         Self::FieldIsOfTheStruct,
         Self::FieldNamesFitTheStruct,
+        Self::FillNullLimitNeedsADirection,
+        Self::FillNullTakesAValueOrAStrategy,
         Self::FilterPredicateIsBoolean,
         Self::FlatNumberIsNoList,
         Self::FoldedFunctionIsNoJoinKey,
@@ -526,6 +564,7 @@ impl Rule {
         Self::RollingKeyMatchesTheValues,
         Self::RollingMinSamplesFitsTheWindow,
         Self::RollingValuesAreNotAStruct,
+        Self::ShiftFillMeetsTheShiftedDtype,
         Self::StrptimeDtypeIsATime,
         Self::StructArithmeticNeedsNumbers,
         Self::StructIsFilledForwardOrBackward,
@@ -537,6 +576,8 @@ impl Rule {
         Self::TypedListElementsFitTheirDtype,
         Self::TypedListIsGivenAListDtype,
         Self::TypedListMeetsOneDtype,
+        Self::UniqueKeyIsNotABareValue,
+        Self::UniqueKeysAreNotEmpty,
         Self::ValuesMeetInCount,
         Self::WeekMaskHasABusinessDay,
         Self::WeekMaskIsSevenFlags,
@@ -571,6 +612,8 @@ impl Rule {
             Self::EwmKeyMatchesTheValues => "ewm-key-matches-the-values",
             Self::FieldIsOfTheStruct => "field-is-of-the-struct",
             Self::FieldNamesFitTheStruct => "field-names-fit-the-struct",
+            Self::FillNullLimitNeedsADirection => "fill-null-limit-needs-a-direction",
+            Self::FillNullTakesAValueOrAStrategy => "fill-null-takes-a-value-or-a-strategy",
             Self::FilterPredicateIsBoolean => "filter-predicate-is-boolean",
             Self::FlatNumberIsNoList => "flat-number-is-no-list",
             Self::FoldedFunctionIsNoJoinKey => "folded-function-is-no-join-key",
@@ -604,6 +647,7 @@ impl Rule {
             Self::RollingKeyMatchesTheValues => "rolling-key-matches-the-values",
             Self::RollingMinSamplesFitsTheWindow => "rolling-min-samples-fits-the-window",
             Self::RollingValuesAreNotAStruct => "rolling-values-are-not-a-struct",
+            Self::ShiftFillMeetsTheShiftedDtype => "shift-fill-meets-the-shifted-dtype",
             Self::StrptimeDtypeIsATime => "strptime-dtype-is-a-time",
             Self::StructArithmeticNeedsNumbers => "struct-arithmetic-needs-numbers",
             Self::StructIsFilledForwardOrBackward => "struct-is-filled-forward-or-backward",
@@ -613,6 +657,8 @@ impl Rule {
             Self::TypedListElementsFitTheirDtype => "typed-list-elements-fit-their-dtype",
             Self::TypedListIsGivenAListDtype => "typed-list-is-given-a-list-dtype",
             Self::TypedListMeetsOneDtype => "typed-list-meets-one-dtype",
+            Self::UniqueKeyIsNotABareValue => "unique-key-is-not-a-bare-value",
+            Self::UniqueKeysAreNotEmpty => "unique-keys-are-not-empty",
             Self::ValuesMeetInCount => "values-meet-in-count",
             Self::WeekMaskHasABusinessDay => "week-mask-has-a-business-day",
             Self::WeekMaskIsSevenFlags => "week-mask-is-seven-flags",

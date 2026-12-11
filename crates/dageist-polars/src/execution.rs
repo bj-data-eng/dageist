@@ -873,7 +873,9 @@ impl Builder<'_> {
             }
         }
         self.given = dtypes_given;
-        self.built(Arguments::for_entry(entry, given))
+        self.built(
+            Arguments::for_entry(entry, given).map(|arguments| arguments.reading_bare_of(call)),
+        )
     }
 
     fn argument(&mut self, value: &Value) -> Result<Argument, Stop> {

@@ -371,6 +371,12 @@ fn only_the_rows_a_method_counts_and_the_bases_of_log_and_to_integer_are_express
             ("Expr.top_k", "k", Role::Count, DefaultValue::Integer(5)),
             ("Expr.top_k_by", "k", Role::Count, DefaultValue::Integer(5)),
             (
+                "LazyFrame.shift",
+                "n",
+                Role::Count,
+                DefaultValue::Integer(1)
+            ),
+            (
                 "polars.int_range",
                 "start",
                 Role::Plain,

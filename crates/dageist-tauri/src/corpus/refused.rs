@@ -105,6 +105,7 @@ pub(super) fn cause_cases() -> Vec<Case> {
     cases.extend(typed_list_cases());
     cases.extend(week_mask_cases());
     cases.extend(key_cases());
+    cases.extend(unique_cases());
     cases.extend(holidays_cases());
     cases
 }
@@ -217,6 +218,73 @@ fn key_cases() -> Vec<Case> {
                     ("by", Value::Many(vec![key()])),
                     ("reverse", flags(&[true, false])),
                 ],
+            ),
+        },
+    ]
+}
+
+/// The documents of a unique and a fill that Python refuses before it asks Polars, or Polars refuses
+/// when it collects the rows, whatever they are: a unique given a list of no key and one given a key
+/// that is a number written alone, a fill given a value and a strategy, neither, and a limit beside a
+/// value, and a shift of a struct filled with a number. No call at a place gives them: the tables
+/// measure a step by its options and not by the keys, the value or the fill it is given.
+fn unique_cases() -> Vec<Case> {
+    let number = || {
+        Value::Expression(
+            checked_expression(
+                Start::Call(call("polars.lit", vec![("value", Value::Integer(1))])),
+                vec![],
+            )
+            .expect("a number"),
+        )
+    };
+    let struct_column = column_of(Representative::Struct);
+    let shifted = Call::from_parts("Expr.shift", vec![Given::new("fill_value", number())]);
+    vec![
+        Case {
+            name: "a step that keeps each different row once given a list of no key".to_owned(),
+            document: one_step("LazyFrame.unique", vec![("subset", Value::Many(vec![]))]),
+        },
+        Case {
+            name: "a step that keeps each different row once given a number as its key".to_owned(),
+            document: one_step(
+                "LazyFrame.unique",
+                vec![("subset", Value::Many(vec![number()]))],
+            ),
+        },
+        Case {
+            name: "a step that fills the empty values given a value and a strategy".to_owned(),
+            document: one_step(
+                "LazyFrame.fill_null",
+                vec![
+                    ("value", number()),
+                    ("strategy", Value::Choice("forward".to_owned())),
+                ],
+            ),
+        },
+        Case {
+            name: "a step that fills the empty values given neither a value nor a strategy"
+                .to_owned(),
+            document: one_step(
+                "LazyFrame.fill_null",
+                vec![("matches_supertype", Value::Flag(Some(true)))],
+            ),
+        },
+        Case {
+            name: "a step that fills the empty values given a limit beside a value".to_owned(),
+            document: one_step(
+                "LazyFrame.fill_null",
+                vec![("value", number()), ("limit", Value::Integer(1))],
+            ),
+        },
+        Case {
+            name: "a struct shifted with a number as its fill".to_owned(),
+            document: selected(
+                call(
+                    "polars.col",
+                    vec![("name", Value::Columns(vec![struct_column]))],
+                ),
+                vec![shifted],
             ),
         },
     ]

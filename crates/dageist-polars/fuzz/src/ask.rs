@@ -620,7 +620,10 @@ impl<'a> Asking<'a> {
                 }));
             }
         }
-        self.built(Arguments::for_entry(entry_of(call), given))
+        self.built(
+            Arguments::for_entry(entry_of(call), given)
+                .map(|arguments| arguments.reading_bare_of(call)),
+        )
     }
 
     fn argument(&mut self, value: &Value) -> Result<Argument, Stop> {

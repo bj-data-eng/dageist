@@ -287,7 +287,7 @@ fn with_option(
             given.retain(|(key, _)| *key != "on");
         }
         ("LazyFrame.pivot", "values") => given.retain(|(key, _)| *key != "index"),
-        ("Expr.fill_null", "strategy" | "limit") => {
+        ("Expr.fill_null" | "LazyFrame.fill_null", "strategy" | "limit") => {
             given.retain(|(key, _)| *key != "value");
             if name == "limit" {
                 given.push(("strategy", Argument::Choice("forward".to_owned())));
