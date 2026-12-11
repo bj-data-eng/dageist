@@ -34,6 +34,7 @@ mod membership;
 mod null_legacy;
 mod nulls;
 mod open;
+mod output_names;
 mod panic_support;
 mod range_counts;
 mod ranges;
