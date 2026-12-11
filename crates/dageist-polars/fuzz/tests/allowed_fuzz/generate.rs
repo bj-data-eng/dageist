@@ -154,10 +154,14 @@ enum Plain {
     FillNull,
     Clear,
     Unique,
+    Cast,
+    Explode,
+    Unnest,
+    Unpivot,
 }
 
 impl Plain {
-    const ALL: [Self; 27] = [
+    const ALL: [Self; 31] = [
         Self::Reverse,
         Self::Head,
         Self::Limit,
@@ -185,6 +189,10 @@ impl Plain {
         Self::FillNull,
         Self::Clear,
         Self::Unique,
+        Self::Cast,
+        Self::Explode,
+        Self::Unnest,
+        Self::Unpivot,
     ];
 
     const fn id(self) -> &'static str {
@@ -216,6 +224,10 @@ impl Plain {
             Self::FillNull => "LazyFrame.fill_null",
             Self::Clear => "LazyFrame.clear",
             Self::Unique => "LazyFrame.unique",
+            Self::Cast => "LazyFrame.cast",
+            Self::Explode => "LazyFrame.explode",
+            Self::Unnest => "LazyFrame.unnest",
+            Self::Unpivot => "LazyFrame.unpivot",
         }
     }
 }
@@ -228,7 +240,7 @@ impl Host {
     /// The hosts a case is drawn for where no focus names a step: the grouping is drawn only where
     /// `DAGEIST_FUZZ_FOCUS` names `LazyFrame.group_by`, for a campaign without a focus finds
     /// disagreements that the grids and the limits of the grouping do not settle.
-    const ALL: [(usize, Self); 35] = [
+    const ALL: [(usize, Self); 39] = [
         (22, Self::Select),
         (8, Self::WithColumns),
         (16, Self::Filter),
@@ -264,6 +276,10 @@ impl Host {
         (PLAIN_WEIGHT, Self::Plain(Plain::FillNull)),
         (PLAIN_WEIGHT, Self::Plain(Plain::Clear)),
         (PLAIN_WEIGHT, Self::Plain(Plain::Unique)),
+        (PLAIN_WEIGHT, Self::Plain(Plain::Cast)),
+        (PLAIN_WEIGHT, Self::Plain(Plain::Explode)),
+        (PLAIN_WEIGHT, Self::Plain(Plain::Unnest)),
+        (PLAIN_WEIGHT, Self::Plain(Plain::Unpivot)),
     ];
 
     fn step(self) -> &'static str {
@@ -848,6 +864,19 @@ pub fn generate(bytes: &[u8], focus: Option<&Focus>) -> Option<Case> {
         }
         _ => host,
     };
+    // An explode takes a list or an array. Polars refuses any other column only where the table has a
+    // row, and the walk refuses it for every table, as stricter than Polars by design, so the case is
+    // drawn for a list or an array and is a select where the column is another dtype. An unnest of a
+    // column that is no struct is refused by Polars as the walk refuses it, whatever the rows, and is
+    // drawn as it is.
+    let host = match host {
+        Host::Plain(Plain::Explode)
+            if !matches!(receiver, Representative::List(_) | Representative::Array(_)) =>
+        {
+            Host::Select
+        }
+        other => other,
+    };
     let mut generator = Gen {
         draw,
         focus,
@@ -1221,6 +1250,53 @@ impl Gen<'_> {
                     let names = self.names(false);
                     let keys = names.iter().map(|name| column_of(name)).collect();
                     given.push(("subset", Value::Many(keys)));
+                }
+            }
+            Plain::Cast => {
+                // The column `k` is whole numbers, which every dtype below takes of the rows the
+                // tables hold, so that what is asked is the pair and its strictness.
+                let word = self
+                    .draw
+                    .pick(&["Float64", "Float32", "Int32", "UInt8", "String", "Boolean"]);
+                let dtype = DocumentDtype::parse(word, TimeZonePolicy::Validate).expect("a dtype");
+                given.push((
+                    "dtypes",
+                    Value::Pairs(vec![(
+                        Value::Columns(vec!["k".to_owned()]),
+                        Value::Dtype(dtype),
+                    )]),
+                ));
+            }
+            Plain::Explode => given.push(("columns", Value::Columns(vec!["a".to_owned()]))),
+            Plain::Unnest => {
+                if self.draw.chance(70) {
+                    given.push(("columns", Value::Columns(vec!["a".to_owned()])));
+                }
+                if self.draw.chance(50) {
+                    let separator = self.draw.pick(&[".", "_", "::"]);
+                    given.push(("separator", Value::String(separator.to_owned())));
+                }
+            }
+            Plain::Unpivot => {
+                // The columns `k` and `u` are whole numbers, so that the values of the rows have a
+                // dtype whatever the columns of the case are, which the tables hold to what
+                // `coalesce` of them says.
+                if self.draw.chance(70) {
+                    given.push(("on", Value::Columns(vec!["k".to_owned(), "u".to_owned()])));
+                    if self.draw.chance(60) {
+                        given.push(("index", Value::Columns(vec!["g".to_owned()])));
+                    }
+                } else {
+                    given.push(("on", Value::Columns(vec!["k".to_owned()])));
+                    given.push(("index", Value::Columns(vec!["u".to_owned()])));
+                }
+                if self.draw.chance(40) {
+                    let name = self.draw.pick(&["which", "name", "u"]);
+                    given.push(("variable_name", Value::String(name.to_owned())));
+                }
+                if self.draw.chance(40) {
+                    let name = self.draw.pick(&["what", "number", "k"]);
+                    given.push(("value_name", Value::String(name.to_owned())));
                 }
             }
             Plain::GatherEvery => {
@@ -4127,7 +4203,7 @@ mod tests {
     }
 
     /// The identifiers of the steps drawn for themselves, as the generator knows them.
-    const ALL_STEPS: [&str; 27] = [
+    const ALL_STEPS: [&str; 31] = [
         "LazyFrame.reverse",
         "LazyFrame.head",
         "LazyFrame.limit",
@@ -4155,6 +4231,10 @@ mod tests {
         "LazyFrame.fill_null",
         "LazyFrame.clear",
         "LazyFrame.unique",
+        "LazyFrame.cast",
+        "LazyFrame.explode",
+        "LazyFrame.unnest",
+        "LazyFrame.unpivot",
     ];
 
     /// The steps of [`ALL_STEPS`] that the catalogue holds, which the generator draws.

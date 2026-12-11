@@ -405,6 +405,10 @@ const NOT_HELD: &[(&str, &str)] = &[
         "no document the corpus plans takes the angle of a struct, for it edits the documents that are allowed and offers the angle only a number; the grid of the angle of a struct in `struct_angle.rs` holds each cell of it to Polars, which overflows its stack on a struct as the first argument and panics on one as the second",
     ),
     (
+        "unpivot-values-share-a-dtype",
+        "no document the corpus plans unpivots a binary, a categorical or an enum beside a column it has no dtype in common with, for the tables it plans on hold no column of those dtypes; the grid of the unpivot's columns holds each cell of it to Polars, which panics on them where the walk refuses",
+    ),
+    (
         "append-without-upcast-meets-one-dtype",
         "no document the corpus plans appends a column to a column of another dtype with the flag to upcast off; the grids of the lengths hold each cell of it to Polars",
     ),

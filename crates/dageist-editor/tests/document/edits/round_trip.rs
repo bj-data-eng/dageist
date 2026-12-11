@@ -469,7 +469,7 @@ fn value_for(parameter: &dageist_catalog::Parameter) -> Option<Value> {
         Kind::TimeZone => Value::TimeZone(Some("UTC".to_owned())),
         Kind::Table => Value::Table("documents".to_owned()),
         Kind::Path => Value::Path("documents.parquet".to_owned()),
-        Kind::Pairs(..) => return Some(Value::Pairs(Vec::new())),
+        Kind::Pairs(..) | Kind::ColumnDtypes => return Some(Value::Pairs(Vec::new())),
     };
     Some(match parameter.shape() {
         Shape::Many => Value::Many(vec![one]),

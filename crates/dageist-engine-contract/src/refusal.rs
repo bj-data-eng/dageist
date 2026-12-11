@@ -371,6 +371,33 @@ pub enum Rule {
     /// shifted with a value of a class of the tables is left to the tables, which refuse a text as
     /// the fill of a list or an array, as Polars does.
     ShiftFillMeetsTheShiftedDtype,
+    /// The step `explode` is given a column: Polars refuses a list of none, `no columns provided in
+    /// explode`, when it plans the step, whatever the rows, in both its engines.
+    ExplodeTakesAColumn,
+    /// A column of an `explode` is a list or an array: Polars refuses a column of any other dtype,
+    /// `explode` operation not supported for the dtype, once it runs a row, in both its engines, and
+    /// takes it where the table has no row, which the rule refuses all the same.
+    ExplodeTakesListsAndArrays,
+    /// A column of an `unnest` is a struct: Polars refuses a column of any other dtype when it plans
+    /// the step, `invalid dtype: expected 'Struct'`, whatever the rows, in both its engines.
+    UnnestTakesStructs,
+    /// The columns an `unnest` gives are named once: the field of a struct that meets the name of a
+    /// column the step keeps, of a field of another struct it unnests, or the name another field is
+    /// given with the separator, makes a name twice. Polars plans the table with the name once, and
+    /// refuses it when it runs, `column with name has more than one occurrence`, whatever the rows,
+    /// in both its engines.
+    UnnestFieldsMeetNoColumn,
+    /// The names an `unpivot` gives its two columns are not the name of a column of the table, which
+    /// the step reads as `on`, as `index` or leaves out, and are not one name: Polars refuses
+    /// `duplicate column name` when it plans the step, whatever the rows, in both its engines. The
+    /// names it gives them where it is given none are `variable` and `value`.
+    UnpivotNamesMeetNoColumn,
+    /// The columns an `unpivot` turns into the one column of values have a dtype in common, as Polars
+    /// finds it by taking each after the ones before: a binary, a categorical or an enum has one with
+    /// a text, the dtype Null and its own dtype, and with no other. Polars 2.2.0 and its development
+    /// branch panic where they plan an `unpivot` of columns that have none, whatever the rows, in both
+    /// its engines.
+    UnpivotValuesShareADtype,
     /// The values a call meets are one value, which meets each of the others, or as many as one
     /// another: a count that the data or the arguments decide is not the table's rows, and not
     /// another such count it is not known to equal.
@@ -505,7 +532,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 79] = [
+    pub const ALL: [Self; 85] = [
         Self::AngleIsNotOfAStruct,
         Self::AppendWithoutUpcastMeetsOneDtype,
         Self::ArrayCutIsOfAConstant,
@@ -522,6 +549,8 @@ impl Rule {
         Self::ElementOnlyInPivotAggregate,
         Self::EwmDecayIsValid,
         Self::EwmKeyMatchesTheValues,
+        Self::ExplodeTakesAColumn,
+        Self::ExplodeTakesListsAndArrays,
         Self::FieldIsOfTheStruct,
         Self::FieldNamesFitTheStruct,
         Self::FillNullLimitNeedsADirection,
@@ -578,6 +607,10 @@ impl Rule {
         Self::TypedListMeetsOneDtype,
         Self::UniqueKeyIsNotABareValue,
         Self::UniqueKeysAreNotEmpty,
+        Self::UnnestFieldsMeetNoColumn,
+        Self::UnnestTakesStructs,
+        Self::UnpivotNamesMeetNoColumn,
+        Self::UnpivotValuesShareADtype,
         Self::ValuesMeetInCount,
         Self::WeekMaskHasABusinessDay,
         Self::WeekMaskIsSevenFlags,
@@ -659,6 +692,12 @@ impl Rule {
             Self::TypedListMeetsOneDtype => "typed-list-meets-one-dtype",
             Self::UniqueKeyIsNotABareValue => "unique-key-is-not-a-bare-value",
             Self::UniqueKeysAreNotEmpty => "unique-keys-are-not-empty",
+            Self::UnnestFieldsMeetNoColumn => "unnest-fields-meet-no-column",
+            Self::UnnestTakesStructs => "unnest-takes-structs",
+            Self::UnpivotNamesMeetNoColumn => "unpivot-names-meet-no-column",
+            Self::ExplodeTakesListsAndArrays => "explode-takes-lists-and-arrays",
+            Self::ExplodeTakesAColumn => "explode-takes-a-column",
+            Self::UnpivotValuesShareADtype => "unpivot-values-share-a-dtype",
             Self::ValuesMeetInCount => "values-meet-in-count",
             Self::WeekMaskHasABusinessDay => "week-mask-has-a-business-day",
             Self::WeekMaskIsSevenFlags => "week-mask-is-seven-flags",

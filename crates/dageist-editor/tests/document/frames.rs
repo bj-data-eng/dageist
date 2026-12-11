@@ -1,7 +1,9 @@
 //! What the walk decides about the column kinds a frame operation examines.
 
 use dageist_editor::document::Document;
-use dageist_engine_contract::{Dtype, Inputs, RefusalSource, Stage, TimeZonePolicy};
+use dageist_engine_contract::{
+    Dtype, Field, Inputs, RefusalSource, Stage, TimeUnit, TimeZonePolicy,
+};
 use serde_json::{Value, json};
 
 use crate::support::{RequestContext, call, chain, document, engine_context, field, schema, step};
@@ -491,4 +493,661 @@ fn a_clear_holds_a_count_and_no_expression() {
             .refusal()
             .is_none()
     );
+}
+
+/// The rule a refusal comes from and the place it is at, as `rule_of` reads them, for a step of the
+/// table of `source`.
+fn rule_over(text: &str, source: &dageist_engine_contract::Schema) -> Option<(String, String)> {
+    rule_of(&walked_over(text, source))
+}
+
+fn pairs_of(entries: &[(&str, &str)]) -> Value {
+    json!({ "pairs": entries
+        .iter()
+        .map(|(name, dtype)| json!([{ "columns": [name] }, { "dtype": dtype }]))
+        .collect::<Vec<_>>() })
+}
+
+/// A cast is judged for each pair by what the tables say of `Expr.cast` of that column to that dtype,
+/// at the pair that is refused.
+#[test]
+fn a_cast_is_judged_for_each_pair_by_the_cast_of_its_column() {
+    let table = schema([
+        ("a", Dtype::Int64),
+        ("d", Dtype::Date),
+        ("s", Dtype::String),
+    ]);
+    let cast =
+        |dtypes: Value| walked_over(&one("LazyFrame.cast", json!({ "dtypes": dtypes })), &table);
+    // A whole number and a text cast to a float and a date to text, as the method of an expression does.
+    let fine = cast(pairs_of(&[("a", "Float64"), ("d", "String")]));
+    assert!(
+        fine.refusal().is_none(),
+        "{:?}",
+        fine.refusal().map(|found| found.refusal().to_string())
+    );
+    // A date cast to a flag is refused, at the pair that holds it, whatever the pair before it.
+    let walk = cast(pairs_of(&[("a", "Float64"), ("d", "Boolean")]));
+    let refusal = walk.refusal().expect("a date is not cast to a flag");
+    assert_eq!(
+        refusal.place().to_string(),
+        "step \"s\", dtypes entry 2 value"
+    );
+    assert_eq!(
+        refusal.refusal().source(),
+        RefusalSource::Polars(Stage::Rows)
+    );
+    assert!(
+        refusal
+            .refusal()
+            .reason()
+            .contains("casting from Date to Boolean"),
+        "{}",
+        refusal.refusal().reason()
+    );
+    // A list is a target a document writes: a list is cast to a list of another element, and a whole
+    // number is refused one, as Python Polars 2.2.0 does (`casting from Int64 to list type is not
+    // supported`).
+    let lists = schema([
+        ("a", Dtype::Int64),
+        ("l", Dtype::List(Box::new(Dtype::Int64))),
+    ]);
+    let cast_lists = |word: &str, name: &str| {
+        walked_over(
+            &one(
+                "LazyFrame.cast",
+                json!({ "dtypes": pairs_of(&[(name, word)]) }),
+            ),
+            &lists,
+        )
+    };
+    for word in ["List(Int64)", "List(String)"] {
+        assert!(cast_lists(word, "l").refusal().is_none(), "{word}");
+        let walk = cast_lists(word, "a");
+        let refusal = walk.refusal().expect("a number is not cast to a list");
+        assert!(
+            refusal.refusal().reason().contains("to list type"),
+            "{}",
+            refusal.refusal().reason()
+        );
+    }
+    // A column the table does not have is no pair the walk judges, as it checks no name of a step.
+    assert!(cast(pairs_of(&[("nope", "Boolean")])).refusal().is_none());
+    // No pair casts nothing.
+    assert!(cast(json!({ "pairs": [] })).refusal().is_none());
+}
+
+/// One dtype casts every column, so a column that cannot be cast to it refuses the step, and the
+/// refusal is at the dtype.
+#[test]
+fn a_cast_of_one_dtype_is_judged_for_every_column() {
+    let table = schema([("a", Dtype::Int64), ("d", Dtype::Date)]);
+    let cast = |word: &str, strict: Option<bool>| {
+        let mut given = json!({ "dtypes": { "dtype": word } });
+        if let Some(strict) = strict {
+            given["strict"] = json!({ "flag": strict });
+        }
+        walked_over(&one("LazyFrame.cast", given), &table)
+    };
+    assert!(cast("String", None).refusal().is_none());
+    let walk = cast("Boolean", None);
+    let refusal = walk.refusal().expect("a date is not cast to a flag");
+    assert_eq!(refusal.place().to_string(), "step \"s\", dtypes");
+    // How strict the cast is does not change what the tables say of a conversion that is
+    // never supported.
+    assert!(cast("Boolean", Some(false)).refusal().is_some());
+}
+
+/// A column that is no list or array is refused by the rule, at the parameter that names it.
+#[test]
+fn an_explode_is_refused_a_column_that_is_no_list_or_array() {
+    let table = schema([
+        ("k", Dtype::Int64),
+        ("l", Dtype::List(Box::new(Dtype::Int64))),
+        ("a", Dtype::Array(Box::new(Dtype::String), 2)),
+        ("t", Dtype::Struct(Vec::new())),
+    ]);
+    let explode = |given: Value| rule_over(&one("LazyFrame.explode", given), &table);
+    assert_eq!(explode(json!({ "columns": columns(&["l"]) })), None);
+    assert_eq!(explode(json!({ "columns": columns(&["l", "a"]) })), None);
+    assert_eq!(
+        explode(json!({ "columns": columns(&["k"]) })),
+        Some((
+            "explode-takes-lists-and-arrays".to_owned(),
+            "step \"s\", columns".to_owned()
+        ))
+    );
+    // The columns that follow are held to it as the first is, at their own parameter.
+    assert_eq!(
+        explode(
+            json!({ "columns": { "columns": ["l"] }, "more_columns": { "many": [{ "columns": ["t"] }] } })
+        ),
+        Some((
+            "explode-takes-lists-and-arrays".to_owned(),
+            "step \"s\", more_columns".to_owned()
+        ))
+    );
+    // A column the table does not have is judged by Polars, which the walk leaves to the rows.
+    assert_eq!(explode(json!({ "columns": columns(&["nope"]) })), None);
+}
+
+/// A column of an unnest is a struct, and what it makes meets no column.
+#[test]
+fn an_unnest_is_refused_a_column_that_is_no_struct_and_a_name_it_makes_twice() {
+    let fields = |names: &[&str]| {
+        Dtype::Struct(
+            names
+                .iter()
+                .map(|name| dageist_engine_contract::Field::new((*name).to_owned(), Dtype::Int64))
+                .collect(),
+        )
+    };
+    let table = schema([
+        ("k", Dtype::Int64),
+        ("s", fields(&["x", "y"])),
+        ("t", fields(&["y"])),
+        ("x", Dtype::Int64),
+    ]);
+    let unnest = |given: Value| rule_over(&one("LazyFrame.unnest", given), &table);
+    assert_eq!(
+        unnest(json!({ "columns": columns(&["k"]) })),
+        Some((
+            "unnest-takes-structs".to_owned(),
+            "step \"s\", columns".to_owned()
+        ))
+    );
+    // A field named as a column the step keeps, and one named as the field of another struct.
+    assert_eq!(
+        unnest(json!({ "columns": columns(&["s"]) })).map(|found| found.0),
+        Some("unnest-fields-meet-no-column".to_owned())
+    );
+    assert_eq!(
+        unnest(json!({ "columns": { "columns": ["t"] }, "more_columns": { "many": [{ "columns": ["s"] }] } }))
+            .map(|found| found.0),
+        Some("unnest-fields-meet-no-column".to_owned())
+    );
+    // The separator tells the fields of a struct apart from the columns it meets.
+    assert_eq!(
+        unnest(json!({ "columns": { "columns": ["s"] }, "separator": { "string": "_" } })),
+        None
+    );
+    // Where none is named, every struct is, and the columns of the others are kept.
+    assert_eq!(
+        unnest(json!({})).map(|found| found.0),
+        Some("unnest-fields-meet-no-column".to_owned())
+    );
+    assert_eq!(unnest(json!({ "separator": { "string": "_" } })), None);
+    // A column that is unnested does not keep its own name, so its own field of that name is fine.
+    let same = schema([("s", fields(&["s"])), ("u", Dtype::Int64)]);
+    assert_eq!(
+        rule_over(
+            &one("LazyFrame.unnest", json!({ "columns": columns(&["s"]) })),
+            &same
+        ),
+        None
+    );
+}
+
+/// The names an unpivot gives are two names, and no column of the table, whether the step reads it as
+/// `on`, as `index` or leaves it out.
+#[test]
+fn an_unpivot_is_refused_a_name_that_is_a_column_or_the_name_of_the_other() {
+    let table = schema([
+        ("k", Dtype::Int64),
+        ("a", Dtype::Int64),
+        ("value", Dtype::Int64),
+    ]);
+    let unpivot = |given: Value| rule_over(&one("LazyFrame.unpivot", given), &table);
+    // The default name `value` is the name of a column.
+    assert_eq!(
+        unpivot(json!({ "on": { "columns": ["a"] } })),
+        Some((
+            "unpivot-names-meet-no-column".to_owned(),
+            "step \"s\"".to_owned()
+        ))
+    );
+    assert_eq!(
+        unpivot(json!({ "on": { "columns": ["a"] }, "value_name": { "string": "what" } })),
+        None
+    );
+    assert_eq!(
+        unpivot(json!({ "variable_name": { "string": "k" }, "value_name": { "string": "what" } })),
+        Some((
+            "unpivot-names-meet-no-column".to_owned(),
+            "step \"s\", variable_name".to_owned()
+        ))
+    );
+    assert_eq!(
+        unpivot(json!({ "variable_name": { "string": "v" }, "value_name": { "string": "v" } })),
+        Some((
+            "unpivot-names-meet-no-column".to_owned(),
+            "step \"s\", value_name".to_owned()
+        ))
+    );
+}
+
+/// The values of an unpivot are what the tables say of the columns it turns into rows, met as the
+/// values of a `coalesce` are.
+#[test]
+fn an_unpivot_is_judged_by_what_its_columns_are_together() {
+    let table = schema([
+        ("k", Dtype::Int64),
+        ("a", Dtype::Int64),
+        ("b", Dtype::Float64),
+        ("d", Dtype::Date),
+        (
+            "r",
+            Dtype::Duration(dageist_engine_contract::TimeUnit::Microseconds),
+        ),
+    ]);
+    let unpivot = |on: &[&str]| {
+        walked_over(
+            &one(
+                "LazyFrame.unpivot",
+                json!({ "on": { "columns": on }, "index": { "columns": ["k"] } }),
+            ),
+            &table,
+        )
+    };
+    assert!(unpivot(&["a", "b"]).refusal().is_none());
+    assert!(unpivot(&["a"]).refusal().is_none());
+    let walk = unpivot(&["d", "r"]);
+    let refusal = walk
+        .refusal()
+        .expect("a date and a length of time are no one dtype");
+    assert_eq!(refusal.place().to_string(), "step \"s\", on");
+}
+
+/// Where the tables give the dtype two unequal columns meet in, an unpivot of them is known, with or
+/// without a column after them: the walk marks the step not known only where the tables cannot say what
+/// the two meet in. The expectations are what Python Polars 2.2.0 plans for the same dtypes (`unpivot`
+/// of columns of no rows): the dtype of the values of each is exact, a float, the moment that a date
+/// meets, the decimal of the wider precision and scale, and a whole number of 128 bits.
+#[test]
+fn an_unpivot_of_unequal_columns_the_tables_meet_is_known_wherever_it_stands() {
+    let table = schema([
+        ("k", Dtype::Int64),
+        ("i", Dtype::Int64),
+        ("u", Dtype::UInt64),
+        ("f", Dtype::Float64),
+        ("d", Dtype::Date),
+        ("t", Dtype::Datetime(TimeUnit::Milliseconds, None)),
+        ("m1", Dtype::Decimal(5, 1)),
+        ("m2", Dtype::Decimal(10, 3)),
+    ]);
+    let unpivoted = |on: &[&str]| {
+        walked_over(
+            &one(
+                "LazyFrame.unpivot",
+                json!({ "on": { "columns": on }, "index": { "columns": ["k"] } }),
+            ),
+            &table,
+        )
+    };
+    for on in [
+        vec!["i", "f"],
+        vec!["f", "i"],
+        vec!["i", "f", "i"],
+        vec!["i", "f", "f", "u"],
+        vec!["d", "t"],
+        vec!["t", "d"],
+        vec!["d", "t", "d"],
+        vec!["m1", "m2"],
+        vec!["m2", "m1"],
+        vec!["m1", "m2", "m1"],
+        vec!["i", "u"],
+        vec!["u", "i"],
+        vec!["i", "u", "i"],
+    ] {
+        let walk = unpivoted(&on);
+        assert_eq!(walk.refusal(), None, "{on:?}");
+        assert_eq!(walk.not_known(), None, "{on:?}");
+    }
+}
+
+/// An explode takes at least one column: a list of none, and none in `more_columns` either, is
+/// refused by its rule, while a column in `more_columns` makes up for a list of none, since Python
+/// takes the union of the selectors of both. A name written twice is one column.
+#[test]
+fn an_explode_is_refused_no_column_and_reads_a_name_written_twice_as_one() {
+    let table = schema([
+        ("k", Dtype::Int64),
+        ("l", Dtype::List(Box::new(Dtype::Int64))),
+    ]);
+    let explode = |given: Value| rule_over(&one("LazyFrame.explode", given), &table);
+    assert_eq!(
+        explode(json!({ "columns": columns(&[]) })),
+        Some((
+            "explode-takes-a-column".to_owned(),
+            "step \"s\", columns".to_owned()
+        ))
+    );
+    assert_eq!(
+        explode(
+            json!({ "columns": columns(&[]), "more_columns": { "many": [{ "columns": [] }] } })
+        )
+        .map(|found| found.0),
+        Some("explode-takes-a-column".to_owned())
+    );
+    assert_eq!(
+        explode(
+            json!({ "columns": columns(&[]), "more_columns": { "many": [{ "columns": ["l"] }] } })
+        ),
+        None
+    );
+    assert_eq!(explode(json!({ "columns": columns(&["l", "l"]) })), None);
+    // The second place a column is named is the one that is not refused when the first is.
+    assert_eq!(
+        explode(json!({ "columns": columns(&["k", "k"]) })),
+        Some((
+            "explode-takes-lists-and-arrays".to_owned(),
+            "step \"s\", columns".to_owned()
+        ))
+    );
+    // A name written as a pattern picks columns the walk does not read.
+    assert_eq!(explode(json!({ "columns": columns(&["^l$"]) })), None);
+    assert_eq!(explode(json!({ "columns": columns(&["^k$"]) })), None);
+}
+
+/// An unnest reads a struct written twice as one, a list of none as unnesting none, and a pattern as
+/// picking columns the walk does not read.
+#[test]
+fn an_unnest_reads_a_name_written_twice_as_one_and_a_list_of_none_as_none() {
+    let fields = |names: &[&str]| {
+        Dtype::Struct(
+            names
+                .iter()
+                .map(|name| dageist_engine_contract::Field::new((*name).to_owned(), Dtype::Int64))
+                .collect(),
+        )
+    };
+    let table = schema([
+        ("s", fields(&["x"])),
+        ("t", fields(&["x"])),
+        ("n", Dtype::Int64),
+    ]);
+    let unnest = |given: Value| rule_over(&one("LazyFrame.unnest", given), &table);
+    assert_eq!(unnest(json!({ "columns": columns(&["s", "s"]) })), None);
+    assert_eq!(
+        unnest(
+            json!({ "columns": columns(&["s"]), "more_columns": { "many": [{ "columns": ["s"] }] } })
+        ),
+        None
+    );
+    // A list of none unnests none, where none given unnests every struct, whose fields meet.
+    assert_eq!(unnest(json!({ "columns": columns(&[]) })), None);
+    assert_eq!(
+        unnest(json!({})).map(|found| found.0),
+        Some("unnest-fields-meet-no-column".to_owned())
+    );
+    // Two structs whose fields meet are refused wherever each is written.
+    assert_eq!(
+        unnest(json!({ "columns": columns(&["s"]), "more_columns": { "many": [{ "columns": ["t"] }] } }))
+            .map(|found| found.0),
+        Some("unnest-fields-meet-no-column".to_owned())
+    );
+    assert_eq!(
+        unnest(
+            json!({ "columns": columns(&[]), "more_columns": { "many": [{ "columns": ["t"] }] } })
+        ),
+        None
+    );
+    // A pattern picks columns the walk does not read, so the names they make are left to Polars.
+    assert_eq!(unnest(json!({ "columns": columns(&["^s$", "t"]) })), None);
+}
+
+/// The values of an unpivot meet by the supertype Polars finds one pair after another, starting from
+/// the dtype Null, and fails to find one for a binary, a categorical and an enum beside a dtype of
+/// another kind, which it panics on instead of refusing.
+#[test]
+fn an_unpivot_of_a_binary_a_categorical_or_an_enum_is_refused_where_polars_finds_no_supertype() {
+    let opaque = |name: &str, display: &str| Dtype::Unclassified {
+        name: name.to_owned(),
+        display: display.to_owned(),
+    };
+    let table = schema([
+        ("k", Dtype::Int64),
+        ("a", Dtype::Int64),
+        ("b", opaque("Binary", "binary")),
+        ("c", opaque("Categorical", "cat")),
+        ("e", opaque("Enum", "enum")),
+        ("s", Dtype::String),
+        ("n", Dtype::Null),
+        ("d", Dtype::Date),
+        ("b2", opaque("Binary", "binary")),
+    ]);
+    let unpivot = |on: &[&str]| {
+        walked_over(
+            &one(
+                "LazyFrame.unpivot",
+                json!({ "on": { "columns": on }, "index": { "columns": ["k"] } }),
+            ),
+            &table,
+        )
+    };
+    let rule = |on: &[&str]| rule_of(&unpivot(on)).map(|found| found.0);
+    let refused = Some("unpivot-values-share-a-dtype".to_owned());
+    // A binary beside a whole number, a date, a categorical or an enum.
+    for on in [
+        ["b", "a"],
+        ["a", "b"],
+        ["b", "d"],
+        ["b", "c"],
+        ["c", "e"],
+        ["c", "a"],
+        ["e", "a"],
+    ] {
+        assert_eq!(rule(&on), refused, "{on:?}");
+    }
+    // The same dtype twice, the dtype Null beside any, and one column alone.
+    for on in [["b", "b2"], ["n", "b"], ["b", "n"], ["c", "c"], ["e", "n"]] {
+        assert_eq!(rule(&on), None, "{on:?}");
+    }
+    assert_eq!(rule(&["b"]), None);
+    // A text beside a categorical or an enum meets as a text, and beside a binary as a binary, which
+    // a number after them has none with, whichever of the two comes first.
+    assert_eq!(rule(&["c", "s"]), None);
+    assert_eq!(rule(&["e", "s"]), None);
+    assert_eq!(rule(&["b", "s"]), None);
+    assert_eq!(rule(&["c", "s", "a"]), None);
+    assert_eq!(rule(&["s", "e", "a"]), None);
+    assert_eq!(rule(&["b", "s", "a"]), refused);
+    assert_eq!(rule(&["s", "b", "a"]), refused);
+    // Where `on` is left out, the columns that are no index are the values.
+    let walk = walked_over(
+        &one(
+            "LazyFrame.unpivot",
+            json!({ "index": { "columns": ["k"] } }),
+        ),
+        &table,
+    );
+    assert_eq!(
+        rule_of(&walk).map(|found| found.0),
+        Some("unpivot-values-share-a-dtype".to_owned())
+    );
+    // A pattern picks columns the walk does not read.
+    let walk = walked_over(
+        &one(
+            "LazyFrame.unpivot",
+            json!({ "on": { "columns": ["^b$", "a"] } }),
+        ),
+        &table,
+    );
+    assert!(walk.refusal().is_none());
+}
+
+/// Polars finds the dtype of the values of an unpivot by taking each column's dtype, in the order the
+/// step names them, with what it found for the columns before it, whatever their number: three columns
+/// that every two have a dtype in common may have none all three, and the order decides some, which the
+/// walk follows by folding the pairs through what the tables say of two columns met. The expectations
+/// are what Python Polars 2.2.0 plans for the same dtypes (`unpivot` of columns of no rows).
+#[test]
+fn an_unpivot_of_any_number_of_columns_is_refused_where_polars_folds_their_dtypes_to_none() {
+    let opaque = |name: &str, display: &str| Dtype::Unclassified {
+        name: name.to_owned(),
+        display: display.to_owned(),
+    };
+    let list = || Dtype::List(Box::new(Dtype::Int64));
+    let table = schema([
+        ("k", Dtype::Int64),
+        ("i", Dtype::Int64),
+        ("i2", Dtype::Int64),
+        ("u", Dtype::UInt64),
+        ("f", Dtype::Float32),
+        ("d", Dtype::Date),
+        ("t", Dtype::Datetime(TimeUnit::Microseconds, None)),
+        ("l", list()),
+        ("s", Dtype::String),
+        ("n", Dtype::Null),
+        ("b", opaque("Binary", "binary")),
+        ("c", opaque("Categorical", "cat")),
+        (
+            "z1",
+            Dtype::Datetime(TimeUnit::Microseconds, Some("UTC".to_owned())),
+        ),
+        (
+            "z2",
+            Dtype::Datetime(TimeUnit::Microseconds, Some("Asia/Tokyo".to_owned())),
+        ),
+        ("a2", Dtype::Array(Box::new(Dtype::Int64), 2)),
+    ]);
+    let refuses = |on: &[&str]| {
+        walked_over(
+            &one(
+                "LazyFrame.unpivot",
+                json!({ "on": { "columns": on }, "index": { "columns": ["k"] } }),
+            ),
+            &table,
+        )
+        .refusal()
+        .is_some()
+    };
+    // No dtype in common for three, though every two have one: whole numbers of each signedness
+    // meet as a whole number of 128 bits, which has none with a date or a moment.
+    for on in [["i", "u", "d"], ["u", "i", "t"]] {
+        assert!(refuses(&on), "{on:?}");
+    }
+    // The same three in the order that has one, and in another that gives another: the order decides.
+    for on in [["d", "u", "i"], ["i", "d", "u"]] {
+        assert!(!refuses(&on), "{on:?}");
+    }
+    // A list in any place among three, and in the fourth place.
+    for on in [["i", "i2", "l"], ["i", "l", "i2"], ["l", "i", "i2"]] {
+        assert!(refuses(&on), "{on:?}");
+    }
+    // A text plans as the dtype of the value but cannot take a list when the rows run.
+    assert!(refuses(&["s", "s", "l"]));
+    assert!(refuses(&["l", "l", "i"]));
+    assert!(refuses(&["i", "i2", "i", "l"]));
+    assert!(refuses(&["a2", "a2", "i"]));
+    // Two zones beside each other, or with a date or the same zone between them, and a moment with
+    // no zone beside one with.
+    for on in [
+        ["z1", "z1", "z2"],
+        ["z1", "d", "z2"],
+        ["d", "z1", "z2"],
+        ["t", "z1", "z1"],
+    ] {
+        assert!(refuses(&on), "{on:?}");
+    }
+    // What has a dtype in common with the dtype the others found, as a text has with anything.
+    for on in [
+        ["f", "i", "u"],
+        ["i", "i2", "i"],
+        ["i", "s", "b"],
+        ["c", "s", "b"],
+        ["s", "c", "i"],
+        ["n", "i", "u"],
+    ] {
+        assert!(!refuses(&on), "{on:?}");
+    }
+    // A binary, a categorical and an enum meet a text, the dtype Null and their own dtype, whatever
+    // comes before them, and what a text met is the dtype of the text for the rest.
+    for on in [["i", "b", "s"], ["b", "s", "c"], ["n", "i", "b"]] {
+        assert!(refuses(&on), "{on:?}");
+    }
+    assert!(refuses(&["i", "s", "b", "i2"]));
+    assert!(!refuses(&["i", "s", "s", "b", "s"]));
+}
+
+/// What two arrays of other widths, or two structs of other fields, meet in is not known to the tables,
+/// so an unpivot of them is neither refused nor allowed as known: the walk says the step is not known,
+/// with the words the coalesce of the same two gives, wherever they stand among the columns, and a
+/// column after them is not judged against a dtype the walk does not have. Polars 2.2.0 plans the
+/// arrays and panics at the plan of the structs of fields that have no dtype in common, with a date or
+/// a whole number after either, and of a whole number and a decimal with a date after them.
+#[test]
+fn an_unpivot_of_arrays_of_other_widths_or_structs_of_other_fields_is_not_known() {
+    let table = schema([
+        ("k", Dtype::Int64),
+        ("i", Dtype::Int64),
+        ("d", Dtype::Date),
+        ("m", Dtype::Decimal(5, 1)),
+        ("a2", Dtype::Array(Box::new(Dtype::Int64), 2)),
+        ("a3", Dtype::Array(Box::new(Dtype::Int64), 3)),
+        ("s1", Dtype::Struct(vec![Field::new("x", Dtype::Int64)])),
+        (
+            "s2",
+            Dtype::Struct(vec![Field::new("x", Dtype::List(Box::new(Dtype::Int64)))]),
+        ),
+    ]);
+    let unpivoted = |on: &[&str]| {
+        walked_over(
+            &one(
+                "LazyFrame.unpivot",
+                json!({ "on": { "columns": on }, "index": { "columns": ["k"] } }),
+            ),
+            &table,
+        )
+    };
+    for (on, said) in [
+        (vec!["a2", "a3"], "width"),
+        (vec!["a2", "a3", "d"], "width"),
+        (vec!["a2", "a3", "i"], "width"),
+        (vec!["s1", "s2"], "fields"),
+        (vec!["s1", "s2", "i"], "fields"),
+        // A whole number beside a decimal meets in a decimal of a precision the tables do not say:
+        // Polars gives 38 digits for a number of 64 bits and the decimal's own for one of 8, and
+        // plans no dtype for it and a date after it.
+        (vec!["i", "m"], "unpivot meet"),
+        (vec!["i", "m", "d"], "unpivot meet"),
+    ] {
+        let walk = unpivoted(&on);
+        assert_eq!(walk.refusal(), None, "{on:?}");
+        assert!(
+            walk.not_known().is_some_and(|reason| reason.contains(said)),
+            "{on:?}: {:?}",
+            walk.not_known()
+        );
+    }
+    // The same width and the same fields meet in themselves, which the walk knows.
+    for on in [vec!["a2", "a2", "a2"], vec!["s1", "s1", "s1"]] {
+        let walk = unpivoted(&on);
+        assert_eq!(walk.refusal(), None, "{on:?}");
+        assert_eq!(walk.not_known(), None, "{on:?}");
+    }
+    // A struct beside a number is refused whatever its fields: Polars 2.2.0 meets a number and a
+    // struct of one field as the struct, which the tables, measured on a struct of two, do not say,
+    // so the walk is stricter there by design.
+    for on in [vec!["i", "s1"], vec!["s1", "i"]] {
+        assert!(unpivoted(&on).refusal().is_some(), "{on:?}");
+    }
+}
+
+/// How strict a cast is changes what the tables say of it: the same pair is judged as the cast of an
+/// expression that is strict where `strict` is not given or is true, and as one that is not where
+/// it is false.
+#[test]
+fn a_cast_is_judged_as_strict_or_not_as_it_is_given() {
+    let table = schema([("s", Dtype::String)]);
+    let cast = |strict: Option<bool>| {
+        let mut given = json!({ "dtypes": pairs_of(&[("s", "Int64")]) });
+        if let Some(strict) = strict {
+            given["strict"] = json!({ "flag": strict });
+        }
+        walked_over(&one("LazyFrame.cast", given), &table)
+    };
+    assert!(cast(None).refusal().is_some());
+    assert!(cast(Some(true)).refusal().is_some());
+    assert!(cast(Some(false)).refusal().is_none());
 }

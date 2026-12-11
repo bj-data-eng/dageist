@@ -209,6 +209,10 @@ fn specimen(entry: &Entry, name: &str, kind: Kind, frames: &Frames) -> Argument 
             specimen(entry, name, *key, frames),
             specimen(entry, name, *value, frames),
         )]),
+        Kind::ColumnDtypes => Argument::Pairs(vec![(
+            specimen(entry, name, Kind::Column, frames),
+            specimen(entry, name, Kind::Dtype, frames),
+        )]),
     }
 }
 

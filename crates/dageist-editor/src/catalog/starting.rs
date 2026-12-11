@@ -98,7 +98,7 @@ pub(crate) fn start_setting(parameter: &Parameter) -> Setting {
         return Setting::List(vec![Setting::ToGive]);
     }
     match parameter.kind() {
-        Kind::Pairs(..) => Setting::Pairs(Vec::new()),
+        Kind::Pairs(..) | Kind::ColumnDtypes => Setting::Pairs(Vec::new()),
         Kind::Flag => Setting::Flag(!matches!(
             parameter.default().value(),
             DefaultValue::Flag(true)
@@ -276,7 +276,8 @@ pub fn start_step(entry: &Entry, frame: &StepFrame<'_>) -> Option<StepStart> {
                 links: vec![start_link(catalog_entry(GROUP_FINISH)?)?],
             });
         }
-        "LazyFrame.drop" => vec![start_of("columns")?],
+        "LazyFrame.drop" | "LazyFrame.explode" => vec![start_of("columns")?],
+        "LazyFrame.cast" => vec![start_of("dtypes")?],
         "LazyFrame.fill_nan" => vec![start_of("value")?],
         "LazyFrame.quantile" => vec![start_of("quantile")?],
         "LazyFrame.fill_null" => vec![("strategy", Setting::Word(FILL_BY.to_owned()))],
@@ -305,6 +306,8 @@ pub fn start_step(entry: &Entry, frame: &StepFrame<'_>) -> Option<StepStart> {
         | "LazyFrame.clear"
         | "LazyFrame.shift"
         | "LazyFrame.unique"
+        | "LazyFrame.unnest"
+        | "LazyFrame.unpivot"
         | "LazyFrame.with_row_index" => Vec::new(),
         _ => return None,
     };

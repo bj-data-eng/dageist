@@ -1814,12 +1814,14 @@ probe is in [the how-to](how-to.md#ask-polars-only-a-size-you-have-counted).
 
 ### The Steps That Cut And Number A Table
 
-Twenty-nine more steps of a lazy frame are in the family Steps beside `filter`, `sort` and `rename`, each
+Thirty-three more steps of a lazy frame are in the family Steps beside `filter`, `sort` and `rename`, each
 under Polars' own name: `reverse`, `head`, `limit`, `tail`, `slice`, `first`, `last` and `gather_every`
 keep some of the rows, `top_k` and `bottom_k` keep the rows whose keys rank highest or lowest, `unique` keeps each
 different row once, `clear` keeps the schema and holds no row or rows of nulls, `drop` removes columns, `drop_nulls` and `drop_nans` drop the rows that hold a
 null or a NaN, `fill_nan` fills the NaN of the floating-point columns, `fill_null` fills the empty values of the
-columns it picks, `shift` moves every column down or up, and `with_row_index` puts a count of
+columns it picks, `shift` moves every column down or up, `cast` converts columns to other dtypes, `explode` turns
+the elements of a list or an array into rows, `unnest` turns the fields of a struct into columns, `unpivot` turns
+columns into rows of a name and a value, and `with_row_index` puts a count of
 the rows first, and the ten frame aggregates `max`, `min`, `mean`, `median`, `sum`, `std`, `var`, `quantile`,
 `null_count` and `count` reduce every column to one value. They are built as Python Polars 2.2.0 builds them, and
 the hints are where the plain words go.
@@ -1873,15 +1875,8 @@ What Polars does with each is what the document tests say, and some of it is not
   zero or above it. Polars refuses a name that a column of the table has already, with `duplicate column
   name`.
 
-The other methods of a lazy frame that cut or reshape a table are not catalogued yet, each with its
-reason in `left_out.rs`:
-
-- `cast` takes a dtype for each column, a pair no view draws yet, and is judged by the tables of `Expr.cast`
-  for every pair. A step that is judged by the table of a method for each of its columns, with the arguments it gives
-  each, is a shape of its own, of which `drop_nans` is the case with no argument, `quantile` the case of one share for
-  every column, and `shift` and `fill_null` the cases of the columns that Python runs the method over.
-- `explode` refuses any column that is no list or array, which no table measures, and `polars.concat` takes
-  several tables, which no step takes.
+`polars.concat` takes several tables, which no step takes, and is not catalogued yet, with its reason in
+`left_out.rs`.
 
 #### The Frame Aggregates
 
@@ -1991,6 +1986,89 @@ the rest are as they are. A value given a dtype ignores the setting.
 | `fill_null` of a number | the columns it fills keep their dtype, a decimal becomes a decimal of 38 digits and the scale it had and a column of `Null` an `Int32`; the rest are as they are |
 | `fill_null` of a number with a fraction | a column of whole numbers, or a decimal, or of `Null`, becomes a `Float64`; a float is as it is; the rest are as they are |
 | `fill_null` of a flag | a column of `Null` becomes a `Boolean`; the rest are as they are |
+
+#### The Steps That Cast, Explode, Unnest And Unpivot
+
+`cast`, `explode`, `unnest` and `unpivot` are built as Python builds them, from the native methods of the frame, and each
+changes the dtypes of the table as Polars plans them.
+
+- `cast` takes `dtypes`, which Python reads as a mapping of a column to its dtype, and calls the native `cast` of each pair, or as
+  one dtype, and calls `cast_all`, which is the same for every column. It also takes `strict`, true unless it is given as `False`.
+  Each pair is the method of an expression, `col(name).cast(dtype, strict=strict)`, so the walk asks the tables of `Expr.cast`
+  of that column to that dtype, through a select it walks as a document would, and a refusal of a pair is the step's, at the
+  pair that holds it, or at `dtypes` where one dtype is given. Python collects the pairs in one mapping, so a column that is
+  given two pairs is cast by the last of them, and the walk judges that one. The parameter is a kind of its own,
+  `Kind::ColumnDtypes`, because the one parameter takes two shapes: pairs of a column and a dtype, as `rename`'s `mapping`
+  takes pairs of a column and a name, or one dtype for every column, which no `Kind::Pairs` holds, and a second parameter
+  `dtype` would not be Python's signature, which the inventory test holds the entry to. The host shows the kind to the view as the
+  pairs, so the view draws a cast as its pairs and draws the one dtype, which `dtypes` holds only where a document or its text
+  form writes it, as pairs of none. A dtype key, a `Schema` and a dtype expression as `dtypes` wait: the step names its columns, as
+  `drop` does.
+  The dtypes a pair is cast to are those a document has a word for, among them a moment and a length of time in each unit and a moment
+  in a time zone, and a list: a decimal, a binary, a categorical, an enum, an array and a struct have none, so no document
+  casts to one.
+- `explode` takes `columns`, one column, and `more_columns`, any number of others, that are exploded together, and the flags
+  `empty_as_null`, false unless it is given, and `keep_nulls`, true unless it is given as `False`. A column is a list or an array,
+  and Polars gives its elements as rows: the column is then the dtype of its element. A column of any other dtype is refused by
+  Polars with `explode operation not supported for dtype` when the table has a row, and where it has none Polars takes it and
+  gives the column as it was, so the rule `explode-takes-lists-and-arrays` refuses it for both, as stricter than Polars where
+  there are no rows, by design. `columns` and `more_columns` are one union of names, so a name written twice is one column, and
+  a list of no column, with none in `more_columns`, is refused by Polars at the plan with `no columns provided in explode`,
+  whatever the rows, which the rule `explode-takes-a-column` refuses. That the columns exploded together hold lists of one
+  length on each row is what the rows decide, and the grid names it with a `Known` line.
+- `unnest` takes `columns`, `more_columns` and the `separator`. A column of the step is a struct, which Polars refuses otherwise
+  at the plan (`unnest-takes-structs`), and its fields become columns at its place, named by the field, or by the name of the
+  struct, the separator and the field where a separator is given. A name that is made twice, as a field named as another column the step
+  keeps or as a field of another struct, is planned as it is and refused when Polars runs it, whatever the rows, so the
+  rule `unnest-fields-meet-no-column` refuses it. Where `columns` is left out every struct of the table is unnested, and where it
+  is a list of no column, with none in `more_columns`, none is. As for `explode`, the names of `columns` and `more_columns` are
+  one union.
+- `unpivot` takes `on`, `index`, `variable_name`, `value_name`. The two names it gives are `variable` and `value` where it
+  is given none, and are two names that no column of the table has, whether the step reads it as `on`, as `index` or leaves it
+  out, which Polars refuses with `duplicate column name` at the plan (`unpivot-names-meet-no-column`). The columns it turns into
+  rows are given as one `value`, whose dtype Polars plans by taking the supertype of their dtypes one after another in the
+  order of `on`, from the dtype Null, whatever their number, so that three columns of which every two have a supertype may have
+  none all three, as whole numbers of each signedness meet as one of 128 bits, which has none with a date, and the order decides
+  some. The walk takes the dtypes in that order and does the same: it meets the dtype it has found with the next column's as
+  the tables say of `polars.coalesce` of two columns of them, whose refusals are the same, and which refuse two moments of
+  different zones, whose supertype Polars does not find. Where the tables do not say what two columns meet in, as of arrays of
+  other widths, of structs of other fields and of a whole number beside a decimal, the walk marks the step not known, in the
+  words the coalesce of the two gives, and judges no column after them: Polars meets arrays of other widths as a list and a whole
+  number beside a decimal as a decimal, and panics where it plans structs whose fields have no dtype in common, or a column after
+  them that has none with what they met in. The grids cross a whole number beside a decimal, in either order, alone and among
+  three columns, and show the cells where the walk cannot tell and Polars allows with a `Known` line that cites the issue that
+  tracks giving the decimal they meet in (issue [413](https://github.com/bj-data-eng/dageist/issues/413)); where Polars
+  refuses, the walk's not knowing is not allowing, and the cell counts as agreed. A struct of one field beside a number meets as
+  the struct in Polars and is refused by the walk, as is a struct of two fields, which Polars plans as the struct too and refuses
+  only where a row runs the step, and for which the tables hold a refusal at rows. A binary, a categorical and an enum have no class (issue
+  [237](https://github.com/bj-data-eng/dageist/issues/237)), so the rule `unpivot-values-share-a-dtype` reads them: they
+  meet only a text, the dtype Null and their own dtype, a binary beside a text being a binary and a categorical or an enum
+  beside a text a text, whichever comes first and whatever came before. Where the columns have no supertype Polars unwraps the
+  failure where it plans the step and panics, where it is meant to refuse it, so the walk refuses the step, and the grids show
+  those cells as refused by the walk and panicked on by Polars, a Polars bug candidate (issue
+  [292](https://github.com/bj-data-eng/dageist/issues/292)). Two enums, and two categoricals, are left to Polars, which tells
+  them apart by categories the walk does not read (issue [237](https://github.com/bj-data-eng/dageist/issues/237)). A text beside
+  a binary is planned as a binary, and where the table has a value of a date, a time of day, a moment, a length of time, a
+  decimal, a categorical, an enum, a list or an array beside them Polars cannot cast it to a binary when it runs the step,
+  which the walk, which models the plan, does not read (a Polars bug candidate, issue
+  [292](https://github.com/bj-data-eng/dageist/issues/292)). A list or an array beside a text meets the same error when the
+  step runs, and the walk refuses that pair, as it reads one through the tables, which hold no measurement of how Polars runs
+  one, where it reads a binary, a categorical and an enum by a rule.
+- A name written as a pattern, `^...$`, in the columns of these steps is read by Polars as the columns it matches. The walk does not
+  read which they are (issue [412](https://github.com/bj-data-eng/dageist/issues/412)), so it judges nothing of the columns of a
+  pattern, and leaves them to Polars, which refuses an `explode` of a pattern that picks none or a column that is no list, an
+  `unnest` of one that picks a column that is no struct, and panics where it plans an `unpivot` whose pattern picks columns that have no
+  supertype.
+
+What Polars plans for the dtype of each column:
+
+| Step | Gives |
+| --- | --- |
+| `cast` of pairs | the column of each pair in the dtype asked, every other column as it is |
+| `cast` of one dtype | every column in the dtype asked |
+| `explode` | a list column is a column of the dtype of its element, an array column the same, the others as they are |
+| `unnest` | a column for each field of each struct, in the dtype of the field and at the place of the struct, the others as they are |
+| `unpivot` | the columns of `index` as they are, `variable` a text, and `value` the supertype of the columns of `on` |
 
 ### The Pattern Kind
 
@@ -2142,7 +2220,7 @@ What Polars does with each, as the grids of `text_many.rs` hold it:
   walk allows it, and the grid names the cells as a Polars bug candidate (issue
   [292](https://github.com/bj-data-eng/dageist/issues/292)); the worker reports "Polars panicked".
 
-The catalogue holds the 37 steps, the expression methods the storyboard
+The catalogue holds the 41 steps, the expression methods the storyboard
 uses, the aggregates `sum`, `min`, `max` and `len`, the six comparisons and the six
 others that compare, the arithmetic of `add`, `sub`, `mul`, `truediv`, `floordiv`, `mod`,
 `pow`, `neg`, `abs`, `sign` and `clip`, the maths, trigonometry and rounding above, the nulls,
@@ -2664,18 +2742,18 @@ the census is the word it serializes for the variant; the few words that are
 written by a `match` are held against the host's snapshots by the host's tests.
 The census holds:
 
-- 21 starts: a field, a connected value, a connected list, nothing picked yet, a
+- 44 starts: a field, a connected value, a connected list, nothing picked yet, a
   number, text or flag typed in, and each function that starts a chain, `when`
-  and `element` among them; and the 4 kinds of typed value a document holds as
+  and `element` among them; and the 5 kinds of typed value a document holds as
   the value of `lit`, each with its class of dtype and whether the host reads
-  typed text as one, and the 17 ways a slot reads a text typed into it.
-- The 13 kinds of parameter, among them the name of a field, the 5 types of literal, the 3 shapes, the 18 forms
+  typed text as one, and the 20 ways a slot reads a text typed into it.
+- The 13 kinds of parameter, among them the name of a field, the 6 types of literal, the 3 shapes, the 24 forms
   of kind and shape the catalogue's parameters have, and the 2 kinds that are set
   as options, a flag and a choice.
 - The 67 classes of dtype, the 3 shapes of a value, the 3 kinds of place and the
   4 states of a condition.
 - The 5 causes of a refusal, the 3 sources it comes from, its 3 stages and the
-  79 rules the engine holds that Polars does not, each with what it says.
+  85 rules the engine holds that Polars does not, each with what it says.
 - The 4 outcomes of a step, the 4 states of its rows, which are not counted, not
   reached, counted and failed, and the 19 states a step can be reported in: its
   outcome, the cause where it was refused, its rows, and what came before it,
@@ -2686,8 +2764,8 @@ The census holds:
   the 2 kinds of cell the rows show, text and null.
 - The families the view decodes and decides on: the 2 changes of a column, the 5
   resolutions of an expression, the 8 defaults and 11 settings of a parameter, the
-  2 answers to an edit, the 13 kinds of refusal of an edit and the 10 things, 15
-  kinds of value and 10 needs a place can name.
+  2 answers to an edit, the 13 kinds of refusal of an edit and the 10 things, 16
+  kinds of value and 11 needs a place can name.
 
 The test decodes the census with the host package's decoders, and for each variant
 asks the model's functions whether the editor has a plan for it. Each start must
@@ -2720,11 +2798,11 @@ Today the declared gaps are these:
 - The parameters of a start or a condition that it does not set: `col`'s further
   names, `lit`'s dtype and its object flag, and the keyword constraints of a
   condition.
-- The twenty-nine steps no list adds: the list holds the eight the editor has heads
+- The thirty-three steps no list adds: the list holds the eight the editor has heads
   for, `with_columns`, `filter`, `sort`, `group_by`, `select`, `rename`, `join` and `pivot`,
-  and `bottom_k`, `clear`, `count`, `drop`, `drop_nans`, `drop_nulls`, `fill_nan`, `fill_null`, `first`,
+  and `bottom_k`, `cast`, `clear`, `count`, `drop`, `drop_nans`, `drop_nulls`, `explode`, `fill_nan`, `fill_null`, `first`,
   `gather_every`, `head`, `last`, `limit`, `max`, `mean`, `median`, `min`, `null_count`, `quantile`,
-  `reverse`, `shift`, `slice`, `std`, `sum`, `tail`, `top_k`, `unique`, `var` and `with_row_index` are drawn
+  `reverse`, `shift`, `slice`, `std`, `sum`, `tail`, `top_k`, `unique`, `unnest`, `unpivot`, `var` and `with_row_index` are drawn
   by their parameters alone, so a document may hold one and nothing adds it
   ([#137](https://github.com/bj-data-eng/dageist/issues/137)).
 - The parameters of a step that its head does not draw and its options do not
@@ -2767,7 +2845,7 @@ report it gives of it, and the view rebuilds every piece of every one.
 
 **What it holds.** The corpus is five files of
 `ui/packages/host/fixtures/`, `corpus-methods.json`, `corpus-starts.json`,
-`corpus-parameters.json`, `corpus-steps.json` and `corpus-refused.json`, 963
+`corpus-parameters.json`, `corpus-steps.json` and `corpus-refused.json`, 987
 documents in all and about 3.1 MB, written one document to a line and left alone by
 the formatter. Each document has a name that says what it is for, the document as
 the host sends it and the report of running it, which the view decodes with the
@@ -2790,7 +2868,7 @@ brings in, while a document runs on the columns it reads.
   the four positions inside an expression.
 - *Parameters.* Each method, function and link of a condition given every parameter the
   engine offers, where a chain did not.
-- *Steps.* Each of the 37 steps of the catalogue as the editor adds it, with what it
+- *Steps.* Each of the 41 steps of the catalogue as the editor adds it, with what it
   must be given, and with each parameter the engine offers given in turn; and each call of a
   group by, in the step that groups, with what it must be given and with each parameter given.
 - *Refusals.* Each cause the engine gives for a step: a table that is not connected, an

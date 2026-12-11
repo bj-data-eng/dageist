@@ -4,6 +4,9 @@
       "entry": "LazyFrame.bottom_k"
     },
     {
+      "entry": "LazyFrame.cast"
+    },
+    {
       "entry": "LazyFrame.clear"
     },
     {
@@ -17,6 +20,9 @@
     },
     {
       "entry": "LazyFrame.drop_nulls"
+    },
+    {
+      "entry": "LazyFrame.explode"
     },
     {
       "entry": "LazyFrame.fill_nan"
@@ -101,6 +107,12 @@
     },
     {
       "entry": "LazyFrame.unique"
+    },
+    {
+      "entry": "LazyFrame.unnest"
+    },
+    {
+      "entry": "LazyFrame.unpivot"
     },
     {
       "entry": "LazyFrame.var"

@@ -151,11 +151,6 @@ pub fn left_out() -> &'static [LeftOut] {
 //   read. `polars.struct_with_fields` builds a dtype expression, which is no expression of a step,
 //   and `Expr.struct.__getitem__` is Python's subscript for `field` that also takes a place, which
 //   `Expr.struct.field` does not: a field by its place waits for a way to say which place.
-// - `LazyFrame.cast` takes a mapping of columns to dtypes, a pairs parameter of a column and a
-//   dtype, and a dtype alone for every column. What Polars takes depends on the dtype of each
-//   column and the one it is cast to, which the tables say of `Expr.cast` for one column; a step
-//   is judged by it for each pair, as `shift` and `fill_null` are judged by the method of an
-//   expression for each column they run it over.
 // - The methods of `Expr.list` and `Expr.arr` that are left take more than the list or the array
 //   they follow, and wait for what each takes. The methods that take no expression argument, a
 //   value, a place, a count, a separator or another list are catalogued, on a column of every
@@ -172,8 +167,6 @@ pub fn left_out() -> &'static [LeftOut] {
 //     gives; `list.item` is the body `element().item()`;
 //   - `list.sample` draws at random, which two runs do not repeat, and `list.to_map` gives a dtype
 //     that is not a class.
-// - `LazyFrame.explode` takes the columns of lists and arrays and refuses any other dtype, which
-//   no table measures, for `Expr.explode` is not catalogued either.
 // - `polars.concat` takes several tables, which are no receiver of a step: a step is a method
 //   of the table before it, and a function that gives a table from a list of them is not an
 //   entry of any applies-to the catalogue has.
@@ -334,7 +327,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("LazyFrame.__lt__", Reason::NeverOffered),
     LeftOut::new("LazyFrame.__ne__", Reason::NeverOffered),
     LeftOut::new("LazyFrame.cache", Reason::NotYetCatalogued),
-    LeftOut::new("LazyFrame.cast", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.clone", Reason::NeverOffered),
     LeftOut::new("LazyFrame.collect", Reason::NeverOffered),
     LeftOut::new("LazyFrame.collect_async", Reason::NeverOffered),
@@ -346,7 +338,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("LazyFrame.dtypes", Reason::NeverOffered),
     LeftOut::new("LazyFrame.execute", Reason::NeverOffered),
     LeftOut::new("LazyFrame.explain", Reason::NeverOffered),
-    LeftOut::new("LazyFrame.explode", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.from_lazyframe_resolver", Reason::PythonObject),
     LeftOut::new("LazyFrame.gather", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.group_by_dynamic", Reason::NotYetCatalogued),
@@ -377,8 +368,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("LazyFrame.sink_ndjson", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.sink_parquet", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.sql", Reason::NotYetCatalogued),
-    LeftOut::new("LazyFrame.unnest", Reason::NotYetCatalogued),
-    LeftOut::new("LazyFrame.unpivot", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.update", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.width", Reason::NeverOffered),
     LeftOut::new("LazyFrame.with_columns_seq", Reason::NotYetCatalogued),

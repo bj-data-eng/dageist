@@ -2123,10 +2123,27 @@ fn option_step(
         "LazyFrame.fill_null" if options.iter().any(|(name, _)| *name == "strategy") => Vec::new(),
         "LazyFrame.fill_null" => vec![("value", Argument::Expression(polars::prelude::lit(0_i64)))],
         "LazyFrame.unique" => Vec::new(),
+        // A cast is given the pair of a column of whole numbers and the dtype of numbers with a
+        // fraction, and an explode a column of lists, which the sample has none of: the column `a`
+        // imploded to one.
+        "LazyFrame.cast" => vec![(
+            "dtypes",
+            Argument::Pairs(vec![(
+                Argument::Columns(vec!["k".to_owned()]),
+                Argument::Dtype(DataType::Float64),
+            )]),
+        )],
+        "LazyFrame.explode" => vec![("columns", Argument::Columns(vec!["a".to_owned()]))],
         other => panic!("teach the generator what {other} needs to run, as it has options"),
     };
     given.extend(options);
-    step(id, frames.left(empty), given)
+    let left = frames.left(empty);
+    let left = if id == "LazyFrame.explode" {
+        left.select([polars::prelude::col("a").implode(true)])
+    } else {
+        left
+    };
+    step(id, left, given)
 }
 
 /// The candidate of `entry` that follows `receiver` for the option table: the one the dtype table

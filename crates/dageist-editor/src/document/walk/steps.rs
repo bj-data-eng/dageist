@@ -2,18 +2,37 @@
 
 use super::arguments::option_words;
 use super::counts::given_other_than_one_value;
-use super::{Operand, WalkRefusal, Walker};
+use super::{Operand, Walk, WalkRefusal, Walker};
 use crate::allowed;
-use crate::allowed::{After, Chosen, OfferPlace, Verdict};
+use crate::allowed::{After, Allowance, Chosen, OfferPlace, Verdict};
 use crate::document::model::{Step, admitted_entry};
 use dageist_catalog::allowed::{
     Context, Count, Outer, Representative, Shape, rule_forbids_a_grouped_name_given_twice,
-    rule_forbids_a_parameter_given_more_than_one_value, rule_refusal,
+    rule_forbids_a_parameter_given_more_than_one_value, rule_refusal, rule_refusal_because,
+};
+use dageist_catalog::allowed::{
+    ResultDtype, forbids_explode_of, forbids_explode_of_none, forbids_unnest_name,
+    forbids_unnest_of, forbids_unpivot_name, is_a_pattern, unpivot_opaque_meeting,
 };
 use dageist_catalog::fill;
 use dageist_engine_contract::{
-    Call, EngineError, Expression, Given, Place, Rule, Segment, Start, StepId, Value,
+    Call, Dtype, EngineError, Expression, Field, Given, Place, Rule, Schema, Segment, Start,
+    StepId, Value,
 };
+
+/// The column names a step's parameters pick together: each name once, with the parameter it is first
+/// written in.
+#[derive(Debug, Default)]
+struct Selected {
+    names: Vec<(&'static str, String)>,
+}
+
+impl Selected {
+    /// Whether a name is a pattern, which picks the columns it matches.
+    fn has_a_pattern(&self) -> bool {
+        self.names.iter().any(|(_, name)| is_a_pattern(name))
+    }
+}
 
 impl Walker<'_> {
     /// The checks of a step that groups: the columns it gives are named differently, and a
@@ -351,6 +370,416 @@ impl Walker<'_> {
             self.not_known = Some(words.to_owned());
         }
         Ok(())
+    }
+
+    /// Refuses at `place`, with the words of a rule, the walk of a step as `refuse` does.
+    fn refuse_rule(&mut self, place: Vec<Segment>, refused: (Rule, String)) {
+        self.path = place;
+        self.refuse(&rule_refusal_because(refused.0, &refused.1), false);
+        self.path.clear();
+    }
+
+    /// The column read by name, as the expression the walk of a select starts from.
+    fn column_expression(name: &str) -> Expression {
+        Expression::from_parts(
+            Start::Call(Call::from_parts(
+                "polars.col",
+                vec![Given::new("name", Value::Columns(vec![name.to_owned()]))],
+            )),
+            Vec::new(),
+        )
+    }
+
+    /// Walks a select of `items` against the table `source`, as Python builds a step as one. The select
+    /// is no step of the document.
+    fn walk_select(&self, source: &Schema, items: Vec<Value>) -> Result<Walk, EngineError> {
+        let select = Call::from_parts(
+            "LazyFrame.select",
+            vec![Given::new("exprs", Value::Many(items))],
+        );
+        let id = self
+            .base
+            .step_id()
+            .cloned()
+            .unwrap_or_else(|| StepId::new("step").expect("nonempty step ID"));
+        // `Step::new` refuses a call that is no catalogued method of a lazy frame and a group by that
+        // is not finished. A select is neither, so a select of columns is always a step.
+        let step = Step::new(id, select).expect("a select of columns is a step");
+        let index = self.base.step_index().unwrap_or(0);
+        step.walk(index, source, self.inputs, self.questions)
+    }
+
+    /// Refuses the step at `place` with what the walk of a select refuses, where it refuses one, and
+    /// keeps the first reason the walk could not tell, where it could not. The select is no step of
+    /// the document, so a refusal of it is the step's own.
+    fn take_what_a_select_refuses(&mut self, walk: &Walk, place: Vec<Segment>) -> bool {
+        if let Some(found) = walk.refusal() {
+            let place = place.into_iter().fold(self.base.clone(), Place::then);
+            self.refusal.get_or_insert(WalkRefusal {
+                place,
+                refusal: found.refusal().clone(),
+                at_end: found.at_end(),
+                argument_unknown: found.argument_unknown(),
+            });
+            return true;
+        }
+        if let Some(words) = walk.not_known()
+            && self.not_known.is_none()
+        {
+            self.not_known = Some(words.to_owned());
+        }
+        false
+    }
+
+    /// Walks a select of `items` as Python builds a step as one, and refuses the step at `place` with
+    /// what the walk of the select refuses.
+    fn refuse_what_a_select_refuses(
+        &mut self,
+        items: Vec<Value>,
+        place: Vec<Segment>,
+    ) -> Result<bool, EngineError> {
+        let walk = self.walk_select(self.source, items)?;
+        Ok(self.take_what_a_select_refuses(&walk, place))
+    }
+
+    /// The names the parameters `parameters` name together, as Python reads them: each parameter is a
+    /// selector of the names it holds, and the parameters are the union of their selectors, so that a
+    /// name written twice is one. Each name is kept once, at the parameter it is first written in.
+    fn selected_names(&self, parameters: &[&'static str]) -> Selected {
+        let mut names: Vec<(&'static str, String)> = Vec::new();
+        for parameter in parameters {
+            let mut held: Vec<String> = Vec::new();
+            match self.step.argument(parameter) {
+                Some(Value::Columns(listed)) => held.extend(listed.iter().cloned()),
+                Some(Value::Many(items)) => {
+                    for item in items {
+                        if let Value::Columns(listed) = item {
+                            held.extend(listed.iter().cloned());
+                        }
+                    }
+                }
+                _ => {}
+            }
+            for name in held {
+                if !names.iter().any(|(_, seen)| *seen == name) {
+                    names.push((*parameter, name));
+                }
+            }
+        }
+        Selected { names }
+    }
+
+    /// The checks of the steps that reshape a table: what Python and Polars refuse of a column whatever
+    /// the rows, as the step is built.
+    pub(super) fn reshape_columns(&mut self) -> Result<(), EngineError> {
+        match self.step.entry_id() {
+            "LazyFrame.cast" => self.cast_columns(),
+            "LazyFrame.explode" => {
+                self.explode_columns();
+                Ok(())
+            }
+            "LazyFrame.unnest" => {
+                self.unnest_columns();
+                Ok(())
+            }
+            "LazyFrame.unpivot" => self.unpivot_columns(),
+            _ => Ok(()),
+        }
+    }
+
+    /// An explode takes at least one column, each a list or an array. A name that is a pattern picks
+    /// the columns it matches, which the walk does not read, and is left to Polars.
+    fn explode_columns(&mut self) {
+        let selected = self.selected_names(&["columns", "more_columns"]);
+        let given = self.step.argument("columns").is_some();
+        if let Some(refused) = given
+            .then(|| forbids_explode_of_none(selected.names.len()))
+            .flatten()
+        {
+            self.refuse_rule(vec![Segment::Parameter("columns".to_owned())], refused);
+            return;
+        }
+        for (parameter, name) in &selected.names {
+            let Some(dtype) = self.source.get(name).cloned() else {
+                continue;
+            };
+            if let Some(refused) = forbids_explode_of(&dtype) {
+                self.refuse_rule(vec![Segment::Parameter((*parameter).to_owned())], refused);
+                return;
+            }
+        }
+    }
+
+    /// A cast is judged for each pair by what the tables say of `Expr.cast` of the column to the dtype,
+    /// as Python builds it: the native `cast` of each pair, and `cast_all` of one dtype for every
+    /// column. Python collects the pairs in one mapping, so that a column given more than one pair is
+    /// cast by the last of them.
+    fn cast_columns(&mut self) -> Result<(), EngineError> {
+        let dtypes = self.step.argument("dtypes");
+        let strict = self.step.argument("strict").cloned();
+        let mut casts: Vec<(Vec<Segment>, String, Value)> = Vec::new();
+        if let Some(Value::Pairs(pairs)) = dtypes {
+            for (at, (key, value)) in pairs.iter().enumerate() {
+                let Value::Columns(names) = key else { continue };
+                for name in names {
+                    let cast = (
+                        vec![Segment::Parameter("dtypes".to_owned()), Segment::Value(at)],
+                        name.clone(),
+                        value.clone(),
+                    );
+                    match casts.iter().position(|(_, held, _)| held == name) {
+                        Some(earlier) => casts[earlier] = cast,
+                        None => casts.push(cast),
+                    }
+                }
+            }
+        } else if let Some(value @ Value::Dtype(_)) = dtypes {
+            for field in self.source.iter() {
+                casts.push((
+                    vec![Segment::Parameter("dtypes".to_owned())],
+                    field.name().to_owned(),
+                    value.clone(),
+                ));
+            }
+        }
+        for (place, name, dtype) in casts {
+            if self.source.get(&name).is_none() {
+                continue;
+            }
+            let mut given = vec![Given::new("dtype", dtype)];
+            if let Some(strict) = &strict {
+                given.push(Given::new("strict", strict.clone()));
+            }
+            let cast = Value::Expression(Expression::from_parts(
+                Start::Call(Call::from_parts(
+                    "polars.col",
+                    vec![Given::new("name", Value::Columns(vec![name]))],
+                )),
+                vec![Call::from_parts("Expr.cast", given)],
+            ));
+            if self.refuse_what_a_select_refuses(vec![cast], place)? {
+                return Ok(());
+            }
+        }
+        Ok(())
+    }
+
+    /// An unnest takes struct columns, and gives each field a column named by it, or by the name of the
+    /// struct and the separator and the name of the field, which no other column the step keeps and no
+    /// other field has. A list of no column unnests none. Where a name is a pattern the columns the step
+    /// keeps and gives are not known, and the names are left to Polars.
+    fn unnest_columns(&mut self) {
+        let selected = self.selected_names(&["columns", "more_columns"]);
+        let given = !selected.names.is_empty() || self.step.argument("columns").is_some();
+        let mut unnested: Vec<String> = Vec::new();
+        if given {
+            for (parameter, name) in &selected.names {
+                let Some(dtype) = self.source.get(name) else {
+                    continue;
+                };
+                if let Some(refused) = forbids_unnest_of(dtype) {
+                    self.refuse_rule(vec![Segment::Parameter((*parameter).to_owned())], refused);
+                    return;
+                }
+                unnested.push(name.clone());
+            }
+            if selected.has_a_pattern() {
+                return;
+            }
+        } else {
+            for field in self.source.iter() {
+                if matches!(field.dtype(), Dtype::Struct(_)) {
+                    unnested.push(field.name().to_owned());
+                }
+            }
+        }
+        let separator = match self.step.argument("separator") {
+            Some(Value::String(separator)) => Some(separator.clone()),
+            _ => None,
+        };
+        let mut made: Vec<String> = self
+            .source
+            .iter()
+            .map(|field| field.name().to_owned())
+            .filter(|name| !unnested.contains(name))
+            .collect();
+        for name in &unnested {
+            let Some(Dtype::Struct(fields)) = self.source.get(name) else {
+                continue;
+            };
+            for field in fields {
+                let written = match &separator {
+                    Some(separator) => format!("{name}{separator}{}", field.name()),
+                    None => field.name().to_owned(),
+                };
+                if made.contains(&written) {
+                    let place = if given {
+                        vec![Segment::Parameter("columns".to_owned())]
+                    } else {
+                        Vec::new()
+                    };
+                    self.refuse_rule(place, forbids_unnest_name(&written));
+                    return;
+                }
+                made.push(written);
+            }
+        }
+    }
+
+    /// An unpivot names the two columns it adds, which no column of the table has, and gives the values
+    /// the dtype Polars finds for the columns it turns into rows together. Polars takes the dtype of
+    /// each column, in the order the step names them, with the dtype it found for the columns before it,
+    /// from the dtype Null, whatever their number, and the walk does the same: the rule of their dtypes
+    /// says what a binary, a categorical, an enum and the dtype Null meet, which the tables have no
+    /// class of, and the tables say what two others meet, as `polars.coalesce` of two columns of them.
+    /// A name that is a pattern in `on`, or in `index` where `on` is left to every column but it, picks
+    /// columns the walk does not read, which leaves the columns turned into rows unknown.
+    fn unpivot_columns(&mut self) -> Result<(), EngineError> {
+        let text = |step: &Call, parameter: &str| match step.argument(parameter) {
+            Some(Value::String(text)) => Some(text.clone()),
+            _ => None,
+        };
+        let variable = text(self.step, "variable_name");
+        let value = text(self.step, "value_name");
+        let (variable_name, value_name) = (
+            variable.clone().unwrap_or_else(|| "variable".to_owned()),
+            value.clone().unwrap_or_else(|| "value".to_owned()),
+        );
+        let place_of = |given: &Option<String>, parameter: &str| {
+            if given.is_some() {
+                vec![Segment::Parameter(parameter.to_owned())]
+            } else {
+                Vec::new()
+            }
+        };
+        if self.source.get(&variable_name).is_some() {
+            self.refuse_rule(
+                place_of(&variable, "variable_name"),
+                forbids_unpivot_name(&variable_name),
+            );
+            return Ok(());
+        }
+        if self.source.get(&value_name).is_some() || variable_name == value_name {
+            self.refuse_rule(
+                place_of(&value, "value_name"),
+                forbids_unpivot_name(&value_name),
+            );
+            return Ok(());
+        }
+        let index = self.selected_names(&["index"]);
+        let on_given = self.step.argument("on").is_some();
+        let on = if on_given {
+            self.selected_names(&["on"])
+        } else {
+            Selected::default()
+        };
+        if if on_given {
+            on.has_a_pattern()
+        } else {
+            index.has_a_pattern()
+        } {
+            return Ok(());
+        }
+        let on: Vec<String> = if on_given {
+            on.names
+                .into_iter()
+                .map(|(_, name)| name)
+                .filter(|name| self.source.get(name).is_some())
+                .collect()
+        } else {
+            self.source
+                .iter()
+                .map(|field| field.name().to_owned())
+                .filter(|name| !index.names.iter().any(|(_, held)| held == name))
+                .collect()
+        };
+        let place = if on_given {
+            vec![Segment::Parameter("on".to_owned())]
+        } else {
+            Vec::new()
+        };
+        // Polars finds the dtype of the one column of values by taking the dtype of each column in the
+        // order the step names them with the dtype it found for the columns before it, from the dtype
+        // Null, so that any number of columns is judged one at a time, whatever they are.
+        let mut held = Dtype::Null;
+        for name in &on {
+            let Some(next) = self.source.get(name) else {
+                continue;
+            };
+            match unpivot_opaque_meeting(&held, next) {
+                Some(Ok(met)) => held = met,
+                Some(Err(refused)) => {
+                    self.refuse_rule(place, refused);
+                    return Ok(());
+                }
+                None if held == *next => {}
+                None => {
+                    let Some(met) = self.meet_as_coalesce(&held, next, &place)? else {
+                        return Ok(());
+                    };
+                    held = met;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The dtype that `held` and `next` meet in as the tables say of `polars.coalesce` of two columns
+    /// of them, as exact as the tables follow it. `None` where the walk refuses them, which it does at
+    /// `place`, or cannot say what they meet in, which marks the step not known and ends the walk of
+    /// the columns: what is not known is not guessed.
+    fn meet_as_coalesce(
+        &mut self,
+        held: &Dtype,
+        next: &Dtype,
+        place: &[Segment],
+    ) -> Result<Option<Dtype>, EngineError> {
+        let two = Schema::try_from_fields(vec![
+            Field::new("held", held.clone()),
+            Field::new("next", next.clone()),
+        ])
+        .expect("two names that differ");
+        let given = vec![
+            Given::new("exprs", Value::Expression(Self::column_expression("held"))),
+            Given::new(
+                "more_exprs",
+                Value::Many(vec![Value::Expression(Self::column_expression("next"))]),
+            ),
+        ];
+        let coalesce = Value::Expression(Expression::from_parts(
+            Start::Call(Call::from_parts("polars.coalesce", given)),
+            Vec::new(),
+        ));
+        let walk = self.walk_select(&two, vec![coalesce])?;
+        if self.take_what_a_select_refuses(&walk, place.to_vec()) {
+            return Ok(None);
+        }
+        // The expressions of the select are those inside another's arguments first, and the select's
+        // own is the last.
+        let met = walk
+            .expressions()
+            .last()
+            .and_then(|expression| expression.calls().first())
+            .and_then(|call| call.verdict())
+            .and_then(Verdict::allowance)
+            .and_then(Allowance::result)
+            .and_then(ResultDtype::dtype)
+            .cloned();
+        // Where the tables cannot tell what the two meet in, the step is not known, in the words the
+        // coalesce of the two gives, and the columns after them are not judged against a dtype the
+        // walk does not have.
+        let words = match (walk.not_known(), &met) {
+            (Some(words), _) => Some(words.to_owned()),
+            (None, None) => {
+                Some("the dtype that two columns of an unpivot meet in is not known".to_owned())
+            }
+            (None, Some(_)) => None,
+        };
+        if let Some(words) = words {
+            self.not_known.get_or_insert(words);
+            return Ok(None);
+        }
+        Ok(met)
     }
 
     /// Asks whether the columns that `drop_nans` is told to look at may each be tested for a NaN,

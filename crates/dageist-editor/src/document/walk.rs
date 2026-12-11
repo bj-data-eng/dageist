@@ -288,6 +288,7 @@ impl Step {
         walker.nan_test_columns()?;
         walker.quantile_share(&given)?;
         walker.run_over_columns()?;
+        walker.reshape_columns()?;
         walker.cut_by_a_number();
         walker.key_names();
         questions.request.check()?;

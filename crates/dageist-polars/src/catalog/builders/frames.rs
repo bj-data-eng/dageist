@@ -18,9 +18,10 @@ use dageist_catalog::fill;
 use polars::error::PolarsError;
 use polars::frame::PivotColumnNaming;
 use polars::prelude::{
-    AnyValue, Column, DataFrame, DataType, DataTypeSelector, Expr, IntoLazy, JoinBuildSide,
-    JoinCoalesce, JoinType, JoinValidation, LazyFrame, MaintainOrderJoin, Scalar, Selector, Slice,
-    SortMultipleOptions, UniqueKeepStrategy, all, all_horizontal, by_name, col, cols, element, lit,
+    AnyValue, Column, DataFrame, DataType, DataTypeSelector, ExplodeOptions, Expr, IntoLazy,
+    JoinBuildSide, JoinCoalesce, JoinType, JoinValidation, LazyFrame, MaintainOrderJoin, PlHashMap,
+    Scalar, Selector, Slice, SortMultipleOptions, UniqueKeepStrategy, UnpivotArgsDSL, all,
+    all_horizontal, by_name, col, cols, element, lit,
 };
 use std::sync::Arc;
 
@@ -297,6 +298,107 @@ pub(super) fn frame_unique(
     } else {
         frame.unique_generic(subset, keep)
     })
+}
+
+/// As Python's `cast` turns what it is given into the native step: pairs of a column and a dtype into
+/// `cast`, which casts each column as the method of an expression does, and one dtype into `cast_all`,
+/// which casts every column.
+pub(super) fn frame_cast(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame, BuildError> {
+    let strict = arguments.flag("strict", true)?;
+    match arguments.get("dtypes") {
+        Some(Argument::Dtype(dtype)) => Ok(frame.cast_all(dtype.clone(), strict)),
+        Some(Argument::Pairs(_)) => {
+            let mut named = Vec::new();
+            for (key, value) in arguments.pairs("dtypes")? {
+                let Argument::Dtype(dtype) = value else {
+                    return Err(Arguments::wrong("dtypes", "a dtype", &value));
+                };
+                let Argument::Columns(names) = key else {
+                    return Err(Arguments::wrong("dtypes", "a column name", &key));
+                };
+                for name in names {
+                    named.push((name, dtype.clone()));
+                }
+            }
+            let dtypes: PlHashMap<&str, DataType> = named
+                .iter()
+                .map(|(name, dtype)| (name.as_str(), dtype.clone()))
+                .collect();
+            Ok(frame.cast(dtypes, strict))
+        }
+        Some(other) => Err(Arguments::wrong(
+            "dtypes",
+            "pairs of a column and a dtype, or a dtype",
+            other,
+        )),
+        None => Err(BuildError::Missing {
+            parameter: "dtypes".into(),
+        }),
+    }
+}
+
+/// As Python's `explode` takes its columns, `columns` and `more_columns` by name, each read as a
+/// pattern where it is one.
+pub(super) fn frame_explode(
+    frame: LazyFrame,
+    arguments: &Arguments,
+) -> Result<LazyFrame, BuildError> {
+    if arguments.get("columns").is_none() {
+        return Err(BuildError::Missing {
+            parameter: "columns".into(),
+        });
+    }
+    let mut names = arguments.columns("columns")?;
+    names.extend(arguments.columns("more_columns")?);
+    Ok(frame.explode(
+        by_name(names, true, true),
+        ExplodeOptions {
+            empty_as_null: arguments.flag("empty_as_null", false)?,
+            keep_nulls: arguments.flag("keep_nulls", true)?,
+        },
+    ))
+}
+
+/// As Python's `unnest` takes its columns: those it is given by name, and every struct column where
+/// it is given none, with the separator that joins the name of a column to the name of its field.
+pub(super) fn frame_unnest(
+    frame: LazyFrame,
+    arguments: &Arguments,
+) -> Result<LazyFrame, BuildError> {
+    let mut names = arguments.columns("columns")?;
+    names.extend(arguments.columns("more_columns")?);
+    let selector = if arguments.get("columns").is_none() && names.is_empty() {
+        DataTypeSelector::Struct.as_selector()
+    } else {
+        by_name(names, true, true)
+    };
+    Ok(frame.unnest(selector, arguments.string("separator")?.map(Into::into)))
+}
+
+/// As Python's `unpivot` takes its columns and names: `on` by name, or every column that is not an
+/// index where it is given none, `index` by name or none, and the names of the two columns it adds.
+pub(super) fn frame_unpivot(
+    frame: LazyFrame,
+    arguments: &Arguments,
+) -> Result<LazyFrame, BuildError> {
+    let on = arguments
+        .get("on")
+        .map(|_| {
+            arguments
+                .columns("on")
+                .map(|names| by_name(names, true, true))
+        })
+        .transpose()?;
+    let index = match arguments.get("index") {
+        Some(_) => by_name(arguments.columns("index")?, true, true),
+        None => DataTypeSelector::Empty.as_selector(),
+    };
+    Ok(frame.unpivot(UnpivotArgsDSL {
+        on,
+        index,
+        variable_name: arguments.string("variable_name")?.map(Into::into),
+        value_name: arguments.string("value_name")?.map(Into::into),
+    }))
 }
 
 pub(super) fn frame_reverse(frame: LazyFrame, _: &Arguments) -> Result<LazyFrame, BuildError> {

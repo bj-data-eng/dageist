@@ -4,10 +4,10 @@
 use dageist_catalog::Applies;
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_editor::allowed::{After, Literal, OfferPlace};
-use dageist_editor::document::Document;
+use dageist_editor::document::{Document, Step};
 use dageist_editor::document::{checked_expression, field_start, literal_expression};
 use dageist_engine_contract::{
-    Call, DocumentDtype, Given, Place, RefusalSource, Segment, Start, TimeZonePolicy, Value,
+    Call, DocumentDtype, Given, Place, RefusalSource, Segment, Start, StepId, TimeZonePolicy, Value,
 };
 
 use super::Case;
@@ -106,6 +106,7 @@ pub(super) fn cause_cases() -> Vec<Case> {
     cases.extend(week_mask_cases());
     cases.extend(key_cases());
     cases.extend(unique_cases());
+    cases.extend(reshape_cases());
     cases.extend(holidays_cases());
     cases
 }
@@ -285,6 +286,75 @@ fn unique_cases() -> Vec<Case> {
                     vec![("name", Value::Columns(vec![struct_column]))],
                 ),
                 vec![shifted],
+            ),
+        },
+    ]
+}
+
+/// The documents of the steps that turn the elements of a list into rows, the fields of a struct into
+/// columns and columns into rows, that Polars refuses when it plans or runs them whatever the rows: an
+/// explode of no column and of a column that is no list or array, an unnest of a column that is no struct and of a
+/// struct whose field meets the name of a column the step keeps, and an unpivot that names a column
+/// of the table. No call at a place gives them: the tables measure no step by the columns it names.
+fn reshape_cases() -> Vec<Case> {
+    let whole = column_of(Representative::Int64);
+    let struct_column = column_of(Representative::Struct);
+    // A column that is the name of the first field of the struct, which the unnest of the struct makes
+    // a second time.
+    let beside = Step::new(
+        StepId::new("beside").expect("an identifier"),
+        call(
+            "LazyFrame.with_columns",
+            vec![(
+                "named_exprs",
+                Value::Pairs(vec![(Value::Columns(vec!["x".to_owned()]), field(&whole))]),
+            )],
+        ),
+    )
+    .expect("a step of a lazy frame");
+    let unnested = Step::new(
+        StepId::new("unnest").expect("an identifier"),
+        call(
+            "LazyFrame.unnest",
+            vec![("columns", Value::Columns(vec![struct_column.clone()]))],
+        ),
+    )
+    .expect("a step of a lazy frame");
+    vec![
+        Case {
+            name: "a step that turns the elements of columns into rows given no column".to_owned(),
+            document: one_step("LazyFrame.explode", vec![("columns", Value::Columns(Vec::new()))]),
+        },
+        Case {
+            name: "a step that turns the elements of a column into rows given a whole number"
+                .to_owned(),
+            document: one_step(
+                "LazyFrame.explode",
+                vec![("columns", Value::Columns(vec![whole.clone()]))],
+            ),
+        },
+        Case {
+            name: "a step that turns the fields of a column into columns given a whole number"
+                .to_owned(),
+            document: one_step(
+                "LazyFrame.unnest",
+                vec![("columns", Value::Columns(vec![whole.clone()]))],
+            ),
+        },
+        Case {
+            name: "a step that turns the fields of a struct into columns beside a column of the name of a field"
+                .to_owned(),
+            document: Document::new(vec![beside, unnested]).expect("two steps"),
+        },
+        Case {
+            name: "a step that turns columns into rows given a name that is a column of the table"
+                .to_owned(),
+            document: one_step(
+                "LazyFrame.unpivot",
+                vec![
+                    ("on", Value::Columns(vec![whole.clone()])),
+                    ("variable_name", Value::String(whole)),
+                ],
             ),
         },
     ]

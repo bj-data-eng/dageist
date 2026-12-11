@@ -12,6 +12,7 @@ mod durations;
 mod ewm;
 mod frame_aggregates;
 mod frame_fills;
+mod frame_reshape;
 mod gathering;
 mod grouping;
 mod horizontal;

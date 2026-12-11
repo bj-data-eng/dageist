@@ -127,6 +127,24 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::ShiftFillMeetsTheShiftedDtype => {
             "the dtype shifted and the dtype of the fill have none in common: a list, an array, a struct, a binary, a categorical or an enum is not shifted with a number written without a dtype; a binary, a categorical or an enum is shifted with no fill, a text, a null of the dtype Null or a value of its own dtype, and not with a number, a flag, a decimal, a date, a time of day, a moment, a length of time, a list, an array or a struct, written in or given a dtype, nor a null of such a dtype; and a value of a binary, a categorical or an enum fills no column but a text, a column of the dtype Null and one of its own dtype. Polars' development branch refuses all of these when it plans the shift, with `failed to determine supertype` or `got invalid or ambiguous dtypes`, except a struct shifted with a number written without a dtype, which it plans as the dtype of the number, an upcast it marks to raise an error in 3.0; Polars 2.2.0 does not refuse any of them when it plans the shift, and when it runs it refuses some, panics on some and gives a column for others; a list, an array or a struct shifted with a value of a class of the tables is left to the tables, which refuse a text as the fill of a list or an array, as Polars does; fill the column with a value of its own dtype, or leave the fill out"
         }
+        Rule::ExplodeTakesAColumn => {
+            "the step `explode` is given at least one column, as `columns` or `more_columns`: Polars refuses a list of none with `no columns provided in explode` when it plans the step, whatever the rows, in both its engines, on a table with rows or none; name the columns to explode"
+        }
+        Rule::ExplodeTakesListsAndArrays => {
+            "a column of the step `explode` is a list or an array: Polars refuses a column of any other dtype with `explode` operation not supported for the dtype once the table has a row, in both its engines, and takes it where the table has no row, which the rule refuses all the same; cast the column to a list first, or leave it out"
+        }
+        Rule::UnnestTakesStructs => {
+            "a column of the step `unnest` is a struct: Polars refuses a column of any other dtype with `invalid dtype: expected 'Struct'` when it plans the step, whatever the rows, in both its engines, on a table with rows or none"
+        }
+        Rule::UnnestFieldsMeetNoColumn => {
+            "the columns the step `unnest` gives are named once: a field of an unnested struct that meets the name of a column the step keeps, or of a field of another struct it unnests, or the same name once the separator is joined to it, makes a name twice; Polars plans the table with the name once and refuses it with `column with name has more than one occurrence` when it runs, whatever the rows, in both its engines, on a table with rows or none; a separator that tells the fields apart, or a rename of the column, removes it"
+        }
+        Rule::UnpivotValuesShareADtype => {
+            "the columns the step `unpivot` turns into the one column of values have a dtype in common, however many they are: Polars finds it by taking the dtype of each column, in the order the step names them, with the dtype it found for the columns before it, from the dtype Null, so that a binary, a categorical or an enum has one with a text, with the dtype Null and with its own dtype, and with no other dtype, and none with another of the three, whether it is the first of the columns, one among them or the last: a text beside a binary gives the binary and a text beside a categorical or an enum gives the text, whatever columns came before the text, and a binary after a number, or a number after a binary, has none; Polars 2.2.0 and its development branch panic where they plan the step, whatever the rows, in both their engines, on a table with rows or none, where they mean to refuse it with `failed to determine supertype`; cast the columns to text first"
+        }
+        Rule::UnpivotNamesMeetNoColumn => {
+            "the names the step `unpivot` gives the column of the names of the values and the column of the values, `variable` and `value` where it is given none, are two names and neither is a column of the table, whether the step reads the column as `on`, as `index` or leaves it out: Polars refuses a name that is one with `duplicate column name` when it plans the step, whatever the rows, in both its engines, on a table with rows or none"
+        }
         Rule::KeyIsElementwise => {
             "a join's key, and the key of a window in what a group by evaluates in `agg` or `having`, must be elementwise: an aggregate may not stand in it beside a column (`lower_bound` and `upper_bound` are none, as Polars plans each as a literal and drops what it follows), nor a method that takes some of the values, as head and filter do, unless it goes on to an aggregate, nor a column be compared with a null, nor a column of whole numbers be compared for missing values with a literal that is a number with a fraction or a whole number its dtype cannot hold, as Polars reads the literal (a literal of 16 bit floats or of Boolean, and a float that does not cast exactly, are kept), nor a replacement take a value that reads a column"
         }
@@ -301,6 +319,12 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::KeptOrderNeedsKeysOfTheRows
         | Rule::KeyFlagsAreOneForEachKey
         | Rule::UniqueKeysAreNotEmpty
+        | Rule::ExplodeTakesAColumn
+        | Rule::ExplodeTakesListsAndArrays
+        | Rule::UnnestTakesStructs
+        | Rule::UnnestFieldsMeetNoColumn
+        | Rule::UnpivotNamesMeetNoColumn
+        | Rule::UnpivotValuesShareADtype
         | Rule::UniqueKeyIsNotABareValue
         | Rule::FillNullTakesAValueOrAStrategy
         | Rule::FillNullLimitNeedsADirection
@@ -517,6 +541,124 @@ pub fn forbids_unique_bare_key(kind: &str) -> (Rule, String) {
         Rule::UniqueKeyIsNotABareValue,
         format!("cannot turn '{kind}' into selector"),
     )
+}
+
+/// Whether a column name is a pattern, as Polars and Python read it: a name that starts with `^` and
+/// ends with `$` picks the columns it matches, and is no column's name.
+#[must_use]
+pub fn is_a_pattern(name: &str) -> bool {
+    name.starts_with('^') && name.ends_with('$')
+}
+
+/// The rule that forbids the step `explode` no column at all: `columns` and `more_columns` name `names`
+/// columns in all, which Polars refuses where it plans the step.
+#[must_use]
+pub fn forbids_explode_of_none(names: usize) -> Option<(Rule, String)> {
+    (names == 0).then(|| {
+        (
+            Rule::ExplodeTakesAColumn,
+            "no columns provided in explode".to_owned(),
+        )
+    })
+}
+
+/// The rule that forbids the step `explode` a column that is neither a list nor an array.
+#[must_use]
+pub fn forbids_explode_of(dtype: &Dtype) -> Option<(Rule, String)> {
+    (!matches!(dtype, Dtype::List(_) | Dtype::Array(..))).then(|| {
+        (
+            Rule::ExplodeTakesListsAndArrays,
+            format!(
+                "`explode` operation not supported for dtype `{}`",
+                dtype_name(dtype)
+            ),
+        )
+    })
+}
+
+/// The rule that forbids the step `unnest` a column that is not a struct.
+#[must_use]
+pub fn forbids_unnest_of(dtype: &Dtype) -> Option<(Rule, String)> {
+    (!matches!(dtype, Dtype::Struct(_))).then(|| {
+        (
+            Rule::UnnestTakesStructs,
+            format!(
+                "invalid dtype: expected 'Struct', got '{}'",
+                dtype_name(dtype)
+            ),
+        )
+    })
+}
+
+/// The rule that forbids the step `unnest` a name given twice: the name and the column or field it
+/// meets.
+#[must_use]
+pub fn forbids_unnest_name(name: &str) -> (Rule, String) {
+    (
+        Rule::UnnestFieldsMeetNoColumn,
+        format!("column with name '{name}' has more than one occurrence"),
+    )
+}
+
+/// The rule that forbids the step `unpivot` a name for the column it adds that is a column of the table
+/// or the name of the other.
+#[must_use]
+pub fn forbids_unpivot_name(name: &str) -> (Rule, String) {
+    (
+        Rule::UnpivotNamesMeetNoColumn,
+        format!("duplicate column name '{name}'"),
+    )
+}
+
+/// The dtype that the dtype `held` of the columns an unpivot has turned into rows so far and the dtype
+/// `next` of the column after them meet in, where one of them is the dtype Null, a binary, a categorical
+/// or an enum, which the tables have no class of; `None` where neither is, which the tables judge as
+/// `polars.coalesce` of the two. Polars finds the dtype of the one column of values by taking the dtype
+/// of each column, in the order the step names them, with the dtype it found for the columns before it,
+/// starting from the dtype Null, so that a step of any number of columns is judged one column at a time.
+/// The dtype Null meets any dtype in that dtype. A binary, a categorical and an enum meet only a text,
+/// the dtype Null and their own dtype: a text beside a binary gives the binary and a text beside a
+/// categorical or an enum gives the text, whichever comes first, and a number, a flag, a date, a moment,
+/// a decimal, a list, an array or a struct, or another of the three, has none with them. Two enums, and
+/// two categoricals, are left to Polars, which tells them apart by categories the walk does not read
+/// (#237). A dtype the walk does not know is judged by none: `None`.
+///
+/// # Errors
+///
+/// The rule that forbids the step and Polars' words, where the two dtypes have none in common.
+#[must_use]
+pub fn unpivot_opaque_meeting(held: &Dtype, next: &Dtype) -> Option<Result<Dtype, (Rule, String)>> {
+    if *next == Dtype::Null {
+        return Some(Ok(held.clone()));
+    }
+    if *held == Dtype::Null {
+        return Some(Ok(next.clone()));
+    }
+    let refused = || {
+        Err((
+            Rule::UnpivotValuesShareADtype,
+            format!("failed to determine supertype of {held} and {next}"),
+        ))
+    };
+    // What a binary, a categorical or an enum meets in with a dtype that is none of the three.
+    let with_other = |kind: Opaque, opaque: &Dtype, other: &Dtype| match other {
+        Dtype::String => Some(Ok(match kind {
+            Opaque::Binary => opaque.clone(),
+            Opaque::Categorical | Opaque::Enum => Dtype::String,
+        })),
+        Dtype::Unclassified { .. } => None,
+        _ => Some(refused()),
+    };
+    match (Opaque::of(held), Opaque::of(next)) {
+        (None, None) => None,
+        (Some(first), Some(second)) => Some(if first == second {
+            Ok(held.clone())
+        } else {
+            refused()
+        }),
+        (Some(kind), None) => with_other(kind, held, next),
+        (None, Some(kind)) => with_other(kind, next, held),
+    }
 }
 
 /// What `fill_null` is given: whether a value, a strategy and a limit are, and which strategy.
@@ -1287,6 +1429,12 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::KeyIsElementwise
         | Rule::KeyFlagsAreOneForEachKey
         | Rule::UniqueKeysAreNotEmpty
+        | Rule::ExplodeTakesAColumn
+        | Rule::ExplodeTakesListsAndArrays
+        | Rule::UnnestTakesStructs
+        | Rule::UnnestFieldsMeetNoColumn
+        | Rule::UnpivotNamesMeetNoColumn
+        | Rule::UnpivotValuesShareADtype
         | Rule::UniqueKeyIsNotABareValue
         | Rule::FillNullTakesAValueOrAStrategy
         | Rule::FillNullLimitNeedsADirection

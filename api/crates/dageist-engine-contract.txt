@@ -1369,6 +1369,8 @@ pub dageist_engine_contract::Rule::ElementDtypeIsMeasured
 pub dageist_engine_contract::Rule::ElementOnlyInPivotAggregate
 pub dageist_engine_contract::Rule::EwmDecayIsValid
 pub dageist_engine_contract::Rule::EwmKeyMatchesTheValues
+pub dageist_engine_contract::Rule::ExplodeTakesAColumn
+pub dageist_engine_contract::Rule::ExplodeTakesListsAndArrays
 pub dageist_engine_contract::Rule::FieldIsOfTheStruct
 pub dageist_engine_contract::Rule::FieldNamesFitTheStruct
 pub dageist_engine_contract::Rule::FillNullLimitNeedsADirection
@@ -1425,6 +1427,10 @@ pub dageist_engine_contract::Rule::TypedListIsGivenAListDtype
 pub dageist_engine_contract::Rule::TypedListMeetsOneDtype
 pub dageist_engine_contract::Rule::UniqueKeyIsNotABareValue
 pub dageist_engine_contract::Rule::UniqueKeysAreNotEmpty
+pub dageist_engine_contract::Rule::UnnestFieldsMeetNoColumn
+pub dageist_engine_contract::Rule::UnnestTakesStructs
+pub dageist_engine_contract::Rule::UnpivotNamesMeetNoColumn
+pub dageist_engine_contract::Rule::UnpivotValuesShareADtype
 pub dageist_engine_contract::Rule::ValuesMeetInCount
 pub dageist_engine_contract::Rule::WeekMaskHasABusinessDay
 pub dageist_engine_contract::Rule::WeekMaskIsSevenFlags
@@ -1433,7 +1439,7 @@ pub dageist_engine_contract::Rule::WindowInputIsNotWidened
 pub dageist_engine_contract::Rule::WrittenNamesAreDistinct
 pub dageist_engine_contract::Rule::ZfillWidthFits
 impl dageist_engine_contract::Rule
-pub const dageist_engine_contract::Rule::ALL: [Self; 79]
+pub const dageist_engine_contract::Rule::ALL: [Self; 85]
 pub fn dageist_engine_contract::Rule::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::Rule::name(self) -> &'static str
 impl core::fmt::Display for dageist_engine_contract::Rule

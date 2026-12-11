@@ -36,12 +36,13 @@ pub use eligibility::{
 pub use rules::{
     FillGiven, Opaque, ShiftFill, Shifted, TypedTexts, boolean_needed, forbids,
     forbids_a_folded_function_in_a_key, forbids_an_array_cut_of, forbids_argument,
-    forbids_constants, forbids_conversion, forbids_decay, forbids_end, forbids_fill_given,
-    forbids_key_flags, forbids_match_flags, forbids_non_elementwise_key, forbids_numbers,
-    forbids_receiver, forbids_repeated_key_names, forbids_replacement_lists, forbids_shift_fill,
-    forbids_unique_bare_key, forbids_unique_keys, forbids_week_mask, format_refusal, governing,
-    is_a_having_predicate, key_count_rule, rule_governs, rule_needs_boolean_end, rule_statement,
-    width_of_an_array_cut,
+    forbids_constants, forbids_conversion, forbids_decay, forbids_end, forbids_explode_of,
+    forbids_explode_of_none, forbids_fill_given, forbids_key_flags, forbids_match_flags,
+    forbids_non_elementwise_key, forbids_numbers, forbids_receiver, forbids_repeated_key_names,
+    forbids_replacement_lists, forbids_shift_fill, forbids_unique_bare_key, forbids_unique_keys,
+    forbids_unnest_name, forbids_unnest_of, forbids_unpivot_name, forbids_week_mask,
+    format_refusal, governing, is_a_having_predicate, is_a_pattern, key_count_rule, rule_governs,
+    rule_needs_boolean_end, rule_statement, unpivot_opaque_meeting, width_of_an_array_cut,
 };
 pub use table::{Outcome, Produces, Reason, Shape, dtype_name, unknown_dtype};
 pub use typed_list::{ListElement, typed_list_dtype};

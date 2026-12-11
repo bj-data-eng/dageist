@@ -367,6 +367,11 @@ pub enum Kind {
     Path,
     /// Key and value entries, each side of its own kind.
     Pairs(&'static Kind, &'static Kind),
+    /// The dtype columns are given: pairs of a column and a dtype, or one dtype for every column,
+    /// as Python's `cast` takes its one parameter. The two forms are the one parameter's, so no
+    /// kind of pairs holds the second and no flag tells them apart: the argument is a dtype or
+    /// pairs, and nothing else.
+    ColumnDtypes,
 }
 
 /// How many of its kind a parameter holds.

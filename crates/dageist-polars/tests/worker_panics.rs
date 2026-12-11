@@ -1571,3 +1571,57 @@ fn native_worker_answers_a_panic_of_polars_and_is_replaced_without_failing_the_q
         .shutdown()
         .expect("close the pipes and reap the worker");
 }
+
+/// Polars 2.2.0 plans an unpivot of a binary and a whole number by unwrapping a failure to find a
+/// supertype, which panics where it is meant to refuse. The walk refuses it by its rule, which the
+/// host names, and Polars is never asked; the same unpivot of two columns that meet is made.
+#[test]
+fn native_worker_refuses_an_unpivot_of_a_binary_and_a_number_by_its_rule_and_keeps_answering() {
+    use dageist_test_support::document_json::{document, step};
+    use polars::prelude::{NamedFrom, Series};
+    use serde_json::json;
+
+    let table = polars::prelude::DataFrame::new(
+        3,
+        vec![
+            Series::new("b".into(), [b"a".as_ref(), b"b", b"c"]).into(),
+            Series::new("n".into(), [1_i64, 2, 3]).into(),
+            Series::new("m".into(), [4_i64, 5, 6]).into(),
+        ],
+    )
+    .unwrap();
+    let running = Running::over("unpivot-binary", table);
+    let unpivot = |names: &[&str]| {
+        document(vec![step(
+            "s",
+            "LazyFrame.unpivot",
+            json!({ "on": { "columns": names } }),
+        )])
+    };
+
+    let name = "an unpivot of a binary and a whole number";
+    let report = run_document(&running, &unpivot(&["b", "n"]));
+    let refusal = report.steps()[0]
+        .walk()
+        .refusal()
+        .unwrap_or_else(|| panic!("{name}: the walk did not refuse it"));
+    let RefusalSource::Rule(rule) = refusal.refusal().source() else {
+        panic!("{name}: refused by no rule: {:?}", refusal.refusal());
+    };
+    assert_eq!(rule.name(), "unpivot-values-share-a-dtype", "{name}");
+    running.still_runs(name);
+
+    let name = "an unpivot of two whole numbers";
+    let report = run_document(&running, &unpivot(&["n", "m"]));
+    assert!(
+        matches!(report.steps()[0].rows(), StepRows::Counted(counted) if counted.kept() == 6),
+        "{name}: {:?}",
+        report.steps()[0].rows()
+    );
+    running.still_runs(name);
+
+    running
+        .worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+}

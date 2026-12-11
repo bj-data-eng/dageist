@@ -475,6 +475,11 @@ fn kind_of(
         },
         Kind::Table => KindView::Table,
         Kind::Path => KindView::Path,
+        // The view draws the pairs; the dtype of every column is read and kept as it is written.
+        Kind::ColumnDtypes => KindView::Pairs {
+            key: Box::new(kind_of(entry, parameter, Kind::Column, words)?),
+            value: Box::new(kind_of(entry, parameter, Kind::Dtype, words)?),
+        },
         Kind::Pairs(key, value) => KindView::Pairs {
             key: Box::new(kind_of(entry, parameter, *key, words)?),
             value: Box::new(kind_of(entry, parameter, *value, words)?),

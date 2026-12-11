@@ -100,7 +100,7 @@ pub(super) fn start_name(
             let Some(name) = names.first() else {
                 return Ok(None);
             };
-            (!(name.starts_with('^') && name.ends_with('$'))).then(|| name.clone())
+            (!dageist_catalog::allowed::is_a_pattern(name)).then(|| name.clone())
         }
         "polars.lit" => Some("literal".to_owned()),
         // Python names what these make by an alias.

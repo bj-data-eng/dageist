@@ -1589,6 +1589,27 @@ head = "Drop empty rows"
 name = "subset"
 label = "columns looked at"
 
+[entries."LazyFrame.explode"]
+name = "explode"
+hint = "a row for each element of a list or an array"
+head = "Explode lists"
+
+[entries."LazyFrame.explode".parameters.columns]
+name = "columns"
+label = "columns"
+
+[entries."LazyFrame.explode".parameters.more_columns]
+name = "more_columns"
+label = "more columns"
+
+[entries."LazyFrame.explode".parameters.empty_as_null]
+name = "empty_as_null"
+label = "an empty list gives an empty value"
+
+[entries."LazyFrame.explode".parameters.keep_nulls]
+name = "keep_nulls"
+label = "an empty value gives a row"
+
 [entries."LazyFrame.fill_nan"]
 name = "fill_nan"
 hint = "NaN replaced by a value in every float column"
@@ -1986,6 +2007,19 @@ label = "ranked by"
 name = "reverse"
 label = "take the highest keys instead"
 
+[entries."LazyFrame.cast"]
+name = "cast"
+hint = "columns converted to other dtypes"
+head = "Convert columns"
+
+[entries."LazyFrame.cast".parameters.dtypes]
+name = "dtypes"
+label = "columns and their dtypes"
+
+[entries."LazyFrame.cast".parameters.strict]
+name = "strict"
+label = "refuse a value that does not convert"
+
 [entries."LazyFrame.clear"]
 name = "clear"
 hint = "a table of the same columns, empty or with rows of empty values"
@@ -2060,6 +2094,44 @@ none = "none"
 [entries."LazyFrame.unique".parameters.maintain_order]
 name = "maintain_order"
 label = "keep the order"
+
+[entries."LazyFrame.unnest"]
+name = "unnest"
+hint = "a column for each field of a struct"
+head = "Unnest structs"
+
+[entries."LazyFrame.unnest".parameters.columns]
+name = "columns"
+label = "columns"
+
+[entries."LazyFrame.unnest".parameters.more_columns]
+name = "more_columns"
+label = "more columns"
+
+[entries."LazyFrame.unnest".parameters.separator]
+name = "separator"
+label = "between the column and the field"
+
+[entries."LazyFrame.unpivot"]
+name = "unpivot"
+hint = "the columns turned into rows of a name and a value"
+head = "Unpivot columns"
+
+[entries."LazyFrame.unpivot".parameters.on]
+name = "on"
+label = "columns to turn into rows"
+
+[entries."LazyFrame.unpivot".parameters.index]
+name = "index"
+label = "columns to keep"
+
+[entries."LazyFrame.unpivot".parameters.variable_name]
+name = "variable_name"
+label = "name of the column of names"
+
+[entries."LazyFrame.unpivot".parameters.value_name]
+name = "value_name"
+label = "name of the column of values"
 
 [entries."LazyFrame.with_columns"]
 name = "with_columns"

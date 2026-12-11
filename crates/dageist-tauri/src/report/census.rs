@@ -580,7 +580,7 @@ const fn kind_word(kind: Kind) -> &'static str {
         Kind::TimeZone => "timeZone",
         Kind::Table => "table",
         Kind::Path => "path",
-        Kind::Pairs(..) => "pairs",
+        Kind::Pairs(..) | Kind::ColumnDtypes => "pairs",
     }
 }
 
@@ -604,6 +604,11 @@ fn kind_json(kind: Kind) -> Value {
             written["key"] = kind_json(*key);
             written["value"] = kind_json(*value);
         }
+        // The host sends the view the pairs of a column and a dtype for it.
+        Kind::ColumnDtypes => {
+            written["key"] = kind_json(Kind::Column);
+            written["value"] = kind_json(Kind::Dtype);
+        }
         Kind::Expression(_)
         | Kind::Column
         | Kind::Field
@@ -620,7 +625,9 @@ fn kind_json(kind: Kind) -> Value {
 }
 
 fn kinds() -> Vec<Kind> {
-    every_variant!(Kind;
+    // `ColumnDtypes` is named so that a new kind is not left out, and is no kind the view is sent: the
+    // host shows it as the pairs of a column and a dtype.
+    let every = every_variant!(Kind;
         Expression => [Kind::Expression(&[])],
         Column => [Kind::Column],
         Field => [Kind::Field],
@@ -634,7 +641,12 @@ fn kinds() -> Vec<Kind> {
         Table => [Kind::Table],
         Path => [Kind::Path],
         Pairs => [Kind::Pairs(&Kind::Column, &Kind::Column)],
-    )
+        ColumnDtypes => [Kind::ColumnDtypes],
+    );
+    every
+        .into_iter()
+        .filter(|kind| *kind != Kind::ColumnDtypes)
+        .collect()
 }
 
 /// How a parameter of this kind is set as an option, in the words of the engine's table of
@@ -653,7 +665,8 @@ const fn option_word(kind: Kind) -> Option<&'static str> {
         | Kind::TimeZone
         | Kind::Table
         | Kind::Path
-        | Kind::Pairs(..) => None,
+        | Kind::Pairs(..)
+        | Kind::ColumnDtypes => None,
     }
 }
 
