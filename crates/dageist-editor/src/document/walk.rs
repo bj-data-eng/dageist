@@ -289,6 +289,7 @@ impl Step {
         walker.quantile_share(&given)?;
         walker.run_over_columns()?;
         walker.reshape_columns()?;
+        walker.gather_indices();
         walker.cut_by_a_number();
         walker.key_names();
         questions.request.check()?;

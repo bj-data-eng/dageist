@@ -175,9 +175,28 @@ fn a_new_step_starts_with_what_it_cannot_be_built_without_still_to_be_given() {
             }])
         )]
     );
+    // A remove starts as a filter does, with the rows it takes out to be given the same way.
+    assert_eq!(
+        started("LazyFrame.remove", &["a"], &[]),
+        started("LazyFrame.filter", &["a"], &[])
+    );
     assert_eq!(
         started("LazyFrame.rename", &["a"], &[]),
         [("mapping", Setting::Pairs(Vec::new()))]
+    );
+    // The places of a gather are still to be given.
+    assert_eq!(
+        started("LazyFrame.gather", &["a"], &[]),
+        [("indices", Setting::ToGive)]
+    );
+    // The two steps that work their expressions one after another start as the steps they follow.
+    assert_eq!(
+        started("LazyFrame.with_columns_seq", &["a"], &[]),
+        started("LazyFrame.with_columns", &["a"], &[])
+    );
+    assert_eq!(
+        started("LazyFrame.select_seq", &["a", "b"], &[]),
+        started("LazyFrame.select", &["a", "b"], &[])
     );
     assert_eq!(
         started("LazyFrame.with_columns", &["a"], &[]),
@@ -330,19 +349,23 @@ fn every_step_of_the_catalogue_has_a_start() {
         "LazyFrame.fill_nan",
         "LazyFrame.filter",
         "LazyFrame.first",
+        "LazyFrame.gather",
         "LazyFrame.gather_every",
         "LazyFrame.head",
         "LazyFrame.join",
         "LazyFrame.last",
         "LazyFrame.limit",
         "LazyFrame.pivot",
+        "LazyFrame.remove",
         "LazyFrame.rename",
         "LazyFrame.reverse",
         "LazyFrame.select",
+        "LazyFrame.select_seq",
         "LazyFrame.slice",
         "LazyFrame.sort",
         "LazyFrame.tail",
         "LazyFrame.with_columns",
+        "LazyFrame.with_columns_seq",
         "LazyFrame.with_row_index",
     ] {
         assert!(start_step(entry(id), &frame).is_some(), "{id} has no start");
@@ -435,8 +458,8 @@ fn every_argument_a_new_step_starts_with_is_a_parameter_of_its_entry() {
         .iter()
         .filter_map(|entry| start_step(entry, &frame).map(|start| (entry, start)))
         .collect();
-    // The forty-one steps of the catalogue.
-    assert_eq!(steps.len(), 41);
+    // The forty-five steps of the catalogue.
+    assert_eq!(steps.len(), 45);
     for (entry, start) in steps {
         for (name, _) in start.arguments() {
             assert!(

@@ -1814,14 +1814,16 @@ probe is in [the how-to](how-to.md#ask-polars-only-a-size-you-have-counted).
 
 ### The Steps That Cut And Number A Table
 
-Thirty-three more steps of a lazy frame are in the family Steps beside `filter`, `sort` and `rename`, each
+Thirty-seven more steps of a lazy frame are in the family Steps beside `filter`, `sort` and `rename`, each
 under Polars' own name: `reverse`, `head`, `limit`, `tail`, `slice`, `first`, `last` and `gather_every`
 keep some of the rows, `top_k` and `bottom_k` keep the rows whose keys rank highest or lowest, `unique` keeps each
 different row once, `clear` keeps the schema and holds no row or rows of nulls, `drop` removes columns, `drop_nulls` and `drop_nans` drop the rows that hold a
 null or a NaN, `fill_nan` fills the NaN of the floating-point columns, `fill_null` fills the empty values of the
 columns it picks, `shift` moves every column down or up, `cast` converts columns to other dtypes, `explode` turns
 the elements of a list or an array into rows, `unnest` turns the fields of a struct into columns, `unpivot` turns
-columns into rows of a name and a value, and `with_row_index` puts a count of
+columns into rows of a name and a value, `remove` removes the rows that every predicate is true of, `gather` takes the rows at
+places, `select_seq` and `with_columns_seq` are `select` and `with_columns` that run their expressions one after another,
+and `with_row_index` puts a count of
 the rows first, and the ten frame aggregates `max`, `min`, `mean`, `median`, `sum`, `std`, `var`, `quantile`,
 `null_count` and `count` reduce every column to one value. They are built as Python Polars 2.2.0 builds them, and
 the hints are where the plain words go.
@@ -2070,6 +2072,48 @@ What Polars plans for the dtype of each column:
 | `unnest` | a column for each field of each struct, in the dtype of the field and at the place of the struct, the others as they are |
 | `unpivot` | the columns of `index` as they are, `variable` a text, and `value` the supertype of the columns of `on` |
 
+#### The Steps That Remove And Gather Rows, And Run In Order
+
+`remove`, `gather`, `select_seq` and `with_columns_seq` are built as Python builds them, from the native methods of the frame.
+None of them changes the dtype of a column: `remove` and `gather` give the table's own columns, and the two steps that run in
+order give what `select` and `with_columns` give.
+
+- `remove` takes the same `predicates` and `constraints` as `filter`, and removes the rows that they are true of together: Python
+  builds it as the filter of `predicate.neq_missing(lit(True))`, so a row where a predicate is false or null stays, where a filter
+  keeps only the rows where it is true. Several predicates are met with `and` first, a constraint is the equality of its column
+  with its value, and a `remove` that is given none removes every row, as Python does, and is built as `clear` is. The walk judges
+  the predicates in the context of a filter's, and a predicate that is no `Boolean` by the rule `filter-predicate-is-boolean`,
+  though Polars' `remove` takes one, since it compares the predicate with `True` and so takes a whole number or a text, which its
+  documentation does not give; the grid names the cells as stricter by design, and the behaviour is a Polars finding (issue
+  [292](https://github.com/bj-data-eng/dageist/issues/292)). The value of a keyword constraint is walked in no context, as a
+  filter's is (issue [179](https://github.com/bj-data-eng/dageist/issues/179)). A predicate that is a count the data decide, as
+  the first row of a column is, is refused as a filter's is (issue [232](https://github.com/bj-data-eng/dageist/issues/232)).
+- `gather` takes `indices` and the flag `null_on_oob`, false unless it is given. Python reads the indices as a whole number, as a
+  list of whole numbers, which it makes a series of 64-bit whole numbers, or as an expression, which it selects from the table.
+  The catalogue holds one parameter that is an expression of whole numbers and takes a list of whole numbers typed in as well,
+  a flag of the parameter and no kind of its own, for the list is no other kind of expression: a `polars.lit` of a list would
+  give a column of lists, which is not what Python builds, and a kind of its own would be a new case in every place that reads a
+  parameter's kind for the one parameter. The view does not draw the list, so the step is among the gaps it declares. Polars takes
+  indices of any whole-number dtype, `UInt8` to `UInt128` and `Int8` to `Int128` among them, and refuses any other with `gather`
+  indices must have integer dtype, when it plans the step: the rule `gather-indices-are-whole-numbers` holds it for the classes
+  the tables have. A place may be negative, counting from the last row, a null place gives a row of nulls, and a place past the
+  rows is an error, `gather indices are out of bounds`, unless `null_on_oob` is set, in which case it gives a row of nulls. Whether a place lies past the rows is what the
+  rows decide, so the walk allows it and the grid names the cells with a `Known` line. The dtypes and the names of the columns
+  are the table's. A `LazyFrame` of indices is left out.
+- `select_seq` and `with_columns_seq` take what `select` and `with_columns` take, and the walk reads them as it reads
+  those, in the same contexts, with the same rules for the count of values and the dtypes of what is written. Two items of one
+  name are refused by Polars where no field names them, and the walk allows them as it does for the steps they follow (issue
+  [161](https://github.com/bj-data-eng/dageist/issues/161)).
+
+What Polars plans for the dtype of each column:
+
+| Step | Gives |
+| --- | --- |
+| `remove` | every column as it is, with every row but those that every predicate is true of |
+| `gather` | every column as it is, with the rows at the places |
+| `select_seq` | the columns of the expressions, in the dtypes `select` gives |
+| `with_columns_seq` | the columns of the table and of the expressions, in the dtypes `with_columns` gives |
+
 ### The Pattern Kind
 
 The methods of text that look for or replace what matches a regular expression take their pattern as a
@@ -2220,7 +2264,7 @@ What Polars does with each, as the grids of `text_many.rs` hold it:
   walk allows it, and the grid names the cells as a Polars bug candidate (issue
   [292](https://github.com/bj-data-eng/dageist/issues/292)); the worker reports "Polars panicked".
 
-The catalogue holds the 41 steps, the expression methods the storyboard
+The catalogue holds the 45 steps, the expression methods the storyboard
 uses, the aggregates `sum`, `min`, `max` and `len`, the six comparisons and the six
 others that compare, the arithmetic of `add`, `sub`, `mul`, `truediv`, `floordiv`, `mod`,
 `pow`, `neg`, `abs`, `sign` and `clip`, the maths, trigonometry and rounding above, the nulls,
@@ -2753,7 +2797,7 @@ The census holds:
 - The 67 classes of dtype, the 3 shapes of a value, the 3 kinds of place and the
   4 states of a condition.
 - The 5 causes of a refusal, the 3 sources it comes from, its 3 stages and the
-  85 rules the engine holds that Polars does not, each with what it says.
+  86 rules the engine holds that Polars does not, each with what it says.
 - The 4 outcomes of a step, the 4 states of its rows, which are not counted, not
   reached, counted and failed, and the 19 states a step can be reported in: its
   outcome, the cause where it was refused, its rows, and what came before it,
@@ -2798,11 +2842,12 @@ Today the declared gaps are these:
 - The parameters of a start or a condition that it does not set: `col`'s further
   names, `lit`'s dtype and its object flag, and the keyword constraints of a
   condition.
-- The thirty-three steps no list adds: the list holds the eight the editor has heads
+- The thirty-seven steps no list adds: the list holds the eight the editor has heads
   for, `with_columns`, `filter`, `sort`, `group_by`, `select`, `rename`, `join` and `pivot`,
   and `bottom_k`, `cast`, `clear`, `count`, `drop`, `drop_nans`, `drop_nulls`, `explode`, `fill_nan`, `fill_null`, `first`,
-  `gather_every`, `head`, `last`, `limit`, `max`, `mean`, `median`, `min`, `null_count`, `quantile`,
-  `reverse`, `shift`, `slice`, `std`, `sum`, `tail`, `top_k`, `unique`, `unnest`, `unpivot`, `var` and `with_row_index` are drawn
+  `gather`, `gather_every`, `head`, `last`, `limit`, `max`, `mean`, `median`, `min`, `null_count`, `quantile`,
+  `remove`, `reverse`, `select_seq`, `shift`, `slice`, `std`, `sum`, `tail`, `top_k`, `unique`, `unnest`, `unpivot`, `var`,
+  `with_columns_seq` and `with_row_index` are drawn
   by their parameters alone, so a document may hold one and nothing adds it
   ([#137](https://github.com/bj-data-eng/dageist/issues/137)).
 - The parameters of a step that its head does not draw and its options do not
@@ -2845,8 +2890,8 @@ report it gives of it, and the view rebuilds every piece of every one.
 
 **What it holds.** The corpus is five files of
 `ui/packages/host/fixtures/`, `corpus-methods.json`, `corpus-starts.json`,
-`corpus-parameters.json`, `corpus-steps.json` and `corpus-refused.json`, 987
-documents in all and about 3.1 MB, written one document to a line and left alone by
+`corpus-parameters.json`, `corpus-steps.json` and `corpus-refused.json`, 1000
+documents in all and about 3.2 MB, written one document to a line and left alone by
 the formatter. Each document has a name that says what it is for, the document as
 the host sends it and the report of running it, which the view decodes with the
 decoders it reads the host with. The files also name what the node is connected to, with every column of the table a join
@@ -2868,7 +2913,7 @@ brings in, while a document runs on the columns it reads.
   the four positions inside an expression.
 - *Parameters.* Each method, function and link of a condition given every parameter the
   engine offers, where a chain did not.
-- *Steps.* Each of the 41 steps of the catalogue as the editor adds it, with what it
+- *Steps.* Each of the 45 steps of the catalogue as the editor adds it, with what it
   must be given, and with each parameter the engine offers given in turn; and each call of a
   group by, in the step that groups, with what it must be given and with each parameter given.
 - *Refusals.* Each cause the engine gives for a step: a table that is not connected, an
@@ -3470,6 +3515,7 @@ and referenced from the lines of the context table they govern:
 | `pivot-aggregate-gives-one-value` | A pivot's aggregate gives one value for each group. Polars lets a running sum stand there. |
 | `condition-predicate-is-boolean` | A condition's predicate is a `Boolean`. Polars finds a whole number there only when rows run. |
 | `filter-predicate-is-boolean` | A filter's predicate is a `Boolean`, and so is what a condition in it gives. Polars refuses a chain that ends in anything else, but a method that is not a `Boolean` may stand partway through one. |
+| `gather-indices-are-whole-numbers` | The indices of a `gather` are whole numbers of any width. Polars refuses indices of any other dtype with `gather` indices must have integer dtype when it plans the step, whatever the rows, and takes a list of whole numbers typed in as a series of 64-bit whole numbers. |
 | `arrays-meet-at-one-width` | Arrays that meet, as the operands of a method or the values of a condition, and give an array, or that one is looked up in, or that are joined into a list by `list.concat` or multiplied by their places by `arr.dot`, are of one width, which is known. Polars refuses to add an array of two to one of three or to look one up in the other, and gives a list where it fills one with the other or takes one for a value of a condition and the other for another, where the tables, which write one width, give an array. `arr.dot` of two widths is refused when Polars works out the schema; `list.concat` of two widths is refused only when the rows run, and it takes them on a table with no rows. An array of `Null` given to `list.concat` as an operand is a null for each place, whatever its width, and is allowed; as the array that `concat` follows it is the width it is, and Polars refuses it beside an array of another width. The walk carries the width of each array. |
 | `flat-number-is-no-list` | A number typed in without a dtype is not given as the places `list.gather` takes, as the other array of `arr.dot`, or to an array that `list.concat` joins it to, whichever stands first. Polars refuses `list.gather` and `arr.dot` of it when it works out the schema, as a flat value where a list of whole numbers or an array is wanted, so a table with no rows refuses it too. It takes `list.concat` of it at the schema, as a list of an unknown dtype, and refuses it when the step runs, as a value of no supertype with the array, even on a table with no rows. Both engines refuse it, whatever the values. Type the places in as a list, the other array with `to_array`, or take a column. |
 | `overlapping-is-not-leftmost` | `extract_many` and `find_many` are not asked for matches that overlap and for the match that starts first together. Python refuses the two flags set before it asks Polars, with "can not match overlapping patterns when leftmost == True", whatever the texts and the rows. |

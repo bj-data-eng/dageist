@@ -409,3 +409,47 @@ fn a_later_wrong_kind_takes_precedence_over_duplicate_names() {
         }
     ));
 }
+
+#[test]
+fn the_indices_of_a_gather_are_an_expression_or_a_list_of_whole_numbers() {
+    assert_eq!(
+        given("LazyFrame.gather", vec![("indices", Argument::Expression)]),
+        Ok(())
+    );
+    assert_eq!(
+        given(
+            "LazyFrame.gather",
+            vec![(
+                "indices",
+                Argument::Many(vec![Argument::Integer, Argument::Integer])
+            )]
+        ),
+        Ok(())
+    );
+    // A list of anything but whole numbers is refused where it stands, as is a list of lists.
+    for item in [Argument::Float, Argument::Text, Argument::Flag] {
+        let error = given(
+            "LazyFrame.gather",
+            vec![("indices", Argument::Many(vec![Argument::Integer, item]))],
+        )
+        .expect_err("not a whole number");
+        assert!(
+            matches!(
+                error,
+                ArgumentErrorKind::WrongKind {
+                    parameter: "indices",
+                    ..
+                }
+            ),
+            "{error:?}"
+        );
+    }
+    let nested = given(
+        "LazyFrame.gather",
+        vec![(
+            "indices",
+            Argument::Many(vec![Argument::Many(vec![Argument::Integer])]),
+        )],
+    );
+    assert!(nested.is_err(), "{nested:?}");
+}

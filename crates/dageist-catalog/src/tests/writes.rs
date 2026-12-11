@@ -6,7 +6,7 @@ use crate as catalog;
 use crate::{Kind, Writes};
 
 #[test]
-fn only_the_expressions_of_select_and_with_columns_write_columns() {
+fn only_the_expressions_of_select_and_with_columns_and_their_sequential_steps_write_columns() {
     let mut found: Vec<(&str, &str)> = catalog::entries()
         .iter()
         .flat_map(|entry| {
@@ -23,8 +23,12 @@ fn only_the_expressions_of_select_and_with_columns_write_columns() {
         [
             ("LazyFrame.select", "exprs"),
             ("LazyFrame.select", "named_exprs"),
+            ("LazyFrame.select_seq", "exprs"),
+            ("LazyFrame.select_seq", "named_exprs"),
             ("LazyFrame.with_columns", "exprs"),
             ("LazyFrame.with_columns", "named_exprs"),
+            ("LazyFrame.with_columns_seq", "exprs"),
+            ("LazyFrame.with_columns_seq", "named_exprs"),
         ]
     );
 }

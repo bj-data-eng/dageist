@@ -38,6 +38,7 @@
     "flat-number-is-no-list",
     "folded-function-is-no-join-key",
     "format-places-are-the-arguments",
+    "gather-indices-are-whole-numbers",
     "group-keys-depend-on-the-table",
     "group-window-reads-the-table",
     "grouped-names-are-distinct",

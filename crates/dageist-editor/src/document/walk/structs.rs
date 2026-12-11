@@ -127,7 +127,10 @@ impl Walker<'_> {
                 _ => 0,
             };
         }
-        if self.step.entry_id() != "LazyFrame.filter" {
+        if !matches!(
+            self.step.entry_id(),
+            "LazyFrame.filter" | "LazyFrame.remove"
+        ) {
             return 0;
         }
         if !matches!(

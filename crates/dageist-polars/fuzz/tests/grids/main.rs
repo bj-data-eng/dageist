@@ -15,6 +15,7 @@ mod floor_division;
 mod frame_aggregates;
 mod frame_fills;
 mod frame_reshape;
+mod frame_rows;
 mod gathering;
 mod group;
 mod group_keys;

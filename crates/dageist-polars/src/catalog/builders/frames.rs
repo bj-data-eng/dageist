@@ -19,9 +19,9 @@ use polars::error::PolarsError;
 use polars::frame::PivotColumnNaming;
 use polars::prelude::{
     AnyValue, Column, DataFrame, DataType, DataTypeSelector, ExplodeOptions, Expr, IntoLazy,
-    JoinBuildSide, JoinCoalesce, JoinType, JoinValidation, LazyFrame, MaintainOrderJoin, PlHashMap,
-    Scalar, Selector, Slice, SortMultipleOptions, UniqueKeepStrategy, UnpivotArgsDSL, all,
-    all_horizontal, by_name, col, cols, element, lit,
+    JoinBuildSide, JoinCoalesce, JoinType, JoinValidation, LazyFrame, MaintainOrderJoin, NamedFrom,
+    PlHashMap, Scalar, Selector, Series, Slice, SortMultipleOptions, UniqueKeepStrategy,
+    UnpivotArgsDSL, all, all_horizontal, by_name, col, cols, element, lit,
 };
 use std::sync::Arc;
 
@@ -33,6 +33,45 @@ pub(super) fn filter(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFram
         1 => frame.filter(predicates.remove(0)),
         _ => frame.filter(all_horizontal(&predicates).map_err(backend_error)?),
     })
+}
+
+/// `remove` as Python builds it: it is `filter` the other way, so a row is removed only when every
+/// predicate is true of it, and a row a predicate is false or null of is kept; the predicates are
+/// combined as a filter's are, and the table is cleared when it is given nothing to remove by,
+/// which is what Python does too.
+pub(super) fn remove(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame, BuildError> {
+    let mut predicates = predicates_and_constraints(arguments)?;
+    match predicates.len() {
+        0 => frame_clear(frame, &Arguments::new()),
+        1 => Ok(frame.remove(predicates.remove(0))),
+        _ => Ok(frame.remove(all_horizontal(&predicates).map_err(backend_error)?)),
+    }
+}
+
+/// The rows at `indices`, as Python builds `gather`: a list of whole numbers is a series of 64-bit
+/// whole numbers, any other indices an expression, which is selected from the table, and Polars
+/// takes the rows at the one column that gives.
+pub(super) fn gather(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame, BuildError> {
+    let indices = match arguments.get("indices") {
+        None => {
+            return Err(BuildError::Missing {
+                parameter: "indices".into(),
+            });
+        }
+        Some(Argument::Many(items)) => {
+            let numbers = items
+                .iter()
+                .map(|item| match item {
+                    Argument::Integer(number) => Ok(*number),
+                    other => Err(Arguments::wrong("indices", "a whole number", other)),
+                })
+                .collect::<Result<Vec<i64>, _>>()?;
+            lit(Series::new("".into(), numbers))
+        }
+        Some(_) => arguments.required_expression("indices")?,
+    };
+    let null_on_oob = arguments.flag("null_on_oob", false)?;
+    Ok(frame.clone().gather(frame.select([indices]), null_on_oob))
 }
 
 pub(super) fn sort(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame, BuildError> {
@@ -465,6 +504,19 @@ pub(super) fn with_columns(
     arguments: &Arguments,
 ) -> Result<LazyFrame, BuildError> {
     Ok(frame.with_columns(positional_and_named(arguments)?))
+}
+
+/// `select`, with its expressions run one after another and not in parallel.
+pub(super) fn select_seq(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame, BuildError> {
+    Ok(frame.select_seq(positional_and_named(arguments)?))
+}
+
+/// `with_columns`, with its expressions run one after another and not in parallel.
+pub(super) fn with_columns_seq(
+    frame: LazyFrame,
+    arguments: &Arguments,
+) -> Result<LazyFrame, BuildError> {
+    Ok(frame.with_columns_seq(positional_and_named(arguments)?))
 }
 
 pub(super) fn rename(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame, BuildError> {

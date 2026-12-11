@@ -158,10 +158,18 @@ impl Position {
     #[must_use]
     pub fn of_parameter(entry: &str, parameter: &str) -> Option<Self> {
         Some(match (entry, parameter) {
-            ("LazyFrame.select" | "LazyFrame.with_columns", "exprs" | "named_exprs") => {
-                Self::Outer(Outer::Select)
-            }
-            ("LazyFrame.filter", "predicates") => Self::Outer(Outer::Filter),
+            (
+                "LazyFrame.select"
+                | "LazyFrame.select_seq"
+                | "LazyFrame.with_columns"
+                | "LazyFrame.with_columns_seq",
+                "exprs" | "named_exprs",
+            ) => Self::Outer(Outer::Select),
+            // Python builds `remove` as the inverse of `filter`, whose predicates it combines the same
+            // way, and Polars judges them as it does a filter's.
+            ("LazyFrame.filter" | "LazyFrame.remove", "predicates") => Self::Outer(Outer::Filter),
+            // Python builds `gather` as a select of its indices, which Polars takes the one column of.
+            ("LazyFrame.gather", "indices") => Self::Outer(Outer::Select),
             // Polars plans `quantile` as the quantile of each column it computes, in a select, so its
             // share stands as the share of `Expr.quantile` in a select does.
             ("LazyFrame.quantile", "quantile") => Self::Outer(Outer::Select),

@@ -37,7 +37,10 @@ impl Step {
                 .collect()
         };
         match call.entry_id() {
-            "LazyFrame.with_columns" | "LazyFrame.select" => {
+            "LazyFrame.with_columns"
+            | "LazyFrame.with_columns_seq"
+            | "LazyFrame.select"
+            | "LazyFrame.select_seq" => {
                 let named =
                     call.argument("named_exprs")
                         .map_or_else(Vec::new, |pairs| match pairs {
@@ -49,7 +52,7 @@ impl Step {
                 let listed = keys(&["exprs"]).into_iter().map(|key| say.key(key));
                 say.fields(&listed.chain(named).collect::<Vec<_>>())
             }
-            "LazyFrame.filter" => {
+            "LazyFrame.filter" | "LazyFrame.remove" => {
                 say.conditions(call.argument("predicates"), call.argument("constraints"))
             }
             "LazyFrame.sort" => say.phrase(SummaryPhrase::SortedBy {

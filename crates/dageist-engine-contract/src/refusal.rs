@@ -371,6 +371,11 @@ pub enum Rule {
     /// shifted with a value of a class of the tables is left to the tables, which refuse a text as
     /// the fill of a list or an array, as Polars does.
     ShiftFillMeetsTheShiftedDtype,
+    /// The indices of a `gather` are whole numbers: Polars refuses indices of any other dtype,
+    /// `gather` indices must have integer dtype, when it plans the step, whatever the rows, in both
+    /// its engines. A list of whole numbers typed in is a series of 64-bit whole numbers, so it is
+    /// never refused.
+    GatherIndicesAreWholeNumbers,
     /// The step `explode` is given a column: Polars refuses a list of none, `no columns provided in
     /// explode`, when it plans the step, whatever the rows, in both its engines.
     ExplodeTakesAColumn,
@@ -532,7 +537,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 85] = [
+    pub const ALL: [Self; 86] = [
         Self::AngleIsNotOfAStruct,
         Self::AppendWithoutUpcastMeetsOneDtype,
         Self::ArrayCutIsOfAConstant,
@@ -559,6 +564,7 @@ impl Rule {
         Self::FlatNumberIsNoList,
         Self::FoldedFunctionIsNoJoinKey,
         Self::FormatPlacesAreTheArguments,
+        Self::GatherIndicesAreWholeNumbers,
         Self::GroupKeysDependOnTheTable,
         Self::GroupWindowReadsTheTable,
         Self::GroupedNamesAreDistinct,
@@ -650,6 +656,7 @@ impl Rule {
             Self::FilterPredicateIsBoolean => "filter-predicate-is-boolean",
             Self::FlatNumberIsNoList => "flat-number-is-no-list",
             Self::FoldedFunctionIsNoJoinKey => "folded-function-is-no-join-key",
+            Self::GatherIndicesAreWholeNumbers => "gather-indices-are-whole-numbers",
             Self::GroupKeysDependOnTheTable => "group-keys-depend-on-the-table",
             Self::GroupWindowReadsTheTable => "group-window-reads-the-table",
             Self::GroupedNamesAreDistinct => "grouped-names-are-distinct",

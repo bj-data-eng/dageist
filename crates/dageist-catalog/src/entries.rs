@@ -3791,6 +3791,17 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Frame,
     },
     Entry {
+        id: EntryId("LazyFrame.gather"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: &[
+            required("indices", Kind::Expression(INTEGER), Shape::One).or_list_of_whole_numbers(),
+            flag("null_on_oob", "False").keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
+    },
+    Entry {
         id: EntryId("LazyFrame.gather_every"),
         family: Family::Steps,
         accepts: &[],
@@ -3972,6 +3983,14 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Frame,
     },
     Entry {
+        id: EntryId("LazyFrame.remove"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: &[PREDICATES, CONSTRAINTS],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
+    },
+    Entry {
         id: EntryId("LazyFrame.rename"),
         family: Family::Steps,
         accepts: &[],
@@ -3997,6 +4016,17 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("LazyFrame.select"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: &[
+            starred("exprs", EXPRESSION).writing(),
+            double_starred("named_exprs").writing(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
+    },
+    Entry {
+        id: EntryId("LazyFrame.select_seq"),
         family: Family::Steps,
         accepts: &[],
         parameters: &[
@@ -4147,6 +4177,17 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("LazyFrame.with_columns"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: &[
+            starred("exprs", EXPRESSION).writing(),
+            double_starred("named_exprs").writing(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
+    },
+    Entry {
+        id: EntryId("LazyFrame.with_columns_seq"),
         family: Family::Steps,
         accepts: &[],
         parameters: &[

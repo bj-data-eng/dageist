@@ -836,6 +836,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("LazyFrame.fill_null", Build::Frame(frames::frame_fill_null)),
     ("LazyFrame.filter", Build::Frame(frames::filter)),
     ("LazyFrame.first", Build::Frame(frames::frame_first)),
+    ("LazyFrame.gather", Build::Frame(frames::gather)),
     (
         "LazyFrame.gather_every",
         Build::Frame(frames::frame_gather_every),
@@ -855,9 +856,11 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ),
     ("LazyFrame.pivot", Build::Frame(frames::pivot)),
     ("LazyFrame.quantile", Build::Frame(frames::frame_quantile)),
+    ("LazyFrame.remove", Build::Frame(frames::remove)),
     ("LazyFrame.rename", Build::Frame(frames::rename)),
     ("LazyFrame.reverse", Build::Frame(frames::frame_reverse)),
     ("LazyFrame.select", Build::Frame(frames::select)),
+    ("LazyFrame.select_seq", Build::Frame(frames::select_seq)),
     ("LazyFrame.shift", Build::Frame(frames::frame_shift)),
     ("LazyFrame.slice", Build::Frame(frames::frame_slice)),
     ("LazyFrame.sort", Build::Frame(frames::sort)),
@@ -870,6 +873,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("LazyFrame.unpivot", Build::Frame(frames::frame_unpivot)),
     ("LazyFrame.var", Build::Frame(frames::frame_var)),
     ("LazyFrame.with_columns", Build::Frame(frames::with_columns)),
+    (
+        "LazyFrame.with_columns_seq",
+        Build::Frame(frames::with_columns_seq),
+    ),
     (
         "LazyFrame.with_row_index",
         Build::Frame(frames::frame_with_row_index),

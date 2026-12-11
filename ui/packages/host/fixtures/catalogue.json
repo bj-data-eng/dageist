@@ -14143,6 +14143,59 @@
       "parameters": []
     },
     {
+      "id": "LazyFrame.gather",
+      "applies": "frame",
+      "grouped": null,
+      "family": "steps",
+      "name": "gather",
+      "hint": "the rows at the given places",
+      "head": "Rows at places",
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "indices",
+          "shown": "indices",
+          "label": "places",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": {
+            "kind": "outer",
+            "name": "select"
+          },
+          "offered": true
+        },
+        {
+          "name": "null_on_oob",
+          "shown": "null_on_oob",
+          "label": "empty past the end",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "LazyFrame.gather_every",
       "applies": "frame",
       "grouped": null,
@@ -15029,6 +15082,61 @@
       ]
     },
     {
+      "id": "LazyFrame.remove",
+      "applies": "frame",
+      "grouped": null,
+      "family": "steps",
+      "name": "remove",
+      "hint": "the table without the rows where every condition holds",
+      "head": "Remove rows",
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "predicates",
+          "shown": "predicates",
+          "label": "conditions",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "empty"
+          },
+          "defaultSetting": null,
+          "position": {
+            "kind": "outer",
+            "name": "filter"
+          },
+          "offered": true
+        },
+        {
+          "name": "constraints",
+          "shown": "constraints",
+          "label": "columns equal to",
+          "kind": {
+            "kind": "pairs",
+            "key": {
+              "kind": "column"
+            },
+            "value": {
+              "kind": "expression"
+            }
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "empty"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "LazyFrame.rename",
       "applies": "frame",
       "grouped": null,
@@ -15104,6 +15212,64 @@
       "name": "select",
       "hint": "some of the columns",
       "head": "Select",
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "exprs",
+          "shown": "exprs",
+          "label": "columns",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "empty"
+          },
+          "defaultSetting": null,
+          "position": {
+            "kind": "outer",
+            "name": "select"
+          },
+          "offered": true
+        },
+        {
+          "name": "named_exprs",
+          "shown": "named_exprs",
+          "label": "new columns",
+          "kind": {
+            "kind": "pairs",
+            "key": {
+              "kind": "column"
+            },
+            "value": {
+              "kind": "expression"
+            }
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "empty"
+          },
+          "defaultSetting": null,
+          "position": {
+            "kind": "outer",
+            "name": "select"
+          },
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "LazyFrame.select_seq",
+      "applies": "frame",
+      "grouped": null,
+      "family": "steps",
+      "name": "select_seq",
+      "hint": "some of the columns, worked out one after another from the table given",
+      "head": "Select in order",
       "lazy": true,
       "parameters": [
         {
@@ -15831,6 +15997,64 @@
       "name": "with_columns",
       "hint": "a new column from a chain",
       "head": "Add column",
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "exprs",
+          "shown": "exprs",
+          "label": "columns",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "empty"
+          },
+          "defaultSetting": null,
+          "position": {
+            "kind": "outer",
+            "name": "select"
+          },
+          "offered": true
+        },
+        {
+          "name": "named_exprs",
+          "shown": "named_exprs",
+          "label": "new columns",
+          "kind": {
+            "kind": "pairs",
+            "key": {
+              "kind": "column"
+            },
+            "value": {
+              "kind": "expression"
+            }
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "empty"
+          },
+          "defaultSetting": null,
+          "position": {
+            "kind": "outer",
+            "name": "select"
+          },
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "LazyFrame.with_columns_seq",
+      "applies": "frame",
+      "grouped": null,
+      "family": "steps",
+      "name": "with_columns_seq",
+      "hint": "new columns, worked out one after another from the table given",
+      "head": "Add column in order",
       "lazy": true,
       "parameters": [
         {

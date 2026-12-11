@@ -1151,3 +1151,52 @@ fn a_cast_is_judged_as_strict_or_not_as_it_is_given() {
     assert!(cast(Some(true)).refusal().is_some());
     assert!(cast(Some(false)).refusal().is_none());
 }
+
+/// The indices of a gather are whole numbers: the walk refuses the class of any other column at the
+/// parameter that holds them, and takes a whole number of every width and a list typed in.
+#[test]
+fn a_gather_is_refused_indices_that_are_no_whole_number() {
+    let table = schema([
+        ("i8", Dtype::Int8),
+        ("i64", Dtype::Int64),
+        ("u32", Dtype::UInt32),
+        ("fl", Dtype::Float64),
+        ("t", Dtype::String),
+        ("b", Dtype::Boolean),
+        ("d", Dtype::Date),
+        ("l", Dtype::List(Box::new(Dtype::Int64))),
+    ]);
+    let gather = |indices: Value| {
+        rule_over(
+            &one("LazyFrame.gather", json!({ "indices": indices })),
+            &table,
+        )
+    };
+    for whole in ["i8", "i64", "u32"] {
+        assert_eq!(gather(field(whole)), None, "{whole}");
+    }
+    assert_eq!(gather(crate::support::whole(1)), None);
+    assert_eq!(
+        gather(json!({ "many": [{ "integer": 0 }, { "integer": 2 }] })),
+        None
+    );
+    for other in ["fl", "t", "b", "d", "l"] {
+        assert_eq!(
+            gather(field(other)),
+            Some((
+                "gather-indices-are-whole-numbers".to_owned(),
+                "step \"s\", indices".to_owned()
+            )),
+            "{other}"
+        );
+    }
+    // A number with a fraction typed in is a float, which Polars takes no more than a column of one.
+    assert_eq!(
+        gather(chain(
+            call("polars.lit", json!({ "value": { "float": 1.5 } })),
+            Vec::new()
+        ))
+        .map(|(rule, _)| rule),
+        Some("gather-indices-are-whole-numbers".to_owned())
+    );
+}

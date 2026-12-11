@@ -113,7 +113,7 @@ describe('the corpus, rebuilt through the functions the components call', () => 
   });
 
   it('finds a step no list adds and a parameter of a step that is not offered, as the catalogue says', () => {
-    // The step list holds the eight steps with heads; thirty-three more are drawn by their parameters.
+    // The step list holds the eight steps with heads; thirty-seven more are drawn by their parameters.
     const steps = [...found.gaps.values()].flatMap((gap) =>
       gap.cover.kind === 'step' ? [gap.cover.entry] : [],
     );
@@ -129,6 +129,7 @@ describe('the corpus, rebuilt through the functions the components call', () => 
       'LazyFrame.fill_nan',
       'LazyFrame.fill_null',
       'LazyFrame.first',
+      'LazyFrame.gather',
       'LazyFrame.gather_every',
       'LazyFrame.head',
       'LazyFrame.last',
@@ -139,7 +140,9 @@ describe('the corpus, rebuilt through the functions the components call', () => 
       'LazyFrame.min',
       'LazyFrame.null_count',
       'LazyFrame.quantile',
+      'LazyFrame.remove',
       'LazyFrame.reverse',
+      'LazyFrame.select_seq',
       'LazyFrame.shift',
       'LazyFrame.slice',
       'LazyFrame.std',
@@ -150,6 +153,7 @@ describe('the corpus, rebuilt through the functions the components call', () => 
       'LazyFrame.unnest',
       'LazyFrame.unpivot',
       'LazyFrame.var',
+      'LazyFrame.with_columns_seq',
       'LazyFrame.with_row_index',
     ]);
     const parameters = [...found.gaps.values()].flatMap((gap) =>

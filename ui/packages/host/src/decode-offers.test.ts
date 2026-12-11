@@ -352,6 +352,7 @@ describe('which steps can be added', () => {
       'LazyFrame.fill_null',
       'LazyFrame.filter',
       'LazyFrame.first',
+      'LazyFrame.gather',
       'LazyFrame.gather_every',
       'LazyFrame.group_by',
       'LazyFrame.head',
@@ -365,9 +366,11 @@ describe('which steps can be added', () => {
       'LazyFrame.null_count',
       'LazyFrame.pivot',
       'LazyFrame.quantile',
+      'LazyFrame.remove',
       'LazyFrame.rename',
       'LazyFrame.reverse',
       'LazyFrame.select',
+      'LazyFrame.select_seq',
       'LazyFrame.shift',
       'LazyFrame.slice',
       'LazyFrame.sort',
@@ -380,6 +383,7 @@ describe('which steps can be added', () => {
       'LazyFrame.unpivot',
       'LazyFrame.var',
       'LazyFrame.with_columns',
+      'LazyFrame.with_columns_seq',
       'LazyFrame.with_row_index',
     ]);
   });

@@ -498,6 +498,10 @@ fn read_bound(
         .flatten();
     let written = typed.as_ref().unwrap_or(written);
     let (value, spans) = match (parameter.shape(), &written.kind) {
+        // The places `LazyFrame.gather` takes as a list of whole numbers, which Python makes a series of.
+        (Shape::One, ExprKind::List(list)) if parameter.takes_a_list_of_whole_numbers() => {
+            read_list(Kind::Value(ValueType::Integer), list, written.span, policy)?
+        }
         (Shape::Many | Shape::PerItem(_), ExprKind::List(list)) => {
             read_list(parameter.kind(), list, written.span, policy)?
         }

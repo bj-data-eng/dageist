@@ -295,7 +295,8 @@ fn unique_cases() -> Vec<Case> {
 /// columns and columns into rows, that Polars refuses when it plans or runs them whatever the rows: an
 /// explode of no column and of a column that is no list or array, an unnest of a column that is no struct and of a
 /// struct whose field meets the name of a column the step keeps, and an unpivot that names a column
-/// of the table. No call at a place gives them: the tables measure no step by the columns it names.
+/// of the table, and a gather whose places are the text of a column. No call at a place gives them: the
+/// tables measure no step by the columns it names.
 fn reshape_cases() -> Vec<Case> {
     let whole = column_of(Representative::Int64);
     let struct_column = column_of(Representative::Struct);
@@ -331,6 +332,14 @@ fn reshape_cases() -> Vec<Case> {
             document: one_step(
                 "LazyFrame.explode",
                 vec![("columns", Value::Columns(vec![whole.clone()]))],
+            ),
+        },
+        Case {
+            name: "a step that takes the rows at places given the text of a column as the places"
+                .to_owned(),
+            document: one_step(
+                "LazyFrame.gather",
+                vec![("indices", field(&column_of(Representative::String)))],
             ),
         },
         Case {
