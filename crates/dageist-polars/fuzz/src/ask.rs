@@ -100,6 +100,12 @@ pub struct Traced {
     pub place: Place,
     pub start: Said,
     pub links: Vec<Said>,
+    /// The names of the columns the expression gives at its start, as Polars works its schema
+    /// out: none where it is asked in the groups of a group by, where a name that the keys hold
+    /// is not the expression's, or from an element, which gives no schema of its own.
+    pub start_names: Option<Vec<String>>,
+    /// The same after each link, in the order of `links`.
+    pub link_names: Vec<Option<Vec<String>>>,
 }
 
 /// Where Polars refused the step, and its words, the first line of them.
@@ -709,7 +715,9 @@ impl<'a> Asking<'a> {
         };
         self.path.pop();
         let start = self.traced(&state, from_element);
+        let start_names = self.names_of(&state, from_element);
         let mut links = Vec::with_capacity(expression.links().len());
+        let mut link_names = Vec::with_capacity(expression.links().len());
         for (at, link) in expression.links().iter().enumerate() {
             self.path.push(Segment::Link(at));
             // A duration typed in is a duration string where the call takes it so, and is asked
@@ -796,12 +804,15 @@ impl<'a> Asking<'a> {
             };
             self.path.pop();
             links.push(self.traced(&state, from_element));
+            link_names.push(self.names_of(&state, from_element));
         }
         if let (Some(start), true) = (start, self.probe.is_some()) {
             self.traces.push(Traced {
                 place,
                 start,
                 links: links.into_iter().flatten().collect(),
+                start_names,
+                link_names,
             });
         }
         match state {
@@ -854,6 +865,46 @@ impl<'a> Asking<'a> {
             }
             Err(error) => Said::Refused(first_line(&error.to_string())),
         })
+    }
+
+    /// The names of the columns `state` gives when Polars works out its schema, where the dtypes are
+    /// wanted and Polars does: none for an element, and where Polars refuses it. An expression asked
+    /// in the groups of a group by is given the prefix `traced ` apart from the keys, as its dtype
+    /// is, so that no key it reads names it as the key is named, and the prefix is taken off the
+    /// names it gives.
+    fn names_of(&self, state: &Built, from_element: bool) -> Option<Vec<String>> {
+        let probe = self.probe.as_ref()?;
+        let in_a_group = matches!(
+            Context::from_positions(&self.positions).map(|context| context.outer()),
+            Some(
+                dageist_catalog::allowed::Outer::Aggregate
+                    | dageist_catalog::allowed::Outer::Having
+            )
+        );
+        if from_element {
+            return None;
+        }
+        let expr = match state {
+            Built::Expr(expr) => expr.clone(),
+            Built::Condition(condition) => condition.clone().into_expr().ok()?,
+        };
+        if let (true, Some(keys)) = (in_a_group, &self.grouping) {
+            let mut keyed = probe.clone().group_by(keys.clone()).agg(Vec::<Expr>::new());
+            let kept = keyed.collect_schema().ok()?.len();
+            let mut frame = probe
+                .clone()
+                .group_by(keys.clone())
+                .agg([expr.name().prefix("traced ")]);
+            let schema = frame.collect_schema().ok()?;
+            return schema
+                .iter_names()
+                .skip(kept)
+                .map(|name| name.as_str().strip_prefix("traced ").map(ToOwned::to_owned))
+                .collect();
+        }
+        let mut frame = probe.clone().select([expr]);
+        let schema = frame.collect_schema().ok()?;
+        Some(schema.iter_names().map(ToString::to_string).collect())
     }
 
     /// What `state` has, when the dtypes are wanted: the dtype Polars gives it, or its refusal.
