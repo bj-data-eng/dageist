@@ -34,7 +34,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 27210 combinations: 10924 allowed; 9130 refused when Polars resolved the schema, 7156 when it ran the rows, 0 when it ran the empty table.
+# 27216 combinations: 10930 allowed; 9130 refused when Polars resolved the schema, 7156 when it ran the rows, 0 when it ran the empty table.
 #
 Expr.all | Array(Int64, 2) | ignore_nulls=false | refused schema: expected boolean input for 'all()' (got array[i64, 2])
 Expr.all | Array(Int64, 2) | ignore_nulls=true | refused schema: expected boolean input for 'all_ignore_nulls()' (got array[i64, 2])
@@ -21458,8 +21458,14 @@ Expr.value_counts | UInt8 | sort=true, parallel=false | allowed Struct(a: UInt8,
 Expr.value_counts | UInt8 | sort=true, parallel=true | allowed Struct(a: UInt8, count: UInt32) counted
 LazyFrame.bottom_k | - | reverse=false | allowed -
 LazyFrame.bottom_k | - | reverse=true | allowed -
+LazyFrame.cast | - | strict=false | allowed -
+LazyFrame.cast | - | strict=true | allowed -
 LazyFrame.drop | - | strict=false | allowed -
 LazyFrame.drop | - | strict=true | allowed -
+LazyFrame.explode | - | empty_as_null=false, keep_nulls=false | allowed -
+LazyFrame.explode | - | empty_as_null=false, keep_nulls=true | allowed -
+LazyFrame.explode | - | empty_as_null=true, keep_nulls=false | allowed -
+LazyFrame.explode | - | empty_as_null=true, keep_nulls=true | allowed -
 LazyFrame.fill_null | - | strategy=backward, matches_supertype=false | allowed -
 LazyFrame.fill_null | - | strategy=backward, matches_supertype=true | allowed -
 LazyFrame.fill_null | - | strategy=forward, matches_supertype=false | allowed -

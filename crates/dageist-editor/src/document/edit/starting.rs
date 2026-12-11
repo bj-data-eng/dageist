@@ -92,8 +92,10 @@ fn value_of(
                 .collect(),
         ),
         Setting::Pairs(pairs) => {
-            let Kind::Pairs(key_kind, value_kind) = kind else {
-                return Err(wrong_kind(parameter, "pairs"));
+            let (key_kind, value_kind) = match kind {
+                Kind::Pairs(key_kind, value_kind) => (key_kind, value_kind),
+                Kind::ColumnDtypes => (&Kind::Column, &Kind::Dtype),
+                _ => return Err(wrong_kind(parameter, "pairs")),
             };
             let mut entries = Vec::with_capacity(pairs.len());
             for (key, value) in pairs {

@@ -77,6 +77,7 @@ const fn expects(kind: Kind) -> &'static str {
         Kind::Table => "a table",
         Kind::Path => "a path",
         Kind::Pairs(..) => "pairs",
+        Kind::ColumnDtypes => "pairs of a column and a dtype, or a dtype",
     }
 }
 
@@ -207,6 +208,16 @@ fn check_kind<A: ArgumentValue>(
                 check_kind(parameter, *key, first.view(), purpose)
                     .map_err(|error| error.under(ArgumentPart::Key(at)))?;
                 check_kind(parameter, *value, second.view(), purpose)
+                    .map_err(|error| error.under(ArgumentPart::Value(at)))?;
+            }
+            Ok(())
+        }
+        (Kind::ColumnDtypes, V::Dtype) => Ok(()),
+        (Kind::ColumnDtypes, V::Pairs(pairs)) => {
+            for (at, (first, second)) in pairs.iter().enumerate() {
+                check_kind(parameter, Kind::Column, first.view(), purpose)
+                    .map_err(|error| error.under(ArgumentPart::Key(at)))?;
+                check_kind(parameter, Kind::Dtype, second.view(), purpose)
                     .map_err(|error| error.under(ArgumentPart::Value(at)))?;
             }
             Ok(())

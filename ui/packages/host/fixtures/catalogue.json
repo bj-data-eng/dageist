@@ -13631,6 +13631,62 @@
       ]
     },
     {
+      "id": "LazyFrame.cast",
+      "applies": "frame",
+      "grouped": null,
+      "family": "steps",
+      "name": "cast",
+      "hint": "columns converted to other dtypes",
+      "head": "Convert columns",
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "dtypes",
+          "shown": "dtypes",
+          "label": "columns and their dtypes",
+          "kind": {
+            "kind": "pairs",
+            "key": {
+              "kind": "column"
+            },
+            "value": {
+              "kind": "dtype"
+            }
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "strict",
+          "shown": "strict",
+          "label": "refuse a value that does not convert",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": true
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "LazyFrame.clear",
       "applies": "frame",
       "grouped": null,
@@ -13779,6 +13835,94 @@
             "kind": "none"
           },
           "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "LazyFrame.explode",
+      "applies": "frame",
+      "grouped": null,
+      "family": "steps",
+      "name": "explode",
+      "hint": "a row for each element of a list or an array",
+      "head": "Explode lists",
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "columns",
+          "shown": "columns",
+          "label": "columns",
+          "kind": {
+            "kind": "column"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "more_columns",
+          "shown": "more_columns",
+          "label": "more columns",
+          "kind": {
+            "kind": "column"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "empty"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "empty_as_null",
+          "shown": "empty_as_null",
+          "label": "an empty list gives an empty value",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "keep_nulls",
+          "shown": "keep_nulls",
+          "label": "an empty value gives a row",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": true
+          },
           "position": null,
           "offered": true
         }
@@ -15493,6 +15637,152 @@
             "kind": "flag",
             "value": false
           },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "LazyFrame.unnest",
+      "applies": "frame",
+      "grouped": null,
+      "family": "steps",
+      "name": "unnest",
+      "hint": "a column for each field of a struct",
+      "head": "Unnest structs",
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "columns",
+          "shown": "columns",
+          "label": "columns",
+          "kind": {
+            "kind": "column"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "more_columns",
+          "shown": "more_columns",
+          "label": "more columns",
+          "kind": {
+            "kind": "column"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "empty"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "separator",
+          "shown": "separator",
+          "label": "between the column and the field",
+          "kind": {
+            "kind": "value",
+            "type": "string"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "LazyFrame.unpivot",
+      "applies": "frame",
+      "grouped": null,
+      "family": "steps",
+      "name": "unpivot",
+      "hint": "the columns turned into rows of a name and a value",
+      "head": "Unpivot columns",
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "on",
+          "shown": "on",
+          "label": "columns to turn into rows",
+          "kind": {
+            "kind": "column"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "index",
+          "shown": "index",
+          "label": "columns to keep",
+          "kind": {
+            "kind": "column"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "variable_name",
+          "shown": "variable_name",
+          "label": "name of the column of names",
+          "kind": {
+            "kind": "value",
+            "type": "string"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "value_name",
+          "shown": "value_name",
+          "label": "name of the column of values",
+          "kind": {
+            "kind": "value",
+            "type": "string"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
           "position": null,
           "offered": true
         }

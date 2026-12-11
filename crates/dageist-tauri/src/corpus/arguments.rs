@@ -38,6 +38,10 @@ pub(super) fn sample(kind: Kind, outer: Outer) -> Value {
         Kind::Table => Value::Table(OTHER.to_owned()),
         Kind::Path => Value::Path("a.csv".to_owned()),
         Kind::Pairs(key, value) => Value::Pairs(vec![(sample(*key, outer), sample(*value, outer))]),
+        Kind::ColumnDtypes => Value::Pairs(vec![(
+            sample(Kind::Column, outer),
+            sample(Kind::Dtype, outer),
+        )]),
     }
 }
 

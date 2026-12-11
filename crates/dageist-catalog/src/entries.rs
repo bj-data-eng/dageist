@@ -3682,6 +3682,17 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Frame,
     },
     Entry {
+        id: EntryId("LazyFrame.cast"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: &[
+            required("dtypes", Kind::ColumnDtypes, Shape::One),
+            flag("strict", "True").keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
+    },
+    Entry {
         id: EntryId("LazyFrame.clear"),
         family: Family::Steps,
         accepts: &[],
@@ -3726,6 +3737,19 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Steps,
         accepts: &[],
         parameters: &[optional("subset", Kind::Column, Shape::One, "None")],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
+    },
+    Entry {
+        id: EntryId("LazyFrame.explode"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: &[
+            required("columns", Kind::Column, Shape::One),
+            starred("more_columns", Kind::Column),
+            flag("empty_as_null", "False").keyword_only(),
+            flag("keep_nulls", "True").keyword_only(),
+        ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Frame,
     },
@@ -4066,6 +4090,49 @@ pub(super) const ENTRIES: &[Entry] = &[
             optional("subset", EXPRESSION, Shape::Many, "None"),
             optional("keep", Kind::Choice(UNIQUE_KEEP), Shape::One, "'any'").keyword_only(),
             flag("maintain_order", "False").keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
+    },
+    Entry {
+        id: EntryId("LazyFrame.unnest"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: &[
+            optional("columns", Kind::Column, Shape::One, "None"),
+            starred("more_columns", Kind::Column),
+            optional(
+                "separator",
+                Kind::Value(ValueType::String),
+                Shape::One,
+                "None",
+            )
+            .keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
+    },
+    Entry {
+        id: EntryId("LazyFrame.unpivot"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: &[
+            optional("on", Kind::Column, Shape::One, "None"),
+            optional("index", Kind::Column, Shape::One, "None").keyword_only(),
+            optional(
+                "variable_name",
+                Kind::Value(ValueType::String),
+                Shape::One,
+                "None",
+            )
+            .keyword_only(),
+            optional(
+                "value_name",
+                Kind::Value(ValueType::String),
+                Shape::One,
+                "None",
+            )
+            .keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Frame,

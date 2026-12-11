@@ -657,6 +657,7 @@ const fn expects(kind: Kind) -> &'static str {
         Kind::Table => "a table, by its name",
         Kind::Path => "a path",
         Kind::Pairs(..) => "a dict",
+        Kind::ColumnDtypes => "a dict of columns and dtypes, or a dtype",
     }
 }
 
@@ -737,6 +738,11 @@ fn read_kind(
                 },
             ))
         }
+        // One parameter that is the pairs of a dict, or the dtype of every column.
+        (Kind::ColumnDtypes, ExprKind::Dict(_)) => {
+            read_kind(Kind::Pairs(&Kind::Column, &Kind::Dtype), written, policy)
+        }
+        (Kind::ColumnDtypes, _) => read_kind(Kind::Dtype, written, policy),
         (Kind::Dtype, ExprKind::Chain(_)) => leaf(read_dtype(written, policy)?),
         (Kind::Table, ExprKind::Name(name)) => leaf(Value::Table(free(name, written.span)?)),
         (_, ExprKind::Literal(literal)) => leaf(literal_value(kind, &literal.value, written)?),

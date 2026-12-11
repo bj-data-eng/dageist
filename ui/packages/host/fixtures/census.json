@@ -453,6 +453,18 @@
           "kind": "column"
         },
         "value": {
+          "kind": "dtype"
+        }
+      }
+    },
+    {
+      "shape": "one",
+      "kind": {
+        "kind": "pairs",
+        "key": {
+          "kind": "column"
+        },
+        "value": {
           "kind": "expression"
         }
       }
@@ -687,6 +699,14 @@
       "statement": "the key an exponentially weighted method of a length of time follows must be given as many values as the values the method follows: Polars refuses a key of one value beside many values, of many beside one, and of none beside any, as of another length, in both its engines, on a table with rows or none, and takes a key of a count the values have; a key whose count of values that the data or the arguments decide is not known to be theirs is refused too"
     },
     {
+      "name": "explode-takes-a-column",
+      "statement": "the step `explode` is given at least one column, as `columns` or `more_columns`: Polars refuses a list of none with `no columns provided in explode` when it plans the step, whatever the rows, in both its engines, on a table with rows or none; name the columns to explode"
+    },
+    {
+      "name": "explode-takes-lists-and-arrays",
+      "statement": "a column of the step `explode` is a list or an array: Polars refuses a column of any other dtype with `explode` operation not supported for the dtype once the table has a row, in both its engines, and takes it where the table has no row, which the rule refuses all the same; cast the column to a list first, or leave it out"
+    },
+    {
       "name": "field-is-of-the-struct",
       "statement": "a field that a method reads or drops must be one of the fields of the struct it follows: Polars refuses a name that is none, as one that was renamed or dropped before is"
     },
@@ -909,6 +929,22 @@
     {
       "name": "unique-keys-are-not-empty",
       "statement": "the keys that the step `unique` compares the rows by, where they are given as a list, are at least one: Polars refuses a list of none with `at least one key is required in a group_by operation` when it collects the rows, whatever they are, in both its engines, on a table with rows or none, and its streaming engine panics on it where `keep` is `any`, its default, or `first`, in either order of the rows, where it gives the error the in-memory engine does for `last` and `none`; leave `subset` out to compare the rows by every column"
+    },
+    {
+      "name": "unnest-fields-meet-no-column",
+      "statement": "the columns the step `unnest` gives are named once: a field of an unnested struct that meets the name of a column the step keeps, or of a field of another struct it unnests, or the same name once the separator is joined to it, makes a name twice; Polars plans the table with the name once and refuses it with `column with name has more than one occurrence` when it runs, whatever the rows, in both its engines, on a table with rows or none; a separator that tells the fields apart, or a rename of the column, removes it"
+    },
+    {
+      "name": "unnest-takes-structs",
+      "statement": "a column of the step `unnest` is a struct: Polars refuses a column of any other dtype with `invalid dtype: expected 'Struct'` when it plans the step, whatever the rows, in both its engines, on a table with rows or none"
+    },
+    {
+      "name": "unpivot-names-meet-no-column",
+      "statement": "the names the step `unpivot` gives the column of the names of the values and the column of the values, `variable` and `value` where it is given none, are two names and neither is a column of the table, whether the step reads the column as `on`, as `index` or leaves it out: Polars refuses a name that is one with `duplicate column name` when it plans the step, whatever the rows, in both its engines, on a table with rows or none"
+    },
+    {
+      "name": "unpivot-values-share-a-dtype",
+      "statement": "the columns the step `unpivot` turns into the one column of values have a dtype in common, however many they are: Polars finds it by taking the dtype of each column, in the order the step names them, with the dtype it found for the columns before it, from the dtype Null, so that a binary, a categorical or an enum has one with a text, with the dtype Null and with its own dtype, and with no other dtype, and none with another of the three, whether it is the first of the columns, one among them or the last: a text beside a binary gives the binary and a text beside a categorical or an enum gives the text, whatever columns came before the text, and a binary after a number, or a number after a binary, has none; Polars 2.2.0 and its development branch panic where they plan the step, whatever the rows, in both their engines, on a table with rows or none, where they mean to refuse it with `failed to determine supertype`; cast the columns to text first"
     },
     {
       "name": "values-meet-in-count",

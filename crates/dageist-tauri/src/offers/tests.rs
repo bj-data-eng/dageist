@@ -1007,11 +1007,13 @@ fn every_step_of_the_list_that_can_be_added_is_named() {
     // step, ordered by identifier. What a new step holds is the engine's to say as an edit.
     let entries: Vec<&str> = [
         "bottom_k",
+        "cast",
         "clear",
         "count",
         "drop",
         "drop_nans",
         "drop_nulls",
+        "explode",
         "fill_nan",
         "fill_null",
         "filter",
@@ -1040,6 +1042,8 @@ fn every_step_of_the_list_that_can_be_added_is_named() {
         "tail",
         "top_k",
         "unique",
+        "unnest",
+        "unpivot",
         "var",
         "with_columns",
         "with_row_index",

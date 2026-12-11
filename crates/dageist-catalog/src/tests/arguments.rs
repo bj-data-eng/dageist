@@ -275,6 +275,54 @@ fn pairs_are_checked_on_each_side() {
     assert!(given("LazyFrame.with_columns", vec![("named_exprs", not_pairs)]).is_err());
 }
 
+/// `LazyFrame.cast(dtypes, *, strict=True)` takes a dict of dtypes by column or one dtype for every
+/// column: pairs of a column and a dtype, or a dtype, and nothing else.
+#[test]
+fn a_cast_takes_pairs_of_a_column_and_a_dtype_or_one_dtype() {
+    let pairs = Argument::Pairs(vec![(Argument::Columns, Argument::Dtype)]);
+    assert!(given("LazyFrame.cast", vec![("dtypes", pairs)]).is_ok());
+    assert!(
+        given(
+            "LazyFrame.cast",
+            vec![("dtypes", Argument::Pairs(Vec::new()))]
+        )
+        .is_ok()
+    );
+    assert!(given("LazyFrame.cast", vec![("dtypes", Argument::Dtype)]).is_ok());
+    assert!(
+        given(
+            "LazyFrame.cast",
+            vec![("dtypes", Argument::Dtype), ("strict", Argument::Flag)]
+        )
+        .is_ok()
+    );
+    // The dtype side of a pair is a dtype, and the other is a column, each refused at its own part.
+    let text = Argument::Pairs(vec![(Argument::Columns, Argument::Text)]);
+    let error = given("LazyFrame.cast", vec![("dtypes", text)]).expect_err("a text is no dtype");
+    assert!(
+        matches!(
+            error,
+            ArgumentErrorKind::WrongKind {
+                parameter: "dtypes",
+                expected: "a dtype",
+                ..
+            }
+        ),
+        "{error:?}"
+    );
+    let key = Argument::Pairs(vec![(Argument::Dtype, Argument::Dtype)]);
+    assert!(given("LazyFrame.cast", vec![("dtypes", key)]).is_err());
+    // Neither a list nor a text is pairs or a dtype.
+    assert!(
+        given(
+            "LazyFrame.cast",
+            vec![("dtypes", Argument::Many(vec![Argument::Dtype]))]
+        )
+        .is_err()
+    );
+    assert!(given("LazyFrame.cast", vec![("dtypes", Argument::Text)]).is_err());
+}
+
 #[test]
 fn lit_takes_a_value_of_any_type_a_step_can_type() {
     for value in [

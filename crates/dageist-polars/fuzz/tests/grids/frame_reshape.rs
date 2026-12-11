@@ -99,7 +99,7 @@ use polars::prelude::{
 };
 use serde_json::{Map, Value, json};
 
-use super::rolling::known_unbuildable;
+use super::rolling::{NO_CLASS, known_unbuildable};
 
 const CAST: &str = "LazyFrame.cast";
 const EXPLODE: &str = "LazyFrame.explode";
@@ -2463,6 +2463,11 @@ fn every_reshaping_step_over_a_table_of_no_column_is_what_polars_says() {
 /// fail for it.
 fn known() -> Vec<Known<Kind>> {
     let mut known = known_unbuildable();
+    known.extend(known_by_design());
+    known.extend(known_where_the_rows_decide());
+    known.extend(known_no_class());
+    known.extend(known_polars_bugs());
+    known.extend(known_whole_beside_a_decimal());
     known.into_iter().map(Known::shared).collect()
 }
 
@@ -2470,6 +2475,48 @@ const ROWS: &str = "three rows, a null among them";
 
 /// The world's struct, which is the one column of its dtype.
 const STRUCT: &str = "Struct(x: Int64, y: String)";
+
+/// What the walk refuses and Polars allows on purpose.
+fn known_by_design() -> Vec<Known<Kind>> {
+    let element = "the tables do not measure the method on a list or an array of that element dtype, \
+                   which Polars may panic on, so the rule element-dtype-is-measured leaves it out: \
+                   stricter by design";
+    vec![
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().contains_one_of("column", ["List(", "Array("]),
+            element,
+        )
+        .saying("rule element-dtype-is-measured"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().contains_one_of("second column", ["List(", "Array("]),
+            element,
+        )
+        .saying("rule element-dtype-is-measured"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().one_of("table", ["no rows", "every column all null"]),
+            "Polars casts a value to the dtype it is given only where a row holds one, and plans \
+             and runs the same step on a table of no row, or of nulls alone, without a cast that \
+             fails; the tables were measured on a column that holds values: stricter by design",
+        )
+        .saying_one_of(&[
+            "tables of Polars at Rows: cannot cast ",
+            "tables of Polars at Rows: casting from ",
+            "tables of Polars at Rows: conversion from ",
+            "tables of Polars at Rows: must specify one field in the struct",
+        ]),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().is("table", "no rows"),
+            "Polars refuses a column that is no list or array of an explode only where a row runs \
+             it, and plans and runs the same step on a table of no row, which the rule refuses all \
+             the same: stricter by design",
+        )
+        .saying("rule explode-takes-lists-and-arrays"),
+    ]
+}
 
 /// The dtypes a text of digits, which the world's text is, is cast to as a number or a length of time.
 const DIGITS_CAST_TO: [&str; 16] = [
@@ -2523,6 +2570,61 @@ fn digits_cast_in_a_list(axis: &'static str) -> Known<Kind> {
     .saying("tables of Polars at Rows: conversion from `str`")
 }
 
+/// What the rows decide, which the walk does not read.
+fn known_where_the_rows_decide() -> Vec<Known<Kind>> {
+    let text = "the tables record a cast of the world's struct to text as refused, which it is where \
+                the cast is strict and a row holds a struct whose fields are all null; the cast an \
+                unpivot makes of the values to their common dtype is not strict, and writes that \
+                row as the other rows: the rows decide";
+    vec![
+        digits_cast("target"),
+        digits_cast("last target"),
+        digits_cast_in_a_list("target"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .contains_one_of("column", ["Array("])
+                .is("table", ROWS),
+            "exploded columns hold as many values on each row as each other, which the rows \
+             decide: the third row of the world's list holds one value, and an array holds its \
+             width on every row; the walk reads no count of a column's rows",
+        )
+        .saying("lengths don't match"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("column", STRUCT)
+                .is("second column", "String")
+                .is("table", ROWS),
+            text,
+        )
+        .saying("tables of Polars at Rows: conversion from `struct"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("column", "String")
+                .is("second column", STRUCT)
+                .is("table", ROWS),
+            text,
+        )
+        .saying("tables of Polars at Rows: conversion from `struct"),
+    ]
+}
+
+/// Where the tables have no class for the dtype, so the walk does not tell what a step gives of it.
+/// Where Polars refuses the cast, the walk's not knowing is not allowing, and the cell counts as agreed.
+fn known_no_class() -> Vec<Known<Kind>> {
+    vec![
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new().one_of("column", NO_CLASS),
+            "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell what a \
+             cast of one to a dtype gives, where Polars allows the casts it can make of them (#237)",
+        )
+        .saying("the dtype before Expr.cast is not known"),
+    ]
+}
+
 /// A cell where Polars plans the values of an unpivot as a binary, which it takes a text beside, and
 /// cannot cast the values of another column to it where it runs the step on a table that holds a
 /// value of it. A list or an array beside a text meets the same deliberate error of the cast an
@@ -2544,4 +2646,228 @@ fn plans_a_binary(pattern: Pattern) -> Known<Kind> {
          candidate, #292)",
     )
     .saying("'unpivot' not supported for dtype")
+}
+
+/// The words of what the walk cannot tell where the columns of an unpivot meet a whole number and a
+/// decimal.
+const MEET_NOT_KNOWN: &str = "the dtype that two columns of an unpivot meet in is not known";
+
+/// The labels of the world's columns whose dtype `keep` takes.
+fn labels_of(keep: fn(&DataType) -> bool) -> Vec<String> {
+    World::get()
+        .columns("column")
+        .iter()
+        .filter(|(_, column)| keep(&column.dtype))
+        .map(|(label, _)| label.to_owned())
+        .collect()
+}
+
+fn wholes() -> Vec<String> {
+    labels_of(DataType::is_integer)
+}
+
+fn decimals() -> Vec<String> {
+    labels_of(|dtype| matches!(dtype, DataType::Decimal(..)))
+}
+
+/// What the walk cannot tell of an unpivot where the dtype two columns meet in, or one met with the
+/// ones before, is a whole number beside a decimal, and Polars plans a dtype and allows it.
+///
+/// The tables answer a whole number beside a decimal by their class alone, which says the result is a
+/// decimal and gives no precision or scale, so the walk marks the step not known from that pair on and
+/// leaves the columns after it unread (#413). Polars refuses the columns that have no dtype in common
+/// with the decimal it plans, a panic where it plans the step, which the tally counts among the cells
+/// that agree: a step the walk cannot tell is not a step it allows, and a cell where the walk cannot
+/// tell and Polars refuses is the one answer both give.
+fn known_whole_beside_a_decimal() -> Vec<Known<Kind>> {
+    let (whole, decimal) = (wholes(), decimals());
+    let with_null: Vec<String> = whole.iter().cloned().chain(["Null".to_owned()]).collect();
+    // What a decimal that a whole number meets in, which is a decimal, takes beside it, and Polars plans
+    // the decimal still: a whole number, the dtype Null and a decimal. A text beside it is not among
+    // them, for Polars plans a text for the three.
+    let takes: Vec<String> = whole
+        .iter()
+        .cloned()
+        .chain(["Null".to_owned()])
+        .chain(decimal.iter().cloned())
+        .collect();
+    let moments = ["Date", "Datetime(us)", "Datetime(us, UTC)"];
+    let pair = "the tables answer a whole number beside a decimal by their class alone, which says \
+                the result is a decimal and gives no precision or scale, so the walk cannot tell \
+                what the step gives; Polars plans the decimal they meet in (#413)";
+    let after = "the tables answer a whole number beside a decimal by their class alone, which says \
+                 the result is a decimal and gives no precision or scale, so the walk cannot tell \
+                 what the step gives from that pair on and leaves the column after it unread; Polars \
+                 plans the decimal they meet in, and a whole number, the dtype Null or a decimal after \
+                 it meets that (#413)";
+    let text_after = "the tables answer a whole number beside a decimal by their class alone, which says \
+                      the result is a decimal and gives no precision or scale, so the walk cannot tell \
+                      what the step gives from that pair on and leaves the column after it unread; a \
+                      text after the pair makes Polars plan a text, String, for the three, where it \
+                      plans the decimal for a whole number, the dtype Null or a decimal after them, \
+                      which the walk, having stopped at the pair, cannot tell (#413)";
+    let whole_then = "two columns that meet in a whole number, two whole numbers or a whole number and \
+                      the dtype Null, are followed by a decimal, which the tables answer beside a \
+                      whole number by their class alone, which says the result is a decimal and \
+                      gives no precision or scale, so the walk cannot tell what the step gives; \
+                      Polars plans the decimal they meet in, and a whole number or a decimal after \
+                      it meets that (#413)";
+    let decimal_then = "a decimal, alone or with the dtype Null or another decimal, is followed by a \
+                        whole number, which the tables answer beside a decimal by their class alone, \
+                        which says the result is a decimal and gives no precision or scale, so the \
+                        walk cannot tell what the step gives; Polars plans the decimal they meet in \
+                        (#413)";
+    let moment = "a date or a moment beside a whole number meets, as the tables say, in a whole number, \
+                  which they answer beside a decimal by their class alone, which says the result is \
+                  a decimal and gives no precision or scale, so the walk cannot tell what the step \
+                  gives; Polars plans the decimal they meet in and refuses the step where a row \
+                  holds a date or a moment (`'unpivot' not supported for dtype`), which a table of no \
+                  row or of nulls alone does not hold, so its plan and its run disagree (a Polars \
+                  bug candidate, #292, and #413)";
+    let line = |pattern: Pattern, reason: &'static str| {
+        Known::new(Kind::CannotTellPolarsAllows, pattern, reason).saying(MEET_NOT_KNOWN)
+    };
+    vec![
+        line(
+            Pattern::new()
+                .one_of("column", &whole)
+                .one_of("second column", &decimal),
+            pair,
+        ),
+        line(
+            Pattern::new()
+                .one_of("column", &decimal)
+                .one_of("second column", &whole),
+            pair,
+        ),
+        line(
+            Pattern::new()
+                .one_of("first column", &whole)
+                .one_of("second column", &decimal)
+                .one_of("third column", &takes),
+            after,
+        ),
+        line(
+            Pattern::new()
+                .one_of("first column", &decimal)
+                .one_of("second column", &whole)
+                .one_of("third column", &takes),
+            after,
+        ),
+        line(
+            Pattern::new()
+                .one_of("first column", &whole)
+                .one_of("second column", &decimal)
+                .is("third column", "String"),
+            text_after,
+        ),
+        line(
+            Pattern::new()
+                .one_of("first column", &decimal)
+                .one_of("second column", &whole)
+                .is("third column", "String"),
+            text_after,
+        ),
+        line(
+            Pattern::new()
+                .one_of("first column", &whole)
+                .one_of("second column", &with_null)
+                .one_of("third column", &decimal),
+            whole_then,
+        ),
+        line(
+            Pattern::new()
+                .is("first column", "Null")
+                .one_of("second column", &whole)
+                .one_of("third column", &decimal),
+            whole_then,
+        ),
+        line(
+            Pattern::new()
+                .one_of("first column", &decimal)
+                .one_of("second column", decimal.iter().chain(&["Null".to_owned()]))
+                .one_of("third column", &whole),
+            decimal_then,
+        ),
+        line(
+            Pattern::new()
+                .is("first column", "Null")
+                .one_of("second column", &decimal)
+                .one_of("third column", &whole),
+            decimal_then,
+        ),
+        line(
+            Pattern::new()
+                .one_of("first column", moments)
+                .one_of("second column", &whole)
+                .one_of("third column", &decimal),
+            moment,
+        ),
+        line(
+            Pattern::new()
+                .one_of("first column", &whole)
+                .one_of("second column", moments)
+                .one_of("third column", &decimal),
+            moment,
+        ),
+    ]
+}
+
+/// What Polars gives that its own plan does not say.
+fn known_polars_bugs() -> Vec<Known<Kind>> {
+    let three = [
+        "String",
+        "Date",
+        "Datetime(us)",
+        "Datetime(us, UTC)",
+        "Decimal(10, 2)",
+        "Categorical",
+        "Enum",
+    ];
+    vec![
+        plans_a_binary(
+            Pattern::new()
+                .is("third column", "Binary")
+                .one_of("first column", three)
+                .one_of("second column", three),
+        ),
+        plans_a_binary(
+            Pattern::new()
+                .is("fourth column", "Binary")
+                .one_of("first column", ["String", "Int64", "UInt64", "Date"])
+                .one_of("second column", ["String", "Int64", "UInt64", "Date"])
+                .one_of("third column", ["String", "Int64", "UInt64", "Date"]),
+        ),
+        plans_a_binary(
+            Pattern::new()
+                .is("third column", "Binary")
+                .one_of("fourth column", ["String", "Binary"])
+                .one_of("first column", ["String", "Int64", "UInt64", "Date"])
+                .one_of("second column", ["String", "Int64", "UInt64", "Date"]),
+        ),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("column", STRUCT)
+                .is("strict", "false")
+                .is("table", ROWS),
+            "Polars plans a cast that is not strict of a struct to a dtype that is no struct as that dtype, and its \
+             in-memory engine gives a struct of its fields cast to it where the table has rows, so the \
+             dtype of its schema is not that of its rows; the tables record it as a refusal, which the \
+             walk keeps (a Polars bug candidate, #292)",
+        )
+        .saying("the schema says"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("column", STRUCT)
+                .is("strict", "false")
+                .one_of("table", ["no rows", "every column all null"]),
+            "the tables record the cast that is not strict of a struct to a dtype that is no struct \
+             as refused, because the rows of the world's struct are run to a struct where the schema \
+             says the dtype; a table of no row or of nulls alone is run to the dtype the schema \
+             says, which Polars allows: stricter by design",
+        )
+        .saying("the schema says"),
+    ]
 }

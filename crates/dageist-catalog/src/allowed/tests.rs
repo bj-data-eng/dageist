@@ -670,7 +670,9 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
         Rule::ElementDtypeIsMeasured => Some(Rule::ElementOnlyInPivotAggregate),
         Rule::ElementOnlyInPivotAggregate => Some(Rule::EwmDecayIsValid),
         Rule::EwmDecayIsValid => Some(Rule::EwmKeyMatchesTheValues),
-        Rule::EwmKeyMatchesTheValues => Some(Rule::FieldIsOfTheStruct),
+        Rule::EwmKeyMatchesTheValues => Some(Rule::ExplodeTakesAColumn),
+        Rule::ExplodeTakesAColumn => Some(Rule::ExplodeTakesListsAndArrays),
+        Rule::ExplodeTakesListsAndArrays => Some(Rule::FieldIsOfTheStruct),
         Rule::FieldIsOfTheStruct => Some(Rule::FieldNamesFitTheStruct),
         Rule::FieldNamesFitTheStruct => Some(Rule::FillNullLimitNeedsADirection),
         Rule::FillNullLimitNeedsADirection => Some(Rule::FillNullTakesAValueOrAStrategy),
@@ -726,7 +728,11 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
         Rule::TypedListIsGivenAListDtype => Some(Rule::TypedListMeetsOneDtype),
         Rule::TypedListMeetsOneDtype => Some(Rule::UniqueKeyIsNotABareValue),
         Rule::UniqueKeyIsNotABareValue => Some(Rule::UniqueKeysAreNotEmpty),
-        Rule::UniqueKeysAreNotEmpty => Some(Rule::ValuesMeetInCount),
+        Rule::UniqueKeysAreNotEmpty => Some(Rule::UnnestFieldsMeetNoColumn),
+        Rule::UnnestFieldsMeetNoColumn => Some(Rule::UnnestTakesStructs),
+        Rule::UnnestTakesStructs => Some(Rule::UnpivotNamesMeetNoColumn),
+        Rule::UnpivotNamesMeetNoColumn => Some(Rule::UnpivotValuesShareADtype),
+        Rule::UnpivotValuesShareADtype => Some(Rule::ValuesMeetInCount),
         Rule::ValuesMeetInCount => Some(Rule::WeekMaskHasABusinessDay),
         Rule::WeekMaskHasABusinessDay => Some(Rule::WeekMaskIsSevenFlags),
         Rule::WeekMaskIsSevenFlags => Some(Rule::WindowInputIsNotCounted),
@@ -1014,4 +1020,74 @@ fn the_elements_of_a_set_of_lists_are_refused_what_the_rule_names_and_nothing_el
     }
     // No other method is refused by it.
     assert!(forbids_argument("Expr.list.concat", "other", &numbers, &list_of(one)).is_none());
+}
+
+/// What a binary, a categorical, an enum and the dtype Null meet with another dtype in an unpivot's
+/// values, which Polars 2.2.0 finds by `get_supertype` of the dtype found so far and the next one: a
+/// binary with a text is a binary, a categorical or an enum with a text is a text, a dtype with the
+/// dtype Null is itself, and one with a dtype of another kind has none.
+#[test]
+fn the_dtypes_an_unpivot_meets_without_a_class_meet_as_polars_finds() {
+    use crate::allowed::rules::unpivot_opaque_meeting;
+    let opaque = |name: &str| Dtype::Unclassified {
+        name: name.to_owned(),
+        display: name.to_lowercase(),
+    };
+    let (binary, categorical, enumeration) =
+        (opaque("Binary"), opaque("Categorical"), opaque("Enum"));
+    let meet = |held: &Dtype, next: &Dtype| unpivot_opaque_meeting(held, next);
+    // The dtype Null meets any dtype in that dtype, whichever comes first.
+    for dtype in [&Dtype::Int64, &binary, &categorical, &enumeration] {
+        assert_eq!(meet(&Dtype::Null, dtype), Some(Ok(dtype.clone())));
+        assert_eq!(meet(dtype, &Dtype::Null), Some(Ok(dtype.clone())));
+    }
+    // A text beside one of the three, whichever comes first.
+    assert_eq!(meet(&binary, &Dtype::String), Some(Ok(binary.clone())));
+    assert_eq!(meet(&Dtype::String, &binary), Some(Ok(binary.clone())));
+    for kind in [&categorical, &enumeration] {
+        assert_eq!(meet(kind, &Dtype::String), Some(Ok(Dtype::String)));
+        assert_eq!(meet(&Dtype::String, kind), Some(Ok(Dtype::String)));
+    }
+    // The same dtype, and another of the three.
+    for kind in [&binary, &categorical, &enumeration] {
+        assert_eq!(meet(kind, kind), Some(Ok(kind.clone())));
+    }
+    for (first, second) in [
+        (&binary, &categorical),
+        (&categorical, &binary),
+        (&categorical, &enumeration),
+        (&enumeration, &binary),
+    ] {
+        let said = meet(first, second).expect("the rule judges the pair");
+        assert_eq!(
+            said.expect_err("no dtype in common").0,
+            Rule::UnpivotValuesShareADtype
+        );
+    }
+    // A dtype of another kind, in either order, whatever it is.
+    for other in [
+        Dtype::Int64,
+        Dtype::Boolean,
+        Dtype::Date,
+        Dtype::List(Box::new(Dtype::Int64)),
+        Dtype::Struct(vec![]),
+    ] {
+        for kind in [&binary, &categorical, &enumeration] {
+            for (held, next) in [(kind, &other), (&other, kind)] {
+                let said = meet(held, next).expect("the rule judges the pair");
+                let (rule, words) = said.expect_err("no dtype in common");
+                assert_eq!(rule, Rule::UnpivotValuesShareADtype);
+                assert_eq!(
+                    words,
+                    format!("failed to determine supertype of {held} and {next}")
+                );
+            }
+        }
+    }
+    // The tables judge two dtypes none of which is one of the three, and the rule judges nothing of
+    // a dtype the walk does not know.
+    assert_eq!(meet(&Dtype::Int64, &Dtype::Date), None);
+    assert_eq!(meet(&Dtype::String, &Dtype::String), None);
+    assert_eq!(meet(&binary, &opaque("Object")), None);
+    assert_eq!(meet(&opaque("Object"), &categorical), None);
 }

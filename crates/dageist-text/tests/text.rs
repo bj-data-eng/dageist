@@ -796,3 +796,57 @@ fn the_frame_fills_are_written_and_read_as_python_takes_them() {
         );
     }
 }
+
+/// The steps that reshape a table, each as Python takes them: the pairs of a column and a dtype of
+/// a cast as a dict, and the one dtype of every column as a dtype, the columns of an explode and an
+/// unnest as names, and the names an unpivot adds as keywords. Reading what is written gives the
+/// same document back.
+#[test]
+fn the_frame_reshapes_are_written_and_read_as_python_takes_them() {
+    for (text, again) in [
+        (
+            "lf.cast({\"a\": pl.Float64, \"b\": pl.String})",
+            "lf.cast({\"a\": pl.Float64, \"b\": pl.String})\n",
+        ),
+        ("lf.cast(pl.Int8)", "lf.cast(pl.Int8)\n"),
+        (
+            "lf.cast(pl.Int8, strict=False)",
+            "lf.cast(pl.Int8, strict=False)\n",
+        ),
+        ("lf.cast({})", "lf.cast({})\n"),
+        ("lf.explode(\"l\")", "lf.explode(\"l\")\n"),
+        (
+            "lf.explode(\"l\", \"m\", empty_as_null=True, keep_nulls=False)",
+            "lf.explode(\"l\", \"m\", empty_as_null=True, keep_nulls=False)\n",
+        ),
+        ("lf.unnest()", "lf.unnest()\n"),
+        (
+            "lf.unnest(\"s\", \"t\", separator=\".\")",
+            "lf.unnest(\"s\", \"t\", separator=\".\")\n",
+        ),
+        ("lf.unpivot()", "lf.unpivot()\n"),
+        (
+            "lf.unpivot([\"a\", \"b\"], index=[\"k\"], variable_name=\"which\", value_name=\"what\")",
+            "lf.unpivot([\"a\", \"b\"], index=\"k\", variable_name=\"which\", value_name=\"what\")\n",
+        ),
+    ] {
+        let document = read(text, TimeZonePolicy::Validate).expect("read");
+        assert_eq!(document.steps().len(), 1, "{text}");
+        let written = write(&document).expect("written");
+        assert_eq!(written, again, "{text}");
+        assert_eq!(
+            read(&written, TimeZonePolicy::Validate).expect("read"),
+            document,
+            "{text}"
+        );
+    }
+}
+
+/// A cast takes a dict of dtypes keyed by column name or one dtype, and nothing else: what is
+/// neither is refused where it is written.
+#[test]
+fn a_cast_of_what_is_neither_pairs_nor_a_dtype_is_refused_where_it_is_written() {
+    for text in ["lf.cast(1)", "lf.cast([\"a\"])", "lf.cast({\"a\": 1})"] {
+        assert!(read(text, TimeZonePolicy::Validate).is_err(), "{text}");
+    }
+}
