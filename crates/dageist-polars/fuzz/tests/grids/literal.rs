@@ -698,14 +698,6 @@ fn known_integers() -> Vec<Known<Kind>> {
         )
         .saying("takes a whole number from"),
         Known::new(
-            Kind::BuildRefusesOnly,
-            Pattern::new().is("parameter", "Expr.fill_null(limit)"),
-            "fill_null takes a limit only beside a strategy, which the grid does not choose: the \
-             catalogue refuses the limit alone when it builds the step, and the walk allows it \
-             (#259)",
-        )
-        .saying("can only specify `limit` when strategy"),
-        Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().is("parameter", "Expr.round_sig_figs(digits)"),
             "Polars rounds to one significant figure at least and refuses fewer when the rows \
@@ -1383,17 +1375,25 @@ fn known_panics_the_walk_does_not_refuse_yet() -> Vec<Known<Kind>> {
         .saying("cannot get ref Float64 from Boolean")
         .shared(),
         Known::new(
-            Kind::PolarsPanicked,
+            Kind::WalkRefusesOnly,
             Pattern::new()
-                .one_of("column", ["Array(Int64, 2)", "List(Int64)", "List(String)"])
-                .is("parameter", "Expr.shift(n)")
+                .one_of(
+                    "column",
+                    [
+                        "Array(Int64, 2)",
+                        "List(Int64)",
+                        "List(String)",
+                        "Struct(x: Int64, y: String)",
+                    ],
+                )
+                .one_of("parameter", ["Expr.shift(n)", "Expr.shift(fill_value)"])
                 .is("order", "the column first"),
-            "a list or an array shifted with a number as its fill, which the grid gives shift as the \
-             fill beside its count: Polars plans the fill as the number's dtype and builds a list or \
-             an array of it, and panics when the rows run, in every cell, which the walk does not \
-             refuse yet (#370)",
+            "a list, an array or a struct shifted with a number written without a dtype as its \
+             fill, which the rule refuses whatever the count: Polars 2.2 gives a column for some \
+             counts, which the count and the rows decide and the walk does not read, so the walk is \
+             stricter by design there",
         )
-        .saying("should not fail: SchemaMismatch")
+        .saying("rule shift-fill-meets-the-shifted-dtype")
         .shared(),
     ]
 }
