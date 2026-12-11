@@ -2118,6 +2118,11 @@ fn option_step(
             "columns",
             Argument::Many(vec![Argument::Columns(vec!["a".to_owned()])]),
         )],
+        // A fill is given a number written alone, which `matches_supertype` is read by, unless it
+        // is given a strategy in its place, and a unique takes every column as its key.
+        "LazyFrame.fill_null" if options.iter().any(|(name, _)| *name == "strategy") => Vec::new(),
+        "LazyFrame.fill_null" => vec![("value", Argument::Expression(polars::prelude::lit(0_i64)))],
+        "LazyFrame.unique" => Vec::new(),
         other => panic!("teach the generator what {other} needs to run, as it has options"),
     };
     given.extend(options);

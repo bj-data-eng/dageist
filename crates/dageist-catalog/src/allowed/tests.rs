@@ -123,6 +123,39 @@ fn the_share_of_the_frame_quantile_stands_in_a_select() {
     }
 }
 
+/// Python builds `shift` and `fill_null` as a select of the method of an expression over the columns
+/// it picks, and Polars adds the keys of `unique` to the table as columns, so what these steps are
+/// given as an expression stands in a select, and no other parameter of them is held.
+#[test]
+fn what_the_frame_fills_and_shifts_and_uniques_are_given_stands_in_a_select() {
+    for (id, parameter) in [
+        ("LazyFrame.shift", "n"),
+        ("LazyFrame.shift", "fill_value"),
+        ("LazyFrame.fill_null", "value"),
+        ("LazyFrame.unique", "subset"),
+    ] {
+        assert_eq!(
+            Position::of_parameter(id, parameter),
+            Some(Position::Outer(Outer::Select)),
+            "{id} {parameter}"
+        );
+    }
+    for (id, parameter) in [
+        ("LazyFrame.fill_null", "strategy"),
+        ("LazyFrame.fill_null", "limit"),
+        ("LazyFrame.fill_null", "matches_supertype"),
+        ("LazyFrame.unique", "keep"),
+        ("LazyFrame.unique", "maintain_order"),
+        ("LazyFrame.clear", "n"),
+    ] {
+        assert_eq!(
+            Position::of_parameter(id, parameter),
+            None,
+            "{id} {parameter}"
+        );
+    }
+}
+
 #[test]
 fn a_place_is_judged_by_its_outer_position_and_its_innermost_nested_one() {
     let positions = [
@@ -639,7 +672,9 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
         Rule::EwmDecayIsValid => Some(Rule::EwmKeyMatchesTheValues),
         Rule::EwmKeyMatchesTheValues => Some(Rule::FieldIsOfTheStruct),
         Rule::FieldIsOfTheStruct => Some(Rule::FieldNamesFitTheStruct),
-        Rule::FieldNamesFitTheStruct => Some(Rule::FilterPredicateIsBoolean),
+        Rule::FieldNamesFitTheStruct => Some(Rule::FillNullLimitNeedsADirection),
+        Rule::FillNullLimitNeedsADirection => Some(Rule::FillNullTakesAValueOrAStrategy),
+        Rule::FillNullTakesAValueOrAStrategy => Some(Rule::FilterPredicateIsBoolean),
         Rule::FilterPredicateIsBoolean => Some(Rule::FlatNumberIsNoList),
         Rule::FlatNumberIsNoList => Some(Rule::FoldedFunctionIsNoJoinKey),
         Rule::FoldedFunctionIsNoJoinKey => Some(Rule::FormatPlacesAreTheArguments),
@@ -677,7 +712,8 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
         Rule::ReplacementValuesMatchInNumber => Some(Rule::RollingKeyMatchesTheValues),
         Rule::RollingKeyMatchesTheValues => Some(Rule::RollingMinSamplesFitsTheWindow),
         Rule::RollingMinSamplesFitsTheWindow => Some(Rule::RollingValuesAreNotAStruct),
-        Rule::RollingValuesAreNotAStruct => Some(Rule::StrptimeDtypeIsATime),
+        Rule::RollingValuesAreNotAStruct => Some(Rule::ShiftFillMeetsTheShiftedDtype),
+        Rule::ShiftFillMeetsTheShiftedDtype => Some(Rule::StrptimeDtypeIsATime),
         Rule::StrptimeDtypeIsATime => Some(Rule::StructArithmeticNeedsNumbers),
         Rule::StructArithmeticNeedsNumbers => Some(Rule::StructIsFilledForwardOrBackward),
         Rule::StructIsFilledForwardOrBackward => Some(Rule::StructIsNoBoundOfALiteral),
@@ -688,7 +724,9 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
         Rule::ToStructNamesAreDistinct => Some(Rule::TypedListElementsFitTheirDtype),
         Rule::TypedListElementsFitTheirDtype => Some(Rule::TypedListIsGivenAListDtype),
         Rule::TypedListIsGivenAListDtype => Some(Rule::TypedListMeetsOneDtype),
-        Rule::TypedListMeetsOneDtype => Some(Rule::ValuesMeetInCount),
+        Rule::TypedListMeetsOneDtype => Some(Rule::UniqueKeyIsNotABareValue),
+        Rule::UniqueKeyIsNotABareValue => Some(Rule::UniqueKeysAreNotEmpty),
+        Rule::UniqueKeysAreNotEmpty => Some(Rule::ValuesMeetInCount),
         Rule::ValuesMeetInCount => Some(Rule::WeekMaskHasABusinessDay),
         Rule::WeekMaskHasABusinessDay => Some(Rule::WeekMaskIsSevenFlags),
         Rule::WeekMaskIsSevenFlags => Some(Rule::WindowInputIsNotCounted),

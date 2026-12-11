@@ -2,8 +2,8 @@
 
 use super::{FieldsAt, Operand, Standing, Walker};
 use crate::allowed::Fields;
-use dageist_catalog::allowed::Representative;
-use dageist_engine_contract::{Call, Dtype, Expression, Segment, Value};
+use dageist_catalog::allowed::{Opaque, Representative};
+use dageist_engine_contract::{Call, Dtype, Expression, Segment, Start, Value};
 
 /// One value a call of `polars.struct` makes a struct of: the name it writes, its class, the fields
 /// it holds where it is a struct, whether it is a number typed without a dtype, and the width it has
@@ -212,6 +212,32 @@ impl Walker<'_> {
             Dtype::Decimal(precision, scale) => Some((*precision, *scale)),
             _ => None,
         }
+    }
+
+    /// The dtype of no class of the tables a start gives, where its arguments decide it: the column
+    /// of a binary, a categorical or an enum.
+    pub(super) fn start_opaque(&self, start: &Call) -> Option<Opaque> {
+        Opaque::of(self.start_dtype(start)?.as_ref())
+    }
+
+    /// The dtype of no class of the tables an expression gives, where it is a column of one read as
+    /// it is, or taken one value, a first or a last, or some rows, a head or a tail, of it: the calls
+    /// that give back the dtype they follow, which is all the walk reads of it.
+    pub(super) fn kept_opaque(&self, expression: &Expression) -> Option<Opaque> {
+        let Start::Call(start) = expression.start() else {
+            return None;
+        };
+        expression
+            .links()
+            .iter()
+            .all(|link| {
+                matches!(
+                    link.entry_id(),
+                    "Expr.first" | "Expr.last" | "Expr.head" | "Expr.tail"
+                )
+            })
+            .then(|| self.start_opaque(start))
+            .flatten()
     }
 
     /// The width of the array a start gives, where its arguments decide it.

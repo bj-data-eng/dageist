@@ -1237,6 +1237,45 @@ fn native_worker_refuses_a_moment_shifted_in_an_open_number_and_keeps_answering(
         .expect("close the pipes and reap the worker");
 }
 
+/// Polars 2.2.0 plans a binary shifted with a number as an unknown dtype and panics where the rows run,
+/// where a binary shifted with text, or a number shifted with a number, is made.
+#[test]
+fn native_worker_refuses_a_binary_shifted_in_a_number_and_keeps_answering() {
+    use dageist_test_support::document_json::whole;
+    use polars::prelude::{NamedFrom, Series};
+
+    let table = polars::prelude::DataFrame::new(
+        3,
+        vec![
+            Series::new("b".into(), [b"a".as_ref(), b"b", b"c"]).into(),
+            Series::new("n".into(), [1_i64, 2, 3]).into(),
+        ],
+    )
+    .unwrap();
+    let running = Running::over("shift-fill-binary", table);
+    let report = run_document(&running, &shifted_with("b", whole(1)));
+    let refusal = report.steps()[0]
+        .walk()
+        .refusal()
+        .expect("the walk refuses a binary shifted in a number");
+    let RefusalSource::Rule(rule) = refusal.refusal().source() else {
+        panic!("refused by no rule: {:?}", refusal.refusal());
+    };
+    assert_eq!(rule.name(), "shift-fill-meets-the-shifted-dtype");
+    running.still_runs("a binary shifted in a number");
+    let report = run_document(&running, &shifted_with("n", whole(1)));
+    assert!(
+        matches!(report.steps()[0].rows(), StepRows::Counted(_)),
+        "{:?}",
+        report.steps()[0].rows()
+    );
+    running.still_runs("a number shifted in a number");
+    running
+        .worker
+        .shutdown()
+        .expect("close the pipes and reap the worker");
+}
+
 #[test]
 fn native_worker_refuses_a_literal_clipped_by_a_struct_and_keeps_answering() {
     use dageist_test_support::document_json::{

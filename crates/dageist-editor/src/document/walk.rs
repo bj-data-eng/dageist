@@ -40,7 +40,9 @@ use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{Dtype, EngineError};
 
 use crate::allowed::{After, ConditionState, Ending, Fields, OfferPlace, Verdict};
-use dageist_catalog::allowed::{Context, Count, Loose, Position as Slot, Representative, Shape};
+use dageist_catalog::allowed::{
+    Context, Count, Loose, Opaque, Position as Slot, Representative, Shape,
+};
 use dageist_engine_contract::Refusal;
 
 use super::model::Step;
@@ -285,6 +287,7 @@ impl Step {
         walker.step_options(self.call());
         walker.nan_test_columns()?;
         walker.quantile_share(&given)?;
+        walker.run_over_columns()?;
         walker.cut_by_a_number();
         walker.key_names();
         questions.request.check()?;
@@ -396,6 +399,9 @@ struct Operand {
     /// The dtype it is in full, where it is a column read, a typed value or a call that gathers
     /// expressions into a list or an array as it is, which no call that follows it keeps.
     full: Option<FullAt>,
+    /// The dtype of no class of the tables it is, where it is a column of one, or one value of it
+    /// that the calls that give back the dtype they follow took: a binary, a categorical or an enum.
+    opaque: Option<Opaque>,
     /// The name it is written under, where the chain knows it.
     name: Option<NameAt>,
 }
@@ -461,6 +467,9 @@ struct Around<'a> {
     zone: Option<Zone>,
     /// The fields of the struct the link follows, where they are known.
     fields: Option<FieldsAt>,
+    /// The dtype of no class of the tables that the link follows, where it is a column read as it is:
+    /// a binary, a categorical or an enum.
+    opaque: Option<Opaque>,
     /// Whether the chain the link is part of starts from a connected list.
     from_a_list: bool,
     /// The name the value the link follows is written under, where the chain knows it.

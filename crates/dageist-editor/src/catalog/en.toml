@@ -1986,6 +1986,81 @@ label = "ranked by"
 name = "reverse"
 label = "take the highest keys instead"
 
+[entries."LazyFrame.clear"]
+name = "clear"
+hint = "a table of the same columns, empty or with rows of empty values"
+head = "Clear table"
+
+[entries."LazyFrame.clear".parameters.n]
+name = "n"
+label = "rows of empty values"
+
+[entries."LazyFrame.fill_null"]
+name = "fill_null"
+hint = "empty values replaced in the columns a value or a strategy fills"
+head = "Fill empty values"
+
+[entries."LazyFrame.fill_null".parameters.value]
+name = "value"
+label = "with"
+
+[entries."LazyFrame.fill_null".parameters.strategy]
+name = "strategy"
+label = "or by"
+
+[entries."LazyFrame.fill_null".parameters.strategy.choices]
+forward = "forward"
+backward = "backward"
+min = "min"
+max = "max"
+mean = "mean"
+zero = "zero"
+one = "one"
+
+[entries."LazyFrame.fill_null".parameters.limit]
+name = "limit"
+label = "at most this many in a row"
+
+[entries."LazyFrame.fill_null".parameters.matches_supertype]
+name = "matches_supertype"
+label = "fill every kind of number"
+
+[entries."LazyFrame.shift"]
+name = "shift"
+hint = "the value n rows earlier in every column"
+head = "Shift columns"
+
+[entries."LazyFrame.shift".parameters.n]
+name = "n"
+label = "rows"
+
+[entries."LazyFrame.shift".parameters.fill_value]
+name = "fill_value"
+label = "fill with"
+
+[entries."LazyFrame.unique"]
+name = "unique"
+hint = "each different row once"
+head = "Unique rows"
+
+[entries."LazyFrame.unique".parameters.subset]
+name = "subset"
+label = "compared by"
+
+[entries."LazyFrame.unique".parameters.keep]
+name = "keep"
+label = "keep"
+
+[entries."LazyFrame.unique".parameters.keep.choices]
+first = "first"
+last = "last"
+any = "any"
+none = "none"
+
+[entries."LazyFrame.unique".parameters.maintain_order]
+name = "maintain_order"
+label = "keep the order"
+
 [entries."LazyFrame.with_columns"]
 name = "with_columns"
 hint = "a new column from a chain"

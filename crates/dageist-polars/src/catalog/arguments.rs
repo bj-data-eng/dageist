@@ -90,6 +90,10 @@ impl ArgumentValue for Argument {
 #[derive(Clone, Default)]
 pub struct Arguments {
     given: BTreeMap<&'static str, Argument>,
+    /// The Python scalar each expression of a parameter is, where the document wrote it as a number or
+    /// a flag with no dtype: Python reads it as that scalar, where a literal given a dtype is an
+    /// expression, which a built expression cannot tell.
+    bare: BTreeMap<String, Vec<Option<dageist_catalog::fill::Scalar>>>,
     #[cfg(test)]
     declared: Option<(super::EntryId, &'static [Parameter])>,
 }
@@ -139,6 +143,60 @@ impl Arguments {
     pub(super) fn with(mut self, parameter: &'static str, argument: Argument) -> Self {
         self.given.insert(parameter, argument);
         self
+    }
+
+    /// These arguments, told that each expression of `parameter`, in order, was written as the Python
+    /// scalar given for it, where it was a number or a flag with no dtype.
+    #[must_use]
+    pub fn with_bare(
+        mut self,
+        parameter: &str,
+        scalars: impl IntoIterator<Item = Option<dageist_catalog::fill::Scalar>>,
+    ) -> Self {
+        self.bare
+            .insert(parameter.to_owned(), scalars.into_iter().collect());
+        self
+    }
+
+    /// These arguments, told what Python reads each expression of `call` as, where the document
+    /// wrote it as a number or a flag with no dtype, which a built expression cannot say.
+    #[must_use]
+    pub fn reading_bare_of(mut self, call: &dageist_engine_contract::Call) -> Self {
+        use dageist_engine_contract::Value;
+        for argument in call.arguments() {
+            let scalars: Vec<Option<dageist_catalog::fill::Scalar>> = match argument.value() {
+                Value::Expression(expression) => {
+                    vec![dageist_catalog::fill::bare_scalar(expression)]
+                }
+                Value::Many(items) => items
+                    .iter()
+                    .map(|item| match item {
+                        Value::Expression(expression) => {
+                            dageist_catalog::fill::bare_scalar(expression)
+                        }
+                        _ => None,
+                    })
+                    .collect(),
+                _ => continue,
+            };
+            if scalars.iter().any(Option::is_some) {
+                self = self.with_bare(argument.parameter(), scalars);
+            }
+        }
+        self
+    }
+
+    /// The Python scalar that the one expression of `parameter` was written as, where it was a
+    /// number or a flag with no dtype.
+    #[must_use]
+    pub fn bare(&self, parameter: &str) -> Option<dageist_catalog::fill::Scalar> {
+        self.bare_items(parameter).first().copied().flatten()
+    }
+
+    /// The Python scalar each expression of `parameter` was written as, in order.
+    #[must_use]
+    pub fn bare_items(&self, parameter: &str) -> &[Option<dageist_catalog::fill::Scalar>] {
+        self.bare.get(parameter).map_or(&[], Vec::as_slice)
     }
 
     /// The argument given for `parameter`, if any.

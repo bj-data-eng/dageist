@@ -165,6 +165,14 @@ impl Position {
             // Polars plans `quantile` as the quantile of each column it computes, in a select, so its
             // share stands as the share of `Expr.quantile` in a select does.
             ("LazyFrame.quantile", "quantile") => Self::Outer(Outer::Select),
+            // Python builds `shift` and `fill_null` as a select of the method of an expression over the
+            // columns it picks, so the count, the fill and the value stand as they do in a select.
+            ("LazyFrame.shift", "n" | "fill_value") | ("LazyFrame.fill_null", "value") => {
+                Self::Outer(Outer::Select)
+            }
+            // The keys of `unique` are expressions Polars adds to the table as columns of their own,
+            // in a select, for the rows to be compared by.
+            ("LazyFrame.unique", "subset") => Self::Outer(Outer::Select),
             // Polars plans `top_k` and `bottom_k` as a sort by the same keys of which the first rows
             // are kept, so their keys stand as the keys of a sort do.
             ("LazyFrame.sort" | "LazyFrame.top_k" | "LazyFrame.bottom_k", "by" | "more_by") => {

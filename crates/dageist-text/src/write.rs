@@ -373,7 +373,10 @@ fn expression(expression: &Expression, place: &Place) -> Result<Expr, WriteError
 }
 
 /// The number, `True` or `False` an expression is, where it is `pl.lit` of it alone, which Python
-/// Polars reads the same when it is written bare.
+/// Polars reads the same when it is written bare in a select and in most places, and not where the
+/// method reads the Python type of what it is given: `fill_null` picks the columns it fills by it and
+/// `unique` refuses a bare number as a key, so `lf.fill_null(pl.lit(0))` and `lf.unique(pl.lit(5))`
+/// are not written as Python reads them (issue #408).
 fn bare_literal(expression: &Expression) -> Option<&Value> {
     let Start::Call(call) = expression.start() else {
         return None;

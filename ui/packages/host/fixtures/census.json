@@ -695,6 +695,14 @@
       "statement": "the names given to the fields of a struct must be as many as its fields where it is renamed, or as the places of the array it is made of, and no two fields of a struct may be named alike: Polars refuses names of another number and two fields of one name"
     },
     {
+      "name": "fill-null-limit-needs-a-direction",
+      "statement": "a `limit` of `fill_null` is given beside the strategy `forward` or `backward` and no other: Python refuses it beside any other strategy, and beside a value, with `can only specify `limit` when strategy is set to 'backward' or 'forward'`, before it asks Polars, whatever the rows, in both its engines, on a table with rows or none, in the method of an expression and in the step alike"
+    },
+    {
+      "name": "fill-null-takes-a-value-or-a-strategy",
+      "statement": "`fill_null` is given a value or a strategy, and not both and not neither: Python refuses both with `cannot specify both `value` and `strategy``, and neither with `must specify either a fill `value` or `strategy``, before it asks Polars, whatever the rows, in both its engines, on a table with rows or none, in the method of an expression and in the step alike; a `limit` given alone is neither"
+    },
+    {
       "name": "filter-predicate-is-boolean",
       "statement": "a filter's predicate must be Boolean"
     },
@@ -847,6 +855,10 @@
       "statement": "the mean, the median, a quantile, the standard deviation and the variance of the values in a window may not be asked of a struct: Polars casts the struct to numbers field by field, and panics where it reads the rows, whatever the window, the key and the fields, in both its engines; take the statistic of a field of the struct"
     },
     {
+      "name": "shift-fill-meets-the-shifted-dtype",
+      "statement": "the dtype shifted and the dtype of the fill have none in common: a list, an array, a struct, a binary, a categorical or an enum is not shifted with a number written without a dtype; a binary, a categorical or an enum is shifted with no fill, a text, a null of the dtype Null or a value of its own dtype, and not with a number, a flag, a decimal, a date, a time of day, a moment, a length of time, a list, an array or a struct, written in or given a dtype, nor a null of such a dtype; and a value of a binary, a categorical or an enum fills no column but a text, a column of the dtype Null and one of its own dtype. Polars' development branch refuses all of these when it plans the shift, with `failed to determine supertype` or `got invalid or ambiguous dtypes`, except a struct shifted with a number written without a dtype, which it plans as the dtype of the number, an upcast it marks to raise an error in 3.0; Polars 2.2.0 does not refuse any of them when it plans the shift, and when it runs it refuses some, panics on some and gives a column for others; a list, an array or a struct shifted with a value of a class of the tables is left to the tables, which refuse a text as the fill of a list or an array, as Polars does; fill the column with a value of its own dtype, or leave the fill out"
+    },
+    {
       "name": "strptime-dtype-is-a-time",
       "statement": "the dtype `strptime` is given is `Date`, `Datetime` or `Time`: Python reads it to choose the method it calls and refuses any other before it asks Polars, whatever the text, saying that `dtype` must be of type {Date, Datetime, Time}"
     },
@@ -889,6 +901,14 @@
     {
       "name": "typed-list-meets-one-dtype",
       "statement": "the elements of a list typed in without a dtype are read as one dtype: Python types the list by its first element that is not null, reads a whole number or a flag after a number with a fraction, a flag after a whole number, and refuses any other later element, a text beside numbers or flags, and any element of another kind beside a null, whatever the values, in both its engines, on a table with rows or none; a list of nothing, or of nulls, is a list of nulls"
+    },
+    {
+      "name": "unique-key-is-not-a-bare-value",
+      "statement": "a key of the step `unique` that is a number or a flag written alone is no column, selector or expression: Python refuses it with `cannot turn 'int' into selector` before it asks Polars, whatever the rows, in both its engines, on a table with rows or none, where it reads a text as the name of a column and a literal given a dtype as an expression; give the number or the flag a dtype, as `pl.lit(1, dtype=pl.Int64)` does, or key the rows by a column"
+    },
+    {
+      "name": "unique-keys-are-not-empty",
+      "statement": "the keys that the step `unique` compares the rows by, where they are given as a list, are at least one: Polars refuses a list of none with `at least one key is required in a group_by operation` when it collects the rows, whatever they are, in both its engines, on a table with rows or none, and its streaming engine panics on it where `keep` is `any`, its default, or `first`, in either order of the rows, where it gives the error the in-memory engine does for `last` and `none`; leave `subset` out to compare the rows by every column"
     },
     {
       "name": "values-meet-in-count",

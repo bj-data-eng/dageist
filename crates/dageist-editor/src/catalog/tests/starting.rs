@@ -435,8 +435,8 @@ fn every_argument_a_new_step_starts_with_is_a_parameter_of_its_entry() {
         .iter()
         .filter_map(|entry| start_step(entry, &frame).map(|start| (entry, start)))
         .collect();
-    // The thirty-three steps of the catalogue.
-    assert_eq!(steps.len(), 33);
+    // The thirty-seven steps of the catalogue.
+    assert_eq!(steps.len(), 37);
     for (entry, start) in steps {
         for (name, _) in start.arguments() {
             assert!(

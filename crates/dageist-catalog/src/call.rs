@@ -409,6 +409,70 @@ pub fn week_mask_refused(call: &Call, entry: &Entry) -> Option<(Rule, String)> {
     crate::allowed::forbids_week_mask(Some(&mask))
 }
 
+/// What the keys of the step `unique` are refused for, where they are typed in as a list of none: the
+/// parameter, and the rule and words that refuse it. None for any other entry, and for a call given
+/// no list, which compares the rows by every column.
+#[must_use]
+pub fn unique_keys_refused(call: &Call, entry: &Entry) -> Option<(&'static str, Rule, String)> {
+    if entry.id().as_str() != "LazyFrame.unique" {
+        return None;
+    }
+    match call.argument("subset")? {
+        Value::Many(items) => {
+            if let Some((rule, said)) = crate::allowed::forbids_unique_keys(items.len()) {
+                return Some(("subset", rule, said));
+            }
+            items.iter().find_map(bare_key)
+        }
+        key => bare_key(key),
+    }
+}
+
+/// The refusal of a key of `unique` that is a number or a flag written bare, which Python reads as no
+/// column, selector or expression.
+fn bare_key(key: &Value) -> Option<(&'static str, Rule, String)> {
+    let Value::Expression(expression) = key else {
+        return None;
+    };
+    let scalar = crate::fill::bare_scalar(expression)?;
+    let (rule, said) = crate::allowed::forbids_unique_bare_key(scalar.python_type());
+    Some(("subset", rule, said))
+}
+
+/// What `fill_null` is refused for, as Python refuses it before it asks Polars: the parameter the
+/// refusal is at, none where the call gives nothing to put it at, and the rule and words. A call given
+/// a value and a strategy, neither, or a `limit` beside anything but the strategy `forward` or
+/// `backward`, in the method of an expression and in the step alike. None for any other entry.
+#[must_use]
+pub fn fill_given_refused(
+    call: &Call,
+    entry: &Entry,
+) -> Option<(Option<&'static str>, Rule, String)> {
+    if !matches!(
+        entry.id().as_str(),
+        "Expr.fill_null" | "LazyFrame.fill_null"
+    ) {
+        return None;
+    }
+    let strategy = match call.argument("strategy") {
+        Some(Value::Choice(word)) => Some(word.as_str()),
+        _ => None,
+    };
+    let given = crate::allowed::FillGiven {
+        value: call.argument("value").is_some(),
+        strategy,
+        limit: call.argument("limit").is_some(),
+    };
+    let (rule, said) = crate::allowed::forbids_fill_given(given)?;
+    let at = match rule {
+        Rule::FillNullLimitNeedsADirection => Some("limit"),
+        _ if given.value => Some("strategy"),
+        _ if given.limit => Some("limit"),
+        _ => None,
+    };
+    Some((at, rule, said))
+}
+
 /// How many keys a call holds for the parameter `of`, which a parameter of flags is one for each of:
 /// the items of the parameter and of the starred parameter that follows it in Python's signature,
 /// where it has one. An argument that is no list is one key, and a parameter not given holds none.

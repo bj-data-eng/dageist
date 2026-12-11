@@ -48,6 +48,8 @@ pub dageist_polars::catalog::PatternMeans::PlainText
 pub dageist_polars::catalog::PatternMeans::RegularExpression
 pub struct dageist_polars::catalog::Arguments
 impl dageist_polars::catalog::Arguments
+pub fn dageist_polars::catalog::Arguments::bare(&self, parameter: &str) -> core::option::Option<dageist_catalog::fill::Scalar>
+pub fn dageist_polars::catalog::Arguments::bare_items(&self, parameter: &str) -> &[core::option::Option<dageist_catalog::fill::Scalar>]
 pub fn dageist_polars::catalog::Arguments::choice(&self, parameter: &'static str, words: &[&'static str], default: &'static str) -> core::result::Result<&'static str, dageist_engine_contract::build_error::BuildError>
 pub fn dageist_polars::catalog::Arguments::columns(&self, parameter: &'static str) -> core::result::Result<alloc::vec::Vec<alloc::string::String>, dageist_engine_contract::build_error::BuildError>
 pub fn dageist_polars::catalog::Arguments::duration(&self, parameter: &'static str) -> core::result::Result<alloc::string::String, dageist_engine_contract::build_error::BuildError>
@@ -60,11 +62,13 @@ pub fn dageist_polars::catalog::Arguments::get(&self, parameter: &str) -> core::
 pub fn dageist_polars::catalog::Arguments::new() -> Self
 pub fn dageist_polars::catalog::Arguments::pairs(&self, parameter: &'static str) -> core::result::Result<alloc::vec::Vec<(dageist_polars::catalog::Argument, dageist_polars::catalog::Argument)>, dageist_engine_contract::build_error::BuildError>
 pub fn dageist_polars::catalog::Arguments::pattern(&self, parameter: &'static str, means: dageist_polars::catalog::PatternMeans) -> core::result::Result<alloc::string::String, dageist_engine_contract::build_error::BuildError>
+pub fn dageist_polars::catalog::Arguments::reading_bare_of(self, call: &dageist_engine_contract::call::Call) -> Self
 pub fn dageist_polars::catalog::Arguments::required_expression(&self, parameter: &'static str) -> core::result::Result<polars_plan::dsl::expr::Expr, dageist_engine_contract::build_error::BuildError>
 pub fn dageist_polars::catalog::Arguments::string(&self, parameter: &'static str) -> core::result::Result<core::option::Option<alloc::string::String>, dageist_engine_contract::build_error::BuildError>
 pub fn dageist_polars::catalog::Arguments::strings(&self, parameter: &'static str) -> core::result::Result<core::option::Option<alloc::vec::Vec<alloc::string::String>>, dageist_engine_contract::build_error::BuildError>
 pub fn dageist_polars::catalog::Arguments::table(&self, parameter: &'static str) -> core::result::Result<polars_lazy::frame::LazyFrame, dageist_engine_contract::build_error::BuildError>
 pub fn dageist_polars::catalog::Arguments::time_zone(&self, parameter: &'static str, takes_none: bool) -> core::result::Result<core::option::Option<polars_core::datatypes::temporal::time_zone::TimeZone>, dageist_engine_contract::build_error::BuildError>
+pub fn dageist_polars::catalog::Arguments::with_bare(self, parameter: &str, scalars: impl core::iter::traits::collect::IntoIterator<Item = core::option::Option<dageist_catalog::fill::Scalar>>) -> Self
 pub const fn dageist_polars::catalog::any_moment() -> polars_core::datatypes::dtype::DataType
 pub fn dageist_polars::catalog::builder(id: &dageist_catalog::EntryId) -> core::option::Option<dageist_polars::catalog::Build>
 pub fn dageist_polars::catalog::check_duration(text: &str, using: dageist_engine_contract::polars::duration::DurationUse, on: &polars_core::datatypes::dtype::DataType) -> core::result::Result<(), dageist_engine_contract::polars::duration::DurationError>

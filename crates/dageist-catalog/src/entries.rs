@@ -8,7 +8,8 @@ use crate::choices::{
     AMBIGUOUS, APPROX_QUANTILE_METHOD, BUILD_SIDE, BUSINESS_ROLL, CLOSED, COLUMN_NAMING,
     CORRELATION_METHOD, EPOCH_UNIT, ERROR_TIGHTNESS, FILL_STRATEGY, HOW, MAINTAIN_ORDER,
     MAPPING_STRATEGY, NON_EXISTENT, NULL_BEHAVIOR, QUANTILE_METHOD, RANK_METHOD,
-    ROLLING_RANK_METHOD, ROUND_MODE, SEARCH_SIDE, TEXT_ENCODING, TIME_UNIT, UNICODE_FORM, VALIDATE,
+    ROLLING_RANK_METHOD, ROUND_MODE, SEARCH_SIDE, TEXT_ENCODING, TIME_UNIT, UNICODE_FORM,
+    UNIQUE_KEEP, VALIDATE,
 };
 
 use super::{
@@ -356,6 +357,30 @@ const FRAME_K: &[Parameter] = &[
     required("by", EXPRESSION, Shape::Many).keyword_only(),
     optional("reverse", Kind::Flag, Shape::PerItem("by"), "False").keyword_only(),
 ];
+
+/// `n` of `shift`, a method of an expression and a step alike: how many rows the values move, one
+/// value Polars reads, which a number typed without a dtype gives the dtype of a count.
+const SHIFT_COUNT: Parameter = optional("n", Kind::Expression(INTEGER), Shape::One, "1")
+    .with_role(Role::Count)
+    .not_broadcasting()
+    .reading_one_value(OneValue::Scalar);
+
+/// `fill_value` of `shift`, which takes the places the values moved from.
+const SHIFT_FILL: Parameter = optional("fill_value", EXPRESSION, Shape::One, "None")
+    .keyword_only()
+    .with_role(Role::Filler)
+    .not_broadcasting()
+    .reading_one_value(OneValue::Scalar);
+
+/// The parameters of `fill_null`, a method of an expression and a step alike: the value that fills
+/// the nulls or the strategy that does, and how many consecutive nulls a forward or backward
+/// strategy fills.
+const FILL_VALUE: Parameter = optional("value", EXPRESSION, Shape::One, "None")
+    .with_role(Role::Filler)
+    .with_at_least_one();
+const FILL_BY_STRATEGY: Parameter =
+    optional("strategy", Kind::Choice(FILL_STRATEGY), Shape::One, "None")
+        .given_in_place_of("value");
 
 /// The key `min_by` and `max_by` pick the value by: another column of the same rows. The one value
 /// they give is the same for a literal beside a column as for two columns, so no value of the receiver
@@ -1626,14 +1651,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.fill_null"),
         family: Family::Nulls,
         accepts: ANY,
-        parameters: &[
-            optional("value", EXPRESSION, Shape::One, "None")
-                .with_role(Role::Filler)
-                .with_at_least_one(),
-            optional("strategy", Kind::Choice(FILL_STRATEGY), Shape::One, "None")
-                .given_in_place_of("value"),
-            LIMIT,
-        ],
+        parameters: &[FILL_VALUE, FILL_BY_STRATEGY, LIMIT],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -2904,17 +2922,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.shift"),
         family: Family::Rows,
         accepts: ANY,
-        parameters: &[
-            optional("n", Kind::Expression(INTEGER), Shape::One, "1")
-                .with_role(Role::Count)
-                .not_broadcasting()
-                .reading_one_value(OneValue::Scalar),
-            optional("fill_value", EXPRESSION, Shape::One, "None")
-                .keyword_only()
-                .with_role(Role::Filler)
-                .not_broadcasting()
-                .reading_one_value(OneValue::Scalar),
-        ],
+        parameters: &[SHIFT_COUNT, SHIFT_FILL],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -3674,6 +3682,19 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Frame,
     },
     Entry {
+        id: EntryId("LazyFrame.clear"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: &[optional(
+            "n",
+            Kind::Value(ValueType::Integer),
+            Shape::One,
+            "0",
+        )],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
+    },
+    Entry {
         id: EntryId("LazyFrame.count"),
         family: Family::Steps,
         accepts: &[],
@@ -3713,6 +3734,19 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Steps,
         accepts: &[],
         parameters: &[required("value", Kind::Value(ValueType::Any), Shape::One)],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
+    },
+    Entry {
+        id: EntryId("LazyFrame.fill_null"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: &[
+            FILL_VALUE,
+            FILL_BY_STRATEGY,
+            LIMIT,
+            flag("matches_supertype", "True").keyword_only(),
+        ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Frame,
     },
@@ -3949,6 +3983,14 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Frame,
     },
     Entry {
+        id: EntryId("LazyFrame.shift"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: &[SHIFT_COUNT, SHIFT_FILL],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
+    },
+    Entry {
         id: EntryId("LazyFrame.slice"),
         family: Family::Steps,
         accepts: &[],
@@ -4013,6 +4055,18 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Steps,
         accepts: &[],
         parameters: FRAME_K,
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Frame,
+    },
+    Entry {
+        id: EntryId("LazyFrame.unique"),
+        family: Family::Steps,
+        accepts: &[],
+        parameters: &[
+            optional("subset", EXPRESSION, Shape::Many, "None"),
+            optional("keep", Kind::Choice(UNIQUE_KEEP), Shape::One, "'any'").keyword_only(),
+            flag("maintain_order", "False").keyword_only(),
+        ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Frame,
     },

@@ -91,6 +91,7 @@ impl Walker<'_> {
             decimal: None,
             fields: None,
             full: None,
+            opaque: None,
             name: None,
         };
         // Whether the chain starts from a connected list, which the words of a refusal then say.
@@ -736,6 +737,10 @@ impl Walker<'_> {
                     widened,
                     zone,
                     fields,
+                    opaque: match expression.start() {
+                        Start::Call(start) if at == 0 => self.start_opaque(start),
+                        _ => None,
+                    },
                     from_a_list,
                     output_name: name_before.as_deref(),
                     null_kept,
@@ -1043,6 +1048,11 @@ impl Walker<'_> {
                 decimal,
                 fields,
                 full,
+                opaque: if dtype.is_none() {
+                    self.kept_opaque(expression)
+                } else {
+                    None
+                },
                 name: name_at,
             },
             Cur::Condition {
@@ -1082,6 +1092,7 @@ impl Walker<'_> {
                 decimal: None,
                 fields: None,
                 full: None,
+                opaque: None,
                 name: None,
                 // The width the arrays among the values share, where they are of one.
                 width: widths

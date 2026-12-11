@@ -1351,19 +1351,6 @@ fn known_panics_the_walk_does_not_refuse_yet() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsPanicked,
             Pattern::new()
-                .is("column", "Struct(x: Int64, y: String)")
-                .is("parameter", "Expr.shift(n)")
-                .is("order", "the column first"),
-            "a struct shifted with a number as its fill, which the grid gives shift as the fill \
-             beside its count: Polars plans the fill as an `Int64` and builds a struct of the \
-             fields, and panics when the rows run, in every cell, which the walk does not refuse \
-             yet",
-        )
-        .saying("should not fail: SchemaMismatch")
-        .shared(),
-        Known::new(
-            Kind::PolarsPanicked,
-            Pattern::new()
                 .is("column", "Boolean")
                 .one_of("parameter", ["Expr.floordiv(other)", "Expr.truncdiv(other)"])
                 .is("order", "the literal first"),

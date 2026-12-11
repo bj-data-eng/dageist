@@ -12,6 +12,7 @@ mod decay;
 mod defaults;
 mod engine_compatibility;
 mod entries;
+pub mod fill;
 mod group_values;
 mod left_out;
 pub mod moment;

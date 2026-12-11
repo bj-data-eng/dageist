@@ -151,25 +151,11 @@ pub fn left_out() -> &'static [LeftOut] {
 //   read. `polars.struct_with_fields` builds a dtype expression, which is no expression of a step,
 //   and `Expr.struct.__getitem__` is Python's subscript for `field` that also takes a place, which
 //   `Expr.struct.field` does not: a field by its place waits for a way to say which place.
-// - `LazyFrame.unique` keeps one of the rows that repeat, and its `keep` is `any` unless it is told
-//   another, which is whichever of them Polars meets first; without `maintain_order` the rows are
-//   in no order Polars promises either. What the step gives is not a table the engine can state
-//   twice, which a step that shows its rows needs, so it waits for a decision on what a step of
-//   rows that nothing fixes shows. Its `subset` also takes expressions beside names, which is a
-//   position no table is measured in.
-// - `LazyFrame.fill_null` and `shift` run a method of an expression over every column. Python
-//   picks the columns `fill_null` fills by the Python type of its value, a number the numbers and
-//   a text the text, and a strategy goes to every column, and `shift` takes its rows and its fill
-//   as expressions. Whether Polars takes a column depends on its dtype and on what each is given,
-//   as the tables of the method say, so the step is judged by the table of that method for every
-//   column. `drop_nans` and `quantile` are the steps that are, `drop_nans` giving `is_nan` no
-//   argument and `quantile` giving `Expr.quantile` the share and the interpolation it is given, for
-//   each column Polars computes a quantile of; a step that chooses its columns by a Python type, or
-//   whose arguments meet each column as expressions, is a shape of its own.
 // - `LazyFrame.cast` takes a mapping of columns to dtypes, a pairs parameter of a column and a
 //   dtype, and a dtype alone for every column. What Polars takes depends on the dtype of each
 //   column and the one it is cast to, which the tables say of `Expr.cast` for one column; a step
-//   is judged by it for each pair, which is the shape `fill_null` waits for as well.
+//   is judged by it for each pair, as `shift` and `fill_null` are judged by the method of an
+//   expression for each column they run it over.
 // - The methods of `Expr.list` and `Expr.arr` that are left take more than the list or the array
 //   they follow, and wait for what each takes. The methods that take no expression argument, a
 //   value, a place, a count, a separator or another list are catalogued, on a column of every
@@ -349,7 +335,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("LazyFrame.__ne__", Reason::NeverOffered),
     LeftOut::new("LazyFrame.cache", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.cast", Reason::NotYetCatalogued),
-    LeftOut::new("LazyFrame.clear", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.clone", Reason::NeverOffered),
     LeftOut::new("LazyFrame.collect", Reason::NeverOffered),
     LeftOut::new("LazyFrame.collect_async", Reason::NeverOffered),
@@ -362,7 +347,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("LazyFrame.execute", Reason::NeverOffered),
     LeftOut::new("LazyFrame.explain", Reason::NeverOffered),
     LeftOut::new("LazyFrame.explode", Reason::NotYetCatalogued),
-    LeftOut::new("LazyFrame.fill_null", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.from_lazyframe_resolver", Reason::PythonObject),
     LeftOut::new("LazyFrame.gather", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.group_by_dynamic", Reason::NotYetCatalogued),
@@ -383,7 +367,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("LazyFrame.select_seq", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.serialize", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.set_sorted", Reason::NotYetCatalogued),
-    LeftOut::new("LazyFrame.shift", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.show", Reason::NeverOffered),
     LeftOut::new("LazyFrame.show_graph", Reason::NeverOffered),
     LeftOut::new("LazyFrame.sink_batches", Reason::TakesPythonFunction),
@@ -394,7 +377,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("LazyFrame.sink_ndjson", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.sink_parquet", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.sql", Reason::NotYetCatalogued),
-    LeftOut::new("LazyFrame.unique", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.unnest", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.unpivot", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.update", Reason::NotYetCatalogued),
