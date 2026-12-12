@@ -862,7 +862,7 @@ pub fn exact_start_dtype_difference(case: &Case) -> Option<String> {
 /// as the tables write it: the words of how. Both are asked of the case alone, and nothing is said
 /// of a case the walk refuses or cannot tell, or of a call whose dtype either gives no part of, or
 /// gives a dtype with a part it does not know. What the call follows is not compared: only what the
-/// call itself gives.
+/// call itself gives, or the start itself where no call follows it.
 #[must_use]
 pub fn exact_end_dtype_difference(case: &Case) -> Option<String> {
     let step = &case.document.steps()[0];
@@ -899,10 +899,25 @@ pub fn exact_end_dtype_difference(case: &Case) -> Option<String> {
         .traces
         .iter()
         .find(|trace| trace.place == *expression.place())?;
-    match trace.links.last()? {
-        ask::Said::Dtype(_, said, _) => exact_dtype_difference(&claimed, said),
+    end_dtype_difference(&claimed, trace)
+}
+
+/// Where the dtype `claimed` that the walk gives for the end of an expression is not the dtype Polars
+/// planned there, as [`planned_end`] says: the words of how. Nothing is said where Polars planned no
+/// single column.
+#[must_use]
+pub fn end_dtype_difference(claimed: &str, trace: &ask::Traced) -> Option<String> {
+    match planned_end(trace) {
+        ask::Said::Dtype(_, said, _) => exact_dtype_difference(claimed, said),
         _ => None,
     }
+}
+
+/// What Polars planned for the end of an expression: what it has after the last call, or at the
+/// start where no call follows it.
+#[must_use]
+pub fn planned_end(trace: &ask::Traced) -> &ask::Said {
+    trace.links.last().unwrap_or(&trace.start)
 }
 
 /// Where the dtype the walk gives for what the `link`th call after the start of a step's expression

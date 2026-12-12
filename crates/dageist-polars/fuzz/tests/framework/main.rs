@@ -11,7 +11,7 @@ use dageist_catalog::{Applies, Kind, Role};
 use dageist_engine_contract::EngineError;
 use dageist_fuzz::grid::{Choices, Kind as _, Outcome as _};
 use dageist_polars_fuzz::axes::{self, Effect};
-use dageist_polars_fuzz::doc::{call, column_then, fraction, many, then, whole};
+use dageist_polars_fuzz::doc::{call, chain, column_then, fraction, many, then, whole};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 use dageist_polars_fuzz::parity;
@@ -658,6 +658,55 @@ fn the_dtype_the_walk_claims_for_the_end_of_an_expression_is_held_to_what_polars
         )],
     );
     assert_eq!(exact_end_dtype_difference(&moments), None);
+}
+
+#[test]
+fn the_dtype_the_walk_claims_for_a_start_alone_is_held_to_what_polars_plans_at_the_start() {
+    use dageist_catalog::allowed::dtype_name;
+    use dageist_engine_contract::Place;
+    use dageist_polars_fuzz::ask::{Said, Traced};
+    use dageist_polars_fuzz::judge::{
+        end_dtype_difference, exact_end_dtype_difference, planned_end,
+    };
+    use polars::prelude::{DataType, TimeUnit};
+    // A start that no call follows, the index of the rows: the walk claims `UInt32`, and Polars plans it.
+    let index = Case::of_step(
+        "LazyFrame.select",
+        json!({ "exprs": many(vec![chain(call("polars.row_index", json!({})), Vec::new())]) }),
+        World::get().of(&["Int64"]),
+        Connections::new(),
+    )
+    .expect("a cell");
+    assert_eq!(exact_end_dtype_difference(&index), None);
+    // What Polars plans for such an expression is what it has at its start, and after the last call
+    // where one follows, and the claim is held to that through the function the entry calls.
+    let dtype = |dtype: DataType| {
+        let neutral = dageist_polars::polars_types::from_polars_dtype(&dtype);
+        Said::Dtype(dtype, dtype_name(&neutral), None)
+    };
+    let microseconds = dtype(DataType::Datetime(TimeUnit::Microseconds, None));
+    let nanoseconds = dtype(DataType::Datetime(TimeUnit::Nanoseconds, None));
+    let mut trace = Traced {
+        place: Place::of_step(0, None),
+        start: nanoseconds.clone(),
+        links: Vec::new(),
+        start_names: None,
+        link_names: Vec::new(),
+    };
+    // A start alone: the example of the class is not what Polars plans, and the dtype in full is.
+    assert_eq!(
+        end_dtype_difference("Datetime(us)", &trace).as_deref(),
+        Some("the walk gives Datetime(us), Polars plans Datetime(ns)")
+    );
+    assert_eq!(end_dtype_difference("Datetime(ns)", &trace), None);
+    // The same claim after a link is held to the link, not to the start.
+    trace.links.push(microseconds);
+    assert_eq!(end_dtype_difference("Datetime(us)", &trace), None);
+    assert_eq!(
+        end_dtype_difference("Datetime(ns)", &trace).as_deref(),
+        Some("the walk gives Datetime(ns), Polars plans Datetime(us)")
+    );
+    assert_eq!(planned_end(&trace), &trace.links[0]);
 }
 
 #[test]
