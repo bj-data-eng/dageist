@@ -1540,6 +1540,9 @@ framework, and what an axis leaves out it names, with why:
    plan is held to the plan, so a plan that allows it is a disagreement. `Question::with_dtypes`
    also holds the class the walk gives at each place of a step both allow to Polars' dtype there, and
    `Question::cannot_tell` says which words of what the walk cannot tell answer the question.
+   `Question::holding_none`, with `with_names` and `cannot_tell`, holds an item the walk gives no expression
+   to what Polars plans for it: where Polars plans no column for it and no other name of the step differs
+   the cell agrees, and where it plans one the cell is one the walk cannot tell, or one whose names differ.
 5. Give `assert_agree` the cells that are known to differ, each as a `Known` line with the pattern of its
    axes (`is`, `starts`, `one_of`, `contains_one_of`, `has_one_of`), the words of what was said
    (`saying` or `saying_one_of`) and a reason written for a reader: the walk refuses only, Polars refuses
