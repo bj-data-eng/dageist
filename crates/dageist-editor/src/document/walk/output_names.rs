@@ -20,20 +20,288 @@ fn left_is_many(step: &Call, parameter: &str) -> bool {
 
 /// The output name Polars gives a join's key: the column the expression reads
 /// first, whatever methods follow it, `literal` for a literal, and for a
-/// condition the name of the first value it gives. `None` where it is not known:
-/// a start that expands to several columns or names them by a pattern, an input,
-/// a hole. A key is never given a name by an alias, which Polars refuses in a
-/// join's key and the catalogue does not hold.
+/// condition the name of the first value it gives, then what the name methods
+/// do to it. `None` where it is not known: a start that expands to several
+/// columns or names them by a pattern, an input, a hole. A key is never given
+/// a name by an alias, which Polars refuses in a join's key.
 fn key_name(
     key: &Expression,
     questions: QuestionContext<'_>,
 ) -> Result<Option<String>, EngineError> {
     // What a field read or an unnest of fields not known here names it by, as the walk does.
     let name = start_name(key.start(), key.links(), questions)?;
+    let root = root_of(key);
     Ok(key
         .links()
         .iter()
-        .fold(name, |name, link| name_after(link, name, None)))
+        .fold(name, |name, link| name_after(link, name, None, &root)))
+}
+
+/// The column whose name `name.keep` keeps: the first column node Polars finds in the expression,
+/// going through it as its `ArenaExprIter` does, which is the order its calls and their arguments
+/// are made in, not the order they are written in: a condition gives what it gives, then what it
+/// gives otherwise, then its predicates, last to first, and the arguments of a call go in the order
+/// of the function Python calls, which is the order of the entry's parameters.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Root {
+    /// The first column read is this one.
+    Named(String),
+    /// The first node is a `col` that names several columns, which Polars expands: each keeps its own.
+    Several(Vec<String>),
+    /// The expression reads columns the walk cannot name the first of: a pattern, a connected list
+    /// or a start not chosen yet.
+    Unknown,
+    /// The expression reads no column at all, so that `name.keep` has no name to keep.
+    Absent,
+}
+
+impl Root {
+    /// What the first of two leaves, the one before and the next, says.
+    fn or(self, next: impl FnOnce() -> Self) -> Self {
+        match self {
+            Self::Absent => next(),
+            decided => decided,
+        }
+    }
+}
+
+/// Whether a call makes one function of every column its expressions expand into, where a call
+/// that is not one is made of each of them, as many outputs as there are columns. Polars decides it
+/// where it expands an expression, in `function_input_wildcard_expansion` of
+/// `polars-plan/src/plans/conversion/dsl_to_ir/expr_expansion.rs`: the horizontal functions, `coalesce`,
+/// `concat_str`, `concat_list`, `concat_arr`, `struct`, the running sums across columns and the
+/// concatenation of lists take the columns of all their inputs as their inputs, one output named for
+/// the first of them. Every other call, `fill_null`, an operator, `sort_by`, `over`, `corr`, `format`
+/// and `datetime` among them, is made again for each column an input expands into.
+///
+/// The list holds the calls the catalogue has. Polars' function also flattens `AsList`
+/// (`polars.list`, which is not `concat_list`: `as_list` in `polars-plan/src/dsl/functions/concat.rs`
+/// makes it), `ConcatExpr` (`concat` of expressions), `RowEncode`, `fold`, `reduce` and their
+/// cumulative forms, which the catalogue leaves out; a batch that catalogues one adds it here, with a
+/// start in the grid of the names that holds it.
+fn flattens_its_inputs(entry: &str) -> bool {
+    matches!(
+        entry,
+        "polars.all_horizontal"
+            | "polars.any_horizontal"
+            | "polars.min_horizontal"
+            | "polars.max_horizontal"
+            | "polars.sum_horizontal"
+            | "polars.mean_horizontal"
+            | "polars.coalesce"
+            | "polars.concat_str"
+            | "polars.concat_list"
+            | "polars.concat_arr"
+            | "polars.struct"
+            | "polars.cum_sum_horizontal"
+            | "Expr.list.concat"
+    )
+}
+
+impl Root {
+    /// What the root is where the call that follows it makes one column of the several it names.
+    fn flattened(self, entry: &str) -> Self {
+        match self {
+            Self::Several(mut names) if flattens_its_inputs(entry) => Self::Named(names.remove(0)),
+            root => root,
+        }
+    }
+}
+
+/// The first column an expression reads.
+pub(super) fn root_of(expression: &Expression) -> Root {
+    root_through(expression, expression.links().len())
+}
+
+/// Whether the call of `entry` makes a condition: what follows `polars.when`, up to its `otherwise`.
+fn makes_a_condition(entry: &str) -> bool {
+    matches!(
+        entry,
+        "When.then"
+            | "ChainedWhen.then"
+            | "Then.when"
+            | "ChainedThen.when"
+            | "Then.otherwise"
+            | "ChainedThen.otherwise"
+    )
+}
+
+/// The columns a `col` names, in order, where the walk knows them all: none where one is a pattern.
+/// Polars drops a name it has met, so `col("a", "b", "a")` is two columns, `a` and `b`.
+pub(super) fn named_by_col(start: &Call) -> Option<Vec<String>> {
+    if start.entry_id() != "polars.col" {
+        return None;
+    }
+    let Some(Value::Columns(first)) = start.argument("name") else {
+        return None;
+    };
+    let mut names = first.clone();
+    match start.argument("more_names") {
+        Some(Value::Many(items)) => {
+            for item in items {
+                let Value::Columns(more) = item else {
+                    return None;
+                };
+                names.extend(more.iter().cloned());
+            }
+        }
+        Some(_) => return None,
+        None => {}
+    }
+    let mut met = std::collections::HashSet::new();
+    names.retain(|name| met.insert(name.clone()));
+    (!names.is_empty()
+        && !names
+            .iter()
+            .any(|name| dageist_catalog::allowed::is_a_pattern(name)))
+    .then_some(names)
+}
+
+/// Whether a `col` names columns the walk cannot name, for a name of it is a pattern.
+pub(super) fn picks_by_a_pattern(start: &Start) -> bool {
+    matches!(start, Start::Call(call)
+        if call.entry_id() == "polars.col" && named_by_col(call).is_none())
+}
+
+/// The first column the start of an expression reads and the first `links` calls after it, the
+/// expression as `name.keep` finds it where it stands after them: what a later call is given is no
+/// part of it, for `lit(1).name.keep().add(col("a"))` keeps the name of no column.
+pub(super) fn root_through(expression: &Expression, links: usize) -> Root {
+    let links = &expression.links()[..links.min(expression.links().len())];
+    match expression.start() {
+        Start::Call(call) if call.entry_id() == "polars.when" => {
+            // A condition is a ternary, which Polars goes through as its `then`, its `otherwise` and
+            // its predicate, so the values come in the order they are written, then the predicates,
+            // the last one first.
+            let made = links
+                .iter()
+                .position(|link| !makes_a_condition(link.entry_id()))
+                .unwrap_or(links.len());
+            let (made, rest) = links.split_at(made);
+            let values = made.iter().filter(|link| {
+                matches!(
+                    link.entry_id(),
+                    "When.then" | "ChainedWhen.then" | "Then.otherwise" | "ChainedThen.otherwise"
+                )
+            });
+            let predicates =
+                std::iter::once(call)
+                    .chain(made.iter().filter(|link| {
+                        matches!(link.entry_id(), "Then.when" | "ChainedThen.when")
+                    }));
+            let condition = values
+                .fold(Root::Absent, |root, value| {
+                    root.or(|| root_in_arguments(value))
+                })
+                .or(|| {
+                    predicates
+                        .collect::<Vec<_>>()
+                        .into_iter()
+                        .rev()
+                        .fold(Root::Absent, |root, predicate| {
+                            root.or(|| root_in_arguments(predicate))
+                        })
+                });
+            rest.iter().fold(condition, |root, link| {
+                root.flattened(link.entry_id())
+                    .or(|| root_in_arguments(link))
+            })
+        }
+        start => {
+            let first = match start {
+                Start::Call(call) if call.entry_id() == "polars.col" => match named_by_col(call) {
+                    Some(mut names) if names.len() == 1 => Root::Named(names.remove(0)),
+                    Some(names) => Root::Several(names),
+                    None => Root::Unknown,
+                },
+                Start::Call(call) => root_in_arguments(call),
+                Start::Input(_) | Start::Hole => Root::Unknown,
+            };
+            links.iter().fold(first, |root, link| {
+                root.flattened(link.entry_id())
+                    .or(|| root_in_arguments(link))
+            })
+        }
+    }
+}
+
+/// The first column read among the arguments of a call, in the order of the parameters of its entry,
+/// which is the order Python gives them to the function it calls: the expressions it is given, and
+/// the names of columns.
+fn root_in_arguments(call: &Call) -> Root {
+    let Some(entry) = dageist_catalog::entry(call.entry_id()) else {
+        return call.arguments().iter().fold(Root::Absent, |root, given| {
+            root.or(|| root_in_value(given.value(), given.parameter()))
+        });
+    };
+    entry
+        .parameters()
+        .iter()
+        .fold(Root::Absent, |root, parameter| {
+            root.or(|| {
+                call.argument(parameter.name())
+                    .map_or(Root::Absent, |value| root_in_value(value, parameter.name()))
+            })
+        })
+        .flattened(call.entry_id())
+}
+
+fn root_in_value(value: &Value, parameter: &str) -> Root {
+    match value {
+        Value::Expression(expression) => root_of(expression),
+        Value::Columns(names) => match names.first() {
+            Some(name) if !dageist_catalog::allowed::is_a_pattern(name) && names.len() == 1 => {
+                Root::Named(name.clone())
+            }
+            Some(_) => Root::Unknown,
+            None => Root::Absent,
+        },
+        Value::Many(items) => items.iter().fold(Root::Absent, |root, item| {
+            root.or(|| root_in_value(item, parameter))
+        }),
+        // A pair's key is the name given to its value, no column, except for `constraints`, whose
+        // keys are the columns that must equal their value: `col(key) == value`.
+        Value::Pairs(pairs) => pairs.iter().fold(Root::Absent, |root, (key, item)| {
+            root.or(|| {
+                if parameter == "constraints" {
+                    root_in_value(key, parameter)
+                } else {
+                    Root::Absent
+                }
+            })
+            .or(|| root_in_value(item, parameter))
+        }),
+        _ => Root::Absent,
+    }
+}
+
+/// The text a call is given for the parameter `parameter`.
+fn text<'a>(link: &'a Call, parameter: &str) -> Option<&'a str> {
+    match link.argument(parameter) {
+        Some(Value::String(text)) => Some(text),
+        _ => None,
+    }
+}
+
+/// Whether a pattern reads as the text it is, in a regular expression and a replacement as well: it
+/// holds no character a regular expression gives a meaning to, and the value holds no `$`.
+fn is_plain(pattern: &str, value: &str) -> bool {
+    pattern
+        .chars()
+        .all(|character| character.is_alphanumeric() || matches!(character, '_' | ' ' | '-'))
+        && !value.contains('$')
+}
+
+/// What `name.replace` makes of a name, where the walk can tell: every part of it that the pattern
+/// finds is replaced, and the walk does not read a regular expression.
+fn replaced(link: &Call, name: &str) -> Option<String> {
+    let pattern = match link.argument("pattern") {
+        Some(Value::Pattern(pattern) | Value::String(pattern)) => pattern.as_str(),
+        _ => return None,
+    };
+    let value = text(link, "value")?;
+    let literal = matches!(link.argument("literal"), Some(Value::Flag(Some(true))));
+    (literal || is_plain(pattern, value)).then(|| name.replace(pattern, value))
 }
 
 /// The name an expression is written under after `link`, which `before` is the name it was written
@@ -44,26 +312,92 @@ pub(super) fn name_after(
     link: &Call,
     before: Option<String>,
     followed: Option<&Fields>,
+    root: &Root,
 ) -> Option<String> {
     match link.entry_id() {
-        "Expr.struct.field" => {
-            let several = matches!(
-                link.argument("more_names"),
-                Some(Value::Many(more)) if !more.is_empty()
-            );
-            match link.argument("name") {
-                Some(Value::Field(field)) if !several => Some(field.clone()),
+        // The names that follow come from the column `alias` names, whatever came before.
+        "Expr.alias" => text(link, "name").map(str::to_owned),
+        _ => {
+            let before = before.map(|before| vec![before]);
+            let mut names = names_after(link, before.as_deref(), followed, root)?;
+            match (names.pop(), names.is_empty()) {
+                (Some(only), true) => Some(only),
                 _ => None,
             }
+        }
+    }
+}
+
+/// The names an expression writes after `link`, which `before` are the names it wrote before it,
+/// one for each column it gives, none where the walk does not know them: `alias` names each the
+/// same, a method of `name` changes each, `keep` gives each the name of the column it was read
+/// from, a read of fields and an unnest name the columns by the fields. Any other call keeps them.
+pub(super) fn names_after(
+    link: &Call,
+    before: Option<&[String]>,
+    followed: Option<&Fields>,
+    root: &Root,
+) -> Option<Vec<String>> {
+    let each = |change: &dyn Fn(&str) -> Option<String>| -> Option<Vec<String>> {
+        before?.iter().map(|name| change(name)).collect()
+    };
+    match link.entry_id() {
+        "Expr.alias" => {
+            let name = text(link, "name")?;
+            Some(vec![name.to_owned(); before.map_or(1, <[String]>::len)])
+        }
+        "Expr.name.keep" => match root {
+            Root::Named(name) => Some(vec![name.clone()]),
+            Root::Several(names) => Some(names.clone()),
+            Root::Unknown | Root::Absent => None,
+        },
+        "Expr.name.prefix" => {
+            let prefix = text(link, "prefix")?;
+            each(&|name| Some(format!("{prefix}{name}")))
+        }
+        "Expr.name.suffix" => {
+            let suffix = text(link, "suffix")?;
+            each(&|name| Some(format!("{name}{suffix}")))
+        }
+        "Expr.name.strip_prefix" => {
+            let prefix = text(link, "prefix")?;
+            each(&|name| Some(name.strip_prefix(prefix).unwrap_or(name).to_owned()))
+        }
+        "Expr.name.strip_suffix" => {
+            let suffix = text(link, "suffix")?;
+            each(&|name| Some(name.strip_suffix(suffix).unwrap_or(name).to_owned()))
+        }
+        "Expr.name.to_lowercase" => each(&|name| Some(name.to_lowercase())),
+        "Expr.name.to_uppercase" => each(&|name| Some(name.to_uppercase())),
+        "Expr.name.replace" => each(&|name| replaced(link, name)),
+        "Expr.struct.field" => {
+            let Some(Value::Field(first)) = link.argument("name") else {
+                return None;
+            };
+            let mut names = vec![first.clone()];
+            match link.argument("more_names") {
+                Some(Value::Many(more)) => {
+                    for item in more {
+                        let Value::Field(field) = item else {
+                            return None;
+                        };
+                        names.push(field.clone());
+                    }
+                }
+                Some(_) => return None,
+                None => {}
+            }
+            Some(names)
+        }
+        // Polars makes one column of the several the receiver is, named for the first.
+        entry if flattens_its_inputs(entry) => {
+            before.map(|names| names.iter().take(1).cloned().collect())
         }
         "Expr.struct.unnest" => {
-            let mut names = followed?.names();
-            match (names.next(), names.next()) {
-                (Some(only), None) => Some(only.to_owned()),
-                _ => None,
-            }
+            let names: Vec<String> = followed?.names().map(str::to_owned).collect();
+            (!names.is_empty()).then_some(names)
         }
-        _ => before,
+        _ => before.map(<[String]>::to_vec),
     }
 }
 
@@ -458,15 +792,26 @@ impl Walker<'_> {
     /// Whether a `col` names more than one column, which expands it to an
     /// expression for each, whatever the first one is.
     pub(super) fn names_several(call: &Call) -> bool {
-        let several = |value: Option<&Value>| match value {
-            Some(Value::Columns(names)) => names.len() > 1,
-            _ => false,
-        };
-        let more = match call.argument("more_names") {
-            Some(Value::Many(items)) => !items.is_empty(),
-            Some(_) => true,
-            None => false,
-        };
-        call.entry_id() == "polars.col" && (several(call.argument("name")) || more)
+        if call.entry_id() != "polars.col" {
+            return false;
+        }
+        // Polars drops a name it has met, so a name written twice is one column.
+        let mut distinct = std::collections::HashSet::new();
+        if let Some(Value::Columns(names)) = call.argument("name") {
+            distinct.extend(names.iter());
+        }
+        match call.argument("more_names") {
+            Some(Value::Many(items)) => {
+                for item in items {
+                    match item {
+                        Value::Columns(names) => distinct.extend(names.iter()),
+                        _ => return true,
+                    }
+                }
+            }
+            Some(_) => return true,
+            None => {}
+        }
+        distinct.len() > 1
     }
 }

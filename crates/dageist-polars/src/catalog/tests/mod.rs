@@ -20,6 +20,7 @@ mod horizontal;
 mod list_pairs;
 mod many_patterns;
 mod maths;
+mod names;
 mod nulls;
 mod parsing;
 mod registry;

@@ -11,6 +11,7 @@ pub(super) mod functions;
 mod gathering;
 pub(super) mod groups;
 mod horizontal;
+mod names;
 mod ordering;
 mod parsing;
 pub(super) mod reading;
@@ -110,6 +111,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ),
     ("Expr.abs", Build::Expression(arithmetic::abs)),
     ("Expr.add", Build::Expression(arithmetic::add)),
+    ("Expr.alias", Build::Expression(names::alias)),
     ("Expr.all", Build::Expression(aggregates::all_values)),
     ("Expr.and_", Build::Expression(arithmetic::and_)),
     ("Expr.any", Build::Expression(aggregates::any_value)),
@@ -534,6 +536,34 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("Expr.mode", Build::Expression(ordering::mode)),
     ("Expr.mul", Build::Expression(arithmetic::mul)),
     ("Expr.n_unique", Build::Expression(unary::n_unique)),
+    ("Expr.name.keep", Build::Expression(names::keep)),
+    ("Expr.name.prefix", Build::Expression(names::prefix)),
+    (
+        "Expr.name.prefix_fields",
+        Build::Expression(names::prefix_fields),
+    ),
+    ("Expr.name.replace", Build::Expression(names::replace)),
+    (
+        "Expr.name.strip_prefix",
+        Build::Expression(names::strip_prefix),
+    ),
+    (
+        "Expr.name.strip_suffix",
+        Build::Expression(names::strip_suffix),
+    ),
+    ("Expr.name.suffix", Build::Expression(names::suffix)),
+    (
+        "Expr.name.suffix_fields",
+        Build::Expression(names::suffix_fields),
+    ),
+    (
+        "Expr.name.to_lowercase",
+        Build::Expression(names::to_lowercase),
+    ),
+    (
+        "Expr.name.to_uppercase",
+        Build::Expression(names::to_uppercase),
+    ),
     ("Expr.nan_max", Build::Expression(unary::nan_max)),
     ("Expr.nan_min", Build::Expression(unary::nan_min)),
     ("Expr.ne", Build::Expression(arithmetic::ne)),

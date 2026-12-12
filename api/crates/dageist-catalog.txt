@@ -384,6 +384,7 @@ pub fn dageist_catalog::allowed::rule_forbids_a_grouped_name_given_twice(name: &
 pub fn dageist_catalog::allowed::rule_forbids_a_key_known_not_elementwise(context: dageist_catalog::allowed::Context) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_forbids_a_literal_beside_values_in_a_group(parameter: &str, given: &str) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_forbids_a_moment_nanoseconds_do_not_hold(said: &str) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
+pub fn dageist_catalog::allowed::rule_forbids_a_name_kept_of_no_column() -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_forbids_a_name_written_twice(name: &str) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_forbids_a_parameter_given_more_than_one_value(parameter: &str, given: &str) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::rule_forbids_a_range_that_cannot_be_made(said: &str) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
@@ -646,6 +647,7 @@ pub dageist_catalog::Family::Cumulative
 pub dageist_catalog::Family::Grouped
 pub dageist_catalog::Family::Logic
 pub dageist_catalog::Family::Maths
+pub dageist_catalog::Family::Names
 pub dageist_catalog::Family::Nulls
 pub dageist_catalog::Family::Order
 pub dageist_catalog::Family::Pieces
@@ -661,7 +663,7 @@ pub dageist_catalog::Family::Text
 pub dageist_catalog::Family::Trigonometry
 pub dageist_catalog::Family::Window
 impl dageist_catalog::Family
-pub const dageist_catalog::Family::ALL: [Self; 24]
+pub const dageist_catalog::Family::ALL: [Self; 25]
 pub const fn dageist_catalog::Family::key(self) -> &'static str
 pub enum dageist_catalog::Finish
 pub dageist_catalog::Finish::Aggregates

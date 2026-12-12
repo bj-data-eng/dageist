@@ -230,6 +230,11 @@ pub struct Question {
     /// The engine Polars runs the rows with: the one it picks for the plan, unless a grid asks for
     /// a call to be run by one of them, as the grid of a call of no key does.
     pub engine: Engine,
+    /// Whether the names the walk gives the columns of each expression, at its start and after each
+    /// of its links, are held to the names Polars gives them where it works out the schema, in a
+    /// step both allow. A name the walk does not know of the columns a step writes is a step it
+    /// cannot tell, for the words `cannot_tell_counts` holds.
+    pub names: bool,
 }
 
 impl Question {
@@ -245,7 +250,16 @@ impl Question {
             empty_table: false,
             dtypes_beyond_the_rows: false,
             engine: Engine::Auto,
+            names: false,
         }
+    }
+
+    /// The same question, which also holds the names the walk gives the columns of each expression
+    /// to the names Polars gives them, where both allow the step.
+    #[must_use]
+    pub const fn with_names(mut self) -> Self {
+        self.names = true;
+        self
     }
 
     /// The same question, which runs the rows with `engine` and not with the one Polars picks.
@@ -356,6 +370,9 @@ pub enum Outcome {
     /// Both allow the step, and the class the walk gives at a place is not the dtype Polars gives
     /// there, in words that name the place.
     DtypeDiffers(String),
+    /// Both allow the step, and the names the walk gives the columns of an expression are not the
+    /// names Polars gives them, in words that name the place.
+    NameDiffers(String),
     /// The engine's worker, which runs the document of the cell as the application does, does not
     /// say what the in-process engine says of it, in words that name what differs.
     WorkerDiffers(String),
@@ -395,6 +412,7 @@ pub enum Kind {
     BuildRefusesOnly,
     SetAside,
     DtypeDiffers,
+    NameDiffers,
     WorkerDiffers,
     WorkerEnded,
     NotAnswered,
@@ -414,6 +432,7 @@ impl grid::Kind for Kind {
         Self::BuildRefusesOnly,
         Self::SetAside,
         Self::DtypeDiffers,
+        Self::NameDiffers,
         Self::WorkerDiffers,
         Self::WorkerEnded,
         Self::NotAnswered,
@@ -433,6 +452,7 @@ impl grid::Kind for Kind {
             Self::BuildRefusesOnly => "the catalogue refuses only",
             Self::SetAside => "set aside",
             Self::DtypeDiffers => "the dtype differs",
+            Self::NameDiffers => "the names differ",
             Self::WorkerDiffers => "the worker differs",
             Self::WorkerEnded => "the worker ended",
             Self::NotAnswered => "Polars did not answer",
@@ -457,6 +477,7 @@ impl grid::Kind for Kind {
                 | Self::PolarsRefusesOnly
                 | Self::PolarsPanicked
                 | Self::DtypeDiffers
+                | Self::NameDiffers
                 | Self::WorkerDiffers
                 | Self::WorkerEnded
         )
@@ -480,6 +501,7 @@ impl grid::Outcome for Outcome {
             Self::BuildRefusesOnly(_) => Kind::BuildRefusesOnly,
             Self::SetAside(_) => Kind::SetAside,
             Self::DtypeDiffers(_) => Kind::DtypeDiffers,
+            Self::NameDiffers(_) => Kind::NameDiffers,
             Self::WorkerDiffers(_) => Kind::WorkerDiffers,
             Self::WorkerEnded(_) => Kind::WorkerEnded,
             Self::NotAnswered(_) => Kind::NotAnswered,
@@ -502,9 +524,10 @@ impl grid::Outcome for Outcome {
             Self::WorkerDiffers(reason) => format!("the worker: {reason}"),
             Self::WorkerEnded(ending) => format!("the worker ended on {ending}"),
             Self::NotAnswered(words) => words.clone(),
-            Self::Unbuildable(reason) | Self::SetAside(reason) | Self::DtypeDiffers(reason) => {
-                reason.clone()
-            }
+            Self::Unbuildable(reason)
+            | Self::SetAside(reason)
+            | Self::DtypeDiffers(reason)
+            | Self::NameDiffers(reason) => reason.clone(),
         }
     }
 }
@@ -684,18 +707,59 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
         (Some(_), Some(_)) if at_build => Outcome::BothRefuse,
         (None, Some(reason)) if at_build => Outcome::BuildRefusesOnly(reason),
         (_, Some(reason)) if !(question.polars_counts)(&reason) => Outcome::SetAside(reason),
-        (None, None) if cannot_tell.is_some() => Outcome::CannotTellPolarsAllows {
-            walk: cannot_tell.unwrap_or_default(),
-        },
+        // A step the walk cannot tell, which Polars allows, still has the names the walk does give
+        // held to Polars': a start of several columns has no dtype in the walk, and names. Where it
+        // gives no names either, that is what it cannot tell first.
+        (None, None) if cannot_tell.is_some() => {
+            let names = question
+                .names
+                .then(|| {
+                    panics::watch(|| {
+                        let planned = ask::plan(step, 0, &case.working, connected)?;
+                        Some(names_difference(&walk, &planned))
+                    })
+                    .ok()
+                    .flatten()
+                })
+                .flatten();
+            match names {
+                Some(Names::Differ(words)) if walk.refusal().is_none() => {
+                    Outcome::NameDiffers(words)
+                }
+                Some(Names::NotKnown(words)) if (question.cannot_tell_counts)(&words) => {
+                    Outcome::CannotTellPolarsAllows { walk: words }
+                }
+                _ => Outcome::CannotTellPolarsAllows {
+                    walk: cannot_tell.unwrap_or_default(),
+                },
+            }
+        }
         (None, Some(_)) if cannot_tell.is_some() => Outcome::CannotTellPolarsRefuses,
         (None, None)
-            if question.dtypes && walk.refusal().is_none() && walk.not_known().is_none() =>
+            if (question.dtypes || question.names)
+                && walk.refusal().is_none()
+                && walk.not_known().is_none() =>
         {
             match panics::watch(|| {
-                ask::plan(step, 0, &case.working, connected)
-                    .and_then(|planned| dtype_difference(step, &walk, &planned))
+                let planned = ask::plan(step, 0, &case.working, connected)?;
+                if question.dtypes
+                    && let Some(difference) = dtype_difference(step, &walk, &planned)
+                {
+                    return Some(Outcome::DtypeDiffers(difference));
+                }
+                if question.names {
+                    return Some(match names_difference(&walk, &planned) {
+                        Names::Agree => Outcome::BothAllow,
+                        Names::Differ(words) => Outcome::NameDiffers(words),
+                        Names::NotKnown(words) if (question.cannot_tell_counts)(&words) => {
+                            Outcome::CannotTellPolarsAllows { walk: words }
+                        }
+                        Names::NotKnown(_) => Outcome::BothAllow,
+                    });
+                }
+                Some(Outcome::BothAllow)
             }) {
-                Ok(difference) => difference.map_or(Outcome::BothAllow, Outcome::DtypeDiffers),
+                Ok(difference) => difference.unwrap_or(Outcome::BothAllow),
                 Err(panic) => {
                     let words = panic.to_string();
                     panicked = Some(panic);
@@ -921,6 +985,77 @@ pub fn agrees_where_open(claimed: &str, planned: &str) -> bool {
         rest = &rest[at + piece.len()..];
     }
     rest.len() > last.len() && rest.ends_with(last)
+}
+
+/// What the names the walk gives are, held to the names Polars gives.
+enum Names {
+    Agree,
+    /// The first place where the walk gives names that are not Polars', in words.
+    Differ(String),
+    /// The walk gives no names of what the step writes, in words.
+    NotKnown(String),
+}
+
+/// Where the names the walk gives the columns of an expression, at its start and after each link,
+/// are not the names Polars works the schema of that much of it out to give, and whether the walk
+/// knows the names of the columns the step writes, which are those of the expression whose place is
+/// the shortest. A place the walk gives no names of, or Polars gives none of, is not compared.
+fn names_difference(walk: &dageist_editor::document::Walk, planned: &ask::Planned) -> Names {
+    let mut difference = None;
+    for expression in walk.expressions() {
+        let Some(trace) = planned
+            .traces
+            .iter()
+            .find(|trace| trace.place == *expression.place())
+        else {
+            continue;
+        };
+        let said = std::iter::once(&trace.start_names).chain(&trace.link_names);
+        for (at, (walked, said)) in expression.names().iter().zip(said).enumerate() {
+            let (Some(walked), Some(said)) = (walked, said) else {
+                continue;
+            };
+            if walked != said && difference.is_none() {
+                let place = if at == 0 {
+                    format!("{} at the start", expression.place())
+                } else {
+                    format!("{} after link {at}", expression.place())
+                };
+                difference = Some(format!(
+                    "{place}: the walk names {walked:?}, Polars names {said:?}"
+                ));
+            }
+        }
+    }
+    if let Some(words) = difference {
+        return Names::Differ(words);
+    }
+    let item = walk
+        .expressions()
+        .iter()
+        .min_by_key(|expression| expression.place().path().len());
+    match item {
+        Some(expression)
+            if expression.names().last().is_some_and(Option::is_none)
+                && planned
+                    .traces
+                    .iter()
+                    .find(|trace| trace.place == *expression.place())
+                    .is_some_and(|trace| {
+                        trace
+                            .link_names
+                            .last()
+                            .unwrap_or(&trace.start_names)
+                            .is_some()
+                    }) =>
+        {
+            Names::NotKnown(format!(
+                "{}: the names the expression gives are not known",
+                expression.place()
+            ))
+        }
+        _ => Names::Agree,
+    }
 }
 
 /// Where the class the walk gives at the start of an expression or after a link is not the dtype

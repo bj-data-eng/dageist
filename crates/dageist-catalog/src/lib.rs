@@ -156,6 +156,9 @@ pub enum Family {
     Nulls,
     /// Changing what a value is: `cast`, `replace` and `replace_strict`.
     Conversion,
+    /// What an expression is called: `alias`, and the methods of `name` that keep, add to, strip,
+    /// change the case of and replace part of the name of what it gives.
+    Names,
     /// Where an expression starts: `col`, `lit`.
     Start,
     /// Conditions: `when`, `then`, `otherwise`.
@@ -164,7 +167,7 @@ pub enum Family {
 
 impl Family {
     /// Every family, in the order they are offered.
-    pub const ALL: [Self; 24] = [
+    pub const ALL: [Self; 25] = [
         Self::Steps,
         Self::Rows,
         Self::Order,
@@ -187,6 +190,7 @@ impl Family {
         Self::Logic,
         Self::Nulls,
         Self::Conversion,
+        Self::Names,
         Self::Start,
         Self::Condition,
     ];
@@ -217,6 +221,7 @@ impl Family {
             Self::Logic => "logic",
             Self::Nulls => "nulls",
             Self::Conversion => "conversion",
+            Self::Names => "names",
             Self::Start => "start",
             Self::Condition => "condition",
         }

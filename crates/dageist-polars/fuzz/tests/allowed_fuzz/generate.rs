@@ -556,7 +556,12 @@ fn makes_or_reads_structs(entry: &Entry) -> bool {
     id.starts_with("Expr.struct.")
         || matches!(
             id,
-            "Expr.value_counts" | "Expr.str.split_exact" | "Expr.str.splitn" | "polars.struct"
+            "Expr.value_counts"
+                | "Expr.str.split_exact"
+                | "Expr.str.splitn"
+                | "polars.struct"
+                | "Expr.name.prefix_fields"
+                | "Expr.name.suffix_fields"
         )
 }
 
@@ -3202,6 +3207,12 @@ impl Gen<'_> {
                     "{}", "{}", "{} {}", "[{}]", "{}-{}-{}", "{{}}", "{{}} {}", "text", "{", "}",
                     "{} }", "",
                 ]),
+                // The name `alias` gives and the text that the methods of `name` add, strip or put
+                // in place of a match: letters, some that a name may hold, one that changes with
+                // the case and the empty text.
+                "name" | "prefix" | "suffix" | "value" => self
+                    .draw
+                    .pick(&["a", "b", "k", "p_", "_s", "zz", "A", "É", "", "$1"]),
                 other => panic!("the generator does not know what to give {other}"),
             };
             texts.push((name, Value::String(value.to_owned())));
@@ -3619,18 +3630,37 @@ fn output_name_of_start(start: &Call) -> Option<String> {
 }
 
 /// The name an expression's values are written under: that of its start, or of the last field it
-/// reads.
+/// reads, then what the calls of `alias` and of `name` do to it. What a pattern and the column
+/// `keep` finds decide is not told.
 fn output_name_of(expression: &Expression) -> Option<String> {
     let Start::Call(start) = expression.start() else {
         return None;
     };
     let mut name = output_name_of_start(start);
     for link in expression.links() {
-        if link.entry_id() == "Expr.struct.field"
-            && let Some(Value::Field(read)) = link.argument("name")
-        {
-            name = Some(read.clone());
-        }
+        let text = |parameter: &str| match link.argument(parameter) {
+            Some(Value::String(text)) => Some(text.clone()),
+            _ => None,
+        };
+        name = match link.entry_id() {
+            "Expr.struct.field" => match link.argument("name") {
+                Some(Value::Field(read)) => Some(read.clone()),
+                _ => name,
+            },
+            "Expr.alias" => text("name"),
+            "Expr.name.prefix" => name.zip(text("prefix")).map(|(name, text)| text + &name),
+            "Expr.name.suffix" => name.zip(text("suffix")).map(|(name, text)| name + &text),
+            "Expr.name.strip_prefix" => name
+                .zip(text("prefix"))
+                .map(|(name, text)| name.strip_prefix(text.as_str()).unwrap_or(&name).to_owned()),
+            "Expr.name.strip_suffix" => name
+                .zip(text("suffix"))
+                .map(|(name, text)| name.strip_suffix(text.as_str()).unwrap_or(&name).to_owned()),
+            "Expr.name.to_lowercase" => name.map(|name| name.to_lowercase()),
+            "Expr.name.to_uppercase" => name.map(|name| name.to_uppercase()),
+            "Expr.name.keep" | "Expr.name.replace" => None,
+            _ => name,
+        };
     }
     name
 }

@@ -34,7 +34,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 27218 combinations: 10932 allowed; 9130 refused when Polars resolved the schema, 7156 when it ran the rows, 0 when it ran the empty table.
+# 27270 combinations: 10984 allowed; 9130 refused when Polars resolved the schema, 7156 when it ran the rows, 0 when it ran the empty table.
 #
 Expr.all | Array(Int64, 2) | ignore_nulls=false | refused schema: expected boolean input for 'all()' (got array[i64, 2])
 Expr.all | Array(Int64, 2) | ignore_nulls=true | refused schema: expected boolean input for 'all_ignore_nulls()' (got array[i64, 2])
@@ -8528,6 +8528,58 @@ Expr.mode | UInt64 | maintain_order=false | allowed UInt64 counted
 Expr.mode | UInt64 | maintain_order=true | allowed UInt64 counted
 Expr.mode | UInt8 | maintain_order=false | allowed UInt8 counted
 Expr.mode | UInt8 | maintain_order=true | allowed UInt8 counted
+Expr.name.replace | Array(Int64, 2) | literal=false | allowed Array(Int64, 2) many
+Expr.name.replace | Array(Int64, 2) | literal=true | allowed Array(Int64, 2) many
+Expr.name.replace | Boolean | literal=false | allowed Boolean many
+Expr.name.replace | Boolean | literal=true | allowed Boolean many
+Expr.name.replace | Date | literal=false | allowed Date many
+Expr.name.replace | Date | literal=true | allowed Date many
+Expr.name.replace | Datetime(us) | literal=false | allowed Datetime(us) many
+Expr.name.replace | Datetime(us) | literal=true | allowed Datetime(us) many
+Expr.name.replace | Datetime(us, UTC) | literal=false | allowed Datetime(us, UTC) many
+Expr.name.replace | Datetime(us, UTC) | literal=true | allowed Datetime(us, UTC) many
+Expr.name.replace | Decimal(10, 2) | literal=false | allowed Decimal(10, 2) many
+Expr.name.replace | Decimal(10, 2) | literal=true | allowed Decimal(10, 2) many
+Expr.name.replace | Duration(us) | literal=false | allowed Duration(us) many
+Expr.name.replace | Duration(us) | literal=true | allowed Duration(us) many
+Expr.name.replace | Float16 | literal=false | allowed Float16 many
+Expr.name.replace | Float16 | literal=true | allowed Float16 many
+Expr.name.replace | Float32 | literal=false | allowed Float32 many
+Expr.name.replace | Float32 | literal=true | allowed Float32 many
+Expr.name.replace | Float64 | literal=false | allowed Float64 many
+Expr.name.replace | Float64 | literal=true | allowed Float64 many
+Expr.name.replace | Int128 | literal=false | allowed Int128 many
+Expr.name.replace | Int128 | literal=true | allowed Int128 many
+Expr.name.replace | Int16 | literal=false | allowed Int16 many
+Expr.name.replace | Int16 | literal=true | allowed Int16 many
+Expr.name.replace | Int32 | literal=false | allowed Int32 many
+Expr.name.replace | Int32 | literal=true | allowed Int32 many
+Expr.name.replace | Int64 | literal=false | allowed Int64 many
+Expr.name.replace | Int64 | literal=true | allowed Int64 many
+Expr.name.replace | Int8 | literal=false | allowed Int8 many
+Expr.name.replace | Int8 | literal=true | allowed Int8 many
+Expr.name.replace | List(Int64) | literal=false | allowed List(Int64) many
+Expr.name.replace | List(Int64) | literal=true | allowed List(Int64) many
+Expr.name.replace | List(String) | literal=false | allowed List(String) many
+Expr.name.replace | List(String) | literal=true | allowed List(String) many
+Expr.name.replace | Null | literal=false | allowed Null many
+Expr.name.replace | Null | literal=true | allowed Null many
+Expr.name.replace | String | literal=false | allowed String many
+Expr.name.replace | String | literal=true | allowed String many
+Expr.name.replace | Struct(x: Int64, y: String) | literal=false | allowed Struct(x: Int64, y: String) many
+Expr.name.replace | Struct(x: Int64, y: String) | literal=true | allowed Struct(x: Int64, y: String) many
+Expr.name.replace | Time | literal=false | allowed Time many
+Expr.name.replace | Time | literal=true | allowed Time many
+Expr.name.replace | UInt128 | literal=false | allowed UInt128 many
+Expr.name.replace | UInt128 | literal=true | allowed UInt128 many
+Expr.name.replace | UInt16 | literal=false | allowed UInt16 many
+Expr.name.replace | UInt16 | literal=true | allowed UInt16 many
+Expr.name.replace | UInt32 | literal=false | allowed UInt32 many
+Expr.name.replace | UInt32 | literal=true | allowed UInt32 many
+Expr.name.replace | UInt64 | literal=false | allowed UInt64 many
+Expr.name.replace | UInt64 | literal=true | allowed UInt64 many
+Expr.name.replace | UInt8 | literal=false | allowed UInt8 many
+Expr.name.replace | UInt8 | literal=true | allowed UInt8 many
 Expr.over | Array(Int64, 2) | descending=false, mapping_strategy=explode | allowed Array(Int64, 2) many
 Expr.over | Array(Int64, 2) | descending=false, mapping_strategy=group_to_rows | allowed Array(Int64, 2) many
 Expr.over | Array(Int64, 2) | descending=false, mapping_strategy=join | allowed List(Array(Int64, 2)) many

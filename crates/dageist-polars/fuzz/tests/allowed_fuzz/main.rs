@@ -579,7 +579,7 @@ fn every_case_a_focused_campaign_makes_holds_a_method_in_focus() {
     for (text, ids) in focuses {
         let target = AllowedTarget::new().with_focus(Focus::parse(text).unwrap());
         let mut made = 0;
-        for offset in 0..600_u64 {
+        for offset in 0..1_200_u64 {
             let entropy: Vec<u8> = (0..512_u64)
                 .map(|at| {
                     let mut mixed = (offset << 16 | at).wrapping_add(0x9e37_79b9_7f4a_7c15);

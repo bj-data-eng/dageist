@@ -1812,6 +1812,77 @@ threads it may use, are settings the worker is started with (issue #343) and are
 estimates no memory of a call and refuses no range, repeat, padding or split for its size. What follows from that for a
 probe is in [the how-to](how-to.md#ask-polars-only-a-size-you-have-counted).
 
+### The Names An Expression Is Written Under
+
+`alias` and the methods of `name` change what an expression is called, and so the name of the column a step writes: `alias`
+gives it the name it is given, `name.prefix` and `name.suffix` add to it, `name.strip_prefix` and `name.strip_suffix` take
+the text off once where the name has it, `name.to_lowercase` and `name.to_uppercase` change its case, `name.replace` replaces
+every match of a pattern in it, and `name.keep` gives it back the name of the first column the expression reads. They are
+built as Python Polars 2.2.0 builds them: the entries of `name` are the native methods of the same names, and
+`strip_prefix` and `strip_suffix` are Python's `name.map` of a function that calls `removeprefix` or `removesuffix` on the name,
+which the builder writes as the same function in Rust, for a document holds no Python function. `name.map` and `name.map_fields`
+stay left out, as they take one. `prefix_fields` and `suffix_fields` do not change the name of the column but the names of
+the fields of the struct it holds, and are in the family of structs.
+
+What each does to a name, as the walk follows it along a chain, where the method that came last decides:
+
+| Call | The name after it |
+| --- | --- |
+| `alias(name)` | `name`, whatever came before, `col("a").alias("b").name.prefix("p_")` is `p_b` and `col("a").name.prefix("p_").alias("b")` is `b` |
+| `name.prefix(p)`, `name.suffix(s)` | the name with `p` before it or `s` after it, a name of no text unchanged |
+| `name.strip_prefix(p)`, `name.strip_suffix(s)` | the name without `p` at its start or `s` at its end, once, where it has one |
+| `name.to_lowercase()`, `name.to_uppercase()` | the name in the case Rust gives its characters, `ß` is `SS` in upper case |
+| `name.replace(pattern, value, literal)` | the name with every match replaced; a `$` in the value is a group where the pattern is a regular expression and plain text where `literal` is set |
+| `name.keep()` | the name of the first column the expression reads, in the order of its start's arguments and then each call's |
+| `name.prefix_fields(p)`, `name.suffix_fields(s)` | the name is the column's own; the fields of the struct, at its top, are named with `p` before them or `s` after them, a struct inside a field keeping its own fields |
+
+The walk carries the names the expression a chain gives writes, one for each column, and one root, the column `name.keep`
+goes back to. A start that gives several columns, `col` of several names or of `more_names` and the unnest of a struct of
+several fields, gives each its own name, and a method of `name` is applied to each: `prefix` adds to every name, `keep` gives
+the list of the columns read, and `alias` of several columns writes its name for each, which Polars refuses as an output name
+repeated. Polars drops a name it has met, so `col("a", "b", "a")` is the two columns `a` and `b`. A call given the several
+columns of a `col` as an input writes one column or as many as the columns: the horizontal functions, `coalesce`,
+`concat_str`, `concat_list`, `concat_arr`, `struct`, `cum_sum_horizontal` and the concatenation of lists make one function of
+every column their inputs expand into, so they write one column, named for the first of them, and the root is that column,
+where an operator, `corr`, `arctan2`, `format` and the rest are made again for each column, so they write each. Polars
+decides which a call is in `function_input_wildcard_expansion` of its `polars-plan`. The root is the first column Polars
+finds in the expression, in the order it reads it, which is the order of its arguments as the catalogue declares them, not as
+a document gives them: `col("a")` before its arguments, a `duration` or a `datetime` by its weeks, days and hours or its
+year, month and day, `over` by the function, then `partition_by`, then `order_by`, a `filter` by its predicates and then its
+constraints, and a `when` by the values of its `then` and its `otherwise`, in the order written, then its predicates from the
+last to the first, where the key of a constraint is a column read before its value. It is one of four things, a column that
+is named, several columns that are named, each kept under its own name, columns the walk cannot name the first of (a pattern,
+a connected list, a start not chosen yet) and none, which is an expression that reads no column. The walk says no names where
+it cannot tell: a start that picks columns by a pattern, for it reads no pattern against a table's columns
+([#419](https://github.com/bj-data-eng/dageist/issues/419)), a `name.replace` whose pattern is a regular expression the walk
+does not read, which holds a character a pattern gives a meaning to or a value that holds a `$`
+([#420](https://github.com/bj-data-eng/dageist/issues/420)), and a `keep` that follows one of those. The grid counts the
+cells where the walk gives no name, with a `Known` line. What the walk does know is held to the names Polars plans, at the
+start of the expression and after each call, in the grid `output_names`, in each of the engines, on a table with rows, one
+with none and one of nulls, and where the walk gives no dtype, as after a start of several columns, the names are still
+compared. Where the expression stands in the aggregates or the predicates of a group by, the names are those Polars plans of
+the expression under a prefix that its keys cannot repeat, as its dtype is.
+
+The walk's names are what it uses to pair a join's keys, to name the fields of `polars.struct` and the columns a group by gives, and to
+ask whether two items write one name, which for items that name no field waits for
+[#161](https://github.com/bj-data-eng/dageist/issues/161). A struct's fields that `prefix_fields` or `suffix_fields` name
+are what a field read after them is looked up in: `col("s").name.prefix_fields("p_").struct.field("x")` is refused by
+`field-is-of-the-struct`, and `field("p_x")` is the field.
+
+What Polars refuses of them whatever the rows has two rules:
+
+- `alias-is-no-join-key`: Polars refuses `alias` anywhere in a join's key, with `'alias' is not allowed in a join key, use
+  'with_columns' first`. The methods of `name` are no alias, and a key may hold them.
+- `name-keep-needs-a-column`: Polars refuses `name.keep` of an expression that reads no column, one made of numbers or text
+  typed in, the count of rows, or a range of numbers typed in, with ``name.keep_name` expected at least one column name`.
+
+A pattern of `name.replace` that Polars cannot read is refused by `pattern-is-valid`, as the patterns of the methods of text
+are, and `literal` makes it plain text. `prefix_fields` and `suffix_fields` of anything but a struct are refused by the tables,
+as Polars refuses them, and so is a list of structs.
+
+What each of them is in a select, with the dtype of the column it names: every call keeps the dtype of what it follows, so the
+walk's dtype is the one of the expression before the call, and the name is the one the table above gives.
+
 ### The Steps That Cut And Number A Table
 
 Thirty-seven more steps of a lazy frame are in the family Steps beside `filter`, `sort` and `rename`, each
@@ -2268,7 +2339,7 @@ The catalogue holds the 45 steps, the expression methods the storyboard
 uses, the aggregates `sum`, `min`, `max` and `len`, the six comparisons and the six
 others that compare, the arithmetic of `add`, `sub`, `mul`, `truediv`, `floordiv`, `mod`,
 `pow`, `neg`, `abs`, `sign` and `clip`, the maths, trigonometry and rounding above, the nulls,
-checks and conversions above, the methods of text above, the logic of `and_`, `or_`, `xor` and `not_`, `col`, `lit`,
+checks and conversions above, the methods of text above, `alias` and the methods of `name`, the logic of `and_`, `or_`, `xor` and `not_`, `col`, `lit`,
 `element`, and the links of `when`, `then` and `otherwise`.
 
 The host serves the catalogue with its English words to the view through the
@@ -2797,7 +2868,7 @@ The census holds:
 - The 67 classes of dtype, the 3 shapes of a value, the 3 kinds of place and the
   4 states of a condition.
 - The 5 causes of a refusal, the 3 sources it comes from, its 3 stages and the
-  86 rules the engine holds that Polars does not, each with what it says.
+  88 rules the engine holds that Polars does not, each with what it says.
 - The 4 outcomes of a step, the 4 states of its rows, which are not counted, not
   reached, counted and failed, and the 19 states a step can be reported in: its
   outcome, the cause where it was refused, its rows, and what came before it,
@@ -2890,7 +2961,7 @@ report it gives of it, and the view rebuilds every piece of every one.
 
 **What it holds.** The corpus is five files of
 `ui/packages/host/fixtures/`, `corpus-methods.json`, `corpus-starts.json`,
-`corpus-parameters.json`, `corpus-steps.json` and `corpus-refused.json`, 1000
+`corpus-parameters.json`, `corpus-steps.json` and `corpus-refused.json`, 1023
 documents in all and about 3.2 MB, written one document to a line and left alone by
 the formatter. Each document has a name that says what it is for, the document as
 the host sends it and the report of running it, which the view decodes with the
@@ -2901,10 +2972,11 @@ brings in, while a document runs on the columns it reads.
   it after, one value, many values and a count of values, in the first context where
   the walk of the document allows it and, where it can, where an expression may end at
   it. A chain goes on for up to eight methods after the one it is made for, each one that
-  needs nothing given and that no chain held yet, so 365 chains hold all 247 methods at
-  every shape they stand after, but one, and one more chain holds a method in each of the
-  other 23 contexts where the engine allows one: all but the keys of a window in a join's key
-  and in a pivot's aggregate, which allow none.
+  needs nothing given and that no chain held yet, so 594 chains hold all 355 methods at
+  every shape they stand after, but the seven pairs of a method and a shape that the tests
+  declare, and 39 more chains hold a method in each of the other 38 contexts where the engine
+  allows one: all but the keys of a window in a join's key and in a pivot's aggregate, which
+  allow none.
 - *Starts.* Each function that starts a chain, `when` and `element` among them, a field,
   a connected value, a connected list, a number, text and a flag typed in, and nothing
   picked yet, each alone and where the engine allows one with a method after it; a
@@ -3538,7 +3610,7 @@ and referenced from the lines of the context table they govern:
 | `json-path-is-valid` | A JSON path typed in is one Polars can compile, as `$.a` and `$[0]` are and `a`, an empty text and `$.` are not. Polars compiles the path before it reads a row and refuses one it cannot, whatever the values, on a table with rows or none, in both its engines; a text that is no JSON, or holds nothing at a path that compiles, gives a null where the rows are read. |
 | `place-is-not-a-struct` | The place `get` reads of each list or array is a whole number. Polars casts what it is given, and panics, where the rows run, on a struct, by an unwrap of the cast that failed. |
 | `element-only-in-pivot-aggregate` | `polars.element` stands only in a pivot's aggregate. Polars refuses it elsewhere, but as a panic when the table is sorted. |
-| `join-key-names-are-not-repeated` | A join pairs no two output column names twice. Polars names a key by the column its chain starts from, whatever methods follow it, `literal` for a literal and by its first value for a condition, and refuses a join in which the key of one side and the key it is paired with repeat the names of an earlier pair: `left_on=[k, k.sum()]` with `right_on=[rk, rk.sum()]` is refused, and with `right_on=[rk, ra]` is not, for the pairs differ. A name repeated on one side only is allowed. `on` pairs each key with itself. An alias is refused in a join's key by Polars, and the catalogue holds none. The rule is asked by the walk, which finds the names of the whole join and places the refusal at the later left key that makes the pair again. Polars pairs the keys after expanding each side, so a key that may expand to several columns (a `col` of several names or a pattern), a key that starts from an input or is not picked yet (a hole), and an item that is no expression shift every pair after them. The rule judges only the pairs before the first such key on either side, and none after it. |
+| `join-key-names-are-not-repeated` | A join pairs no two output column names twice. Polars names a key by the column its chain starts from, whatever methods follow it, `literal` for a literal and by its first value for a condition, and refuses a join in which the key of one side and the key it is paired with repeat the names of an earlier pair: `left_on=[k, k.sum()]` with `right_on=[rk, rk.sum()]` is refused, and with `right_on=[rk, ra]` is not, for the pairs differ. A name repeated on one side only is allowed. `on` pairs each key with itself. An alias is refused in a join's key by `alias-is-no-join-key`. The rule is asked by the walk, which finds the names of the whole join and places the refusal at the later left key that makes the pair again. Polars pairs the keys after expanding each side, so a key that may expand to several columns (a `col` of several names or a pattern), a key that starts from an input or is not picked yet (a hole), and an item that is no expression shift every pair after them. The rule judges only the pairs before the first such key on either side, and none after it. |
 | `key-flags-are-one-for-each-key` | The flags a call takes for each key are one flag, which is the flag of every key, or a list with one flag for each key, each true or false: `reverse` of `top_k_by`, `bottom_k_by` and the steps `top_k` and `bottom_k`, `descending` and `nulls_last` of `arg_sort_by`, `sort_by` and the step `sort`. Python's `extend_bool` refuses a list of another length, "the length of `reverse` (1) does not match the length of `by` (2)", and its binding a flag of the list that is not set, "'None' is not an instance of 'bool'", before it asks Polars, whatever the rows. `key_flags_refused` in `call.rs` reads it from the call's own arguments, counting the keys of a starred parameter with the one before it. |
 | `unique-keys-are-not-empty` | The keys the step `unique` compares the rows by, where they are given as a list, are at least one. Polars refuses a list of none, `at least one key is required in a group_by operation`, when it collects the rows, whatever they are, in both its engines, and its streaming engine panics on it where `keep` is `any`, its default, or `first`, in either order of the rows (a Polars bug candidate, [#292](https://github.com/bj-data-eng/dageist/issues/292)), where `last` and `none` give it the error the in-memory engine does; a step given no list compares the rows by every column. |
 | `unique-key-is-not-a-bare-value` | A key of the step `unique` is not a number or a flag written alone. Python reads each key as a column name, a selector or an expression and refuses one that is none, `cannot turn 'int' into selector`, before it asks Polars, whatever the rows; a literal given a dtype is an expression and is taken. |
@@ -3548,6 +3620,8 @@ and referenced from the lines of the context table they govern:
 | `key-is-elementwise` | A join's own key holds no aggregate beside a column (`lower_bound` and `upper_bound` are none, as Polars plans each as a literal and drops what it follows), no method that takes some of the values, as `head` and `filter` do, unless it goes on to an aggregate, which makes the key one value; such a method is not elementwise even of a literal, so a key that holds one of a literal is refused, no `eq_missing` or `ne_missing` of a column of whole numbers with a literal that is a number with a fraction, or a whole number that the dtype of the column cannot hold, which Polars 2.2.0 decides while it coerces the types, for no value of the column is the number, and leaves a constant repeated to the length of the column, which it refuses as not elementwise, for `repeat` is no elementwise call and the length is an aggregate, and no column compared with a null literal, `is_between` being two comparisons of its value with each bound, so a bound that is a null literal with no dtype is one and a null it follows, or a bound of a dtype, is not. Polars refuses such a key as not elementwise: it decides a comparison with a null literal while it coerces the types, and leaves a null repeated to the length of what is compared, or a plain null where that is one value, at any depth, in an operand, before a method or in a condition's predicate, and a key whose column has gone is not elementwise. A key holds no replacement whose old or new values read a column, which Polars calls elementwise only where they are literals, except where a fold drops it as it drops an aggregate: `a.replace_strict(old=b, new=1).sum() < null` in a condition's predicate is taken, for Polars never evaluates the replacement, and the same replacement given a number to compare with is refused. A subtraction with a null does not drop an aggregate it follows or is given: `k != f.len() - null` is refused. Nor does a fold drop a side that is more than one value or literals alone: `(k - a.sum()) > (b.first() == null)` is refused, for Polars evaluates the side that holds a column beside the aggregate. It allows a key that is wholly an aggregate, a null alone, a comparison of literals, a null beside a column that is not compared, an aggregate compared with a null, a column compared with a null inside the one value that a comparison of a null is given (`null != (f != null).min()` is a null whatever it is given, and `null != f` leaves a null where a column was), a column compared with a null that a later comparison with a null drops with the one value it follows (`(null > h).last() >= null` drops `null > h`, which `(null > h) >= null` does not), and in the key of a window in a select, a filter or a sort an aggregate beside a column. `and_` and `or_` given no operand are the expression they follow, so a null followed by one is still the null a comparison is given, and a comparison that follows it is the first Polars meets. A comparison of missing values, `eq_missing` or `ne_missing`, with a whole number that some dtype cannot hold, below zero or above 127, is one Polars decides where the dtype of what it compares cannot hold the number. Where what is compared is one value, as a count is, it gives a plain constant, so what it follows is a literal and an aggregate in it is not met: `len() ne_missing -1` less a column is taken, for an unsigned count cannot hold a number below zero, and a number from zero to 127, or any other comparison, is not decided, so the key is refused. A number with a fraction is decided for a count as it is for any whole numbers, which leaves a constant, and kept where the dtype has fractions. Where it is a value for each row, the walk knows the dtype of the column and says which of the two: it refuses the number the dtype cannot hold, whether the number follows the column or leads it, takes the one it holds, as a cast that widens the dtype does, and says that it cannot tell where the dtype is not known. Polars decides no comparison with a whole number that a document can write as a whole number against a column of `Int128`, which holds them all, nor against one of `UInt128`, not even with a number below zero; a fraction is decided for either, as is a float below zero for `UInt128`, and a whole number above what `Int128` holds, which only a literal of `UInt128` made of a text or a float can be, is decided for the unsigned columns of 8 to 64 bits and kept for the others. The literal is what the step engine makes of its value and dtype, which is the value cast to the dtype, so a float or a text given a dtype of whole numbers is a whole number and a text given a float's dtype is a float. Polars reads it so: a literal of whole numbers, or with no dtype, is decided where the column cannot hold it; one of 32 or 64 bit floats, or a float with no dtype, is the number it is where that number casts to the float exactly (below 2^24 for 32 bit floats beside the 8 and 16 bit whole numbers, below 2^53 otherwise), and is decided where it has a fraction or the column cannot hold it, a float below zero being decided even for `UInt128`. The comparison is kept for a literal of 16 bit floats, of `Boolean` or of any dtype that is not a number, and for a float that does not cast exactly. What the dtype of an aggregate decides, whether Polars keeps the comparison, the document does not decide, so a limit covers it. A column of the dtype Null holds a null in every row, so comparing it with a null or a column leaves no value of it to replace, though it is a column to an aggregate beside it. The rule holds what the evidence settles. What Polars does with a comparison with what an earlier one folded depends on dtypes that the document does not decide, so a limit covers it, and so does an interval with a null bound of a dtype or a whole number below zero as a bound. The context table measured an entry as the whole key, and what a key holds is a matter of the whole expression, so the caller that walks it asks `rule_forbids_a_key_known_not_elementwise`. The key of a window in what a group by evaluates, in `agg` or in `having`, is held to the same: Polars refuses a window that groups or orders by what is not elementwise where a group evaluates it, and accepts one in a select, a filter or a sort key. |
 | `literal-beside-values-in-a-group` | In `agg`, in `having` and in a pivot's aggregate, a literal that a method maps or whose values it replaces is given no values beside it: `dt.replace`, `str.splitn` and `str.split_exact` refuse the values of the group as a map of one value beside many (in a `having` where the call stands beside another value), and in a `having` one value of an aggregate, and `sort_by` refuses them where it stands alone; `replace` and `replace_strict` refuse both, as a replacement of a literal by values for each row that Polars does not yet implement, and `str.replace`, `str.replace_all` and the default of `replace_strict` refuse both in `agg` and one value of an aggregate in a `having`. The grid in `group_kernels_grid.rs` holds each cell of it to Polars. |
 | `folded-function-is-no-join-key` | A moment or a length of time made of numbers typed in is no part of a join's key. Polars makes a literal of a `polars.datetime` of no zone, or a `polars.duration`, whose every part is a number typed in or not given, and names it by an alias, which a join's key may not hold anywhere, in a condition of it as well: it refuses the key with `'alias' is not allowed in a join key`. A column among the parts, or a zone, leaves the call a call. The values may stop the folding, as a month of 13 does, and Polars then refuses the call when the rows run, which both refuse. The walk asks the rule of each such start in a key; `polars.date` and `polars.time` are always named by an alias, so the tables refuse them in a key. |
+| `alias-is-no-join-key` | `alias` stands nowhere in a join's key. Polars refuses it with `'alias' is not allowed in a join key, use 'with_columns' first`, whatever the rows and in both its engines; the methods of `name` may stand there. |
+| `name-keep-needs-a-column` | `name.keep` follows an expression that reads a column. Polars keeps the name of the first column an expression reads and refuses one that reads none, a number or text typed in, the count of rows or a range of typed numbers, with ``name.keep_name` expected at least one column name`. The walk finds the first column an expression reads; the rule is said where it finds none. |
 | `pattern-is-valid` | A pattern is a regular expression Polars can compile, unless a flag such as `literal` makes it plain text. The rule is not a combination of dtypes the tables measure but a value, so it asks Polars: the walk gives `offer` the patterns a call is given, and `offer` refuses one that `check_pattern` refuses, in the rule's words followed by Polars', before the tables are read and whatever the receiver is. Polars refuses the same pattern with the words `regex error` where a method that takes it runs, which the target holds the rule to. |
 | `replacement-values-match-in-number` | A replacement takes as many new values as old ones, or one, and a strict one a default of as many values as what it follows, or one. One value given an operand of many values, or put over a window that does not explode, is as many values, for the window gives each row of its group what it gives the group, while a window that explodes gives one row for each group; what a replacement lists is a table it looks values up in, so it gives as many values as what it follows. A condition whose predicates and values are each one value gives one value, whether or not Polars drops its predicates, so what follows it is counted; where only its values are one, the number depends on what Polars drops, and is not counted. Polars refuses `new` of many values beside an `old` of one, and a `default` of many beside a value of one, when the rows run. The walk finds how many values an expression gives from its shape, and does not judge one that is not walked to its end or whose count Polars's plan decides, as a condition with one expression for all its values. |
 | `parameter-takes-one-value` | A parameter that Polars reads as one value is given one. `shift`'s count of rows and fill and `diff`'s count refuse the rows, a count of values and the one value that a method took of one value, which Polars cannot tell is one before the rows run, with "must be a scalar value", in a select and in a window; a percentage change, a quantile and `top_k` and `bottom_k` refuse the rows and a count, and take that value. A number typed in and an aggregate are one value for all of them. |
@@ -3766,6 +3840,7 @@ is not judged: it gives no dtype and the walk says it cannot tell.
 | --- | --- |
 | a struct column of the table, or the column a pivot takes values from | its schema's, each with the dtype Polars gives, written as Polars names it |
 | a method that keeps the struct (`first`, `last`, `sort`, `reverse`, `shift`, `fill_null`, `replace`) | those of the struct it follows |
+| `name.prefix_fields` and `name.suffix_fields` | those of the struct it follows, each named with the prefix before it or the suffix after it, a struct inside a field keeping its own fields |
 | `str.extract_groups` | the groups of its pattern, as Polars works the schema of the call out, each of text |
 | `polars.struct` | its values, each named as the value is, which is the column a chain starts from, `literal` for a literal, the field a field read gives, and the name a pair gives a value; the listed values come before the named ones |
 | `str.split_exact` and `str.splitn` | `field_0` and on, each of text: one more than the number of splits for the first, as many as the number for the second |

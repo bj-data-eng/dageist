@@ -33,8 +33,8 @@ fn a_flag_that_makes_a_pattern_plain_text_is_a_flag_of_the_same_entry_with_a_def
         }
     }
     // `contains`, `count_matches`, `find`, `replace`, `replace_all` and `split`, which take
-    // `literal`.
-    assert_eq!(seen, 6);
+    // `literal`, and `name.replace`.
+    assert_eq!(seen, 7);
 }
 
 #[test]
@@ -47,6 +47,7 @@ fn the_methods_that_take_literal_are_those_whose_pattern_is_plain_text_by_it() {
         "Expr.str.find",
         "Expr.str.replace",
         "Expr.str.replace_all",
+        "Expr.name.replace",
     ] {
         let pattern = entry(id)
             .expect("an entry")

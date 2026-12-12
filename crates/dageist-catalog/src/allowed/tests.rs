@@ -655,6 +655,7 @@ const fn next_nested(nested: Nested) -> Option<Nested> {
 
 const fn next_rule(rule: Rule) -> Option<Rule> {
     match rule {
+        Rule::AliasIsNoJoinKey => Some(Rule::AngleIsNotOfAStruct),
         Rule::AngleIsNotOfAStruct => Some(Rule::AppendWithoutUpcastMeetsOneDtype),
         Rule::AppendWithoutUpcastMeetsOneDtype => Some(Rule::ArrayCutIsOfAConstant),
         Rule::ArrayCutIsOfAConstant => Some(Rule::ArrayPlaceIsInTheWidth),
@@ -699,7 +700,8 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
         Rule::LiteralBesideValuesInAGroup => Some(Rule::LookupListIsTyped),
         Rule::LookupListIsTyped => Some(Rule::MomentIsNotShiftedInAnOpenNumber),
         Rule::MomentIsNotShiftedInAnOpenNumber => Some(Rule::MomentsShareAZone),
-        Rule::MomentsShareAZone => Some(Rule::NanosecondMomentIsHeld),
+        Rule::MomentsShareAZone => Some(Rule::NameKeepNeedsAColumn),
+        Rule::NameKeepNeedsAColumn => Some(Rule::NanosecondMomentIsHeld),
         Rule::NanosecondMomentIsHeld => Some(Rule::NanosecondMomentHasAYear),
         Rule::NanosecondMomentHasAYear => Some(Rule::OneColumnIsNeeded),
         Rule::OneColumnIsNeeded => Some(Rule::OpenNumberIsNotFloorDividedByANull),
@@ -773,7 +775,7 @@ fn the_position_lists_are_every_variant_in_order() {
 
 #[test]
 fn the_rule_list_is_every_variant_in_order() {
-    assert_eq!(chain(Rule::AngleIsNotOfAStruct, next_rule), Rule::ALL);
+    assert_eq!(chain(Rule::AliasIsNoJoinKey, next_rule), Rule::ALL);
 }
 
 #[test]

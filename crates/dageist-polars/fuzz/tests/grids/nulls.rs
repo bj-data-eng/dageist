@@ -70,6 +70,7 @@ fn key_question() -> Question {
         empty_table: false,
         dtypes_beyond_the_rows: false,
         engine: Engine::Auto,
+        names: false,
     }
 }
 

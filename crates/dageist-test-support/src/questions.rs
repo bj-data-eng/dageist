@@ -13,6 +13,7 @@ use dageist_engine_contract::{
 pub type DurationReply = fn(&str, DurationUse, &MomentDtype) -> Result<(), DurationError>;
 pub type TypedLiteralReply = fn(&LiteralValue, &DocumentDtype) -> Result<Scalar, LiteralError>;
 pub type RangeReply = fn(&RangeRequest) -> Result<RangeCount, RangeError>;
+pub type PatternReply = fn(&str) -> Result<(), PatternError>;
 
 /// Answers the editor's questions from a script, and keeps the range questions it is asked.
 #[derive(Default)]
@@ -21,6 +22,8 @@ pub struct FixtureQuestions {
     pub duration: Option<DurationReply>,
     pub typed_literal: Option<TypedLiteralReply>,
     pub range: Option<RangeReply>,
+    /// Whether a text is a regular expression, for a test that asks the question.
+    pub pattern: Option<PatternReply>,
     /// The policy these questions resolve time zones under; validation unless a test chooses.
     pub time_zone_policy: TimeZonePolicy,
     /// Every range question asked so far, in the order asked, each exactly as the editor sent it.
@@ -106,10 +109,14 @@ impl LocalPolarsQuestions for FixtureQuestions {
 
     fn check_pattern(
         &self,
-        _: &RequestContext,
+        context: &RequestContext,
         text: &str,
     ) -> Result<(), QueryError<PatternError>> {
-        panic!("unexpected pattern question: {text:?}")
+        context.check().map_err(QueryError::Engine)?;
+        match self.pattern {
+            Some(reply) => reply(text).map_err(QueryError::Rejected),
+            None => panic!("unexpected pattern question: {text:?}"),
+        }
     }
 
     fn check_json_path(

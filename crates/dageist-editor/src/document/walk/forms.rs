@@ -3,8 +3,8 @@
 
 use dageist_catalog::allowed::{
     Context, Outer, Representative, Shape, ShiftFill, Shifted, forbids_shift_fill,
-    rule_forbids_a_literal_beside_values_in_a_group, rule_forbids_a_range_that_cannot_be_made,
-    rule_refusal, rule_refusal_because,
+    rule_forbids_a_literal_beside_values_in_a_group, rule_forbids_a_name_kept_of_no_column,
+    rule_forbids_a_range_that_cannot_be_made, rule_refusal, rule_refusal_because,
 };
 use dageist_catalog::call::week_mask_refused;
 use dageist_engine_contract::{Call, EngineError, Refusal, Rule, Value};
@@ -33,9 +33,18 @@ impl Walker<'_> {
             opaque: receiver_opaque,
             alone,
             meets_an_aggregate,
+            reads_no_column,
             ..
         } = around;
         let entry = admitted_entry(link);
+        // `name.keep` keeps the name of the first column the expression reads, and Polars refuses an
+        // expression that reads none, whatever the rows.
+        if reads_no_column
+            && entry.id().as_str() == "Expr.name.keep"
+            && let Err(refusal) = rule_forbids_a_name_kept_of_no_column()
+        {
+            return Ok(Some(refusal));
+        }
         // The holidays are a list of dates, whatever the call follows, which Polars finds when it
         // works out the schema: the tables say it of the dtypes the receiver and the holidays are,
         // and nothing of a receiver that is a number typed without a dtype. A week mask Python

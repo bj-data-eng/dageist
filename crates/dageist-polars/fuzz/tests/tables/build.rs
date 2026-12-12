@@ -24,8 +24,8 @@ pub(super) fn patterns(entry: &Entry) -> Vec<(&'static str, Argument)> {
 
 /// The arguments of `entry` that are no expressions, choices or patterns and must be given, each of a
 /// value any call accepts: a number of splits, the name of a field of the struct the tables measure,
-/// which has the fields `x` and `y`, and two names for the two fields of that struct or the first
-/// two values of a list.
+/// which has the fields `x` and `y`, two names for the two fields of that struct or the first
+/// two values of a list, and the text of a name.
 pub(super) fn required_values(entry: &Entry) -> Vec<(&'static str, Argument)> {
     entry
         .parameters()
@@ -52,7 +52,10 @@ pub(super) fn required_values(entry: &Entry) -> Vec<(&'static str, Argument)> {
                     }
                     // The path of a JSON match, which any text reads as one: the value at the key `a`.
                     _ if parameter.name() == "json_path" => Argument::String("$.a".to_owned()),
-                    _ => return None,
+                    // The name `alias` gives, and the text `name.prefix`, `name.suffix` and the
+                    // others add, strip or put in place of a match: a letter that no table has a
+                    // column or a field named.
+                    _ => Argument::String("z".to_owned()),
                 },
                 _ => return None,
             };

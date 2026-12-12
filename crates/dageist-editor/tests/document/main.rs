@@ -20,6 +20,7 @@ mod lengths;
 mod list_pairs;
 mod lists;
 mod moments_walked;
+mod names;
 mod nanosecond_moments;
 mod nesting;
 mod nulls;

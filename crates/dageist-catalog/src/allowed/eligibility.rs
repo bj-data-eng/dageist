@@ -315,6 +315,17 @@ pub fn rule_forbids_a_repeated_pair_of_key_names(context: Context) -> Result<(),
     rules::forbids_repeated_key_names(context).map_or(Ok(()), |rule| Err(rule_refusal(rule)))
 }
 
+/// The refusal of a `name.keep` that the caller has found follows an expression that reads no
+/// column: Polars keeps the name of the first column it reads, and refuses an expression made of
+/// numbers or text typed in, the count of the rows or a range of typed numbers.
+///
+/// # Errors
+///
+/// Always: the caller asks it where it found an expression that reads no column.
+pub fn rule_forbids_a_name_kept_of_no_column() -> Result<(), Refusal> {
+    Err(rule_refusal(Rule::NameKeepNeedsAColumn))
+}
+
 /// The refusal of the rule that the columns that the items of a select, or of the columns a step
 /// adds, write are named differently, where two of them write the name `name`. What each item
 /// writes, an unnest and a field read writing the names of fields, is a matter of the whole step,

@@ -53,6 +53,7 @@
 //!   kind, which hold what the resolver says of each text.
 
 use dageist_catalog::Entry;
+use dageist_catalog::allowed::Outer;
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
 use dageist_polars_fuzz::axes;
 use dageist_polars_fuzz::doc::{self, call, chain, column, many, then};
@@ -710,6 +711,50 @@ fn places_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
+/// Whether a place is a join's key, on the left or nested in it.
+fn is_a_join_key(stand: &Stand) -> bool {
+    matches!(stand, Stand::Context(context) if context.outer() == Outer::JoinLeft)
+}
+
+/// The grid of a method of time given no format, at each place of a join's key: the one spelling the
+/// grid of every place does not cross there, for it gives each method the format that reads its
+/// text. Polars reads a format it is not given from the first value it meets, which is no
+/// elementwise call, and refuses it in a join's key.
+fn join_keys_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("text-conversion-join-keys")
+        .axis(
+            Stand::axis("place").keep_unless(|_, stand| {
+                (!is_a_join_key(stand)).then(|| {
+                    "a place that is no join's key: only a join's key refuses a call that reads \
+                     no format, as the grid of the formats holds it where the call stands in a \
+                     select"
+                        .to_owned()
+                })
+            }),
+            |point, stand| point.stand = Some(*stand),
+        )
+        .axis(methods("method", Method::has_format), |point, method| {
+            point.call(method);
+        })
+        .axis(
+            all_formats("format").keep_unless(|label, _| {
+                (label != "none").then(|| {
+                    "the formats a call is given are crossed in a select only: a place does not \
+                     read a format differently, and the grid of every place holds a join's key \
+                     with the format that reads the text"
+                        .to_owned()
+                })
+            }),
+            |point, format| point.format(format),
+        )
+        .axis(text_receiver(), |point, receiver| {
+            point.receiver = Some(receiver.clone());
+        })
+        .axis(forms(), |point, form| point.form = Some(*form))
+        .judge(|point| judged(point, &question))
+}
+
 /// The grid of every format of a method of time, with the text that holds what it reads, and
 /// `exact` set each way where the method takes it.
 fn formats_grid() -> Verdicts<Outcome> {
@@ -1197,6 +1242,33 @@ fn every_receiver_of_a_conversion_of_text_is_what_polars_says() {
 #[test]
 fn a_conversion_of_text_is_what_polars_says_in_every_place() {
     places_grid().assert_agree(&known(), 2_400);
+}
+
+/// What the grid of a join's key says apart: Polars refuses a key that reads its format from the
+/// column's rows, as the plan of the join is made.
+fn known_join_keys() -> Vec<Known<Kind>> {
+    let mut known = known();
+    known.push(
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .one_of("place", ["join_left", "join_left > condition.value"])
+                .is("form", "a column")
+                .is("format", "none"),
+            "a conversion of text to a date, a moment or a time of day that is given no format reads \
+             its format from the first value it meets of a column of text, which is no elementwise \
+             call, and Polars refuses it as the key of a join, or as the value of a condition in \
+             one, whatever the rows, where the walk allows it: the walk has no rule for it yet \
+             (#421)",
+        )
+        .saying("elementwise"),
+    );
+    known
+}
+
+#[test]
+fn a_conversion_given_no_format_in_a_join_key_is_what_polars_says() {
+    join_keys_grid().assert_agree(&known_join_keys(), 100);
 }
 
 #[test]

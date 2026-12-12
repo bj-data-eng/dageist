@@ -463,6 +463,24 @@ fn a_start_that_names_several_columns_has_no_dtype_and_is_not_known_to_end() {
         expression_at(&one, &item("predicates", 0)).ending(),
         Some(&Ending::Allowed)
     );
+    // A name written twice is one column, as Polars drops the repeat, in either spelling.
+    let repeated = |expression: Value| {
+        let walk = walk_of(
+            "LazyFrame.filter",
+            json!({ "predicates": many(vec![expression]) }),
+        );
+        expression_at(&walk, &item("predicates", 0))
+            .ending()
+            .cloned()
+    };
+    assert_eq!(repeated(several("f", vec!["f"])), Some(Ending::Allowed));
+    assert_eq!(
+        repeated(chain(
+            call("polars.col", json!({ "name": { "columns": ["f", "f"] } })),
+            vec![]
+        )),
+        Some(Ending::Allowed)
+    );
 }
 
 #[test]

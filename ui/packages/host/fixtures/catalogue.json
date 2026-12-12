@@ -89,6 +89,10 @@
       "title": "Conversion · dtype, swapped values"
     },
     {
+      "key": "names",
+      "title": "Names · what a column is called"
+    },
+    {
       "key": "start",
       "title": "Start · a column or a value"
     },
@@ -290,6 +294,36 @@
           "label": "plus",
           "kind": {
             "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.alias",
+      "applies": "expression",
+      "grouped": null,
+      "family": "names",
+      "name": "alias",
+      "hint": "call the column this gives by a name of its own",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "name",
+          "shown": "name",
+          "label": "name",
+          "kind": {
+            "kind": "value",
+            "type": "string"
           },
           "shape": {
             "shape": "one"
@@ -6963,6 +6997,288 @@
       "family": "aggregate",
       "name": "n_unique",
       "hint": "number of different values",
+      "head": null,
+      "lazy": true,
+      "parameters": []
+    },
+    {
+      "id": "Expr.name.keep",
+      "applies": "expression",
+      "grouped": null,
+      "family": "names",
+      "name": "name.keep",
+      "hint": "call the column the name of the column it was read from, undoing an alias",
+      "head": null,
+      "lazy": true,
+      "parameters": []
+    },
+    {
+      "id": "Expr.name.prefix",
+      "applies": "expression",
+      "grouped": null,
+      "family": "names",
+      "name": "name.prefix",
+      "hint": "put a text before the name of the column",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "prefix",
+          "shown": "prefix",
+          "label": "prefix",
+          "kind": {
+            "kind": "value",
+            "type": "string"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.name.prefix_fields",
+      "applies": "expression",
+      "grouped": null,
+      "family": "structs",
+      "name": "name.prefix_fields",
+      "hint": "put a text before the name of each field of the struct",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "prefix",
+          "shown": "prefix",
+          "label": "prefix",
+          "kind": {
+            "kind": "value",
+            "type": "string"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.name.replace",
+      "applies": "expression",
+      "grouped": null,
+      "family": "names",
+      "name": "name.replace",
+      "hint": "replace what a pattern matches in the name of the column by a text where $1 and ${name} stand for what a group matched",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "pattern",
+          "shown": "pattern",
+          "label": "pattern",
+          "kind": {
+            "kind": "pattern",
+            "plainTextFlag": "literal"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "value",
+          "shown": "value",
+          "label": "with",
+          "kind": {
+            "kind": "value",
+            "type": "string"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "literal",
+          "shown": "literal",
+          "label": "as plain text",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.name.strip_prefix",
+      "applies": "expression",
+      "grouped": null,
+      "family": "names",
+      "name": "name.strip_prefix",
+      "hint": "take a text off the start of the name of the column, once, where the name starts with it",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "prefix",
+          "shown": "prefix",
+          "label": "prefix",
+          "kind": {
+            "kind": "value",
+            "type": "string"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.name.strip_suffix",
+      "applies": "expression",
+      "grouped": null,
+      "family": "names",
+      "name": "name.strip_suffix",
+      "hint": "take a text off the end of the name of the column, once, where the name ends with it",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "suffix",
+          "shown": "suffix",
+          "label": "suffix",
+          "kind": {
+            "kind": "value",
+            "type": "string"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.name.suffix",
+      "applies": "expression",
+      "grouped": null,
+      "family": "names",
+      "name": "name.suffix",
+      "hint": "put a text after the name of the column",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "suffix",
+          "shown": "suffix",
+          "label": "suffix",
+          "kind": {
+            "kind": "value",
+            "type": "string"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.name.suffix_fields",
+      "applies": "expression",
+      "grouped": null,
+      "family": "structs",
+      "name": "name.suffix_fields",
+      "hint": "put a text after the name of each field of the struct",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "suffix",
+          "shown": "suffix",
+          "label": "suffix",
+          "kind": {
+            "kind": "value",
+            "type": "string"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.name.to_lowercase",
+      "applies": "expression",
+      "grouped": null,
+      "family": "names",
+      "name": "name.to_lowercase",
+      "hint": "write the name of the column in lower case",
+      "head": null,
+      "lazy": true,
+      "parameters": []
+    },
+    {
+      "id": "Expr.name.to_uppercase",
+      "applies": "expression",
+      "grouped": null,
+      "family": "names",
+      "name": "name.to_uppercase",
+      "hint": "write the name of the column in upper case",
       "head": null,
       "lazy": true,
       "parameters": []

@@ -533,11 +533,21 @@ pub enum Rule {
     /// holds, and an expression that gives the same list on every table is left to Polars as well
     /// (#258).
     ReplacementListsHoldNoNull,
+    /// `alias` is no part of a join's key: Polars refuses it, `'alias' is not allowed in a join
+    /// key, use 'with_columns' first`, wherever it stands in the key, whatever the rows, in both its
+    /// engines, on a table with rows or none. The name methods are no alias and a key may hold them.
+    AliasIsNoJoinKey,
+    /// `name.keep` is asked of an expression that reads a column: Polars finds the name it keeps in
+    /// the first column the expression reads, and refuses one that reads none, a number typed in,
+    /// the count of rows or a range of numbers typed in, with "`name.keep_name` expected at least
+    /// one column name", whatever the rows, in both its engines, on a table with rows or none.
+    NameKeepNeedsAColumn,
 }
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 86] = [
+    pub const ALL: [Self; 88] = [
+        Self::AliasIsNoJoinKey,
         Self::AngleIsNotOfAStruct,
         Self::AppendWithoutUpcastMeetsOneDtype,
         Self::ArrayCutIsOfAConstant,
@@ -583,6 +593,7 @@ impl Rule {
         Self::LookupListIsTyped,
         Self::MomentIsNotShiftedInAnOpenNumber,
         Self::MomentsShareAZone,
+        Self::NameKeepNeedsAColumn,
         Self::NanosecondMomentIsHeld,
         Self::NanosecondMomentHasAYear,
         Self::OneColumnIsNeeded,
@@ -636,6 +647,8 @@ impl Rule {
             Self::DurationIsValid => "duration-is-valid",
             Self::ElementDtypeIsImplemented => "element-dtype-is-implemented",
             Self::ElementDtypeIsMeasured => "element-dtype-is-measured",
+            Self::AliasIsNoJoinKey => "alias-is-no-join-key",
+            Self::NameKeepNeedsAColumn => "name-keep-needs-a-column",
             Self::AngleIsNotOfAStruct => "angle-is-not-of-a-struct",
             Self::AppendWithoutUpcastMeetsOneDtype => "append-without-upcast-meets-one-dtype",
             Self::ConcatArrMeetsOneDtype => "concat-arr-meets-one-dtype",

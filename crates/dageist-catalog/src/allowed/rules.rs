@@ -66,6 +66,12 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::WrittenNamesAreDistinct => {
             "the columns that the items of a select or of with_columns write must be named differently: an unnest and a field read write the names of the fields, and Polars refuses two items that write one name"
         }
+        Rule::AliasIsNoJoinKey => {
+            "`alias` may not stand in a join's key: Polars refuses it wherever it stands in the key, with \"'alias' is not allowed in a join key, use 'with_columns' first\", whatever the rows; name the column in a step before the join, or name it with a method of `name`, which a key may hold"
+        }
+        Rule::NameKeepNeedsAColumn => {
+            "`name.keep` keeps the name of the first column an expression reads, and Polars refuses an expression that reads none, one made of numbers or text typed in, the count of the rows or a range of typed numbers, with \"`name.keep_name` expected at least one column name\", whatever the rows: read a column in it, or name it with `alias`"
+        }
         Rule::FilterPredicateIsBoolean => "a filter's predicate must be Boolean",
         Rule::FlatNumberIsNoList => {
             "a number typed without a dtype is not given as the places `list.gather` takes, as the other array of `arr.dot`, or beside an array that `list.concat` joins it to: Polars refuses `list.gather` and `arr.dot` of it when it works out the schema, as a flat value where a list of whole numbers or an array is wanted (`indices must be a list of integers, not a flat dyn int`, `arr.dot expects Array inputs, got dyn int`), and `list.concat` of it when the step runs, as a value that has no supertype with the array, even on a table with no rows, for it works out the schema as a list of an unknown dtype, all of them whatever the values and in both its engines; type it in as a list, or as an array with `to_array`, or take the column"
@@ -291,12 +297,16 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
             matches!(context.outer(), Outer::JoinLeft | Outer::JoinRight)
                 && matches!(entry, "polars.datetime" | "polars.duration")
         }
+        Rule::AliasIsNoJoinKey => {
+            entry == "Expr.alias" && matches!(context.outer(), Outer::JoinLeft | Outer::JoinRight)
+        }
         // A matter of the values a call is given, whatever context it stands in.
         Rule::AngleIsNotOfAStruct
         | Rule::AppendWithoutUpcastMeetsOneDtype
         | Rule::ConcatArrMeetsOneDtype
         | Rule::FormatPlacesAreTheArguments
         | Rule::FlatNumberIsNoList
+        | Rule::NameKeepNeedsAColumn
         | Rule::OverlappingIsNotLeftmost
         | Rule::ReplacementListMeetsThePatterns
         | Rule::ReplacementListsHoldNoNull
@@ -388,8 +398,11 @@ pub fn governing(entry: &str, context: Context) -> Vec<Rule> {
 /// `context`, if one does.
 #[must_use]
 pub fn forbids(entry: &str, context: Context) -> Option<Rule> {
-    (entry == "polars.element" && context.outer() != Outer::PivotAggregate)
-        .then_some(Rule::ElementOnlyInPivotAggregate)
+    if entry == "polars.element" && context.outer() != Outer::PivotAggregate {
+        return Some(Rule::ElementOnlyInPivotAggregate);
+    }
+    (entry == "Expr.alias" && matches!(context.outer(), Outer::JoinLeft | Outer::JoinRight))
+        .then_some(Rule::AliasIsNoJoinKey)
 }
 
 /// The rule that forbids `entry` to follow a value of the dtype `receiver`, with what the
@@ -1453,6 +1466,8 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         Rule::PivotAggregateGivesOneValue
         | Rule::HavingGivesOneValue
         | Rule::ElementOnlyInPivotAggregate
+        | Rule::AliasIsNoJoinKey
+        | Rule::NameKeepNeedsAColumn
         | Rule::FoldedFunctionIsNoJoinKey
         | Rule::GroupKeysDependOnTheTable
         | Rule::GroupWindowReadsTheTable

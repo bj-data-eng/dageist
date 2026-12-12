@@ -635,6 +635,10 @@
   "stages": ["schema", "rows", "empty"],
   "rules": [
     {
+      "name": "alias-is-no-join-key",
+      "statement": "`alias` may not stand in a join's key: Polars refuses it wherever it stands in the key, with \"'alias' is not allowed in a join key, use 'with_columns' first\", whatever the rows; name the column in a step before the join, or name it with a method of `name`, which a key may hold"
+    },
+    {
       "name": "angle-is-not-of-a-struct",
       "statement": "the angle of a point, `arctan2`, is not asked of a struct, as the `y` or as the `x`: Polars reads the `y` as numbers and overflows its stack where a row of a struct holds a value, which ends the process in both its engines, whatever the fields, and panics where it unwraps the cast of a struct given as the `x`, in both its engines; a table with no row, and a struct that is null in every row, give nothing, which the rule refuses as well. Take the angle of a field of the struct, or of a column"
     },
@@ -813,6 +817,10 @@
     {
       "name": "moments-share-a-zone",
       "statement": "moments that are compared, subtracted, filled, bound by one another, met by the least, the greatest, the sum, the mean or the first that is not null of several expressions, gathered into a list or an array, the two expressions of a rolling correlation or covariance, or given as the values of a condition or as a replacement's new values and default, must be in one time zone: Polars finds no dtype that two zones have in common, and fails where a shift is filled with a moment of another zone"
+    },
+    {
+      "name": "name-keep-needs-a-column",
+      "statement": "`name.keep` keeps the name of the first column an expression reads, and Polars refuses an expression that reads none, one made of numbers or text typed in, the count of the rows or a range of typed numbers, with \"`name.keep_name` expected at least one column name\", whatever the rows: read a column in it, or name it with `alias`"
     },
     {
       "name": "nanosecond-moment-is-held",

@@ -94,6 +94,8 @@ pub struct WalkedExpression {
     count: Option<Count>,
     fields: Vec<Option<Fields>>,
     output_name: Option<String>,
+    names: Vec<Option<Vec<String>>>,
+    item_names: Option<Vec<String>>,
 }
 
 impl WalkedExpression {
@@ -138,6 +140,23 @@ impl WalkedExpression {
     #[must_use]
     pub fn fields(&self) -> &[Option<Fields>] {
         &self.fields
+    }
+
+    /// The names of the columns the expression gives at its start and after each of its links, in
+    /// the order of [`calls`](Self::calls), each as the walk found them, one for each column the
+    /// expression gives, and none where it does not know them: a pattern, which picks columns the
+    /// walk does not read, or a name that no call before decided.
+    #[must_use]
+    pub fn names(&self) -> &[Option<Vec<String>>] {
+        &self.names
+    }
+
+    /// The names of the columns the expression writes where it is an item of a select or of the
+    /// columns a step adds, which a name given to it replaces: none where it is no such item or
+    /// the walk does not know them.
+    #[must_use]
+    pub fn written_names(&self) -> Option<&[String]> {
+        self.item_names.as_deref()
     }
 
     /// Whether the expression may end where it does, when a position holds it
@@ -486,6 +505,8 @@ struct Around<'a> {
     alone: bool,
     /// Whether the link after it is an aggregate, which takes one value of what it gives.
     meets_an_aggregate: bool,
+    /// Whether the expression the link is part of reads no column, which `name.keep` needs.
+    reads_no_column: bool,
 }
 
 /// What a chain has so far.

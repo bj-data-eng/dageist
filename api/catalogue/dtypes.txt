@@ -34,7 +34,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 249091 combinations: 52567 allowed; 129340 refused when Polars resolved the schema, 67184 when it ran the rows, 0 when it ran the empty table.
+# 249377 combinations: 52803 allowed; 129390 refused when Polars resolved the schema, 67184 when it ran the rows, 0 when it ran the empty table.
 #
 Expr.abs | - | Array(Int64, 2) | - | refused rows: `abs` operation not supported for dtype `array[i64, 2]`
 Expr.abs | - | Boolean | - | refused rows: `abs` operation not supported for dtype `bool`
@@ -1287,6 +1287,32 @@ Expr.add | other | UInt8 | UInt16 | allowed UInt16 many
 Expr.add | other | UInt8 | UInt32 | allowed UInt32 many
 Expr.add | other | UInt8 | UInt64 | allowed UInt64 many
 Expr.add | other | UInt8 | UInt8 | allowed UInt8 many
+Expr.alias | - | Array(Int64, 2) | - | allowed Array(Int64, 2) many
+Expr.alias | - | Boolean | - | allowed Boolean many
+Expr.alias | - | Date | - | allowed Date many
+Expr.alias | - | Datetime(us) | - | allowed Datetime(us) many
+Expr.alias | - | Datetime(us, UTC) | - | allowed Datetime(us, UTC) many
+Expr.alias | - | Decimal(10, 2) | - | allowed Decimal(10, 2) many
+Expr.alias | - | Duration(us) | - | allowed Duration(us) many
+Expr.alias | - | Float16 | - | allowed Float16 many
+Expr.alias | - | Float32 | - | allowed Float32 many
+Expr.alias | - | Float64 | - | allowed Float64 many
+Expr.alias | - | Int128 | - | allowed Int128 many
+Expr.alias | - | Int16 | - | allowed Int16 many
+Expr.alias | - | Int32 | - | allowed Int32 many
+Expr.alias | - | Int64 | - | allowed Int64 many
+Expr.alias | - | Int8 | - | allowed Int8 many
+Expr.alias | - | List(Int64) | - | allowed List(Int64) many
+Expr.alias | - | List(String) | - | allowed List(String) many
+Expr.alias | - | Null | - | allowed Null many
+Expr.alias | - | String | - | allowed String many
+Expr.alias | - | Struct(x: Int64, y: String) | - | allowed Struct(x: Int64, y: String) many
+Expr.alias | - | Time | - | allowed Time many
+Expr.alias | - | UInt128 | - | allowed UInt128 many
+Expr.alias | - | UInt16 | - | allowed UInt16 many
+Expr.alias | - | UInt32 | - | allowed UInt32 many
+Expr.alias | - | UInt64 | - | allowed UInt64 many
+Expr.alias | - | UInt8 | - | allowed UInt8 many
 Expr.all | - | Array(Int64, 2) | - | refused schema: expected boolean input for 'all_ignore_nulls()' (got array[i64, 2])
 Expr.all | - | Boolean | - | allowed Boolean one
 Expr.all | - | Date | - | refused schema: expected boolean input for 'all_ignore_nulls()' (got date)
@@ -177027,6 +177053,266 @@ Expr.n_unique | - | UInt16 | - | allowed UInt32 one
 Expr.n_unique | - | UInt32 | - | allowed UInt32 one
 Expr.n_unique | - | UInt64 | - | allowed UInt32 one
 Expr.n_unique | - | UInt8 | - | allowed UInt32 one
+Expr.name.keep | - | Array(Int64, 2) | - | allowed Array(Int64, 2) many
+Expr.name.keep | - | Boolean | - | allowed Boolean many
+Expr.name.keep | - | Date | - | allowed Date many
+Expr.name.keep | - | Datetime(us) | - | allowed Datetime(us) many
+Expr.name.keep | - | Datetime(us, UTC) | - | allowed Datetime(us, UTC) many
+Expr.name.keep | - | Decimal(10, 2) | - | allowed Decimal(10, 2) many
+Expr.name.keep | - | Duration(us) | - | allowed Duration(us) many
+Expr.name.keep | - | Float16 | - | allowed Float16 many
+Expr.name.keep | - | Float32 | - | allowed Float32 many
+Expr.name.keep | - | Float64 | - | allowed Float64 many
+Expr.name.keep | - | Int128 | - | allowed Int128 many
+Expr.name.keep | - | Int16 | - | allowed Int16 many
+Expr.name.keep | - | Int32 | - | allowed Int32 many
+Expr.name.keep | - | Int64 | - | allowed Int64 many
+Expr.name.keep | - | Int8 | - | allowed Int8 many
+Expr.name.keep | - | List(Int64) | - | allowed List(Int64) many
+Expr.name.keep | - | List(String) | - | allowed List(String) many
+Expr.name.keep | - | Null | - | allowed Null many
+Expr.name.keep | - | String | - | allowed String many
+Expr.name.keep | - | Struct(x: Int64, y: String) | - | allowed Struct(x: Int64, y: String) many
+Expr.name.keep | - | Time | - | allowed Time many
+Expr.name.keep | - | UInt128 | - | allowed UInt128 many
+Expr.name.keep | - | UInt16 | - | allowed UInt16 many
+Expr.name.keep | - | UInt32 | - | allowed UInt32 many
+Expr.name.keep | - | UInt64 | - | allowed UInt64 many
+Expr.name.keep | - | UInt8 | - | allowed UInt8 many
+Expr.name.prefix | - | Array(Int64, 2) | - | allowed Array(Int64, 2) many
+Expr.name.prefix | - | Boolean | - | allowed Boolean many
+Expr.name.prefix | - | Date | - | allowed Date many
+Expr.name.prefix | - | Datetime(us) | - | allowed Datetime(us) many
+Expr.name.prefix | - | Datetime(us, UTC) | - | allowed Datetime(us, UTC) many
+Expr.name.prefix | - | Decimal(10, 2) | - | allowed Decimal(10, 2) many
+Expr.name.prefix | - | Duration(us) | - | allowed Duration(us) many
+Expr.name.prefix | - | Float16 | - | allowed Float16 many
+Expr.name.prefix | - | Float32 | - | allowed Float32 many
+Expr.name.prefix | - | Float64 | - | allowed Float64 many
+Expr.name.prefix | - | Int128 | - | allowed Int128 many
+Expr.name.prefix | - | Int16 | - | allowed Int16 many
+Expr.name.prefix | - | Int32 | - | allowed Int32 many
+Expr.name.prefix | - | Int64 | - | allowed Int64 many
+Expr.name.prefix | - | Int8 | - | allowed Int8 many
+Expr.name.prefix | - | List(Int64) | - | allowed List(Int64) many
+Expr.name.prefix | - | List(String) | - | allowed List(String) many
+Expr.name.prefix | - | Null | - | allowed Null many
+Expr.name.prefix | - | String | - | allowed String many
+Expr.name.prefix | - | Struct(x: Int64, y: String) | - | allowed Struct(x: Int64, y: String) many
+Expr.name.prefix | - | Time | - | allowed Time many
+Expr.name.prefix | - | UInt128 | - | allowed UInt128 many
+Expr.name.prefix | - | UInt16 | - | allowed UInt16 many
+Expr.name.prefix | - | UInt32 | - | allowed UInt32 many
+Expr.name.prefix | - | UInt64 | - | allowed UInt64 many
+Expr.name.prefix | - | UInt8 | - | allowed UInt8 many
+Expr.name.prefix_fields | - | Array(Int64, 2) | - | refused schema: prefix_fields operation not supported for dtype `array[i64, 2]` (expected: Struct)
+Expr.name.prefix_fields | - | Boolean | - | refused schema: prefix_fields operation not supported for dtype `bool` (expected: Struct)
+Expr.name.prefix_fields | - | Date | - | refused schema: prefix_fields operation not supported for dtype `date` (expected: Struct)
+Expr.name.prefix_fields | - | Datetime(us) | - | refused schema: prefix_fields operation not supported for dtype `datetime[μs]` (expected: Struct)
+Expr.name.prefix_fields | - | Datetime(us, UTC) | - | refused schema: prefix_fields operation not supported for dtype `datetime[μs, UTC]` (expected: Struct)
+Expr.name.prefix_fields | - | Decimal(10, 2) | - | refused schema: prefix_fields operation not supported for dtype `decimal[10,2]` (expected: Struct)
+Expr.name.prefix_fields | - | Duration(us) | - | refused schema: prefix_fields operation not supported for dtype `duration[μs]` (expected: Struct)
+Expr.name.prefix_fields | - | Float16 | - | refused schema: prefix_fields operation not supported for dtype `f16` (expected: Struct)
+Expr.name.prefix_fields | - | Float32 | - | refused schema: prefix_fields operation not supported for dtype `f32` (expected: Struct)
+Expr.name.prefix_fields | - | Float64 | - | refused schema: prefix_fields operation not supported for dtype `f64` (expected: Struct)
+Expr.name.prefix_fields | - | Int128 | - | refused schema: prefix_fields operation not supported for dtype `i128` (expected: Struct)
+Expr.name.prefix_fields | - | Int16 | - | refused schema: prefix_fields operation not supported for dtype `i16` (expected: Struct)
+Expr.name.prefix_fields | - | Int32 | - | refused schema: prefix_fields operation not supported for dtype `i32` (expected: Struct)
+Expr.name.prefix_fields | - | Int64 | - | refused schema: prefix_fields operation not supported for dtype `i64` (expected: Struct)
+Expr.name.prefix_fields | - | Int8 | - | refused schema: prefix_fields operation not supported for dtype `i8` (expected: Struct)
+Expr.name.prefix_fields | - | List(Int64) | - | refused schema: prefix_fields operation not supported for dtype `list[i64]` (expected: Struct)
+Expr.name.prefix_fields | - | List(String) | - | refused schema: prefix_fields operation not supported for dtype `list[str]` (expected: Struct)
+Expr.name.prefix_fields | - | Null | - | refused schema: prefix_fields operation not supported for dtype `null` (expected: Struct)
+Expr.name.prefix_fields | - | String | - | refused schema: prefix_fields operation not supported for dtype `str` (expected: Struct)
+Expr.name.prefix_fields | - | Struct(x: Int64, y: String) | - | allowed Struct(zx: Int64, zy: String) many
+Expr.name.prefix_fields | - | Time | - | refused schema: prefix_fields operation not supported for dtype `time` (expected: Struct)
+Expr.name.prefix_fields | - | UInt128 | - | refused schema: prefix_fields operation not supported for dtype `u128` (expected: Struct)
+Expr.name.prefix_fields | - | UInt16 | - | refused schema: prefix_fields operation not supported for dtype `u16` (expected: Struct)
+Expr.name.prefix_fields | - | UInt32 | - | refused schema: prefix_fields operation not supported for dtype `u32` (expected: Struct)
+Expr.name.prefix_fields | - | UInt64 | - | refused schema: prefix_fields operation not supported for dtype `u64` (expected: Struct)
+Expr.name.prefix_fields | - | UInt8 | - | refused schema: prefix_fields operation not supported for dtype `u8` (expected: Struct)
+Expr.name.replace | - | Array(Int64, 2) | - | allowed Array(Int64, 2) many
+Expr.name.replace | - | Boolean | - | allowed Boolean many
+Expr.name.replace | - | Date | - | allowed Date many
+Expr.name.replace | - | Datetime(us) | - | allowed Datetime(us) many
+Expr.name.replace | - | Datetime(us, UTC) | - | allowed Datetime(us, UTC) many
+Expr.name.replace | - | Decimal(10, 2) | - | allowed Decimal(10, 2) many
+Expr.name.replace | - | Duration(us) | - | allowed Duration(us) many
+Expr.name.replace | - | Float16 | - | allowed Float16 many
+Expr.name.replace | - | Float32 | - | allowed Float32 many
+Expr.name.replace | - | Float64 | - | allowed Float64 many
+Expr.name.replace | - | Int128 | - | allowed Int128 many
+Expr.name.replace | - | Int16 | - | allowed Int16 many
+Expr.name.replace | - | Int32 | - | allowed Int32 many
+Expr.name.replace | - | Int64 | - | allowed Int64 many
+Expr.name.replace | - | Int8 | - | allowed Int8 many
+Expr.name.replace | - | List(Int64) | - | allowed List(Int64) many
+Expr.name.replace | - | List(String) | - | allowed List(String) many
+Expr.name.replace | - | Null | - | allowed Null many
+Expr.name.replace | - | String | - | allowed String many
+Expr.name.replace | - | Struct(x: Int64, y: String) | - | allowed Struct(x: Int64, y: String) many
+Expr.name.replace | - | Time | - | allowed Time many
+Expr.name.replace | - | UInt128 | - | allowed UInt128 many
+Expr.name.replace | - | UInt16 | - | allowed UInt16 many
+Expr.name.replace | - | UInt32 | - | allowed UInt32 many
+Expr.name.replace | - | UInt64 | - | allowed UInt64 many
+Expr.name.replace | - | UInt8 | - | allowed UInt8 many
+Expr.name.strip_prefix | - | Array(Int64, 2) | - | allowed Array(Int64, 2) many
+Expr.name.strip_prefix | - | Boolean | - | allowed Boolean many
+Expr.name.strip_prefix | - | Date | - | allowed Date many
+Expr.name.strip_prefix | - | Datetime(us) | - | allowed Datetime(us) many
+Expr.name.strip_prefix | - | Datetime(us, UTC) | - | allowed Datetime(us, UTC) many
+Expr.name.strip_prefix | - | Decimal(10, 2) | - | allowed Decimal(10, 2) many
+Expr.name.strip_prefix | - | Duration(us) | - | allowed Duration(us) many
+Expr.name.strip_prefix | - | Float16 | - | allowed Float16 many
+Expr.name.strip_prefix | - | Float32 | - | allowed Float32 many
+Expr.name.strip_prefix | - | Float64 | - | allowed Float64 many
+Expr.name.strip_prefix | - | Int128 | - | allowed Int128 many
+Expr.name.strip_prefix | - | Int16 | - | allowed Int16 many
+Expr.name.strip_prefix | - | Int32 | - | allowed Int32 many
+Expr.name.strip_prefix | - | Int64 | - | allowed Int64 many
+Expr.name.strip_prefix | - | Int8 | - | allowed Int8 many
+Expr.name.strip_prefix | - | List(Int64) | - | allowed List(Int64) many
+Expr.name.strip_prefix | - | List(String) | - | allowed List(String) many
+Expr.name.strip_prefix | - | Null | - | allowed Null many
+Expr.name.strip_prefix | - | String | - | allowed String many
+Expr.name.strip_prefix | - | Struct(x: Int64, y: String) | - | allowed Struct(x: Int64, y: String) many
+Expr.name.strip_prefix | - | Time | - | allowed Time many
+Expr.name.strip_prefix | - | UInt128 | - | allowed UInt128 many
+Expr.name.strip_prefix | - | UInt16 | - | allowed UInt16 many
+Expr.name.strip_prefix | - | UInt32 | - | allowed UInt32 many
+Expr.name.strip_prefix | - | UInt64 | - | allowed UInt64 many
+Expr.name.strip_prefix | - | UInt8 | - | allowed UInt8 many
+Expr.name.strip_suffix | - | Array(Int64, 2) | - | allowed Array(Int64, 2) many
+Expr.name.strip_suffix | - | Boolean | - | allowed Boolean many
+Expr.name.strip_suffix | - | Date | - | allowed Date many
+Expr.name.strip_suffix | - | Datetime(us) | - | allowed Datetime(us) many
+Expr.name.strip_suffix | - | Datetime(us, UTC) | - | allowed Datetime(us, UTC) many
+Expr.name.strip_suffix | - | Decimal(10, 2) | - | allowed Decimal(10, 2) many
+Expr.name.strip_suffix | - | Duration(us) | - | allowed Duration(us) many
+Expr.name.strip_suffix | - | Float16 | - | allowed Float16 many
+Expr.name.strip_suffix | - | Float32 | - | allowed Float32 many
+Expr.name.strip_suffix | - | Float64 | - | allowed Float64 many
+Expr.name.strip_suffix | - | Int128 | - | allowed Int128 many
+Expr.name.strip_suffix | - | Int16 | - | allowed Int16 many
+Expr.name.strip_suffix | - | Int32 | - | allowed Int32 many
+Expr.name.strip_suffix | - | Int64 | - | allowed Int64 many
+Expr.name.strip_suffix | - | Int8 | - | allowed Int8 many
+Expr.name.strip_suffix | - | List(Int64) | - | allowed List(Int64) many
+Expr.name.strip_suffix | - | List(String) | - | allowed List(String) many
+Expr.name.strip_suffix | - | Null | - | allowed Null many
+Expr.name.strip_suffix | - | String | - | allowed String many
+Expr.name.strip_suffix | - | Struct(x: Int64, y: String) | - | allowed Struct(x: Int64, y: String) many
+Expr.name.strip_suffix | - | Time | - | allowed Time many
+Expr.name.strip_suffix | - | UInt128 | - | allowed UInt128 many
+Expr.name.strip_suffix | - | UInt16 | - | allowed UInt16 many
+Expr.name.strip_suffix | - | UInt32 | - | allowed UInt32 many
+Expr.name.strip_suffix | - | UInt64 | - | allowed UInt64 many
+Expr.name.strip_suffix | - | UInt8 | - | allowed UInt8 many
+Expr.name.suffix | - | Array(Int64, 2) | - | allowed Array(Int64, 2) many
+Expr.name.suffix | - | Boolean | - | allowed Boolean many
+Expr.name.suffix | - | Date | - | allowed Date many
+Expr.name.suffix | - | Datetime(us) | - | allowed Datetime(us) many
+Expr.name.suffix | - | Datetime(us, UTC) | - | allowed Datetime(us, UTC) many
+Expr.name.suffix | - | Decimal(10, 2) | - | allowed Decimal(10, 2) many
+Expr.name.suffix | - | Duration(us) | - | allowed Duration(us) many
+Expr.name.suffix | - | Float16 | - | allowed Float16 many
+Expr.name.suffix | - | Float32 | - | allowed Float32 many
+Expr.name.suffix | - | Float64 | - | allowed Float64 many
+Expr.name.suffix | - | Int128 | - | allowed Int128 many
+Expr.name.suffix | - | Int16 | - | allowed Int16 many
+Expr.name.suffix | - | Int32 | - | allowed Int32 many
+Expr.name.suffix | - | Int64 | - | allowed Int64 many
+Expr.name.suffix | - | Int8 | - | allowed Int8 many
+Expr.name.suffix | - | List(Int64) | - | allowed List(Int64) many
+Expr.name.suffix | - | List(String) | - | allowed List(String) many
+Expr.name.suffix | - | Null | - | allowed Null many
+Expr.name.suffix | - | String | - | allowed String many
+Expr.name.suffix | - | Struct(x: Int64, y: String) | - | allowed Struct(x: Int64, y: String) many
+Expr.name.suffix | - | Time | - | allowed Time many
+Expr.name.suffix | - | UInt128 | - | allowed UInt128 many
+Expr.name.suffix | - | UInt16 | - | allowed UInt16 many
+Expr.name.suffix | - | UInt32 | - | allowed UInt32 many
+Expr.name.suffix | - | UInt64 | - | allowed UInt64 many
+Expr.name.suffix | - | UInt8 | - | allowed UInt8 many
+Expr.name.suffix_fields | - | Array(Int64, 2) | - | refused schema: suffix_fields operation not supported for dtype `array[i64, 2]` (expected: Struct)
+Expr.name.suffix_fields | - | Boolean | - | refused schema: suffix_fields operation not supported for dtype `bool` (expected: Struct)
+Expr.name.suffix_fields | - | Date | - | refused schema: suffix_fields operation not supported for dtype `date` (expected: Struct)
+Expr.name.suffix_fields | - | Datetime(us) | - | refused schema: suffix_fields operation not supported for dtype `datetime[μs]` (expected: Struct)
+Expr.name.suffix_fields | - | Datetime(us, UTC) | - | refused schema: suffix_fields operation not supported for dtype `datetime[μs, UTC]` (expected: Struct)
+Expr.name.suffix_fields | - | Decimal(10, 2) | - | refused schema: suffix_fields operation not supported for dtype `decimal[10,2]` (expected: Struct)
+Expr.name.suffix_fields | - | Duration(us) | - | refused schema: suffix_fields operation not supported for dtype `duration[μs]` (expected: Struct)
+Expr.name.suffix_fields | - | Float16 | - | refused schema: suffix_fields operation not supported for dtype `f16` (expected: Struct)
+Expr.name.suffix_fields | - | Float32 | - | refused schema: suffix_fields operation not supported for dtype `f32` (expected: Struct)
+Expr.name.suffix_fields | - | Float64 | - | refused schema: suffix_fields operation not supported for dtype `f64` (expected: Struct)
+Expr.name.suffix_fields | - | Int128 | - | refused schema: suffix_fields operation not supported for dtype `i128` (expected: Struct)
+Expr.name.suffix_fields | - | Int16 | - | refused schema: suffix_fields operation not supported for dtype `i16` (expected: Struct)
+Expr.name.suffix_fields | - | Int32 | - | refused schema: suffix_fields operation not supported for dtype `i32` (expected: Struct)
+Expr.name.suffix_fields | - | Int64 | - | refused schema: suffix_fields operation not supported for dtype `i64` (expected: Struct)
+Expr.name.suffix_fields | - | Int8 | - | refused schema: suffix_fields operation not supported for dtype `i8` (expected: Struct)
+Expr.name.suffix_fields | - | List(Int64) | - | refused schema: suffix_fields operation not supported for dtype `list[i64]` (expected: Struct)
+Expr.name.suffix_fields | - | List(String) | - | refused schema: suffix_fields operation not supported for dtype `list[str]` (expected: Struct)
+Expr.name.suffix_fields | - | Null | - | refused schema: suffix_fields operation not supported for dtype `null` (expected: Struct)
+Expr.name.suffix_fields | - | String | - | refused schema: suffix_fields operation not supported for dtype `str` (expected: Struct)
+Expr.name.suffix_fields | - | Struct(x: Int64, y: String) | - | allowed Struct(xz: Int64, yz: String) many
+Expr.name.suffix_fields | - | Time | - | refused schema: suffix_fields operation not supported for dtype `time` (expected: Struct)
+Expr.name.suffix_fields | - | UInt128 | - | refused schema: suffix_fields operation not supported for dtype `u128` (expected: Struct)
+Expr.name.suffix_fields | - | UInt16 | - | refused schema: suffix_fields operation not supported for dtype `u16` (expected: Struct)
+Expr.name.suffix_fields | - | UInt32 | - | refused schema: suffix_fields operation not supported for dtype `u32` (expected: Struct)
+Expr.name.suffix_fields | - | UInt64 | - | refused schema: suffix_fields operation not supported for dtype `u64` (expected: Struct)
+Expr.name.suffix_fields | - | UInt8 | - | refused schema: suffix_fields operation not supported for dtype `u8` (expected: Struct)
+Expr.name.to_lowercase | - | Array(Int64, 2) | - | allowed Array(Int64, 2) many
+Expr.name.to_lowercase | - | Boolean | - | allowed Boolean many
+Expr.name.to_lowercase | - | Date | - | allowed Date many
+Expr.name.to_lowercase | - | Datetime(us) | - | allowed Datetime(us) many
+Expr.name.to_lowercase | - | Datetime(us, UTC) | - | allowed Datetime(us, UTC) many
+Expr.name.to_lowercase | - | Decimal(10, 2) | - | allowed Decimal(10, 2) many
+Expr.name.to_lowercase | - | Duration(us) | - | allowed Duration(us) many
+Expr.name.to_lowercase | - | Float16 | - | allowed Float16 many
+Expr.name.to_lowercase | - | Float32 | - | allowed Float32 many
+Expr.name.to_lowercase | - | Float64 | - | allowed Float64 many
+Expr.name.to_lowercase | - | Int128 | - | allowed Int128 many
+Expr.name.to_lowercase | - | Int16 | - | allowed Int16 many
+Expr.name.to_lowercase | - | Int32 | - | allowed Int32 many
+Expr.name.to_lowercase | - | Int64 | - | allowed Int64 many
+Expr.name.to_lowercase | - | Int8 | - | allowed Int8 many
+Expr.name.to_lowercase | - | List(Int64) | - | allowed List(Int64) many
+Expr.name.to_lowercase | - | List(String) | - | allowed List(String) many
+Expr.name.to_lowercase | - | Null | - | allowed Null many
+Expr.name.to_lowercase | - | String | - | allowed String many
+Expr.name.to_lowercase | - | Struct(x: Int64, y: String) | - | allowed Struct(x: Int64, y: String) many
+Expr.name.to_lowercase | - | Time | - | allowed Time many
+Expr.name.to_lowercase | - | UInt128 | - | allowed UInt128 many
+Expr.name.to_lowercase | - | UInt16 | - | allowed UInt16 many
+Expr.name.to_lowercase | - | UInt32 | - | allowed UInt32 many
+Expr.name.to_lowercase | - | UInt64 | - | allowed UInt64 many
+Expr.name.to_lowercase | - | UInt8 | - | allowed UInt8 many
+Expr.name.to_uppercase | - | Array(Int64, 2) | - | allowed Array(Int64, 2) many
+Expr.name.to_uppercase | - | Boolean | - | allowed Boolean many
+Expr.name.to_uppercase | - | Date | - | allowed Date many
+Expr.name.to_uppercase | - | Datetime(us) | - | allowed Datetime(us) many
+Expr.name.to_uppercase | - | Datetime(us, UTC) | - | allowed Datetime(us, UTC) many
+Expr.name.to_uppercase | - | Decimal(10, 2) | - | allowed Decimal(10, 2) many
+Expr.name.to_uppercase | - | Duration(us) | - | allowed Duration(us) many
+Expr.name.to_uppercase | - | Float16 | - | allowed Float16 many
+Expr.name.to_uppercase | - | Float32 | - | allowed Float32 many
+Expr.name.to_uppercase | - | Float64 | - | allowed Float64 many
+Expr.name.to_uppercase | - | Int128 | - | allowed Int128 many
+Expr.name.to_uppercase | - | Int16 | - | allowed Int16 many
+Expr.name.to_uppercase | - | Int32 | - | allowed Int32 many
+Expr.name.to_uppercase | - | Int64 | - | allowed Int64 many
+Expr.name.to_uppercase | - | Int8 | - | allowed Int8 many
+Expr.name.to_uppercase | - | List(Int64) | - | allowed List(Int64) many
+Expr.name.to_uppercase | - | List(String) | - | allowed List(String) many
+Expr.name.to_uppercase | - | Null | - | allowed Null many
+Expr.name.to_uppercase | - | String | - | allowed String many
+Expr.name.to_uppercase | - | Struct(x: Int64, y: String) | - | allowed Struct(x: Int64, y: String) many
+Expr.name.to_uppercase | - | Time | - | allowed Time many
+Expr.name.to_uppercase | - | UInt128 | - | allowed UInt128 many
+Expr.name.to_uppercase | - | UInt16 | - | allowed UInt16 many
+Expr.name.to_uppercase | - | UInt32 | - | allowed UInt32 many
+Expr.name.to_uppercase | - | UInt64 | - | allowed UInt64 many
+Expr.name.to_uppercase | - | UInt8 | - | allowed UInt8 many
 Expr.nan_max | - | Array(Int64, 2) | - | allowed Array(Int64, 2) one
 Expr.nan_max | - | Boolean | - | allowed Boolean one
 Expr.nan_max | - | Date | - | allowed Date one

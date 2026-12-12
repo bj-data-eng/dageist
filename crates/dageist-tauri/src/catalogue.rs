@@ -1066,6 +1066,7 @@ mod tests {
                 "logic",
                 "nulls",
                 "conversion",
+                "names",
                 "start",
                 "condition"
             ]

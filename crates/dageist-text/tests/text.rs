@@ -921,3 +921,79 @@ fn a_list_of_anything_but_whole_numbers_given_to_gather_is_refused_at_the_item()
         );
     }
 }
+
+/// `alias` and each method of `name` are written as Python calls them, `literal` of `replace` by its
+/// keyword where a flag is given, and read back as the document they were written from, with the
+/// characters that a text escapes or a replacement reads: a quote, a backslash and a dollar sign.
+#[test]
+fn alias_and_the_methods_of_name_are_written_as_python_calls_them_and_read_back() {
+    for text in [
+        "lf.select(pl.col(\"a\").alias(\"b\"))\n",
+        "lf.select(pl.col(\"a\").name.keep())\n",
+        "lf.select(pl.col(\"a\").name.prefix(\"p_\"))\n",
+        "lf.select(pl.col(\"a\").name.suffix(\"_s\"))\n",
+        "lf.select(pl.col(\"a\").name.strip_prefix(\"p_\"))\n",
+        "lf.select(pl.col(\"a\").name.strip_suffix(\"_s\"))\n",
+        "lf.select(pl.col(\"a\").name.to_lowercase())\n",
+        "lf.select(pl.col(\"a\").name.to_uppercase())\n",
+        "lf.select(pl.col(\"a\").name.replace(\"(a)\", \"$1$1\"))\n",
+        "lf.select(pl.col(\"a\").name.replace(\"a\", \"b\", literal=True))\n",
+        "lf.select(pl.col(\"s\").name.prefix_fields(\"p_\"))\n",
+        "lf.select(pl.col(\"s\").name.suffix_fields(\"_s\"))\n",
+        "lf.select(pl.col(\"a\").alias(\"b\").name.prefix(\"p_\").name.keep())\n",
+        "lf.select(pl.col(\"a\").alias(\"q\\\"x\"))\n",
+        "lf.select(pl.col(\"a\").alias(\"q\\\\x\"))\n",
+        "lf.select(pl.col(\"a\").alias(\"$1\"))\n",
+        "lf.select(pl.col(\"a\").name.prefix(\"q\\\"x\"))\n",
+        "lf.select(pl.col(\"a\").name.prefix(\"q\\\\x\"))\n",
+        "lf.select(pl.col(\"a\").name.prefix(\"$1\"))\n",
+        "lf.select(pl.col(\"a\").name.replace(\"q\\\"x\", \"b\", literal=True))\n",
+        "lf.select(pl.col(\"a\").name.replace(\"q\\\\x\", \"\\\\\\\"$1\", literal=True))\n",
+        "lf.select(pl.col(\"a\").name.replace(\"$1\", \"$2\", literal=True))\n",
+    ] {
+        let document = read(text, TimeZonePolicy::Validate)
+            .unwrap_or_else(|problem| panic!("{text}: {problem:?}"));
+        assert_eq!(write(&document).expect("written"), text, "{text}");
+        assert_eq!(
+            read(
+                &write(&document).expect("written"),
+                TimeZonePolicy::Validate
+            )
+            .expect("read"),
+            document,
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn the_methods_of_name_that_take_a_python_function_are_refused_with_their_reason() {
+    refused(
+        "lf.select(pl.col(\"a\").name.map(1))",
+        (1, 23, 31),
+        |problem| {
+            matches!(
+                problem,
+                Problem::LeftOut {
+                    id: "Expr.name.map",
+                    reason: Reason::TakesPythonFunction
+                }
+            )
+        },
+        "it takes a Python function",
+    );
+    refused(
+        "lf.select(pl.col(\"a\").name.map_fields(1))",
+        (1, 23, 38),
+        |problem| {
+            matches!(
+                problem,
+                Problem::LeftOut {
+                    id: "Expr.name.map_fields",
+                    reason: Reason::TakesPythonFunction
+                }
+            )
+        },
+        "it takes a Python function",
+    );
+}
