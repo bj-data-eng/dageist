@@ -5724,6 +5724,21 @@
       "slots": []
     },
     {
+      "entry": "polars.first",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "an expression starts here only once: a start cannot follow a value"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "polars.format",
       "verdict": {
         "kind": "refused",
@@ -5755,6 +5770,21 @@
     },
     {
       "entry": "polars.int_range",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "an expression starts here only once: a start cannot follow a value"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "polars.last",
       "verdict": {
         "kind": "refused",
         "refusal": {
@@ -5859,6 +5889,36 @@
       "slots": []
     },
     {
+      "entry": "polars.nth",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "an expression starts here only once: a start cannot follow a value"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "polars.ones",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "an expression starts here only once: a start cannot follow a value"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "polars.repeat",
       "verdict": {
         "kind": "refused",
@@ -5890,6 +5950,21 @@
     },
     {
       "entry": "polars.rolling_cov",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "an expression starts here only once: a start cannot follow a value"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "polars.row_index",
       "verdict": {
         "kind": "refused",
         "refusal": {
@@ -5972,6 +6047,21 @@
             "by": "structure"
           },
           "reason": "`polars.when` starts an expression and follows nothing"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "polars.zeros",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "an expression starts here only once: a start cannot follow a value"
         }
       },
       "argument": null,

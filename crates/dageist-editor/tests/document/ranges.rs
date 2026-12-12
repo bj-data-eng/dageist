@@ -179,7 +179,7 @@ fn a_whole_number_that_is_cast_or_followed_by_a_method_is_dynamic_and_not_typed_
 }
 
 #[test]
-fn a_linear_space_asks_its_number_of_samples_and_a_repeat_its_count() {
+fn a_linear_space_asks_its_number_of_samples_and_a_repeat_its_count_and_so_do_ones_and_zeros() {
     let space = start(
         "polars.linear_space",
         json!({ "start": whole(0), "end": whole(1), "num_samples": whole(5) }),
@@ -200,6 +200,23 @@ fn a_linear_space_asks_its_number_of_samples_and_a_repeat_its_count() {
     );
     let repeat = start("polars.repeat", json!({ "value": whole(7), "n": whole(4) }));
     assert_eq!(asked(repeat), [RangeRequest::Repeat { count: typed(4) }]);
+    // The ones and the zeros are a repeat of one value, and ask the same of their count.
+    for entry in ["polars.ones", "polars.zeros"] {
+        let made = start(entry, json!({ "n": whole(4) }));
+        assert_eq!(
+            asked(made),
+            [RangeRequest::Repeat { count: typed(4) }],
+            "{entry}"
+        );
+        let by_the_rows = start(entry, json!({ "n": field("a") }));
+        assert_eq!(
+            asked(by_the_rows),
+            [RangeRequest::Repeat {
+                count: RangeBound::Dynamic
+            }],
+            "{entry}"
+        );
+    }
 }
 
 #[test]

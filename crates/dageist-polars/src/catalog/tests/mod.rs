@@ -24,6 +24,7 @@ mod names;
 mod nulls;
 mod parsing;
 mod registry;
+mod starts;
 mod statistics;
 mod text;
 mod timezones;

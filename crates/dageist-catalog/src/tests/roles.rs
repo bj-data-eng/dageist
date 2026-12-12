@@ -310,10 +310,12 @@ fn only_the_parameters_polars_reads_as_one_value_say_how_they_must_be_given_it()
                 catalog::OneValue::Scalar
             ),
             ("polars.linear_space", "start", catalog::OneValue::Scalar),
+            ("polars.ones", "n", catalog::OneValue::Scalar),
             ("polars.repeat", "n", catalog::OneValue::Scalar),
             ("polars.repeat", "value", catalog::OneValue::Scalar),
             ("polars.time_range", "end", catalog::OneValue::Scalar),
             ("polars.time_range", "start", catalog::OneValue::Scalar),
+            ("polars.zeros", "n", catalog::OneValue::Scalar),
         ]
     );
 }

@@ -235,7 +235,16 @@ pub struct Question {
     /// step both allow. A name the walk does not know of the columns a step writes is a step it
     /// cannot tell, for the words `cannot_tell_counts` holds.
     pub names: bool,
+    /// Whether a step both allow, in which the walk gives an item no expression, is held to what Polars
+    /// plans for the item, where the question counts the words of what the walk cannot tell: where Polars
+    /// plans no column for it the walk and Polars agree, or, where the question holds names and another
+    /// name of the step differs, the names differ; and where it plans a column the cell is one the walk
+    /// cannot tell, or one whose names differ.
+    pub none_held: bool,
 }
+
+/// The words the walk says where an item gives no expression, which it cannot tell the names of.
+pub const GIVES_NO_EXPRESSION: &str = "gives no expression";
 
 impl Question {
     /// Every refusal answers: whether the walk and Polars both take a step, whatever the reason.
@@ -251,7 +260,18 @@ impl Question {
             dtypes_beyond_the_rows: false,
             engine: Engine::Auto,
             names: false,
+            none_held: false,
         }
+    }
+
+    /// The same question, which holds an item the walk gives no expression to what Polars plans for it,
+    /// where it also counts the words of what the walk cannot tell: where Polars plans no column for the
+    /// item the cell agrees, unless the question holds names and another name of the step differs; where
+    /// it plans a column the cell is one the walk cannot tell, or with names one whose names differ.
+    #[must_use]
+    pub const fn holding_none(mut self) -> Self {
+        self.none_held = true;
+        self
     }
 
     /// The same question, which also holds the names the walk gives the columns of each expression
@@ -687,6 +707,30 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
             }
         }
     }
+    // What the names of the step are where the walk gives an item no expression and Polars plans no column
+    // for it, when the question holds that.
+    let none_names = if question.none_held
+        && walk_said.is_none()
+        && polars.is_none()
+        && cannot_tell
+            .as_deref()
+            .is_some_and(|words| words.contains(GIVES_NO_EXPRESSION))
+    {
+        panics::watch(|| {
+            let planned = ask::plan(step, 0, &case.working, connected)?;
+            plans_no_column(&walk, &planned).then(|| {
+                if question.names {
+                    names_difference(&walk, &planned, question.none_held)
+                } else {
+                    Names::Agree
+                }
+            })
+        })
+        .ok()
+        .flatten()
+    } else {
+        None
+    };
     let outcome = match (walk_said, polars) {
         // A chain the walk refuses is refused whatever Polars does of it, and a step the walk cannot
         // tell is not allowed by it: a panic of Polars on either is no disagreement. Where the walk
@@ -710,13 +754,19 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
         // A step the walk cannot tell, which Polars allows, still has the names the walk does give
         // held to Polars': a start of several columns has no dtype in the walk, and names. Where it
         // gives no names either, that is what it cannot tell first.
+        // Where Polars plans no column for the item the walk gives no expression, the two agree, once the
+        // names of the other expressions of the step, which the walk does give, are held to Polars' too.
+        (None, None) if none_names.is_some() => match none_names {
+            Some(Names::Differ(words)) => Outcome::NameDiffers(words),
+            _ => Outcome::BothAllow,
+        },
         (None, None) if cannot_tell.is_some() => {
             let names = question
                 .names
                 .then(|| {
                     panics::watch(|| {
                         let planned = ask::plan(step, 0, &case.working, connected)?;
-                        Some(names_difference(&walk, &planned))
+                        Some(names_difference(&walk, &planned, question.none_held))
                     })
                     .ok()
                     .flatten()
@@ -729,6 +779,8 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
                 Some(Names::NotKnown(words)) if (question.cannot_tell_counts)(&words) => {
                     Outcome::CannotTellPolarsAllows { walk: words }
                 }
+                // What the walk gives no expression and Polars plans no column for is agreed on.
+                Some(Names::None) => Outcome::BothAllow,
                 _ => Outcome::CannotTellPolarsAllows {
                     walk: cannot_tell.unwrap_or_default(),
                 },
@@ -748,14 +800,16 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
                     return Some(Outcome::DtypeDiffers(difference));
                 }
                 if question.names {
-                    return Some(match names_difference(&walk, &planned) {
-                        Names::Agree => Outcome::BothAllow,
-                        Names::Differ(words) => Outcome::NameDiffers(words),
-                        Names::NotKnown(words) if (question.cannot_tell_counts)(&words) => {
-                            Outcome::CannotTellPolarsAllows { walk: words }
-                        }
-                        Names::NotKnown(_) => Outcome::BothAllow,
-                    });
+                    return Some(
+                        match names_difference(&walk, &planned, question.none_held) {
+                            Names::Agree => Outcome::BothAllow,
+                            Names::Differ(words) => Outcome::NameDiffers(words),
+                            Names::NotKnown(words) if (question.cannot_tell_counts)(&words) => {
+                                Outcome::CannotTellPolarsAllows { walk: words }
+                            }
+                            Names::NotKnown(_) | Names::None => Outcome::BothAllow,
+                        },
+                    );
                 }
                 Some(Outcome::BothAllow)
             }) {
@@ -862,7 +916,7 @@ pub fn exact_start_dtype_difference(case: &Case) -> Option<String> {
 /// as the tables write it: the words of how. Both are asked of the case alone, and nothing is said
 /// of a case the walk refuses or cannot tell, or of a call whose dtype either gives no part of, or
 /// gives a dtype with a part it does not know. What the call follows is not compared: only what the
-/// call itself gives.
+/// call itself gives, or the start itself where no call follows it.
 #[must_use]
 pub fn exact_end_dtype_difference(case: &Case) -> Option<String> {
     let step = &case.document.steps()[0];
@@ -899,10 +953,25 @@ pub fn exact_end_dtype_difference(case: &Case) -> Option<String> {
         .traces
         .iter()
         .find(|trace| trace.place == *expression.place())?;
-    match trace.links.last()? {
-        ask::Said::Dtype(_, said, _) => exact_dtype_difference(&claimed, said),
+    end_dtype_difference(&claimed, trace)
+}
+
+/// Where the dtype `claimed` that the walk gives for the end of an expression is not the dtype Polars
+/// planned there, as [`planned_end`] says: the words of how. Nothing is said where Polars planned no
+/// single column.
+#[must_use]
+pub fn end_dtype_difference(claimed: &str, trace: &ask::Traced) -> Option<String> {
+    match planned_end(trace) {
+        ask::Said::Dtype(_, said, _) => exact_dtype_difference(claimed, said),
         _ => None,
     }
+}
+
+/// What Polars planned for the end of an expression: what it has after the last call, or at the
+/// start where no call follows it.
+#[must_use]
+pub fn planned_end(trace: &ask::Traced) -> &ask::Said {
+    trace.links.last().unwrap_or(&trace.start)
 }
 
 /// Where the dtype the walk gives for what the `link`th call after the start of a step's expression
@@ -987,6 +1056,40 @@ pub fn agrees_where_open(claimed: &str, planned: &str) -> bool {
     rest.len() > last.len() && rest.ends_with(last)
 }
 
+/// Whether Polars plans no column for the item of the step the walk gives no expression, the one whose
+/// place is the shortest: the names it gives after its last call are none.
+#[must_use]
+pub fn plans_no_column(walk: &dageist_editor::document::Walk, planned: &ask::Planned) -> bool {
+    let Some(item) = walk
+        .expressions()
+        .iter()
+        .filter(|expression| expression.gives_no_expression())
+        .min_by_key(|expression| expression.place().path().len())
+    else {
+        return false;
+    };
+    item_plans_no_column(item, planned)
+}
+
+/// Whether the names Polars gives the expression after its last call are none.
+fn item_plans_no_column(
+    item: &dageist_editor::document::WalkedExpression,
+    planned: &ask::Planned,
+) -> bool {
+    planned
+        .traces
+        .iter()
+        .find(|trace| trace.place == *item.place())
+        .is_some_and(|trace| {
+            trace
+                .link_names
+                .last()
+                .unwrap_or(&trace.start_names)
+                .as_ref()
+                .is_some_and(Vec::is_empty)
+        })
+}
+
 /// What the names the walk gives are, held to the names Polars gives.
 enum Names {
     Agree,
@@ -994,13 +1097,19 @@ enum Names {
     Differ(String),
     /// The walk gives no names of what the step writes, in words.
     NotKnown(String),
+    /// The walk gives the item no expression and Polars plans no column for it.
+    None,
 }
 
 /// Where the names the walk gives the columns of an expression, at its start and after each link,
 /// are not the names Polars works the schema of that much of it out to give, and whether the walk
 /// knows the names of the columns the step writes, which are those of the expression whose place is
 /// the shortest. A place the walk gives no names of, or Polars gives none of, is not compared.
-fn names_difference(walk: &dageist_editor::document::Walk, planned: &ask::Planned) -> Names {
+fn names_difference(
+    walk: &dageist_editor::document::Walk,
+    planned: &ask::Planned,
+    none_held: bool,
+) -> Names {
     let mut difference = None;
     for expression in walk.expressions() {
         let Some(trace) = planned
@@ -1035,6 +1144,13 @@ fn names_difference(walk: &dageist_editor::document::Walk, planned: &ask::Planne
         .iter()
         .min_by_key(|expression| expression.place().path().len());
     match item {
+        Some(expression)
+            if none_held
+                && expression.gives_no_expression()
+                && item_plans_no_column(expression, planned) =>
+        {
+            Names::None
+        }
         Some(expression)
             if expression.names().last().is_some_and(Option::is_none)
                 && planned

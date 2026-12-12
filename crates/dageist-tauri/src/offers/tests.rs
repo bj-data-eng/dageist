@@ -315,23 +315,29 @@ fn what_may_start_an_expression_depends_on_where_it_stands() {
             "polars.datetime",
             "polars.datetime_range",
             "polars.duration",
+            "polars.first",
             "polars.format",
             "polars.from_epoch",
             "polars.int_range",
+            "polars.last",
             "polars.len",
             "polars.linear_space",
             "polars.lit",
             "polars.max_horizontal",
             "polars.mean_horizontal",
             "polars.min_horizontal",
+            "polars.nth",
+            "polars.ones",
             "polars.repeat",
             "polars.rolling_corr",
             "polars.rolling_cov",
+            "polars.row_index",
             "polars.struct",
             "polars.sum_horizontal",
             "polars.time",
             "polars.time_range",
-            "polars.when"
+            "polars.when",
+            "polars.zeros"
         ]
     );
     let pivot = at("pivot_aggregate");
@@ -356,6 +362,7 @@ fn what_may_start_an_expression_depends_on_where_it_stands() {
             "polars.datetime_range",
             "polars.duration",
             "polars.element",
+            "polars.first",
             "polars.format",
             "polars.from_epoch",
             "polars.int_range",
@@ -365,14 +372,18 @@ fn what_may_start_an_expression_depends_on_where_it_stands() {
             "polars.max_horizontal",
             "polars.mean_horizontal",
             "polars.min_horizontal",
+            "polars.nth",
+            "polars.ones",
             "polars.repeat",
             "polars.rolling_corr",
             "polars.rolling_cov",
+            "polars.row_index",
             "polars.struct",
             "polars.sum_horizontal",
             "polars.time",
             "polars.time_range",
-            "polars.when"
+            "polars.when",
+            "polars.zeros"
         ]
     );
     assert_eq!(
@@ -1241,23 +1252,29 @@ fn the_grid_holds_a_cell_for_every_place_and_sets_a_bit_for_every_entry_that_may
         at("polars.datetime"),
         at("polars.datetime_range"),
         at("polars.duration"),
+        at("polars.first"),
         at("polars.format"),
         at("polars.from_epoch"),
         at("polars.int_range"),
+        at("polars.last"),
         at("polars.len"),
         at("polars.linear_space"),
         at("polars.lit"),
         at("polars.max_horizontal"),
         at("polars.mean_horizontal"),
         at("polars.min_horizontal"),
+        at("polars.nth"),
+        at("polars.ones"),
         at("polars.repeat"),
         at("polars.rolling_corr"),
         at("polars.rolling_cov"),
+        at("polars.row_index"),
         at("polars.struct"),
         at("polars.sum_horizontal"),
         at("polars.time"),
         at("polars.time_range"),
         at("polars.when"),
+        at("polars.zeros"),
     ];
     let select_start = rows[0][0].as_array().expect("words of a mask");
     assert_eq!(select_start.len(), entries.len().div_ceil(32));

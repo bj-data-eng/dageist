@@ -658,3 +658,225 @@ fn a_key_that_meets_expressions_is_named_by_the_first_of_them() {
     );
     assert_eq!(refused(&walked), None);
 }
+
+#[test]
+fn a_key_of_on_is_named_on_each_table_for_what_it_gives_there() {
+    // Python Polars 2.2.0: on a left table of `n` and `m` and a right table of `n`, `a`, `b`, `c`, `d` and
+    // `e`, `coalesce(nth(5, strict=False), n)` plans `n` on the left, where the place is not held, and `e` on
+    // the right, and `join(on=[that key, n])` is taken. The walk names each side for what the key gives on
+    // that table, and does not refuse the join for a pair of names that the two tables do not make.
+    let key = || {
+        chain(
+            call(
+                "polars.coalesce",
+                json!({
+                    "exprs": {
+                        "expression": {
+                            "start": {
+                                "entry": "polars.nth",
+                                "arguments": {
+                                    "indices": many(vec![json!({ "integer": 5 })]),
+                                    "strict": { "flag": false },
+                                },
+                            },
+                            "then": [],
+                        },
+                    },
+                    "more_exprs": many(vec![field("n")]),
+                }),
+            ),
+            vec![],
+        )
+    };
+    let left = schema([("n", Dtype::Int64), ("m", Dtype::Int64)]);
+    let right = schema([
+        ("n", Dtype::Int64),
+        ("a", Dtype::Int64),
+        ("b", Dtype::Int64),
+        ("c", Dtype::Int64),
+        ("d", Dtype::Int64),
+        ("e", Dtype::Int64),
+    ]);
+    let walked = join_of(left, right, json!({ "on": many(vec![key(), field("n")]) }));
+    let names_on = |side: Outer| -> Option<Vec<String>> {
+        walked
+            .expressions()
+            .iter()
+            .find(|expression| {
+                expression.place().path() == item("on", 0).as_slice()
+                    && expression.context() == Some(Context::step(side))
+            })
+            .and_then(|expression| expression.names().first().cloned().flatten())
+    };
+    assert_eq!(names_on(Outer::JoinLeft), Some(vec!["n".to_owned()]));
+    assert_eq!(names_on(Outer::JoinRight), Some(vec!["e".to_owned()]));
+    assert_eq!(refused(&walked), None);
+}
+
+/// `when(f).then(when(f).then(first).otherwise(m)).otherwise(m)`, the first value of a condition being
+/// a condition.
+fn condition_in_a_condition(first: Value) -> Value {
+    let when = |value: Value| {
+        chain(
+            call(
+                "polars.when",
+                json!({ "predicates": many(vec![field("f")]) }),
+            ),
+            vec![
+                call("When.then", json!({ "statement": value })),
+                call("Then.otherwise", json!({ "statement": field("m") })),
+            ],
+        )
+    };
+    when(when(first))
+}
+
+fn coalesce_of(first: Value) -> Value {
+    chain(
+        call(
+            "polars.coalesce",
+            json!({ "exprs": first, "more_exprs": many(vec![field("m")]) }),
+        ),
+        vec![],
+    )
+}
+
+#[test]
+fn a_condition_that_is_the_first_value_of_a_condition_is_named_for_it_on_each_table() {
+    // Python Polars 2.2.0: `when(f).then(when(f).then(coalesce(n.fill_null(nth()), m)).otherwise(m))
+    // .otherwise(m)` plans the name `m`, so that on two tables of `n`, `m` and `f` the join on that key
+    // beside `n` is taken. And on a left table of `n`, `m` and `f` and a right table of `n`, `m`, `f`, `a`,
+    // `b` and `c`, the key with `n + nth(5, strict=False)` for `n.fill_null(nth())` plans `m` on the left
+    // and `n` on the right, and the join on that key beside `m` is taken.
+    let nothing = |at: i64| {
+        chain(
+            call(
+                "polars.nth",
+                json!({ "indices": many(vec![json!({ "integer": at })]), "strict": { "flag": false } }),
+            ),
+            vec![],
+        )
+    };
+    let filled = chain(
+        call("polars.col", json!({ "name": { "columns": ["n"] } })),
+        vec![call(
+            "Expr.fill_null",
+            json!({ "value": chain(call("polars.nth", json!({ "indices": many(Vec::new()) })), vec![]) }),
+        )],
+    );
+    let both = schema([
+        ("n", Dtype::Int64),
+        ("m", Dtype::Int64),
+        ("f", Dtype::Boolean),
+    ]);
+    let walked = join_of(
+        both.clone(),
+        both,
+        json!({ "on": many(vec![condition_in_a_condition(coalesce_of(filled)), field("n")]) }),
+    );
+    assert_eq!(refused(&walked), None);
+    let plus_none = chain(
+        call("polars.col", json!({ "name": { "columns": ["n"] } })),
+        vec![call("Expr.add", json!({ "other": nothing(5) }))],
+    );
+    let left = schema([
+        ("n", Dtype::Int64),
+        ("m", Dtype::Int64),
+        ("f", Dtype::Boolean),
+    ]);
+    let right = schema([
+        ("n", Dtype::Int64),
+        ("m", Dtype::Int64),
+        ("f", Dtype::Boolean),
+        ("a", Dtype::Int64),
+        ("b", Dtype::Int64),
+        ("c", Dtype::Int64),
+    ]);
+    let walked = join_of(
+        left,
+        right,
+        json!({ "on": many(vec![condition_in_a_condition(coalesce_of(plus_none)), field("m")]) }),
+    );
+    let names_on = |side: Outer| -> Option<Vec<String>> {
+        walked
+            .expressions()
+            .iter()
+            .find(|expression| {
+                expression.place().path() == item("on", 0).as_slice()
+                    && expression.context() == Some(Context::step(side))
+            })
+            .and_then(|expression| expression.names().first().cloned().flatten())
+    };
+    assert_eq!(names_on(Outer::JoinLeft), Some(vec!["m".to_owned()]));
+    assert_eq!(names_on(Outer::JoinRight), Some(vec!["n".to_owned()]));
+    assert_eq!(refused(&walked), None);
+}
+
+#[test]
+fn a_condition_with_no_otherwise_that_is_the_first_value_of_a_condition_is_named_for_it() {
+    // Python Polars 2.2.0: `when(f).then(when(f).then(coalesce(n.fill_null(nth()), m))).otherwise(m)` plans
+    // the name `m`, and the join on that key beside `n` is taken, where the key with `n + nth(5,
+    // strict=False)` plans `m` on a table of `n`, `m` and `f` and `n` on one that has a sixth column.
+    let nothing = |at: i64| {
+        chain(
+            call(
+                "polars.nth",
+                json!({ "indices": many(vec![json!({ "integer": at })]), "strict": { "flag": false } }),
+            ),
+            vec![],
+        )
+    };
+    let key = |first: Value| {
+        chain(
+            call(
+                "polars.when",
+                json!({ "predicates": many(vec![field("f")]) }),
+            ),
+            vec![
+                call(
+                    "When.then",
+                    json!({ "statement": chain(
+                        call("polars.when", json!({ "predicates": many(vec![field("f")]) })),
+                        vec![call("When.then", json!({ "statement": coalesce_of(first) }))],
+                    ) }),
+                ),
+                call("Then.otherwise", json!({ "statement": field("m") })),
+            ],
+        )
+    };
+    let plus_none = chain(
+        call("polars.col", json!({ "name": { "columns": ["n"] } })),
+        vec![call("Expr.add", json!({ "other": nothing(5) }))],
+    );
+    let left = schema([
+        ("n", Dtype::Int64),
+        ("m", Dtype::Int64),
+        ("f", Dtype::Boolean),
+    ]);
+    let right = schema([
+        ("n", Dtype::Int64),
+        ("m", Dtype::Int64),
+        ("f", Dtype::Boolean),
+        ("a", Dtype::Int64),
+        ("b", Dtype::Int64),
+        ("c", Dtype::Int64),
+    ]);
+    let walked = join_of(
+        left,
+        right,
+        json!({ "on": many(vec![key(plus_none), field("m")]) }),
+    );
+    let names_on = |side: Outer| -> Option<Vec<String>> {
+        walked
+            .expressions()
+            .iter()
+            .find(|expression| {
+                expression.place().path() == item("on", 0).as_slice()
+                    && expression.context() == Some(Context::step(side))
+            })
+            .and_then(|expression| expression.names().first().cloned().flatten())
+    };
+    assert_eq!(names_on(Outer::JoinLeft), Some(vec!["m".to_owned()]));
+    assert_eq!(names_on(Outer::JoinRight), Some(vec!["n".to_owned()]));
+    assert_eq!(refused(&walked), None);
+}

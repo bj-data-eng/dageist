@@ -389,6 +389,18 @@ fn the_corpus_holds_each_outcome_of_a_step_each_state_of_its_rows_and_each_cause
 /// allowed. These are the rest.
 const NOT_HELD: &[(&str, &str)] = &[
     (
+        "column-place-is-in-the-table",
+        "no document the corpus plans reads a place the table it runs on lacks; one was not tried, and may be built; the grid of the places of `nth` holds each cell of it to Polars",
+    ),
+    (
+        "one-or-zero-fits-the-dtype",
+        "no document the corpus plans gives `ones` or `zeros` a dtype that Python has no one or zero of; one was not tried, and may be built; the grid of the dtypes of `ones` and `zeros` holds each cell of it to Python and Polars",
+    ),
+    (
+        "pivot-aggregate-reads-no-column",
+        "no document the corpus plans reads a column by its place or its name in a pivot's aggregate; one was not tried, and may be built; the grid of the starts in a pivot's aggregate holds each cell of it to Polars",
+    ),
+    (
         "name-keep-needs-a-column",
         "no document the corpus plans keeps the name of an expression that reads no column, a number or a text typed in, the count of the rows or a range; one was not tried, and may be built; the grid of the starts of a name holds each cell of it to Polars",
     ),
@@ -634,10 +646,6 @@ const UNKNOWN_NOT_HELD: &[(&str, &str)] = &[
     (
         "arithmetic-on-a-struct",
         "no document the corpus plans calculates with a struct, whose fields it does not make; one was not tried, and may be built",
-    ),
-    (
-        "the-starts-dtype",
-        "no document the corpus plans names two different columns in one `col`, for it gives each name of the call the one column it plans with; one was not tried, and may be built",
     ),
     (
         "structs-of-other-fields-meet",

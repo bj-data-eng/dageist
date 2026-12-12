@@ -298,8 +298,13 @@ pub(super) fn made_dtype(start: &Call, policy: TimeZonePolicy) -> Option<Dtype> 
     let unit = |word: &str| TimeUnit::from_ascii(word).unwrap_or(TimeUnit::Microseconds);
     match start.entry_id() {
         "polars.date" => Some(Dtype::Date),
-        // The count of the table's rows is a count of one dtype.
-        "polars.len" => Some(Dtype::UInt32),
+        // The count of the table's rows is a count of one dtype, and so is the place of each row.
+        "polars.len" | "polars.row_index" => Some(Dtype::UInt32),
+        // The one or the zero is made the dtype given, `Float64` where there is none.
+        "polars.ones" | "polars.zeros" => Some(match start.argument("dtype") {
+            Some(Value::Dtype(dtype)) => dtype.as_dtype().clone(),
+            _ => Dtype::Float64,
+        }),
         "polars.time" => Some(Dtype::Time),
         "polars.datetime" => {
             let unit = unit(&time_unit_word(start, "time_unit").unwrap_or_else(|| "us".to_owned()));

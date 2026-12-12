@@ -78,9 +78,10 @@ impl Walker<'_> {
     }
 
     /// What a call of `polars.struct` is made of, one for each value in order: the name it is
-    /// written under, its class, and the fields it has where it is a struct. The operands are in the
-    /// order the arguments were walked, which is the document's, and the values are in the order
-    /// Python makes them in, the listed ones first.
+    /// written under, its class, and the fields it has where it is a struct. The operands are all
+    /// those of the call, in the order the arguments were walked, which is the document's, and each
+    /// is paired with its value by position, the listed ones first, as Python makes them in; a value
+    /// that gives no expression is left out.
     pub(super) fn struct_inputs_made(
         &self,
         start: &Call,
@@ -97,6 +98,8 @@ impl Walker<'_> {
         struct_inputs(start)
             .into_iter()
             .zip(listed.chain(named))
+            // What gives no expression is left out of the values the struct is made of.
+            .filter(|(_, (_, operand))| !operand.gives_none)
             .map(|((name, _), (_, operand))| StructInput {
                 name: name.or_else(|| operand.name.map(|at| self.names[at.0].clone())),
                 class: operand.dtype.filter(|_| !sums),

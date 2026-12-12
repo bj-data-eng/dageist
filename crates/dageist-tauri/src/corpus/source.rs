@@ -70,10 +70,26 @@ fn table(classes: &BTreeSet<Representative>, name: fn(Representative) -> String)
     DataFrame::new(ROWS, columns).expect("columns of one length")
 }
 
+/// The classes of the columns a document that reads the table by place is given, in the order the
+/// table holds them: four, so that `first`, `last` and the places `nth` is given by default are in it.
+const PLACED: [Representative; 4] = [
+    Representative::Int64,
+    Representative::Float64,
+    Representative::String,
+    Representative::Boolean,
+];
+
 /// The classes of the columns `document` names, of the table the steps start from and of the other
 /// table, which it names by the words of [`column_of`] and [`right_column_of`].
 fn classes_named(document: &Document) -> (BTreeSet<Representative>, BTreeSet<Representative>) {
     fn in_call(call: &Call, names: &mut BTreeSet<String>) {
+        // A start that reads the table by place names no column, and needs some to read.
+        if matches!(
+            call.entry_id(),
+            "polars.first" | "polars.last" | "polars.nth"
+        ) {
+            names.extend(PLACED.into_iter().map(column_of));
+        }
         for given in call.arguments() {
             in_value(given.value(), names);
         }

@@ -5707,6 +5707,20 @@
       "slots": []
     },
     {
+      "entry": "polars.first",
+      "verdict": {
+        "kind": "allowed",
+        "result": null,
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "polars.format",
       "verdict": {
         "kind": "allowed",
@@ -5752,6 +5766,20 @@
           "shown": "0"
         }
       },
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "polars.last",
+      "verdict": {
+        "kind": "allowed",
+        "result": null,
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
       "leftOut": null,
       "slots": []
     },
@@ -5840,6 +5868,34 @@
       "slots": []
     },
     {
+      "entry": "polars.nth",
+      "verdict": {
+        "kind": "allowed",
+        "result": null,
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "polars.ones",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Float64",
+        "shape": "counted",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "polars.repeat",
       "verdict": {
         "kind": "allowed",
@@ -5869,6 +5925,20 @@
     },
     {
       "entry": "polars.rolling_cov",
+      "verdict": {
+        "kind": "allowed",
+        "result": null,
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "polars.row_index",
       "verdict": {
         "kind": "allowed",
         "result": null,
@@ -5943,6 +6013,20 @@
         "kind": "allowed",
         "result": null,
         "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "polars.zeros",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Float64",
+        "shape": "counted",
         "ending": {
           "kind": "allowed"
         }

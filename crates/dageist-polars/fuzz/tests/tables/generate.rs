@@ -141,7 +141,7 @@ fn argument_for(entry: &Entry, parameter: &str, value: Expr) -> Argument {
 /// So are the patterns of `contains_any` and `replace_many`, and what `replace_many` replaces them
 /// by, which Polars reads as one list for the whole column and refuses a list for each row of:
 /// "must be a scalar value".
-const SCALAR_ONLY: [(&str, &str); 37] = [
+const SCALAR_ONLY: [(&str, &str); 39] = [
     ("Expr.shift", "n"),
     ("Expr.shift", "fill_value"),
     ("Expr.diff", "n"),
@@ -174,6 +174,8 @@ const SCALAR_ONLY: [(&str, &str); 37] = [
     ("polars.linear_space", "num_samples"),
     ("polars.repeat", "value"),
     ("polars.repeat", "n"),
+    ("polars.ones", "n"),
+    ("polars.zeros", "n"),
     ("polars.time_range", "start"),
     ("polars.time_range", "end"),
     ("Expr.str.contains_any", "patterns"),
@@ -392,6 +394,8 @@ fn companions(
         ],
         ("polars.repeat", Some("value")) => vec![("n", expression(integer(3)))],
         ("polars.repeat", Some("n")) => vec![("value", expression(integer(1)))],
+        // The ones and the zeros have no other argument to give than the count.
+        ("polars.ones" | "polars.zeros", _) => Vec::new(),
         ("Expr.over", Some("partition_by" | "order_by")) => Vec::new(),
         ("Expr.over", _) => vec![("partition_by", expressions(vec![scope.partition()]))],
         ("Expr.round_sig_figs", _) => vec![("digits", Argument::Integer(2))],
@@ -1681,6 +1685,13 @@ fn context_line(
                 ),
                 // The number of rows, which takes nothing.
                 "polars.len" => function(id, Vec::new()),
+                // The place of each row, and the columns of the table that a place picks: the first
+                // is the column the receiver stands in, the last the whole numbers of the key.
+                "polars.row_index" | "polars.first" | "polars.last" => function(id, Vec::new()),
+                "polars.nth" => function(
+                    id,
+                    vec![("indices", Argument::Many(vec![Argument::Integer(0)]))],
+                ),
                 // Two expressions that a function reads together, the column or the values of a
                 // group twice, and the window of two values of a rolling one.
                 // The days between two dates, which the column, or the values of a group, are cast to.
@@ -1774,6 +1785,7 @@ fn context_line(
                         ("n", expression(integer(3))),
                     ],
                 ),
+                "polars.ones" | "polars.zeros" => function(id, vec![("n", expression(integer(3)))]),
                 other => panic!("the generator does not know the function {other}"),
             }),
         ),

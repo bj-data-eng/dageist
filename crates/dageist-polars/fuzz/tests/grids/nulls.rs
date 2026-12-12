@@ -71,6 +71,7 @@ fn key_question() -> Question {
         dtypes_beyond_the_rows: false,
         engine: Engine::Auto,
         names: false,
+        none_held: false,
     }
 }
 

@@ -11,7 +11,7 @@ use dageist_catalog::{Applies, Kind, Role};
 use dageist_engine_contract::EngineError;
 use dageist_fuzz::grid::{Choices, Kind as _, Outcome as _};
 use dageist_polars_fuzz::axes::{self, Effect};
-use dageist_polars_fuzz::doc::{call, column_then, fraction, many, then, whole};
+use dageist_polars_fuzz::doc::{call, chain, column_then, fraction, many, then, whole};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 use dageist_polars_fuzz::parity;
@@ -234,6 +234,110 @@ fn the_judge_sorts_a_cell_both_allow_both_refuse_and_unbuildable_as_polars_says(
 /// A grid of one cell, whose step takes the absolute value of a column of whole numbers.
 fn one_cell_grid() -> dageist_fuzz::grid::Grid<()> {
     dageist_fuzz::grid::Grid::<()>::new("framework-one-cell")
+}
+
+#[test]
+fn an_item_the_walk_gives_no_expression_is_held_to_what_polars_plans_for_it() {
+    let nothing = || {
+        chain(
+            call("polars.nth", json!({ "indices": many(Vec::new()) })),
+            vec![],
+        )
+    };
+    let number = |name: &str| column_then(name, vec![]);
+    let table = || World::get().of(&["Int64"]);
+    let select = |item| {
+        Case::of_step(
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![item]) }),
+            table(),
+            Connections::new(),
+        )
+    };
+    // A column plus what picks no column gives no expression, which Polars plans as no column: the walk
+    // cannot tell the item, and where the question holds it to Polars the two agree.
+    let none = || {
+        chain(
+            call("polars.col", json!({ "name": { "columns": ["n"] } })),
+            vec![call("Expr.add", json!({ "other": nothing() }))],
+        )
+    };
+    let asked = Question::any_refusal().with_names().cannot_tell(|_| true);
+    assert!(matches!(
+        asked.judge(select(none())).outcome(),
+        Outcome::CannotTellPolarsAllows { .. }
+    ));
+    assert_eq!(
+        asked.holding_none().judge(select(none())).outcome(),
+        &Outcome::BothAllow
+    );
+    // The keys of a window's order that leave one out and stand: the walk gives the window none and
+    // Polars plans a column, so the cell is one the walk cannot tell, held or not.
+    let window = chain(
+        call("polars.col", json!({ "name": { "columns": ["n"] } })),
+        vec![
+            call("Expr.cum_sum", json!({})),
+            call(
+                "Expr.over",
+                json!({ "order_by": many(vec![nothing(), number("m")]) }),
+            ),
+        ],
+    );
+    assert!(matches!(
+        asked.holding_none().judge(select(window)).outcome(),
+        Outcome::CannotTellPolarsAllows { .. }
+    ));
+}
+
+#[test]
+fn the_other_names_of_a_step_are_held_where_an_item_gives_no_expression_and_polars_plans_none() {
+    let nothing = || {
+        chain(
+            call("polars.nth", json!({ "indices": many(Vec::new()) })),
+            vec![],
+        )
+    };
+    let asked = Question::any_refusal().with_names().cannot_tell(|_| true);
+    // A filter of a predicate given what picks no column and a Boolean column leaves the first out: the walk
+    // gives it no names, Polars plans none for it, and the cell agrees once the question holds it.
+    let flag = World::get().column("Boolean");
+    let filtered = || {
+        Case::of_step(
+            "LazyFrame.filter",
+            json!({ "predicates": many(vec![
+                column_then(&flag.name, vec![call("Expr.fill_null", json!({ "value": nothing() }))]),
+                column_then(&flag.name, vec![]),
+            ]) }),
+            World::get().of(&["Boolean"]),
+            Connections::new(),
+        )
+    };
+    assert!(matches!(
+        asked.judge(filtered()).outcome(),
+        Outcome::CannotTellPolarsAllows { .. }
+    ));
+    assert_eq!(
+        asked.holding_none().judge(filtered()).outcome(),
+        &Outcome::BothAllow
+    );
+    // A select of two items, the first of which gives no expression: the names of the second are held,
+    // and with the walk as it is none of them is wrong, so the step agrees.
+    let two = Case::of_step(
+        "LazyFrame.select",
+        json!({ "exprs": many(vec![
+            chain(
+                call("polars.col", json!({ "name": { "columns": ["n"] } })),
+                vec![call("Expr.add", json!({ "other": nothing() }))],
+            ),
+            column_then("m", vec![]),
+        ]) }),
+        World::get().of(&["Int64"]),
+        Connections::new(),
+    );
+    assert_eq!(
+        asked.holding_none().judge(two).outcome(),
+        &Outcome::BothAllow
+    );
 }
 
 #[test]
@@ -658,6 +762,55 @@ fn the_dtype_the_walk_claims_for_the_end_of_an_expression_is_held_to_what_polars
         )],
     );
     assert_eq!(exact_end_dtype_difference(&moments), None);
+}
+
+#[test]
+fn the_dtype_the_walk_claims_for_a_start_alone_is_held_to_what_polars_plans_at_the_start() {
+    use dageist_catalog::allowed::dtype_name;
+    use dageist_engine_contract::Place;
+    use dageist_polars_fuzz::ask::{Said, Traced};
+    use dageist_polars_fuzz::judge::{
+        end_dtype_difference, exact_end_dtype_difference, planned_end,
+    };
+    use polars::prelude::{DataType, TimeUnit};
+    // A start that no call follows, the index of the rows: the walk claims `UInt32`, and Polars plans it.
+    let index = Case::of_step(
+        "LazyFrame.select",
+        json!({ "exprs": many(vec![chain(call("polars.row_index", json!({})), Vec::new())]) }),
+        World::get().of(&["Int64"]),
+        Connections::new(),
+    )
+    .expect("a cell");
+    assert_eq!(exact_end_dtype_difference(&index), None);
+    // What Polars plans for such an expression is what it has at its start, and after the last call
+    // where one follows, and the claim is held to that through the function the entry calls.
+    let dtype = |dtype: DataType| {
+        let neutral = dageist_polars::polars_types::from_polars_dtype(&dtype);
+        Said::Dtype(dtype, dtype_name(&neutral), None)
+    };
+    let microseconds = dtype(DataType::Datetime(TimeUnit::Microseconds, None));
+    let nanoseconds = dtype(DataType::Datetime(TimeUnit::Nanoseconds, None));
+    let mut trace = Traced {
+        place: Place::of_step(0, None),
+        start: nanoseconds.clone(),
+        links: Vec::new(),
+        start_names: None,
+        link_names: Vec::new(),
+    };
+    // A start alone: the example of the class is not what Polars plans, and the dtype in full is.
+    assert_eq!(
+        end_dtype_difference("Datetime(us)", &trace).as_deref(),
+        Some("the walk gives Datetime(us), Polars plans Datetime(ns)")
+    );
+    assert_eq!(end_dtype_difference("Datetime(ns)", &trace), None);
+    // The same claim after a link is held to the link, not to the start.
+    trace.links.push(microseconds);
+    assert_eq!(end_dtype_difference("Datetime(us)", &trace), None);
+    assert_eq!(
+        end_dtype_difference("Datetime(ns)", &trace).as_deref(),
+        Some("the walk gives Datetime(ns), Polars plans Datetime(us)")
+    );
+    assert_eq!(planned_end(&trace), &trace.links[0]);
 }
 
 #[test]

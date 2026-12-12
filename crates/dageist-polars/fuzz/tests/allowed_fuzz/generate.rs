@@ -2159,7 +2159,8 @@ impl Gen<'_> {
                         };
                         typed(Self::typed_number(bound), None)
                     }
-                    ("polars.linear_space", "num_samples") | ("polars.repeat", "n") => {
+                    ("polars.linear_space", "num_samples")
+                    | ("polars.repeat" | "polars.ones" | "polars.zeros", "n") => {
                         let count = if odd {
                             -1_i64
                         } else {

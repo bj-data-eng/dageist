@@ -748,6 +748,9 @@ export const RULE_NAMES = [
   'replacement-lists-hold-no-null',
   'alias-is-no-join-key',
   'name-keep-needs-a-column',
+  'column-place-is-in-the-table',
+  'one-or-zero-fits-the-dtype',
+  'pivot-aggregate-reads-no-column',
 ] as const;
 
 /** The name of a rule the engine holds that Polars does not. */

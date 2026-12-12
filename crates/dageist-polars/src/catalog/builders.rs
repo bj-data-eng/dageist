@@ -16,6 +16,7 @@ mod ordering;
 mod parsing;
 pub(super) mod reading;
 mod rolling;
+mod starts;
 mod statistics;
 mod strings;
 mod unary;
@@ -1009,6 +1010,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         Build::Function(functions::polars_duration),
     ),
     ("polars.element", Build::Function(functions::polars_element)),
+    ("polars.first", Build::Function(starts::polars_first)),
     ("polars.format", Build::Function(gathering::polars_format)),
     (
         "polars.from_epoch",
@@ -1018,6 +1020,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         "polars.int_range",
         Build::Function(functions::polars_int_range),
     ),
+    ("polars.last", Build::Function(starts::polars_last)),
     ("polars.len", Build::Function(gathering::polars_len)),
     (
         "polars.linear_space",
@@ -1036,6 +1039,8 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         "polars.min_horizontal",
         Build::Function(horizontal::polars_min_horizontal),
     ),
+    ("polars.nth", Build::Function(starts::polars_nth)),
+    ("polars.ones", Build::Function(starts::polars_ones)),
     ("polars.repeat", Build::Function(functions::polars_repeat)),
     (
         "polars.rolling_corr",
@@ -1044,6 +1049,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     (
         "polars.rolling_cov",
         Build::Function(statistics::polars_rolling_cov),
+    ),
+    (
+        "polars.row_index",
+        Build::Function(starts::polars_row_index),
     ),
     ("polars.struct", Build::Function(structs::polars_struct)),
     (
@@ -1056,6 +1065,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         Build::Function(functions::polars_time_range),
     ),
     ("polars.when", Build::Condition(conditions::polars_when)),
+    ("polars.zeros", Build::Function(starts::polars_zeros)),
 ];
 
 // ---------------------------------------------------------------------------

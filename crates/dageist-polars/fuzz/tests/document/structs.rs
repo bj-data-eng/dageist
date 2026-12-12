@@ -153,6 +153,8 @@ struct Found {
     walk_knows_nothing_of_it: Option<String>,
     polars_dtype: Option<Dtype>,
     walked_name: Option<String>,
+    /// The names the walk writes for the first item.
+    walked_names: Option<Vec<String>>,
 }
 
 impl Found {
@@ -225,12 +227,18 @@ fn ask_step(step: Value) -> Found {
         .find(|expression| expression.place().path() == item)
         .and_then(|expression| expression.calls().last()?.verdict()?.allowance())
         .and_then(|allowance| allowance.result().map(ToString::to_string));
+    let walked_names = walk
+        .expressions()
+        .iter()
+        .find(|expression| expression.place().path() == item)
+        .and_then(|expression| expression.written_names().map(<[String]>::to_vec));
     Found {
         polars,
         walk_refusal,
         walk_knows_nothing_of_it: walk.not_known().map(str::to_owned),
         polars_dtype,
         walked_name,
+        walked_names,
     }
 }
 
@@ -1123,8 +1131,9 @@ fn an_unnest_of_a_struct_with_no_field_is_refused_in_a_filter_as_polars_does() {
 }
 
 #[test]
-fn an_unnest_of_a_struct_with_no_field_is_left_out_by_what_holds_it_and_the_walk_cannot_tell() {
-    // Polars makes a struct of what is left, a column of the one literal.
+fn an_unnest_of_a_struct_with_no_field_is_left_out_by_what_flattens_its_inputs() {
+    // Polars makes a struct of what is left, a column of the one literal, named `literal`, and the walk
+    // does the same where the call flattens its inputs; any other call given it gives no expression.
     let found = a_struct_of(
         vec![whole(1), chain(col_call("s_one"), unnest_of_none())],
         vec![],
@@ -1136,9 +1145,19 @@ fn an_unnest_of_a_struct_with_no_field_is_left_out_by_what_holds_it_and_the_walk
         found.walk_refusal
     );
     assert!(
-        found.walk_knows_nothing_of_it.is_some(),
-        "the walk says what it gives: {:?}",
-        found.walked_name
+        found.walk_knows_nothing_of_it.is_none(),
+        "the walk cannot tell it: {:?}",
+        found.walk_knows_nothing_of_it
+    );
+    // The name and the dtype are typed by hand, from Polars 2.2.0: the struct of the one literal.
+    assert_eq!(found.walked_names, Some(vec!["literal".to_owned()]));
+    assert_eq!(found.walked_name.as_deref(), Some("Struct(literal: Int32)"));
+    assert_eq!(
+        found.polars_dtype,
+        Some(Dtype::Struct(vec![dageist_engine_contract::Field::new(
+            "literal",
+            Dtype::Int32
+        )]))
     );
     // A column meets it as it meets nothing: the schema is empty.
     let beside = ask_step(select_of(
@@ -1937,9 +1956,10 @@ fn a_struct_made_of_a_field_of_the_counts_of_an_open_number_is_as_open_as_the_nu
 }
 
 #[test]
-fn an_unnest_inside_a_condition_of_a_join_key_is_not_told_as_an_unnest_as_a_key_is_not() {
-    // The key writes the column `v` twice, which Polars refuses for the repeated names, where the
-    // walk names the unnest's columns by what it cannot know in a condition.
+fn an_unnest_inside_a_condition_of_a_join_key_is_named_by_its_field_and_the_repeated_pair_is_refused()
+ {
+    // The condition is named by the field of the unnest that its values are, `v`, as the other key is, and
+    // Polars refuses the join for the repeated names ("joining with repeated key names"), as the walk does.
     let unnested = || {
         chain(
             call(
@@ -1981,15 +2001,11 @@ fn an_unnest_inside_a_condition_of_a_join_key_is_not_told_as_an_unnest_as_a_key_
         "{:?}",
         found.polars
     );
-    assert!(found.walk_refusal.is_none(), "{:?}", found.walk_refusal);
-    let said = found
-        .walk_knows_nothing_of_it
-        .as_deref()
-        .unwrap_or_default();
-    assert!(
-        said.contains(&Unknown::AnUnnestAsAKey.to_string()),
-        "the walk says {said:?}, not {}",
-        Unknown::AnUnnestAsAKey
+    assert_eq!(
+        found.rule(),
+        Some("join-key-names-are-not-repeated"),
+        "{:?}",
+        found.walk_refusal
     );
 }
 

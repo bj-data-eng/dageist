@@ -101,6 +101,10 @@
     },
     {
       "kind": "function",
+      "entry": "polars.first"
+    },
+    {
+      "kind": "function",
       "entry": "polars.format"
     },
     {
@@ -110,6 +114,10 @@
     {
       "kind": "function",
       "entry": "polars.int_range"
+    },
+    {
+      "kind": "function",
+      "entry": "polars.last"
     },
     {
       "kind": "function",
@@ -133,6 +141,14 @@
     },
     {
       "kind": "function",
+      "entry": "polars.nth"
+    },
+    {
+      "kind": "function",
+      "entry": "polars.ones"
+    },
+    {
+      "kind": "function",
       "entry": "polars.repeat"
     },
     {
@@ -142,6 +158,10 @@
     {
       "kind": "function",
       "entry": "polars.rolling_cov"
+    },
+    {
+      "kind": "function",
+      "entry": "polars.row_index"
     },
     {
       "kind": "function",
@@ -162,6 +182,10 @@
     {
       "kind": "function",
       "entry": "polars.when"
+    },
+    {
+      "kind": "function",
+      "entry": "polars.zeros"
     },
     {
       "kind": "connectedValue"
@@ -394,6 +418,13 @@
       "shape": "many",
       "kind": {
         "kind": "flag"
+      }
+    },
+    {
+      "shape": "many",
+      "kind": {
+        "kind": "value",
+        "type": "integer"
       }
     },
     {
@@ -636,7 +667,7 @@
   "rules": [
     {
       "name": "alias-is-no-join-key",
-      "statement": "`alias` may not stand in a join's key: Polars refuses it wherever it stands in the key, with \"'alias' is not allowed in a join key, use 'with_columns' first\", whatever the rows; name the column in a step before the join, or name it with a method of `name`, which a key may hold"
+      "statement": "`alias` may not stand in a join's key, nor may `row_index`, `ones` and `zeros`, which Python makes with an alias: Polars refuses it wherever it stands in the key, whatever the rows, and says of an `alias` \"'alias' is not allowed in a join key, use 'with_columns' first\"; add the column in a step before the join, or name a column the key reads with a method of `name`, which a key may hold"
     },
     {
       "name": "angle-is-not-of-a-struct",
@@ -665,6 +696,10 @@
     {
       "name": "bound-needs-a-dtype",
       "statement": "`lower_bound` and `upper_bound` may not be asked of a number typed without a dtype, or one that the calls that keep it open make of it: Polars cannot say the bound of the open dtype it keeps such a number as, and refuses it when it plans the step, whatever the values, in both its engines, on a table with rows or none; give the number a dtype, as `pl.lit(1, dtype=pl.Int64)` does, or ask a column"
+    },
+    {
+      "name": "column-place-is-in-the-table",
+      "statement": "a column read by its place is one the table holds: `first` and `last` need a column, and `nth` is given places from minus the number of columns to one less than that number, unless `strict` is false, which leaves out the places the table does not hold; Polars refuses any other, with \"cannot get the n-th column when schema has m columns\", whatever the rows"
     },
     {
       "name": "concat-arr-meets-one-dtype",
@@ -835,6 +870,10 @@
       "statement": "a filter's only predicate must be one column: an expression that gives several, as the unnest of a struct of several fields does, is ambiguous, and one that gives none, as the unnest of a struct of no field does, is empty, and Polars refuses both; beside another predicate each expression it expands to is a predicate of its own, which it takes"
     },
     {
+      "name": "one-or-zero-fits-the-dtype",
+      "statement": "`ones` and `zeros` are given the dtype of a whole number, a float, `Boolean`, text, a decimal that holds the value, or a list or an array of them: Python has no one or zero for a date, a moment, a time of day, a length of time, `Null`, `Binary`, `Categorical`, `Enum` or a struct, and refuses it with \"invalid dtype\" before it asks Polars, whatever the rows; a list or an array of a dtype that has none is taken by Python, which fills it with nulls"
+    },
+    {
       "name": "open-number-is-not-floor-divided-by-a-null",
       "statement": "a number typed without a dtype, or one that the calls that keep it open make of it, may not be divided by a null typed without a dtype with `floordiv` or `truncdiv`, given the dtype Null or made of such nulls: Polars divides it through a kernel that borrows the null as a series of the dtype the open number falls back to, and panics where it is none, in both its engines; divide a number of a dtype of its own, a column or an aggregate, or give the null a dtype"
     },
@@ -853,6 +892,10 @@
     {
       "name": "pivot-aggregate-gives-one-value",
       "statement": "a pivot's aggregate must give one value for each group"
+    },
+    {
+      "name": "pivot-aggregate-reads-no-column",
+      "statement": "a pivot's aggregate reads the values it aggregates with `element()` and no column, by its name or by its place: Polars takes `first()` and `nth(0)`, `strict` set or not, there as it takes `element()`, and refuses every other form of `first`, `last` and `nth`, a name given to `first` or `last`, `last()`, and `nth` of another place, of several places or of none among them, whatever the rows; read the values with `element()`"
     },
     {
       "name": "place-is-not-a-struct",

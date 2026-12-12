@@ -1361,6 +1361,7 @@ pub dageist_engine_contract::Rule::ArrayCutKeepsItsDtype
 pub dageist_engine_contract::Rule::ArrayPlaceIsInTheWidth
 pub dageist_engine_contract::Rule::ArraysMeetAtOneWidth
 pub dageist_engine_contract::Rule::BoundNeedsADtype
+pub dageist_engine_contract::Rule::ColumnPlaceIsInTheTable
 pub dageist_engine_contract::Rule::ConcatArrMeetsOneDtype
 pub dageist_engine_contract::Rule::ConditionPredicateIsBoolean
 pub dageist_engine_contract::Rule::DecimalScaleIsInRange
@@ -1403,11 +1404,13 @@ pub dageist_engine_contract::Rule::NameKeepNeedsAColumn
 pub dageist_engine_contract::Rule::NanosecondMomentHasAYear
 pub dageist_engine_contract::Rule::NanosecondMomentIsHeld
 pub dageist_engine_contract::Rule::OneColumnIsNeeded
+pub dageist_engine_contract::Rule::OneOrZeroFitsTheDtype
 pub dageist_engine_contract::Rule::OpenNumberIsNotFloorDividedByANull
 pub dageist_engine_contract::Rule::OverlappingIsNotLeftmost
 pub dageist_engine_contract::Rule::ParameterTakesOneValue
 pub dageist_engine_contract::Rule::PatternIsValid
 pub dageist_engine_contract::Rule::PivotAggregateGivesOneValue
+pub dageist_engine_contract::Rule::PivotAggregateReadsNoColumn
 pub dageist_engine_contract::Rule::PlaceIsNotAStruct
 pub dageist_engine_contract::Rule::RangeIsValid
 pub dageist_engine_contract::Rule::ReplacementListMeetsThePatterns
@@ -1442,7 +1445,7 @@ pub dageist_engine_contract::Rule::WindowInputIsNotWidened
 pub dageist_engine_contract::Rule::WrittenNamesAreDistinct
 pub dageist_engine_contract::Rule::ZfillWidthFits
 impl dageist_engine_contract::Rule
-pub const dageist_engine_contract::Rule::ALL: [Self; 88]
+pub const dageist_engine_contract::Rule::ALL: [Self; 91]
 pub fn dageist_engine_contract::Rule::from_name(name: &str) -> core::option::Option<Self>
 pub const fn dageist_engine_contract::Rule::name(self) -> &'static str
 impl core::fmt::Display for dageist_engine_contract::Rule

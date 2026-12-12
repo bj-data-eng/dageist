@@ -67,10 +67,19 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
             "the columns that the items of a select or of with_columns write must be named differently: an unnest and a field read write the names of the fields, and Polars refuses two items that write one name"
         }
         Rule::AliasIsNoJoinKey => {
-            "`alias` may not stand in a join's key: Polars refuses it wherever it stands in the key, with \"'alias' is not allowed in a join key, use 'with_columns' first\", whatever the rows; name the column in a step before the join, or name it with a method of `name`, which a key may hold"
+            "`alias` may not stand in a join's key, nor may `row_index`, `ones` and `zeros`, which Python makes with an alias: Polars refuses it wherever it stands in the key, whatever the rows, and says of an `alias` \"'alias' is not allowed in a join key, use 'with_columns' first\"; add the column in a step before the join, or name a column the key reads with a method of `name`, which a key may hold"
         }
         Rule::NameKeepNeedsAColumn => {
             "`name.keep` keeps the name of the first column an expression reads, and Polars refuses an expression that reads none, one made of numbers or text typed in, the count of the rows or a range of typed numbers, with \"`name.keep_name` expected at least one column name\", whatever the rows: read a column in it, or name it with `alias`"
+        }
+        Rule::ColumnPlaceIsInTheTable => {
+            "a column read by its place is one the table holds: `first` and `last` need a column, and `nth` is given places from minus the number of columns to one less than that number, unless `strict` is false, which leaves out the places the table does not hold; Polars refuses any other, with \"cannot get the n-th column when schema has m columns\", whatever the rows"
+        }
+        Rule::OneOrZeroFitsTheDtype => {
+            "`ones` and `zeros` are given the dtype of a whole number, a float, `Boolean`, text, a decimal that holds the value, or a list or an array of them: Python has no one or zero for a date, a moment, a time of day, a length of time, `Null`, `Binary`, `Categorical`, `Enum` or a struct, and refuses it with \"invalid dtype\" before it asks Polars, whatever the rows; a list or an array of a dtype that has none is taken by Python, which fills it with nulls"
+        }
+        Rule::PivotAggregateReadsNoColumn => {
+            "a pivot's aggregate reads the values it aggregates with `element()` and no column, by its name or by its place: Polars takes `first()` and `nth(0)`, `strict` set or not, there as it takes `element()`, and refuses every other form of `first`, `last` and `nth`, a name given to `first` or `last`, `last()`, and `nth` of another place, of several places or of none among them, whatever the rows; read the values with `element()`"
         }
         Rule::FilterPredicateIsBoolean => "a filter's predicate must be Boolean",
         Rule::FlatNumberIsNoList => {
@@ -298,7 +307,8 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
                 && matches!(entry, "polars.datetime" | "polars.duration")
         }
         Rule::AliasIsNoJoinKey => {
-            entry == "Expr.alias" && matches!(context.outer(), Outer::JoinLeft | Outer::JoinRight)
+            is_made_with_an_alias(entry)
+                && matches!(context.outer(), Outer::JoinLeft | Outer::JoinRight)
         }
         // A matter of the values a call is given, whatever context it stands in.
         Rule::AngleIsNotOfAStruct
@@ -307,6 +317,9 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::FormatPlacesAreTheArguments
         | Rule::FlatNumberIsNoList
         | Rule::NameKeepNeedsAColumn
+        | Rule::ColumnPlaceIsInTheTable
+        | Rule::OneOrZeroFitsTheDtype
+        | Rule::PivotAggregateReadsNoColumn
         | Rule::OverlappingIsNotLeftmost
         | Rule::ReplacementListMeetsThePatterns
         | Rule::ReplacementListsHoldNoNull
@@ -401,8 +414,17 @@ pub fn forbids(entry: &str, context: Context) -> Option<Rule> {
     if entry == "polars.element" && context.outer() != Outer::PivotAggregate {
         return Some(Rule::ElementOnlyInPivotAggregate);
     }
-    (entry == "Expr.alias" && matches!(context.outer(), Outer::JoinLeft | Outer::JoinRight))
+    (is_made_with_an_alias(entry) && matches!(context.outer(), Outer::JoinLeft | Outer::JoinRight))
         .then_some(Rule::AliasIsNoJoinKey)
+}
+
+/// Whether the entry is an `alias` or a start that Python makes with one: `row_index`, `ones` and
+/// `zeros` write the name they give it by an alias, which Polars refuses in a join's key.
+fn is_made_with_an_alias(entry: &str) -> bool {
+    matches!(
+        entry,
+        "Expr.alias" | "polars.row_index" | "polars.ones" | "polars.zeros"
+    )
 }
 
 /// The rule that forbids `entry` to follow a value of the dtype `receiver`, with what the
@@ -1468,6 +1490,9 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::ElementOnlyInPivotAggregate
         | Rule::AliasIsNoJoinKey
         | Rule::NameKeepNeedsAColumn
+        | Rule::ColumnPlaceIsInTheTable
+        | Rule::OneOrZeroFitsTheDtype
+        | Rule::PivotAggregateReadsNoColumn
         | Rule::FoldedFunctionIsNoJoinKey
         | Rule::GroupKeysDependOnTheTable
         | Rule::GroupWindowReadsTheTable

@@ -160,6 +160,23 @@ pub fn on_the_other_table(expression: &Value) -> Value {
 ///
 /// When the context is one [`places`] leaves out, or the document cannot be read.
 pub fn at(context: Context, expression: Value, working: DataFrame) -> Result<Case, String> {
+    at_with(context, expression, working, World::get().other().clone())
+}
+
+/// The case of a step that holds `expression` at `context`, run on `working`, with `other` connected
+/// for a join to take, whose columns are those of `working` under the names
+/// [`on_the_other_table`] gives them: a start that reads the table by place reads the same place
+/// of each.
+///
+/// # Errors
+///
+/// When the context is one [`places`] leaves out, or the document cannot be read.
+pub fn at_with(
+    context: Context,
+    expression: Value,
+    working: DataFrame,
+    other: DataFrame,
+) -> Result<Case, String> {
     let outer = context.outer();
     let expression = match context.nested() {
         Some(nested) => host(nested, outer, expression),
@@ -185,7 +202,7 @@ pub fn at(context: Context, expression: Value, working: DataFrame) -> Result<Cas
                     "right_on": many(vec![right]),
                 }),
                 working,
-                Connections::new().table("other", World::get().other().clone()),
+                Connections::new().table("other", other),
             );
         }
         Outer::GroupKey => {
