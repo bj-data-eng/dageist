@@ -997,3 +997,62 @@ fn the_methods_of_name_that_take_a_python_function_are_refused_with_their_reason
         "it takes a Python function",
     );
 }
+
+/// The six starts that name the column they give, or read the table by place, are written as Python
+/// calls them: the name of `row_index` and the count and the dtype of `ones` and `zeros` as they are
+/// given, the dtype by its keyword, `first` and `last` bare or given names, and the places of `nth` with `strict` by its
+/// keyword where it is given; each is read back as the document it was written from.
+#[test]
+fn the_starts_that_name_a_column_or_read_it_by_place_are_written_as_python_calls_them_and_read_back()
+ {
+    for text in [
+        "lf.select(pl.row_index())\n",
+        "lf.select(pl.row_index(\"i\"))\n",
+        "lf.select(pl.row_index(\"q\\\"x\").name.prefix(\"p_\"))\n",
+        "lf.select(pl.ones(2))\n",
+        "lf.select(pl.ones(2, dtype=pl.Int8))\n",
+        "lf.select(pl.zeros(pl.len(), dtype=pl.String))\n",
+        "lf.select(pl.zeros(3, dtype=pl.List(pl.Int64)))\n",
+        "lf.select(pl.ones(2, dtype=pl.Float32).alias(\"z\"))\n",
+        "lf.select(pl.first())\n",
+        "lf.select(pl.last())\n",
+        "lf.select(pl.first(\"a\"))\n",
+        "lf.select(pl.last(\"a\", \"b\"))\n",
+        "lf.select(pl.nth(0))\n",
+        "lf.select(pl.nth(1, -1))\n",
+        "lf.select(pl.nth(0, strict=False))\n",
+        "lf.select(pl.nth(2, 9, strict=True))\n",
+        "lf.select(pl.nth())\n",
+        "lf.select(pl.nth(1).name.keep())\n",
+        "lf.select(pl.first().is_null())\n",
+    ] {
+        let document = read(text, TimeZonePolicy::Validate)
+            .unwrap_or_else(|problem| panic!("{text}: {problem:?}"));
+        assert_eq!(write(&document).expect("written"), text, "{text}");
+        assert_eq!(
+            read(
+                &write(&document).expect("written"),
+                TimeZonePolicy::Validate
+            )
+            .expect("read back"),
+            document,
+            "{text}"
+        );
+    }
+}
+
+/// `eager` of `ones` and `zeros` is in the signature, as it is for `repeat`, so the text form reads and
+/// writes it as any other keyword, and the step that holds it is refused where it is built, not where it
+/// is read: `lf.select(pl.ones(2, eager=True))` is read back as the document it was written from.
+#[test]
+fn eager_of_ones_and_zeros_is_read_and_written_as_a_keyword_and_left_to_the_step_to_refuse() {
+    for text in [
+        "lf.select(pl.ones(2, eager=True))\n",
+        "lf.select(pl.zeros(2, eager=False))\n",
+        "lf.select(pl.ones(2, dtype=pl.Int8, eager=True))\n",
+    ] {
+        let document = read(text, TimeZonePolicy::Validate)
+            .unwrap_or_else(|problem| panic!("{text}: {problem:?}"));
+        assert_eq!(write(&document).expect("written"), text, "{text}");
+    }
+}

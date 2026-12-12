@@ -166,7 +166,9 @@ impl Position {
                 "exprs" | "named_exprs",
             ) => Self::Outer(Outer::Select),
             // Python builds `remove` as the inverse of `filter`, whose predicates it combines the same
-            // way, and Polars judges them as it does a filter's.
+            // way, and its documentation asks for predicates that give a Boolean, so the walk judges
+            // them as a filter's. Polars takes a predicate of `remove` that is a number or text, where
+            // it refuses one of a filter (#292).
             ("LazyFrame.filter" | "LazyFrame.remove", "predicates") => Self::Outer(Outer::Filter),
             // Python builds `gather` as a select of its indices, which Polars takes the one column of.
             ("LazyFrame.gather", "indices") => Self::Outer(Outer::Select),

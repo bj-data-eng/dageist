@@ -39,7 +39,7 @@ pub enum Counting {
     Extended(&'static str),
     /// As many values as the arguments fix, where a function starts an expression: the bounds and
     /// the step or interval of a range, the number of samples of a linear space, the times a value
-    /// is repeated. The walk works the count out of the arguments that are typed in.
+    /// is repeated, and the ones or the zeros made. The walk works the count out of the arguments that are typed in.
     TheArguments,
 }
 
@@ -74,7 +74,9 @@ impl Counting {
             | "polars.datetime_range"
             | "polars.time_range"
             | "polars.linear_space"
-            | "polars.repeat" => Self::TheArguments,
+            | "polars.ones"
+            | "polars.repeat"
+            | "polars.zeros" => Self::TheArguments,
             _ => return None,
         })
     }

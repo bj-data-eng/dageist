@@ -61,7 +61,7 @@ describe('the places the engine was asked about', () => {
   });
 
   it('hold every entry that stands in an expression, and no step', () => {
-    expect(grid.entries).toHaveLength(398);
+    expect(grid.entries).toHaveLength(404);
     expect(grid.entries.filter((id) => id.startsWith('LazyFrame.'))).toEqual([]);
     for (const id of grid.entries) {
       expect(catalogue.entries.has(id), id).toBe(true);
@@ -110,8 +110,10 @@ describe('the starts that are run', () => {
       ...FUNCTIONS.map(() => 'function'),
       'function',
     ]);
-    // Twenty-seven functions start a chain besides `col` and `lit`; `when` leads into a condition.
-    expect(FUNCTIONS).toHaveLength(34);
+    // The functions that start a chain besides `col` and `lit`, which are the field and the typed value;
+    // `when` leads into a condition. A function added to the catalogue that starts a chain changes this
+    // number.
+    expect(FUNCTIONS).toHaveLength(40);
   });
 
   it('are read from the node the host reports, where there is one to read', () => {
@@ -220,21 +222,27 @@ describe('the grid, run through the functions the components call', () => {
         'polars.datetime',
         'polars.datetime_range',
         'polars.duration',
+        'polars.first',
         'polars.format',
         'polars.from_epoch',
         'polars.int_range',
+        'polars.last',
         'polars.len',
         'polars.linear_space',
         'polars.max_horizontal',
         'polars.mean_horizontal',
         'polars.min_horizontal',
+        'polars.nth',
+        'polars.ones',
         'polars.repeat',
         'polars.rolling_corr',
         'polars.rolling_cov',
+        'polars.row_index',
         'polars.struct',
         'polars.sum_horizontal',
         'polars.time',
         'polars.time_range',
+        'polars.zeros',
       ]),
     );
   });

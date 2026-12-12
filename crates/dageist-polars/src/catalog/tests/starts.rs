@@ -1,0 +1,482 @@
+//! `polars.row_index`, `ones`, `zeros`, `first`, `last` and `nth` built through the catalogue and run on
+//! small tables, against the names, dtypes and values that Python Polars 2.2.0 gives the same calls,
+//! which are written here by hand from running them there.
+//!
+//! The table of the tests, as Python writes it, is
+//! `pl.DataFrame({"a": [1, 2, 3], "b": ["x", "y", "z"], "c": [1.5, None, 2.5]})`.
+
+use polars::prelude::{AnyValue, DataFrame, DataType, IntoLazy, Series, TimeUnit, df};
+
+use crate::catalog::{Argument, Arguments};
+use dageist_engine_contract::BuildError;
+
+use super::build::{expression_arg, flag, function, many, run, text};
+
+fn table() -> DataFrame {
+    df!(
+        "a" => [Some(1_i64), Some(2), Some(3)],
+        "b" => [Some("x"), Some("y"), Some("z")],
+        "c" => [Some(1.5_f64), None, Some(2.5)],
+    )
+    .unwrap()
+}
+
+/// What `id` makes, given `arguments`, selected from `frame`, as Polars plans and runs it.
+fn selected(id: &str, arguments: &Arguments, frame: DataFrame) -> DataFrame {
+    let expr = function(id, arguments).expect("the start builds");
+    run(frame.lazy().select([expr]))
+}
+
+fn names(frame: &DataFrame) -> Vec<String> {
+    frame
+        .get_column_names()
+        .iter()
+        .map(|name| name.to_string())
+        .collect()
+}
+
+fn given(name: &'static str, argument: Argument) -> Arguments {
+    Arguments::new().with(name, argument)
+}
+
+fn dtype_argument(dtype: DataType) -> Argument {
+    Argument::Dtype(dtype)
+}
+
+fn count(number: i64) -> Argument {
+    expression_arg(polars::prelude::lit(number))
+}
+
+/// The `number` ones or zeros of `dtype`, which no table decides the length of: a frame of no column.
+fn made(id: &str, number: i64, dtype: Option<DataType>) -> Result<DataFrame, BuildError> {
+    let mut arguments = given("n", count(number));
+    if let Some(dtype) = dtype {
+        arguments = arguments.with("dtype", dtype_argument(dtype));
+    }
+    let expr = function(id, &arguments)?;
+    Ok(run(DataFrame::empty().lazy().select([expr])))
+}
+
+fn column(frame: &DataFrame, name: &str) -> Series {
+    frame
+        .column(name)
+        .expect("a column")
+        .as_materialized_series()
+        .clone()
+}
+
+fn floats(series: &Series) -> Vec<Option<f64>> {
+    series
+        .cast(&DataType::Float64)
+        .expect("a number")
+        .f64()
+        .unwrap()
+        .iter()
+        .collect()
+}
+
+fn texts(series: &Series) -> Vec<Option<String>> {
+    series
+        .str()
+        .unwrap()
+        .iter()
+        .map(|value| value.map(str::to_owned))
+        .collect()
+}
+
+// ---- row_index ---------------------------------------------------------------------------------
+
+/// Python gives `index` as `[0, 1, 2]` of `u32` for `pl.row_index()` of three rows, and `i` for
+/// `pl.row_index("i")`.
+#[test]
+fn row_index_counts_the_rows_from_nothing_as_the_index_dtype_under_the_name() {
+    let none = Arguments::new();
+    let out = selected("polars.row_index", &none, table());
+    assert_eq!(names(&out), ["index"]);
+    assert_eq!(column(&out, "index").dtype(), &DataType::UInt32);
+    assert_eq!(
+        column(&out, "index")
+            .u32()
+            .unwrap()
+            .iter()
+            .collect::<Vec<_>>(),
+        [Some(0), Some(1), Some(2)]
+    );
+    let out = selected("polars.row_index", &given("name", text("i")), table());
+    assert_eq!(names(&out), ["i"]);
+    let out = selected("polars.row_index", &given("name", text("")), table());
+    assert_eq!(names(&out), [""]);
+}
+
+/// Python gives no row, of `u32`, for the index of a table of no row, and of a table of no column.
+#[test]
+fn row_index_of_no_rows_is_no_value_of_the_index_dtype() {
+    let none = Arguments::new();
+    for frame in [table().clear(), DataFrame::empty()] {
+        let out = selected("polars.row_index", &none, frame);
+        assert_eq!(out.shape(), (0, 1));
+        assert_eq!(column(&out, "index").dtype(), &DataType::UInt32);
+    }
+}
+
+// ---- ones and zeros ---------------------------------------------------------------------------
+
+/// Python gives `ones` as three `1.0` of `f64` and `zeros` as `0.0`, whatever the table.
+#[test]
+fn ones_and_zeros_are_floats_named_for_what_they_are_where_no_dtype_is_given() {
+    for (id, name, one) in [("polars.ones", "ones", 1.0), ("polars.zeros", "zeros", 0.0)] {
+        let out = made(id, 3, None).unwrap();
+        assert_eq!(names(&out), [name]);
+        assert_eq!(column(&out, name).dtype(), &DataType::Float64);
+        assert_eq!(floats(&column(&out, name)), [Some(one); 3]);
+        assert_eq!(made(id, 0, None).unwrap().shape(), (0, 1));
+    }
+}
+
+/// Python's whole numbers, floats and decimals are the number, a `Boolean` is whether it is not
+/// nothing, and a text is its digit.
+#[test]
+fn the_one_and_the_zero_of_a_dtype_are_the_number_the_flag_and_the_digit() {
+    for (dtype, expected) in [
+        (DataType::Int8, 1.0),
+        (DataType::UInt64, 1.0),
+        (DataType::Int128, 1.0),
+        (DataType::Float32, 1.0),
+        (DataType::Decimal(10, 2), 1.0),
+    ] {
+        let ones = made("polars.ones", 2, Some(dtype.clone())).unwrap();
+        assert_eq!(column(&ones, "ones").dtype(), &dtype);
+        assert_eq!(floats(&column(&ones, "ones")), [Some(expected); 2]);
+        let zeros = made("polars.zeros", 2, Some(dtype.clone())).unwrap();
+        assert_eq!(column(&zeros, "zeros").dtype(), &dtype);
+        assert_eq!(floats(&column(&zeros, "zeros")), [Some(0.0); 2]);
+    }
+    let ones = made("polars.ones", 2, Some(DataType::Boolean)).unwrap();
+    assert_eq!(
+        column(&ones, "ones")
+            .bool()
+            .unwrap()
+            .iter()
+            .collect::<Vec<_>>(),
+        [Some(true), Some(true)]
+    );
+    let zeros = made("polars.zeros", 2, Some(DataType::Boolean)).unwrap();
+    assert_eq!(
+        column(&zeros, "zeros")
+            .bool()
+            .unwrap()
+            .iter()
+            .collect::<Vec<_>>(),
+        [Some(false), Some(false)]
+    );
+    let ones = made("polars.ones", 2, Some(DataType::String)).unwrap();
+    assert_eq!(
+        texts(&column(&ones, "ones")),
+        [Some("1".to_owned()), Some("1".to_owned())]
+    );
+    let zeros = made("polars.zeros", 1, Some(DataType::String)).unwrap();
+    assert_eq!(texts(&column(&zeros, "zeros")), [Some("0".to_owned())]);
+}
+
+/// The decimal of a scale keeps its scale: Python gives `Decimal('1.00')` of `Decimal(10, 2)`.
+#[test]
+fn the_one_of_a_decimal_is_one_at_its_scale() {
+    let ones = made("polars.ones", 1, Some(DataType::Decimal(10, 2))).unwrap();
+    let held = column(&ones, "ones");
+    assert_eq!(held.dtype(), &DataType::Decimal(10, 2));
+    assert_eq!(held.get(0).unwrap().to_string(), "1.00");
+    let zeros = made("polars.zeros", 1, Some(DataType::Decimal(3, 2))).unwrap();
+    assert_eq!(column(&zeros, "zeros").get(0).unwrap().to_string(), "0.00");
+}
+
+fn inner_floats(series: &Series, row: usize) -> Vec<Option<f64>> {
+    let held = match series.dtype() {
+        DataType::Array(..) => series.array().unwrap().get_as_series(row).unwrap(),
+        _ => series.list().unwrap().get_as_series(row).unwrap(),
+    };
+    floats(&held)
+}
+
+/// Python gives `[[1], [1]]` of `List(Int64)`, `[[0.0, 0.0, 0.0], ...]` of `Array(Float64, 3)` and
+/// `[[], []]` of an array of no value, as wide as the array is.
+#[test]
+fn the_one_of_a_list_is_a_list_of_one_and_of_an_array_as_wide_as_it_is() {
+    let list = DataType::List(Box::new(DataType::Int64));
+    let ones = made("polars.ones", 2, Some(list.clone())).unwrap();
+    let held = column(&ones, "ones");
+    assert_eq!(held.dtype(), &list);
+    assert_eq!(inner_floats(&held, 0), [Some(1.0)]);
+    assert_eq!(inner_floats(&held, 1), [Some(1.0)]);
+    let array = DataType::Array(Box::new(DataType::Float64), 3);
+    let zeros = made("polars.zeros", 2, Some(array.clone())).unwrap();
+    let held = column(&zeros, "zeros");
+    assert_eq!(held.dtype(), &array);
+    assert_eq!(inner_floats(&held, 1), [Some(0.0); 3]);
+    let none = DataType::Array(Box::new(DataType::Int8), 0);
+    let ones = made("polars.ones", 2, Some(none.clone())).unwrap();
+    assert_eq!(column(&ones, "ones").dtype(), &none);
+    assert!(inner_floats(&column(&ones, "ones"), 0).is_empty());
+}
+
+/// Python gives `[[['1']]]` of `List(List(String))`, and a list of a dtype it has no one for, a date,
+/// holds a null: `[[None], [None]]`.
+#[test]
+fn a_list_of_lists_holds_the_value_of_its_elements_and_a_list_of_no_value_holds_a_null() {
+    let nested = DataType::List(Box::new(DataType::List(Box::new(DataType::String))));
+    let ones = made("polars.ones", 1, Some(nested.clone())).unwrap();
+    let held = column(&ones, "ones");
+    assert_eq!(held.dtype(), &nested);
+    let inner = held.list().unwrap().get_as_series(0).unwrap();
+    let inner = inner.list().unwrap().get_as_series(0).unwrap();
+    assert_eq!(texts(&inner), [Some("1".to_owned())]);
+    let dates = DataType::List(Box::new(DataType::Date));
+    let ones = made("polars.ones", 2, Some(dates.clone())).unwrap();
+    let held = column(&ones, "ones");
+    assert_eq!(held.dtype(), &dates);
+    for row in 0..2 {
+        let inner = held.list().unwrap().get_as_series(row).unwrap();
+        assert_eq!((inner.len(), inner.null_count()), (1, 1));
+    }
+}
+
+/// The values at the leaves of row `row` of a column of lists or arrays, nulls written `null`.
+fn leaves(series: &Series, row: usize) -> Vec<String> {
+    fn of(value: AnyValue) -> Vec<String> {
+        match value {
+            AnyValue::List(inner) | AnyValue::Array(inner, _) => (0..inner.len())
+                .flat_map(|at| of(inner.get(at).expect("a value")))
+                .collect(),
+            AnyValue::Null => vec!["null".to_owned()],
+            AnyValue::String(text) => vec![text.to_owned()],
+            AnyValue::StringOwned(text) => vec![text.to_string()],
+            other => vec![other.to_string()],
+        }
+    }
+    of(series.get(row).expect("a row"))
+}
+
+/// Python Polars 2.2.0, for `ones(2, dtype)` and `zeros(2, dtype)`:
+/// `Array(Date, 2)` is `[[None, None], [None, None]]`; `Array(Array(Int64, 2), 3)` is six values of the
+/// number in each row; `Array(String, 2)` is `['1', '1']` and `['0', '0']`; `Array(Int64, 1)` is `[1]`
+/// and `[0]`; `Array(Boolean, 3)` is three of `True` and of `False`. The dtype is the one given.
+#[test]
+fn an_array_holds_the_value_of_its_elements_as_many_times_as_it_is_wide_and_nulls_where_they_have_none()
+ {
+    let array = |inner: DataType, width: usize| DataType::Array(Box::new(inner), width);
+    let cases: [(DataType, [&str; 2]); 5] = [
+        (array(DataType::Date, 2), ["null"; 2]),
+        (array(DataType::String, 2), ["1", "0"]),
+        (array(DataType::Int64, 1), ["1", "0"]),
+        (array(DataType::Boolean, 3), ["true", "false"]),
+        (array(array(DataType::Int64, 2), 3), ["1", "0"]),
+    ];
+    for (dtype, [one, zero]) in cases {
+        let expected = |value: &str| {
+            let width = match &dtype {
+                DataType::Array(inner, width) => match inner.as_ref() {
+                    DataType::Array(_, inside) => width * inside,
+                    _ => *width,
+                },
+                _ => unreachable!("an array"),
+            };
+            vec![value.to_owned(); width]
+        };
+        for (id, name, value) in [
+            ("polars.ones", "ones", one),
+            ("polars.zeros", "zeros", zero),
+        ] {
+            let out = made(id, 2, Some(dtype.clone())).unwrap();
+            let held = column(&out, name);
+            assert_eq!(held.dtype(), &dtype, "{id} of {dtype}");
+            for row in 0..2 {
+                assert_eq!(leaves(&held, row), expected(value), "{id} of {dtype}");
+            }
+        }
+    }
+}
+
+/// Python refuses a date, a time, a moment, a length of time, a null, and a struct with a `TypeError`,
+/// `invalid dtype for ones`, before it asks Polars, and the cast of the one to a decimal of a scale that
+/// is its precision, which holds no whole number but 0, fails, while the zero fits.
+#[test]
+fn a_dtype_with_no_one_or_zero_is_refused_as_python_refuses_it() {
+    for dtype in [
+        DataType::Date,
+        DataType::Time,
+        DataType::Datetime(TimeUnit::Microseconds, None),
+        DataType::Duration(TimeUnit::Milliseconds),
+        DataType::Null,
+        DataType::Struct(Vec::new()),
+    ] {
+        for id in ["polars.ones", "polars.zeros"] {
+            let arguments = given("n", count(2)).with("dtype", dtype_argument(dtype.clone()));
+            let refusal = function(id, &arguments).expect_err("no one or zero of the dtype");
+            assert!(
+                refusal.to_string().contains("invalid dtype"),
+                "{id} of {dtype}: {refusal}"
+            );
+        }
+    }
+    let tight = DataType::Decimal(1, 1);
+    let ones = given("n", count(2)).with("dtype", dtype_argument(tight.clone()));
+    assert!(function("polars.ones", &ones).is_err());
+    assert!(made("polars.zeros", 2, Some(tight)).is_ok());
+}
+
+/// A step is lazy: a series made at once is no part of a plan, as for `repeat`.
+#[test]
+fn eager_is_refused() {
+    let arguments = given("n", count(2)).with("eager", flag(true));
+    for id in ["polars.ones", "polars.zeros"] {
+        assert!(function(id, &arguments).is_err(), "{id}");
+    }
+}
+
+/// A count of one value from the table is the rows, the first of a column, as for `repeat`: the count
+/// reads a value of the table's own, `len()`, and a count below nothing is refused when it runs.
+#[test]
+fn the_count_is_the_expression_it_is_given() {
+    let rows = given("n", expression_arg(polars::prelude::len()));
+    let out = selected("polars.ones", &rows, table());
+    assert_eq!(out.shape(), (3, 1));
+    let below = given("n", count(-1));
+    let expr = function("polars.ones", &below).unwrap();
+    assert!(table().lazy().select([expr]).collect().is_err());
+}
+
+// ---- first, last and nth -----------------------------------------------------------------------
+
+fn planned(id: &str, arguments: &Arguments) -> Result<Vec<(String, DataType)>, String> {
+    let expr = function(id, arguments).expect("the start builds");
+    crate::startup::ensure();
+    let mut frame = table().lazy().select([expr]);
+    frame
+        .collect_schema()
+        .map(|schema| {
+            schema
+                .iter()
+                .map(|(name, dtype)| (name.to_string(), dtype.clone()))
+                .collect()
+        })
+        .map_err(|error| error.to_string())
+}
+
+fn places(places: &[i64]) -> Argument {
+    many(places.iter().copied().map(Argument::Integer).collect())
+}
+
+fn column_names(names: &[&str]) -> Argument {
+    many(
+        names
+            .iter()
+            .map(|name| super::build::columns(&[name]))
+            .collect(),
+    )
+}
+
+/// Python gives `a` for `pl.first()` and `c` for `pl.last()`, with the dtype and the values of the
+/// column.
+#[test]
+fn first_and_last_are_the_first_and_the_last_column_of_the_table() {
+    let none = Arguments::new();
+    let first = selected("polars.first", &none, table());
+    assert_eq!(names(&first), ["a"]);
+    assert_eq!(column(&first, "a").dtype(), &DataType::Int64);
+    assert_eq!(first.height(), 3);
+    let last = selected("polars.last", &none, table());
+    assert_eq!(names(&last), ["c"]);
+    assert_eq!(
+        floats(&column(&last, "c")),
+        [Some(1.5), None, Some(2.5)],
+        "the values of the last column"
+    );
+    assert!(planned("polars.first", &none).is_ok());
+}
+
+/// Python gives one value of each column named, `a` as `1` and `c` as `1.5`, for `pl.first("a", "c")`, and
+/// `3` and `2.5` for `pl.last("a", "c")`: `col("a", "c").first()`.
+#[test]
+fn given_names_first_and_last_are_the_first_and_the_last_value_of_the_columns() {
+    let arguments = given("columns", column_names(&["a", "c"]));
+    let first = selected("polars.first", &arguments, table());
+    assert_eq!(names(&first), ["a", "c"]);
+    assert_eq!(first.height(), 1);
+    assert_eq!(floats(&column(&first, "a")), [Some(1.0)]);
+    assert_eq!(floats(&column(&first, "c")), [Some(1.5)]);
+    let last = selected("polars.last", &arguments, table());
+    assert_eq!(floats(&column(&last, "a")), [Some(3.0)]);
+    assert_eq!(floats(&column(&last, "c")), [Some(2.5)]);
+    let one = given("columns", column_names(&["b"]));
+    let last = selected("polars.last", &one, table());
+    assert_eq!(texts(&column(&last, "b")), [Some("z".to_owned())]);
+}
+
+/// Python gives `b` for `nth(1)`, `c` and `a` for `nth(-1, 0)` in that order, `a` and `c` for
+/// `nth(-3, 2)`, and no column for `nth()`.
+#[test]
+fn nth_gives_the_columns_at_the_places_in_the_order_written_counted_from_the_end() {
+    let one = given("indices", places(&[1]));
+    assert_eq!(names(&selected("polars.nth", &one, table())), ["b"]);
+    let back = given("indices", places(&[-1, 0]));
+    let out = selected("polars.nth", &back, table());
+    assert_eq!(names(&out), ["c", "a"]);
+    assert_eq!(column(&out, "c").dtype(), &DataType::Float64);
+    assert_eq!(column(&out, "a").dtype(), &DataType::Int64);
+    let ends = given("indices", places(&[-3, 2]));
+    assert_eq!(names(&selected("polars.nth", &ends, table())), ["a", "c"]);
+    let none = given("indices", places(&[]));
+    assert_eq!(names(&selected("polars.nth", &none, table())).len(), 0);
+    assert_eq!(
+        names(&selected("polars.nth", &Arguments::new(), table())).len(),
+        0
+    );
+}
+
+/// Python refuses a place the table does not hold, `cannot get the 5-th column when schema has 3
+/// columns`, where `strict` is set, which it is unless it is said not to be, and leaves it out where it
+/// is not, down to no column: `nth(5, 0, strict=False)` is `a`.
+#[test]
+fn a_place_the_table_lacks_is_refused_where_strict_and_left_out_where_it_is_not() {
+    for strict in [Argument::Flag(None), flag(true)] {
+        for outside in [3, 5, -4, i64::MAX, i64::MIN] {
+            let arguments = given("indices", places(&[0, outside])).with("strict", strict.clone());
+            let error = planned("polars.nth", &arguments).expect_err("a place the table lacks");
+            assert!(
+                error.contains(&format!("cannot get the {outside}-th column")),
+                "{outside}: {error}"
+            );
+        }
+    }
+    let loose = |list: &[i64]| {
+        planned(
+            "polars.nth",
+            &given("indices", places(list)).with("strict", flag(false)),
+        )
+        .expect("a place the table lacks is left out")
+    };
+    assert_eq!(loose(&[5, 0]), [("a".to_owned(), DataType::Int64)]);
+    assert_eq!(loose(&[0, -4, 2]).len(), 2);
+    assert!(loose(&[3, -4]).is_empty());
+}
+
+/// Python refuses two places that are one column, `duplicate column name b`, wherever the columns are
+/// read, `-1` and `2` of three among them.
+#[test]
+fn two_places_that_are_one_column_are_refused() {
+    for list in [[1, 1], [-1, 2], [0, -3]] {
+        let error =
+            planned("polars.nth", &given("indices", places(&list))).expect_err("one column twice");
+        assert!(error.contains("duplicate column name"), "{list:?}: {error}");
+    }
+}
+
+/// A table of no column holds none for `first` to give, which Python refuses, and `nth` of nothing
+/// gives none.
+#[test]
+fn the_first_column_of_a_table_of_none_is_refused() {
+    let mut frame = DataFrame::empty()
+        .lazy()
+        .select([function("polars.first", &Arguments::new()).unwrap()]);
+    crate::startup::ensure();
+    assert!(frame.collect_schema().is_err());
+}

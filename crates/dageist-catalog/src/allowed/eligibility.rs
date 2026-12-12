@@ -246,6 +246,76 @@ pub fn rule_forbids_a_range_that_cannot_be_made(said: &str) -> Result<(), Refusa
     Err(rule_refusal_because(Rule::RangeIsValid, &said))
 }
 
+/// The refusal of the dtype that `ones` or `zeros` is given, where Python has no one or zero of it,
+/// which Python refuses whatever the rows. `entry` is the function that is given it, and `dtype` the
+/// dtype given.
+///
+/// Python makes the value of a whole number, a float, `Boolean`, text or a decimal that holds it as the number, and
+/// of a list or an array as a list of the value of its elements, which is a null where the elements
+/// have none, so a list of a date is the list of a null. It refuses every other dtype, at the top, with
+/// a `TypeError` before it asks Polars: a date, a time of day, a moment, a length of time, a null, a
+/// struct, and the dtypes the tables have no class of.
+///
+/// # Errors
+///
+/// The rule, as a refusal that says what Python says of the dtype.
+pub fn rule_forbids_a_dtype_with_no_one_or_zero(entry: &str, dtype: &Dtype) -> Result<(), Refusal> {
+    let has_one = matches!(
+        dtype,
+        Dtype::Int8
+            | Dtype::Int16
+            | Dtype::Int32
+            | Dtype::Int64
+            | Dtype::Int128
+            | Dtype::UInt8
+            | Dtype::UInt16
+            | Dtype::UInt32
+            | Dtype::UInt64
+            | Dtype::UInt128
+            | Dtype::Float16
+            | Dtype::Float32
+            | Dtype::Float64
+            | Dtype::Boolean
+            | Dtype::String
+            | Dtype::Decimal(..)
+            | Dtype::List(_)
+            | Dtype::Array(..)
+    );
+    if has_one {
+        return Ok(());
+    }
+    let name = if entry == "polars.ones" {
+        "ones"
+    } else {
+        "zeros"
+    };
+    Err(rule_refusal_because(
+        Rule::OneOrZeroFitsTheDtype,
+        &format!("invalid dtype for `{name}`; found {dtype}"),
+    ))
+}
+
+/// The refusal of a column read by its place that the table does not hold, which the caller has
+/// found: `said` is why, in Polars' words.
+///
+/// # Errors
+///
+/// The rule, as a refusal that says it in its words and which place is refused.
+pub fn rule_forbids_a_column_place_the_table_lacks(said: &str) -> Result<(), Refusal> {
+    Err(rule_refusal_because(Rule::ColumnPlaceIsInTheTable, &said))
+}
+
+/// The refusal of a column read by its place or by its name in the aggregate of a pivot, which the
+/// caller has found: Polars takes `first()` and `nth(0)`, `strict` set or not, there as it takes
+/// `element()`, and refuses every other form of `first`, `last` and `nth`.
+///
+/// # Errors
+///
+/// Always: the caller asks it where it found such a read.
+pub fn rule_forbids_a_column_read_in_a_pivot() -> Result<(), Refusal> {
+    Err(rule_refusal(Rule::PivotAggregateReadsNoColumn))
+}
+
 /// The refusal of a moment made in nanoseconds that nanoseconds do not hold, or of a part that the
 /// rows decide, which Polars panics on, in the words of what it is refused for.
 ///

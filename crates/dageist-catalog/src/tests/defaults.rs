@@ -142,13 +142,20 @@ fn every_default_the_catalogue_writes_is_read_as_the_value_its_kind_holds() {
             let context = format!("{} {}", entry.id().as_str(), parameter.name());
             let value = parameter.default().value();
             match (parameter.kind(), &value) {
-                // The dtype that `int_range` and `to_integer` give is the name Python writes, `Int64`,
-                // which is no value the engine reads: the build gives it where the parameter is not.
+                // The dtype that `int_range`, `to_integer`, `ones` and `zeros` give is the name Python
+                // writes, `Int64` or `Float64`, which is no value the engine reads: the build gives
+                // it where the parameter is not.
                 (Kind::Dtype, DefaultValue::Other) => {
                     assert!(
                         matches!(
                             (entry.id().as_str(), parameter.name()),
-                            ("polars.int_range" | "Expr.str.to_integer", "dtype")
+                            (
+                                "polars.int_range"
+                                    | "Expr.str.to_integer"
+                                    | "polars.ones"
+                                    | "polars.zeros",
+                                "dtype"
+                            )
                         ),
                         "{context}"
                     );

@@ -1,6 +1,7 @@
 //! Walking an expression: its start, then each link after it.
 
 use super::arguments::option_words;
+use super::by_place::{Picked, is_a_value_of_named_columns, is_by_place, picked};
 use super::conditions::{arrays_of_other_widths, structs_of_other_fields, unify};
 use super::counts::{
     broadcast, differs_from_the_receiver_in_number, given_other_than_one_value,
@@ -17,7 +18,8 @@ use super::nulls::{
     starts_from_a_moment_with_a_null_part, starts_from_a_null, with_null_columns_as_literals,
 };
 use super::output_names::{
-    Root, name_after, named_by_col, names_after, picks_by_a_pattern, root_through, start_name,
+    Root, flattens_its_inputs, name_after, named_by_col, names_after, picks_by_a_pattern,
+    root_through, start_name,
 };
 use super::structs::{StructInput, width_after};
 use super::time::{Met, incompatible_bounds, is_folded_into_a_literal, range_class, unit_after};
@@ -37,8 +39,9 @@ use dageist_catalog::allowed::{
     adapted_dtype, adapts_numbers_only, could_be_taken_by_a_number, format_refusal, is_count,
     is_left_unresolved, is_refused_as_a_count, is_required, keeps_its_dtype, key_count_rule,
     operand_adapts, receiver_beside, refusal_of_a_connected_list,
-    rule_forbids_a_folded_function_in_a_join_key, rule_forbids_a_key_known_not_elementwise,
-    rule_forbids_a_moment_nanoseconds_do_not_hold,
+    rule_forbids_a_column_place_the_table_lacks, rule_forbids_a_column_read_in_a_pivot,
+    rule_forbids_a_dtype_with_no_one_or_zero, rule_forbids_a_folded_function_in_a_join_key,
+    rule_forbids_a_key_known_not_elementwise, rule_forbids_a_moment_nanoseconds_do_not_hold,
     rule_forbids_a_parameter_given_more_than_one_value, rule_forbids_a_range_that_cannot_be_made,
     rule_refusal, rule_refusal_because, unknown_dtype,
 };
@@ -53,6 +56,19 @@ use dageist_engine_contract::{
 use std::borrow::Cow;
 
 impl Walker<'_> {
+    /// Whether `expression` starts from a call that picks no column of the table, as `nth()` does
+    /// and a place that `strict` set to false leaves out does: Polars makes no expression of it.
+    fn starts_from_no_column(&self, expression: &Expression) -> bool {
+        matches!(
+            expression.start(),
+            Start::Call(start)
+                if matches!(
+                    picked(start, self.read_against(), self.in_a_pivot_aggregate()),
+                    Some(Picked::Columns(names)) if names.is_empty()
+                )
+        )
+    }
+
     /// Walks `expression`, which a position holds when `held` says whether it ends
     /// the predicate there, and which is an argument of a call otherwise.
     pub(super) fn expression(
@@ -60,7 +76,29 @@ impl Walker<'_> {
         expression: &Expression,
         held: Option<bool>,
     ) -> Result<Operand, EngineError> {
+        self.expression_depth += 1;
+        let walked = self.expression_inside(expression, held);
+        self.expression_depth -= 1;
+        // What an expression gave the last time it was walked is what the names of what holds it follow:
+        // a join's `on` is walked twice, against each table, and the second walk says its own.
+        if let Ok(operand) = &walked {
+            let at = std::ptr::from_ref(expression) as usize;
+            if operand.gives_none {
+                self.gave_none.insert(at);
+            } else {
+                self.gave_none.remove(&at);
+            }
+        }
+        walked
+    }
+
+    fn expression_inside(
+        &mut self,
+        expression: &Expression,
+        held: Option<bool>,
+    ) -> Result<Operand, EngineError> {
         let none_before = self.gave_no_expression;
+        let not_known_at_the_start = self.not_known.clone();
         let not_known_before = self.not_known.is_some();
         let undecided_before = self.undecided_folds;
         let repeated_before = self.repeated_comparisons;
@@ -95,6 +133,7 @@ impl Walker<'_> {
             full: None,
             opaque: None,
             name: None,
+            gives_none: false,
         };
         // Whether the chain starts from a connected list, which the words of a refusal then say.
         let from_a_list =
@@ -115,6 +154,16 @@ impl Walker<'_> {
                 self.path.pop();
             }
             Start::Input(_) | Start::Hole => {}
+        }
+        // Whether the start is a call given what gives no expression that it does not leave out.
+        let start_given_none = matches!(
+            expression.start(),
+            Start::Call(start) if gives_none_given(start, &start_arguments, false)
+        );
+        // The operands as they stand in the call, which a struct pairs with its inputs by position.
+        let all_start_arguments = start_arguments.clone();
+        if !start_given_none && let Start::Call(start) = expression.start() {
+            start_arguments = without_what_is_left_out(start, start_arguments);
         }
         let Some(context) = context else {
             self.blind("no named position holds the expression");
@@ -197,7 +246,7 @@ impl Walker<'_> {
                     .start_dtype(start)
                     .and_then(|dtype| Fields::of_dtype(&dtype));
                 let inputs_made: Vec<StructInput> =
-                    self.struct_inputs_made(start, &start_arguments);
+                    self.struct_inputs_made(start, &all_start_arguments);
                 let input_names: Vec<Input<'_>> = inputs_made
                     .iter()
                     .map(|input| {
@@ -254,6 +303,12 @@ impl Walker<'_> {
                     } else {
                         chosen.giving_many()
                     }
+                } else {
+                    chosen
+                };
+                // The first or the last value of the columns named is one value for each of them.
+                let chosen = if is_a_value_of_named_columns(start) {
+                    chosen.giving_one()
                 } else {
                     chosen
                 };
@@ -415,6 +470,79 @@ impl Walker<'_> {
                         verdict = Verdict::Refused(refusal);
                     }
                 }
+                // The first or the last value of the columns named is what Python makes it: `col` of
+                // them followed by `first` or `last`, so the call it is made of stands where the start
+                // does, which the tables of the call after a column say.
+                if verdict.is_allowed()
+                    && is_a_value_of_named_columns(start)
+                    && let Some(class) = class
+                    && let Some(made_of) =
+                        dageist_catalog::entry(if start.entry_id() == "polars.first" {
+                            "Expr.first"
+                        } else {
+                            "Expr.last"
+                        })
+                    && let Verdict::Refused(refusal) = allowed::offer(
+                        made_of,
+                        &OfferPlace::new(
+                            context,
+                            After::Value {
+                                dtype: class,
+                                shape: Shape::Many,
+                            },
+                        ),
+                        &Chosen::default(),
+                        self.questions,
+                    )?
+                {
+                    verdict = Verdict::Refused(refusal);
+                }
+                // What these starts give is the dtype of the column the table holds, or the one the
+                // call is given, in full: the unit, the zone, the precision and the elements of a list
+                // or an array that the class of the tables does not say.
+                if let Verdict::Allowed(allowance) = &verdict
+                    && matches!(
+                        start.entry_id(),
+                        "polars.row_index"
+                            | "polars.ones"
+                            | "polars.zeros"
+                            | "polars.first"
+                            | "polars.last"
+                            | "polars.nth"
+                    )
+                    && let Some(exact) = self.start_dtype(start)
+                {
+                    verdict = Verdict::Allowed(
+                        allowance
+                            .clone()
+                            .with_result_dtype(ResultDtype::of_dtype(exact.into_owned())),
+                    );
+                }
+                // A column read by its place that the table does not hold, and a dtype that Python has
+                // no one or zero of, are refused whatever the rows.
+                if !refused_by_a_rule(&verdict)
+                    && let Some(Picked::Refused(said)) =
+                        picked(start, self.read_against(), self.in_a_pivot_aggregate())
+                    && let Err(refusal) = rule_forbids_a_column_place_the_table_lacks(&said)
+                {
+                    verdict = Verdict::Refused(refusal);
+                }
+                if !refused_by_a_rule(&verdict)
+                    && is_by_place(start.entry_id())
+                    && picked(start, self.read_against(), self.in_a_pivot_aggregate())
+                        == Some(Picked::ReadsAColumn)
+                    && let Err(refusal) = rule_forbids_a_column_read_in_a_pivot()
+                {
+                    verdict = Verdict::Refused(refusal);
+                }
+                if !refused_by_a_rule(&verdict)
+                    && matches!(start.entry_id(), "polars.ones" | "polars.zeros")
+                    && let Some(Value::Dtype(dtype)) = start.argument("dtype")
+                    && let Err(refusal) =
+                        rule_forbids_a_dtype_with_no_one_or_zero(start.entry_id(), dtype.as_dtype())
+                {
+                    verdict = Verdict::Refused(refusal);
+                }
                 match &verdict {
                     Verdict::Refused(refusal) => self.refuse(refusal, false),
                     Verdict::Allowed(allowance) => {
@@ -430,7 +558,9 @@ impl Walker<'_> {
                         }
                         // An expansion has a dtype for each column, so whether it
                         // may end is not known, whatever the table measured.
-                        if Self::names_several(start) && last_end == Some(Ending::Allowed) {
+                        if (Self::names_several(start) || self.picks_other_than_one(start))
+                            && last_end == Some(Ending::Allowed)
+                        {
                             last_end = Some(Ending::NotKnown(Unknown::TheStartsDtype));
                         }
                         // The two expressions of a correlation, a covariance and an angle are as
@@ -605,21 +735,38 @@ impl Walker<'_> {
         // says. A struct is named as the first value it is made of, as the walk found it.
         let mut name: Option<String> = match expression.start() {
             Start::Call(start) if start.entry_id() == "polars.struct" => start_given,
-            start => start_name(start, expression.links(), self.questions)?,
+            start => start_name(start, expression.links(), self.reading())?,
         };
         // The names the chain gives at its start and after each link, in the order of its calls.
         // A `col` that names several columns gives the name of each, where a pattern gives names the
         // walk does not read, and what follows a pattern gives as many columns as it does.
         let mut listed: Option<Vec<String>> = match expression.start() {
             Start::Call(start) if start.entry_id() == "polars.col" => named_by_col(start),
+            // The columns a place picks are named as the table names them, where it is known.
+            Start::Call(start) if is_by_place(start.entry_id()) => {
+                match picked(start, self.read_against(), self.in_a_pivot_aggregate()) {
+                    Some(Picked::Columns(names)) => Some(names),
+                    _ => None,
+                }
+            }
             _ => name.clone().map(|held| vec![held]),
         };
-        let mut listed_is_open = picks_by_a_pattern(expression.start());
+        let mut listed_is_open = picks_by_a_pattern(expression.start())
+            || matches!(expression.start(), Start::Call(start)
+                if is_by_place(start.entry_id()) && listed.is_none());
+        // What is given what gives no expression, and does not leave it out, gives no column.
+        if start_given_none {
+            listed = Some(Vec::new());
+        }
         let mut held_names: Vec<Option<Vec<String>>> = vec![listed.clone()];
         let mut folds_to_a_repeat = false;
-        // Whether a link unnests a struct that has no field: it gives no expression, and what
-        // follows it is none either.
-        let mut gives_no_expression = false;
+        // Whether the start picks no column, or is a call given what gives no expression that it does
+        // not leave out.
+        let start_gives_none = self.starts_from_no_column(expression) || start_given_none;
+        let mut gives_no_expression = start_gives_none;
+        // Whether what an earlier call was given gives no expression, which makes what follows none
+        // as well.
+        let mut arguments_gave_none = false;
         // Whether the value the chain has so far is a null: a null literal, a moment made with a
         // null part, and a condition whose values are all nulls are, and what keeps a null keeps it.
         let mut null_so_far = starts_from_a_null(expression)
@@ -660,12 +807,9 @@ impl Walker<'_> {
         let mut untyped_number = open;
         for (at, link) in expression.links().iter().enumerate() {
             self.path.push(Segment::Link(at));
-            let none_before_the_arguments = self.gave_no_expression;
-            let arguments = self.arguments(link, values_end)?;
-            // A call given what expands to no expression is made as if it were not there, so what
-            // it gives is not told, nor is what follows it.
-            if self.gave_no_expression > none_before_the_arguments {
-                gives_no_expression = true;
+            // What follows a start, or a call given an expression, that gives no expression is none
+            // either.
+            if start_gives_none || arguments_gave_none {
                 calls.push(Standing::not_asked());
                 held_fields.push(None);
                 held_names.push(None);
@@ -673,6 +817,20 @@ impl Walker<'_> {
                 self.path.pop();
                 continue;
             }
+            let arguments = self.arguments(link, values_end)?;
+            // A call given what gives no expression is made as if it were not there, so what it gives
+            // is not told, nor is what follows it, unless it leaves that input out.
+            if gives_none_given(link, &arguments, true) {
+                gives_no_expression = true;
+                arguments_gave_none = true;
+                calls.push(Standing::not_asked());
+                held_fields.push(None);
+                held_names.push(None);
+                cur = Cur::Dead;
+                self.path.pop();
+                continue;
+            }
+            let arguments = without_what_is_left_out(link, arguments);
             if let Some((_, operand)) = arguments.iter().find(|(name, _)| name == "statement") {
                 values_open.push(
                     operand.loose.is_some()
@@ -722,11 +880,15 @@ impl Walker<'_> {
                 Fold::Kept => {}
             }
             let fields_followed: Option<Fields> = fields.map(|at| self.fieldsets[at.0].clone());
-            gives_no_expression |= link.entry_id() == "Expr.struct.unnest"
-                && fields_followed.as_ref().is_some_and(Fields::is_empty);
+            if link.entry_id() == "Expr.struct.unnest"
+                && fields_followed.as_ref().is_some_and(Fields::is_empty)
+            {
+                gives_no_expression = true;
+                arguments_gave_none = true;
+            }
             let name_before = name.clone();
             // The column whose name `name.keep` keeps: the first the expression reads up to this call.
-            let root = root_through(expression, at + 1);
+            let root = root_through(expression, at + 1, self.reading());
             let entry = admitted_entry(link);
             // The difference of one value is a null, as nothing comes before it.
             let null_kept = (null_so_far
@@ -831,6 +993,22 @@ impl Walker<'_> {
                 .and_then(allowed::Allowance::width)
                 .or_else(|| width_after(width, &standing));
             zone = self.zone_after(entry, zone, &standing);
+            // A condition is named for its first value as that value is walked, where the walk gives the
+            // value a name; where it gives none the name taken at the start stands.
+            if link.entry_id() == "When.then"
+                && matches!(expression.start(), Start::Call(start) if start.entry_id() == "polars.when")
+                && !gives_no_expression
+                && held_names.len() == 1
+                && let Some((_, value)) = arguments
+                    .iter()
+                    .find(|(parameter, _)| parameter == "statement")
+                && let Some(at) = value.name
+            {
+                let said = self.names[at.0].clone();
+                name = Some(said.clone());
+                listed = Some(vec![said]);
+                held_names[0].clone_from(&listed);
+            }
             name = name_after(link, name, fields_followed.as_ref(), &root);
             // An unnest of a struct whose fields are not known gives as many columns as it has.
             listed_is_open |= link.entry_id() == "Expr.struct.unnest" && fields_followed.is_none();
@@ -993,6 +1171,11 @@ impl Walker<'_> {
             } => Some(*count),
             _ => None,
         };
+        // What gives no expression is no column, so it is named by nothing it writes, an alias after
+        // what gives none included.
+        if gives_no_expression {
+            name = None;
+        }
         let held_here = held.is_some() && context == Context::step(Outer::Select);
         // The keys of a group by are as many as one another as the items of a select are.
         let held_place = (held_here
@@ -1043,8 +1226,16 @@ impl Walker<'_> {
         // judge, and what holds it cannot be told without it.
         if gives_no_expression {
             self.gave_no_expression += 1;
-            self.blind("an unnest of a struct that has no field gives no expression");
-            return Ok(unsaid);
+            // What holds it leaves it out or gives none itself, so what it did not know does not
+            // matter, and it is told where nothing holds it.
+            self.not_known = not_known_at_the_start;
+            if self.expression_depth == 1 && !self.none_is_left_out {
+                self.blind("an unnest of a struct that has no field, or a start that picks no column, gives no expression");
+            }
+            return Ok(Operand {
+                gives_none: true,
+                ..unsaid
+            });
         }
         let decimal = match expression.start() {
             Start::Call(start) if expression.links().is_empty() => self.start_decimal(start),
@@ -1085,6 +1276,7 @@ impl Walker<'_> {
                     None
                 },
                 name: name_at,
+                gives_none: false,
             },
             Cur::Condition {
                 values,
@@ -1124,7 +1316,8 @@ impl Walker<'_> {
                 fields: None,
                 full: None,
                 opaque: None,
-                name: None,
+                name: name_at,
+                gives_none: false,
                 // The width the arrays among the values share, where they are of one.
                 width: widths
                     .iter()
@@ -2326,4 +2519,97 @@ fn is_of_another_dtype(
         }
         _ => false,
     }
+}
+
+/// Whether a rule refused the verdict: its words are the reason there, and no other rule's replace
+/// them, where the tables' own refusal, which only says what Polars said, is replaced by the rule that
+/// names the cause.
+fn refused_by_a_rule(verdict: &Verdict) -> bool {
+    matches!(
+        verdict,
+        Verdict::Refused(refusal) if matches!(refusal.source(), dageist_engine_contract::RefusalSource::Rule(_))
+    )
+}
+
+/// What gives no expression: a start that picks no column, an unnest of a struct of no field, a call
+/// given one of them as an argument, and what follows any of these. Polars makes a call again for each
+/// column an input expands into, so an input of no column makes none of it, where no other input
+/// expands to several columns. Where Polars takes the columns of all a call's inputs as its inputs it
+/// leaves such an input out instead, and the walk does so for the arguments of the functions that
+/// flatten their inputs, where an argument, or the receiver of `list.concat`, gives an expression, and
+/// for the predicates and the constraints of a condition or a filter where they are more than one,
+/// which Python joins with `all_horizontal`. One predicate alone, with no constraint, is the condition
+/// itself, and one that gives no expression makes the call give none. A function that starts an
+/// expression, flattens its inputs and is given only inputs that give none gives none for the walk
+/// too, where Polars answers function by function. Polars flattens the keys of a window's order where
+/// they are more than one, and the receiver of `list.concat`, as well, and there the walk still gives
+/// none (#419).
+fn gives_none_given(call: &Call, operands: &[(String, Operand)], is_link: bool) -> bool {
+    let joined = |name: &str| matches!(name, "predicates" | "constraints");
+    let none_beside_the_joined = operands
+        .iter()
+        .any(|(name, operand)| operand.gives_none && !(joins_its_predicates(call) && joined(name)));
+    if none_beside_the_joined {
+        // What a method that flattens its inputs follows is one of them, and it picks a column.
+        return !flattens_its_inputs(call.entry_id())
+            || (!is_link && operands.iter().all(|(_, operand)| operand.gives_none));
+    }
+    // Only what is joined gives none: one predicate alone, no constraint, is the condition itself.
+    joins_its_predicates(call)
+        && operands.iter().any(|(_, operand)| operand.gives_none)
+        && members_joined(call) == 1
+}
+
+/// The operands of the call that it does not leave out, each as it stands in the call: one that is
+/// left out moves none of the others, but for the functions that take a first expression as `exprs`
+/// and the others as `more_exprs`, where the first that is left stands as the first, as Python's own
+/// call takes its inputs.
+fn without_what_is_left_out(
+    call: &Call,
+    operands: Vec<(String, Operand)>,
+) -> Vec<(String, Operand)> {
+    let mut kept: Vec<(String, Operand)> = operands
+        .into_iter()
+        .filter(|(_, operand)| !operand.gives_none)
+        .collect();
+    if flattens_its_inputs(call.entry_id())
+        && !kept.iter().any(|(name, _)| name == "exprs")
+        && let Some((name, _)) = kept.iter_mut().find(|(name, _)| name == "more_exprs")
+    {
+        "exprs".clone_into(name);
+    }
+    kept
+}
+
+/// Whether the call leaves out what gives no expression of the arguments it takes as its predicates:
+/// it joins them, and is given more than one.
+pub(super) fn leaves_none_out(call: &Call) -> bool {
+    joins_its_predicates(call) && members_joined(call) > 1
+}
+
+/// Whether the call takes predicates and constraints, which Python joins with `all_horizontal`.
+fn joins_its_predicates(call: &Call) -> bool {
+    let parameters = admitted_entry(call).parameters();
+    parameters
+        .iter()
+        .any(|parameter| parameter.name() == "predicates")
+        && parameters
+            .iter()
+            .any(|parameter| parameter.name() == "constraints")
+}
+
+/// How many predicates and constraints the call is given.
+fn members_joined(call: &Call) -> usize {
+    let predicates = match call.argument("predicates") {
+        Some(Value::Many(items)) => items.len(),
+        Some(_) => 1,
+        None => 0,
+    };
+    let constraints = match call.argument("constraints") {
+        Some(Value::Pairs(pairs)) => pairs.len(),
+        Some(Value::Many(items)) => items.len(),
+        Some(_) => 1,
+        None => 0,
+    };
+    predicates + constraints
 }

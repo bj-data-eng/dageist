@@ -18695,6 +18695,35 @@
       "parameters": []
     },
     {
+      "id": "polars.first",
+      "applies": "function",
+      "grouped": null,
+      "family": "start",
+      "name": "first",
+      "hint": "the first column of the table",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "columns",
+          "shown": "columns",
+          "label": "columns",
+          "kind": {
+            "kind": "column"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "empty"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": false
+        }
+      ]
+    },
+    {
       "id": "polars.format",
       "applies": "function",
       "grouped": null,
@@ -18920,6 +18949,35 @@
             "kind": "flag",
             "value": false
           },
+          "position": null,
+          "offered": false
+        }
+      ]
+    },
+    {
+      "id": "polars.last",
+      "applies": "function",
+      "grouped": null,
+      "family": "start",
+      "name": "last",
+      "hint": "the last column of the table",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "columns",
+          "shown": "columns",
+          "label": "columns",
+          "kind": {
+            "kind": "column"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "empty"
+          },
+          "defaultSetting": null,
           "position": null,
           "offered": false
         }
@@ -19236,6 +19294,124 @@
       ]
     },
     {
+      "id": "polars.nth",
+      "applies": "function",
+      "grouped": null,
+      "family": "start",
+      "name": "nth",
+      "hint": "the columns at the places counted, from the end where a place is below nothing",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "indices",
+          "shown": "indices",
+          "label": "places",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
+          },
+          "shape": {
+            "shape": "many"
+          },
+          "default": {
+            "kind": "empty"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "strict",
+          "shown": "strict",
+          "label": "every place is in the table",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": true
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "polars.ones",
+      "applies": "function",
+      "grouped": null,
+      "family": "start",
+      "name": "ones",
+      "hint": "a column of ones, a number of them",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "n",
+          "shown": "n",
+          "label": "times",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "dtype",
+          "shown": "dtype",
+          "label": "as dtype",
+          "kind": {
+            "kind": "dtype"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "other"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "eager",
+          "shown": "eager",
+          "label": "as a series",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": false
+        }
+      ]
+    },
+    {
       "id": "polars.repeat",
       "applies": "function",
       "grouped": null,
@@ -19500,6 +19676,41 @@
             "kind": "integer",
             "value": 1,
             "shown": "1"
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "polars.row_index",
+      "applies": "function",
+      "grouped": null,
+      "family": "start",
+      "name": "row_index",
+      "hint": "the place of each row, counted from 0, under a name",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "name",
+          "shown": "name",
+          "label": "named",
+          "kind": {
+            "kind": "value",
+            "type": "string"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "text",
+            "value": "index"
+          },
+          "defaultSetting": {
+            "kind": "text",
+            "value": "index",
+            "shown": "index"
           },
           "position": null,
           "offered": true
@@ -19912,6 +20123,73 @@
           "defaultSetting": null,
           "position": null,
           "offered": true
+        }
+      ]
+    },
+    {
+      "id": "polars.zeros",
+      "applies": "function",
+      "grouped": null,
+      "family": "start",
+      "name": "zeros",
+      "hint": "a column of zeros, a number of them",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "n",
+          "shown": "n",
+          "label": "times",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "dtype",
+          "shown": "dtype",
+          "label": "as dtype",
+          "kind": {
+            "kind": "dtype"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "other"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "eager",
+          "shown": "eager",
+          "label": "as a series",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": false
         }
       ]
     }

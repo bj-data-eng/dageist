@@ -2,6 +2,7 @@
 //! Polars reads as one value.
 
 use super::arguments::option_words;
+use super::by_place::is_a_value_of_named_columns;
 use super::literals::cast_literal;
 use super::nulls::is_an_untyped_null;
 use super::whole_numbers::{is_a_replacement, whole_value};
@@ -1083,7 +1084,7 @@ pub(super) fn given_values_beside_a_literal<'a>(
 }
 
 pub(super) fn is_one_value(call: &Call) -> bool {
-    ONE_VALUE.contains(&call.entry_id())
+    ONE_VALUE.contains(&call.entry_id()) || is_a_value_of_named_columns(call)
 }
 
 /// Whether the call takes some of the values it follows, so that how many it gives is for the data

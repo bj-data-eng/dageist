@@ -19,6 +19,7 @@
 //! on, and the walk says it cannot tell.
 
 mod arguments;
+mod by_place;
 mod chain;
 mod conditions;
 pub(super) mod counts;
@@ -280,6 +281,9 @@ impl Step {
             zones: Vec::new(),
             fieldsets: Vec::new(),
             gave_no_expression: 0,
+            expression_depth: 0,
+            gave_none: std::collections::HashSet::new(),
+            none_is_left_out: false,
             undecided_folds: 0,
             repeated_comparisons: 0,
             keyed_unnests: 0,
@@ -435,6 +439,11 @@ struct Operand {
     opaque: Option<Opaque>,
     /// The name it is written under, where the chain knows it.
     name: Option<NameAt>,
+    /// Whether it is what gives no expression: what picks no column, an unnest of a struct of no field, a
+    /// call given what gives none that is not left out, a function that starts an expression, flattens its
+    /// inputs and is given only what gives none, and what follows any of them. What stands at a position
+    /// no context names is not told, and is false.
+    gives_none: bool,
 }
 
 /// The dtype in full that the walk holds once, by its place in the list, as it holds a name: what an
@@ -580,6 +589,14 @@ struct Walker<'a> {
     fieldsets: Vec<Fields>,
     /// How many expressions gave no expression: an unnest of a struct that has no field.
     gave_no_expression: usize,
+    /// How many expressions the walk is inside of, the one it walks and the ones that hold it.
+    expression_depth: usize,
+    /// The addresses of the expressions of the document that gave no expression, which the names
+    /// of what flattens its inputs follow, as the arguments it leaves out do.
+    gave_none: std::collections::HashSet<usize>,
+    /// Whether the call whose arguments are walked leaves out what gives no expression: a condition, a
+    /// filter or a step that joins its predicates and constraints and is given more than one.
+    none_is_left_out: bool,
     /// How many comparisons of missing values with a number that some dtype cannot hold the walk met
     /// whose dtype of what is compared it could not use, as that is one value, whose dtype decides
     /// what Polars does and which a limit of the fuzz tests covers, or is not known.

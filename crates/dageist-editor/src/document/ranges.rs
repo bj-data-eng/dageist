@@ -49,7 +49,9 @@ pub(super) fn made_by(
         "polars.linear_space" => RangeRequest::LinearSpace {
             samples: bound("num_samples"),
         },
-        "polars.repeat" => RangeRequest::Repeat { count: bound("n") },
+        "polars.repeat" | "polars.ones" | "polars.zeros" => {
+            RangeRequest::Repeat { count: bound("n") }
+        }
         "polars.date_range" => RangeRequest::Date(temporal_range(call)),
         "polars.datetime_range" => RangeRequest::Datetime {
             range: temporal_range(call),

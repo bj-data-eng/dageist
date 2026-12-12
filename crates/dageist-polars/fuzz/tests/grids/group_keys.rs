@@ -35,13 +35,15 @@ use super::panic_support::{Cell, Kind, Verdict, items, polars_of, ran, sort, tab
 use super::support;
 
 const RUNNING_SUM_OVER_LITERAL: &str = "the running sum of a literal over a literal";
-const RUNNING_SUM_CALLS: [&str; 6] = [
+const RUNNING_SUM_CALLS: [&str; 8] = [
     "polars.date_range",
     "polars.datetime_range",
     "polars.int_range",
     "polars.linear_space",
+    "polars.ones",
     "polars.repeat",
     "polars.time_range",
+    "polars.zeros",
 ];
 
 /// What finishes the group by.
@@ -164,6 +166,8 @@ pub(super) fn made(entry: &Entry) -> Result<Value, String> {
             "polars.repeat",
             json!({ "value": whole(1), "n": whole(3), "dtype": dtype("Int64") }),
         ),
+        // The ones and the zeros are a repeat of the value, whose dtype Python gives.
+        "polars.ones" | "polars.zeros" => calls(entry.id().as_str(), json!({ "n": whole(3) })),
         "polars.linear_space" => calls(
             "polars.linear_space",
             json!({ "start": whole(0), "end": whole(1), "num_samples": whole(3) }),
@@ -993,7 +997,6 @@ fn known() -> Vec<Known<Kind>> {
     .saying("the tables hold nothing for polars.struct"),
     ];
     known.extend(known_values_polars_does_not_write());
-    #[cfg(windows)]
     known.push(
         Known::new(
             Kind::Differs,
@@ -1002,10 +1005,14 @@ fn known() -> Vec<Known<Kind>> {
                 .one_of("call", RUNNING_SUM_CALLS)
                 .one_of("finish", ["len", "an aggregate of a literal", "no aggregate"])
                 .is("table", "3 rows"),
-            "the Polars window reads key values it did not write (#345). On Windows, two in-process \
-             runs can return different keys and numbers of groups when the finish reads no column",
+            "the Polars window reads key values it did not write, bytes of memory that differ from one \
+             process to the next, where the build of Polars main gives one key for every row. On \
+             Windows, two in-process runs can return different keys and numbers of groups when the \
+             finish reads no column; elsewhere two in-process runs most often return the same keys \
+             and by chance do not (#292)",
         )
-        .saying_one_of(&["the engine's values are not those of Polars", "the engine keeps"]),
+        .saying_one_of(&["the engine's values are not those of Polars", "the engine keeps"])
+        .shared(),
     );
     known
 }
@@ -1016,12 +1023,13 @@ fn a_group_by_of_keys_typed_in_is_held_to_polars_beside_every_finish() {
         "group_keys::a_group_by_of_keys_typed_in_is_held_to_polars_beside_every_finish";
     support::in_fresh_process(TEST, Vec::new, || {
         std::panic::set_hook(Box::new(|_| {}));
-        let verdicts = super::panic_support::grid_in_a_process_of_its_own::<Point>("group-keys")
-            .axis(calls(), |point, entry| point.call = Some(*entry))
-            .axis(keys(), |point, keys| point.keys = Some(*keys))
-            .axis(finishes(), |point, finish| point.finish = Some(*finish))
-            .axis(rows(), |point, rows| point.rows = Some(*rows))
-            .judge(judged);
+        let verdicts =
+            super::panic_support::grid_in_a_process_of_its_own::<Point>("group-keys-typed-in")
+                .axis(calls(), |point, entry| point.call = Some(*entry))
+                .axis(keys(), |point, keys| point.keys = Some(*keys))
+                .axis(finishes(), |point, finish| point.finish = Some(*finish))
+                .axis(rows(), |point, rows| point.rows = Some(*rows))
+                .judge(judged);
         drop(std::panic::take_hook());
         verdicts.assert_agree(&known(), 100);
     });

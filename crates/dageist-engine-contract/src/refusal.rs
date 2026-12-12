@@ -533,20 +533,37 @@ pub enum Rule {
     /// holds, and an expression that gives the same list on every table is left to Polars as well
     /// (#258).
     ReplacementListsHoldNoNull,
-    /// `alias` is no part of a join's key: Polars refuses it, `'alias' is not allowed in a join
-    /// key, use 'with_columns' first`, wherever it stands in the key, whatever the rows, in both its
-    /// engines, on a table with rows or none. The name methods are no alias and a key may hold them.
+    /// `alias` is no part of a join's key, nor are `row_index`, `ones` and `zeros`, which Python
+    /// makes with an alias: Polars refuses it wherever it stands in the key, whatever the rows, and
+    /// says of an `alias` `'alias' is not allowed in a join key, use 'with_columns' first`. The
+    /// name methods are no alias, and a key may hold them after a column it reads.
     AliasIsNoJoinKey,
     /// `name.keep` is asked of an expression that reads a column: Polars finds the name it keeps in
     /// the first column the expression reads, and refuses one that reads none, a number typed in,
     /// the count of rows or a range of numbers typed in, with "`name.keep_name` expected at least
     /// one column name", whatever the rows, in both its engines, on a table with rows or none.
     NameKeepNeedsAColumn,
+    /// A column read by its place is one the table holds: `first` and `last` need a column, and
+    /// `nth` is given places from minus the number of columns to one less than that number, unless
+    /// `strict` is false and it leaves out the places the table does not hold. Polars refuses any
+    /// other, "cannot get the n-th column when schema has m columns", whatever the rows.
+    ColumnPlaceIsInTheTable,
+    /// `ones` and `zeros` are given a dtype Python has a one or a zero for: a whole number, a
+    /// float, `Boolean`, text, a decimal that holds the value, or a list or an array of them.
+    /// Python has none for a date, a moment, a time of day, a length of time, `Null`, `Binary`,
+    /// `Categorical`, `Enum` or a struct, and refuses it before it asks Polars, whatever the rows.
+    /// A list or an array of a dtype that has none is taken by Python, which fills it with nulls.
+    OneOrZeroFitsTheDtype,
+    /// A pivot's aggregate reads the values it aggregates with `element()` and no column, by its
+    /// name or by its place: Polars takes `first()` and `nth(0)`, `strict` set or not, there as it
+    /// takes `element()`, and refuses every other form of `first`, `last` and `nth`, whatever the
+    /// rows.
+    PivotAggregateReadsNoColumn,
 }
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 88] = [
+    pub const ALL: [Self; 91] = [
         Self::AliasIsNoJoinKey,
         Self::AngleIsNotOfAStruct,
         Self::AppendWithoutUpcastMeetsOneDtype,
@@ -555,6 +572,7 @@ impl Rule {
         Self::ArrayCutKeepsItsDtype,
         Self::ArraysMeetAtOneWidth,
         Self::BoundNeedsADtype,
+        Self::ColumnPlaceIsInTheTable,
         Self::ConcatArrMeetsOneDtype,
         Self::ConditionPredicateIsBoolean,
         Self::DecimalScaleIsInRange,
@@ -597,11 +615,13 @@ impl Rule {
         Self::NanosecondMomentIsHeld,
         Self::NanosecondMomentHasAYear,
         Self::OneColumnIsNeeded,
+        Self::OneOrZeroFitsTheDtype,
         Self::OpenNumberIsNotFloorDividedByANull,
         Self::OverlappingIsNotLeftmost,
         Self::ParameterTakesOneValue,
         Self::PatternIsValid,
         Self::PivotAggregateGivesOneValue,
+        Self::PivotAggregateReadsNoColumn,
         Self::PlaceIsNotAStruct,
         Self::RangeIsValid,
         Self::ReplacementListMeetsThePatterns,
@@ -641,6 +661,9 @@ impl Rule {
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
+            Self::ColumnPlaceIsInTheTable => "column-place-is-in-the-table",
+            Self::OneOrZeroFitsTheDtype => "one-or-zero-fits-the-dtype",
+            Self::PivotAggregateReadsNoColumn => "pivot-aggregate-reads-no-column",
             Self::PivotAggregateGivesOneValue => "pivot-aggregate-gives-one-value",
             Self::ConditionPredicateIsBoolean => "condition-predicate-is-boolean",
             Self::DecimalScaleIsInRange => "decimal-scale-is-in-range",

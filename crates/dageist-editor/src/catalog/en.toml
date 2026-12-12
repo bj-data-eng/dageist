@@ -2714,6 +2714,74 @@ label = "as dtype"
 name = "eager"
 label = "as a series"
 
+[entries."polars.row_index"]
+name = "row_index"
+hint = "the place of each row, counted from 0, under a name"
+
+[entries."polars.row_index".parameters.name]
+name = "name"
+label = "named"
+
+[entries."polars.ones"]
+name = "ones"
+hint = "a column of ones, a number of them"
+
+[entries."polars.ones".parameters.n]
+name = "n"
+label = "times"
+
+[entries."polars.ones".parameters.dtype]
+name = "dtype"
+label = "as dtype"
+
+[entries."polars.ones".parameters.eager]
+name = "eager"
+label = "as a series"
+
+[entries."polars.zeros"]
+name = "zeros"
+hint = "a column of zeros, a number of them"
+
+[entries."polars.zeros".parameters.n]
+name = "n"
+label = "times"
+
+[entries."polars.zeros".parameters.dtype]
+name = "dtype"
+label = "as dtype"
+
+[entries."polars.zeros".parameters.eager]
+name = "eager"
+label = "as a series"
+
+[entries."polars.first"]
+name = "first"
+hint = "the first column of the table"
+
+[entries."polars.first".parameters.columns]
+name = "columns"
+label = "columns"
+
+[entries."polars.last"]
+name = "last"
+hint = "the last column of the table"
+
+[entries."polars.last".parameters.columns]
+name = "columns"
+label = "columns"
+
+[entries."polars.nth"]
+name = "nth"
+hint = "the columns at the places counted, from the end where a place is below nothing"
+
+[entries."polars.nth".parameters.indices]
+name = "indices"
+label = "places"
+
+[entries."polars.nth".parameters.strict]
+name = "strict"
+label = "every place is in the table"
+
 [entries."polars.element"]
 name = "element"
 hint = "each value of the cell being combined"

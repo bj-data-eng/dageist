@@ -4761,6 +4761,19 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Function,
     },
     Entry {
+        id: EntryId("polars.first"),
+        family: Family::Start,
+        accepts: &[],
+        parameters: &[
+            // Python reads the names of columns, which it then takes the first value of; the
+            // editor offers `polars.col` and `Expr.first` for that, and this entry is the first
+            // column of the table.
+            starred("columns", Kind::Column).not_offered(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Function,
+    },
+    Entry {
         id: EntryId("polars.format"),
         family: Family::Start,
         accepts: &[],
@@ -4792,6 +4805,17 @@ pub(super) const ENTRIES: &[Entry] = &[
             optional("step", Kind::Value(ValueType::Integer), Shape::One, "1"),
             optional("dtype", Kind::Dtype, Shape::One, "Int64").keyword_only(),
             flag("eager", "False").keyword_only().not_offered(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Function,
+    },
+    Entry {
+        id: EntryId("polars.last"),
+        family: Family::Start,
+        accepts: &[],
+        parameters: &[
+            // As `polars.first`'s `columns`: the last value of the columns named.
+            starred("columns", Kind::Column).not_offered(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Function,
@@ -4858,6 +4882,29 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Function,
     },
     Entry {
+        id: EntryId("polars.nth"),
+        family: Family::Start,
+        accepts: &[],
+        parameters: &[
+            starred("indices", Kind::Value(ValueType::Integer)),
+            flag("strict", "True").keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Function,
+    },
+    Entry {
+        id: EntryId("polars.ones"),
+        family: Family::Start,
+        accepts: &[],
+        parameters: &[
+            required("n", EXPRESSION, Shape::One).reading_one_value(OneValue::Scalar),
+            optional("dtype", Kind::Dtype, Shape::One, "Float64"),
+            flag("eager", "False").keyword_only().not_offered(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Function,
+    },
+    Entry {
         id: EntryId("polars.repeat"),
         family: Family::Start,
         accepts: &[],
@@ -4894,6 +4941,19 @@ pub(super) const ENTRIES: &[Entry] = &[
             MIN_SAMPLES,
             ROLLING_DDOF,
         ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Function,
+    },
+    Entry {
+        id: EntryId("polars.row_index"),
+        family: Family::Start,
+        accepts: &[],
+        parameters: &[optional(
+            "name",
+            Kind::Value(ValueType::String),
+            Shape::One,
+            "'index'",
+        )],
         laziness: Laziness::Lazy,
         kind: EntryKind::Function,
     },
@@ -4962,5 +5022,17 @@ pub(super) const ENTRIES: &[Entry] = &[
         parameters: &[PREDICATES, CONSTRAINTS],
         laziness: Laziness::Lazy,
         kind: EntryKind::Condition,
+    },
+    Entry {
+        id: EntryId("polars.zeros"),
+        family: Family::Start,
+        accepts: &[],
+        parameters: &[
+            required("n", EXPRESSION, Shape::One).reading_one_value(OneValue::Scalar),
+            optional("dtype", Kind::Dtype, Shape::One, "Float64"),
+            flag("eager", "False").keyword_only().not_offered(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Function,
     },
 ];

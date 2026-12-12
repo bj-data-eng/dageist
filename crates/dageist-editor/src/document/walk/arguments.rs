@@ -1,7 +1,9 @@
 //! Walking the arguments of a call, and what the tables are told of them.
 
+use super::by_place::{Picked, picked};
 use super::counts::imploded;
 use super::literals::{literal_class, typed_list_of};
+use super::output_names::Reading;
 use super::time::made_dtype;
 use super::{Operand, Walker};
 use crate::document::model::admitted_entry;
@@ -119,6 +121,8 @@ impl Walker<'_> {
         if let Some((None, rule, said)) = fill_given_refused(call, admitted_entry(call)) {
             self.refuse(&rule_refusal_because(rule, &said), false);
         }
+        let none_was_left_out = self.none_is_left_out;
+        self.none_is_left_out = none_was_left_out || super::chain::leaves_none_out(call);
         for given in call.arguments() {
             self.path
                 .push(Segment::Parameter(given.parameter().to_owned()));
@@ -177,6 +181,7 @@ impl Walker<'_> {
             }
             self.path.pop();
         }
+        self.none_is_left_out = none_was_left_out;
         // The expressions are met in the order the entry declares its parameters, as Python's call
         // takes them, whatever order the document writes the arguments in.
         let declared = admitted_entry(call).parameters();
@@ -283,6 +288,35 @@ impl Walker<'_> {
         }
     }
 
+    /// The dtype of the column a pivot takes its values from, which `element` stands for, where it
+    /// takes them from one.
+    fn values_of_a_pivot(&self) -> Option<&Dtype> {
+        let Some(Value::Columns(names)) = self.step.argument("values") else {
+            return None;
+        };
+        let [name] = names.as_slice() else {
+            return None;
+        };
+        self.source.get(name)
+    }
+
+    /// What the names of an expression are read against here.
+    pub(super) fn reading(&self) -> Reading<'_> {
+        Reading {
+            questions: self.questions,
+            schema: self.read_against(),
+            pivot: self.in_a_pivot_aggregate(),
+            gave_none: &self.gave_none,
+        }
+    }
+
+    /// Whether the expression being walked stands in the aggregate of a pivot, where a start that
+    /// reads the table by place reads what the pivot aggregates.
+    pub(super) fn in_a_pivot_aggregate(&self) -> bool {
+        self.step.entry_id() == "LazyFrame.pivot"
+            && self.slots.first() == Some(&Slot::Outer(Outer::PivotAggregate))
+    }
+
     /// The class of what a pivot's group holds, which `element` stands for: the
     /// column the pivot takes values from, where it takes them from one.
     fn group_of(&self) -> Option<Representative> {
@@ -315,21 +349,38 @@ impl Walker<'_> {
                 }
                 self.read_against()?.get(names.first()?).map(Cow::Borrowed)
             }
+            // The column a place picks, where it is one and the table is known, and what a pivot's
+            // aggregate reads as `element()`.
+            "polars.first" | "polars.last" | "polars.nth" => {
+                match picked(start, self.read_against(), self.in_a_pivot_aggregate())? {
+                    Picked::Columns(names) => {
+                        let [name] = names.as_slice() else {
+                            return None;
+                        };
+                        self.read_against()?.get(name).map(Cow::Borrowed)
+                    }
+                    Picked::Element => self.values_of_a_pivot().map(Cow::Borrowed),
+                    Picked::Refused(_) | Picked::ReadsAColumn | Picked::Unknown => None,
+                }
+            }
             "polars.lit" => match (typed_list_of(start), start.argument("dtype")) {
                 (Some(list), _) => list.ok().map(Cow::Owned),
                 (None, Some(Value::Dtype(dtype))) => Some(Cow::Borrowed(dtype.as_dtype())),
                 _ => None,
             },
-            "polars.element" => {
-                let Some(Value::Columns(names)) = self.step.argument("values") else {
-                    return None;
-                };
-                let [name] = names.as_slice() else {
-                    return None;
-                };
-                self.source.get(name).map(Cow::Borrowed)
-            }
+            "polars.element" => self.values_of_a_pivot().map(Cow::Borrowed),
             _ => made_dtype(start, self.questions.time_zone_policy()).map(Cow::Owned),
+        }
+    }
+
+    /// Whether a start that reads the table by place picks no column, or several, or the columns it
+    /// picks are not known: the walk then gives no dtype, as it gives none to a `col` of several
+    /// names.
+    pub(super) fn picks_other_than_one(&self, start: &Call) -> bool {
+        match picked(start, self.read_against(), self.in_a_pivot_aggregate()) {
+            Some(Picked::Columns(names)) => names.len() != 1,
+            Some(Picked::Unknown) => true,
+            Some(Picked::Element | Picked::Refused(_) | Picked::ReadsAColumn) | None => false,
         }
     }
 
@@ -339,6 +390,10 @@ impl Walker<'_> {
             "polars.col" => self.column_of(start),
             "polars.lit" => literal_class(start, self.questions)?,
             "polars.element" => self.group_of(),
+            "polars.first" | "polars.last" | "polars.nth" => self
+                .start_dtype(start)
+                .as_deref()
+                .and_then(Representative::of),
             // A struct is the class of a struct, whatever fields it is made of.
             "polars.struct" => Some(Representative::Struct),
             _ => made_dtype(start, self.questions.time_zone_policy())

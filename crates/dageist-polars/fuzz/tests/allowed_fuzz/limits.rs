@@ -7452,16 +7452,30 @@ mod tests {
                 "polars.datetime_range",
                 "polars.int_range",
                 "polars.linear_space",
+                "polars.ones",
                 "polars.repeat",
                 "polars.time_range",
+                "polars.zeros",
             ]
         );
+        // The starts that read the table, its columns by name or by place and the place of its rows,
+        // are none of the functions of literals either: they give the table's own values.
         let mut functions: Vec<&str> = dageist_catalog::entries()
             .iter()
             .filter(|entry| entry.applies() == dageist_catalog::Applies::Function)
             .filter(|entry| dageist_catalog::Counting::of(entry, &[]).is_none())
             .map(|entry| entry.id().as_str())
-            .filter(|id| !matches!(*id, "polars.col" | "polars.element"))
+            .filter(|id| {
+                !matches!(
+                    *id,
+                    "polars.col"
+                        | "polars.element"
+                        | "polars.first"
+                        | "polars.last"
+                        | "polars.nth"
+                        | "polars.row_index"
+                )
+            })
             .collect();
         functions.sort_unstable();
         assert_eq!(functions, FUNCTIONS_OF_LITERALS);

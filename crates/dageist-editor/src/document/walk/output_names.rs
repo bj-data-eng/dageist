@@ -1,6 +1,7 @@
 //! The output names an expression is written under, and the checks that a join's keys
 //! or a select's items do not write the same name twice.
 
+use super::by_place::{Picked, is_by_place, picked};
 use super::literals::is_a_number_of_a_dtype;
 use super::structs::struct_inputs;
 use super::time::{PARTS_OF_A_LENGTH, PARTS_OF_A_MOMENT, all_parts_fold};
@@ -10,12 +11,27 @@ use dageist_catalog::allowed::{
     Context, Outer, rule_forbids_a_name_written_twice, rule_forbids_a_repeated_pair_of_key_names,
 };
 use dageist_engine_contract::polars::QuestionContext;
-use dageist_engine_contract::{Call, EngineError, Expression, Place, Segment, Start, Value};
+use dageist_engine_contract::{
+    Call, EngineError, Expression, Place, Schema, Segment, Start, Value,
+};
 
 /// Whether the parameter `parameter` of `step` holds a list of keys, whose items
 /// are each a place.
 fn left_is_many(step: &Call, parameter: &str) -> bool {
     matches!(step.argument(parameter), Some(Value::Many(_)))
+}
+
+/// What the names of an expression are read against: the questions the engine answers, and the
+/// table whose columns a start that reads it by place picks, where it is known.
+#[derive(Clone, Copy)]
+pub(super) struct Reading<'a> {
+    pub(super) questions: QuestionContext<'a>,
+    /// The expressions of the document that gave no expression, by address, as the walk found them.
+    pub(super) gave_none: &'a std::collections::HashSet<usize>,
+    pub(super) schema: Option<&'a Schema>,
+    /// Whether the expression stands in the aggregate of a pivot, where Polars reads the rows of the
+    /// group as the values `element()` stands for.
+    pub(super) pivot: bool,
 }
 
 /// The output name Polars gives a join's key: the column the expression reads
@@ -24,13 +40,10 @@ fn left_is_many(step: &Call, parameter: &str) -> bool {
 /// do to it. `None` where it is not known: a start that expands to several
 /// columns or names them by a pattern, an input, a hole. A key is never given
 /// a name by an alias, which Polars refuses in a join's key.
-fn key_name(
-    key: &Expression,
-    questions: QuestionContext<'_>,
-) -> Result<Option<String>, EngineError> {
+fn key_name(key: &Expression, reading: Reading<'_>) -> Result<Option<String>, EngineError> {
     // What a field read or an unnest of fields not known here names it by, as the walk does.
-    let name = start_name(key.start(), key.links(), questions)?;
-    let root = root_of(key);
+    let name = start_name(key.start(), key.links(), reading)?;
+    let root = root_of(key, reading);
     Ok(key
         .links()
         .iter()
@@ -79,7 +92,7 @@ impl Root {
 /// makes it), `ConcatExpr` (`concat` of expressions), `RowEncode`, `fold`, `reduce` and their
 /// cumulative forms, which the catalogue leaves out; a batch that catalogues one adds it here, with a
 /// start in the grid of the names that holds it.
-fn flattens_its_inputs(entry: &str) -> bool {
+pub(super) fn flattens_its_inputs(entry: &str) -> bool {
     matches!(
         entry,
         "polars.all_horizontal"
@@ -109,8 +122,8 @@ impl Root {
 }
 
 /// The first column an expression reads.
-pub(super) fn root_of(expression: &Expression) -> Root {
-    root_through(expression, expression.links().len())
+pub(super) fn root_of(expression: &Expression, reading: Reading<'_>) -> Root {
+    root_through(expression, expression.links().len(), reading)
 }
 
 /// Whether the call of `entry` makes a condition: what follows `polars.when`, up to its `otherwise`.
@@ -166,7 +179,7 @@ pub(super) fn picks_by_a_pattern(start: &Start) -> bool {
 /// The first column the start of an expression reads and the first `links` calls after it, the
 /// expression as `name.keep` finds it where it stands after them: what a later call is given is no
 /// part of it, for `lit(1).name.keep().add(col("a"))` keeps the name of no column.
-pub(super) fn root_through(expression: &Expression, links: usize) -> Root {
+pub(super) fn root_through(expression: &Expression, links: usize, reading: Reading<'_>) -> Root {
     let links = &expression.links()[..links.min(expression.links().len())];
     match expression.start() {
         Start::Call(call) if call.entry_id() == "polars.when" => {
@@ -191,7 +204,7 @@ pub(super) fn root_through(expression: &Expression, links: usize) -> Root {
                     }));
             let condition = values
                 .fold(Root::Absent, |root, value| {
-                    root.or(|| root_in_arguments(value))
+                    root.or(|| root_in_arguments(value, reading))
                 })
                 .or(|| {
                     predicates
@@ -199,12 +212,12 @@ pub(super) fn root_through(expression: &Expression, links: usize) -> Root {
                         .into_iter()
                         .rev()
                         .fold(Root::Absent, |root, predicate| {
-                            root.or(|| root_in_arguments(predicate))
+                            root.or(|| root_in_arguments(predicate, reading))
                         })
                 });
             rest.iter().fold(condition, |root, link| {
                 root.flattened(link.entry_id())
-                    .or(|| root_in_arguments(link))
+                    .or(|| root_in_arguments(link, reading))
             })
         }
         start => {
@@ -214,12 +227,31 @@ pub(super) fn root_through(expression: &Expression, links: usize) -> Root {
                     Some(names) => Root::Several(names),
                     None => Root::Unknown,
                 },
-                Start::Call(call) => root_in_arguments(call),
+                // A pivot's aggregate counts the rows of a group as a read of the values it
+                // aggregates, so what counts them finds a name to keep.
+                Start::Call(call)
+                    if reading.pivot
+                        && matches!(call.entry_id(), "polars.len" | "polars.row_index") =>
+                {
+                    Root::Unknown
+                }
+                Start::Call(call) if is_by_place(call.entry_id()) => {
+                    match picked(call, reading.schema, reading.pivot) {
+                        Some(Picked::Columns(mut names)) if names.len() == 1 => {
+                            Root::Named(names.remove(0))
+                        }
+                        Some(Picked::Columns(names)) if names.len() > 1 => Root::Several(names),
+                        // A place the table does not hold is refused, and where no column is picked
+                        // Polars makes no expression, so no `keep` is asked of any column.
+                        _ => Root::Unknown,
+                    }
+                }
+                Start::Call(call) => root_in_arguments(call, reading),
                 Start::Input(_) | Start::Hole => Root::Unknown,
             };
             links.iter().fold(first, |root, link| {
                 root.flattened(link.entry_id())
-                    .or(|| root_in_arguments(link))
+                    .or(|| root_in_arguments(link, reading))
             })
         }
     }
@@ -228,10 +260,10 @@ pub(super) fn root_through(expression: &Expression, links: usize) -> Root {
 /// The first column read among the arguments of a call, in the order of the parameters of its entry,
 /// which is the order Python gives them to the function it calls: the expressions it is given, and
 /// the names of columns.
-fn root_in_arguments(call: &Call) -> Root {
+fn root_in_arguments(call: &Call, reading: Reading<'_>) -> Root {
     let Some(entry) = dageist_catalog::entry(call.entry_id()) else {
         return call.arguments().iter().fold(Root::Absent, |root, given| {
-            root.or(|| root_in_value(given.value(), given.parameter()))
+            root.or(|| root_in_value(given.value(), given.parameter(), reading))
         });
     };
     entry
@@ -240,15 +272,17 @@ fn root_in_arguments(call: &Call) -> Root {
         .fold(Root::Absent, |root, parameter| {
             root.or(|| {
                 call.argument(parameter.name())
-                    .map_or(Root::Absent, |value| root_in_value(value, parameter.name()))
+                    .map_or(Root::Absent, |value| {
+                        root_in_value(value, parameter.name(), reading)
+                    })
             })
         })
         .flattened(call.entry_id())
 }
 
-fn root_in_value(value: &Value, parameter: &str) -> Root {
+fn root_in_value(value: &Value, parameter: &str, reading: Reading<'_>) -> Root {
     match value {
-        Value::Expression(expression) => root_of(expression),
+        Value::Expression(expression) => root_of(expression, reading),
         Value::Columns(names) => match names.first() {
             Some(name) if !dageist_catalog::allowed::is_a_pattern(name) && names.len() == 1 => {
                 Root::Named(name.clone())
@@ -257,19 +291,19 @@ fn root_in_value(value: &Value, parameter: &str) -> Root {
             None => Root::Absent,
         },
         Value::Many(items) => items.iter().fold(Root::Absent, |root, item| {
-            root.or(|| root_in_value(item, parameter))
+            root.or(|| root_in_value(item, parameter, reading))
         }),
         // A pair's key is the name given to its value, no column, except for `constraints`, whose
         // keys are the columns that must equal their value: `col(key) == value`.
         Value::Pairs(pairs) => pairs.iter().fold(Root::Absent, |root, (key, item)| {
             root.or(|| {
                 if parameter == "constraints" {
-                    root_in_value(key, parameter)
+                    root_in_value(key, parameter, reading)
                 } else {
                     Root::Absent
                 }
             })
-            .or(|| root_in_value(item, parameter))
+            .or(|| root_in_value(item, parameter, reading))
         }),
         _ => Root::Absent,
     }
@@ -401,16 +435,46 @@ pub(super) fn names_after(
     }
 }
 
-/// The first expression a call is given as `exprs`, a list of them or one.
-fn first_expression(start: &Call) -> Option<&Expression> {
-    match start.argument("exprs")? {
-        Value::Expression(first) => Some(first),
-        Value::Many(items) => items.iter().find_map(|item| match item {
-            Value::Expression(first) => Some(first),
-            _ => None,
-        }),
-        _ => None,
+/// The expressions a call is given as `exprs` and then `more_exprs`, a list of them or one each.
+fn given_expressions(start: &Call) -> Vec<&Expression> {
+    fn collect<'a>(value: &'a Value, found: &mut Vec<&'a Expression>) {
+        match value {
+            Value::Expression(expression) => found.push(expression),
+            Value::Many(items) => items.iter().for_each(|item| collect(item, found)),
+            _ => {}
+        }
     }
+    let mut found = Vec::new();
+    for parameter in ["exprs", "more_exprs"] {
+        if let Some(value) = start.argument(parameter) {
+            collect(value, &mut found);
+        }
+    }
+    found
+}
+
+/// The first expression a call is given that gives an expression, as `exprs` or as one of
+/// `more_exprs`: what gives none is left out of what flattens its inputs, so it names nothing.
+fn first_expression<'a>(start: &'a Call, reading: Reading<'_>) -> Option<&'a Expression> {
+    given_expressions(start)
+        .into_iter()
+        .find(|expression| !gives_no_expression(expression, reading))
+}
+
+/// Whether the expression gives no expression: the walk found that it does, as the arguments it
+/// leaves out are found, or it starts from a call that picks no column of the table.
+fn gives_no_expression(expression: &Expression, reading: Reading<'_>) -> bool {
+    reading
+        .gave_none
+        .contains(&(std::ptr::from_ref(expression) as usize))
+        || matches!(
+            expression.start(),
+            Start::Call(start)
+                if matches!(
+                    picked(start, reading.schema, reading.pivot),
+                    Some(Picked::Columns(names)) if names.is_empty()
+                )
+        )
 }
 
 /// The name that the start of an expression gives it, which `links` tell where a condition's
@@ -418,7 +482,7 @@ fn first_expression(start: &Call) -> Option<&Expression> {
 pub(super) fn start_name(
     start: &Start,
     links: &[Call],
-    questions: QuestionContext<'_>,
+    reading: Reading<'_>,
 ) -> Result<Option<String>, EngineError> {
     let Start::Call(start) = start else {
         return Ok(None);
@@ -437,12 +501,27 @@ pub(super) fn start_name(
             (!dageist_catalog::allowed::is_a_pattern(name)).then(|| name.clone())
         }
         "polars.lit" => Some("literal".to_owned()),
+        // Python names the column of the one it makes an alias of: the name given for the index
+        // of the rows, and `ones` and `zeros` for the ones and the zeros.
+        "polars.row_index" => Some(match start.argument("name") {
+            Some(Value::String(name)) => name.clone(),
+            _ => "index".to_owned(),
+        }),
+        "polars.ones" => Some("ones".to_owned()),
+        "polars.zeros" => Some("zeros".to_owned()),
+        // The column a place picks is named as it is, where it is one and the table is known.
+        "polars.first" | "polars.last" | "polars.nth" => {
+            match picked(start, reading.schema, reading.pivot) {
+                Some(Picked::Columns(mut names)) if names.len() == 1 => Some(names.remove(0)),
+                _ => None,
+            }
+        }
         // Python names what these make by an alias.
         "polars.date" => Some("date".to_owned()),
         "polars.time" => Some("time".to_owned()),
         // A count since 1970 is named as the column it counts is.
         "polars.from_epoch" => match start.argument("column") {
-            Some(Value::Expression(column)) => key_name(column, questions)?,
+            Some(Value::Expression(column)) => key_name(column, reading)?,
             _ => None,
         },
         // A moment and a length of time are named as the first of the parts they are made of,
@@ -451,9 +530,9 @@ pub(super) fn start_name(
         // or leaves it as a call where it cannot, which depends on the values.
         "polars.datetime" => {
             let zoned = matches!(start.argument("time_zone"), Some(Value::TimeZone(Some(_))));
-            first_part_name(start, "year", &PARTS_OF_A_MOMENT, !zoned, questions)?
+            first_part_name(start, "year", &PARTS_OF_A_MOMENT, !zoned, reading)?
         }
-        "polars.duration" => first_part_name(start, "weeks", &PARTS_OF_A_LENGTH, true, questions)?,
+        "polars.duration" => first_part_name(start, "weeks", &PARTS_OF_A_LENGTH, true, reading)?,
         // A range is named as the first of the expressions it is given, which Python makes of
         // 0 where `int_range` is given one bound and where a bound is left to its default: `literal`.
         "polars.int_range" if start.argument("end").is_none() => Some("literal".to_owned()),
@@ -462,17 +541,20 @@ pub(super) fn start_name(
         | "polars.datetime_range"
         | "polars.time_range"
         | "polars.linear_space" => match start.argument("start") {
-            Some(Value::Expression(first)) => key_name(first, questions)?,
+            Some(Value::Expression(first)) => key_name(first, reading)?,
             _ => Some("literal".to_owned()),
         },
         "polars.repeat" => match start.argument("value") {
-            Some(Value::Expression(value)) => key_name(value, questions)?,
+            Some(Value::Expression(value)) => key_name(value, reading)?,
             _ => None,
         },
         // A struct is named as the first of the values it is made of, which a name given to a value
         // is where the value is one of the named ones.
-        "polars.struct" => match struct_inputs(start).into_iter().next() {
-            Some((None, value)) => key_name(value, questions)?,
+        "polars.struct" => match struct_inputs(start)
+            .into_iter()
+            .find(|(_, value)| !gives_no_expression(value, reading))
+        {
+            Some((None, value)) => key_name(value, reading)?,
             Some((name, _)) => name,
             None => None,
         },
@@ -489,8 +571,8 @@ pub(super) fn start_name(
         | "polars.concat_str"
         | "polars.concat_list"
         | "polars.concat_arr"
-        | "polars.arg_sort_by" => match first_expression(start) {
-            Some(first) => key_name(first, questions)?,
+        | "polars.arg_sort_by" => match first_expression(start, reading) {
+            Some(first) => key_name(first, reading)?,
             None => None,
         },
         // The count of the rows is named for what it is.
@@ -499,32 +581,34 @@ pub(super) fn start_name(
         "polars.format" => match start.argument("args") {
             // The list holds expressions only, as the check of the call's arguments says, so what
             // is not the first of them is no item at all.
-            Some(Value::Many(items)) => match items.first() {
-                Some(Value::Expression(first)) => key_name(first, questions)?,
+            Some(Value::Many(items)) => match items.iter().find(
+                |item| !matches!(item, Value::Expression(first) if gives_no_expression(first, reading)),
+            ) {
+                Some(Value::Expression(first)) => key_name(first, reading)?,
                 _ => Some("literal".to_owned()),
             },
             _ => Some("literal".to_owned()),
         },
         // The places where a condition holds are named as the condition is.
         "polars.arg_where" => match start.argument("condition") {
-            Some(Value::Expression(condition)) => key_name(condition, questions)?,
+            Some(Value::Expression(condition)) => key_name(condition, reading)?,
             _ => None,
         },
         // What reads two expressions together is named as the first of them, which Python's
         // function takes as `a`, or as `y` for an angle.
         "polars.corr" | "polars.cov" | "polars.rolling_corr" | "polars.rolling_cov" => {
             match start.argument("a") {
-                Some(Value::Expression(first)) => key_name(first, questions)?,
+                Some(Value::Expression(first)) => key_name(first, reading)?,
                 _ => None,
             }
         }
         "polars.arctan2" => match start.argument("y") {
-            Some(Value::Expression(first)) => key_name(first, questions)?,
+            Some(Value::Expression(first)) => key_name(first, reading)?,
             _ => None,
         },
         // The days between two dates are named as the start is.
         "polars.business_day_count" => match start.argument("start") {
-            Some(Value::Expression(first)) => key_name(first, questions)?,
+            Some(Value::Expression(first)) => key_name(first, reading)?,
             _ => None,
         },
         "polars.when" => match links
@@ -532,7 +616,7 @@ pub(super) fn start_name(
             .find(|link| link.entry_id() == "When.then")
             .and_then(|link| link.argument("statement"))
         {
-            Some(Value::Expression(value)) => key_name(value, questions)?,
+            Some(Value::Expression(value)) => key_name(value, reading)?,
             _ => None,
         },
         _ => None,
@@ -548,7 +632,7 @@ fn first_part_name(
     first: &str,
     parts: &[&str],
     may_fold: bool,
-    questions: QuestionContext<'_>,
+    reading: Reading<'_>,
 ) -> Result<Option<String>, EngineError> {
     // A flag is taken for foldable here and not by the join-key check. An unknown name only
     // leaves the duplicate-name check silent, where assuming a fold there can refuse a key.
@@ -557,13 +641,13 @@ fn first_part_name(
             Ok(matches!(
                 call.argument("value"),
                 Some(Value::Integer(_) | Value::Float(_) | Value::Flag(Some(_)))
-            ) || is_a_number_of_a_dtype(call, questions)?)
+            ) || is_a_number_of_a_dtype(call, reading.questions)?)
         })?
     {
         return Ok(None);
     }
     match start.argument(first) {
-        Some(Value::Expression(part)) => key_name(part, questions),
+        Some(Value::Expression(part)) => key_name(part, reading),
         _ => Ok(Some("literal".to_owned())),
     }
 }

@@ -103,11 +103,13 @@ pub fn left_out() -> &'static [LeftOut] {
 //   `col(column).quantile(quantile, interpolation)`, and so on. The spelling gives the same
 //   expression as the two entries it stands for, `polars.col` and the method, which are offered, so
 //   offering both would show one operation twice. `polars.count` without a name is refused by
-//   Python, which counts nothing without a column. `polars.all`, `first`, `last` and `exclude` are
-//   not spellings and stay `NotYetCatalogued`: given no name, each reads the columns of the table
-//   as a whole, `all()` as the wildcard `col("*")`, and `first()` and `last()` as the selectors of
-//   the first and the last column, which `polars.col` and `Expr.first` have no form for, and
-//   `exclude` is always the wildcard without the names it is given.
+//   Python, which counts nothing without a column. `polars.all` and `exclude` are not spellings and
+//   stay `NotYetCatalogued`: given no name, `all()` reads the columns of the table as a whole, as
+//   the wildcard `col("*")`, and `exclude` is always the wildcard without the names it is given.
+//   `polars.first` and `last` are entries: given no name, each is the selector of the first or the
+//   last column of the table, which `polars.col` and `Expr.first` have no form for, and given
+//   names Python writes `col(*names).first()` or `.last()`, which the entry builds the same way
+//   and does not offer, for the two entries it is made of are offered already.
 // - `polars.arange` is Python's `int_range` under another name: it takes the same `start`, `end`,
 //   `step`, `dtype` and `eager` with the same defaults and returns `int_range` of them, so
 //   offering both would show one operation twice.
@@ -118,10 +120,6 @@ pub fn left_out() -> &'static [LeftOut] {
 //   `linear_spaces`, give a list of values for each row, which waits for a list kind: a step has no
 //   way yet to hold or draw a list that is made of its rows. The functions that give one range, with a
 //   count of values their arguments decide, are catalogued.
-// - `polars.ones`, `zeros` and `row_index` give a column whose name Python takes as an argument
-//   (`ones(n, dtype, eager)` and `zeros` are named `ones` and `zeros`, `row_index(name)` is named as
-//   it is told), which waits for the design of what an expression is named; `polars.nth` reads a
-//   column by its place, which waits for it as well.
 // - `Expr.interpolate` gives as many values as it follows, but whether Polars takes a column depends
 //   on its rows: it interpolates a column of `Boolean` that holds no null to a `Float64` and panics
 //   on one that holds a null, and the method `nearest` does the same for text and arrays, where the
@@ -378,12 +376,10 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("polars.exclude", Reason::NotYetCatalogued),
     LeftOut::new("polars.explain_all", Reason::NeverOffered),
     LeftOut::new("polars.field", Reason::NotYetCatalogued),
-    LeftOut::new("polars.first", Reason::NotYetCatalogued),
     LeftOut::new("polars.fold", Reason::TakesPythonFunction),
     LeftOut::new("polars.head", Reason::NeverOffered),
     LeftOut::new("polars.implode", Reason::NeverOffered),
     LeftOut::new("polars.int_ranges", Reason::NotYetCatalogued),
-    LeftOut::new("polars.last", Reason::NotYetCatalogued),
     LeftOut::new("polars.linear_spaces", Reason::NotYetCatalogued),
     LeftOut::new("polars.list", Reason::NotYetCatalogued),
     LeftOut::new("polars.map_batches", Reason::TakesPythonFunction),
@@ -394,12 +390,9 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("polars.merge_sorted", Reason::NotYetCatalogued),
     LeftOut::new("polars.min", Reason::NeverOffered),
     LeftOut::new("polars.n_unique", Reason::NeverOffered),
-    LeftOut::new("polars.nth", Reason::NotYetCatalogued),
-    LeftOut::new("polars.ones", Reason::NotYetCatalogued),
     LeftOut::new("polars.pipe_with_dtype", Reason::TakesPythonFunction),
     LeftOut::new("polars.quantile", Reason::NeverOffered),
     LeftOut::new("polars.reduce", Reason::TakesPythonFunction),
-    LeftOut::new("polars.row_index", Reason::NotYetCatalogued),
     LeftOut::new("polars.scan_arrow_c_stream", Reason::PythonObject),
     LeftOut::new("polars.scan_csv", Reason::TakesPythonFunction),
     LeftOut::new("polars.scan_database", Reason::PythonObject),
@@ -423,5 +416,4 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("polars.time_ranges", Reason::NotYetCatalogued),
     LeftOut::new("polars.union", Reason::NotYetCatalogued),
     LeftOut::new("polars.var", Reason::NeverOffered),
-    LeftOut::new("polars.zeros", Reason::NotYetCatalogued),
 ];
