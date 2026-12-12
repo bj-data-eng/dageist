@@ -246,6 +246,10 @@ leaves out.
   extended and the focused tests of the code changed. After the last code
   change, run the checks of each changed package, the host, the view and
   the API once, with quick grids.
+- **That one run is the evidence.** Whoever made the change runs the checks
+  after the last change. The coordinator runs no check of its own and reruns
+  none: a reviewer reads that run's logs, a gap or a failure in them is a
+  finding, and whoever made the change fixes it and runs the checks again.
 - **Reviews judge the grid.** A reviewer reads whether the grid's axes cover
   the rule and whether each `Known` line and limit is true and narrow, and
   probes Polars where in doubt. A small fix after an accepted review gets a
