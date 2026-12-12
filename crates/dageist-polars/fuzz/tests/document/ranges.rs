@@ -617,16 +617,32 @@ fn a_join_pairs_the_output_names_of_two_ranges_as_polars_names_them() {
 fn a_range_is_always_lazy_and_never_offers_eager() {
     // Polars' `eager` makes a series where the engine's steps make plans: the flag is in the
     // signature, which the catalogue holds as Python writes it, and a step that sets it is
-    // refused where it is built.
-    let ids = [
+    // refused where it is built. The entries are the catalogue's, so that a function added to it that
+    // has the flag is held too: every function with a keyword-only `eager` that is not offered.
+    let ids: Vec<&str> = dageist_catalog::entries()
+        .iter()
+        .filter(|entry| {
+            entry.applies() == Applies::Function
+                && entry
+                    .parameters()
+                    .iter()
+                    .any(|parameter| parameter.name() == "eager" && parameter.is_keyword_only())
+        })
+        .map(|entry| entry.id().as_str())
+        .collect();
+    for held in [
         "polars.int_range",
         "polars.date_range",
         "polars.datetime_range",
         "polars.time_range",
         "polars.linear_space",
         "polars.repeat",
-    ];
-    for id in ids {
+        "polars.ones",
+        "polars.zeros",
+    ] {
+        assert!(ids.contains(&held), "{held} has no keyword-only eager");
+    }
+    for id in &ids {
         let entry =
             dageist_catalog::entry(id).unwrap_or_else(|| panic!("the catalogue has no {id}"));
         let eager = entry
@@ -635,18 +651,38 @@ fn a_range_is_always_lazy_and_never_offers_eager() {
             .find(|parameter| parameter.name() == "eager")
             .unwrap_or_else(|| panic!("{id} has no eager"));
         assert!(!eager.offered(), "{id} offers eager");
-        assert_eq!(entry.applies(), Applies::Function, "{id}");
     }
-    let report = select_of(vec![repeat(vec![
-        ("value", whole(1)),
-        ("n", whole(3)),
-        ("eager", json!({ "flag": true })),
-    ])]);
-    assert!(
-        matches!(report.steps()[0].outcome(), Outcome::Refused(_)),
-        "a step of `eager` is refused: {:?}",
-        report.steps()[0].outcome()
-    );
+    // Each entry that is given a count and no value is set `eager`, as `repeat` is, and is refused
+    // where it is built.
+    let flag = json!({ "flag": true });
+    let mut arguments: Vec<(&str, Vec<(&str, Value)>)> = vec![(
+        "polars.repeat",
+        vec![
+            ("value", whole(1)),
+            ("n", whole(3)),
+            ("eager", flag.clone()),
+        ],
+    )];
+    for id in ["polars.ones", "polars.zeros"] {
+        assert!(ids.contains(&id));
+        arguments.push((id, vec![("n", whole(3)), ("eager", flag.clone())]));
+    }
+    for (id, arguments) in arguments {
+        let report = select_of(vec![start_of(id, arguments)]);
+        let Outcome::Refused(refusal) = report.steps()[0].outcome() else {
+            panic!(
+                "a step of {id} given `eager` is refused: {:?}",
+                report.steps()[0].outcome()
+            );
+        };
+        // The refusal is the builder's, which says why, and no other.
+        assert!(
+            format!("{:?}", refusal.cause())
+                .contains("eager makes a series where a step makes a plan"),
+            "{id}: {:?}",
+            refusal.cause()
+        );
+    }
 }
 
 #[test]

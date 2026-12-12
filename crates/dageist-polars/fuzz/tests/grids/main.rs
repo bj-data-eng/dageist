@@ -31,6 +31,7 @@ mod lists;
 mod literal;
 mod lookup_open;
 mod membership;
+mod named_and_placed;
 mod null_legacy;
 mod nulls;
 mod open;

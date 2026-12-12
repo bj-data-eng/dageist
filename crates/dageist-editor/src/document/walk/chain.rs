@@ -129,6 +129,7 @@ impl Walker<'_> {
                 output_name: None,
                 names: Vec::new(),
                 item_names: None,
+                gives_none: false,
             });
             return Ok(unsaid);
         };
@@ -1032,6 +1033,7 @@ impl Walker<'_> {
             output_name: name.clone(),
             names: held_names,
             item_names,
+            gives_none: gives_no_expression,
         });
         let name_at = name.clone().map(|held| {
             self.names.push(held);

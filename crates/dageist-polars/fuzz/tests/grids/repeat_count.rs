@@ -1,5 +1,10 @@
-//! The count of a `repeat`, typed in and read from the rows, of every dtype the rows hold it in, in
-//! every place an expression stands, over a table of no rows and of three.
+//! The count of a `repeat` and of the other entries the catalogue counts as one, typed in and read from
+//! the rows, of every dtype the rows hold it in, in every place an expression stands, over a table of no
+//! rows and of three.
+//!
+//! The entries are `polars.repeat` and each entry whose count is what its arguments fix and that is
+//! given a count `n`, which the catalogue says: `ones` and `zeros` make their value of a dtype, under the
+//! name of what they are, which Polars refuses in a join's key as it does an alias.
 //!
 //! Polars' streaming engine reads the count of a repeat as the first value of a column and unwraps
 //! the conversion to a size, so that it panics on a count that is null or below nothing where the
@@ -9,6 +14,7 @@
 //! The counts are a few at most, so that no cell makes more than a few values.
 
 use dageist_catalog::allowed::Context;
+use dageist_catalog::{Applies, Counting};
 use dageist_fuzz::grid::{Choices, Judged, Known, Pattern};
 use dageist_polars_fuzz::doc::{call, chain, column_then, whole};
 use dageist_polars_fuzz::places::places;
@@ -33,9 +39,29 @@ enum Count {
 
 #[derive(Default)]
 struct Point {
+    entry: Option<&'static str>,
     place: Option<Context>,
     count: Option<Count>,
     rows: Option<usize>,
+}
+
+/// Every entry that makes values by a count `n` that its arguments fix, from the catalogue: `repeat` and
+/// those the catalogue counts as it does, which a range is not, for it has no count `n`.
+fn entries() -> Choices<&'static str> {
+    Choices::of(
+        "entry",
+        dageist_catalog::entries()
+            .iter()
+            .filter(|entry| {
+                entry.applies() == Applies::Function
+                    && Counting::of(entry, &[]) == Some(Counting::TheArguments)
+                    && entry
+                        .parameters()
+                        .iter()
+                        .any(|parameter| parameter.name() == "n")
+            })
+            .map(|entry| (entry.id().as_str(), entry.id().as_str())),
+    )
 }
 
 fn counts() -> Choices<Count> {
@@ -86,8 +112,9 @@ fn counts_held() -> Vec<Series> {
     ]
 }
 
-/// The call: a value repeated as many times as the count says.
-fn made(count: Count) -> Made {
+/// The call of `entry`: a value repeated as many times as the count says. `repeat` is given its value;
+/// `ones` and `zeros` make their own, a float, under the name of what they are.
+fn made(entry: &'static str, count: Count) -> Made {
     let n = match count {
         Count::Typed(number) => whole(number),
         Count::Sum(number) => chain(
@@ -96,18 +123,25 @@ fn made(count: Count) -> Made {
         ),
         Count::Rows(name) => column_then(name, vec![call("Expr.first", json!({}))]),
     };
+    let arguments = if entry == "polars.repeat" {
+        json!({ "value": whole(1), "n": n })
+    } else {
+        json!({ "n": n })
+    };
     Made {
-        json: chain(
-            call("polars.repeat", json!({ "value": whole(1), "n": n })),
-            vec![],
-        ),
+        json: chain(call(entry, arguments), vec![]),
         native: Box::new(move |prefix| {
             let n = match count {
                 Count::Typed(number) => lit(number),
                 Count::Sum(number) => lit(number - 1) + lit(1),
                 Count::Rows(name) => col(format!("{prefix}{name}")).first(),
             };
-            repeat(lit(1), n)
+            match entry {
+                "polars.repeat" => repeat(lit(1), n),
+                "polars.ones" => repeat(lit(1.0_f64), n).alias("ones"),
+                "polars.zeros" => repeat(lit(0.0_f64), n).alias("zeros"),
+                other => panic!("the grid builds no call of {other} for Polars by hand"),
+            }
         }),
         text: false,
     }
@@ -118,7 +152,8 @@ fn cell(point: &Point) -> Result<Cell, String> {
     let count = point.count.expect("a count");
     let rows = point.rows.expect("a table");
     let (table, other) = tables(&[], &counts_held(), rows);
-    at(context, made(count), table, other)
+    let entry = point.entry.expect("an entry");
+    at(context, made(entry, count), table, other)
 }
 
 fn judged(point: &Point) -> Judged<Verdict> {
@@ -220,6 +255,7 @@ fn a_repeat_by_a_count_the_rows_decide_is_held_to_polars_in_every_place() {
     support::in_fresh_process(TEST, Vec::new, || {
         std::panic::set_hook(Box::new(|_| {}));
         let verdicts = super::panic_support::grid_in_a_process_of_its_own::<Point>("repeat-count")
+            .axis(entries(), |point, entry| point.entry = Some(*entry))
             .axis(places("place"), |point, context| {
                 point.place = Some(*context)
             })

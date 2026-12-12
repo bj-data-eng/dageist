@@ -618,6 +618,7 @@ pub const fn dageist_editor::document::WalkedExpression::context(&self) -> core:
 pub const fn dageist_editor::document::WalkedExpression::count(&self) -> core::option::Option<dageist_catalog::allowed::count::Count>
 pub const fn dageist_editor::document::WalkedExpression::ending(&self) -> core::option::Option<&dageist_editor::allowed::Ending>
 pub fn dageist_editor::document::WalkedExpression::fields(&self) -> &[core::option::Option<dageist_editor::allowed::Fields>]
+pub const fn dageist_editor::document::WalkedExpression::gives_no_expression(&self) -> bool
 pub fn dageist_editor::document::WalkedExpression::names(&self) -> &[core::option::Option<alloc::vec::Vec<alloc::string::String>>]
 pub const fn dageist_editor::document::WalkedExpression::place(&self) -> &dageist_engine_contract::location::Place
 pub fn dageist_editor::document::WalkedExpression::places(&self) -> alloc::vec::Vec<core::option::Option<dageist_editor::allowed::OfferPlace>>

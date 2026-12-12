@@ -96,9 +96,19 @@ pub struct WalkedExpression {
     output_name: Option<String>,
     names: Vec<Option<Vec<String>>>,
     item_names: Option<Vec<String>>,
+    gives_none: bool,
 }
 
 impl WalkedExpression {
+    /// Whether the walk gives the expression no expression: it starts from what picks no column, it is an
+    /// unnest of a struct of no field, it is a call given what gives none that the call does not leave
+    /// out, it starts from a function that flattens its inputs and is given only what gives none, or it
+    /// follows one of these. An expression at a position no context names is not told, and is false.
+    #[must_use]
+    pub const fn gives_no_expression(&self) -> bool {
+        self.gives_none
+    }
+
     /// Where the expression is: the step, then the way to the argument that
     /// holds it.
     #[must_use]

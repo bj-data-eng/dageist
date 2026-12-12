@@ -237,6 +237,110 @@ fn one_cell_grid() -> dageist_fuzz::grid::Grid<()> {
 }
 
 #[test]
+fn an_item_the_walk_gives_no_expression_is_held_to_what_polars_plans_for_it() {
+    let nothing = || {
+        chain(
+            call("polars.nth", json!({ "indices": many(Vec::new()) })),
+            vec![],
+        )
+    };
+    let number = |name: &str| column_then(name, vec![]);
+    let table = || World::get().of(&["Int64"]);
+    let select = |item| {
+        Case::of_step(
+            "LazyFrame.select",
+            json!({ "exprs": many(vec![item]) }),
+            table(),
+            Connections::new(),
+        )
+    };
+    // A column plus what picks no column gives no expression, which Polars plans as no column: the walk
+    // cannot tell the item, and where the question holds it to Polars the two agree.
+    let none = || {
+        chain(
+            call("polars.col", json!({ "name": { "columns": ["n"] } })),
+            vec![call("Expr.add", json!({ "other": nothing() }))],
+        )
+    };
+    let asked = Question::any_refusal().with_names().cannot_tell(|_| true);
+    assert!(matches!(
+        asked.judge(select(none())).outcome(),
+        Outcome::CannotTellPolarsAllows { .. }
+    ));
+    assert_eq!(
+        asked.holding_none().judge(select(none())).outcome(),
+        &Outcome::BothAllow
+    );
+    // The keys of a window's order that leave one out and stand: the walk gives the window none and
+    // Polars plans a column, so the cell is one the walk cannot tell, held or not.
+    let window = chain(
+        call("polars.col", json!({ "name": { "columns": ["n"] } })),
+        vec![
+            call("Expr.cum_sum", json!({})),
+            call(
+                "Expr.over",
+                json!({ "order_by": many(vec![nothing(), number("m")]) }),
+            ),
+        ],
+    );
+    assert!(matches!(
+        asked.holding_none().judge(select(window)).outcome(),
+        Outcome::CannotTellPolarsAllows { .. }
+    ));
+}
+
+#[test]
+fn the_other_names_of_a_step_are_held_where_an_item_gives_no_expression_and_polars_plans_none() {
+    let nothing = || {
+        chain(
+            call("polars.nth", json!({ "indices": many(Vec::new()) })),
+            vec![],
+        )
+    };
+    let asked = Question::any_refusal().with_names().cannot_tell(|_| true);
+    // A filter of a predicate given what picks no column and a Boolean column leaves the first out: the walk
+    // gives it no names, Polars plans none for it, and the cell agrees once the question holds it.
+    let flag = World::get().column("Boolean");
+    let filtered = || {
+        Case::of_step(
+            "LazyFrame.filter",
+            json!({ "predicates": many(vec![
+                column_then(&flag.name, vec![call("Expr.fill_null", json!({ "value": nothing() }))]),
+                column_then(&flag.name, vec![]),
+            ]) }),
+            World::get().of(&["Boolean"]),
+            Connections::new(),
+        )
+    };
+    assert!(matches!(
+        asked.judge(filtered()).outcome(),
+        Outcome::CannotTellPolarsAllows { .. }
+    ));
+    assert_eq!(
+        asked.holding_none().judge(filtered()).outcome(),
+        &Outcome::BothAllow
+    );
+    // A select of two items, the first of which gives no expression: the names of the second are held,
+    // and with the walk as it is none of them is wrong, so the step agrees.
+    let two = Case::of_step(
+        "LazyFrame.select",
+        json!({ "exprs": many(vec![
+            chain(
+                call("polars.col", json!({ "name": { "columns": ["n"] } })),
+                vec![call("Expr.add", json!({ "other": nothing() }))],
+            ),
+            column_then("m", vec![]),
+        ]) }),
+        World::get().of(&["Int64"]),
+        Connections::new(),
+    );
+    assert_eq!(
+        asked.holding_none().judge(two).outcome(),
+        &Outcome::BothAllow
+    );
+}
+
+#[test]
 fn a_built_cell_is_given_to_the_worker_the_run_asks_for_and_the_tally_says_what_became_of_it() {
     let question = Question::any_refusal().at(Depth::Rows);
     let case = || {
