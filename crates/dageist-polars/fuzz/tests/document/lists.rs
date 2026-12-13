@@ -33,6 +33,12 @@ fn methods() -> Vec<(&'static str, &'static str, Value)> {
             all.push((namespace, name, json!({})));
         }
         all.push((namespace, "reverse", json!({})));
+        all.push((namespace, "explode", json!({})));
+        all.push((
+            namespace,
+            "explode",
+            json!({ "empty_as_null": { "flag": true }, "keep_nulls": { "flag": false } }),
+        ));
         for name in ["std", "var"] {
             all.push((namespace, name, json!({})));
             all.push((namespace, name, json!({ "ddof": { "integer": 0 } })));

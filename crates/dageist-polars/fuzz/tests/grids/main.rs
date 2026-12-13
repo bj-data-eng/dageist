@@ -11,6 +11,7 @@ mod child;
 mod datetime_constants;
 mod durations;
 mod ewm;
+mod explode_elements;
 mod floor_division;
 mod frame_aggregates;
 mod frame_fills;
