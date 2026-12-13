@@ -153,10 +153,6 @@ pub fn left_out() -> &'static [LeftOut] {
 //   they follow, and wait for what each takes. The methods that take no expression argument, a
 //   value, a place, a count, a separator or another list are catalogued, on a column of every
 //   element dtype:
-//   - `arr.reverse`, which Python builds as an evaluation of `element().reverse()` over each array,
-//     makes an array that Polars panics on where an aggregate, a cut or a window follows it, with
-//     "not all elements have the specified width", for every element dtype, so it is left out until
-//     Polars evaluates it; `Expr.reverse` of an array reverses it as it does a list;
 //   - `list.explode` and `arr.explode` give a value for each element, so how many values there
 //     are is no longer what the table has, nor what the receiver has, which no count of the walk
 //     says yet;
@@ -209,7 +205,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.arr.agg", Reason::NotYetCatalogued),
     LeftOut::new("Expr.arr.eval", Reason::NotYetCatalogued),
     LeftOut::new("Expr.arr.explode", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.arr.reverse", Reason::NotYetCatalogued),
     LeftOut::new("Expr.bin.contains", Reason::NotYetCatalogued),
     LeftOut::new("Expr.bin.decode", Reason::NotYetCatalogued),
     LeftOut::new("Expr.bin.encode", Reason::NotYetCatalogued),
@@ -240,12 +235,10 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.explode", Reason::NotYetCatalogued),
     LeftOut::new("Expr.ext.storage", Reason::NotYetCatalogued),
     LeftOut::new("Expr.ext.to", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.get", Reason::NotYetCatalogued),
     LeftOut::new("Expr.hist", Reason::NotYetCatalogued),
     LeftOut::new("Expr.inspect", Reason::NotYetCatalogued),
     LeftOut::new("Expr.interpolate", Reason::NotYetCatalogued),
     LeftOut::new("Expr.interpolate_by", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.is_sorted", Reason::NotYetCatalogued),
     LeftOut::new("Expr.item", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.__getitem__", Reason::NeverOffered),
     LeftOut::new("Expr.list.agg", Reason::NotYetCatalogued),
@@ -293,7 +286,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.reinterpret", Reason::NotYetCatalogued),
     LeftOut::new("Expr.repeat_by", Reason::NotYetCatalogued),
     LeftOut::new("Expr.reshape", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.rle", Reason::NotYetCatalogued),
     LeftOut::new("Expr.rolling", Reason::NotYetCatalogued),
     LeftOut::new("Expr.rolling_map", Reason::TakesPythonFunction),
     LeftOut::new("Expr.sample", Reason::NotYetCatalogued),
@@ -304,7 +296,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.struct.__getitem__", Reason::NotYetCatalogued),
     LeftOut::new("Expr.struct.eval", Reason::NotYetCatalogued),
     LeftOut::new("Expr.struct.with_fields", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.to_physical", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.__contains__", Reason::NeverOffered),
     LeftOut::new("LazyFrame.__eq__", Reason::NeverOffered),
     LeftOut::new("LazyFrame.__ge__", Reason::NeverOffered),

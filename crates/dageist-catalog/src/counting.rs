@@ -22,6 +22,11 @@ pub enum Counting {
     /// The values the data decide: the different ones, the ones that occur most often, their
     /// places or their counts. At most as many as the value it follows has.
     TheData,
+    /// The runs of equal values the data decide: at most as many as the value it follows has.
+    /// The runs of one value are one run, which is a count of exactly one and not one value: Polars
+    /// takes that run for a column of one row, which it refuses beside a column and as the input
+    /// of a window. `rle` is counted so.
+    TheRuns,
     /// The values where a condition holds, as many as the condition's values that are true: the
     /// predicate meets even one value with each of its own. `arg_where` gives the places of them,
     /// as `arg_true` does.
@@ -57,6 +62,7 @@ impl Counting {
             "Expr.gather_every" => Self::EveryNth,
             "Expr.unique" | "Expr.mode" | "Expr.arg_unique" | "Expr.unique_counts"
             | "Expr.value_counts" => Self::TheData,
+            "Expr.rle" => Self::TheRuns,
             "Expr.filter" | "Expr.arg_true" | "polars.arg_where" => Self::TheCondition,
             "Expr.append" => Self::Followed("other"),
             "Expr.extend_constant" => Self::Extended("n"),

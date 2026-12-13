@@ -749,12 +749,14 @@ pub fn has_a_subject(entry: &catalog::Entry) -> bool {
 /// meets it with another operand or fills, orders or compares by it: arithmetic finds the
 /// supertype of the elements and the other operand, a comparison of lists compares elements that
 /// may have no common supertype, and a fill, a replacement, a search and a shift meet the
-/// elements with the value they are given. The business-day calls are here too: their holidays are
+/// elements with the value they are given. `to_physical` gives the elements of a list or an array the
+/// dtype Polars stores them as, which is another for a date or a moment than for a whole number. The
+/// business-day calls are here too: their holidays are
 /// a list of dates, and Polars refuses a list of any other element dtype. A test that runs Polars
 /// on every class holds this list to the methods that need it: a method that is not here judges a
 /// list or an array as the class that stands for it does, and one that is here is measured on
 /// [`CORE_NESTED`] as well.
-pub const SENSITIVE: [&str; 47] = [
+pub const SENSITIVE: [&str; 48] = [
     "Expr.add",
     "Expr.and_",
     "Expr.append",
@@ -787,6 +789,7 @@ pub const SENSITIVE: [&str; 47] = [
     "Expr.rolling_var_by",
     "Expr.search_sorted",
     "Expr.sub",
+    "Expr.to_physical",
     "Expr.truediv",
     "Expr.truncdiv",
     "Expr.xor",
@@ -1083,8 +1086,8 @@ pub fn subject_of(entry: &catalog::Entry) -> Option<&'static str> {
 }
 
 /// The options that no line of the option table is measured for, because what Polars does with
-/// them is for the data to say, or for the walk to refuse: `gather` refuses a place past the end of
-/// what it follows, which a table of no rows has for every place, unless it is told to give a null
+/// them is for the data to say, or for the walk to refuse: `gather` and `get` refuse a place past the
+/// end of what it follows, which a table of no rows has for every place, unless it is told to give a null
 /// there, and so do the `get` of a list and of an array, for the lists of the sample are shorter
 /// than some places. `as_array` of the three cuts of an array makes an array of a width that the
 /// numbers typed in and the width of the array decide, which Polars reads from the expressions as
@@ -1100,7 +1103,7 @@ pub fn subject_of(entry: &catalog::Entry) -> Option<&'static str> {
 /// option of the table, and the walk reads it. `roll` of `add_business_days` is what a start that is
 /// no business day gives, and `raise` refuses it where the rows are read: a date of the sample is a
 /// Sunday, so the tables measure the call with `forward`, which the dates do not decide.
-pub const NOT_MEASURED: [(&str, &str); 18] = [
+pub const NOT_MEASURED: [(&str, &str); 19] = [
     ("polars.corr", "method"),
     ("polars.corr", "propagate_nans"),
     ("Expr.str.strptime", "strict"),
@@ -1109,6 +1112,7 @@ pub const NOT_MEASURED: [(&str, &str); 18] = [
     ("Expr.str.to_integer", "strict"),
     ("Expr.str.to_time", "strict"),
     ("Expr.gather", "null_on_oob"),
+    ("Expr.get", "null_on_oob"),
     ("Expr.list.gather", "null_on_oob"),
     ("Expr.list.get", "null_on_oob"),
     ("Expr.arr.get", "null_on_oob"),

@@ -131,6 +131,9 @@ fn argument_for(entry: &Entry, parameter: &str, value: Expr) -> Argument {
 /// So is the element `index_of` looks for, which Polars refuses a column of, "'element' must be a
 /// scalar value in `index_of`".
 ///
+/// So is the place `get` reads, which Polars refuses a column of when it plans the step: "'index' must
+/// be a scalar value in `get`".
+///
 /// So is the element that `count_matches` of a list or of an array counts, which Polars reads as the
 /// first value it is given and refuses a column of, with "invalid series dtype".
 ///
@@ -141,7 +144,7 @@ fn argument_for(entry: &Entry, parameter: &str, value: Expr) -> Argument {
 /// So are the patterns of `contains_any` and `replace_many`, and what `replace_many` replaces them
 /// by, which Polars reads as one list for the whole column and refuses a list for each row of:
 /// "must be a scalar value".
-const SCALAR_ONLY: [(&str, &str); 39] = [
+const SCALAR_ONLY: [(&str, &str); 40] = [
     ("Expr.shift", "n"),
     ("Expr.shift", "fill_value"),
     ("Expr.diff", "n"),
@@ -161,6 +164,7 @@ const SCALAR_ONLY: [(&str, &str); 39] = [
     ("Expr.extend_constant", "value"),
     ("Expr.extend_constant", "n"),
     ("Expr.gather", "indices"),
+    ("Expr.get", "index"),
     ("Expr.list.count_matches", "element"),
     ("Expr.arr.count_matches", "element"),
     ("polars.date_range", "start"),
@@ -437,7 +441,7 @@ fn companions(
         }
         // A place past the end is a null, where Polars refuses it as the data decide: a table of no
         // rows has no place at all, so a call that refuses one runs on none of them.
-        ("Expr.gather", _) => vec![("null_on_oob", Argument::Flag(Some(true)))],
+        ("Expr.gather" | "Expr.get", _) => vec![("null_on_oob", Argument::Flag(Some(true)))],
         // Every second value: the count that the method takes is a number typed in.
         ("Expr.gather_every", _) => vec![("n", Argument::Integer(2))],
         // The same for a list, whose count is an expression, where the offset is tested.

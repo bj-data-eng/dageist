@@ -40,9 +40,9 @@ pub struct Chosen<'a> {
     /// typed in.
     pub(super) replacement_lists: Option<&'a (Rule, String)>,
     pub(super) time_zones: &'a [(&'a str, Option<&'a str>)],
-    pub(super) unit: Option<TimeUnit>,
+    pub(in crate::allowed) unit: Option<TimeUnit>,
     pub(in crate::allowed) width: Option<usize>,
-    pub(super) zone: Option<&'a str>,
+    pub(in crate::allowed) zone: Option<&'a str>,
     pub(super) zone_clash: Option<(&'a str, &'a str)>,
     pub(super) gives: Option<Representative>,
     pub(super) shape: Option<Shape>,

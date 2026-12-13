@@ -4,6 +4,7 @@
 use polars::prelude::Expr;
 
 use super::super::{Arguments, BuildError};
+use super::reading::flag_or_none;
 
 /// Each function applies the method of the same name that Polars' `Expr` has, as the binding
 /// does, to the expression it follows: they take nothing else.
@@ -59,7 +60,9 @@ unary!(
     has_nulls,
     null_count,
     reverse,
+    rle,
     rle_id,
+    to_physical,
     n_unique,
     count,
     mean,
@@ -107,4 +110,13 @@ unary_str!(
 /// where it is set.
 pub(super) fn is_empty(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(expr.is_empty(arguments.flag("ignore_nulls", false)?))
+}
+
+/// Python passes `descending` and `nulls_last` on as they are: each a flag or none, `False` where
+/// the call is not given it, and none asks whether the values are in order under either setting.
+pub(super) fn is_sorted(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.is_sorted(
+        flag_or_none(arguments, "descending", false)?,
+        flag_or_none(arguments, "nulls_last", false)?,
+    ))
 }

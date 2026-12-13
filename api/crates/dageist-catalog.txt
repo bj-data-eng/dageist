@@ -100,9 +100,9 @@ pub const dageist_catalog::allowed::table::CORE_NESTED: [dageist_catalog::allowe
 pub const dageist_catalog::allowed::table::COUNTS: &str
 pub const dageist_catalog::allowed::table::DTYPES: &str
 pub const dageist_catalog::allowed::table::MEETING: [&str; 16]
-pub const dageist_catalog::allowed::table::NOT_MEASURED: [(&str, &str); 18]
+pub const dageist_catalog::allowed::table::NOT_MEASURED: [(&str, &str); 19]
 pub const dageist_catalog::allowed::table::OPTIONS: &str
-pub const dageist_catalog::allowed::table::SENSITIVE: [&str; 47]
+pub const dageist_catalog::allowed::table::SENSITIVE: [&str; 48]
 pub fn dageist_catalog::allowed::table::dtype_name(dtype: &dageist_engine_contract::types::Dtype) -> alloc::string::String
 pub fn dageist_catalog::allowed::table::has_a_subject(entry: &dageist_catalog::Entry) -> bool
 pub fn dageist_catalog::allowed::table::is_method(entry: &dageist_catalog::Entry) -> bool
@@ -588,6 +588,7 @@ pub dageist_catalog::Counting::TheArguments
 pub dageist_catalog::Counting::TheCondition
 pub dageist_catalog::Counting::TheData
 pub dageist_catalog::Counting::TheRowsLess(&'static str)
+pub dageist_catalog::Counting::TheRuns
 impl dageist_catalog::Counting
 pub fn dageist_catalog::Counting::of(entry: &dageist_catalog::Entry, options: &[(&str, &str)]) -> core::option::Option<Self>
 pub enum dageist_catalog::Decay

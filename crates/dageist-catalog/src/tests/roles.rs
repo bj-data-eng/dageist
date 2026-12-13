@@ -50,6 +50,7 @@ fn only_the_operands_the_fill_the_row_count_the_power_the_divisors_and_the_share
             ("Expr.fill_null", "value", Role::Filler),
             ("Expr.floordiv", "other", Role::RoundedDivisor),
             ("Expr.ge", "other", Role::Operand),
+            ("Expr.get", "index", Role::Count),
             ("Expr.gt", "other", Role::Operand),
             ("Expr.head", "n", Role::Count),
             ("Expr.index_of", "element", Role::Filler),
@@ -265,6 +266,7 @@ fn only_the_parameters_polars_reads_as_one_value_say_how_they_must_be_given_it()
             ("Expr.diff", "n", catalog::OneValue::Scalar),
             ("Expr.extend_constant", "n", catalog::OneValue::Scalar),
             ("Expr.extend_constant", "value", catalog::OneValue::Scalar),
+            ("Expr.get", "index", catalog::OneValue::Scalar),
             ("Expr.index_of", "element", catalog::OneValue::Scalar),
             (
                 "Expr.list.count_matches",

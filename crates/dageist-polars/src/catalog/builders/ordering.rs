@@ -183,6 +183,17 @@ pub(super) fn gather(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildErr
     Ok(expr.gather(indices, arguments.flag("null_on_oob", false)?))
 }
 
+/// The value at one place, as `Expr.get` of Python builds it: its index is read as an expression, a
+/// number written alone as a literal, and `null_on_oob` is passed on as it is.
+pub(super) fn get(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let Some(index) = arguments.expression("index")? else {
+        return Err(BuildError::Missing {
+            parameter: "index".into(),
+        });
+    };
+    Ok(expr.get(index, arguments.flag("null_on_oob", false)?))
+}
+
 pub(super) fn arg_unique(expr: Expr, _arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(expr.arg_unique())
 }

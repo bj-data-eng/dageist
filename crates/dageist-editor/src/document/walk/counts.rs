@@ -215,12 +215,18 @@ impl Walker<'_> {
             };
             let count = counted_by(link, counting, held);
             // What is taken of one value is one value where it leaves it, and a count where it
-            // leaves none or does not say.
-            return Ok(if receiver.0 == Shape::One && count == Count::Exactly(1) {
-                (Shape::One, Count::NotKnown)
-            } else {
-                (Shape::Counted, count)
-            });
+            // leaves none or does not say. The runs of one value are one run, a count of exactly one:
+            // Polars takes it for a column of one row, which it does not take for one value.
+            return Ok(
+                if receiver.0 == Shape::One
+                    && count == Count::Exactly(1)
+                    && counting != Counting::TheRuns
+                {
+                    (Shape::One, Count::NotKnown)
+                } else {
+                    (Shape::Counted, count)
+                },
+            );
         }
         // A window gives each row of its group the value it gives the group: a count is not as
         // long as the group, unless the window joins the values of a group or explodes them.
@@ -659,7 +665,8 @@ fn counted_by(link: &Call, counting: Counting, held: Option<Count>) -> Count {
         // The different values, the most common and their places and counts of one value are that
         // value.
         Counting::TheData if held == Count::Exactly(1) => held,
-        Counting::TheData | Counting::TheCondition => at_most(None),
+        Counting::TheRuns if held == Count::Exactly(1) => held,
+        Counting::TheData | Counting::TheRuns | Counting::TheCondition => at_most(None),
         Counting::TheRowsLess(parameter) => {
             // Python drops one value where it is not told how many.
             let dropped = if link.argument(parameter).is_none() {
@@ -880,7 +887,7 @@ pub(super) fn operands(call: &Call) -> Vec<&Expression> {
     found
 }
 
-pub(in crate::document) const ONE_VALUE: [&str; 42] = [
+pub(in crate::document) const ONE_VALUE: [&str; 44] = [
     "Expr.sum",
     "Expr.min",
     "Expr.max",
@@ -918,6 +925,8 @@ pub(in crate::document) const ONE_VALUE: [&str; 42] = [
     "Expr.dot",
     "Expr.index_of",
     "Expr.is_empty",
+    "Expr.is_sorted",
+    "Expr.get",
     "Expr.lower_bound",
     "Expr.upper_bound",
     // The functions that start an expression and give one value: of two expressions, and of the rows

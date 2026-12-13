@@ -792,6 +792,13 @@ fn no_receiver_of_two_levels_is_run_into_a_panic_of_polars() {
                         // A pivot's aggregate is one value of the values of a group.
                         (Place::PivotAggregate, Some(call("Expr.first", json!({})))),
                     ] {
+                        // The first of the runs of any column panics where Polars streams, as the
+                        // streaming engine runs `rle` with the fields of its struct in the other
+                        // order (a Polars bug candidate, #292), which the grids of `value_reads`
+                        // name for every class: it is no panic of a receiver of two levels.
+                        if label == "Expr.rle" && after.is_some() {
+                            continue;
+                        }
                         asked += 1;
                         let mut links = before.clone();
                         links.push(link.clone());

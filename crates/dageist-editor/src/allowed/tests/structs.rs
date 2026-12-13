@@ -405,3 +405,230 @@ fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
         "arithmetic on a struct is done field by field, by the dtype of each field and of what meets it, and Polars does it irregularly"
     );
 }
+
+fn after(dtype: Representative) -> OfferPlace {
+    OfferPlace::new(
+        Context::step(Outer::Select),
+        After::Value {
+            dtype,
+            shape: Shape::Many,
+        },
+    )
+}
+
+/// The names and the dtypes the walk writes of the fields of what `rle` gives after `place`, told
+/// what it follows.
+fn rle_fields(place: &OfferPlace, chosen: &Chosen<'_>) -> Vec<(String, String)> {
+    let verdict = offer(entry("Expr.rle"), place, chosen);
+    let fields = allowed(&verdict).fields().expect("rle gives a struct");
+    fields
+        .iter()
+        .map(|field| (field.name().to_owned(), field.shown()))
+        .collect()
+}
+
+fn pairs(fields: &[(&str, &str)]) -> Vec<(String, String)> {
+    fields
+        .iter()
+        .map(|(name, dtype)| ((*name).to_owned(), (*dtype).to_owned()))
+        .collect()
+}
+
+#[test]
+fn rle_gives_the_length_of_each_run_before_its_value_as_a_struct_of_the_count_the_data_decide() {
+    let verdict = offer(
+        entry("Expr.rle"),
+        &after(Representative::Int64),
+        &Chosen::default(),
+    );
+    let allowance = allowed(&verdict);
+    assert_eq!(allowance.shape(), Shape::Counted);
+    assert_eq!(
+        allowance.result().and_then(|result| result.class()),
+        Some(Representative::Struct)
+    );
+    assert_eq!(
+        rle_fields(&after(Representative::Int64), &Chosen::default()),
+        pairs(&[("len", "UInt32"), ("value", "Int64")])
+    );
+    assert_eq!(
+        rle_fields(&after(Representative::String), &Chosen::default()),
+        pairs(&[("len", "UInt32"), ("value", "String")])
+    );
+}
+
+#[test]
+fn the_value_of_a_run_is_of_the_dtype_in_full_only_where_the_chain_knows_it() {
+    use dageist_engine_contract::TimeUnit;
+    // A moment's unit is told by the chain, or its dtype is not claimed, as the unit may be any.
+    let moment = after(Representative::Datetime);
+    assert_eq!(
+        rle_fields(&moment, &Chosen::default()),
+        pairs(&[("len", "UInt32"), ("value", "?")])
+    );
+    assert_eq!(
+        rle_fields(
+            &moment,
+            &Chosen::default().following(Some(TimeUnit::Nanoseconds))
+        ),
+        pairs(&[("len", "UInt32"), ("value", "Datetime(ns)")])
+    );
+    // A moment in a zone is told by its unit and its zone, and by none alone.
+    let zoned = after(Representative::DatetimeZoned);
+    assert_eq!(
+        rle_fields(
+            &zoned,
+            &Chosen::default().following(Some(TimeUnit::Milliseconds))
+        ),
+        pairs(&[("len", "UInt32"), ("value", "?")])
+    );
+    assert_eq!(
+        rle_fields(
+            &zoned,
+            &Chosen::default()
+                .following(Some(TimeUnit::Milliseconds))
+                .in_zone(Some("Asia/Tokyo"))
+        ),
+        pairs(&[("len", "UInt32"), ("value", "Datetime(ms, Asia/Tokyo)")])
+    );
+    // A length of time, a decimal and a list of them are never told in full.
+    for class in [Representative::Duration, Representative::Decimal] {
+        assert_eq!(
+            rle_fields(&after(class), &Chosen::default()),
+            pairs(&[("len", "UInt32"), ("value", "?")]),
+            "{class}"
+        );
+    }
+}
+
+#[test]
+fn the_value_of_a_run_is_the_struct_or_the_array_it_follows_where_the_chain_knows_it() {
+    let fields = xy();
+    assert_eq!(
+        rle_fields(
+            &after_a_struct(),
+            &Chosen::default().following_fields(Some(&fields))
+        ),
+        pairs(&[("len", "UInt32"), ("value", "Struct(x: Int64, y: String)")])
+    );
+    // A struct whose fields the chain lost is no struct the walk writes.
+    assert_eq!(
+        rle_fields(&after_a_struct(), &Chosen::default()),
+        pairs(&[("len", "UInt32"), ("value", "?")])
+    );
+    // An array is written at the width it has.
+    let array = after(Representative::Array(
+        dageist_catalog::allowed::Inner::Int64,
+    ));
+    assert_eq!(
+        rle_fields(&array, &Chosen::default().following_width(Some(3))),
+        pairs(&[("len", "UInt32"), ("value", "Array(Int64, 3)")])
+    );
+}
+
+fn physical_fields(fields: &Fields) -> Vec<(String, String)> {
+    let verdict = offer(
+        entry("Expr.to_physical"),
+        &after_a_struct(),
+        &Chosen::default().following_fields(Some(fields)),
+    );
+    allowed(&verdict)
+        .fields()
+        .expect("a struct")
+        .iter()
+        .map(|field| (field.name().to_owned(), field.shown()))
+        .collect()
+}
+
+#[test]
+fn a_struct_stored_physically_has_each_field_stored_as_polars_stores_it() {
+    use dageist_engine_contract::TimeUnit;
+    let fields = Fields::of_dtype(&Dtype::Struct(vec![
+        Field::new("d", Dtype::Date),
+        Field::new(
+            "m",
+            Dtype::Datetime(TimeUnit::Milliseconds, Some("UTC".to_owned())),
+        ),
+        Field::new("l", Dtype::Duration(TimeUnit::Nanoseconds)),
+        Field::new("t", Dtype::Time),
+        Field::new("c", Dtype::Decimal(10, 2)),
+        Field::new("i", Dtype::Int8),
+        Field::new("s", Dtype::String),
+        Field::new("b", Dtype::Boolean),
+        Field::new("x", Dtype::Float32),
+        Field::new("n", Dtype::Null),
+    ]))
+    .expect("a struct");
+    assert_eq!(
+        physical_fields(&fields),
+        pairs(&[
+            ("d", "Int32"),
+            ("m", "Int64"),
+            ("l", "Int64"),
+            ("t", "Int64"),
+            ("c", "Int128"),
+            ("i", "Int8"),
+            ("s", "String"),
+            ("b", "Boolean"),
+            ("x", "Float32"),
+            ("n", "Null"),
+        ])
+    );
+}
+
+#[test]
+fn a_struct_stored_physically_stores_what_it_holds_inside_a_list_an_array_and_a_struct() {
+    let fields = Fields::of_dtype(&Dtype::Struct(vec![
+        Field::new("l", Dtype::List(Box::new(Dtype::Date))),
+        Field::new("a", Dtype::Array(Box::new(Dtype::Date), 2)),
+        Field::new(
+            "s",
+            Dtype::Struct(vec![
+                Field::new("d", Dtype::Date),
+                Field::new("l", Dtype::List(Box::new(Dtype::Int8))),
+            ]),
+        ),
+    ]))
+    .expect("a struct");
+    assert_eq!(
+        physical_fields(&fields),
+        pairs(&[
+            ("l", "List(Int32)"),
+            ("a", "Array(Int32, 2)"),
+            ("s", "Struct(d: Int32, l: List(Int8))"),
+        ])
+    );
+}
+
+#[test]
+fn a_struct_stored_physically_says_nothing_of_a_field_whose_storage_the_tables_have_no_class_for() {
+    let fields = Fields::of_dtype(&Dtype::Struct(vec![
+        Field::new("d", Dtype::Date),
+        Field::new(
+            "c",
+            Dtype::Unclassified {
+                name: "Categorical".to_owned(),
+                display: "cat".to_owned(),
+            },
+        ),
+        Field::new(
+            "b",
+            Dtype::Unclassified {
+                name: "Binary".to_owned(),
+                display: "binary".to_owned(),
+            },
+        ),
+    ]))
+    .expect("a struct");
+    let stored = physical_fields(&fields);
+    assert_eq!(stored[0], ("d".to_owned(), "Int32".to_owned()));
+    assert_eq!(stored[1], ("c".to_owned(), "?".to_owned()));
+    assert_eq!(stored[2], ("b".to_owned(), "Binary".to_owned()));
+    // A struct whose fields the chain lost is stored as a struct whose fields it does not say.
+    let verdict = offer(
+        entry("Expr.to_physical"),
+        &after_a_struct(),
+        &Chosen::default(),
+    );
+    assert!(allowed(&verdict).fields().is_none(), "{verdict:?}");
+}

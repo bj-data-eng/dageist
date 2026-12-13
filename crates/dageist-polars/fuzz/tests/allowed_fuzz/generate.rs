@@ -548,7 +548,8 @@ fn is_held_back(entry: &Entry) -> bool {
 }
 
 /// Whether a call reads, names or makes a struct: the methods of the `struct` namespace, the calls
-/// that give a struct of what they are given and `value_counts`. A campaign draws them only where a
+/// that give a struct of what they are given, `value_counts` and `rle`, and `to_physical`, which gives a
+/// struct the dtypes its fields are stored as. A campaign draws them only where a
 /// focus names them: what they say depends on the fields of a struct, which the walk carries, and
 /// the campaigns that check them are those that focus on them.
 fn makes_or_reads_structs(entry: &Entry) -> bool {
@@ -557,6 +558,8 @@ fn makes_or_reads_structs(entry: &Entry) -> bool {
         || matches!(
             id,
             "Expr.value_counts"
+                | "Expr.rle"
+                | "Expr.to_physical"
                 | "Expr.str.split_exact"
                 | "Expr.str.splitn"
                 | "polars.struct"
@@ -4636,8 +4639,7 @@ mod tests {
     // Structs
 
     /// The methods and functions a campaign focused on structs names.
-    const STRUCT_FOCUS: &str =
-        "struct.,value_counts,str.split_exact,str.splitn,list.to_struct,arr.to_struct,struct";
+    const STRUCT_FOCUS: &str = "struct.,value_counts,rle,to_physical,str.split_exact,str.splitn,list.to_struct,arr.to_struct,struct";
 
     /// The first line of the case, which says what its columns are.
     fn header_of(case: &Case) -> serde_json::Value {

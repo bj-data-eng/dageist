@@ -67,7 +67,7 @@ use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::{Engine, df};
 use serde_json::{Map, Value, json};
 
-use super::rolling::{Form, NO_CLASS, Stand, given, known_unbuildable, select};
+use super::rolling::{Form, KEYS, NO_CLASS, Stand, given, known_unbuildable, select};
 use super::value_methods::{Operand, dtype_polars_gives, operands};
 
 /// A method of the batch.
@@ -874,8 +874,10 @@ fn stored_elements() -> Choices<Stored> {
         "a list or an array of moments in a zone, of lengths of time, of times of day \
          or of decimals",
         "`to_physical` stores their elements as whole numbers of 64 bits, or of 128 \
-         bits for a decimal, which Polars takes: the grid of the receivers crosses \
-         `to_physical` of each of these lists and arrays",
+         bits for a decimal, which Polars takes, and the tables hold no row of them, so \
+         the walk refuses it by the rule element-dtype-is-measured and no read after it \
+         is asked: the grid of the receivers crosses each of these lists and arrays, \
+         with the line that holds the refusal citing #429",
     )
     .leave_out(
         "a list or an array of moments in no zone in the milliseconds or the \
@@ -889,12 +891,15 @@ fn stored_elements() -> Choices<Stored> {
         "a list or an array of whole numbers, floats, text, flags or nulls",
         "`to_physical` gives them as they are, so a read after it is the read of the \
          list or the array itself, which the grids of the lists and arrays hold for \
-         each element dtype",
+         each element dtype; those the tables do not measure, the numbers of other \
+         widths and the nulls, the walk refuses by the rule element-dtype-is-measured, \
+         with the line of the grid of the receivers that cites #429",
     )
     .leave_out(
         "a struct of a categorical or of an enum, its field",
         "`to_physical` stores a categorical as `UInt32` and an enum of two categories \
-         as `UInt8`",
+         as `UInt8`, which the walk does not tell, since the tables hold no class for \
+         either (#237)",
     )
     .leave_out(
         "a struct of a column of another unit, zone, precision or class, its field",
@@ -1231,10 +1236,252 @@ fn known_of_the_places() -> Vec<Known<Kind>> {
     .into()
 }
 
+/// The engines of the plan Polars picks, and the streaming engine: where Polars 2.2.0 runs `rle` with
+/// the fields of its struct in the other order, `value` before `len`.
+const STREAMS: [&str; 2] = ["streaming", "the one Polars picks"];
+
+/// What the walk and Polars say apart of the places `get` reads, of the runs `rle` gives, of the
+/// lists and arrays `to_physical` is refused for and of the cuts of an array, as lines for each
+/// grid: `axis` is the axis that names the method, or the call after it, whose label holds the
+/// method's id. Every line is shared, for the same reason as those of `known_of_the_places`.
+fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
+    let rle = || Pattern::new().contains_one_of(axis, ["Expr.rle"]);
+    let mut known: Vec<Known<Kind>> = [
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .contains_one_of(axis, ["Expr.get"])
+                .one_of("null_on_oob", ["not set", "false"]),
+            "a place past the values is refused when the rows run, as the place of `gather` is, \
+             which a table of no rows holds for every place and a group of fewer values than the \
+             place does: the data decide, and the walk reads no value of a place. Where \
+             `null_on_oob` is true the same cells give a null, which the grid holds as the control",
+        )
+        .saying_one_of(&[
+            "gather indices are out of bounds",
+            "get index is out of bounds",
+        ]),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            rle().is("form", "a column"),
+            "every column of the sample holds three values of which no two neighbours are equal, \
+             and the column of nulls is one run, so the runs are as many as the table's rows, or \
+             one; Polars meets them with what stands beside them, and the walk reads them as a \
+             count the data decide and refuses them where the count must be one or the rows: \
+             stricter by design, on a sample whose runs are its rows by chance (#232)",
+        )
+        .saying_one_of(&[
+            "rule values-meet-in-count",
+            "rule window-input-is-not-counted",
+            "which is neither one value nor the table's rows, may not end an expression in",
+        ]),
+        Known::new(
+            Kind::DtypeDiffers,
+            rle().one_of("engine", STREAMS),
+            "on a table of no rows the streaming engine of Polars 2.2.0 gives the fields of the \
+             struct `rle` makes in the other order, `value` before `len`, where it plans them \
+             `len` before `value`; Polars' main branch gives the planned order (#292)",
+        )
+        .saying("the table with no rows give Struct(value:"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            rle().one_of("form", ["a literal", "one value"]),
+            "the runs of one value are one run, a column of one row, which the walk counts as \
+             exactly one and not as one value, and refuses where the count must be one value or \
+             the table's rows; Polars takes that run as the value of a condition and as the \
+             partition of a window: stricter by design",
+        )
+        .saying_one_of(&[
+            "rule values-meet-in-count",
+            "which is neither one value nor the table's rows, may not end an expression in",
+        ]),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            rle().one_of("engine", STREAMS),
+            "the streaming engine of Polars 2.2.0 runs `rle` with the fields of its struct in the \
+             other order, `value` before `len`, so `min`, `max`, `arg_max` and `sort` of the \
+             runs, and the runs as a sort key, are refused with \"struct field names differ\"; \
+             Polars' main branch answers them (#292)",
+        )
+        .saying("struct field names differ"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            rle()
+                .one_of("engine", STREAMS)
+                .starts("receiver", "Struct("),
+            "the streaming engine of Polars 2.2.0 runs `rle` with the fields of its struct in the \
+             other order, `value` before `len`, so the first and the last of the runs of a column \
+             of structs are refused with \"expected `Struct`, got `u32`\" where they are an item \
+             of a select, a key, a partition or an arm of a condition; Polars' main branch answers \
+             them (#292)",
+        )
+        .saying("invalid series dtype: expected `Struct`"),
+        Known::new(
+            Kind::PolarsPanicked,
+            rle().one_of("engine", STREAMS),
+            "the streaming engine of Polars 2.2.0 runs `rle` with the fields of its struct in the \
+             other order, `value` before `len`, so the first and the last of the runs panic; \
+             Polars' main branch answers them (#292)",
+        )
+        .saying("values.dtype() == &self.in_dtype"),
+        Known::new(
+            Kind::PolarsPanicked,
+            rle().one_of("engine", STREAMS),
+            "the streaming engine of Polars 2.2.0 runs `rle` with the fields of its struct in the \
+             other order, `value` before `len`, so a shift of the runs panics with \"struct field \
+             names differ\"; Polars' main branch answers it (#292)",
+        )
+        .saying("should not fail: SchemaMismatch"),
+        Known::new(
+            Kind::PolarsPanicked,
+            rle()
+                .one_of("engine", STREAMS)
+                .is("place", "group_key")
+                .is("form", "a literal"),
+            "the streaming engine of Polars 2.2.0 panics on the runs of a literal as the key of a \
+             group; Polars' main branch answers it (#292)",
+        )
+        .saying("called `Option::unwrap()` on a `None` value"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().one_of("place", KEYS).contains_one_of(
+                "call after",
+                [
+                    "Expr.get then",
+                    "Expr.is_sorted then",
+                    "then sum",
+                    "then mean",
+                ],
+            ),
+            "a key that is wholly one value, as `get` and an aggregate give, is taken whole by \
+             Polars whatever calls it holds, as a sort key or an order key of a window, and is not \
+             evaluated: the walk refuses a call of such a key by what it refuses when it is run \
+             (the limit of a key that is wholly one value)",
+        )
+        .saying_one_of(&["not allowed on", "operation not supported for dtype"]),
+        Known::new(
+            Kind::DtypeDiffers,
+            Pattern::new().contains_one_of(axis, ["Expr.get", "Expr.arr.reverse"]),
+            "what `get` and `arr.reverse` give is the dtype of what they follow, whose unit, zone \
+             or precision, in itself or in its elements, the walk gives as the class's example \
+             where the column holds another, as it does after every call that keeps the dtype of \
+             what it follows (#425)",
+        )
+        .saying_one_of(&["Datetime(", "Duration(", "Decimal("]),
+        Known::new(
+            Kind::DtypeDiffers,
+            Pattern::new().contains_one_of(axis, ["Expr.rle"]),
+            "the fields of a struct that `polars.struct` makes of a column are written with the \
+             dtype of the column's class's example, a unit, a zone or a precision among them, which \
+             `rle` gives as the value it holds (#425)",
+        )
+        .saying_one_of(&["Datetime(", "Duration(", "Decimal("]),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new().is("index", "a number and a number"),
+            "a whole number typed in without a dtype that is added to another has the dtype Polars \
+             settles beside it, which the walk leaves not known (#227)",
+        )
+        .saying("the dtype before Expr.add is not known"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .contains_one_of(axis, ["Expr.to_physical"])
+                .contains_one_of("receiver", ["List(", "Array("]),
+            "the tables measure `to_physical` of a list or an array by the dtype of its elements, \
+             on those of the whole numbers and the floats of 64 bits, text, flags, dates and \
+             moments in no zone; the rule element-dtype-is-measured refuses the others, which \
+             Polars takes, giving the list or the array of the dtype it stores the elements as, \
+             as the walk tells of a field of a struct (#429)",
+        )
+        .saying("rule element-dtype-is-measured"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().one_of(
+                "call after",
+                [
+                    "Expr.arr.reverse then head",
+                    "Expr.arr.reverse then tail",
+                    "Expr.arr.reverse then slice",
+                ],
+            ),
+            "the first values, the last values and a part of the rows are a count the arguments \
+             decide, which Polars takes where it is as many as the group's rows or one value, as \
+             the sample's groups of two rows and of one make `head(2)` and `tail(2)`, and as \
+             `slice(1, 1)` is, and the walk refuses it where the count must be one or the rows: \
+             stricter by design (#232)",
+        )
+        .saying_one_of(&[
+            "rule values-meet-in-count",
+            "rule window-input-is-not-counted",
+            "which is neither one value nor the table's rows, may not end an expression in",
+        ]),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .one_of(
+                    "call after",
+                    ["Expr.arr.reverse then head", "Expr.arr.reverse then tail"],
+                )
+                .is("place", "group_key")
+                .is("engine", "in memory"),
+            "the first or the last two rows of a column of three are two values, which the \
+             in-memory engine of Polars refuses as the key of a group of three rows when the rows \
+             run, where the streaming engine, and the one Polars picks, take them; the walk allows \
+             them",
+        )
+        .saying("can't broadcast Series"),
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new().one_of(
+                "call after",
+                [
+                    "Expr.arr.reverse then arr.head as an array",
+                    "Expr.arr.reverse then arr.tail as an array",
+                    "Expr.arr.reverse then arr.slice as an array",
+                ],
+            ),
+            "Polars 2.2.0 panics on the first values, the last values or a part of each array cut as \
+             an array, where the column holds a null array, with or without `arr.reverse` before \
+             the cut, and Polars' main branch panics so too (a Polars bug candidate, #292)",
+        )
+        .saying("length of values"),
+    ]
+    .map(Known::shared)
+    .into();
+    // A check of the debug build alone: a release build does not make it. On a release build of
+    // Polars 2.2.0 the streaming engine gives the key of a group made of the runs wrong values, and
+    // panics on the partition of a window made of them at another place, which the grids do not
+    // meet, since they run as a debug build.
+    if cfg!(debug_assertions) {
+        known.push(
+            Known::new(
+                Kind::PolarsPanicked,
+                rle().one_of("engine", STREAMS),
+                "the streaming engine of Polars 2.2.0 runs `rle` with the fields of its struct in \
+                 the other order, `value` before `len`, so a key of a group, or the partition of a \
+                 window, that is made of the runs fails a check that a debug build of Polars makes \
+                 of the dtypes of the keys; Polars' main branch answers both (#292)",
+            )
+            .saying("df.columns().iter().zip(self.schema.iter_values())")
+            .shared(),
+        );
+    }
+    known
+}
+
 /// What the walk and Polars say apart over the methods of the batch, which each test names as it
-/// settles it: the places and the classes the tables have no class of, which no method is why of.
+/// settles it. The lines of the other files of the grids are those a cell of this file is named
+/// by: the first of `known_arguments` (a filter's predicate), the lines of `known_operands` that
+/// name the casts of a number typed in, and no other.
 fn known_of_the_methods() -> Vec<Known<Kind>> {
-    known_of_the_places()
+    let mut known = known_of_the_places();
+    known.extend(super::value_methods::known_arguments());
+    known.extend(super::value_methods::known_operands());
+    for axis in ["method", "call after"] {
+        known.extend(known_of_get_and_rle(axis));
+    }
+    known
 }
 
 /// What the walk and Polars say apart, which each test names as it settles it.

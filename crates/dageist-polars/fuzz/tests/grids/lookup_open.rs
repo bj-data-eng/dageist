@@ -741,6 +741,7 @@ fn known_elsewhere() -> Vec<Known<Kind>> {
                         "Expr.diff",
                         "Expr.replace",
                         "Expr.reverse",
+                        "Expr.to_physical",
                     ],
                     true,
                 ),

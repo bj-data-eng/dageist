@@ -861,7 +861,7 @@ fn is(call: &Call, id: &str) -> bool {
     call.entry_id() == id
 }
 
-const ONE_VALUE: [&str; 38] = [
+const ONE_VALUE: [&str; 40] = [
     "Expr.has_nulls",
     "Expr.null_count",
     "Expr.n_unique",
@@ -900,6 +900,8 @@ const ONE_VALUE: [&str; 38] = [
     "Expr.is_empty",
     "Expr.lower_bound",
     "Expr.upper_bound",
+    "Expr.is_sorted",
+    "Expr.get",
 ];
 
 fn is_one_value(call: &Call) -> bool {
@@ -5243,9 +5245,10 @@ fn applies(
 /// or a call that gives one of text, a list, an array or a count, which a comparison or a method
 /// then takes field by field, so the predicate is none that is a Boolean.
 fn is_a_condition_of_a_compared_struct(call: &Call) -> bool {
-    const MAKERS: [&str; 7] = [
+    const MAKERS: [&str; 8] = [
         "polars.struct",
         "Expr.value_counts",
+        "Expr.rle",
         "Expr.list.to_struct",
         "Expr.arr.to_struct",
         "Expr.str.split_exact",
@@ -5429,12 +5432,12 @@ fn says_a_place_is_out_of_bounds(reason: &str) -> bool {
         .any(|words| reason.contains(words))
 }
 
-/// Whether the call is a gather, or a `get` of a list or an array, that is not told to give a null
-/// for a place out of bounds.
+/// Whether the call is a gather, or a `get` of an expression, a list or an array, that is not told
+/// to give a null for a place out of bounds.
 fn is_a_gather_that_may_refuse(call: &Call) -> bool {
     matches!(
         call.entry_id(),
-        "Expr.gather" | "Expr.list.get" | "Expr.arr.get"
+        "Expr.gather" | "Expr.get" | "Expr.list.get" | "Expr.arr.get"
     ) && !matches!(call.argument("null_on_oob"), Some(Value::Flag(Some(true))))
 }
 

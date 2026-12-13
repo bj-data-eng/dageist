@@ -1223,6 +1223,17 @@
       "parameters": []
     },
     {
+      "id": "Expr.arr.reverse",
+      "applies": "expression",
+      "grouped": null,
+      "family": "order",
+      "name": "arr.reverse",
+      "hint": "the values of each array in reverse order",
+      "head": null,
+      "lazy": true,
+      "parameters": []
+    },
+    {
       "id": "Expr.arr.shift",
       "applies": "expression",
       "grouped": null,
@@ -4931,6 +4942,56 @@
       ]
     },
     {
+      "id": "Expr.get",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rows",
+      "name": "get",
+      "hint": "the value at one place",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "index",
+          "shown": "index",
+          "label": "place",
+          "kind": {
+            "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "required"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "null_on_oob",
+          "shown": "null_on_oob",
+          "label": "empty past the end",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.gt",
       "applies": "expression",
       "grouped": null,
@@ -5463,6 +5524,60 @@
       "head": null,
       "lazy": true,
       "parameters": []
+    },
+    {
+      "id": "Expr.is_sorted",
+      "applies": "expression",
+      "grouped": null,
+      "family": "checks",
+      "name": "is_sorted",
+      "hint": "true if the whole column is in order",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "descending",
+          "shown": "descending",
+          "label": "largest first",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "nulls_last",
+          "shown": "nulls_last",
+          "label": "empty values last",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
     },
     {
       "id": "Expr.is_unique",
@@ -7988,6 +8103,17 @@
       "family": "order",
       "name": "reverse",
       "hint": "the values from the last to the first",
+      "head": null,
+      "lazy": true,
+      "parameters": []
+    },
+    {
+      "id": "Expr.rle",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rows",
+      "name": "rle",
+      "hint": "each run of equal values with its length",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -13406,6 +13532,17 @@
       "family": "trigonometry",
       "name": "tanh",
       "hint": "hyperbolic tangent",
+      "head": null,
+      "lazy": true,
+      "parameters": []
+    },
+    {
+      "id": "Expr.to_physical",
+      "applies": "expression",
+      "grouped": null,
+      "family": "conversion",
+      "name": "to_physical",
+      "hint": "the values as they are stored",
       "head": null,
       "lazy": true,
       "parameters": []

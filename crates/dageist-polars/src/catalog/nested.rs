@@ -109,6 +109,12 @@ pub(super) fn list_drop_nulls(expr: Expr, _arguments: &Arguments) -> Built {
     Ok(expr.list().drop_nulls())
 }
 
+/// Python's `Expr.arr.reverse` is the evaluation of `element().reverse()` over each array, which is
+/// built as an array of the same width and not as a reversal of the column's own.
+pub(super) fn arr_reverse(expr: Expr, _arguments: &Arguments) -> Built {
+    Ok(expr.arr().eval(element().reverse(), false))
+}
+
 pub(super) fn arr_len(expr: Expr, _arguments: &Arguments) -> Built {
     Ok(expr.arr().len())
 }
