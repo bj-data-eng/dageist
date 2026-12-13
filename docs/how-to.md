@@ -673,13 +673,13 @@ generator of the tables then writes `counted` for it in the dtype and option tab
 measures its context going on to one value. The fuzz target draws such a method, and such a function, only where
 `DAGEIST_FUZZ_FOCUS` names it: a campaign without a focus that draws them finds counts that no control settles, as
 [the explanation](explanation.md#what-the-tables-are-checked-against) lists.
-A method that reads, names or makes a struct, which is a method of the `struct` namespace, `value_counts`,
-`str.split_exact`, `str.splitn`, `list.to_struct`, `arr.to_struct` or `polars.struct`, is listed in
+A method that reads, names or makes a struct, which is a method of the `struct` namespace, `value_counts`, `rle`,
+`to_physical`, `str.split_exact`, `str.splitn`, `list.to_struct`, `arr.to_struct` or `polars.struct`, is listed in
 `makes_or_reads_structs` of `allowed_fuzz/generate.rs`. The fuzz target draws it only where `DAGEIST_FUZZ_FOCUS`
 names it, and then draws struct columns of fields of its own, which the first line of a case names under `a_struct`
 and `b_struct`, so that Polars is given the same schema the walk reads. A new call of that kind is given its names,
 numbers and options in `struct_arguments` of the same file, with the names that are fields and names that are not,
-and it is focused on as `struct.,value_counts,str.split_exact,str.splitn,list.to_struct,arr.to_struct,struct` is.
+and it is focused on as `struct.,value_counts,rle,to_physical,str.split_exact,str.splitn,list.to_struct,arr.to_struct,struct` is.
 A method that follows a list or an array is measured on the classes `measured_classes` in
 `crates/dageist-catalog/src/allowed/table.rs` names: the 26 of `Representative::MEASURED`, which a list or an
 array of another element dtype is read as by `Representative::sibling`; those and the lists and arrays of

@@ -1109,8 +1109,8 @@ a column, the rows that pass a filter, the values that differ and the places of 
 or the arguments decide how many, which is neither one nor the rows. A function that starts an expression may give one
 too: the [ranges and repeats](#ranges-and-repeats), whose count is the arguments' own. A method that takes some of the
 values it follows says so in the catalogue, as [`Counting`](../crates/dageist-catalog/src/counting.rs) names what decides:
-the count a parameter holds, a place and a length, every nth value, the data, a condition, or an argument's
-values. Three rows decide the count of such a method by chance, so the dtype and option tables write `counted`
+the count a parameter holds, a place and a length, every nth value, the data, the runs of equal values, a
+condition, or an argument's values. Three rows decide the count of such a method by chance, so the dtype and option tables write `counted`
 for it whatever the sample gives, and the context table measures it going on to one value, which every place
 takes, and ends it as the table of counts says.
 
@@ -1128,7 +1128,9 @@ column are not known, of the first five at most five. A method that gives a valu
 follows keeps the count, and an aggregate of a count is one value. What a method takes of one value is worked
 out from that one value: `sum().head(2)` is the one value, and so are `tail(5)`, `slice(0)`, `unique` and
 `mode`, but `head(0)`, `slice(1)`, `top_k(0)`, `gather_every(1, 1)` and a difference that drops the first value
-give none, which is a count of no values and not one value, and a select refuses it beside a column. The one
+give none, which is a count of no values and not one value, and a select refuses it beside a column. The runs
+that `rle` gives of one value are one run, a count of exactly one and not one value, as they are a column of one row to
+Polars. The one
 value that such a method took is the value of no row of a group, so a window refuses it, where `sum()` and
 `sum().first()` are the value of every row of theirs. The value stays taken wherever a call reads it: as
 an operand, a bound, a fill, a power, a part of a moment or of a length of time, the share of an approximate
@@ -1349,6 +1351,52 @@ What they do:
 - The walk reads `min_by`, `max_by`, `dot`, `index_of`, `is_empty`, `lower_bound` and `upper_bound` as calls that give one
   value, which meets each of the values beside it as an aggregate's does; `top_k_by` and `bottom_k_by` give a count of
   values, as `top_k` does.
+
+Five methods that ask whether the values are in order, read one, shorten them to runs, give them as they are stored
+or reverse each array are in the families their kind says: `is_sorted` (Checks), `get` and `rle`
+(Rows), `to_physical` (Conversion) and `arr.reverse` (Order). Each has Python's parameters and defaults, and the grids of
+`value_reads.rs` hold them to Polars. What they do:
+
+- `is_sorted` gives a `Boolean` of one value for every dtype, a list, an array and a struct included. Its flags
+  `descending` and `nulls_last` are false unless told, as in Python, and are offered true or false; Python also
+  takes none for either, which asks whether the values are in order under either setting, so a document that holds
+  one as none builds Python's `None`, as the text form writes it. Whether the values are in order is the rows'.
+- `get` gives one value of the dtype of what it follows. Its `index` is one whole number, counted from the end
+  where it is negative: a number typed in, or an expression that is one value before the rows run, as `first()` and
+  `len() - 1` are, which Polars checks when it plans the step. A column, and one value that a count cut from values,
+  as `head(1)` gives, are refused by `parameter-takes-one-value`. An index of a dtype that is no whole number is
+  planned and refused when the rows run, which the tables record as they do the `indices` of `gather`, and a null
+  typed as a whole number gives a null. A place past the values is refused when the rows run, as the place of
+  `gather` is, unless `null_on_oob` is true, which gives a null there: the data decide it, and the grid names
+  the cells with a `Known` line and holds the same cells with the flag set as its control.
+- `rle` gives a struct of two fields, `len`, a `UInt32`, and `value`, of the dtype of what it follows, one for each
+  run of equal values, a null equal to a null. How many runs there are is the data's, at most as many as the values
+  it follows (`Counting::TheRuns`), and so the rules of a counted value apply to it. The runs of one value are one
+  run, which the walk counts as exactly one and not as one value, for Polars 2.2.0 takes that run, in the in-memory
+  engine, for a column of one row: it refuses it beside a column and as the input of a window, and takes it as the value of a condition and
+  as the partition of a window. The walk names the fields and gives the dtype of `value` in full where it knows the
+  unit and the zone of what it follows, and as none, written `?`, where it does not. On Polars 2.2.0 the streaming
+  engine gives the fields in the other order, `value` before `len`, on a table of no rows, and a call after `rle`
+  that reads the struct as a whole fails or answers wrong there: `first`, `last` and `shift` panic, `min`, `max`,
+  `arg_max` and `sort` are refused with "struct field names differ", and `unique` and `mode` give wrong values.
+  The in-memory engine and Polars' main branch answer all of them. The grids compare the dtypes and the refusals
+  of these cells, so their `Known` lines name the panics, the refusals and the order of the fields; the wrong values
+  are in no cell, and [#292](https://github.com/bj-data-eng/dageist/issues/292) records them.
+- `to_physical` keeps the count of values and gives the dtype Polars stores them as: `Int32` for a date, `Int64` for a
+  moment, a length of time and a time of day, `Int128` for a decimal, the same inside a list, an array and the fields
+  of a struct, and every other dtype as it is. The walk writes the fields of a struct it follows as they are stored. A
+  `Categorical` gives `UInt32` and an `Enum` gives `UInt8`, or `UInt16` from 256 categories, which the tables have no
+  class for, so the walk does not tell what either gives ([#237](https://github.com/bj-data-eng/dageist/issues/237)).
+  What it gives of a list or an array depends on the element dtype, which `SENSITIVE` names: the tables measure it on
+  the lists and arrays of the whole numbers and the floats of 64 bits, text, flags, dates and moments in no zone, and
+  `element-dtype-is-measured` refuses the others, which Polars takes, giving the list or the array of the dtype it
+  stores the elements as ([#429](https://github.com/bj-data-eng/dageist/issues/429)).
+- `arr.reverse` is Python's evaluation of `element().reverse()` over each array, which gives an array of the same
+  elements in the other order and of the same width, for every element dtype, in either engine. `Expr.reverse` of an
+  array whose element is neither a whole number nor a float is another method, which panics in memory and which
+  `element-dtype-is-implemented` refuses.
+- The walk reads `is_sorted` and `get` as calls that give one value, which meets each of the values beside it as an
+  aggregate's does, and `rle` as a count of values.
 
 `implode` is an aggregate of its own kind: it gathers the values into one list of their dtype, and gives that one
 value for every dtype, a list and a struct included, whose own dtype has no class of its own, so the value that
@@ -3032,8 +3080,8 @@ report it gives of it, and the view rebuilds every piece of every one.
 
 **What it holds.** The corpus is five files of
 `ui/packages/host/fixtures/`, `corpus-methods.json`, `corpus-starts.json`,
-`corpus-parameters.json`, `corpus-steps.json` and `corpus-refused.json`, 1033
-documents in all and about 3.2 MB, written one document to a line and left alone by
+`corpus-parameters.json`, `corpus-steps.json` and `corpus-refused.json`, 1036
+documents in all and about 3.3 MB, written one document to a line and left alone by
 the formatter. Each document has a name that says what it is for, the document as
 the host sends it and the report of running it, which the view decodes with the
 decoders it reads the host with. The files also name what the node is connected to, with every column of the table a join
@@ -3043,7 +3091,7 @@ brings in, while a document runs on the columns it reads.
   it after, one value, many values and a count of values, in the first context where
   the walk of the document allows it and, where it can, where an expression may end at
   it. A chain goes on for up to eight methods after the one it is made for, each one that
-  needs nothing given and that no chain held yet, so 594 chains hold all 355 methods at
+  needs nothing given and that no chain held yet, so 597 chains hold all 360 methods at
   every shape they stand after, but the seven pairs of a method and a shape that the tests
   declare, and 39 more chains hold a method in each of the other 38 contexts where the engine
   allows one: all but the keys of a window in a join's key and in a pivot's aggregate, which
@@ -3810,7 +3858,7 @@ method that takes an operand. They hold lines for the 26 classes of
 | a list of text | the list of `String` | Polars judges every method that is not named below alike for two element dtypes. |
 | any other list | the list of `Int64` | The same. |
 | any array | the array of `Int64` | The same. |
-| a list or an array, of a method that depends on the element dtype | the line of its own, for the classes it is measured on | Polars finds the supertype of the elements and the operand, compares elements that may have none, or fills, searches, orders, replaces and converts by them: `add`, `sub`, `mul`, `truediv`, `floordiv`, `truncdiv`, `mod`, `eq`, `ne`, `eq_missing`, `ne_missing`, `and_`, `or_`, `xor`, `fill_null`, `fill_nan`, `is_close`, `diff`, `replace`, `replace_strict`, `search_sorted`, `index_of`, `cast` and `reverse`, which `SENSITIVE` names. |
+| a list or an array, of a method that depends on the element dtype | the line of its own, for the classes it is measured on | Polars finds the supertype of the elements and the operand, compares elements that may have none, or fills, searches, orders, replaces and converts by them: `add`, `sub`, `mul`, `truediv`, `floordiv`, `truncdiv`, `mod`, `eq`, `ne`, `eq_missing`, `ne_missing`, `and_`, `or_`, `xor`, `fill_null`, `fill_nan`, `is_close`, `diff`, `replace`, `replace_strict`, `search_sorted`, `index_of`, `cast`, `reverse` and `to_physical`, which `SENSITIVE` names. |
 | any other list or array, of those | none | The call is refused by the rule `element-dtype-is-measured` and a document that holds it is not run: Polars is not asked of what the tables do not measure, and panics on some of it. |
 
 A method that is not named is held to the claim by a test that runs every combination of every
@@ -3823,11 +3871,11 @@ read is written for the class that was asked: the first of a list of `Float64` i
 
 A method of the `list` or the `arr` namespace is measured on every class, for what it gives is
 the element's: the sum of a list of `Int8` is an `Int64`, of a list of `Boolean` a `UInt32`, the
-mean of a list of `Date` a `Datetime`, and a list of text has no sum. The catalogue holds the 37 of them
+mean of a list of `Date` a `Datetime`, and a list of text has no sum. The catalogue holds the 38 of them
 that take no expression argument, as Python Polars 2.2.0 builds them, with the groups `List` and
 `Array` for what they accept: `len`, `sum`, `mean`, `median`, `std`, `var`, `min`, `max`, `first`,
-`last`, `n_unique`, `arg_max`, `arg_min`, `any`, `all`, `sort` and `unique` of each, `list.reverse`, and
-`list.drop_nulls` and `arr.to_list`. The 19 methods that take a value, a place, a count or a separator are
+`last`, `n_unique`, `arg_max`, `arg_min`, `any`, `all`, `sort` and `unique` of each, `list.reverse` and
+`arr.reverse`, and `list.drop_nulls` and `arr.to_list`. The 19 methods that take a value, a place, a count or a separator are
 catalogued as well, on every class of list and array: `contains`, `count_matches`, `get`, `head`, `join`,
 `shift`, `slice` and `tail` of each, and `list.diff`, `list.gather_every` and `list.to_array`. What
 `contains` and `count_matches` look for is judged by the element dtype of the list, not by that of the
@@ -3868,7 +3916,7 @@ leave the flag unmeasured). The `set_*` methods give the receiver's dtype in the
 the two in the rows, which Polars should settle (the walk keeps what the schema says, and the grid names the
 rows' difference); the walk does not claim a unit, a zone, a precision or the width of an array of what these
 methods and `list.concat` give, only its class, and it gives no dtype of a `list.concat` of three lists or more
-of more than one class, which Polars meets by the supertype of one after another (#384). `arr.reverse` stays left out.
+of more than one class, which Polars meets by the supertype of one after another (#384).
 
 A place, a count, an
 offset, a length, a step and a width that is a number typed in is a count as a count of `shift` is. A
@@ -3880,10 +3928,10 @@ allowed where the offset and the length are constant whole numbers, the width of
 that of `to_array` is, and a column or a calculation there is refused by `array-cut-is-of-a-constant`; an array of dates and of the other dtypes it stores as another is refused by `array-cut-keeps-its-dtype`; a place typed
 in beyond the width of the array `arr.get` reads is refused by `array-place-is-in-the-width`, and a struct as the
 place of `get` by `place-is-not-a-struct`. `list.__getitem__` is never
-offered: it is `get`. `arr.reverse` is left out: Polars panics where an aggregate, a cut or a
-window follows it. `first` and `last` are the value at the first and the last place,
+offered: it is `get`. `first` and `last` are the value at the first and the last place,
 which is a null where a list has none, and `n_unique`, `any`, `all`, `reverse` and `unique` are built
-as Python builds them, as an evaluation over the elements of one list. A call that the walk refuses for what the tables recorded of
+as Python builds them, as an evaluation over the elements of one list, and so is `arr.reverse`, the
+evaluation of `element().reverse()` over each array. A call that the walk refuses for what the tables recorded of
 a method of lists or arrays or of a method that follows one, that its schema and its rows differ in dtype or that
 Polars panicked, is refused as the other calls the tables refuse are, and the step is not run: an aggregate or a
 cut that follows a call whose schema and rows differ trusts the schema and panics. A
@@ -3921,6 +3969,8 @@ is not judged: it gives no dtype and the walk says it cannot tell.
 | `list.to_struct` | the names it is given, each of the dtype of the elements of the list |
 | `arr.to_struct` | the names it is given, which are as many as the places of the array, or `field_0` and on for each place, which the width of the array says |
 | `value_counts` | the column's own name with its dtype, and `count`, or `proportion` of a `Float64` where it is told to normalize, or the name it is given |
+| `rle` | `len`, a `UInt32`, and `value`, of the dtype of what it follows, one for each run of equal values |
+| `to_physical` of a struct | the fields of the struct it follows, each as it is stored: the dtype Polars keeps its values as, which a date, a moment, a length of time, a time of day and a decimal change, inside a list, an array and a struct too |
 
 The calls that read and change fields are the methods of the `struct` namespace:
 
@@ -5560,7 +5610,7 @@ Paths in the first table start at `crates/dageist-editor/tests/document/`. `main
 | `defaults.rs`, `holes.rs`, `groupings.rs` | `dageist-editor` for authored defaults, read/write and position rules, holes and walk facts. The harness keeps `a_step_report_carries_the_places_whether_or_not_the_step_ran`, the two report/no-rows hole checks, and the five grouping tests from `a_chain_that_ends_in_one_finishing_call_is_a_step_that_gives_a_table` through `a_step_that_groups_runs_before_the_steps_after_it_and_gives_them_its_table`. |
 | `counted.rs`, `join_keys.rs`, `moments_walked.rs`, `walk.rs` | `dageist-editor` for count/shape, names and paths, unknown and refused states, contexts and placements, using neutral schemas and bindings. The harness keeps `counted.rs`'s `is_in_given_a_taken_array_is_refused_by_a_window_and_given_an_array_is_not` oracle. In `walk.rs` it keeps the direct Polars controls for the untyped integer predicate, condition dtype and connected list length, and the running-report tests `the_report_gives_each_expression_its_context_and_what_each_link_follows` and `an_expression_after_a_refused_one_is_walked_all_the_same`. The 30 join-key Polars plans already live in the harness's grid. |
 | `inputs.rs`, `omitted.rs`, `nulls.rs` | `dageist-editor` for input name/origin/shape, no inputs, omission refusal places, and the nulls tests for unknown types, counts, the exact replacement path and the cast place. The harness keeps `inputs.rs`'s table-schema error and rendered value/list descriptions, the valid executed report for the identical-branch condition in `nulls.rs`, and the actual Int32 cast result schema. `dageist-catalog` owns the declaration and ordering census in `omitted.rs`. Polars null one-offs already live in the grids. |
-| `lists.rs` | `dageist-catalog` for the 37-entry census. `dageist-editor` for walked classes and array widths. The harness keeps all direct Polars comparisons and no-panic sweeps, including the cases of two nested receiver or argument levels, the exact refusal place and wording in `a_refused_method_of_lists_is_reported_where_it_stands_with_the_words_of_the_walk`, and the checks that execution never reaches a refused call. |
+| `lists.rs` | `dageist-catalog` for the 38-entry census. `dageist-editor` for walked classes and array widths. The harness keeps all direct Polars comparisons and no-panic sweeps, including the cases of two nested receiver or argument levels, the exact refusal place and wording in `a_refused_method_of_lists_is_reported_where_it_stands_with_the_words_of_the_walk`, and the checks that execution never reaches a refused call. |
 | `counts.rs`, `documents.rs`, `preview.rs` | `dageist-polars-fuzz`. Keep document runs, previews, counted rows, results, failures and skipped steps through the engine interface. Their expected values read the timing corpus in `dageist-test-support`, whose hand-computed dates, checked-in Parquet data and step document are shared with the adapter's, the editor's and the host's tests. |
 | `dates.rs`, `frames.rs`, `membership.rs`, `moments.rs`, `order.rs`, `patterns.rs`, `pivot_groups.rs`, `statistics.rs`, `text.rs` | `dageist-polars-fuzz` for report and row tests of the document with the real adapter. Keep the standalone walk checks from `dates.rs` for zone compatibility, from `frames.rs` for the refused `drop_nans` column, from `order.rs` for shape and count placement, and from `statistics.rs` for aggregate/running shapes in `dageist-editor`. Keep membership warning controls, actual text and pivot rows, and standalone native value controls in the harness. |
 | `not_run.rs`, `ranges.rs`, `refusals.rs`, `structs.rs`, `untyped.rs` | `dageist-polars-fuzz`. Keep paired walk, plan, row and refusal assertions together, including the raw Polars calls in the tests that have them. Preserve the empty/populated struct report fixtures, refusal positions and named rules, and the existing distinction between a known refusal, an unknown result and a skipped execution. The editor's own Polars-free `tests/document/ranges.rs` holds what the walk asks of the engine for a range or a repeat, with a fake that records each request. |
