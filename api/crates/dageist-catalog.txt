@@ -587,6 +587,7 @@ pub dageist_catalog::Counting::TheArgument(&'static str)
 pub dageist_catalog::Counting::TheArguments
 pub dageist_catalog::Counting::TheCondition
 pub dageist_catalog::Counting::TheData
+pub dageist_catalog::Counting::TheElements
 pub dageist_catalog::Counting::TheRowsLess(&'static str)
 pub dageist_catalog::Counting::TheRuns
 impl dageist_catalog::Counting

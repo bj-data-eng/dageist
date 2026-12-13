@@ -132,12 +132,13 @@ impl Walker<'_> {
 
     /// How many values the call of a method gives, from the count of the value it follows, what it
     /// is given and what the tables offered of it. `receiver` is the shape and the count of what it
-    /// follows. The refusal is where the values it meets are not as many as one another, or the
-    /// window it is cannot be given what it follows.
+    /// follows, and `receiver_dtype` the class of its dtype. The refusal is where the values it meets
+    /// are not as many as one another, or the window it is cannot be given what it follows.
     pub(super) fn counted_after(
         &self,
         link: &Call,
         receiver: (Shape, Count),
+        receiver_dtype: Representative,
         arguments: &[(String, Operand)],
         offered: &allowed::Allowance,
         in_group: bool,
@@ -169,6 +170,15 @@ impl Walker<'_> {
             Ok(met)
         };
         if let Some(counting) = Counting::of(entry, &words) {
+            // Polars gives a column that is no list or array as it is, whatever the flags, so the
+            // values of it that `list.explode` gives are the values it follows, as many and in the
+            // shape they have: the table's rows stay the table's rows, and one value stays one. After a
+            // list or an array they are the elements, which no count says. The walk asks this of a
+            // receiver whose class it knows: after one of no class (#237) it goes blind before the
+            // call, and keeps the receiver's own shape and count.
+            if counting == Counting::TheElements && !receiver_dtype.is_nested() {
+                return Ok(receiver);
+            }
             // The values it follows and then what it is given to put after them: one column of
             // as many values as both hold, which neither is met with the other.
             if let Counting::Followed(parameter) | Counting::Extended(parameter) = counting {
@@ -667,6 +677,10 @@ fn counted_by(link: &Call, counting: Counting, held: Option<Count>) -> Count {
         Counting::TheData if held == Count::Exactly(1) => held,
         Counting::TheRuns if held == Count::Exactly(1) => held,
         Counting::TheData | Counting::TheRuns | Counting::TheCondition => at_most(None),
+        // The elements of the lists or the arrays it follows are as many as the data hold, whether
+        // it follows one list or many, and more than it follows where they hold more than one
+        // element each: there is no bound to say, not even from the count of the lists.
+        Counting::TheElements => Count::NotKnown,
         Counting::TheRowsLess(parameter) => {
             // Python drops one value where it is not told how many.
             let dropped = if link.argument(parameter).is_none() {

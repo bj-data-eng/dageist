@@ -461,6 +461,21 @@
       "slots": []
     },
     {
+      "entry": "Expr.arr.explode",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.arr.first",
       "verdict": {
         "kind": "refused",
@@ -2787,6 +2802,21 @@
     },
     {
       "entry": "Expr.list.drop_nulls",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.list.explode",
       "verdict": {
         "kind": "refused",
         "refusal": {

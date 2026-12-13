@@ -1607,11 +1607,11 @@ label = "more columns"
 
 [entries."LazyFrame.explode".parameters.empty_as_null]
 name = "empty_as_null"
-label = "an empty list gives an empty value"
+label = "an empty list or array gives a null"
 
 [entries."LazyFrame.explode".parameters.keep_nulls]
 name = "keep_nulls"
-label = "an empty value gives a row"
+label = "a null list or array gives a null"
 
 [entries."LazyFrame.fill_nan"]
 name = "fill_nan"
@@ -3563,6 +3563,18 @@ hint = "sum of the products of each array with another"
 name = "other"
 label = "other array"
 
+[entries."Expr.arr.explode"]
+name = "arr.explode"
+hint = "each element of each array as a value of its own"
+
+[entries."Expr.arr.explode".parameters.empty_as_null]
+name = "empty_as_null"
+label = "an empty array gives a null"
+
+[entries."Expr.arr.explode".parameters.keep_nulls]
+name = "keep_nulls"
+label = "a null array gives a null"
+
 [entries."Expr.arr.first"]
 name = "arr.first"
 hint = "first value of each array"
@@ -3782,6 +3794,18 @@ drop = "drop"
 [entries."Expr.list.drop_nulls"]
 name = "list.drop_nulls"
 hint = "each list without its empty values"
+
+[entries."Expr.list.explode"]
+name = "list.explode"
+hint = "each element of each list as a value of its own"
+
+[entries."Expr.list.explode".parameters.empty_as_null]
+name = "empty_as_null"
+label = "an empty list gives a null"
+
+[entries."Expr.list.explode".parameters.keep_nulls]
+name = "keep_nulls"
+label = "a null list gives a null"
 
 [entries."Expr.list.first"]
 name = "list.first"

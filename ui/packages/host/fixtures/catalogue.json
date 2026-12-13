@@ -980,6 +980,60 @@
       ]
     },
     {
+      "id": "Expr.arr.explode",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rows",
+      "name": "arr.explode",
+      "hint": "each element of each array as a value of its own",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "empty_as_null",
+          "shown": "empty_as_null",
+          "label": "an empty array gives a null",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "keep_nulls",
+          "shown": "keep_nulls",
+          "label": "a null array gives a null",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": true
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.arr.first",
       "applies": "expression",
       "grouped": null,
@@ -6023,6 +6077,60 @@
       "head": null,
       "lazy": true,
       "parameters": []
+    },
+    {
+      "id": "Expr.list.explode",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rows",
+      "name": "list.explode",
+      "hint": "each element of each list as a value of its own",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "empty_as_null",
+          "shown": "empty_as_null",
+          "label": "an empty list gives a null",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "keep_nulls",
+          "shown": "keep_nulls",
+          "label": "a null list gives a null",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": true
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
     },
     {
       "id": "Expr.list.first",
@@ -14340,7 +14448,7 @@
         {
           "name": "empty_as_null",
           "shown": "empty_as_null",
-          "label": "an empty list gives an empty value",
+          "label": "an empty list or array gives a null",
           "kind": {
             "kind": "flag"
           },
@@ -14361,7 +14469,7 @@
         {
           "name": "keep_nulls",
           "shown": "keep_nulls",
-          "label": "an empty value gives a row",
+          "label": "a null list or array gives a null",
           "kind": {
             "kind": "flag"
           },

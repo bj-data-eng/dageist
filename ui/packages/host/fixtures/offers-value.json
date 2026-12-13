@@ -471,6 +471,22 @@
       "slots": []
     },
     {
+      "entry": "Expr.arr.explode",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "schema"
+          },
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.arr.first",
       "verdict": {
         "kind": "refused",
@@ -2824,6 +2840,20 @@
             "stage": "schema"
           },
           "reason": "expected List data type for list operation, got: Datetime('μs')"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.list.explode",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Datetime(us)",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
         }
       },
       "argument": null,

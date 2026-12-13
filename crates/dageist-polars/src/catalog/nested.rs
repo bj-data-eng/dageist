@@ -2,9 +2,10 @@
 //! Python Polars 2.2.0 builds them: the ones that Python gives to Rust directly are the
 //! namespace's own, and the rest are an evaluation of a method of one list's elements, over
 //! `element()`: `n_unique`, `any`, `all`, `reverse` of a list and `unique`; `first` and `last` are the value
-//! at the first and the last place, which is a null where a list has none.
+//! at the first and the last place, which is a null where a list has none. `explode` of each
+//! namespace is the native explode, with the two flags Python passes on.
 
-use polars::prelude::{Expr, SortOptions, element, lit};
+use polars::prelude::{ExplodeOptions, Expr, SortOptions, element, lit};
 
 use super::{Arguments, BuildError, builders::aggregates::ddof};
 
@@ -113,6 +114,28 @@ pub(super) fn list_drop_nulls(expr: Expr, _arguments: &Arguments) -> Built {
 /// built as an array of the same width and not as a reversal of the column's own.
 pub(super) fn arr_reverse(expr: Expr, _arguments: &Arguments) -> Built {
     Ok(expr.arr().eval(element().reverse(), false))
+}
+
+/// What `empty_as_null` and `keep_nulls` say, as Python passes them to the native explode: an empty
+/// list gives no value unless told to give a null, and a null list gives one null unless told not
+/// to.
+fn explode_options(arguments: &Arguments) -> Result<ExplodeOptions, BuildError> {
+    Ok(ExplodeOptions {
+        empty_as_null: arguments.flag("empty_as_null", false)?,
+        keep_nulls: arguments.flag("keep_nulls", true)?,
+    })
+}
+
+/// Python's `Expr.list.explode` is `Expr.explode`: the native explode of the expression, which
+/// Polars reads of a list, of an array and of a column that is neither alike.
+pub(super) fn list_explode(expr: Expr, arguments: &Arguments) -> Built {
+    Ok(expr.explode(explode_options(arguments)?))
+}
+
+/// Python's `Expr.arr.explode` is the native explode of an array, a function of its own namespace
+/// that refuses what is no array.
+pub(super) fn arr_explode(expr: Expr, arguments: &Arguments) -> Built {
+    Ok(expr.arr().explode(explode_options(arguments)?))
 }
 
 pub(super) fn arr_len(expr: Expr, _arguments: &Arguments) -> Built {

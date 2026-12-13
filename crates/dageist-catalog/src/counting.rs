@@ -42,6 +42,14 @@ pub enum Counting {
     /// The values it follows and then a value repeated as many times as the named parameter says:
     /// `extend_constant`.
     Extended(&'static str),
+    /// One value for each element of the lists or the arrays it follows, which is more values than
+    /// it follows where they hold more than one element, and fewer where they hold none: an empty
+    /// list, and an array of width 0, gives no value or, told so, one null, and a null list or
+    /// array gives one null or, told so, none. The data decide how many, and no count of the walk
+    /// is exact, not even of arrays, for a null array gives one value whatever its width and an
+    /// array of width 0 gives one null that `empty_as_null` asks for: `list.explode` and
+    /// `arr.explode`.
+    TheElements,
     /// As many values as the arguments fix, where a function starts an expression: the bounds and
     /// the step or interval of a range, the number of samples of a linear space, the times a value
     /// is repeated, and the ones or the zeros made. The walk works the count out of the arguments that are typed in.
@@ -63,6 +71,7 @@ impl Counting {
             "Expr.unique" | "Expr.mode" | "Expr.arg_unique" | "Expr.unique_counts"
             | "Expr.value_counts" => Self::TheData,
             "Expr.rle" => Self::TheRuns,
+            "Expr.list.explode" | "Expr.arr.explode" => Self::TheElements,
             "Expr.filter" | "Expr.arg_true" | "polars.arg_where" => Self::TheCondition,
             "Expr.append" => Self::Followed("other"),
             "Expr.extend_constant" => Self::Extended("n"),

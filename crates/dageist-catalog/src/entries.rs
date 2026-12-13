@@ -817,6 +817,17 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.arr.explode"),
+        family: Family::Rows,
+        accepts: ARRAY,
+        parameters: &[
+            flag("empty_as_null", "False").keyword_only(),
+            flag("keep_nulls", "True").keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.arr.first"),
         family: Family::Rows,
         accepts: ARRAY,
@@ -2072,6 +2083,17 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Nulls,
         accepts: LIST,
         parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.list.explode"),
+        family: Family::Rows,
+        accepts: LIST,
+        parameters: &[
+            flag("empty_as_null", "False").keyword_only(),
+            flag("keep_nulls", "True").keyword_only(),
+        ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },

@@ -62,6 +62,8 @@ fn namespace_calls() -> Choices<(&'static str, Value)> {
                     | "descending true"
                     | "nulls_last true"
                     | "maintain_order true"
+                    | "empty_as_null true"
+                    | "keep_nulls false"
             );
             let label = format!("{short} {}", setting.arguments);
             choices = if selected {
@@ -84,6 +86,9 @@ fn column_of(class: Representative) -> String {
 
 /// The column of arrays of three whole numbers.
 const WIDE: &str = "arr_wide";
+
+/// The columns of the table that are no list or array: whole numbers and text.
+const FLAT_COLUMNS: [&str; 2] = ["a", "g"];
 
 /// The name of the column of the scalar dtype `inner`, which holds a value, a null and another.
 fn element_column(inner: Inner) -> String {
@@ -1080,6 +1085,33 @@ fn compare_namespace(case: &Case, said: &Found) -> Verdict {
             Some(After::Value { shape, .. }) => Some(shape),
             _ => None,
         };
+        // A method that gives the elements of what it follows gives the values the data decide,
+        // however many values it follows and whatever the first rows of them are: the walk says a
+        // count it does not know, and Polars' height, which is the rows by chance on a table of
+        // three, says no other. Where it follows a column that is no list or array Polars gives the
+        // column as it is, and the walk says what it follows, as it does of a method that keeps the
+        // count: the comparison below.
+        let follows_a_flat_column =
+            case.entry == "Expr.list.explode" && FLAT_COLUMNS.contains(&case.column.as_str());
+        if !follows_a_flat_column
+            && dageist_catalog::entry(case.entry)
+                .is_some_and(|entry| dageist_catalog::Counting::of(entry, &[]).is_some())
+        {
+            return if walked_shape == Some(Shape::Counted)
+                && said.walked_count == Some(Count::NotKnown)
+            {
+                Verdict::agrees()
+            } else {
+                Verdict(
+                    Kind::Count,
+                    format!(
+                        "a counted method gives a count not known, the walk says {walked_shape:?} \
+                         and {:?}",
+                        said.walked_count
+                    ),
+                )
+            };
+        }
         // The first rows of a column are at most that many values, which the walk says as a count.
         let at_most = match case.receiver {
             Receiver::Count => Some(2),
@@ -1154,7 +1186,8 @@ fn each_method_on_each_class_is_what_polars_says_in_a_select() {
         .filter(|class| class.is_nested())
         .map(column_of)
         .collect();
-    columns.extend(["empty_lists", WIDE, "a", "g"].map(str::to_owned));
+    columns.extend(["empty_lists", WIDE].map(str::to_owned));
+    columns.extend(FLAT_COLUMNS.map(str::to_owned));
     columns.extend(BEYOND.map(str::to_owned));
     let known = [Known::new(
         Kind::Unknown,
@@ -1167,7 +1200,7 @@ fn each_method_on_each_class_is_what_polars_says_in_a_select() {
         columns,
     )
     .judge(judge_namespace)
-    .assert_agree(&known, 7_803);
+    .assert_agree(&known, 8_874);
 }
 
 fn known_outside_select() -> Vec<Known<Kind>> {
@@ -1216,6 +1249,25 @@ fn known_outside_select() -> Vec<Known<Kind>> {
         )
         .saying("conversion from `i64` to `null`"),
     ];
+    // The elements of the lists and arrays of the sample, or of the first of them or of one, which
+    // Polars takes where they are as many as the rows or one value, as the sample's lists and
+    // arrays make them with the flags a cell sets.
+    known.push(
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().contains_one_of("method", ["list.explode", "arr.explode"]),
+            "the elements of the sample's lists and arrays, or those of their first values or of \
+             one, are as many as the rows, or one value, with the flags the cell sets, which Polars \
+             takes where it needs one value or the rows; the walk says a count the data decide \
+             and refuses them there: stricter by design, on a sample whose counts are its rows' \
+             by chance (#232)",
+        )
+        .saying_one_of(&[
+            "may not end an expression in",
+            "values-meet-in-count",
+            "window-input-is-not-counted",
+        ]),
+    );
     let list_statistics = ["list.std ", "list.var "];
     let places = ["FilterContinued", "JoinKey", "ShiftFill", "Sort"];
     for (class, methods, places, refusal) in [
@@ -1263,7 +1315,7 @@ fn each_method_is_what_polars_says_in_each_place() {
         .collect();
     namespace_grid("list-and-array-methods-outside-select", &places, sampled())
         .judge(judge_namespace)
-        .assert_agree(&known_outside_select(), 12_393);
+        .assert_agree(&known_outside_select(), 14_094);
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -1532,15 +1584,7 @@ fn option_arguments(setting: &axes::Setting, entry: &Entry) -> Value {
 /// Why each item of the inventory of a list or an array namespace, which these grids do not cross,
 /// is left out: what the catalogue does not hold, and the methods that take another list, which the
 /// grids of `list_pairs` hold.
-const SET_ASIDE: [(&str, &str); 19] = [
-    (
-        "Expr.list.explode",
-        "it gives a value for each element, a count the walk has no way to say",
-    ),
-    (
-        "Expr.arr.explode",
-        "it gives a value for each element, a count the walk has no way to say",
-    ),
+const SET_ASIDE: [(&str, &str); 17] = [
     (
         "Expr.list.agg",
         "it takes a body whose element() is one list's elements, a position no table is measured in",

@@ -153,9 +153,6 @@ pub fn left_out() -> &'static [LeftOut] {
 //   they follow, and wait for what each takes. The methods that take no expression argument, a
 //   value, a place, a count, a separator or another list are catalogued, on a column of every
 //   element dtype:
-//   - `list.explode` and `arr.explode` give a value for each element, so how many values there
-//     are is no longer what the table has, nor what the receiver has, which no count of the walk
-//     says yet;
 //   - `list.agg`, `eval` and `filter` and `arr.agg` and `eval` take a body whose `element()` is
 //     one list's elements, a position that no table is measured in and that gives what its body
 //     gives; `list.item` is the body `element().item()`;
@@ -204,7 +201,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.__xor__", Reason::NeverOffered),
     LeftOut::new("Expr.arr.agg", Reason::NotYetCatalogued),
     LeftOut::new("Expr.arr.eval", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.arr.explode", Reason::NotYetCatalogued),
     LeftOut::new("Expr.bin.contains", Reason::NotYetCatalogued),
     LeftOut::new("Expr.bin.decode", Reason::NotYetCatalogued),
     LeftOut::new("Expr.bin.encode", Reason::NotYetCatalogued),
@@ -243,7 +239,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.list.__getitem__", Reason::NeverOffered),
     LeftOut::new("Expr.list.agg", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.eval", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.list.explode", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.filter", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.item", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.sample", Reason::NotYetCatalogued),

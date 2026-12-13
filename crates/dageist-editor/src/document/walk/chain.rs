@@ -1870,8 +1870,14 @@ impl Walker<'_> {
             );
             // What a method that takes some of the values gives of how many is the arguments' to
             // say, whether or not the dtype of one of them is known.
-            let (shape, count) = match &verdict {
-                Verdict::Allowed(allowance) if Counting::of(entry, &words).is_some() => {
+            let (shape, count) = match (&verdict, after) {
+                (
+                    Verdict::Allowed(allowance),
+                    After::Value {
+                        dtype: receiver_dtype,
+                        ..
+                    },
+                ) if Counting::of(entry, &words).is_some() => {
                     let receiver = match &cur {
                         Cur::Value { shape, count, .. } => (*shape, *count),
                         _ => (Shape::Many, Count::NotKnown),
@@ -1879,6 +1885,7 @@ impl Walker<'_> {
                     self.counted_after(
                         link,
                         receiver,
+                        receiver_dtype,
                         arguments,
                         allowance,
                         matches!(place.context().outer(), Outer::Aggregate | Outer::Having),
@@ -2178,13 +2185,23 @@ impl Walker<'_> {
         };
         let next = match (entry.applies(), cur) {
             (Applies::Expression, _) => {
-                let (shape, count) = match self.counted_after(
-                    link,
-                    receiver,
-                    arguments,
-                    allowance,
-                    matches!(place.context().outer(), Outer::Aggregate | Outer::Having),
-                ) {
+                let counted = match after {
+                    After::Value {
+                        dtype: receiver_dtype,
+                        ..
+                    } => self.counted_after(
+                        link,
+                        receiver,
+                        receiver_dtype,
+                        arguments,
+                        allowance,
+                        matches!(place.context().outer(), Outer::Aggregate | Outer::Having),
+                    ),
+                    // The offers refuse a method of an expression after a condition before it is
+                    // asked, so no count is given of it.
+                    _ => Ok((Shape::Many, Count::NotKnown)),
+                };
+                let (shape, count) = match counted {
                     // What a key drops of the values it reads is how many the data decide, as what
                     // a filter keeps is, where a group by meets it with the other keys and the rows.
                     Ok(_)
