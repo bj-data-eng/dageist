@@ -1056,3 +1056,27 @@ fn eager_of_ones_and_zeros_is_read_and_written_as_a_keyword_and_left_to_the_step
         assert_eq!(write(&document).expect("written"), text, "{text}");
     }
 }
+
+/// `is_sorted`, `get`, `rle`, `to_physical` and `arr.reverse` are written as the Polars calls they
+/// are and read back as the document they were written from, a flag that is none written `None`, a
+/// flag that is left out left out, and a place written alone as a number.
+#[test]
+fn the_five_value_methods_are_written_and_read_back_as_the_calls_python_makes() {
+    for text in [
+        "lf.select(pl.col(\"a\").is_sorted())\n",
+        "lf.select(pl.col(\"a\").is_sorted(descending=True))\n",
+        "lf.select(pl.col(\"a\").is_sorted(descending=None, nulls_last=False))\n",
+        "lf.select(pl.col(\"a\").is_sorted(nulls_last=None))\n",
+        "lf.select(pl.col(\"a\").get(1))\n",
+        "lf.select(pl.col(\"a\").get(-1, null_on_oob=True))\n",
+        "lf.select(pl.col(\"a\").get(pl.col(\"b\").first()))\n",
+        "lf.select(pl.col(\"a\").rle())\n",
+        "lf.select(pl.col(\"a\").rle().struct.field(\"len\"))\n",
+        "lf.select(pl.col(\"a\").to_physical())\n",
+        "lf.select(pl.col(\"a\").arr.reverse())\n",
+    ] {
+        let document = read(text, TimeZonePolicy::Validate)
+            .unwrap_or_else(|problem| panic!("{text}: {problem:?}"));
+        assert_eq!(write(&document).expect("written"), text, "{text}");
+    }
+}

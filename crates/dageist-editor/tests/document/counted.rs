@@ -438,6 +438,22 @@ fn what_a_method_takes_of_one_value_is_one_value_only_where_it_keeps_the_value()
             Shape::One,
             None,
         ),
+        // The runs of one value are one run, a count of exactly one and not one value, as Polars
+        // takes the run for a column of one row.
+        (
+            "the runs of one value",
+            on("a", vec![sum(), call("Expr.rle", json!({}))]),
+            Representative::Struct,
+            Shape::Counted,
+            Some(Count::Exactly(1)),
+        ),
+        (
+            "the runs of a literal",
+            chain(literal(), vec![call("Expr.rle", json!({}))]),
+            Representative::Struct,
+            Shape::Counted,
+            Some(Count::Exactly(1)),
+        ),
     ];
     for (name, expression, dtype, shape, count) in cases {
         let walk = select_of(vec![expression]);

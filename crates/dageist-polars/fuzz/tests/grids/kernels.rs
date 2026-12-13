@@ -899,9 +899,9 @@ fn given_known() -> Vec<Known<Kind>> {
         .saying("should be between"),
         Known::new(
             Kind::PolarsRefusesOnly,
-            Pattern::new().is("method", "Expr.gather(indices)"),
+            Pattern::new().one_of("method", ["Expr.gather(indices)", "Expr.get(index)"]),
             "an index that the table's values give lies beyond the group the values of which it \
-             gathers from, which the data decide",
+             gathers from or reads one of, which the data decide",
         )
         .saying("out of bounds"),
         Known::new(

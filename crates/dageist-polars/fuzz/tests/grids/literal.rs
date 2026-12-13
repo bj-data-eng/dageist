@@ -1007,6 +1007,28 @@ fn known_counts() -> Vec<Known<Kind>> {
         ]),
         Known::new(
             Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("order", "the column first")
+                .is("parameter", "Expr.get(index)"),
+            "Polars reads the place `get` reads as a whole number when the rows run and refuses a \
+             float, a text or a null of no dtype; the walk reads no value of a place (#229)",
+        )
+        .saying("expected integers as index"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("order", "the column first")
+                .is("parameter", "Expr.get(index)"),
+            "a place past the values the table holds is refused when the rows run, as the place of \
+             `gather` is, unless `null_on_oob` is true: the data decide, and the walk reads no \
+             value of a place",
+        )
+        .saying_one_of(&[
+            "gather indices are out of bounds",
+            "get index is out of bounds",
+        ]),
+        Known::new(
+            Kind::PolarsRefusesOnly,
             Pattern::new().is("order", "the column first"),
             "Polars cannot extract a length or an offset from a null, or from a value of 128 bits \
              that does not fit 64, which the walk does not read (#230)",

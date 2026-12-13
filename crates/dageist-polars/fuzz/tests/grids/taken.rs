@@ -685,6 +685,16 @@ fn window_known() -> Vec<Known<VerdictKind>> {
     known.push(
         Known::new(
             VerdictKind::Disagrees,
+            Pattern::new().is("parameter", "Expr.get(index)"),
+            "the grid gives the place `get` reads the text of a column, which Polars refuses as no \
+             whole number when the rows run, whatever the walk says of the window: the grids of \
+             `value_reads.rs` cross every form of the place",
+        )
+        .saying("expected integers as index"),
+    );
+    known.push(
+        Known::new(
+            VerdictKind::Disagrees,
             Pattern::new().one_of(
                 "parameter",
                 [
@@ -802,6 +812,16 @@ const SCALAR_EXCEPTIONS: [&str; 11] = [
 
 fn fill_known() -> Vec<Known<VerdictKind>> {
     let mut known = vec![omitted_membership()];
+    known.push(
+        Known::new(
+            VerdictKind::Unavailable,
+            Pattern::new().is("parameter", "Expr.get(index)"),
+            "the control fills the place `get` reads with the text of a column, which Polars refuses \
+             as no whole number when the rows run, so the grid has no call of one value to take the \
+             place of: the grids of `value_reads.rs` cross every form of the place",
+        )
+        .saying("expected integers as index"),
+    );
     known.extend(
         [
             (
@@ -1141,5 +1161,15 @@ fn a_parameter_that_polars_reads_as_one_value_is_given_one_as_polars_asks_in_a_s
         .axis(forms, |point, form| point.form = Some(*form))
         .axis(places, |point, windowed| point.windowed = *windowed)
         .judge(|point| Judged::new(scalar_verdict(point, &frame)).second_judge(parity::unwired()))
-        .assert_agree(&[], 80);
+        .assert_agree(
+            &[Known::new(
+                VerdictKind::Disagrees,
+                Pattern::new().is("parameter", "Expr.get(index)"),
+                "the grid gives the place the first value of a column of the sample, which lies \
+                 beyond the one value `get` reads, so Polars refuses it when the rows run: the \
+                 data decide, as for the place of `gather`",
+            )
+            .saying("out of bounds")],
+            80,
+        );
 }

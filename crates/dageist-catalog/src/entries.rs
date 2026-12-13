@@ -914,6 +914,14 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.arr.reverse"),
+        family: Family::Order,
+        accepts: ARRAY,
+        parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.arr.shift"),
         family: Family::Rows,
         accepts: ARRAY,
@@ -1734,6 +1742,20 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.get"),
+        family: Family::Rows,
+        accepts: ANY,
+        parameters: &[
+            required("index", Kind::Expression(INTEGER), Shape::One)
+                .with_role(Role::Count)
+                .not_broadcasting()
+                .reading_one_value(OneValue::Scalar),
+            flag("null_on_oob", "False").keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.gt"),
         family: Family::Compare,
         accepts: CUM_MAX,
@@ -1906,6 +1928,17 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Compare,
         accepts: ANY,
         parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.is_sorted"),
+        family: Family::Checks,
+        accepts: ANY,
+        parameters: &[
+            flag("descending", "False").keyword_only(),
+            flag("nulls_last", "False").keyword_only(),
+        ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -2741,6 +2774,14 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry {
         id: EntryId("Expr.reverse"),
         family: Family::Order,
+        accepts: ANY,
+        parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.rle"),
+        family: Family::Rows,
         accepts: ANY,
         parameters: &[],
         laziness: Laziness::Lazy,
@@ -3678,6 +3719,14 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.tanh"),
         family: Family::Trigonometry,
         accepts: NUMERIC,
+        parameters: &[],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.to_physical"),
+        family: Family::Conversion,
+        accepts: ANY,
         parameters: &[],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,

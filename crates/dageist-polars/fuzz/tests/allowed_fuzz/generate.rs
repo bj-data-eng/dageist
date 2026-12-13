@@ -548,7 +548,8 @@ fn is_held_back(entry: &Entry) -> bool {
 }
 
 /// Whether a call reads, names or makes a struct: the methods of the `struct` namespace, the calls
-/// that give a struct of what they are given and `value_counts`. A campaign draws them only where a
+/// that give a struct of what they are given, `value_counts` and `rle`, and `to_physical`, which gives a
+/// struct the dtypes its fields are stored as. A campaign draws them only where a
 /// focus names them: what they say depends on the fields of a struct, which the walk carries, and
 /// the campaigns that check them are those that focus on them.
 fn makes_or_reads_structs(entry: &Entry) -> bool {
@@ -557,6 +558,8 @@ fn makes_or_reads_structs(entry: &Entry) -> bool {
         || matches!(
             id,
             "Expr.value_counts"
+                | "Expr.rle"
+                | "Expr.to_physical"
                 | "Expr.str.split_exact"
                 | "Expr.str.splitn"
                 | "polars.struct"
@@ -4636,8 +4639,7 @@ mod tests {
     // Structs
 
     /// The methods and functions a campaign focused on structs names.
-    const STRUCT_FOCUS: &str =
-        "struct.,value_counts,str.split_exact,str.splitn,list.to_struct,arr.to_struct,struct";
+    const STRUCT_FOCUS: &str = "struct.,value_counts,rle,to_physical,str.split_exact,str.splitn,list.to_struct,arr.to_struct,struct";
 
     /// The first line of the case, which says what its columns are.
     fn header_of(case: &Case) -> serde_json::Value {
@@ -4735,6 +4737,104 @@ mod tests {
         names
     }
 
+    /// What the tables say of the rows of a call that is allowed, for the check of what `is_in`
+    /// looks up in.
+    #[derive(Clone, Copy, Default)]
+    struct Collections {
+        /// An allowed row of the call, whose receiver and argument are neither a list nor an array,
+        /// gives a list or an array; for `str.find_many` and `str.extract_many`, whose rows
+        /// are of text and a list of patterns, the argument may be that list.
+        makes: bool,
+        /// An allowed row of the call takes a list or an array as its receiver and gives what is
+        /// neither.
+        gives_up: bool,
+    }
+
+    /// Whether a list or an array is a dtype of a table.
+    fn is_a_collection(dtype: &str) -> bool {
+        dtype.starts_with("List(") || dtype.starts_with("Array(")
+    }
+
+    /// What every call's allowed rows say, whatever parameter they are keyed by. A call with no row,
+    /// as a step of a frame and a part of a condition are, makes nothing and gives nothing up.
+    fn collections_of(id: &str) -> Collections {
+        static COLLECTIONS: std::sync::LazyLock<
+            std::collections::HashMap<&'static str, Collections>,
+        > = std::sync::LazyLock::new(|| {
+            let mut found = std::collections::HashMap::<&str, Collections>::new();
+            for line in dageist_catalog::allowed::table::DTYPES.lines() {
+                let mut parts = line.splitn(5, " | ");
+                let (Some(id), Some(_parameter), Some(receiver), Some(argument), Some(outcome)) = (
+                    parts.next(),
+                    parts.next(),
+                    parts.next(),
+                    parts.next(),
+                    parts.next(),
+                ) else {
+                    continue;
+                };
+                let Some(gives) = outcome.strip_prefix("allowed ") else {
+                    continue;
+                };
+                let of_patterns = matches!(id, "Expr.str.find_many" | "Expr.str.extract_many")
+                    && argument == "List(String)";
+                let row = found.entry(id).or_default();
+                row.makes |= !is_a_collection(receiver)
+                    && (of_patterns || !is_a_collection(argument))
+                    && is_a_collection(gives);
+                row.gives_up |= is_a_collection(receiver) && !is_a_collection(gives);
+            }
+            found
+        });
+        COLLECTIONS.get(id).copied().unwrap_or_default()
+    }
+
+    /// Whether a chain of calls, given by the ids of their entries, gives a list or an array that no
+    /// column says: a call makes one of what is neither, and each call after it keeps it.
+    fn makes_a_collection(calls: &[&str]) -> bool {
+        calls.iter().enumerate().any(|(at, call)| {
+            collections_of(call).makes
+                && calls[at + 1..]
+                    .iter()
+                    .all(|later| !collections_of(later).gives_up)
+        })
+    }
+
+    #[test]
+    fn a_chain_makes_a_collection_where_a_call_gives_one_of_what_is_none_and_each_later_call_keeps_it()
+     {
+        // `col(text).str.split(by)`, whose rows are keyed by the parameter `by`.
+        assert!(makes_a_collection(&["Expr.str.split"]));
+        // `col(text).str.find_many(patterns)` and `str.extract_many(patterns)`, of a list of patterns.
+        assert!(makes_a_collection(&["Expr.str.find_many"]));
+        assert!(makes_a_collection(&["Expr.str.extract_many"]));
+        // `col(text).str.extract_all(p)`, whose rows are keyed by no parameter, and `implode`.
+        assert!(makes_a_collection(&["Expr.str.extract_all"]));
+        assert!(makes_a_collection(&["Expr.implode"]));
+        // `col(text).str.extract_all(p).add(x)`: an `add` of a list keeps a list.
+        assert!(makes_a_collection(&["Expr.str.extract_all", "Expr.add"]));
+        // `col(text).str.split(by).otherwise`: a part of a condition has no row and keeps it.
+        assert!(makes_a_collection(&["Expr.str.split", "Then.otherwise"]));
+        // A call that gives up a list after a maker: a Boolean, and the values of the lists.
+        assert!(!makes_a_collection(&[
+            "Expr.str.extract_all",
+            "Expr.list.contains"
+        ]));
+        assert!(!makes_a_collection(&["Expr.str.split", "Expr.eq"]));
+        assert!(!makes_a_collection(&["Expr.implode", "Expr.len"]));
+        // A call that makes it again after one that gives it up.
+        assert!(makes_a_collection(&[
+            "Expr.str.extract_all",
+            "Expr.list.contains",
+            "Expr.implode"
+        ]));
+        // Calls that make none, those keyed by a parameter included.
+        assert!(!makes_a_collection(&["Expr.add"]));
+        assert!(!makes_a_collection(&["Expr.eq"]));
+        assert!(!makes_a_collection(&["Expr.list.contains"]));
+        assert!(!makes_a_collection(&[]));
+    }
+
     /// The cases that a campaign focused on `text` makes of the first `offsets` entropies.
     fn focused_cases(text: &str, offsets: u64) -> Vec<Case> {
         let focus = Focus::parse(text).unwrap().unwrap();
@@ -4791,9 +4891,28 @@ mod tests {
                         .as_str()
                         .and_then(Representative::from_name)
                         .is_some_and(Representative::is_nested);
+                // Or the element of a body or of a pivot's aggregate, alone: it stands for the values of
+                // a group or of a list and names no column whose class the header could say.
+                let element = start["entry"] == "polars.element" && then.is_empty();
+                // Or a chain that makes a list or an array of what is neither at some call, which the
+                // generator tracks as the class it gives and no column of the header says: an
+                // allowed row of the tables gives a list or an array for the call on a receiver and
+                // an argument that are none. Each call after it keeps the collection: the tables
+                // hold no allowed row of it that takes a list or an array and gives something else,
+                // as `len` and `list.contains` do.
+                let calls = then
+                    .iter()
+                    .filter_map(|link| link["entry"].as_str())
+                    .collect::<Vec<_>>();
+                let makes_a_list = makes_a_collection(&calls);
                 assert!(
-                    imploded || typed || named.iter().any(|name| nested(name)),
-                    "is_in looks up in a collection that is neither imploded nor a list or an array: {arguments}"
+                    imploded
+                        || typed
+                        || element
+                        || makes_a_list
+                        || named.iter().any(|name| nested(name)),
+                    "is_in looks up in a collection that is neither imploded nor a list or an array: {arguments}\n{}",
+                    String::from_utf8_lossy(&case.encode())
                 );
                 asked += 1;
             }

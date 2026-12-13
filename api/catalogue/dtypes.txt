@@ -34,7 +34,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 249429 combinations: 52823 allowed; 129400 refused when Polars resolved the schema, 67206 when it ran the rows, 0 when it ran the empty table.
+# 250259 combinations: 53192 allowed; 129575 refused when Polars resolved the schema, 67492 when it ran the rows, 0 when it ran the empty table.
 #
 Expr.abs | - | Array(Int64, 2) | - | refused rows: `abs` operation not supported for dtype `array[i64, 2]`
 Expr.abs | - | Boolean | - | refused rows: `abs` operation not supported for dtype `bool`
@@ -33157,6 +33157,73 @@ Expr.arr.n_unique | - | UInt16 | - | refused schema: expected Array datatype for
 Expr.arr.n_unique | - | UInt32 | - | refused schema: expected Array datatype for array operation, got: UInt32
 Expr.arr.n_unique | - | UInt64 | - | refused schema: expected Array datatype for array operation, got: UInt64
 Expr.arr.n_unique | - | UInt8 | - | refused schema: expected Array datatype for array operation, got: UInt8
+Expr.arr.reverse | - | Array(Boolean, 2) | - | allowed Array(Boolean, 2) many
+Expr.arr.reverse | - | Array(Date, 2) | - | allowed Array(Date, 2) many
+Expr.arr.reverse | - | Array(Datetime(us), 2) | - | allowed Array(Datetime(us), 2) many
+Expr.arr.reverse | - | Array(Datetime(us, UTC), 2) | - | allowed Array(Datetime(us, UTC), 2) many
+Expr.arr.reverse | - | Array(Decimal(10, 2), 2) | - | allowed Array(Decimal(10, 2), 2) many
+Expr.arr.reverse | - | Array(Duration(us), 2) | - | allowed Array(Duration(us), 2) many
+Expr.arr.reverse | - | Array(Float16, 2) | - | allowed Array(Float16, 2) many
+Expr.arr.reverse | - | Array(Float32, 2) | - | allowed Array(Float32, 2) many
+Expr.arr.reverse | - | Array(Float64, 2) | - | allowed Array(Float64, 2) many
+Expr.arr.reverse | - | Array(Int128, 2) | - | allowed Array(Int128, 2) many
+Expr.arr.reverse | - | Array(Int16, 2) | - | allowed Array(Int16, 2) many
+Expr.arr.reverse | - | Array(Int32, 2) | - | allowed Array(Int32, 2) many
+Expr.arr.reverse | - | Array(Int64, 2) | - | allowed Array(Int64, 2) many
+Expr.arr.reverse | - | Array(Int8, 2) | - | allowed Array(Int8, 2) many
+Expr.arr.reverse | - | Array(Null, 2) | - | allowed Array(Null, 2) many
+Expr.arr.reverse | - | Array(String, 2) | - | allowed Array(String, 2) many
+Expr.arr.reverse | - | Array(Time, 2) | - | allowed Array(Time, 2) many
+Expr.arr.reverse | - | Array(UInt128, 2) | - | allowed Array(UInt128, 2) many
+Expr.arr.reverse | - | Array(UInt16, 2) | - | allowed Array(UInt16, 2) many
+Expr.arr.reverse | - | Array(UInt32, 2) | - | allowed Array(UInt32, 2) many
+Expr.arr.reverse | - | Array(UInt64, 2) | - | allowed Array(UInt64, 2) many
+Expr.arr.reverse | - | Array(UInt8, 2) | - | allowed Array(UInt8, 2) many
+Expr.arr.reverse | - | Boolean | - | refused schema: expected Array datatype for array operation, got: Boolean
+Expr.arr.reverse | - | Date | - | refused schema: expected Array datatype for array operation, got: Date
+Expr.arr.reverse | - | Datetime(us) | - | refused schema: expected Array datatype for array operation, got: Datetime('μs')
+Expr.arr.reverse | - | Datetime(us, UTC) | - | refused schema: expected Array datatype for array operation, got: Datetime('μs', 'UTC')
+Expr.arr.reverse | - | Decimal(10, 2) | - | refused schema: expected Array datatype for array operation, got: Decimal(10, 2)
+Expr.arr.reverse | - | Duration(us) | - | refused schema: expected Array datatype for array operation, got: Duration('μs')
+Expr.arr.reverse | - | Float16 | - | refused schema: expected Array datatype for array operation, got: Float16
+Expr.arr.reverse | - | Float32 | - | refused schema: expected Array datatype for array operation, got: Float32
+Expr.arr.reverse | - | Float64 | - | refused schema: expected Array datatype for array operation, got: Float64
+Expr.arr.reverse | - | Int128 | - | refused schema: expected Array datatype for array operation, got: Int128
+Expr.arr.reverse | - | Int16 | - | refused schema: expected Array datatype for array operation, got: Int16
+Expr.arr.reverse | - | Int32 | - | refused schema: expected Array datatype for array operation, got: Int32
+Expr.arr.reverse | - | Int64 | - | refused schema: expected Array datatype for array operation, got: Int64
+Expr.arr.reverse | - | Int8 | - | refused schema: expected Array datatype for array operation, got: Int8
+Expr.arr.reverse | - | List(Boolean) | - | refused schema: expected Array datatype for array operation, got: List(Boolean)
+Expr.arr.reverse | - | List(Date) | - | refused schema: expected Array datatype for array operation, got: List(Date)
+Expr.arr.reverse | - | List(Datetime(us)) | - | refused schema: expected Array datatype for array operation, got: List(Datetime('μs'))
+Expr.arr.reverse | - | List(Datetime(us, UTC)) | - | refused schema: expected Array datatype for array operation, got: List(Datetime('μs', 'UTC'))
+Expr.arr.reverse | - | List(Decimal(10, 2)) | - | refused schema: expected Array datatype for array operation, got: List(Decimal(10, 2))
+Expr.arr.reverse | - | List(Duration(us)) | - | refused schema: expected Array datatype for array operation, got: List(Duration('μs'))
+Expr.arr.reverse | - | List(Float16) | - | refused schema: expected Array datatype for array operation, got: List(Float16)
+Expr.arr.reverse | - | List(Float32) | - | refused schema: expected Array datatype for array operation, got: List(Float32)
+Expr.arr.reverse | - | List(Float64) | - | refused schema: expected Array datatype for array operation, got: List(Float64)
+Expr.arr.reverse | - | List(Int128) | - | refused schema: expected Array datatype for array operation, got: List(Int128)
+Expr.arr.reverse | - | List(Int16) | - | refused schema: expected Array datatype for array operation, got: List(Int16)
+Expr.arr.reverse | - | List(Int32) | - | refused schema: expected Array datatype for array operation, got: List(Int32)
+Expr.arr.reverse | - | List(Int64) | - | refused schema: expected Array datatype for array operation, got: List(Int64)
+Expr.arr.reverse | - | List(Int8) | - | refused schema: expected Array datatype for array operation, got: List(Int8)
+Expr.arr.reverse | - | List(Null) | - | refused schema: expected Array datatype for array operation, got: List(Null)
+Expr.arr.reverse | - | List(String) | - | refused schema: expected Array datatype for array operation, got: List(String)
+Expr.arr.reverse | - | List(Time) | - | refused schema: expected Array datatype for array operation, got: List(Time)
+Expr.arr.reverse | - | List(UInt128) | - | refused schema: expected Array datatype for array operation, got: List(UInt128)
+Expr.arr.reverse | - | List(UInt16) | - | refused schema: expected Array datatype for array operation, got: List(UInt16)
+Expr.arr.reverse | - | List(UInt32) | - | refused schema: expected Array datatype for array operation, got: List(UInt32)
+Expr.arr.reverse | - | List(UInt64) | - | refused schema: expected Array datatype for array operation, got: List(UInt64)
+Expr.arr.reverse | - | List(UInt8) | - | refused schema: expected Array datatype for array operation, got: List(UInt8)
+Expr.arr.reverse | - | Null | - | refused schema: expected Array datatype for array operation, got: Null
+Expr.arr.reverse | - | String | - | refused schema: expected Array datatype for array operation, got: String
+Expr.arr.reverse | - | Struct(x: Int64, y: String) | - | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})
+Expr.arr.reverse | - | Time | - | refused schema: expected Array datatype for array operation, got: Time
+Expr.arr.reverse | - | UInt128 | - | refused schema: expected Array datatype for array operation, got: UInt128
+Expr.arr.reverse | - | UInt16 | - | refused schema: expected Array datatype for array operation, got: UInt16
+Expr.arr.reverse | - | UInt32 | - | refused schema: expected Array datatype for array operation, got: UInt32
+Expr.arr.reverse | - | UInt64 | - | refused schema: expected Array datatype for array operation, got: UInt64
+Expr.arr.reverse | - | UInt8 | - | refused schema: expected Array datatype for array operation, got: UInt8
 Expr.arr.shift | - | Array(Boolean, 2) | - | allowed Array(Boolean, 2) many
 Expr.arr.shift | - | Array(Date, 2) | - | allowed Array(Date, 2) many
 Expr.arr.shift | - | Array(Datetime(us), 2) | - | allowed Array(Datetime(us), 2) many
@@ -82162,6 +82229,682 @@ Expr.ge | other | UInt8 | UInt16 | allowed Boolean many
 Expr.ge | other | UInt8 | UInt32 | allowed Boolean many
 Expr.ge | other | UInt8 | UInt64 | allowed Boolean many
 Expr.ge | other | UInt8 | UInt8 | allowed Boolean many
+Expr.get | index | Array(Int64, 2) | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.get | index | Array(Int64, 2) | Boolean | refused rows: expected integers as index, got `bool`
+Expr.get | index | Array(Int64, 2) | Date | refused rows: expected integers as index, got `date`
+Expr.get | index | Array(Int64, 2) | Datetime(us) | refused rows: expected integers as index, got `datetime[μs]`
+Expr.get | index | Array(Int64, 2) | Datetime(us, UTC) | refused rows: expected integers as index, got `datetime[μs, UTC]`
+Expr.get | index | Array(Int64, 2) | Decimal(10, 2) | refused rows: expected integers as index, got `decimal[10,2]`
+Expr.get | index | Array(Int64, 2) | Duration(us) | refused rows: expected integers as index, got `duration[μs]`
+Expr.get | index | Array(Int64, 2) | Float16 | refused rows: expected integers as index, got `f16`
+Expr.get | index | Array(Int64, 2) | Float32 | refused rows: expected integers as index, got `f32`
+Expr.get | index | Array(Int64, 2) | Float64 | refused rows: expected integers as index, got `f64`
+Expr.get | index | Array(Int64, 2) | Int128 | allowed Array(Int64, 2) one
+Expr.get | index | Array(Int64, 2) | Int16 | allowed Array(Int64, 2) one
+Expr.get | index | Array(Int64, 2) | Int32 | allowed Array(Int64, 2) one
+Expr.get | index | Array(Int64, 2) | Int64 | allowed Array(Int64, 2) one
+Expr.get | index | Array(Int64, 2) | Int8 | allowed Array(Int64, 2) one
+Expr.get | index | Array(Int64, 2) | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Array(Int64, 2) | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Array(Int64, 2) | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [1]
+Expr.get | index | Array(Int64, 2) | String | refused rows: expected integers as index, got `str`
+Expr.get | index | Array(Int64, 2) | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.get | index | Array(Int64, 2) | Time | refused rows: expected integers as index, got `time`
+Expr.get | index | Array(Int64, 2) | UInt128 | allowed Array(Int64, 2) one
+Expr.get | index | Array(Int64, 2) | UInt16 | allowed Array(Int64, 2) one
+Expr.get | index | Array(Int64, 2) | UInt32 | allowed Array(Int64, 2) one
+Expr.get | index | Array(Int64, 2) | UInt64 | allowed Array(Int64, 2) one
+Expr.get | index | Array(Int64, 2) | UInt8 | allowed Array(Int64, 2) one
+Expr.get | index | Boolean | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.get | index | Boolean | Boolean | refused rows: expected integers as index, got `bool`
+Expr.get | index | Boolean | Date | refused rows: expected integers as index, got `date`
+Expr.get | index | Boolean | Datetime(us) | refused rows: expected integers as index, got `datetime[μs]`
+Expr.get | index | Boolean | Datetime(us, UTC) | refused rows: expected integers as index, got `datetime[μs, UTC]`
+Expr.get | index | Boolean | Decimal(10, 2) | refused rows: expected integers as index, got `decimal[10,2]`
+Expr.get | index | Boolean | Duration(us) | refused rows: expected integers as index, got `duration[μs]`
+Expr.get | index | Boolean | Float16 | refused rows: expected integers as index, got `f16`
+Expr.get | index | Boolean | Float32 | refused rows: expected integers as index, got `f32`
+Expr.get | index | Boolean | Float64 | refused rows: expected integers as index, got `f64`
+Expr.get | index | Boolean | Int128 | allowed Boolean one
+Expr.get | index | Boolean | Int16 | allowed Boolean one
+Expr.get | index | Boolean | Int32 | allowed Boolean one
+Expr.get | index | Boolean | Int64 | allowed Boolean one
+Expr.get | index | Boolean | Int8 | allowed Boolean one
+Expr.get | index | Boolean | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Boolean | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Boolean | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [1]
+Expr.get | index | Boolean | String | refused rows: expected integers as index, got `str`
+Expr.get | index | Boolean | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.get | index | Boolean | Time | refused rows: expected integers as index, got `time`
+Expr.get | index | Boolean | UInt128 | allowed Boolean one
+Expr.get | index | Boolean | UInt16 | allowed Boolean one
+Expr.get | index | Boolean | UInt32 | allowed Boolean one
+Expr.get | index | Boolean | UInt64 | allowed Boolean one
+Expr.get | index | Boolean | UInt8 | allowed Boolean one
+Expr.get | index | Date | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.get | index | Date | Boolean | refused rows: expected integers as index, got `bool`
+Expr.get | index | Date | Date | refused rows: expected integers as index, got `date`
+Expr.get | index | Date | Datetime(us) | refused rows: expected integers as index, got `datetime[μs]`
+Expr.get | index | Date | Datetime(us, UTC) | refused rows: expected integers as index, got `datetime[μs, UTC]`
+Expr.get | index | Date | Decimal(10, 2) | refused rows: expected integers as index, got `decimal[10,2]`
+Expr.get | index | Date | Duration(us) | refused rows: expected integers as index, got `duration[μs]`
+Expr.get | index | Date | Float16 | refused rows: expected integers as index, got `f16`
+Expr.get | index | Date | Float32 | refused rows: expected integers as index, got `f32`
+Expr.get | index | Date | Float64 | refused rows: expected integers as index, got `f64`
+Expr.get | index | Date | Int128 | allowed Date one
+Expr.get | index | Date | Int16 | allowed Date one
+Expr.get | index | Date | Int32 | allowed Date one
+Expr.get | index | Date | Int64 | allowed Date one
+Expr.get | index | Date | Int8 | allowed Date one
+Expr.get | index | Date | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Date | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Date | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [1]
+Expr.get | index | Date | String | refused rows: expected integers as index, got `str`
+Expr.get | index | Date | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.get | index | Date | Time | refused rows: expected integers as index, got `time`
+Expr.get | index | Date | UInt128 | allowed Date one
+Expr.get | index | Date | UInt16 | allowed Date one
+Expr.get | index | Date | UInt32 | allowed Date one
+Expr.get | index | Date | UInt64 | allowed Date one
+Expr.get | index | Date | UInt8 | allowed Date one
+Expr.get | index | Datetime(us) | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.get | index | Datetime(us) | Boolean | refused rows: expected integers as index, got `bool`
+Expr.get | index | Datetime(us) | Date | refused rows: expected integers as index, got `date`
+Expr.get | index | Datetime(us) | Datetime(us) | refused rows: expected integers as index, got `datetime[μs]`
+Expr.get | index | Datetime(us) | Datetime(us, UTC) | refused rows: expected integers as index, got `datetime[μs, UTC]`
+Expr.get | index | Datetime(us) | Decimal(10, 2) | refused rows: expected integers as index, got `decimal[10,2]`
+Expr.get | index | Datetime(us) | Duration(us) | refused rows: expected integers as index, got `duration[μs]`
+Expr.get | index | Datetime(us) | Float16 | refused rows: expected integers as index, got `f16`
+Expr.get | index | Datetime(us) | Float32 | refused rows: expected integers as index, got `f32`
+Expr.get | index | Datetime(us) | Float64 | refused rows: expected integers as index, got `f64`
+Expr.get | index | Datetime(us) | Int128 | allowed Datetime(us) one
+Expr.get | index | Datetime(us) | Int16 | allowed Datetime(us) one
+Expr.get | index | Datetime(us) | Int32 | allowed Datetime(us) one
+Expr.get | index | Datetime(us) | Int64 | allowed Datetime(us) one
+Expr.get | index | Datetime(us) | Int8 | allowed Datetime(us) one
+Expr.get | index | Datetime(us) | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Datetime(us) | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Datetime(us) | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [1]
+Expr.get | index | Datetime(us) | String | refused rows: expected integers as index, got `str`
+Expr.get | index | Datetime(us) | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.get | index | Datetime(us) | Time | refused rows: expected integers as index, got `time`
+Expr.get | index | Datetime(us) | UInt128 | allowed Datetime(us) one
+Expr.get | index | Datetime(us) | UInt16 | allowed Datetime(us) one
+Expr.get | index | Datetime(us) | UInt32 | allowed Datetime(us) one
+Expr.get | index | Datetime(us) | UInt64 | allowed Datetime(us) one
+Expr.get | index | Datetime(us) | UInt8 | allowed Datetime(us) one
+Expr.get | index | Datetime(us, UTC) | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.get | index | Datetime(us, UTC) | Boolean | refused rows: expected integers as index, got `bool`
+Expr.get | index | Datetime(us, UTC) | Date | refused rows: expected integers as index, got `date`
+Expr.get | index | Datetime(us, UTC) | Datetime(us) | refused rows: expected integers as index, got `datetime[μs]`
+Expr.get | index | Datetime(us, UTC) | Datetime(us, UTC) | refused rows: expected integers as index, got `datetime[μs, UTC]`
+Expr.get | index | Datetime(us, UTC) | Decimal(10, 2) | refused rows: expected integers as index, got `decimal[10,2]`
+Expr.get | index | Datetime(us, UTC) | Duration(us) | refused rows: expected integers as index, got `duration[μs]`
+Expr.get | index | Datetime(us, UTC) | Float16 | refused rows: expected integers as index, got `f16`
+Expr.get | index | Datetime(us, UTC) | Float32 | refused rows: expected integers as index, got `f32`
+Expr.get | index | Datetime(us, UTC) | Float64 | refused rows: expected integers as index, got `f64`
+Expr.get | index | Datetime(us, UTC) | Int128 | allowed Datetime(us, UTC) one
+Expr.get | index | Datetime(us, UTC) | Int16 | allowed Datetime(us, UTC) one
+Expr.get | index | Datetime(us, UTC) | Int32 | allowed Datetime(us, UTC) one
+Expr.get | index | Datetime(us, UTC) | Int64 | allowed Datetime(us, UTC) one
+Expr.get | index | Datetime(us, UTC) | Int8 | allowed Datetime(us, UTC) one
+Expr.get | index | Datetime(us, UTC) | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Datetime(us, UTC) | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Datetime(us, UTC) | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [1]
+Expr.get | index | Datetime(us, UTC) | String | refused rows: expected integers as index, got `str`
+Expr.get | index | Datetime(us, UTC) | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.get | index | Datetime(us, UTC) | Time | refused rows: expected integers as index, got `time`
+Expr.get | index | Datetime(us, UTC) | UInt128 | allowed Datetime(us, UTC) one
+Expr.get | index | Datetime(us, UTC) | UInt16 | allowed Datetime(us, UTC) one
+Expr.get | index | Datetime(us, UTC) | UInt32 | allowed Datetime(us, UTC) one
+Expr.get | index | Datetime(us, UTC) | UInt64 | allowed Datetime(us, UTC) one
+Expr.get | index | Datetime(us, UTC) | UInt8 | allowed Datetime(us, UTC) one
+Expr.get | index | Decimal(10, 2) | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.get | index | Decimal(10, 2) | Boolean | refused rows: expected integers as index, got `bool`
+Expr.get | index | Decimal(10, 2) | Date | refused rows: expected integers as index, got `date`
+Expr.get | index | Decimal(10, 2) | Datetime(us) | refused rows: expected integers as index, got `datetime[μs]`
+Expr.get | index | Decimal(10, 2) | Datetime(us, UTC) | refused rows: expected integers as index, got `datetime[μs, UTC]`
+Expr.get | index | Decimal(10, 2) | Decimal(10, 2) | refused rows: expected integers as index, got `decimal[10,2]`
+Expr.get | index | Decimal(10, 2) | Duration(us) | refused rows: expected integers as index, got `duration[μs]`
+Expr.get | index | Decimal(10, 2) | Float16 | refused rows: expected integers as index, got `f16`
+Expr.get | index | Decimal(10, 2) | Float32 | refused rows: expected integers as index, got `f32`
+Expr.get | index | Decimal(10, 2) | Float64 | refused rows: expected integers as index, got `f64`
+Expr.get | index | Decimal(10, 2) | Int128 | allowed Decimal(10, 2) one
+Expr.get | index | Decimal(10, 2) | Int16 | allowed Decimal(10, 2) one
+Expr.get | index | Decimal(10, 2) | Int32 | allowed Decimal(10, 2) one
+Expr.get | index | Decimal(10, 2) | Int64 | allowed Decimal(10, 2) one
+Expr.get | index | Decimal(10, 2) | Int8 | allowed Decimal(10, 2) one
+Expr.get | index | Decimal(10, 2) | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Decimal(10, 2) | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Decimal(10, 2) | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [1]
+Expr.get | index | Decimal(10, 2) | String | refused rows: expected integers as index, got `str`
+Expr.get | index | Decimal(10, 2) | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.get | index | Decimal(10, 2) | Time | refused rows: expected integers as index, got `time`
+Expr.get | index | Decimal(10, 2) | UInt128 | allowed Decimal(10, 2) one
+Expr.get | index | Decimal(10, 2) | UInt16 | allowed Decimal(10, 2) one
+Expr.get | index | Decimal(10, 2) | UInt32 | allowed Decimal(10, 2) one
+Expr.get | index | Decimal(10, 2) | UInt64 | allowed Decimal(10, 2) one
+Expr.get | index | Decimal(10, 2) | UInt8 | allowed Decimal(10, 2) one
+Expr.get | index | Duration(us) | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.get | index | Duration(us) | Boolean | refused rows: expected integers as index, got `bool`
+Expr.get | index | Duration(us) | Date | refused rows: expected integers as index, got `date`
+Expr.get | index | Duration(us) | Datetime(us) | refused rows: expected integers as index, got `datetime[μs]`
+Expr.get | index | Duration(us) | Datetime(us, UTC) | refused rows: expected integers as index, got `datetime[μs, UTC]`
+Expr.get | index | Duration(us) | Decimal(10, 2) | refused rows: expected integers as index, got `decimal[10,2]`
+Expr.get | index | Duration(us) | Duration(us) | refused rows: expected integers as index, got `duration[μs]`
+Expr.get | index | Duration(us) | Float16 | refused rows: expected integers as index, got `f16`
+Expr.get | index | Duration(us) | Float32 | refused rows: expected integers as index, got `f32`
+Expr.get | index | Duration(us) | Float64 | refused rows: expected integers as index, got `f64`
+Expr.get | index | Duration(us) | Int128 | allowed Duration(us) one
+Expr.get | index | Duration(us) | Int16 | allowed Duration(us) one
+Expr.get | index | Duration(us) | Int32 | allowed Duration(us) one
+Expr.get | index | Duration(us) | Int64 | allowed Duration(us) one
+Expr.get | index | Duration(us) | Int8 | allowed Duration(us) one
+Expr.get | index | Duration(us) | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Duration(us) | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Duration(us) | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [1]
+Expr.get | index | Duration(us) | String | refused rows: expected integers as index, got `str`
+Expr.get | index | Duration(us) | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.get | index | Duration(us) | Time | refused rows: expected integers as index, got `time`
+Expr.get | index | Duration(us) | UInt128 | allowed Duration(us) one
+Expr.get | index | Duration(us) | UInt16 | allowed Duration(us) one
+Expr.get | index | Duration(us) | UInt32 | allowed Duration(us) one
+Expr.get | index | Duration(us) | UInt64 | allowed Duration(us) one
+Expr.get | index | Duration(us) | UInt8 | allowed Duration(us) one
+Expr.get | index | Float16 | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.get | index | Float16 | Boolean | refused rows: expected integers as index, got `bool`
+Expr.get | index | Float16 | Date | refused rows: expected integers as index, got `date`
+Expr.get | index | Float16 | Datetime(us) | refused rows: expected integers as index, got `datetime[μs]`
+Expr.get | index | Float16 | Datetime(us, UTC) | refused rows: expected integers as index, got `datetime[μs, UTC]`
+Expr.get | index | Float16 | Decimal(10, 2) | refused rows: expected integers as index, got `decimal[10,2]`
+Expr.get | index | Float16 | Duration(us) | refused rows: expected integers as index, got `duration[μs]`
+Expr.get | index | Float16 | Float16 | refused rows: expected integers as index, got `f16`
+Expr.get | index | Float16 | Float32 | refused rows: expected integers as index, got `f32`
+Expr.get | index | Float16 | Float64 | refused rows: expected integers as index, got `f64`
+Expr.get | index | Float16 | Int128 | allowed Float16 one
+Expr.get | index | Float16 | Int16 | allowed Float16 one
+Expr.get | index | Float16 | Int32 | allowed Float16 one
+Expr.get | index | Float16 | Int64 | allowed Float16 one
+Expr.get | index | Float16 | Int8 | allowed Float16 one
+Expr.get | index | Float16 | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Float16 | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Float16 | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [1]
+Expr.get | index | Float16 | String | refused rows: expected integers as index, got `str`
+Expr.get | index | Float16 | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.get | index | Float16 | Time | refused rows: expected integers as index, got `time`
+Expr.get | index | Float16 | UInt128 | allowed Float16 one
+Expr.get | index | Float16 | UInt16 | allowed Float16 one
+Expr.get | index | Float16 | UInt32 | allowed Float16 one
+Expr.get | index | Float16 | UInt64 | allowed Float16 one
+Expr.get | index | Float16 | UInt8 | allowed Float16 one
+Expr.get | index | Float32 | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.get | index | Float32 | Boolean | refused rows: expected integers as index, got `bool`
+Expr.get | index | Float32 | Date | refused rows: expected integers as index, got `date`
+Expr.get | index | Float32 | Datetime(us) | refused rows: expected integers as index, got `datetime[μs]`
+Expr.get | index | Float32 | Datetime(us, UTC) | refused rows: expected integers as index, got `datetime[μs, UTC]`
+Expr.get | index | Float32 | Decimal(10, 2) | refused rows: expected integers as index, got `decimal[10,2]`
+Expr.get | index | Float32 | Duration(us) | refused rows: expected integers as index, got `duration[μs]`
+Expr.get | index | Float32 | Float16 | refused rows: expected integers as index, got `f16`
+Expr.get | index | Float32 | Float32 | refused rows: expected integers as index, got `f32`
+Expr.get | index | Float32 | Float64 | refused rows: expected integers as index, got `f64`
+Expr.get | index | Float32 | Int128 | allowed Float32 one
+Expr.get | index | Float32 | Int16 | allowed Float32 one
+Expr.get | index | Float32 | Int32 | allowed Float32 one
+Expr.get | index | Float32 | Int64 | allowed Float32 one
+Expr.get | index | Float32 | Int8 | allowed Float32 one
+Expr.get | index | Float32 | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Float32 | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Float32 | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [1]
+Expr.get | index | Float32 | String | refused rows: expected integers as index, got `str`
+Expr.get | index | Float32 | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.get | index | Float32 | Time | refused rows: expected integers as index, got `time`
+Expr.get | index | Float32 | UInt128 | allowed Float32 one
+Expr.get | index | Float32 | UInt16 | allowed Float32 one
+Expr.get | index | Float32 | UInt32 | allowed Float32 one
+Expr.get | index | Float32 | UInt64 | allowed Float32 one
+Expr.get | index | Float32 | UInt8 | allowed Float32 one
+Expr.get | index | Float64 | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.get | index | Float64 | Boolean | refused rows: expected integers as index, got `bool`
+Expr.get | index | Float64 | Date | refused rows: expected integers as index, got `date`
+Expr.get | index | Float64 | Datetime(us) | refused rows: expected integers as index, got `datetime[μs]`
+Expr.get | index | Float64 | Datetime(us, UTC) | refused rows: expected integers as index, got `datetime[μs, UTC]`
+Expr.get | index | Float64 | Decimal(10, 2) | refused rows: expected integers as index, got `decimal[10,2]`
+Expr.get | index | Float64 | Duration(us) | refused rows: expected integers as index, got `duration[μs]`
+Expr.get | index | Float64 | Float16 | refused rows: expected integers as index, got `f16`
+Expr.get | index | Float64 | Float32 | refused rows: expected integers as index, got `f32`
+Expr.get | index | Float64 | Float64 | refused rows: expected integers as index, got `f64`
+Expr.get | index | Float64 | Int128 | allowed Float64 one
+Expr.get | index | Float64 | Int16 | allowed Float64 one
+Expr.get | index | Float64 | Int32 | allowed Float64 one
+Expr.get | index | Float64 | Int64 | allowed Float64 one
+Expr.get | index | Float64 | Int8 | allowed Float64 one
+Expr.get | index | Float64 | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Float64 | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Float64 | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [1]
+Expr.get | index | Float64 | String | refused rows: expected integers as index, got `str`
+Expr.get | index | Float64 | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.get | index | Float64 | Time | refused rows: expected integers as index, got `time`
+Expr.get | index | Float64 | UInt128 | allowed Float64 one
+Expr.get | index | Float64 | UInt16 | allowed Float64 one
+Expr.get | index | Float64 | UInt32 | allowed Float64 one
+Expr.get | index | Float64 | UInt64 | allowed Float64 one
+Expr.get | index | Float64 | UInt8 | allowed Float64 one
+Expr.get | index | Int128 | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.get | index | Int128 | Boolean | refused rows: expected integers as index, got `bool`
+Expr.get | index | Int128 | Date | refused rows: expected integers as index, got `date`
+Expr.get | index | Int128 | Datetime(us) | refused rows: expected integers as index, got `datetime[μs]`
+Expr.get | index | Int128 | Datetime(us, UTC) | refused rows: expected integers as index, got `datetime[μs, UTC]`
+Expr.get | index | Int128 | Decimal(10, 2) | refused rows: expected integers as index, got `decimal[10,2]`
+Expr.get | index | Int128 | Duration(us) | refused rows: expected integers as index, got `duration[μs]`
+Expr.get | index | Int128 | Float16 | refused rows: expected integers as index, got `f16`
+Expr.get | index | Int128 | Float32 | refused rows: expected integers as index, got `f32`
+Expr.get | index | Int128 | Float64 | refused rows: expected integers as index, got `f64`
+Expr.get | index | Int128 | Int128 | allowed Int128 one
+Expr.get | index | Int128 | Int16 | allowed Int128 one
+Expr.get | index | Int128 | Int32 | allowed Int128 one
+Expr.get | index | Int128 | Int64 | allowed Int128 one
+Expr.get | index | Int128 | Int8 | allowed Int128 one
+Expr.get | index | Int128 | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Int128 | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Int128 | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [1]
+Expr.get | index | Int128 | String | refused rows: expected integers as index, got `str`
+Expr.get | index | Int128 | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.get | index | Int128 | Time | refused rows: expected integers as index, got `time`
+Expr.get | index | Int128 | UInt128 | allowed Int128 one
+Expr.get | index | Int128 | UInt16 | allowed Int128 one
+Expr.get | index | Int128 | UInt32 | allowed Int128 one
+Expr.get | index | Int128 | UInt64 | allowed Int128 one
+Expr.get | index | Int128 | UInt8 | allowed Int128 one
+Expr.get | index | Int16 | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.get | index | Int16 | Boolean | refused rows: expected integers as index, got `bool`
+Expr.get | index | Int16 | Date | refused rows: expected integers as index, got `date`
+Expr.get | index | Int16 | Datetime(us) | refused rows: expected integers as index, got `datetime[μs]`
+Expr.get | index | Int16 | Datetime(us, UTC) | refused rows: expected integers as index, got `datetime[μs, UTC]`
+Expr.get | index | Int16 | Decimal(10, 2) | refused rows: expected integers as index, got `decimal[10,2]`
+Expr.get | index | Int16 | Duration(us) | refused rows: expected integers as index, got `duration[μs]`
+Expr.get | index | Int16 | Float16 | refused rows: expected integers as index, got `f16`
+Expr.get | index | Int16 | Float32 | refused rows: expected integers as index, got `f32`
+Expr.get | index | Int16 | Float64 | refused rows: expected integers as index, got `f64`
+Expr.get | index | Int16 | Int128 | allowed Int16 one
+Expr.get | index | Int16 | Int16 | allowed Int16 one
+Expr.get | index | Int16 | Int32 | allowed Int16 one
+Expr.get | index | Int16 | Int64 | allowed Int16 one
+Expr.get | index | Int16 | Int8 | allowed Int16 one
+Expr.get | index | Int16 | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Int16 | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Int16 | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [1]
+Expr.get | index | Int16 | String | refused rows: expected integers as index, got `str`
+Expr.get | index | Int16 | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.get | index | Int16 | Time | refused rows: expected integers as index, got `time`
+Expr.get | index | Int16 | UInt128 | allowed Int16 one
+Expr.get | index | Int16 | UInt16 | allowed Int16 one
+Expr.get | index | Int16 | UInt32 | allowed Int16 one
+Expr.get | index | Int16 | UInt64 | allowed Int16 one
+Expr.get | index | Int16 | UInt8 | allowed Int16 one
+Expr.get | index | Int32 | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.get | index | Int32 | Boolean | refused rows: expected integers as index, got `bool`
+Expr.get | index | Int32 | Date | refused rows: expected integers as index, got `date`
+Expr.get | index | Int32 | Datetime(us) | refused rows: expected integers as index, got `datetime[μs]`
+Expr.get | index | Int32 | Datetime(us, UTC) | refused rows: expected integers as index, got `datetime[μs, UTC]`
+Expr.get | index | Int32 | Decimal(10, 2) | refused rows: expected integers as index, got `decimal[10,2]`
+Expr.get | index | Int32 | Duration(us) | refused rows: expected integers as index, got `duration[μs]`
+Expr.get | index | Int32 | Float16 | refused rows: expected integers as index, got `f16`
+Expr.get | index | Int32 | Float32 | refused rows: expected integers as index, got `f32`
+Expr.get | index | Int32 | Float64 | refused rows: expected integers as index, got `f64`
+Expr.get | index | Int32 | Int128 | allowed Int32 one
+Expr.get | index | Int32 | Int16 | allowed Int32 one
+Expr.get | index | Int32 | Int32 | allowed Int32 one
+Expr.get | index | Int32 | Int64 | allowed Int32 one
+Expr.get | index | Int32 | Int8 | allowed Int32 one
+Expr.get | index | Int32 | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Int32 | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Int32 | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [1]
+Expr.get | index | Int32 | String | refused rows: expected integers as index, got `str`
+Expr.get | index | Int32 | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.get | index | Int32 | Time | refused rows: expected integers as index, got `time`
+Expr.get | index | Int32 | UInt128 | allowed Int32 one
+Expr.get | index | Int32 | UInt16 | allowed Int32 one
+Expr.get | index | Int32 | UInt32 | allowed Int32 one
+Expr.get | index | Int32 | UInt64 | allowed Int32 one
+Expr.get | index | Int32 | UInt8 | allowed Int32 one
+Expr.get | index | Int64 | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.get | index | Int64 | Boolean | refused rows: expected integers as index, got `bool`
+Expr.get | index | Int64 | Date | refused rows: expected integers as index, got `date`
+Expr.get | index | Int64 | Datetime(us) | refused rows: expected integers as index, got `datetime[μs]`
+Expr.get | index | Int64 | Datetime(us, UTC) | refused rows: expected integers as index, got `datetime[μs, UTC]`
+Expr.get | index | Int64 | Decimal(10, 2) | refused rows: expected integers as index, got `decimal[10,2]`
+Expr.get | index | Int64 | Duration(us) | refused rows: expected integers as index, got `duration[μs]`
+Expr.get | index | Int64 | Float16 | refused rows: expected integers as index, got `f16`
+Expr.get | index | Int64 | Float32 | refused rows: expected integers as index, got `f32`
+Expr.get | index | Int64 | Float64 | refused rows: expected integers as index, got `f64`
+Expr.get | index | Int64 | Int128 | allowed Int64 one
+Expr.get | index | Int64 | Int16 | allowed Int64 one
+Expr.get | index | Int64 | Int32 | allowed Int64 one
+Expr.get | index | Int64 | Int64 | allowed Int64 one
+Expr.get | index | Int64 | Int8 | allowed Int64 one
+Expr.get | index | Int64 | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Int64 | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Int64 | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [1]
+Expr.get | index | Int64 | String | refused rows: expected integers as index, got `str`
+Expr.get | index | Int64 | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.get | index | Int64 | Time | refused rows: expected integers as index, got `time`
+Expr.get | index | Int64 | UInt128 | allowed Int64 one
+Expr.get | index | Int64 | UInt16 | allowed Int64 one
+Expr.get | index | Int64 | UInt32 | allowed Int64 one
+Expr.get | index | Int64 | UInt64 | allowed Int64 one
+Expr.get | index | Int64 | UInt8 | allowed Int64 one
+Expr.get | index | Int8 | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.get | index | Int8 | Boolean | refused rows: expected integers as index, got `bool`
+Expr.get | index | Int8 | Date | refused rows: expected integers as index, got `date`
+Expr.get | index | Int8 | Datetime(us) | refused rows: expected integers as index, got `datetime[μs]`
+Expr.get | index | Int8 | Datetime(us, UTC) | refused rows: expected integers as index, got `datetime[μs, UTC]`
+Expr.get | index | Int8 | Decimal(10, 2) | refused rows: expected integers as index, got `decimal[10,2]`
+Expr.get | index | Int8 | Duration(us) | refused rows: expected integers as index, got `duration[μs]`
+Expr.get | index | Int8 | Float16 | refused rows: expected integers as index, got `f16`
+Expr.get | index | Int8 | Float32 | refused rows: expected integers as index, got `f32`
+Expr.get | index | Int8 | Float64 | refused rows: expected integers as index, got `f64`
+Expr.get | index | Int8 | Int128 | allowed Int8 one
+Expr.get | index | Int8 | Int16 | allowed Int8 one
+Expr.get | index | Int8 | Int32 | allowed Int8 one
+Expr.get | index | Int8 | Int64 | allowed Int8 one
+Expr.get | index | Int8 | Int8 | allowed Int8 one
+Expr.get | index | Int8 | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Int8 | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Int8 | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [1]
+Expr.get | index | Int8 | String | refused rows: expected integers as index, got `str`
+Expr.get | index | Int8 | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.get | index | Int8 | Time | refused rows: expected integers as index, got `time`
+Expr.get | index | Int8 | UInt128 | allowed Int8 one
+Expr.get | index | Int8 | UInt16 | allowed Int8 one
+Expr.get | index | Int8 | UInt32 | allowed Int8 one
+Expr.get | index | Int8 | UInt64 | allowed Int8 one
+Expr.get | index | Int8 | UInt8 | allowed Int8 one
+Expr.get | index | List(Int64) | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.get | index | List(Int64) | Boolean | refused rows: expected integers as index, got `bool`
+Expr.get | index | List(Int64) | Date | refused rows: expected integers as index, got `date`
+Expr.get | index | List(Int64) | Datetime(us) | refused rows: expected integers as index, got `datetime[μs]`
+Expr.get | index | List(Int64) | Datetime(us, UTC) | refused rows: expected integers as index, got `datetime[μs, UTC]`
+Expr.get | index | List(Int64) | Decimal(10, 2) | refused rows: expected integers as index, got `decimal[10,2]`
+Expr.get | index | List(Int64) | Duration(us) | refused rows: expected integers as index, got `duration[μs]`
+Expr.get | index | List(Int64) | Float16 | refused rows: expected integers as index, got `f16`
+Expr.get | index | List(Int64) | Float32 | refused rows: expected integers as index, got `f32`
+Expr.get | index | List(Int64) | Float64 | refused rows: expected integers as index, got `f64`
+Expr.get | index | List(Int64) | Int128 | allowed List(Int64) one
+Expr.get | index | List(Int64) | Int16 | allowed List(Int64) one
+Expr.get | index | List(Int64) | Int32 | allowed List(Int64) one
+Expr.get | index | List(Int64) | Int64 | allowed List(Int64) one
+Expr.get | index | List(Int64) | Int8 | allowed List(Int64) one
+Expr.get | index | List(Int64) | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | List(Int64) | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | List(Int64) | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [1]
+Expr.get | index | List(Int64) | String | refused rows: expected integers as index, got `str`
+Expr.get | index | List(Int64) | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.get | index | List(Int64) | Time | refused rows: expected integers as index, got `time`
+Expr.get | index | List(Int64) | UInt128 | allowed List(Int64) one
+Expr.get | index | List(Int64) | UInt16 | allowed List(Int64) one
+Expr.get | index | List(Int64) | UInt32 | allowed List(Int64) one
+Expr.get | index | List(Int64) | UInt64 | allowed List(Int64) one
+Expr.get | index | List(Int64) | UInt8 | allowed List(Int64) one
+Expr.get | index | List(String) | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.get | index | List(String) | Boolean | refused rows: expected integers as index, got `bool`
+Expr.get | index | List(String) | Date | refused rows: expected integers as index, got `date`
+Expr.get | index | List(String) | Datetime(us) | refused rows: expected integers as index, got `datetime[μs]`
+Expr.get | index | List(String) | Datetime(us, UTC) | refused rows: expected integers as index, got `datetime[μs, UTC]`
+Expr.get | index | List(String) | Decimal(10, 2) | refused rows: expected integers as index, got `decimal[10,2]`
+Expr.get | index | List(String) | Duration(us) | refused rows: expected integers as index, got `duration[μs]`
+Expr.get | index | List(String) | Float16 | refused rows: expected integers as index, got `f16`
+Expr.get | index | List(String) | Float32 | refused rows: expected integers as index, got `f32`
+Expr.get | index | List(String) | Float64 | refused rows: expected integers as index, got `f64`
+Expr.get | index | List(String) | Int128 | allowed List(String) one
+Expr.get | index | List(String) | Int16 | allowed List(String) one
+Expr.get | index | List(String) | Int32 | allowed List(String) one
+Expr.get | index | List(String) | Int64 | allowed List(String) one
+Expr.get | index | List(String) | Int8 | allowed List(String) one
+Expr.get | index | List(String) | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | List(String) | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | List(String) | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [1]
+Expr.get | index | List(String) | String | refused rows: expected integers as index, got `str`
+Expr.get | index | List(String) | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.get | index | List(String) | Time | refused rows: expected integers as index, got `time`
+Expr.get | index | List(String) | UInt128 | allowed List(String) one
+Expr.get | index | List(String) | UInt16 | allowed List(String) one
+Expr.get | index | List(String) | UInt32 | allowed List(String) one
+Expr.get | index | List(String) | UInt64 | allowed List(String) one
+Expr.get | index | List(String) | UInt8 | allowed List(String) one
+Expr.get | index | Null | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.get | index | Null | Boolean | refused rows: expected integers as index, got `bool`
+Expr.get | index | Null | Date | refused rows: expected integers as index, got `date`
+Expr.get | index | Null | Datetime(us) | refused rows: expected integers as index, got `datetime[μs]`
+Expr.get | index | Null | Datetime(us, UTC) | refused rows: expected integers as index, got `datetime[μs, UTC]`
+Expr.get | index | Null | Decimal(10, 2) | refused rows: expected integers as index, got `decimal[10,2]`
+Expr.get | index | Null | Duration(us) | refused rows: expected integers as index, got `duration[μs]`
+Expr.get | index | Null | Float16 | refused rows: expected integers as index, got `f16`
+Expr.get | index | Null | Float32 | refused rows: expected integers as index, got `f32`
+Expr.get | index | Null | Float64 | refused rows: expected integers as index, got `f64`
+Expr.get | index | Null | Int128 | allowed Null one
+Expr.get | index | Null | Int16 | allowed Null one
+Expr.get | index | Null | Int32 | allowed Null one
+Expr.get | index | Null | Int64 | allowed Null one
+Expr.get | index | Null | Int8 | allowed Null one
+Expr.get | index | Null | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Null | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Null | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [1]
+Expr.get | index | Null | String | refused rows: expected integers as index, got `str`
+Expr.get | index | Null | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.get | index | Null | Time | refused rows: expected integers as index, got `time`
+Expr.get | index | Null | UInt128 | allowed Null one
+Expr.get | index | Null | UInt16 | allowed Null one
+Expr.get | index | Null | UInt32 | allowed Null one
+Expr.get | index | Null | UInt64 | allowed Null one
+Expr.get | index | Null | UInt8 | allowed Null one
+Expr.get | index | String | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.get | index | String | Boolean | refused rows: expected integers as index, got `bool`
+Expr.get | index | String | Date | refused rows: expected integers as index, got `date`
+Expr.get | index | String | Datetime(us) | refused rows: expected integers as index, got `datetime[μs]`
+Expr.get | index | String | Datetime(us, UTC) | refused rows: expected integers as index, got `datetime[μs, UTC]`
+Expr.get | index | String | Decimal(10, 2) | refused rows: expected integers as index, got `decimal[10,2]`
+Expr.get | index | String | Duration(us) | refused rows: expected integers as index, got `duration[μs]`
+Expr.get | index | String | Float16 | refused rows: expected integers as index, got `f16`
+Expr.get | index | String | Float32 | refused rows: expected integers as index, got `f32`
+Expr.get | index | String | Float64 | refused rows: expected integers as index, got `f64`
+Expr.get | index | String | Int128 | allowed String one
+Expr.get | index | String | Int16 | allowed String one
+Expr.get | index | String | Int32 | allowed String one
+Expr.get | index | String | Int64 | allowed String one
+Expr.get | index | String | Int8 | allowed String one
+Expr.get | index | String | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | String | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | String | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [1]
+Expr.get | index | String | String | refused rows: expected integers as index, got `str`
+Expr.get | index | String | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.get | index | String | Time | refused rows: expected integers as index, got `time`
+Expr.get | index | String | UInt128 | allowed String one
+Expr.get | index | String | UInt16 | allowed String one
+Expr.get | index | String | UInt32 | allowed String one
+Expr.get | index | String | UInt64 | allowed String one
+Expr.get | index | String | UInt8 | allowed String one
+Expr.get | index | Struct(x: Int64, y: String) | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.get | index | Struct(x: Int64, y: String) | Boolean | refused rows: expected integers as index, got `bool`
+Expr.get | index | Struct(x: Int64, y: String) | Date | refused rows: expected integers as index, got `date`
+Expr.get | index | Struct(x: Int64, y: String) | Datetime(us) | refused rows: expected integers as index, got `datetime[μs]`
+Expr.get | index | Struct(x: Int64, y: String) | Datetime(us, UTC) | refused rows: expected integers as index, got `datetime[μs, UTC]`
+Expr.get | index | Struct(x: Int64, y: String) | Decimal(10, 2) | refused rows: expected integers as index, got `decimal[10,2]`
+Expr.get | index | Struct(x: Int64, y: String) | Duration(us) | refused rows: expected integers as index, got `duration[μs]`
+Expr.get | index | Struct(x: Int64, y: String) | Float16 | refused rows: expected integers as index, got `f16`
+Expr.get | index | Struct(x: Int64, y: String) | Float32 | refused rows: expected integers as index, got `f32`
+Expr.get | index | Struct(x: Int64, y: String) | Float64 | refused rows: expected integers as index, got `f64`
+Expr.get | index | Struct(x: Int64, y: String) | Int128 | allowed Struct(x: Int64, y: String) one
+Expr.get | index | Struct(x: Int64, y: String) | Int16 | allowed Struct(x: Int64, y: String) one
+Expr.get | index | Struct(x: Int64, y: String) | Int32 | allowed Struct(x: Int64, y: String) one
+Expr.get | index | Struct(x: Int64, y: String) | Int64 | allowed Struct(x: Int64, y: String) one
+Expr.get | index | Struct(x: Int64, y: String) | Int8 | allowed Struct(x: Int64, y: String) one
+Expr.get | index | Struct(x: Int64, y: String) | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Struct(x: Int64, y: String) | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Struct(x: Int64, y: String) | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [1]
+Expr.get | index | Struct(x: Int64, y: String) | String | refused rows: expected integers as index, got `str`
+Expr.get | index | Struct(x: Int64, y: String) | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.get | index | Struct(x: Int64, y: String) | Time | refused rows: expected integers as index, got `time`
+Expr.get | index | Struct(x: Int64, y: String) | UInt128 | allowed Struct(x: Int64, y: String) one
+Expr.get | index | Struct(x: Int64, y: String) | UInt16 | allowed Struct(x: Int64, y: String) one
+Expr.get | index | Struct(x: Int64, y: String) | UInt32 | allowed Struct(x: Int64, y: String) one
+Expr.get | index | Struct(x: Int64, y: String) | UInt64 | allowed Struct(x: Int64, y: String) one
+Expr.get | index | Struct(x: Int64, y: String) | UInt8 | allowed Struct(x: Int64, y: String) one
+Expr.get | index | Time | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.get | index | Time | Boolean | refused rows: expected integers as index, got `bool`
+Expr.get | index | Time | Date | refused rows: expected integers as index, got `date`
+Expr.get | index | Time | Datetime(us) | refused rows: expected integers as index, got `datetime[μs]`
+Expr.get | index | Time | Datetime(us, UTC) | refused rows: expected integers as index, got `datetime[μs, UTC]`
+Expr.get | index | Time | Decimal(10, 2) | refused rows: expected integers as index, got `decimal[10,2]`
+Expr.get | index | Time | Duration(us) | refused rows: expected integers as index, got `duration[μs]`
+Expr.get | index | Time | Float16 | refused rows: expected integers as index, got `f16`
+Expr.get | index | Time | Float32 | refused rows: expected integers as index, got `f32`
+Expr.get | index | Time | Float64 | refused rows: expected integers as index, got `f64`
+Expr.get | index | Time | Int128 | allowed Time one
+Expr.get | index | Time | Int16 | allowed Time one
+Expr.get | index | Time | Int32 | allowed Time one
+Expr.get | index | Time | Int64 | allowed Time one
+Expr.get | index | Time | Int8 | allowed Time one
+Expr.get | index | Time | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Time | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | Time | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [1]
+Expr.get | index | Time | String | refused rows: expected integers as index, got `str`
+Expr.get | index | Time | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.get | index | Time | Time | refused rows: expected integers as index, got `time`
+Expr.get | index | Time | UInt128 | allowed Time one
+Expr.get | index | Time | UInt16 | allowed Time one
+Expr.get | index | Time | UInt32 | allowed Time one
+Expr.get | index | Time | UInt64 | allowed Time one
+Expr.get | index | Time | UInt8 | allowed Time one
+Expr.get | index | UInt128 | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.get | index | UInt128 | Boolean | refused rows: expected integers as index, got `bool`
+Expr.get | index | UInt128 | Date | refused rows: expected integers as index, got `date`
+Expr.get | index | UInt128 | Datetime(us) | refused rows: expected integers as index, got `datetime[μs]`
+Expr.get | index | UInt128 | Datetime(us, UTC) | refused rows: expected integers as index, got `datetime[μs, UTC]`
+Expr.get | index | UInt128 | Decimal(10, 2) | refused rows: expected integers as index, got `decimal[10,2]`
+Expr.get | index | UInt128 | Duration(us) | refused rows: expected integers as index, got `duration[μs]`
+Expr.get | index | UInt128 | Float16 | refused rows: expected integers as index, got `f16`
+Expr.get | index | UInt128 | Float32 | refused rows: expected integers as index, got `f32`
+Expr.get | index | UInt128 | Float64 | refused rows: expected integers as index, got `f64`
+Expr.get | index | UInt128 | Int128 | allowed UInt128 one
+Expr.get | index | UInt128 | Int16 | allowed UInt128 one
+Expr.get | index | UInt128 | Int32 | allowed UInt128 one
+Expr.get | index | UInt128 | Int64 | allowed UInt128 one
+Expr.get | index | UInt128 | Int8 | allowed UInt128 one
+Expr.get | index | UInt128 | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | UInt128 | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | UInt128 | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [1]
+Expr.get | index | UInt128 | String | refused rows: expected integers as index, got `str`
+Expr.get | index | UInt128 | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.get | index | UInt128 | Time | refused rows: expected integers as index, got `time`
+Expr.get | index | UInt128 | UInt128 | allowed UInt128 one
+Expr.get | index | UInt128 | UInt16 | allowed UInt128 one
+Expr.get | index | UInt128 | UInt32 | allowed UInt128 one
+Expr.get | index | UInt128 | UInt64 | allowed UInt128 one
+Expr.get | index | UInt128 | UInt8 | allowed UInt128 one
+Expr.get | index | UInt16 | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.get | index | UInt16 | Boolean | refused rows: expected integers as index, got `bool`
+Expr.get | index | UInt16 | Date | refused rows: expected integers as index, got `date`
+Expr.get | index | UInt16 | Datetime(us) | refused rows: expected integers as index, got `datetime[μs]`
+Expr.get | index | UInt16 | Datetime(us, UTC) | refused rows: expected integers as index, got `datetime[μs, UTC]`
+Expr.get | index | UInt16 | Decimal(10, 2) | refused rows: expected integers as index, got `decimal[10,2]`
+Expr.get | index | UInt16 | Duration(us) | refused rows: expected integers as index, got `duration[μs]`
+Expr.get | index | UInt16 | Float16 | refused rows: expected integers as index, got `f16`
+Expr.get | index | UInt16 | Float32 | refused rows: expected integers as index, got `f32`
+Expr.get | index | UInt16 | Float64 | refused rows: expected integers as index, got `f64`
+Expr.get | index | UInt16 | Int128 | allowed UInt16 one
+Expr.get | index | UInt16 | Int16 | allowed UInt16 one
+Expr.get | index | UInt16 | Int32 | allowed UInt16 one
+Expr.get | index | UInt16 | Int64 | allowed UInt16 one
+Expr.get | index | UInt16 | Int8 | allowed UInt16 one
+Expr.get | index | UInt16 | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | UInt16 | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | UInt16 | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [1]
+Expr.get | index | UInt16 | String | refused rows: expected integers as index, got `str`
+Expr.get | index | UInt16 | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.get | index | UInt16 | Time | refused rows: expected integers as index, got `time`
+Expr.get | index | UInt16 | UInt128 | allowed UInt16 one
+Expr.get | index | UInt16 | UInt16 | allowed UInt16 one
+Expr.get | index | UInt16 | UInt32 | allowed UInt16 one
+Expr.get | index | UInt16 | UInt64 | allowed UInt16 one
+Expr.get | index | UInt16 | UInt8 | allowed UInt16 one
+Expr.get | index | UInt32 | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.get | index | UInt32 | Boolean | refused rows: expected integers as index, got `bool`
+Expr.get | index | UInt32 | Date | refused rows: expected integers as index, got `date`
+Expr.get | index | UInt32 | Datetime(us) | refused rows: expected integers as index, got `datetime[μs]`
+Expr.get | index | UInt32 | Datetime(us, UTC) | refused rows: expected integers as index, got `datetime[μs, UTC]`
+Expr.get | index | UInt32 | Decimal(10, 2) | refused rows: expected integers as index, got `decimal[10,2]`
+Expr.get | index | UInt32 | Duration(us) | refused rows: expected integers as index, got `duration[μs]`
+Expr.get | index | UInt32 | Float16 | refused rows: expected integers as index, got `f16`
+Expr.get | index | UInt32 | Float32 | refused rows: expected integers as index, got `f32`
+Expr.get | index | UInt32 | Float64 | refused rows: expected integers as index, got `f64`
+Expr.get | index | UInt32 | Int128 | allowed UInt32 one
+Expr.get | index | UInt32 | Int16 | allowed UInt32 one
+Expr.get | index | UInt32 | Int32 | allowed UInt32 one
+Expr.get | index | UInt32 | Int64 | allowed UInt32 one
+Expr.get | index | UInt32 | Int8 | allowed UInt32 one
+Expr.get | index | UInt32 | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | UInt32 | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | UInt32 | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [1]
+Expr.get | index | UInt32 | String | refused rows: expected integers as index, got `str`
+Expr.get | index | UInt32 | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.get | index | UInt32 | Time | refused rows: expected integers as index, got `time`
+Expr.get | index | UInt32 | UInt128 | allowed UInt32 one
+Expr.get | index | UInt32 | UInt16 | allowed UInt32 one
+Expr.get | index | UInt32 | UInt32 | allowed UInt32 one
+Expr.get | index | UInt32 | UInt64 | allowed UInt32 one
+Expr.get | index | UInt32 | UInt8 | allowed UInt32 one
+Expr.get | index | UInt64 | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.get | index | UInt64 | Boolean | refused rows: expected integers as index, got `bool`
+Expr.get | index | UInt64 | Date | refused rows: expected integers as index, got `date`
+Expr.get | index | UInt64 | Datetime(us) | refused rows: expected integers as index, got `datetime[μs]`
+Expr.get | index | UInt64 | Datetime(us, UTC) | refused rows: expected integers as index, got `datetime[μs, UTC]`
+Expr.get | index | UInt64 | Decimal(10, 2) | refused rows: expected integers as index, got `decimal[10,2]`
+Expr.get | index | UInt64 | Duration(us) | refused rows: expected integers as index, got `duration[μs]`
+Expr.get | index | UInt64 | Float16 | refused rows: expected integers as index, got `f16`
+Expr.get | index | UInt64 | Float32 | refused rows: expected integers as index, got `f32`
+Expr.get | index | UInt64 | Float64 | refused rows: expected integers as index, got `f64`
+Expr.get | index | UInt64 | Int128 | allowed UInt64 one
+Expr.get | index | UInt64 | Int16 | allowed UInt64 one
+Expr.get | index | UInt64 | Int32 | allowed UInt64 one
+Expr.get | index | UInt64 | Int64 | allowed UInt64 one
+Expr.get | index | UInt64 | Int8 | allowed UInt64 one
+Expr.get | index | UInt64 | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | UInt64 | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | UInt64 | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [1]
+Expr.get | index | UInt64 | String | refused rows: expected integers as index, got `str`
+Expr.get | index | UInt64 | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.get | index | UInt64 | Time | refused rows: expected integers as index, got `time`
+Expr.get | index | UInt64 | UInt128 | allowed UInt64 one
+Expr.get | index | UInt64 | UInt16 | allowed UInt64 one
+Expr.get | index | UInt64 | UInt32 | allowed UInt64 one
+Expr.get | index | UInt64 | UInt64 | allowed UInt64 one
+Expr.get | index | UInt64 | UInt8 | allowed UInt64 one
+Expr.get | index | UInt8 | Array(Int64, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
+Expr.get | index | UInt8 | Boolean | refused rows: expected integers as index, got `bool`
+Expr.get | index | UInt8 | Date | refused rows: expected integers as index, got `date`
+Expr.get | index | UInt8 | Datetime(us) | refused rows: expected integers as index, got `datetime[μs]`
+Expr.get | index | UInt8 | Datetime(us, UTC) | refused rows: expected integers as index, got `datetime[μs, UTC]`
+Expr.get | index | UInt8 | Decimal(10, 2) | refused rows: expected integers as index, got `decimal[10,2]`
+Expr.get | index | UInt8 | Duration(us) | refused rows: expected integers as index, got `duration[μs]`
+Expr.get | index | UInt8 | Float16 | refused rows: expected integers as index, got `f16`
+Expr.get | index | UInt8 | Float32 | refused rows: expected integers as index, got `f32`
+Expr.get | index | UInt8 | Float64 | refused rows: expected integers as index, got `f64`
+Expr.get | index | UInt8 | Int128 | allowed UInt8 one
+Expr.get | index | UInt8 | Int16 | allowed UInt8 one
+Expr.get | index | UInt8 | Int32 | allowed UInt8 one
+Expr.get | index | UInt8 | Int64 | allowed UInt8 one
+Expr.get | index | UInt8 | Int8 | allowed UInt8 one
+Expr.get | index | UInt8 | List(Int64) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | UInt8 | List(String) | refused schema: casting from Int64 to list type is not supported Hint: Use pl.list(expr) to turn the Int64 column into a column of single-element lists.
+Expr.get | index | UInt8 | Null | refused schema: conversion from `i64` to `null` failed in column 'literal' for 1 out of 1 values: [1]
+Expr.get | index | UInt8 | String | refused rows: expected integers as index, got `str`
+Expr.get | index | UInt8 | Struct(x: Int64, y: String) | refused schema: must specify one field in the struct
+Expr.get | index | UInt8 | Time | refused rows: expected integers as index, got `time`
+Expr.get | index | UInt8 | UInt128 | allowed UInt8 one
+Expr.get | index | UInt8 | UInt16 | allowed UInt8 one
+Expr.get | index | UInt8 | UInt32 | allowed UInt8 one
+Expr.get | index | UInt8 | UInt64 | allowed UInt8 one
+Expr.get | index | UInt8 | UInt8 | allowed UInt8 one
 Expr.gt | other | Array(Int64, 2) | Array(Int64, 2) | refused rows: cannot perform '>' comparison between series 'a' of dtype: array[i64, 2] and series 'b' of dtype: array[i64, 2]
 Expr.gt | other | Array(Int64, 2) | Boolean | refused rows: could not evaluate '>' comparison between series 'a' of dtype: Array(Int64, 2) and series 'b' of dtype: Boolean
 Expr.gt | other | Array(Int64, 2) | Date | refused rows: could not evaluate '>' comparison between series 'a' of dtype: Array(Int64, 2) and series 'b' of dtype: Date
@@ -92169,6 +92912,32 @@ Expr.is_null | - | UInt16 | - | allowed Boolean many
 Expr.is_null | - | UInt32 | - | allowed Boolean many
 Expr.is_null | - | UInt64 | - | allowed Boolean many
 Expr.is_null | - | UInt8 | - | allowed Boolean many
+Expr.is_sorted | - | Array(Int64, 2) | - | allowed Boolean one
+Expr.is_sorted | - | Boolean | - | allowed Boolean one
+Expr.is_sorted | - | Date | - | allowed Boolean one
+Expr.is_sorted | - | Datetime(us) | - | allowed Boolean one
+Expr.is_sorted | - | Datetime(us, UTC) | - | allowed Boolean one
+Expr.is_sorted | - | Decimal(10, 2) | - | allowed Boolean one
+Expr.is_sorted | - | Duration(us) | - | allowed Boolean one
+Expr.is_sorted | - | Float16 | - | allowed Boolean one
+Expr.is_sorted | - | Float32 | - | allowed Boolean one
+Expr.is_sorted | - | Float64 | - | allowed Boolean one
+Expr.is_sorted | - | Int128 | - | allowed Boolean one
+Expr.is_sorted | - | Int16 | - | allowed Boolean one
+Expr.is_sorted | - | Int32 | - | allowed Boolean one
+Expr.is_sorted | - | Int64 | - | allowed Boolean one
+Expr.is_sorted | - | Int8 | - | allowed Boolean one
+Expr.is_sorted | - | List(Int64) | - | allowed Boolean one
+Expr.is_sorted | - | List(String) | - | allowed Boolean one
+Expr.is_sorted | - | Null | - | allowed Boolean one
+Expr.is_sorted | - | String | - | allowed Boolean one
+Expr.is_sorted | - | Struct(x: Int64, y: String) | - | allowed Boolean one
+Expr.is_sorted | - | Time | - | allowed Boolean one
+Expr.is_sorted | - | UInt128 | - | allowed Boolean one
+Expr.is_sorted | - | UInt16 | - | allowed Boolean one
+Expr.is_sorted | - | UInt32 | - | allowed Boolean one
+Expr.is_sorted | - | UInt64 | - | allowed Boolean one
+Expr.is_sorted | - | UInt8 | - | allowed Boolean one
 Expr.is_unique | - | Array(Int64, 2) | - | allowed Boolean many
 Expr.is_unique | - | Boolean | - | allowed Boolean many
 Expr.is_unique | - | Date | - | allowed Boolean many
@@ -191516,6 +192285,32 @@ Expr.reverse | - | UInt16 | - | allowed UInt16 many
 Expr.reverse | - | UInt32 | - | allowed UInt32 many
 Expr.reverse | - | UInt64 | - | allowed UInt64 many
 Expr.reverse | - | UInt8 | - | allowed UInt8 many
+Expr.rle | - | Array(Int64, 2) | - | allowed Struct(len: UInt32, value: Array(Int64, 2)) counted
+Expr.rle | - | Boolean | - | allowed Struct(len: UInt32, value: Boolean) counted
+Expr.rle | - | Date | - | allowed Struct(len: UInt32, value: Date) counted
+Expr.rle | - | Datetime(us) | - | allowed Struct(len: UInt32, value: Datetime(us)) counted
+Expr.rle | - | Datetime(us, UTC) | - | allowed Struct(len: UInt32, value: Datetime(us, UTC)) counted
+Expr.rle | - | Decimal(10, 2) | - | allowed Struct(len: UInt32, value: Decimal(10, 2)) counted
+Expr.rle | - | Duration(us) | - | allowed Struct(len: UInt32, value: Duration(us)) counted
+Expr.rle | - | Float16 | - | allowed Struct(len: UInt32, value: Float16) counted
+Expr.rle | - | Float32 | - | allowed Struct(len: UInt32, value: Float32) counted
+Expr.rle | - | Float64 | - | allowed Struct(len: UInt32, value: Float64) counted
+Expr.rle | - | Int128 | - | allowed Struct(len: UInt32, value: Int128) counted
+Expr.rle | - | Int16 | - | allowed Struct(len: UInt32, value: Int16) counted
+Expr.rle | - | Int32 | - | allowed Struct(len: UInt32, value: Int32) counted
+Expr.rle | - | Int64 | - | allowed Struct(len: UInt32, value: Int64) counted
+Expr.rle | - | Int8 | - | allowed Struct(len: UInt32, value: Int8) counted
+Expr.rle | - | List(Int64) | - | allowed Struct(len: UInt32, value: List(Int64)) counted
+Expr.rle | - | List(String) | - | allowed Struct(len: UInt32, value: List(String)) counted
+Expr.rle | - | Null | - | allowed Struct(len: UInt32, value: Null) counted
+Expr.rle | - | String | - | allowed Struct(len: UInt32, value: String) counted
+Expr.rle | - | Struct(x: Int64, y: String) | - | allowed Struct(len: UInt32, value: Struct(x: Int64, y: String)) counted
+Expr.rle | - | Time | - | allowed Struct(len: UInt32, value: Time) counted
+Expr.rle | - | UInt128 | - | allowed Struct(len: UInt32, value: UInt128) counted
+Expr.rle | - | UInt16 | - | allowed Struct(len: UInt32, value: UInt16) counted
+Expr.rle | - | UInt32 | - | allowed Struct(len: UInt32, value: UInt32) counted
+Expr.rle | - | UInt64 | - | allowed Struct(len: UInt32, value: UInt64) counted
+Expr.rle | - | UInt8 | - | allowed Struct(len: UInt32, value: UInt8) counted
 Expr.rle_id | - | Array(Int64, 2) | - | allowed UInt32 many
 Expr.rle_id | - | Boolean | - | allowed UInt32 many
 Expr.rle_id | - | Date | - | allowed UInt32 many
@@ -224306,6 +225101,41 @@ Expr.tanh | - | UInt16 | - | allowed Float64 many
 Expr.tanh | - | UInt32 | - | allowed Float64 many
 Expr.tanh | - | UInt64 | - | allowed Float64 many
 Expr.tanh | - | UInt8 | - | allowed Float64 many
+Expr.to_physical | - | Array(Boolean, 2) | - | allowed Array(Boolean, 2) many
+Expr.to_physical | - | Array(Date, 2) | - | allowed Array(Int32, 2) many
+Expr.to_physical | - | Array(Datetime(us), 2) | - | allowed Array(Int64, 2) many
+Expr.to_physical | - | Array(Float64, 2) | - | allowed Array(Float64, 2) many
+Expr.to_physical | - | Array(Int64, 2) | - | allowed Array(Int64, 2) many
+Expr.to_physical | - | Array(String, 2) | - | allowed Array(String, 2) many
+Expr.to_physical | - | Boolean | - | allowed Boolean many
+Expr.to_physical | - | Date | - | allowed Int32 many
+Expr.to_physical | - | Datetime(us) | - | allowed Int64 many
+Expr.to_physical | - | Datetime(us, UTC) | - | allowed Int64 many
+Expr.to_physical | - | Decimal(10, 2) | - | allowed Int128 many
+Expr.to_physical | - | Duration(us) | - | allowed Int64 many
+Expr.to_physical | - | Float16 | - | allowed Float16 many
+Expr.to_physical | - | Float32 | - | allowed Float32 many
+Expr.to_physical | - | Float64 | - | allowed Float64 many
+Expr.to_physical | - | Int128 | - | allowed Int128 many
+Expr.to_physical | - | Int16 | - | allowed Int16 many
+Expr.to_physical | - | Int32 | - | allowed Int32 many
+Expr.to_physical | - | Int64 | - | allowed Int64 many
+Expr.to_physical | - | Int8 | - | allowed Int8 many
+Expr.to_physical | - | List(Boolean) | - | allowed List(Boolean) many
+Expr.to_physical | - | List(Date) | - | allowed List(Int32) many
+Expr.to_physical | - | List(Datetime(us)) | - | allowed List(Int64) many
+Expr.to_physical | - | List(Float64) | - | allowed List(Float64) many
+Expr.to_physical | - | List(Int64) | - | allowed List(Int64) many
+Expr.to_physical | - | List(String) | - | allowed List(String) many
+Expr.to_physical | - | Null | - | allowed Null many
+Expr.to_physical | - | String | - | allowed String many
+Expr.to_physical | - | Struct(x: Int64, y: String) | - | allowed Struct(x: Int64, y: String) many
+Expr.to_physical | - | Time | - | allowed Int64 many
+Expr.to_physical | - | UInt128 | - | allowed UInt128 many
+Expr.to_physical | - | UInt16 | - | allowed UInt16 many
+Expr.to_physical | - | UInt32 | - | allowed UInt32 many
+Expr.to_physical | - | UInt64 | - | allowed UInt64 many
+Expr.to_physical | - | UInt8 | - | allowed UInt8 many
 Expr.top_k | - | Array(Int64, 2) | - | allowed Array(Int64, 2) counted
 Expr.top_k | - | Boolean | - | allowed Boolean counted
 Expr.top_k | - | Date | - | allowed Date counted

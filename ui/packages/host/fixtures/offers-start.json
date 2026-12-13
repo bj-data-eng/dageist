@@ -625,6 +625,21 @@
       "slots": []
     },
     {
+      "entry": "Expr.arr.reverse",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method needs the value it applies to before it"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.arr.shift",
       "verdict": {
         "kind": "refused",
@@ -2245,6 +2260,21 @@
       "slots": []
     },
     {
+      "entry": "Expr.get",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method needs the value it applies to before it"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.gt",
       "verdict": {
         "kind": "refused",
@@ -2516,6 +2546,21 @@
     },
     {
       "entry": "Expr.is_null",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method needs the value it applies to before it"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.is_sorted",
       "verdict": {
         "kind": "refused",
         "refusal": {
@@ -3836,6 +3881,21 @@
     },
     {
       "entry": "Expr.reverse",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method needs the value it applies to before it"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.rle",
       "verdict": {
         "kind": "refused",
         "refusal": {
@@ -5186,6 +5246,21 @@
     },
     {
       "entry": "Expr.tanh",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method needs the value it applies to before it"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.to_physical",
       "verdict": {
         "kind": "refused",
         "refusal": {

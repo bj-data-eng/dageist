@@ -647,6 +647,22 @@
       "slots": []
     },
     {
+      "entry": "Expr.arr.reverse",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "schema"
+          },
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.arr.shift",
       "verdict": {
         "kind": "refused",
@@ -2273,6 +2289,20 @@
       "slots": []
     },
     {
+      "entry": "Expr.get",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Datetime(us)",
+        "shape": "one",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.gt",
       "verdict": {
         "kind": "allowed",
@@ -2545,6 +2575,20 @@
         "kind": "allowed",
         "result": "Boolean",
         "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.is_sorted",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Boolean",
+        "shape": "one",
         "ending": {
           "kind": "allowed"
         }
@@ -3889,6 +3933,20 @@
         "kind": "allowed",
         "result": "Datetime(us)",
         "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.rle",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Struct(len: UInt32, value: ?)",
+        "shape": "counted",
         "ending": {
           "kind": "allowed"
         }
@@ -5299,6 +5357,20 @@
             "stage": "rows"
           },
           "reason": "trigonometry operation not supported for dtype `datetime[μs]`"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.to_physical",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Int64",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
         }
       },
       "argument": null,

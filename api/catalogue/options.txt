@@ -34,7 +34,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 29662 combinations: 11324 allowed; 10808 refused when Polars resolved the schema, 7530 when it ran the rows, 0 when it ran the empty table.
+# 29766 combinations: 11428 allowed; 10808 refused when Polars resolved the schema, 7530 when it ran the rows, 0 when it ran the empty table.
 #
 Expr.all | Array(Int64, 2) | ignore_nulls=false | refused schema: expected boolean input for 'all()' (got array[i64, 2])
 Expr.all | Array(Int64, 2) | ignore_nulls=true | refused schema: expected boolean input for 'all_ignore_nulls()' (got array[i64, 2])
@@ -7248,6 +7248,110 @@ Expr.is_in | UInt64 | nulls_equal=false | allowed Boolean many
 Expr.is_in | UInt64 | nulls_equal=true | allowed Boolean many
 Expr.is_in | UInt8 | nulls_equal=false | allowed Boolean many
 Expr.is_in | UInt8 | nulls_equal=true | allowed Boolean many
+Expr.is_sorted | Array(Int64, 2) | descending=false, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Array(Int64, 2) | descending=false, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Array(Int64, 2) | descending=true, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Array(Int64, 2) | descending=true, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Boolean | descending=false, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Boolean | descending=false, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Boolean | descending=true, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Boolean | descending=true, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Date | descending=false, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Date | descending=false, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Date | descending=true, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Date | descending=true, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Datetime(us) | descending=false, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Datetime(us) | descending=false, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Datetime(us) | descending=true, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Datetime(us) | descending=true, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Datetime(us, UTC) | descending=false, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Datetime(us, UTC) | descending=false, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Datetime(us, UTC) | descending=true, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Datetime(us, UTC) | descending=true, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Decimal(10, 2) | descending=false, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Decimal(10, 2) | descending=false, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Decimal(10, 2) | descending=true, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Decimal(10, 2) | descending=true, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Duration(us) | descending=false, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Duration(us) | descending=false, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Duration(us) | descending=true, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Duration(us) | descending=true, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Float16 | descending=false, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Float16 | descending=false, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Float16 | descending=true, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Float16 | descending=true, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Float32 | descending=false, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Float32 | descending=false, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Float32 | descending=true, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Float32 | descending=true, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Float64 | descending=false, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Float64 | descending=false, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Float64 | descending=true, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Float64 | descending=true, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Int128 | descending=false, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Int128 | descending=false, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Int128 | descending=true, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Int128 | descending=true, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Int16 | descending=false, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Int16 | descending=false, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Int16 | descending=true, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Int16 | descending=true, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Int32 | descending=false, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Int32 | descending=false, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Int32 | descending=true, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Int32 | descending=true, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Int64 | descending=false, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Int64 | descending=false, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Int64 | descending=true, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Int64 | descending=true, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Int8 | descending=false, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Int8 | descending=false, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Int8 | descending=true, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Int8 | descending=true, nulls_last=true | allowed Boolean one
+Expr.is_sorted | List(Int64) | descending=false, nulls_last=false | allowed Boolean one
+Expr.is_sorted | List(Int64) | descending=false, nulls_last=true | allowed Boolean one
+Expr.is_sorted | List(Int64) | descending=true, nulls_last=false | allowed Boolean one
+Expr.is_sorted | List(Int64) | descending=true, nulls_last=true | allowed Boolean one
+Expr.is_sorted | List(String) | descending=false, nulls_last=false | allowed Boolean one
+Expr.is_sorted | List(String) | descending=false, nulls_last=true | allowed Boolean one
+Expr.is_sorted | List(String) | descending=true, nulls_last=false | allowed Boolean one
+Expr.is_sorted | List(String) | descending=true, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Null | descending=false, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Null | descending=false, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Null | descending=true, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Null | descending=true, nulls_last=true | allowed Boolean one
+Expr.is_sorted | String | descending=false, nulls_last=false | allowed Boolean one
+Expr.is_sorted | String | descending=false, nulls_last=true | allowed Boolean one
+Expr.is_sorted | String | descending=true, nulls_last=false | allowed Boolean one
+Expr.is_sorted | String | descending=true, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Struct(x: Int64, y: String) | descending=false, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Struct(x: Int64, y: String) | descending=false, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Struct(x: Int64, y: String) | descending=true, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Struct(x: Int64, y: String) | descending=true, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Time | descending=false, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Time | descending=false, nulls_last=true | allowed Boolean one
+Expr.is_sorted | Time | descending=true, nulls_last=false | allowed Boolean one
+Expr.is_sorted | Time | descending=true, nulls_last=true | allowed Boolean one
+Expr.is_sorted | UInt128 | descending=false, nulls_last=false | allowed Boolean one
+Expr.is_sorted | UInt128 | descending=false, nulls_last=true | allowed Boolean one
+Expr.is_sorted | UInt128 | descending=true, nulls_last=false | allowed Boolean one
+Expr.is_sorted | UInt128 | descending=true, nulls_last=true | allowed Boolean one
+Expr.is_sorted | UInt16 | descending=false, nulls_last=false | allowed Boolean one
+Expr.is_sorted | UInt16 | descending=false, nulls_last=true | allowed Boolean one
+Expr.is_sorted | UInt16 | descending=true, nulls_last=false | allowed Boolean one
+Expr.is_sorted | UInt16 | descending=true, nulls_last=true | allowed Boolean one
+Expr.is_sorted | UInt32 | descending=false, nulls_last=false | allowed Boolean one
+Expr.is_sorted | UInt32 | descending=false, nulls_last=true | allowed Boolean one
+Expr.is_sorted | UInt32 | descending=true, nulls_last=false | allowed Boolean one
+Expr.is_sorted | UInt32 | descending=true, nulls_last=true | allowed Boolean one
+Expr.is_sorted | UInt64 | descending=false, nulls_last=false | allowed Boolean one
+Expr.is_sorted | UInt64 | descending=false, nulls_last=true | allowed Boolean one
+Expr.is_sorted | UInt64 | descending=true, nulls_last=false | allowed Boolean one
+Expr.is_sorted | UInt64 | descending=true, nulls_last=true | allowed Boolean one
+Expr.is_sorted | UInt8 | descending=false, nulls_last=false | allowed Boolean one
+Expr.is_sorted | UInt8 | descending=false, nulls_last=true | allowed Boolean one
+Expr.is_sorted | UInt8 | descending=true, nulls_last=false | allowed Boolean one
+Expr.is_sorted | UInt8 | descending=true, nulls_last=true | allowed Boolean one
 Expr.kurtosis | Array(Int64, 2) | fisher=false, bias=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
 Expr.kurtosis | Array(Int64, 2) | fisher=false, bias=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
 Expr.kurtosis | Array(Int64, 2) | fisher=true, bias=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')

@@ -52,30 +52,30 @@ describe('the methods the engine offers after a timestamp', () => {
 
   it('are grouped by family, the shortest group first, and those of a length in the catalogue order', () => {
     // The methods of each family: window one, cumulative and rounding five, the fields of a struct seven,
-    // order, maths, the search of text, nulls and names nine, logic ten, checks eleven, arithmetic twelve,
-    // pieces of text thirteen, trigonometry fifteen, conversion sixteen, text seventeen, compare twenty-three,
-    // rolling twenty-six, rows forty-four, temporal forty-five, and aggregate sixty.
+    // maths, the search of text, nulls and names nine, order and logic ten, arithmetic and checks twelve,
+    // pieces of text thirteen, trigonometry fifteen, text and conversion seventeen, compare twenty-three,
+    // rolling twenty-six, temporal forty-five, rows forty-six, and aggregate sixty.
     expect(families.map((family) => [family.key, family.offers.length])).toEqual([
       ['window', 1],
       ['cumulative', 5],
       ['rounding', 5],
       ['structs', 7],
-      ['order', 9],
       ['maths', 9],
       ['search', 9],
       ['nulls', 9],
       ['names', 9],
+      ['order', 10],
       ['logic', 10],
-      ['checks', 11],
       ['arithmetic', 12],
+      ['checks', 12],
       ['pieces', 13],
       ['trigonometry', 15],
-      ['conversion', 16],
       ['text', 17],
+      ['conversion', 17],
       ['compare', 23],
       ['rolling', 26],
-      ['rows', 44],
       ['temporal', 45],
+      ['rows', 46],
       ['aggregate', 60],
     ]);
     expect(families[0]?.title).toBe('Window');
@@ -104,6 +104,7 @@ describe('the methods the engine offers after a timestamp', () => {
       'first',
       'gather',
       'gather_every',
+      'get',
       'head',
       'last',
       'limit',
@@ -120,6 +121,7 @@ describe('the methods the engine offers after a timestamp', () => {
       'list.unique',
       'mode',
       'pct_change',
+      'rle',
       'rle_id',
       'shift',
       'slice',

@@ -22,6 +22,20 @@ pub(super) fn optional_flag(
     }
 }
 
+/// The flag given for `parameter`: `default` where the call is not given it, and none where it is
+/// given as none, which Python's parameters of the type `bool | None` keep apart.
+pub(super) fn flag_or_none(
+    arguments: &Arguments,
+    parameter: &'static str,
+    default: bool,
+) -> Result<Option<bool>, BuildError> {
+    match arguments.get(parameter) {
+        None => Ok(Some(default)),
+        Some(Argument::Flag(value)) => Ok(*value),
+        Some(other) => Err(Arguments::wrong(parameter, "a flag", other)),
+    }
+}
+
 /// The flags of a parameter of shape per item: one for each of `count` items.
 /// One flag applies to every item, as Python's `extend_bool` does, and a list is as long as the
 /// items and holds no flag that is unset, which Python's binding refuses.

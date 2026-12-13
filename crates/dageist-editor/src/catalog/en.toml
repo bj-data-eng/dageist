@@ -5212,3 +5212,39 @@ label = "on several threads"
 [entries."polars.arg_sort_by".parameters.maintain_order]
 name = "maintain_order"
 label = "equal values keep their order"
+
+[entries."Expr.is_sorted"]
+name = "is_sorted"
+hint = "true if the whole column is in order"
+
+[entries."Expr.is_sorted".parameters.descending]
+name = "descending"
+label = "largest first"
+
+[entries."Expr.is_sorted".parameters.nulls_last]
+name = "nulls_last"
+label = "empty values last"
+
+[entries."Expr.get"]
+name = "get"
+hint = "the value at one place"
+
+[entries."Expr.get".parameters.index]
+name = "index"
+label = "place"
+
+[entries."Expr.get".parameters.null_on_oob]
+name = "null_on_oob"
+label = "empty past the end"
+
+[entries."Expr.rle"]
+name = "rle"
+hint = "each run of equal values with its length"
+
+[entries."Expr.to_physical"]
+name = "to_physical"
+hint = "the values as they are stored"
+
+[entries."Expr.arr.reverse"]
+name = "arr.reverse"
+hint = "the values of each array in reverse order"

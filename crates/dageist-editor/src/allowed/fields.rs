@@ -10,7 +10,7 @@
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::{Representative, ResultDtype, dtype_name, unknown_dtype};
 use dageist_engine_contract::polars::{QueryError, QuestionContext};
-use dageist_engine_contract::{Dtype, EngineError, Rule};
+use dageist_engine_contract::{Dtype, EngineError, Rule, TimeUnit};
 
 use super::offers::chosen::Chosen;
 
@@ -75,6 +75,22 @@ impl Field {
         }
     }
 
+    /// The field as the struct stores it: the dtype Polars keeps its values as, inside a list, an
+    /// array and a struct too, and none where the walk does not say it.
+    fn physical(&self) -> Self {
+        let dtype = self.dtype.as_ref().and_then(physical_dtype);
+        Self {
+            name: self.name.clone(),
+            fields: dtype.as_ref().and_then(Fields::of_dtype),
+            width: match &dtype {
+                Some(Dtype::Array(_, width)) => Some(*width),
+                _ => None,
+            },
+            dtype,
+            loose: self.loose,
+        }
+    }
+
     /// Whether the field was made of a number typed without a dtype, which stays open.
     pub(super) const fn is_loose(&self) -> bool {
         self.loose
@@ -136,6 +152,33 @@ impl Field {
             ..self.clone()
         }
     }
+}
+
+/// The dtype Polars stores the values of `dtype` as: a whole number of 32 bits for a date, of 64
+/// bits for a moment, a length of time and a time of day, of 128 bits for a decimal, and the same
+/// inside a list, an array and a struct. A categorical and an enum are stored as a number whose
+/// width the tables have no class for (#237), which the walk does not say; every other dtype is
+/// stored as it is.
+fn physical_dtype(dtype: &Dtype) -> Option<Dtype> {
+    Some(match dtype {
+        Dtype::Date => Dtype::Int32,
+        Dtype::Datetime(..) | Dtype::Duration(_) | Dtype::Time => Dtype::Int64,
+        Dtype::Decimal(..) => Dtype::Int128,
+        Dtype::List(inner) => Dtype::List(Box::new(physical_dtype(inner)?)),
+        Dtype::Array(inner, width) => Dtype::Array(Box::new(physical_dtype(inner)?), *width),
+        Dtype::Struct(fields) => Dtype::Struct(
+            fields
+                .iter()
+                .map(|field| {
+                    physical_dtype(field.dtype())
+                        .map(|stored| dageist_engine_contract::Field::new(field.name(), stored))
+                })
+                .collect::<Option<Vec<_>>>()?,
+        ),
+        Dtype::Unclassified { name, .. } if name == "Binary" => dtype.clone(),
+        Dtype::Unclassified { .. } => return None,
+        other => other.clone(),
+    })
 }
 
 /// A name that two fields of a struct would have, which Polars refuses.
@@ -649,8 +692,58 @@ pub(super) fn gives(
                 .map(|fields| Gives::Struct(Some(fields)))
                 .map_err(|error| repeated(error.name()))
         }
+        // The runs of equal values: how many values in each, a `UInt32`, and the value, of the dtype
+        // of what it follows, in that order.
+        "Expr.rle" => {
+            let mut value = value_field("value", receiver, chosen);
+            value.loose = chosen.follows_an_open_number;
+            let length = Field::of_class("len", Some(Representative::UInt32));
+            Fields::new(vec![length, value])
+                .map(|fields| Gives::Struct(Some(fields)))
+                .map_err(|error| repeated(error.name()))
+        }
+        // What a struct stores each field as, which is the field's own physical dtype.
+        "Expr.to_physical" if follows_a_struct => {
+            Ok(Gives::Struct(held.and_then(|fields| {
+                Fields::new(fields.iter().map(Field::physical).collect()).ok()
+            })))
+        }
         _ => Ok(Gives::Nothing),
     }
+}
+
+/// The field `name` that holds the value a call follows, of the dtype it has where the walk knows
+/// it in full: a unit and a zone are known only where the chain says them, so a moment, a length of
+/// time, a decimal, and a list or an array of them, are of no dtype the walk claims where it does not.
+fn value_field(name: &str, receiver: Option<Representative>, chosen: &Chosen<'_>) -> Field {
+    let mut value = match receiver {
+        Some(Representative::Datetime) if chosen.unit.is_some() => Field::of_dtype(
+            name,
+            &Dtype::Datetime(chosen.unit.unwrap_or(TimeUnit::Microseconds), None),
+        ),
+        Some(Representative::DatetimeZoned) if chosen.unit.is_some() && chosen.zone.is_some() => {
+            Field::of_dtype(
+                name,
+                &Dtype::Datetime(
+                    chosen.unit.unwrap_or(TimeUnit::Microseconds),
+                    chosen.zone.map(str::to_owned),
+                ),
+            )
+        }
+        Some(class) if class.holds_a_part_the_class_does_not_say() => Field::of_class(name, None),
+        other => Field::of_class(name, other),
+    };
+    if receiver == Some(Representative::Struct) {
+        // The fields of a struct are the chain's, and none where it lost them.
+        value.dtype = chosen.fields.map(Fields::dtype);
+        value.fields = chosen.fields.cloned();
+    }
+    if let (Some(width), Some(Representative::Array(_)), Some(_)) =
+        (chosen.width, receiver, value.dtype.as_ref())
+    {
+        value = value.at_width(width);
+    }
+    value
 }
 
 /// The fields of a struct made from a pattern's capture groups.
