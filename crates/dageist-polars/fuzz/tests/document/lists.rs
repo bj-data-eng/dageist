@@ -32,11 +32,7 @@ fn methods() -> Vec<(&'static str, &'static str, Value)> {
         ] {
             all.push((namespace, name, json!({})));
         }
-        // Polars panics on an array reversed where an aggregate follows, so `arr.reverse` is left
-        // out of the catalogue with its reason.
-        if namespace == "list" {
-            all.push((namespace, "reverse", json!({})));
-        }
+        all.push((namespace, "reverse", json!({})));
         for name in ["std", "var"] {
             all.push((namespace, name, json!({})));
             all.push((namespace, name, json!({ "ddof": { "integer": 0 } })));

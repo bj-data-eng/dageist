@@ -13,6 +13,7 @@ fn identifiers() -> Vec<String> {
     identifiers.extend(
         [
             "Expr.list.reverse",
+            "Expr.arr.reverse",
             "Expr.list.drop_nulls",
             "Expr.arr.to_list",
         ]
@@ -24,9 +25,9 @@ fn identifiers() -> Vec<String> {
 }
 
 #[test]
-fn the_catalogue_holds_the_thirty_seven_methods() {
+fn the_catalogue_holds_the_thirty_eight_methods() {
     let ids = identifiers();
-    assert_eq!(ids.len(), 37, "{ids:?}");
+    assert_eq!(ids.len(), 38, "{ids:?}");
     let missing: Vec<&String> = ids
         .iter()
         .filter(|id| dageist_catalog::entry(id).is_none())

@@ -1,0 +1,1301 @@
+//! Five methods that ask what the values are, read one, shorten them or convert them, held to
+//! Polars over grids, both ways.
+//!
+//! The methods are `Expr.is_sorted`, which says whether the values are in order, `get`, which gives
+//! the value at a place, `rle`, which gives each run of equal values with its length, `to_physical`,
+//! which gives the values as they are stored, and `arr.reverse`, which reverses each
+//! array of a column of arrays.
+//!
+//! Python refuses nothing of these before Polars is asked: `is_sorted` passes its two flags on as
+//! they are, each a flag or none; `get` reads its `index` as an expression, and a number written
+//! alone is a literal; `arr.reverse` is `eval(element().reverse())`. Polars refuses, whatever the
+//! values, a `get` whose index is not one value when the step is planned, and a receiver that is no
+//! array for `arr.reverse`. What the rows decide, a place past the values, an index that is no
+//! whole number, and the values a call after `rle` reads, is for a `Known` line.
+//!
+//! What the grids cross:
+//!
+//! - the receiver of each method: a column of every class and dtype of the world, lists, arrays
+//!   and structs included, each unit, zone and precision a column of its own, in each form: the
+//!   column, one value of it, its first row, and a literal of the class (the grid of the
+//!   receivers);
+//! - each engine Polars runs the rows with, the one it picks, the in-memory one and the streaming
+//!   one, in every grid but the grid of the indexes of `get`, which asks the one it picks;
+//! - every place an expression stands: those of the tables, a window that does not join and one
+//!   that does, and a pivot's aggregate (the grids of the places, of a call after a method, of the
+//!   elements `to_physical` stores and of the made indexes);
+//! - a call after each method, which reads what it gives: an aggregate, a cut of the rows and of
+//!   each array, a call of the dtype, a field of the struct `rle` gives, and a window around them;
+//! - the elements `to_physical` stores as another dtype, in a list, an array and a struct, and a
+//!   call that reads them;
+//! - the flags: `descending` and `nulls_last` of `is_sorted` each not set, none, true and false;
+//!   `null_on_oob` of `get` not set, true and false beside two places the sample holds and two it
+//!   does not, and, in the grids of the indexes, not set and true;
+//! - the `index` of `get`: a column of every class in each form, a number typed in at the edges of
+//!   the whole numbers and of the numbers with a fraction given each dtype or none, a null given
+//!   each dtype or none, and the expressions that are one value before the rows run, which Polars
+//!   takes, and those that cut one value from values, which it refuses;
+//! - a struct made of each column, and a struct made of that struct.
+//!
+//! Polars is asked as a step, in the rows of a table of three and of a table of none, as the tables
+//! count a combination. A cell is agreed on where the walk and Polars both allow it with the dtype
+//! Polars gives, the full name of it where both allow the call in a select, or both refuse it, and
+//! the dtype of the schema is compared even where the rows then fail.
+//!
+//! What the axes leave out, and why, each on its axis:
+//!
+//! - the index and the flags are crossed in a select, and the made indexes at every place: a place
+//!   does not read a flag or an index differently, except that Polars may not evaluate a call at a
+//!   place, which the grids of every place cross each method with its base arguments for;
+//! - `null_on_oob` as none: Python takes a `bool` for it and refuses `None` with a `TypeError`
+//!   before Polars is asked; as false in the grids of the indexes, where it is the same as not set
+//!   and the grid of its flag holds it;
+//! - the places and the calls after a method cross eight columns, which `own_receivers` names one
+//!   by one with the column of its kind that stands for each other, and the grid of the receivers
+//!   crosses every column;
+//! - no column of the world holds two equal neighbours, so no cell shows Polars refusing a count
+//!   of runs of `rle` that differs from the rows: the axis of the tables says so;
+//! - a column of no class (Binary, Categorical, Enum) is a receiver of the grids that cross every
+//!   column, where the tables have no class for it and the walk says it cannot tell (#237).
+
+use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
+use dageist_polars_fuzz::doc::{self, call, chain, column, column_then, many, then};
+use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
+use dageist_polars_fuzz::literals::Written;
+use dageist_polars_fuzz::places;
+use dageist_polars_fuzz::world::{Column, World};
+use polars::prelude::{Engine, df};
+use serde_json::{Map, Value, json};
+
+use super::rolling::{Form, NO_CLASS, Stand, given, known_unbuildable, select};
+use super::value_methods::{Operand, dtype_polars_gives, operands};
+
+/// A method of the batch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Which {
+    IsSorted,
+    Get,
+    Rle,
+    ToPhysical,
+    ArrReverse,
+}
+
+impl Which {
+    /// The five methods of the batch: the one list of the grids, which a test holds to the
+    /// catalogue.
+    const ALL: [Self; 5] = [
+        Self::IsSorted,
+        Self::Get,
+        Self::Rle,
+        Self::ToPhysical,
+        Self::ArrReverse,
+    ];
+
+    const fn id(self) -> &'static str {
+        match self {
+            Self::IsSorted => "Expr.is_sorted",
+            Self::Get => "Expr.get",
+            Self::Rle => "Expr.rle",
+            Self::ToPhysical => "Expr.to_physical",
+            Self::ArrReverse => "Expr.arr.reverse",
+        }
+    }
+}
+
+/// Every method as an axis named `name`, with `keep` of them.
+fn methods(name: &'static str, keep: impl Fn(Which) -> bool) -> Choices<Which> {
+    let mut axis = Choices::new(name);
+    for which in Which::ALL {
+        axis = if keep(which) {
+            axis.with(which.id(), which)
+        } else {
+            axis.leave_out(
+                which.id(),
+                "the grid crosses what the method reads; the other grids of the file hold the rest",
+            )
+        };
+    }
+    axis
+}
+
+/// What `index` of `get` is.
+#[derive(Debug, Clone)]
+enum Index {
+    /// An operand of the value grids: a column in a form, or a number or a null typed in.
+    Given(Operand),
+    /// An expression that is one value before the rows run, or that cuts one value from values.
+    Made(Made),
+}
+
+/// An expression a document writes as the index of `get`, which is one value or is none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Made {
+    /// The first value of the first value of a column.
+    FirstOfFirst,
+    /// The first value of a column, and one.
+    FirstPlusOne,
+    /// The number of rows, less one.
+    LenLessOne,
+    /// A whole number typed in and another.
+    LiteralPlusLiteral,
+    /// A whole number given the dtype Int64 and another.
+    TypedLiteralPlusLiteral,
+    /// The first value of a whole number typed in.
+    FirstOfLiteral,
+    /// The value `get` gives of a whole number typed in.
+    GetOfLiteral,
+    /// The greatest value of a column.
+    Greatest,
+    /// The sum of a column, which the table's rows do not hold a place of.
+    Total,
+    /// The sum of the first two values of a column.
+    SumOfTwo,
+    /// The sum of a column, cut to its first value.
+    TotalCut,
+    /// The first value of a column, cut to its first value.
+    FirstCut,
+}
+
+impl Made {
+    const ALL: [Self; 12] = [
+        Self::FirstOfFirst,
+        Self::FirstPlusOne,
+        Self::LenLessOne,
+        Self::LiteralPlusLiteral,
+        Self::TypedLiteralPlusLiteral,
+        Self::FirstOfLiteral,
+        Self::GetOfLiteral,
+        Self::Greatest,
+        Self::Total,
+        Self::SumOfTwo,
+        Self::TotalCut,
+        Self::FirstCut,
+    ];
+
+    const fn label(self) -> &'static str {
+        match self {
+            Self::FirstOfFirst => "the first value of the first value",
+            Self::FirstPlusOne => "the first value and one",
+            Self::LenLessOne => "the rows less one",
+            Self::LiteralPlusLiteral => "a number and a number",
+            Self::TypedLiteralPlusLiteral => "a number of Int64 and a number",
+            Self::FirstOfLiteral => "the first value of a number",
+            Self::GetOfLiteral => "the value get gives of a number",
+            Self::Greatest => "the greatest value",
+            Self::Total => "the sum",
+            Self::SumOfTwo => "the sum of two values",
+            Self::TotalCut => "the sum cut to one value",
+            Self::FirstCut => "the first value cut to one value",
+        }
+    }
+
+    /// The expression, over the whole numbers of the column `n`.
+    fn expression(self) -> Value {
+        let first = || call("Expr.first", json!({}));
+        let head = |count: i64| call("Expr.head", json!({ "n": doc::whole(count) }));
+        let plus_one = || call("Expr.add", json!({ "other": doc::whole(1) }));
+        match self {
+            Self::FirstOfFirst => column_then("n", vec![first(), first()]),
+            Self::FirstPlusOne => column_then("n", vec![first(), plus_one()]),
+            Self::LenLessOne => chain(
+                call("polars.len", json!({})),
+                vec![call("Expr.sub", json!({ "other": doc::whole(1) }))],
+            ),
+            Self::LiteralPlusLiteral => then(doc::whole(1), [plus_one()]),
+            Self::TypedLiteralPlusLiteral => then(
+                Written::Integer(1).expression(Some("Int64")),
+                [call(
+                    "Expr.add",
+                    json!({ "other": Written::Integer(1).expression(Some("Int64")) }),
+                )],
+            ),
+            Self::FirstOfLiteral => then(doc::whole(1), [first()]),
+            Self::GetOfLiteral => then(
+                doc::whole(1),
+                [call("Expr.get", json!({ "index": doc::whole(0) }))],
+            ),
+            Self::Greatest => column_then("n", vec![call("Expr.max", json!({}))]),
+            Self::Total => column_then("n", vec![call("Expr.sum", json!({}))]),
+            Self::SumOfTwo => column_then("n", vec![head(2), call("Expr.sum", json!({}))]),
+            Self::TotalCut => column_then("n", vec![call("Expr.sum", json!({})), head(1)]),
+            Self::FirstCut => column_then("n", vec![first(), head(1)]),
+        }
+    }
+}
+
+/// How a flag is given: left to its default, none where Python's parameter takes none, true and
+/// false.
+fn flag_words(name: &'static str, none: bool) -> Choices<Option<Option<bool>>> {
+    let mut axis = Choices::new(name).with("not set", None);
+    axis = if none {
+        axis.with("none", Some(None))
+    } else {
+        axis.leave_out(
+            "none",
+            "Python takes a bool for the flag and refuses None with a TypeError before Polars is asked",
+        )
+    };
+    axis.with("true", Some(Some(true)))
+        .with("false", Some(Some(false)))
+}
+
+/// The two ways the grids of the indexes give `null_on_oob`: not set, which is false, and true.
+fn null_on_oob_of_the_indexes() -> Choices<bool> {
+    Choices::of("null_on_oob", [("not set", false), ("true", true)])
+        .leave_out(
+            "false",
+            "it is what not set is, and the grid of the flags of `get` holds it",
+        )
+        .leave_out(
+            "none",
+            "Python takes a bool for the flag and refuses None with a TypeError before Polars is asked",
+        )
+}
+
+/// The argument that holds a flag given `how`, where it is given.
+fn flag_argument(how: Option<bool>) -> Value {
+    match how {
+        Some(set) => doc::flag(set),
+        None => json!({ "flag": null }),
+    }
+}
+
+/// A call after a method, which reads what the method gives.
+#[derive(Debug, Clone)]
+struct After {
+    which: Which,
+    label: &'static str,
+    links: Vec<Value>,
+}
+
+/// The calls after each method, each as an axis choice labelled with both. The calls read what the
+/// method gives: an aggregate, a cut, a call that follows the dtype, and a field of a struct.
+fn afters() -> Choices<After> {
+    let plain = |id: &str| call(id, json!({}));
+    let typed_one = || Written::Integer(1).expression(Some("Int64"));
+    let mut listed: Vec<After> = Vec::new();
+    let mut add = |which: Which, label: &'static str, links: Vec<Value>| {
+        listed.push(After {
+            which,
+            label,
+            links,
+        });
+    };
+    for which in Which::ALL {
+        add(which, "nothing", Vec::new());
+    }
+    add(Which::IsSorted, "not", vec![plain("Expr.not_")]);
+    add(Which::IsSorted, "sum", vec![plain("Expr.sum")]);
+    add(Which::IsSorted, "first", vec![plain("Expr.first")]);
+    add(Which::Get, "first", vec![plain("Expr.first")]);
+    add(Which::Get, "is null", vec![plain("Expr.is_null")]);
+    add(Which::Get, "sum", vec![plain("Expr.sum")]);
+    add(
+        Which::Get,
+        "add",
+        vec![call("Expr.add", json!({ "other": typed_one() }))],
+    );
+    add(
+        Which::Rle,
+        "the field len",
+        vec![call(
+            "Expr.struct.field",
+            json!({ "name": { "field": "len" } }),
+        )],
+    );
+    add(
+        Which::Rle,
+        "the field value",
+        vec![call(
+            "Expr.struct.field",
+            json!({ "name": { "field": "value" } }),
+        )],
+    );
+    add(
+        Which::Rle,
+        "the field len, summed",
+        vec![
+            call("Expr.struct.field", json!({ "name": { "field": "len" } })),
+            plain("Expr.sum"),
+        ],
+    );
+    for (label, id) in [
+        ("first", "Expr.first"),
+        ("last", "Expr.last"),
+        ("shift", "Expr.shift"),
+        ("min", "Expr.min"),
+        ("max", "Expr.max"),
+        ("arg_max", "Expr.arg_max"),
+        ("sort", "Expr.sort"),
+        ("unique", "Expr.unique"),
+        ("mode", "Expr.mode"),
+        ("len", "Expr.len"),
+    ] {
+        add(Which::Rle, label, vec![plain(id)]);
+    }
+    for (label, id) in [
+        ("sum", "Expr.sum"),
+        ("min", "Expr.min"),
+        ("mean", "Expr.mean"),
+        ("first", "Expr.first"),
+        ("sort", "Expr.sort"),
+        ("is null", "Expr.is_null"),
+        ("year of a date", "Expr.dt.year"),
+    ] {
+        add(Which::ToPhysical, label, vec![plain(id)]);
+    }
+    add(
+        Which::ToPhysical,
+        "add",
+        vec![call("Expr.add", json!({ "other": typed_one() }))],
+    );
+    for (label, id) in [
+        ("first", "Expr.first"),
+        ("last", "Expr.last"),
+        ("n_unique", "Expr.n_unique"),
+        ("arr.sum", "Expr.arr.sum"),
+        ("arr.to_list", "Expr.arr.to_list"),
+        ("arr.reverse", "Expr.arr.reverse"),
+    ] {
+        add(Which::ArrReverse, label, vec![plain(id)]);
+    }
+    add(
+        Which::ArrReverse,
+        "arr.head",
+        vec![call("Expr.arr.head", json!({ "n": doc::whole(1) }))],
+    );
+    add(
+        Which::ArrReverse,
+        "arr.get",
+        vec![call("Expr.arr.get", json!({ "index": doc::whole(0) }))],
+    );
+    // The cuts of the rows, and the cuts of each array as an array, which the width of the array
+    // the cut makes is read from.
+    add(
+        Which::ArrReverse,
+        "head",
+        vec![call("Expr.head", json!({ "n": doc::whole(2) }))],
+    );
+    add(
+        Which::ArrReverse,
+        "tail",
+        vec![call("Expr.tail", json!({ "n": doc::whole(2) }))],
+    );
+    add(
+        Which::ArrReverse,
+        "slice",
+        vec![call(
+            "Expr.slice",
+            json!({ "offset": doc::whole(1), "length": doc::whole(1) }),
+        )],
+    );
+    add(
+        Which::ArrReverse,
+        "arr.head as an array",
+        vec![call(
+            "Expr.arr.head",
+            json!({ "n": doc::whole(2), "as_array": doc::flag(true) }),
+        )],
+    );
+    add(
+        Which::ArrReverse,
+        "arr.tail as an array",
+        vec![call(
+            "Expr.arr.tail",
+            json!({ "n": doc::whole(2), "as_array": doc::flag(true) }),
+        )],
+    );
+    add(
+        Which::ArrReverse,
+        "arr.slice as an array",
+        vec![call(
+            "Expr.arr.slice",
+            json!({
+                "offset": doc::whole(0),
+                "length": doc::whole(2),
+                "as_array": doc::flag(true),
+            }),
+        )],
+    );
+    let mut axis = Choices::new("call after");
+    for after in listed {
+        axis = axis.with(format!("{} then {}", after.which.id(), after.label), after);
+    }
+    axis
+}
+
+/// What the column a method follows is made into before the method is asked: nothing, a struct of
+/// it, or a struct of a struct of it, whose fields the walk carries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Wrap {
+    Nothing,
+    Struct,
+    StructOfStruct,
+}
+
+/// What a cell asks: one call of a method, at a place, on a column.
+#[derive(Debug, Clone)]
+struct Spec {
+    which: Which,
+    arguments: Map<String, Value>,
+    receiver: Column,
+    form: Form,
+    /// The `index` of `get`.
+    index: Option<Index>,
+    /// The links that follow the call.
+    after: Vec<Value>,
+    /// What the receiver is made into first.
+    wrap: Wrap,
+    stand: Stand,
+}
+
+/// The expression the cell asks.
+fn expression(spec: &Spec) -> Result<Value, String> {
+    let (mut start, mut links) = given(&spec.receiver, spec.form, spec.stand, "as the receiver")?;
+    for _ in 0..match spec.wrap {
+        Wrap::Nothing => 0,
+        Wrap::Struct => 1,
+        Wrap::StructOfStruct => 2,
+    } {
+        let made = chain(start, links);
+        start = call("polars.struct", json!({ "exprs": many(vec![made]) }));
+        links = Vec::new();
+    }
+    let mut arguments = spec.arguments.clone();
+    if let Some(index) = &spec.index {
+        let held = match index {
+            Index::Given(Operand::Column(column, form)) => {
+                let (start, links) = given(column, *form, spec.stand, "as the index")?;
+                chain(start, links)
+            }
+            Index::Given(Operand::Literal(written, word)) => written.expression(word.as_deref()),
+            Index::Made(made) => made.expression(),
+        };
+        arguments.insert("index".to_owned(), held);
+    }
+    links.push(call(spec.which.id(), Value::Object(arguments)));
+    links.extend(spec.after.iter().cloned());
+    Ok(chain(start, links))
+}
+
+/// The case of the cell: the expression at its place, on a table of the columns the cell holds.
+fn case_of(spec: &Spec) -> Result<Case, String> {
+    let held = expression(spec)?;
+    let mut labels = vec![spec.receiver.label.as_str()];
+    if let Some(Index::Given(Operand::Column(index, _))) = &spec.index {
+        labels.push(index.label.as_str());
+    }
+    let working = World::get().of(&labels);
+    match spec.stand {
+        Stand::Context(context) => places::at(context, held, working),
+        Stand::Window | Stand::WindowThatJoins => {
+            let mut over = json!({ "partition_by": many(vec![column("k")]) });
+            if spec.stand == Stand::WindowThatJoins {
+                over["mapping_strategy"] = json!({ "choice": "join" });
+            }
+            Case::of_step(
+                "LazyFrame.select",
+                json!({ "exprs": many(vec![then(held, [call("Expr.over", over)])]) }),
+                working,
+                Connections::new(),
+            )
+        }
+        Stand::PivotAggregate => Case::of_step(
+            "LazyFrame.pivot",
+            json!({
+                "on": { "columns": ["k"] },
+                "on_columns": { "table": "on_k" },
+                "index": { "columns": ["n"] },
+                "values": { "columns": [spec.receiver.name] },
+                "aggregate_function": held,
+            }),
+            working,
+            Connections::new().table("on_k", df!("k" => ["a", "b"]).expect("the values")),
+        ),
+    }
+}
+
+fn question() -> Question {
+    Question::any_refusal()
+        .at(Depth::Rows)
+        .with_the_empty_table()
+        .with_dtypes_beyond_the_rows()
+        .cannot_tell(|_| true)
+}
+
+/// What no cell shows of the tables: the columns of the world hold no two equal neighbours, so the
+/// runs of `rle` are as many as the rows, or one for a column of nulls.
+const NO_EQUAL_NEIGHBOURS: &str = "no column of the world holds two equal values beside one another, so no cell shows \
+     Polars refusing a count of runs of `rle` that differs from the table's rows";
+
+/// Every column of the world, as the receiver of the grids that cross every class: no quick run
+/// thins it, for each unit, zone and precision the walk claims is a column of its own and the axis
+/// is small.
+fn receivers() -> Choices<Column> {
+    World::get()
+        .columns("receiver")
+        .leave_out("a table with equal neighbours", NO_EQUAL_NEIGHBOURS)
+}
+
+/// The columns that stand as the receiver where a grid crosses a place, a call after or an
+/// argument: one whole number, text, float, date, moment, list, array and struct, so that the kinds
+/// the methods read differently are each met. Every other column of the world is left out by
+/// name, with the column of its kind that stands for it where there is one; the grid of the
+/// receivers crosses every column.
+const OWN_RECEIVERS: [&str; 8] = [
+    "Int64",
+    "String",
+    "Float64",
+    "Date",
+    "Datetime(us)",
+    "List(Int64)",
+    "Array(Int64, 2)",
+    "Struct(x: Int64, y: String)",
+];
+
+fn own_receivers() -> Choices<Column> {
+    World::get()
+        .columns("receiver")
+        .keep_unless(|label, column| {
+            if OWN_RECEIVERS.contains(&label) {
+                return None;
+            }
+            let kind = column.kind();
+            let standing = OWN_RECEIVERS
+                .iter()
+                .find(|kept| World::get().column(kept).kind() == kind);
+            Some(match standing {
+                Some(kept) => format!(
+                    "`{kept}` stands for the kind {kind}; the grid of the receivers crosses it"
+                ),
+                None => format!("the grid of the receivers alone crosses the kind {kind}"),
+            })
+        })
+        .leave_out("a table with equal neighbours", NO_EQUAL_NEIGHBOURS)
+}
+
+/// The engines the rows are run in: the one Polars picks for the plan, and each of the two, which
+/// part on the order of the fields `rle` gives and on what a call after it reads.
+fn engines() -> Choices<Engine> {
+    Choices::of(
+        "engine",
+        [
+            ("the one Polars picks", Engine::Auto),
+            ("in memory", Engine::InMemory),
+            ("streaming", Engine::Streaming),
+        ],
+    )
+}
+
+fn forms() -> Choices<Form> {
+    Form::axis("form")
+}
+
+/// One cell of the grids.
+#[derive(Default)]
+struct Point {
+    which: Option<Which>,
+    arguments: Map<String, Value>,
+    receiver: Option<Column>,
+    form: Option<Form>,
+    index: Option<Index>,
+    after: Vec<Value>,
+    wrap: Option<Wrap>,
+    stand: Option<Stand>,
+    engine: Option<Engine>,
+}
+
+impl Point {
+    fn spec(&self) -> Result<Spec, String> {
+        Ok(Spec {
+            which: self.which.ok_or("no method")?,
+            arguments: self.arguments.clone(),
+            receiver: self.receiver.clone().ok_or("no receiver")?,
+            form: self.form.ok_or("no form")?,
+            index: self.index.clone(),
+            after: self.after.clone(),
+            wrap: self.wrap.unwrap_or(Wrap::Nothing),
+            stand: self.stand.unwrap_or_else(select),
+        })
+    }
+
+    /// The method is the one given, with the arguments it is given where a cell varies nothing:
+    /// the flags left to their defaults, and `get` given the place 0 and told to give a null where
+    /// the values hold none, as the tables measure it.
+    fn call(&mut self, which: Which) {
+        self.which = Some(which);
+        self.arguments = Map::new();
+        self.index = None;
+        self.after.clear();
+        if which == Which::Get {
+            self.index = Some(Index::Given(Operand::Literal(Written::Integer(0), None)));
+            self.arguments
+                .insert("null_on_oob".to_owned(), doc::flag(true));
+        }
+    }
+}
+
+/// The dtype Polars plans for what the first expression of a select gives, as the tables write it.
+fn planned_dtype(case: &Case) -> Option<String> {
+    let step = &case.document.steps()[0];
+    let no_tables = |_: &str| None;
+    let planned = dageist_polars_fuzz::panics::watch(|| {
+        dageist_polars_fuzz::ask::plan(
+            step,
+            0,
+            &case.working,
+            dageist_polars_fuzz::ask::Connected::tables(&no_tables),
+        )
+    })
+    .ok()??;
+    match planned.traces.last()?.links.last()? {
+        dageist_polars_fuzz::ask::Said::Dtype(_, said, _) => Some(said.clone()),
+        _ => None,
+    }
+}
+
+/// Where the dtype of the first column the rows of the select give, on the table of three rows and
+/// on the table of none, in the engine the cell asks, is not the dtype Polars plans for it, with the
+/// fields of a struct in the order each gives them: the words of how.
+fn rows_dtype_differ_from_the_plan(case: &Case, engine: Engine) -> Option<String> {
+    let planned = planned_dtype(case)?;
+    let step = &case.document.steps()[0];
+    let no_tables = |_: &str| None;
+    for (label, working) in [
+        ("the rows", case.working.clone()),
+        ("the table with no rows", case.working.clear()),
+    ] {
+        let frame = dageist_polars_fuzz::panics::watch(|| {
+            dageist_polars_fuzz::ask::collect_on(
+                engine,
+                step,
+                0,
+                &working,
+                dageist_polars_fuzz::ask::Connected::tables(&no_tables),
+                100,
+            )
+        })
+        .ok()?
+        .ok()?;
+        let column = frame.columns().first()?;
+        let given = dageist_catalog::allowed::dtype_name(
+            &dageist_polars::polars_types::from_polars_dtype(column.dtype()),
+        );
+        if given != planned {
+            return Some(format!(
+                "{label} give {given} in {engine:?}, Polars plans {planned}"
+            ));
+        }
+    }
+    None
+}
+
+fn judged(point: &Point, question: &Question) -> Judged<dageist_polars_fuzz::judge::Outcome> {
+    let question = point.engine.map_or(*question, |engine| question.on(engine));
+    let spec = point.spec();
+    let held = spec.as_ref().is_ok_and(|spec| spec.stand == select());
+    let case = spec.and_then(|spec| case_of(&spec));
+    let held_to_polars = case.as_ref().ok().filter(|_| held).map(dtype_polars_gives);
+    let judged = question.judge(case);
+    match (judged.outcome(), held_to_polars.flatten()) {
+        (Outcome::BothAllow, Some(difference)) => Judged::new(Outcome::DtypeDiffers(difference)),
+        // The dtype the rows give, which a cell both allow may not give as it plans: the case is
+        // built again where the cell is one of a select, as the plan is read from it.
+        (Outcome::BothAllow, None) if held => point
+            .spec()
+            .and_then(|spec| case_of(&spec).map(|case| (spec, case)))
+            .ok()
+            .and_then(|(spec, case)| {
+                // The dtype in full the walk gives after the method and at the end of the
+                // expression, and the dtype the rows give, held to the plan.
+                dageist_polars_fuzz::judge::exact_link_dtype_difference(
+                    &case,
+                    spec.form.links().len(),
+                )
+                .or_else(|| dageist_polars_fuzz::judge::exact_end_dtype_difference(&case))
+                .or_else(|| rows_dtype_differ_from_the_plan(&case, question.engine))
+            })
+            .map_or(judged, |difference| {
+                Judged::new(Outcome::DtypeDiffers(difference))
+            }),
+        _ => judged,
+    }
+}
+
+/// Why the grids that cross an argument stand in a select only.
+const SELECT_ONLY_ARGUMENTS: &str = "every flag and every index is crossed in a select only: a \
+     place does not read a flag or an index differently, except that Polars may not evaluate a \
+     call at a place, and the refusals of an index are Polars', whatever the place; the grids of \
+     every place cross each method with the arguments it is given where a cell varies nothing";
+
+/// The grid of every class of receiver in every form and engine, for each method with its base
+/// arguments.
+fn receivers_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("value-reads-receivers")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(methods("method", |_| true), |point, which| {
+            point.call(*which);
+        })
+        .axis(receivers(), |point, receiver| {
+            point.receiver = Some(receiver.clone());
+        })
+        .axis(forms(), |point, form| point.form = Some(*form))
+        .axis(engines(), |point, engine| point.engine = Some(*engine))
+        .judge(|point| judged(point, &question))
+}
+
+/// The grid of every place, for each method with its base arguments, over the receivers of the
+/// kinds the methods read differently, in each engine.
+fn places_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("value-reads-places")
+        .axis(Stand::axis("place"), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(methods("method", |_| true), |point, which| {
+            point.call(*which);
+        })
+        .axis(own_receivers(), |point, receiver| {
+            point.receiver = Some(receiver.clone());
+        })
+        .axis(forms(), |point, form| point.form = Some(*form))
+        .axis(engines(), |point, engine| point.engine = Some(*engine))
+        .judge(|point| judged(point, &question))
+}
+
+/// The grid of a call after each method, at every place, over the receivers of the kinds the
+/// methods read differently, in each engine.
+fn after_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("value-reads-calls-after")
+        .axis(Stand::axis("place"), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(afters(), |point, after| {
+            point.call(after.which);
+            point.after.clone_from(&after.links);
+        })
+        .axis(own_receivers(), |point, receiver| {
+            point.receiver = Some(receiver.clone());
+        })
+        .axis(
+            Choices::of("form", [("a column", Form::Column)]).leave_out(
+                "every other form",
+                "the form of the receiver does not change what a call after the method reads: the \
+                 grids of the receivers and of the places cross every form",
+            ),
+            |point, form| point.form = Some(*form),
+        )
+        .axis(engines(), |point, engine| point.engine = Some(*engine))
+        .judge(|point| judged(point, &question))
+}
+
+/// What `to_physical` is read through: a column, what it is made into, and the calls that read
+/// what it gives.
+#[derive(Debug, Clone)]
+struct Stored {
+    receiver: Column,
+    wrap: Wrap,
+    links: Vec<Value>,
+}
+
+/// The reads of the elements and fields `to_physical` stores as another dtype: the elements of a
+/// list and of an array of dates and of moments in no zone, and the field of a struct made of a
+/// column of each dtype it stores as another, a list and an array of dates among them.
+fn stored_elements() -> Choices<Stored> {
+    let world = World::get();
+    let plain = |id: &str| call(id, json!({}));
+    let place = |id: &str| call(id, json!({ "index": doc::whole(0) }));
+    let mut axis = Choices::new("read");
+    for label in ["List(Date)", "List(Datetime(us))"] {
+        for (read, link) in [
+            ("list.sum", plain("Expr.list.sum")),
+            ("list.first", plain("Expr.list.first")),
+            ("list.max", plain("Expr.list.max")),
+            ("list.get", place("Expr.list.get")),
+        ] {
+            axis = axis.with(
+                format!("{label} then {read}"),
+                Stored {
+                    receiver: world.column(label).clone(),
+                    wrap: Wrap::Nothing,
+                    links: vec![link],
+                },
+            );
+        }
+    }
+    for label in ["Array(Date, 2)", "Array(Datetime(us), 2)"] {
+        for (read, link) in [
+            ("arr.sum", plain("Expr.arr.sum")),
+            ("arr.first", plain("Expr.arr.first")),
+            ("arr.max", plain("Expr.arr.max")),
+            ("arr.get", place("Expr.arr.get")),
+        ] {
+            axis = axis.with(
+                format!("{label} then {read}"),
+                Stored {
+                    receiver: world.column(label).clone(),
+                    wrap: Wrap::Nothing,
+                    links: vec![link],
+                },
+            );
+        }
+    }
+    for (label, read) in [
+        ("Date", "Expr.sum"),
+        ("Datetime(us)", "Expr.sum"),
+        ("Datetime(us, UTC)", "Expr.max"),
+        ("Duration(us)", "Expr.sum"),
+        ("Time", "Expr.max"),
+        ("Decimal(10, 2)", "Expr.sum"),
+        ("List(Date)", "Expr.list.sum"),
+        ("Array(Date, 2)", "Expr.arr.sum"),
+    ] {
+        let column = world.column(label);
+        axis = axis.with(
+            format!("a struct of {label}, its field, then {read}"),
+            Stored {
+                receiver: column.clone(),
+                wrap: Wrap::Struct,
+                links: vec![
+                    call(
+                        "Expr.struct.field",
+                        json!({ "name": { "field": column.name } }),
+                    ),
+                    plain(read),
+                ],
+            },
+        );
+    }
+    axis.leave_out(
+        "a list or an array of moments in a zone, of lengths of time, of times of day \
+         or of decimals",
+        "`to_physical` stores their elements as whole numbers of 64 bits, or of 128 \
+         bits for a decimal, which Polars takes: the grid of the receivers crosses \
+         `to_physical` of each of these lists and arrays",
+    )
+    .leave_out(
+        "a list or an array of moments in no zone in the milliseconds or the \
+         nanoseconds",
+        "the walk reads them as the class of moments in no zone, as it reads those of \
+         the microseconds, and `to_physical` stores them as the same whole numbers of \
+         64 bits, a list or an array of `Int64` whatever the unit, so that the cells \
+         crossed for the microseconds stand for them",
+    )
+    .leave_out(
+        "a list or an array of whole numbers, floats, text, flags or nulls",
+        "`to_physical` gives them as they are, so a read after it is the read of the \
+         list or the array itself, which the grids of the lists and arrays hold for \
+         each element dtype",
+    )
+    .leave_out(
+        "a struct of a categorical or of an enum, its field",
+        "`to_physical` stores a categorical as `UInt32` and an enum of two categories \
+         as `UInt8`",
+    )
+    .leave_out(
+        "a struct of a column of another unit, zone, precision or class, its field",
+        "the fields crossed hold each way a dtype is stored: a date, a moment with and \
+         without a zone, a length of time, a time of day, a decimal, and a list and an \
+         array of dates, as a whole number of the width `to_physical` gives, and every \
+         other dtype is stored as it is; the grid of the structs crosses `to_physical` \
+         beside a struct of every column of the world",
+    )
+    .leave_out(
+        "the reads min and sort of a list or an array",
+        "`list.min`, `list.sort` and `arr.sort` give the elements, or a list or an \
+         array of them, as their own dtype before `to_physical` and as the stored one \
+         after, as `list.max`, `first` and `get` do; `arr.min` and `arr.max` of an \
+         array of dates or of moments in no zone panic in Polars 2.2.0 before \
+         `to_physical`, which the tables refuse by element-dtype-is-implemented, and \
+         give the stored numbers after; the tables hold a line of each for the stored \
+         class, which the walk reads",
+    )
+    .leave_out(
+        "the reads mean, median, std and var of a list or an array",
+        "after `to_physical` they give a `Float64` of the stored numbers; before it, \
+         `mean` and `median` give a moment for a list of dates or of moments, which the \
+         tables hold, and a `Float64` of the numbers for an array of them, for which the \
+         tables hold a moment that the rows refuse, `std` gives a `Float64` of nulls for \
+         both, for which the tables hold a moment that the rows refuse, and `var` is \
+         refused by Polars for a list of them, which the tables hold, and gives a \
+         `Float64` of nulls for an array of them, for which the tables hold a moment \
+         that the rows refuse; the tables hold a line of each for the stored class, \
+         which the walk reads",
+    )
+    .leave_out(
+        "the reads n_unique, arg_min and arg_max of a list or an array",
+        "they give a `UInt32` whether the elements are stored as they are or as \
+         numbers, so no dtype that `to_physical` changes is read by them",
+    )
+    .leave_out(
+        "the reads of a struct's field other than sum and max",
+        "`min`, `first`, `mean`, `median` and `std` of a field of dates are taken, \
+         refused or given as another dtype by what the field is stored as, as `sum` and \
+         `max` of the fields crossed are, and the tables hold a line of each for the \
+         stored class, which the walk reads; `n_unique` gives a `UInt32` either way",
+    )
+}
+
+/// The grid of `to_physical` followed by a call that reads an element or a field whose dtype it
+/// changes, at every place, in each engine.
+fn stored_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("value-reads-stored-elements")
+        .axis(
+            Stand::axis("place").keep_unless(|_, stand| {
+                (*stand == Stand::PivotAggregate).then(|| {
+                    "a pivot's aggregate starts from element(), whose class the walk does not know, \
+                     so a call that reads what `to_physical` stores of it cannot be told: the grid \
+                     of the places crosses it with no call after"
+                        .to_owned()
+                })
+            }),
+            |point, stand| {
+                point.stand = Some(*stand);
+            },
+        )
+        .axis(
+            methods("method", |which| which == Which::ToPhysical),
+            |point, which| point.call(*which),
+        )
+        .axis(stored_elements(), |point, stored| {
+            point.receiver = Some(stored.receiver.clone());
+            point.wrap = Some(stored.wrap);
+            point.after.clone_from(&stored.links);
+        })
+        .axis(
+            Choices::of("form", [("a column", Form::Column)]).leave_out(
+                "every other form",
+                "the form of the receiver does not change what a call reads of the elements it \
+                 stores: the grid of the receivers crosses every form",
+            ),
+            |point, form| point.form = Some(*form),
+        )
+        .axis(engines(), |point, engine| point.engine = Some(*engine))
+        .judge(|point| judged(point, &question))
+}
+
+/// The grid of every method beside a struct made of one column of every class and dtype, and a
+/// struct made of that struct, in each engine: the fields the walk carries are held to the fields
+/// Polars plans, `to_physical` of a date, a moment, a decimal and a list of them among them.
+fn structs_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("value-reads-structs")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(methods("method", |_| true), |point, which| {
+            point.call(*which);
+        })
+        .axis(
+            Choices::of(
+                "struct",
+                [
+                    ("of the column", Wrap::Struct),
+                    ("of a struct of the column", Wrap::StructOfStruct),
+                ],
+            ),
+            |point, wrap| point.wrap = Some(*wrap),
+        )
+        .axis(receivers(), |point, receiver| {
+            point.receiver = Some(receiver.clone());
+        })
+        .axis(
+            Choices::of("form", [("a column", Form::Column)]).leave_out(
+                "every other form",
+                "a struct is made of the column alone: the grid of the receivers crosses every \
+                 form of the column",
+            ),
+            |point, form| point.form = Some(*form),
+        )
+        .axis(engines(), |point, engine| point.engine = Some(*engine))
+        .judge(|point| judged(point, &question))
+}
+
+/// The grid of the two flags of `is_sorted`, each not set, none, true and false, beside every class
+/// of receiver, in each engine.
+fn sorted_flags_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("value-reads-flags-of-is-sorted")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(
+            methods("method", |which| which == Which::IsSorted),
+            |point, which| point.call(*which),
+        )
+        .axis(flag_words("descending", true), |point, how| {
+            set_flag(point, "descending", *how)
+        })
+        .axis(flag_words("nulls_last", true), |point, how| {
+            set_flag(point, "nulls_last", *how)
+        })
+        .axis(receivers(), |point, receiver| {
+            point.receiver = Some(receiver.clone());
+        })
+        .axis(forms(), |point, form| point.form = Some(*form))
+        .axis(engines(), |point, engine| point.engine = Some(*engine))
+        .judge(|point| judged(point, &question))
+}
+
+/// The flag `name` of the point, given as `how`: left out, or the argument that holds it.
+fn set_flag(point: &mut Point, name: &str, how: Option<Option<bool>>) {
+    match how {
+        Some(held) => {
+            point.arguments.insert(name.to_owned(), flag_argument(held));
+        }
+        None => {
+            point.arguments.remove(name);
+        }
+    }
+}
+
+/// The places `get` reads in the grid of its flag: two that a table of three rows holds, counted
+/// from the start and from the end, and two it does not.
+const PLACES: [i64; 4] = [0, -1, 5, -5];
+
+/// The grid of `null_on_oob` of `get`, not set, true and false, beside the places a table of three
+/// rows holds and does not, and every class of receiver, in each engine.
+fn get_flags_grid() -> Verdicts<Outcome> {
+    let question = question();
+    let mut places = Choices::new("index");
+    for place in PLACES {
+        places = places.with(place.to_string(), place);
+    }
+    Grid::<Point>::new("value-reads-flags-of-get")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(
+            methods("method", |which| which == Which::Get),
+            |point, which| point.call(*which),
+        )
+        .axis(flag_words("null_on_oob", false), |point, how| {
+            set_flag(point, "null_on_oob", *how)
+        })
+        .axis(places, |point, place| {
+            point.index = Some(Index::Given(Operand::Literal(
+                Written::Integer(*place),
+                None,
+            )));
+        })
+        .axis(receivers(), |point, receiver| {
+            point.receiver = Some(receiver.clone());
+        })
+        .axis(
+            Choices::of(
+                "form",
+                [("a column", Form::Column), ("one value", Form::OneValue)],
+            )
+            .leave_out(
+                "every other form",
+                "a flag does not read the form of the receiver differently from the form's own \
+                 count: the grid of the receivers crosses every form",
+            ),
+            |point, form| point.form = Some(*form),
+        )
+        .axis(engines(), |point, engine| point.engine = Some(*engine))
+        .judge(|point| judged(point, &question))
+}
+
+/// The grid of every `index` of `get` that is a column in a form, a number or a null typed in,
+/// beside a receiver of the kinds the methods read differently.
+fn indexes_grid() -> Verdicts<Outcome> {
+    let question = question();
+    Grid::<Point>::new("value-reads-indexes")
+        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(
+            methods("method", |which| which == Which::Get),
+            |point, which| point.call(*which),
+        )
+        .axis(operands("index"), |point, operand| {
+            point.index = Some(Index::Given(operand.clone()));
+        })
+        .axis(null_on_oob_of_the_indexes(), |point, set| {
+            if *set {
+                point
+                    .arguments
+                    .insert("null_on_oob".to_owned(), doc::flag(true));
+            } else {
+                point.arguments.remove("null_on_oob");
+            }
+        })
+        .axis(own_receivers(), |point, receiver| {
+            point.receiver = Some(receiver.clone());
+        })
+        .axis(
+            Choices::of(
+                "form",
+                [("a column", Form::Column), ("one value", Form::OneValue)],
+            )
+            .leave_out(
+                "every other form",
+                "the form of the receiver does not change what an index is read as: the grid of the \
+                 receivers crosses every form",
+            ),
+            |point, form| point.form = Some(*form),
+        )
+        .judge(|point| judged(point, &question))
+}
+
+/// The grid of the expressions that are one value before the rows run, or cut one value from
+/// values, as the `index` of `get`, at every place, in each engine.
+fn made_indexes_grid() -> Verdicts<Outcome> {
+    let question = question();
+    let mut shapes = Choices::new("index");
+    for made in Made::ALL {
+        shapes = shapes.with(made.label(), made);
+    }
+    Grid::<Point>::new("value-reads-made-indexes")
+        .axis(Stand::axis("place"), |point, stand| {
+            point.stand = Some(*stand);
+        })
+        .axis(
+            methods("method", |which| which == Which::Get),
+            |point, which| point.call(*which),
+        )
+        .axis(shapes, |point, made| point.index = Some(Index::Made(*made)))
+        .axis(null_on_oob_of_the_indexes(), |point, set| {
+            if *set {
+                point
+                    .arguments
+                    .insert("null_on_oob".to_owned(), doc::flag(true));
+            } else {
+                point.arguments.remove("null_on_oob");
+            }
+        })
+        .axis(
+            Choices::of(
+                "receiver",
+                [("Int64", World::get().column("Int64").clone())],
+            )
+            .leave_out(
+                "every other class",
+                "what an index is is the same whatever class it indexes: the grids of the \
+                     receivers and of the indexes cross the classes",
+            ),
+            |point, receiver| point.receiver = Some(receiver.clone()),
+        )
+        .axis(
+            Choices::of("form", [("a column", Form::Column)]).leave_out(
+                "every other form",
+                "the form of the receiver does not change what an index is read as: the grid of \
+                 the receivers crosses every form",
+            ),
+            |point, form| point.form = Some(*form),
+        )
+        .axis(engines(), |point, engine| point.engine = Some(*engine))
+        .judge(|point| judged(point, &question))
+}
+
+/// What the walk and Polars say apart where the call is not why: a place, and a class the tables
+/// have no class of. Every line is shared, for the eight grids of this file use one list, and a
+/// grid that holds no cell of a line (the flags of `is_sorted` hold no first row of a form it does
+/// not cross) would call it stale.
+fn known_of_the_places() -> Vec<Known<Kind>> {
+    [
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new().one_of("receiver", NO_CLASS),
+            "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
+             what a call gives of one or whether it takes it, and does not offer it (#237)",
+        )
+        .saying("is not known"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().is("form", "the first row"),
+            "the first row is one value on every table that has a row, which Polars meets with \
+             each of the rows of the others or takes as one value, and the walk reads it as a \
+             count the data decide, which is neither one value nor the table's rows: stricter by \
+             design",
+        )
+        .saying_one_of(&[
+            "rule values-meet-in-count",
+            "which is neither one value nor the table's rows, may not end an expression in",
+        ]),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().is("place", "pivot aggregate"),
+            "Polars lets an aggregate that gives a value for each row of its group stand in a \
+             pivot where the walk refuses it: stricter by design",
+        )
+        .saying("rule pivot-aggregate-gives-one-value"),
+    ]
+    .map(Known::shared)
+    .into()
+}
+
+/// What the walk and Polars say apart over the methods of the batch, which each test names as it
+/// settles it: the places and the classes the tables have no class of, which no method is why of.
+fn known_of_the_methods() -> Vec<Known<Kind>> {
+    known_of_the_places()
+}
+
+/// What the walk and Polars say apart, which each test names as it settles it.
+fn known() -> Vec<Known<Kind>> {
+    let mut known = known_unbuildable();
+    known.extend(known_of_the_methods());
+    known
+}
+
+#[test]
+fn every_receiver_of_the_value_reads_is_what_polars_says() {
+    receivers_grid().assert_agree(&known(), 500);
+}
+
+#[test]
+fn a_value_read_is_what_polars_says_in_every_place() {
+    places_grid().assert_agree(&known(), 1_000);
+}
+
+#[test]
+fn a_call_after_a_value_read_is_what_polars_says_in_every_place() {
+    after_grid().assert_agree(&known(), 1_000);
+}
+
+#[test]
+fn every_value_read_beside_a_struct_made_of_a_column_is_what_polars_says() {
+    structs_grid().assert_agree(&known(), 500);
+}
+
+#[test]
+fn what_a_call_reads_of_the_elements_to_physical_stores_is_what_polars_says() {
+    stored_grid().assert_agree(&known(), 500);
+}
+
+#[test]
+fn the_methods_of_the_grids_are_entries_of_the_catalogue() {
+    for which in Which::ALL {
+        assert!(
+            dageist_catalog::entry(which.id()).is_some(),
+            "{} is no entry of the catalogue",
+            which.id()
+        );
+    }
+}
+
+#[test]
+fn every_flag_of_is_sorted_is_what_polars_says() {
+    sorted_flags_grid().assert_agree(&known(), 500);
+}
+
+#[test]
+fn every_flag_of_get_is_what_polars_says() {
+    get_flags_grid().assert_agree(&known(), 500);
+}
+
+#[test]
+fn every_index_of_get_is_what_polars_says() {
+    indexes_grid().assert_agree(&known(), 1_000);
+}
+
+#[test]
+fn an_index_that_is_one_value_before_the_rows_run_is_what_polars_says_at_every_place() {
+    made_indexes_grid().assert_agree(&known(), 500);
+}

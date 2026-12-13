@@ -1532,7 +1532,7 @@ fn option_arguments(setting: &axes::Setting, entry: &Entry) -> Value {
 /// Why each item of the inventory of a list or an array namespace, which these grids do not cross,
 /// is left out: what the catalogue does not hold, and the methods that take another list, which the
 /// grids of `list_pairs` hold.
-const SET_ASIDE: [(&str, &str); 20] = [
+const SET_ASIDE: [(&str, &str); 19] = [
     (
         "Expr.list.explode",
         "it gives a value for each element, a count the walk has no way to say",
@@ -1570,10 +1570,6 @@ const SET_ASIDE: [(&str, &str); 20] = [
         "it draws at random, which two runs do not repeat",
     ),
     ("Expr.list.to_map", "it gives a dtype that is no class"),
-    (
-        "Expr.arr.reverse",
-        "Polars panics where an aggregate, a cut or a window follows it",
-    ),
     (
         "Expr.list.concat",
         "it takes another list, which the grids of `list_pairs` cross with every class, form and place",
