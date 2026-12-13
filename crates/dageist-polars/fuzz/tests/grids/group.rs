@@ -876,6 +876,7 @@ fn what_does_not_aggregate_in_agg_is_what_polars_says_and_gives_a_list_of_its_dt
                     "Expr.first, Expr.head",
                     "first, head(1)",
                     "Expr.first, Expr.limit",
+                    "Expr.first, Expr.list.explode",
                     "Expr.first, Expr.mode",
                     "Expr.first, Expr.slice",
                     "Expr.first, Expr.tail",

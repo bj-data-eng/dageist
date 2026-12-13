@@ -83,3 +83,59 @@ fn a_fill_by_a_strategy_is_refused_after_a_class_it_is_not_measured_on() {
         }
     }
 }
+
+/// `list.explode` is offered after a list or an array as its elements, a count of values, and after
+/// a column that is neither as that column, which Polars gives as it is: as many values, and one
+/// where it follows one. `arr.explode` follows arrays only, and is offered as their elements.
+#[test]
+fn explode_is_offered_as_the_elements_of_a_list_and_as_the_column_it_follows_that_is_no_list() {
+    use crate::allowed::{After, Chosen, OfferPlace, Verdict};
+    use dageist_catalog::allowed::{Context, Outer, Shape};
+    let shape_of = |id: &str, dtype: Representative, shape: Shape| {
+        let entry = dageist_catalog::entry(id).expect("an entry");
+        let place = OfferPlace::new(Context::step(Outer::Select), After::Value { dtype, shape });
+        match offer(entry, &place, &Chosen::default()) {
+            Verdict::Allowed(allowance) => Some(allowance.shape()),
+            Verdict::Refused(_) => None,
+        }
+    };
+    for (class, shape, offered) in [
+        (Representative::Int64, Shape::Many, Shape::Many),
+        (Representative::Int64, Shape::One, Shape::One),
+        (Representative::String, Shape::Many, Shape::Many),
+        (Representative::Date, Shape::Many, Shape::Many),
+        (Representative::Struct, Shape::Many, Shape::Many),
+        (
+            Representative::List(Inner::Int64),
+            Shape::Many,
+            Shape::Counted,
+        ),
+        (
+            Representative::List(Inner::String),
+            Shape::Many,
+            Shape::Counted,
+        ),
+        (
+            Representative::Array(Inner::Int64),
+            Shape::Many,
+            Shape::Counted,
+        ),
+    ] {
+        assert_eq!(
+            shape_of("Expr.list.explode", class, shape),
+            Some(offered),
+            "list.explode after {class}, {shape:?}"
+        );
+    }
+    for (class, offered) in [
+        (Representative::Array(Inner::Int64), Some(Shape::Counted)),
+        (Representative::List(Inner::Int64), None),
+        (Representative::Int64, None),
+    ] {
+        assert_eq!(
+            shape_of("Expr.arr.explode", class, Shape::Many),
+            offered,
+            "arr.explode after {class}"
+        );
+    }
+}

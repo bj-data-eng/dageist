@@ -81,7 +81,7 @@ use polars::prelude::{
 };
 use serde_json::{Map, Value, json};
 
-use super::rolling::{Form, NO_CLASS, Stand, given, known_unbuildable, select};
+use super::rolling::{Form, KEYS, NO_CLASS, Stand, given, known_unbuildable, select};
 use super::value_methods::dtype_polars_gives;
 
 /// A method of the batch.
@@ -1085,10 +1085,621 @@ fn known_of_the_places() -> Vec<Known<Kind>> {
     .into()
 }
 
+/// The lists and arrays that hold a list, an array or a struct in each row, which the tables have
+/// no class for.
+const NESTED_DEEPER: [&str; 3] = ["(List(", "(Array(", "(Struct("];
+
+/// What the walk and Polars say apart of the elements an explode gives.
+fn known_of_the_elements() -> Vec<Known<Kind>> {
+    [
+        Known::new(
+            Kind::DtypeDiffers,
+            Pattern::new().contains_one_of("receiver", ["Datetime(", "Duration(", "Decimal("]),
+            "what `list.explode` and `arr.explode` give is the dtype of the elements of what they \
+             follow, or, of a column that is no list, its own, whose unit, zone or precision the \
+             walk gives as the class's example where the column holds another, as it does after \
+             every call that keeps the dtype of what it follows (#425)",
+        )
+        .saying_one_of(&["Datetime(", "Duration(", "Decimal("]),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new().contains_one_of("receiver", NESTED_DEEPER),
+            "the tables have no class for a list or an array that holds lists, arrays or \
+             structs, so the walk cannot tell what a call gives of one or whether it takes it, and \
+             does not offer it (#237)",
+        )
+        .saying("is not known"),
+    ]
+    .map(Known::shared)
+    .into()
+}
+
+/// The labels of the receivers the grids cross that `wanted` says.
+fn receivers_where(wanted: impl Fn(&Receiver) -> bool) -> Vec<String> {
+    receivers()
+        .iter()
+        .filter(|(_, receiver)| wanted(receiver))
+        .map(|(label, _)| label.to_owned())
+        .collect()
+}
+
+/// What the walk says of a count it does not know, in the words of its rules and of the tables of
+/// counts, where Polars takes the values.
+const COUNT_WORDS: [&str; 3] = [
+    "rule values-meet-in-count",
+    "rule window-input-is-not-counted",
+    "which is neither one value nor the table's rows, may not end an expression in",
+];
+
+/// What the walk says where a key that is wholly one value is refused by what refuses it when run.
+const KEY_WORDS: [&str; 3] = [
+    "expected Array datatype for array operation",
+    "operation not supported for dtype",
+    "not allowed on",
+];
+
+/// What Polars says where `drop_nulls` leaves fewer values than the rows beside them.
+const DROP_WORDS: [&str; 3] = [
+    "lengths don't match",
+    "`by` column's",
+    "doesn't match the DataFrame height",
+];
+
+/// What Polars says where it refuses one value beside more rows in a select, or as a key that must
+/// be as many as they.
+const ONE_VALUE_WORDS: [&str; 5] = [
+    "doesn't match the DataFrame height",
+    "`sort_by` produced different length",
+    "`by` column's",
+    "column in min_by expression has incorrect length",
+    "column in max_by expression has incorrect length",
+];
+
+/// The calls after a method, in the grids that cross them, that leave what they follow as one value
+/// where it is one: every call but `drop_nulls`, which takes the null of one value out and leaves
+/// none.
+fn calls_that_keep_one_value() -> Vec<String> {
+    let mut labels: Vec<String> = afters()
+        .labels()
+        .chain(afters_beside().labels())
+        .filter(|label| *label != "Expr.drop_nulls")
+        .map(str::to_owned)
+        .collect();
+    labels.sort();
+    labels.dedup();
+    labels
+}
+
+/// The calls after a method that take some of the values they follow, and so give the count the
+/// arguments and the data decide: the catalogue's own, and the cuts the grid names given arguments.
+fn counting_calls() -> Vec<String> {
+    dageist_catalog::entries()
+        .iter()
+        .filter(|entry| {
+            entry.applies() == dageist_catalog::Applies::Expression
+                && dageist_catalog::Counting::of(entry, &[]).is_some()
+        })
+        .map(|entry| entry.id().as_str().to_owned())
+        .chain(["Expr.head(2)", "Expr.tail(2)", "Expr.slice(1, 1)"].map(str::to_owned))
+        .collect()
+}
+
+/// The calls after an explode, in the grid of the values beside, that give as many values as they
+/// follow, none among them: no call, and the plain calls that keep the values of a whole number.
+fn calls_that_keep_the_count() -> Vec<String> {
+    Choices::new("call after")
+        .with("nothing", After::nothing())
+        .and(plain_calls(axes::calls_that_do(
+            "call after",
+            Does::Keeps,
+            &literals::FALLBACKS,
+        )))
+        .labels()
+        .map(str::to_owned)
+        .collect()
+}
+
+/// The calls that aggregate, as the framework says: what a key holds one of is wholly one value.
+fn key_aggregates() -> Vec<String> {
+    axes::aggregates("call after")
+        .labels()
+        .map(str::to_owned)
+        .collect()
+}
+
+/// What the walk and Polars say apart where the count of the values the data decide meets the
+/// rows, or one value, in a place.
+fn known_of_the_counts() -> Vec<Known<Kind>> {
+    let methods = ["Expr.list.explode", "Expr.arr.explode"];
+    let flat = receivers_where(|receiver| receiver.column.depth() == 0);
+    let nested = receivers_where(|receiver| receiver.column.depth() > 0);
+    let empty_receivers = receivers_where(|receiver| receiver.column.label.contains(", empty "));
+    let beside_a_key_of_a_pick = ["the key of min_by", "the key of max_by"];
+    let only_nulls = receivers_where(|receiver| {
+        receiver.column.depth() == 0 && receiver.column.label.ends_with(", nulls")
+    });
+    let only_nulls_nested = receivers_where(|receiver| {
+        receiver.column.depth() > 0 && receiver.column.label.ends_with(", nulls")
+    });
+    // The tables whose elements are no value without `keep_nulls`: every list or array of the table
+    // is empty or null.
+    let no_values: Vec<String> = empty_receivers
+        .iter()
+        .chain(only_nulls_nested.iter())
+        .cloned()
+        .collect();
+    let keeps_the_count = calls_that_keep_the_count();
+    let with_values: Vec<String> = flat
+        .iter()
+        .filter(|label| !only_nulls.contains(label))
+        .cloned()
+        .collect();
+    [
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("method", "Expr.list.explode")
+                .one_of("receiver", flat.clone())
+                .one_of("call after", counting_calls()),
+            "what `list.explode` gives of a column that is no list is the column, as many values as \
+             the table has rows, and a call after it that takes some of the values, as `head`, \
+             `unique` and the rest the catalogue counts do, gives a count the arguments and the \
+             data decide, which the walk refuses where the rows or one value are needed; on the \
+             sample's three rows the count of the default of `head` or `top_k`, the different \
+             values of the column, or the cut the grid names, is the rows, the rows of each group \
+             of a group by or a window, or one value, which Polars takes (#232)",
+        )
+        .saying_one_of(&COUNT_WORDS),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("method", methods)
+                .is("flags", "defaults")
+                .one_of(
+                    "beside",
+                    [
+                        "a select beside a column",
+                        "with_columns",
+                        "the key of sort_by",
+                        "the key of top_k_by",
+                    ],
+                )
+                .one_of("engine", ["streaming", "the one Polars picks"])
+                .one_of("receiver", empty_receivers.clone()),
+            "the lists and the arrays of width 0 of the sample, empty and null, give one null with \
+             the flags left to their defaults, which the streaming engine of Polars, and the one \
+             it picks, take beside the table's rows by repeating it, in a select, in `with_columns` \
+             and as the key of `sort_by` or of `top_k_by`, where the in-memory engine refuses it as \
+             a column of one value beside more rows; the walk says a count the data decide and \
+             refuses it beside a column (#430)",
+        )
+        .saying_one_of(&COUNT_WORDS),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("method", methods)
+                .is("flags", "defaults")
+                .is("place", "sort")
+                .is("form", "a column")
+                .one_of("engine", ["streaming", "the one Polars picks"])
+                .one_of("receiver", empty_receivers.clone()),
+            "the lists and the arrays of width 0 of the sample, empty and null, give one null with \
+             the flags left to their defaults, which the streaming engine of Polars, and the one \
+             it picks, take as a key of the `sort` step by repeating it, where the in-memory \
+             engine refuses it as a column of one value beside more rows; the walk says a count \
+             the data decide and refuses it (#430)",
+        )
+        .saying_one_of(&COUNT_WORDS),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("method", methods)
+                .one_of("flags", ["defaults", "empty_as_null"])
+                .is("form", "one value")
+                .one_of(
+                    "beside",
+                    [
+                        "a select beside a column",
+                        "with_columns",
+                        "the key of sort_by",
+                        "the key of top_k_by",
+                    ],
+                )
+                .one_of("engine", ["streaming", "the one Polars picks"])
+                .one_of("receiver", only_nulls_nested.clone())
+                .one_of("call after", calls_that_keep_one_value()),
+            "the first value of a table of nothing but null lists or arrays is a null list or \
+             array, which gives one null with `keep_nulls` true or left to its default, and so one \
+             value, which the streaming engine of Polars, and the one it picks, take beside the \
+             table's rows by repeating it, in a select, in `with_columns` and as the key of \
+             `sort_by` or of `top_k_by`, where the in-memory engine refuses it as a column of one \
+             value beside more rows; the walk says a count the data decide and refuses it beside \
+             a column (#430)",
+        )
+        .saying_one_of(&COUNT_WORDS),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("method", methods)
+                .one_of("flags", ["defaults", "empty_as_null"])
+                .is("form", "one value")
+                .is("place", "sort")
+                .one_of("engine", ["streaming", "the one Polars picks"])
+                .one_of("receiver", only_nulls_nested.clone()),
+            "the first value of a table of nothing but null lists or arrays is a null list or \
+             array, which gives one null with `keep_nulls` true or left to its default, and so one \
+             value, which the streaming engine of Polars, and the one it picks, take as a key of \
+             the `sort` step by repeating it, where the in-memory engine refuses it as a column of \
+             one value beside more rows; the walk says a count the data decide and refuses it \
+             (#430)",
+        )
+        .saying_one_of(&COUNT_WORDS),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("method", methods)
+                .one_of("flags", ["empty_as_null", "both"])
+                .is("form", "one value")
+                .one_of(
+                    "beside",
+                    [
+                        "a select beside a column",
+                        "with_columns",
+                        "the key of sort_by",
+                        "the key of top_k_by",
+                    ],
+                )
+                .one_of("engine", ["streaming", "the one Polars picks"])
+                .one_of("receiver", empty_receivers.clone())
+                .one_of("call after", calls_that_keep_one_value()),
+            "the first value of a table of empty lists or of arrays of width 0 is one empty list or \
+             array, which gives one null with `empty_as_null` true, and so one value, which the \
+             streaming engine of Polars, and the one it picks, take beside the table's rows by \
+             repeating it, in a select, in `with_columns` and as the key of `sort_by` or of \
+             `top_k_by`, where the in-memory engine refuses it as a column of one value beside \
+             more rows; the walk says a count the data decide and refuses it beside a column \
+             (#430)",
+        )
+        .saying_one_of(&COUNT_WORDS),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("method", methods)
+                .one_of("flags", ["empty_as_null", "both"])
+                .is("form", "one value")
+                .is("place", "sort")
+                .one_of("engine", ["streaming", "the one Polars picks"])
+                .one_of("receiver", empty_receivers.clone()),
+            "the first value of a table of empty lists or of arrays of width 0 is one empty list or \
+             array, which gives one null with `empty_as_null` true, and so one value, which the \
+             streaming engine of Polars, and the one it picks, take as a key of the `sort` step by \
+             repeating it, where the in-memory engine refuses it as a column of one value beside \
+             more rows; the walk says a count the data decide and refuses it (#430)",
+        )
+        .saying_one_of(&COUNT_WORDS),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("method", methods)
+                .is("beside", "the key of top_k_by")
+                .is("engine", "in memory")
+                .is("flags", "no keep_nulls")
+                .one_of("receiver", no_values.clone())
+                .one_of("call after", keeps_the_count.clone()),
+            "without `keep_nulls` the elements of lists and arrays that are empty or null are no \
+             value, so the key of `top_k_by` holds none, which the in-memory engine of Polars takes \
+             beside the table's rows, where the streaming engine, and the one Polars picks, refuse \
+             it; the walk says a count the data decide and refuses it (#430)",
+        )
+        .saying_one_of(&COUNT_WORDS),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("method", methods)
+                .is("beside", "the key of top_k_by")
+                .is("engine", "in memory")
+                .is("flags", "both")
+                .one_of("receiver", only_nulls_nested)
+                .one_of("call after", keeps_the_count.clone()),
+            "with `empty_as_null` and without `keep_nulls` the elements of a null list or array are \
+             no value, so the key of `top_k_by` holds none, which the in-memory engine of Polars \
+             takes beside the table's rows, where the streaming engine, and the one Polars picks, \
+             refuse it; the walk says a count the data decide and refuses it (#430)",
+        )
+        .saying_one_of(&COUNT_WORDS),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("method", methods)
+                .is("beside", "the key of top_k_by")
+                .is("engine", "in memory")
+                .is("call after", "Expr.drop_nulls")
+                .one_of("receiver", no_values.clone()),
+            "what the lists and arrays of an empty table, or of a table of nulls, give is nothing but \
+             nulls or none, so `drop_nulls` after them leaves no value and the key of `top_k_by` \
+             holds none, which the in-memory engine of Polars takes beside the table's rows, where \
+             the streaming engine, and the one Polars picks, refuse it; the walk says a count the \
+             data decide and refuses it (#430)",
+        )
+        .saying_one_of(&COUNT_WORDS),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("method", methods)
+                .is("beside", "the key of top_k_by")
+                .is("engine", "in memory")
+                .is("flags", "defaults")
+                .is("form", "one value")
+                .one_of("receiver", empty_receivers.clone())
+                .one_of("call after", keeps_the_count),
+            "the first value of a table of empty lists or of arrays of width 0 is one empty list or \
+             array, which gives no value with the flags left to their defaults, so the key of \
+             `top_k_by` holds none, which the in-memory engine of Polars takes beside the table's \
+             rows, where the streaming engine, and the one Polars picks, refuse it; the walk says a \
+             count the data decide and refuses it (#430)",
+        )
+        .saying_one_of(&COUNT_WORDS),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("method", methods)
+                .one_of("receiver", nested.clone()),
+            "the elements of the sample's lists and arrays, or what a call after them makes of \
+             them, are as many as the rows, or the rows of each group, or one value, with the flags \
+             the cell sets, which Polars takes where it needs one value or the rows; the walk says a \
+             count the data decide and refuses them there: stricter by design, on a sample whose \
+             counts are its rows' by chance (#232)",
+        )
+        .saying_one_of(&COUNT_WORDS),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("method", methods)
+                .is("place", "pivot aggregate"),
+            "Polars lets an aggregate that gives the elements of what it follows, or what a call \
+             after them makes, stand in a pivot, where the walk refuses it for it gives no one \
+             value for each group: stricter by design",
+        )
+        .saying("rule pivot-aggregate-gives-one-value"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("method", methods)
+                .one_of("place", KEYS)
+                .one_of("call after", key_aggregates()),
+            "a key that is wholly one value, as an aggregate of the elements is, is taken whole by \
+             Polars whatever calls it holds, as a sort key or an order key of a window, and is not \
+             evaluated: the walk refuses a call of such a key by what it refuses when it is run \
+             (the limit of a key that is wholly one value)",
+        )
+        .saying_one_of(&KEY_WORDS),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("method", methods)
+                .is("beside", "the key of sort_by")
+                .one_of("call after", key_aggregates()),
+            "a key of `sort_by` that is wholly one value, as an aggregate of the elements is, is \
+             taken whole by Polars whatever calls it holds, and is not evaluated: the walk refuses \
+             a call of such a key by what it refuses when it is run (the limit of a key that is \
+             wholly one value)",
+        )
+        .saying_one_of(&KEY_WORDS),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .one_of("method", methods)
+                .is("place", "group_key")
+                .is("engine", "in memory"),
+            "the values the elements of the sample's lists and arrays make, or what a call after \
+             them makes of them, are more or fewer than the rows with the flags the cell sets, \
+             which the in-memory engine of Polars refuses as the key of a group of the table's \
+             rows when the rows run, where the streaming engine, and the one Polars picks, take \
+             them as keys of their own when no aggregate reads a column; the walk allows the count \
+             the data decide there, as the table of counts says (#430)",
+        )
+        .saying("can't broadcast Series"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .one_of("method", methods)
+                .is("beside", "a group key, an aggregate of a column")
+                .one_of("receiver", nested.clone()),
+            "the values the elements of the sample's lists and arrays make, or what a call after \
+             them makes of them, are more or fewer than the rows of the table, and a group by whose \
+             aggregate reads a column of it needs a key as many as the rows, in every engine of \
+             Polars, which refuses it beside them as it does the key of any group; the walk allows \
+             the count the data decide there, as the table of counts says (#430)",
+        )
+        .saying_one_of(&["can't broadcast Series", "zip node received non-equal length inputs"]),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .one_of("method", methods)
+                .one_of("beside", beside_a_key_of_a_pick)
+                .one_of("receiver", nested),
+            "the key of `min_by` and of `max_by` is as many values as what they pick of in every \
+             engine of Polars, which refuses the values the elements of the sample's lists and \
+             arrays make, or what a call after them makes of them, where they are more or fewer \
+             than the rows, or none, and the in-memory engine refuses one value of them, which the \
+             streaming engine takes; the walk meets no count with a key of these, and allows it \
+             (#434, and #430 for the one value)",
+        )
+        .saying_one_of(&[
+            "column in min_by expression has incorrect length",
+            "column in max_by expression has incorrect length",
+            "zip node received non-equal length inputs",
+        ]),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("method", "Expr.list.explode")
+                .one_of("receiver", flat.clone())
+                .is("form", "one value")
+                .one_of("call after", calls_that_keep_one_value())
+                .is("engine", "in memory"),
+            "`list.explode` of one value of a column that is no list, or of a number typed in, \
+             gives that one value, which the walk takes beside the table's rows, and which the \
+             in-memory engine of Polars refuses where the rows are more, in a select, in \
+             `with_columns`, as a key that must be as many as they, as it does `unique` of one \
+             value; the streaming engine repeats it (#430)",
+        )
+        .saying_one_of(&ONE_VALUE_WORDS),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("method", "Expr.list.explode")
+                .one_of("receiver", flat.clone())
+                .is("form", "one value")
+                .is("place", "sort")
+                .is("engine", "in memory"),
+            "`list.explode` of one value of a column that is no list, or of a number typed in, \
+             gives that one value, which the walk takes as a key of the `sort` step, and which the \
+             in-memory engine of Polars refuses where the rows are more, as it does `unique` of one \
+             value; the streaming engine repeats it (#430)",
+        )
+        .saying("sort expressions must have same length as DataFrame"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("method", "Expr.list.explode")
+                .one_of("receiver", flat.clone())
+                .is("form", "one value")
+                .one_of(
+                    "place",
+                    [
+                        "sort > over.order_by",
+                        "select > over.order_by",
+                        "filter > over.order_by",
+                        "group_key > over.order_by",
+                    ],
+                ),
+            "`list.explode` of one value of a column that is no list gives that one value, which the \
+             walk takes as the key that orders a window, and which Polars refuses there in every \
+             engine for it is fewer values than the rows, as it does `unique` of one value (#430)",
+        )
+        .saying("order by expression evaluated to a length"),
+        Known::new(
+            Kind::DtypeDiffers,
+            Pattern::new()
+                .is("method", "Expr.list.explode")
+                .one_of("receiver", flat.clone())
+                .is("form", "one value")
+                .one_of("place", ["aggregate", "aggregate > condition.value"]),
+            "`list.explode` of one value of a column that is no list can give a series even where \
+             it follows one value: in the aggregates of a group by Polars gives a list for each \
+             group, and the walk keeps the dtype of the value (#244)",
+        )
+        .saying("Polars gives List("),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("method", "Expr.list.explode")
+                .starts("receiver", "Struct(")
+                .is("form", "one value")
+                .is("place", "aggregate > condition.value"),
+            "`list.explode` of one value of a struct can give a series even where it follows one \
+             value: the value of a condition in the aggregates of a group by is then a list for \
+             each group, as many values as the group's rows are not, which `zip_with` refuses, \
+             where the walk keeps one value (#244)",
+        )
+        .saying("zip_with"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("method", "Expr.list.explode")
+                .one_of("receiver", flat)
+                .is("form", "a column")
+                .is("call after", "Expr.drop_nulls"),
+            "`drop_nulls` takes out the nulls the sample's column holds, which the data decide, so \
+             that what it keeps of the values of a column that is no list is fewer than the rows \
+             beside them, where the walk, which reads it as keeping what it follows, says as many \
+             as the rows (#129)",
+        )
+        .saying_one_of(&DROP_WORDS),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("method", "Expr.list.explode")
+                .one_of("receiver", only_nulls)
+                .is("form", "one value")
+                .is("call after", "Expr.drop_nulls"),
+            "`drop_nulls` of the first value of a column of nothing but nulls, which is a null, \
+             takes it out and leaves no value, where the walk, which reads it as keeping what it \
+             follows, says one value, which the rows beside it meet (#129)",
+        )
+        .saying_one_of(&DROP_WORDS),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("method", "Expr.list.explode")
+                .one_of("receiver", with_values)
+                .is("form", "one value")
+                .is("call after", "Expr.drop_nulls")
+                .is("engine", "in memory"),
+            "`drop_nulls` of the first value of a column that is no list, which is no null, leaves \
+             that one value, which the walk takes beside the table's rows, and which the in-memory \
+             engine of Polars refuses where the rows are more, as it does `unique` of one value; \
+             the streaming engine repeats it (#430)",
+        )
+        .saying_one_of(&ONE_VALUE_WORDS),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("method", "Expr.list.explode")
+                .is("receiver", "Int64, nulls")
+                .one_of("beside", beside_a_key_of_a_pick)
+                .one_of("call after", ["Expr.mode", "Expr.unique"])
+                .is("engine", "in memory"),
+            "`unique` and `mode` of a column of nothing but nulls are one null, one value of the \
+             values the column has, which the in-memory engine of Polars refuses as the key of \
+             `min_by` and `max_by`, which must be as many values as what they pick of, where the \
+             streaming engine takes it; the walk meets no count with a key of these, and allows it \
+             (#430)",
+        )
+        .saying_one_of(&[
+            "column in min_by expression has incorrect length",
+            "column in max_by expression has incorrect length",
+        ]),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new()
+                .is("method", "Expr.list.explode")
+                .starts("receiver", "Struct(")
+                .is("call after", "Expr.implode"),
+            "`implode` gathers the structs a column that is no list gives into a list of structs, \
+             a dtype the tables have no class for, so the walk cannot tell what a place that reads \
+             it takes (#237)",
+        )
+        .saying("is not known"),
+    ]
+    .map(Known::shared)
+    .into()
+}
+
+/// What the walk and Polars say apart where a condition gives a filter its predicate: the one line of
+/// the list the grids of the methods share that these cells need.
+fn known_of_a_filter() -> Vec<Known<Kind>> {
+    [Known::new(
+        Kind::WalkRefusesOnly,
+        Pattern::new().is("place", "filter > condition.value"),
+        "the walk refuses a condition that gives the predicate of a filter and a null for the \
+         other rows by the rule filter-predicate-is-boolean, whatever the call is: Polars takes \
+         the condition as a Boolean, and the call is not why it is refused",
+    )
+    .saying("rule filter-predicate-is-boolean")]
+    .map(Known::shared)
+    .into()
+}
+
 /// What the walk and Polars say apart over the methods of the batch, which each test names as it
 /// settles it.
 fn known_of_the_methods() -> Vec<Known<Kind>> {
-    known_of_the_places()
+    let mut known = known_of_the_places();
+    known.extend(known_of_the_elements());
+    known.extend(known_of_the_counts());
+    known.extend(known_of_a_filter());
+    known
 }
 
 /// What the walk and Polars say apart, which each test names as it settles it.

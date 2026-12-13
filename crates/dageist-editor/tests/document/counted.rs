@@ -15,7 +15,7 @@ use dageist_catalog::allowed::{Count, Inner, Representative, Shape};
 use dageist_editor::allowed::{After, Ending};
 use dageist_editor::document::{Document, Walk, WalkedExpression};
 use dageist_engine_contract::{
-    Dtype, Inputs, RefusalSource, Rule, Schema, Segment, Stage, TimeZonePolicy,
+    Dtype, Field, Inputs, RefusalSource, Rule, Schema, Segment, Stage, TimeZonePolicy,
 };
 use serde_json::{Value, json};
 
@@ -26,6 +26,27 @@ fn source() -> Schema {
         ("f", Dtype::Boolean),
         ("k", Dtype::Int64),
         ("arr", Dtype::Array(Box::new(Dtype::Int64), 2)),
+        ("l", Dtype::List(Box::new(Dtype::Int64))),
+        (
+            "ll",
+            Dtype::List(Box::new(Dtype::List(Box::new(Dtype::Int64)))),
+        ),
+        (
+            "arl",
+            Dtype::Array(Box::new(Dtype::List(Box::new(Dtype::Int64))), 1),
+        ),
+    ])
+}
+
+/// A table of two columns of a dtype that is no list or array, each the other's kind: a column of
+/// the dtype `Null` and one of a struct, for the cases the table of `source` has no pair for.
+fn pairs() -> Schema {
+    let record = |name: &str| Dtype::Struct(vec![Field::new(name, Dtype::Int64)]);
+    schema([
+        ("n1", Dtype::Null),
+        ("n2", Dtype::Null),
+        ("s1", record("x")),
+        ("s2", record("y")),
     ])
 }
 
@@ -43,6 +64,10 @@ fn inputs() -> Inputs {
 }
 
 fn walk_of(entry: &str, arguments: Value) -> Walk {
+    walk_over(&source(), entry, arguments)
+}
+
+fn walk_over(table: &Schema, entry: &str, arguments: Value) -> Walk {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = engine_context(&request);
     let document = Document::read(
@@ -53,7 +78,7 @@ fn walk_of(entry: &str, arguments: Value) -> Walk {
     document.steps()[0]
         .walk(
             0,
-            &source(),
+            table,
             &inputs().facts(context.engine, context.request),
             context.questions(),
         )
@@ -107,6 +132,20 @@ fn on(name: &str, calls: Vec<Value>) -> Value {
 
 fn refusal_source(walk: &Walk) -> RefusalSource {
     walk.refusal().expect("a refusal").refusal().source()
+}
+
+/// How many values the offer of the last call of the `at`th item says it gives, which the walk
+/// asks the tables and then corrects by the counts of what the call follows.
+fn offered_shape(walk: &Walk, at: usize) -> Shape {
+    item(walk, at)
+        .calls()
+        .last()
+        .expect("a call")
+        .verdict()
+        .expect("a verdict")
+        .allowance()
+        .expect("an allowance")
+        .shape()
 }
 
 #[test]
@@ -1342,4 +1381,392 @@ fn a_bound_asked_of_a_condition_that_is_not_ended_is_refused_for_its_structure()
             "{bound_id}"
         );
     }
+}
+
+/// `list.explode` and `arr.explode` give a value for each element of what they follow, which is a
+/// count the data decide whether the receiver is the column, one value of it or the first rows of
+/// it, and whatever flags they are given: a list of two and an empty list give two values and none
+/// or, with `empty_as_null`, one null, and a null list gives one null or, without `keep_nulls`,
+/// none, so no count the walk could say is more than a count not known.
+#[test]
+fn the_elements_of_lists_and_arrays_are_a_count_not_known_whatever_they_follow_and_are_given() {
+    let explode = |id: &str, arguments: Value| call(id, arguments);
+    let flags = json!({
+        "empty_as_null": { "flag": true },
+        "keep_nulls": { "flag": false },
+    });
+    let first = || call("Expr.first", json!({}));
+    for (id, column) in [("Expr.list.explode", "l"), ("Expr.arr.explode", "arr")] {
+        for (what, links) in [
+            ("the column", vec![explode(id, json!({}))]),
+            ("with the flags", vec![explode(id, flags.clone())]),
+            ("one value of it", vec![first(), explode(id, json!({}))]),
+            ("its first rows", vec![head(2), explode(id, json!({}))]),
+            (
+                "its first row, with the flags",
+                vec![head(1), explode(id, flags.clone())],
+            ),
+        ] {
+            let walk = select_of(vec![on(column, links)]);
+            assert_eq!(walk.refusal(), None, "{id} of {what}");
+            assert_eq!(
+                last_after(item(&walk, 0)),
+                after(Representative::Int64, Shape::Counted),
+                "{id} of {what}"
+            );
+            assert_eq!(
+                item(&walk, 0).count(),
+                Some(Count::NotKnown),
+                "{id} of {what}: the count is the data's, and no bound is said"
+            );
+        }
+    }
+}
+
+/// What an explode gives is a count, so it is refused where one value or the table's rows are
+/// needed, as the values the first rows give are, and taken where an aggregate of it is one value.
+#[test]
+fn the_elements_of_lists_are_refused_where_the_rows_are_needed_and_taken_as_one_value_summed() {
+    let exploded = || on("l", vec![call("Expr.list.explode", json!({}))]);
+    assert_eq!(select_of(vec![exploded()]).refusal(), None);
+    // Beside a column of the table, in a select and in a step that adds columns.
+    for walk in [select_of(vec![exploded(), field("k")]), adding(exploded())] {
+        assert_eq!(
+            refusal_source(&walk),
+            RefusalSource::Rule(Rule::ValuesMeetInCount)
+        );
+    }
+    // Beside one value, which each of its values meets.
+    let with_one = select_of(vec![exploded(), on("a", vec![call("Expr.sum", json!({}))])]);
+    assert_eq!(with_one.refusal(), None);
+    // A window takes it only where it joins the values of a group or explodes them.
+    let window = |arguments: Value| {
+        select_of(vec![on(
+            "l",
+            vec![
+                call("Expr.list.explode", json!({})),
+                call("Expr.over", arguments),
+            ],
+        )])
+    };
+    assert_eq!(
+        refusal_source(&window(json!({ "partition_by": many(vec![field("k")]) }))),
+        RefusalSource::Rule(Rule::WindowInputIsNotCounted)
+    );
+    let joined = window(json!({
+        "partition_by": many(vec![field("k")]),
+        "mapping_strategy": { "choice": "join" },
+    }));
+    assert_eq!(joined.refusal(), None);
+    assert_eq!(
+        last_after(item(&joined, 0)),
+        after(Representative::List(Inner::Int64), Shape::Many)
+    );
+    // An aggregate of the elements is one value, which the rows meet and a key may hold.
+    let summed = select_of(vec![
+        on(
+            "l",
+            vec![
+                call("Expr.list.explode", json!({})),
+                call("Expr.sum", json!({})),
+            ],
+        ),
+        field("k"),
+    ]);
+    assert_eq!(summed.refusal(), None);
+    assert_eq!(
+        last_after(item(&summed, 0)),
+        after(Representative::Int64, Shape::One)
+    );
+}
+
+/// A join's key that gives the elements of what it follows is not elementwise, as Polars refuses
+/// with "all join key expressions must be elementwise", whatever the rows: by the tables where
+/// they have a line for what the key starts from, and by the rule `key-is-elementwise` where they
+/// have none, a list of lists; an aggregate of the elements of a list or an array of an element
+/// dtype the tables have is one value and is taken.
+#[test]
+fn a_join_key_that_gives_the_elements_of_what_it_follows_is_not_elementwise() {
+    let join = |key: Value| {
+        walk_of(
+            "LazyFrame.join",
+            json!({
+                "other": { "table": "other" },
+                "left_on": many(vec![key]),
+                "right_on": many(vec![field("rk")]),
+            }),
+        )
+    };
+    for (id, column, unclassed_column) in [
+        ("Expr.list.explode", "l", "ll"),
+        ("Expr.arr.explode", "arr", "arl"),
+    ] {
+        assert_eq!(
+            refusal_source(&join(on(column, vec![call(id, json!({}))]))),
+            RefusalSource::Polars(Stage::Schema),
+            "{id} of a column"
+        );
+        // A column that is no list is given as it is, and a key that holds that stays refused as
+        // Polars refuses it, by the rule, for the call is not an elementwise one.
+        if id == "Expr.list.explode" {
+            assert_eq!(
+                refusal_source(&join(on("a", vec![call(id, json!({}))]))),
+                RefusalSource::Rule(Rule::KeyIsElementwise),
+                "{id} of a column that is no list"
+            );
+        }
+        // A key whose elements the tables have no class for, a list of lists and an array of
+        // lists, has no line of theirs to be read, so the rule refuses it.
+        let unclassed = join(on(unclassed_column, vec![call(id, json!({}))]));
+        assert_eq!(
+            refusal_source(&unclassed),
+            RefusalSource::Rule(Rule::KeyIsElementwise),
+            "{id} of a column the tables have no class of"
+        );
+        // What the key gives is not a dtype the walk knows, so it cannot tell whether the sum of
+        // it holds, and says nothing against it (#237): Polars refuses the sum of lists.
+        assert_eq!(
+            join(on(
+                unclassed_column,
+                vec![call(id, json!({})), call("Expr.sum", json!({}))]
+            ))
+            .refusal(),
+            None,
+            "{id} of a column the tables have no class of, summed: not told"
+        );
+        assert_eq!(
+            join(on(
+                column,
+                vec![call(id, json!({})), call("Expr.sum", json!({}))]
+            ))
+            .refusal(),
+            None,
+            "{id} that goes on to an aggregate"
+        );
+    }
+}
+
+/// `list.explode` is the native explode of the expression, which Polars takes after a list, after
+/// an array and after a column that is neither, and the tables measure all three, so the walk takes
+/// each, as it takes `struct.json_encode` after a column that is no struct; `arr.explode` is a
+/// function of the arrays, which Polars refuses of every other dtype when it plans the step. After a
+/// list or an array `list.explode` gives the elements, a count not known; after a column that is no
+/// list or array Polars gives the column as it is, whatever the flags, so the walk gives what it
+/// follows: as many values, or one value, in the shape it has.
+#[test]
+fn list_explode_is_taken_after_what_polars_takes_it_after_and_arr_explode_after_arrays_only() {
+    let flags = json!({
+        "empty_as_null": { "flag": true },
+        "keep_nulls": { "flag": false },
+    });
+    let explode = |arguments: &Value| call("Expr.list.explode", arguments.clone());
+    for column in ["arr", "l"] {
+        for arguments in [json!({}), flags.clone()] {
+            let walk = select_of(vec![on(column, vec![explode(&arguments)])]);
+            assert_eq!(walk.refusal(), None, "list.explode of {column}");
+            assert_eq!(
+                last_after(item(&walk, 0)),
+                after(Representative::Int64, Shape::Counted),
+                "list.explode of {column}"
+            );
+            assert_eq!(
+                offered_shape(&walk, 0),
+                Shape::Counted,
+                "the offer of list.explode of {column}"
+            );
+            assert_eq!(
+                item(&walk, 0).count(),
+                Some(Count::NotKnown),
+                "list.explode of {column}: a count the data decide"
+            );
+        }
+    }
+    for (column, dtype) in [("a", Representative::Int64), ("b", Representative::String)] {
+        for arguments in [json!({}), flags.clone()] {
+            let walk = select_of(vec![on(column, vec![explode(&arguments)])]);
+            assert_eq!(walk.refusal(), None, "list.explode of {column}");
+            assert_eq!(
+                last_after(item(&walk, 0)),
+                after(dtype, Shape::Many),
+                "list.explode of {column} is the column as it is"
+            );
+            assert_eq!(
+                offered_shape(&walk, 0),
+                Shape::Many,
+                "the offer of list.explode of {column}"
+            );
+            // As many values as the table has rows, which the rows beside it meet.
+            for walk in [
+                select_of(vec![on(column, vec![explode(&arguments)]), field("k")]),
+                adding(on(column, vec![explode(&arguments)])),
+            ] {
+                assert_eq!(
+                    walk.refusal(),
+                    None,
+                    "list.explode of {column} beside a column"
+                );
+            }
+        }
+    }
+    // One value of such a column, and a number typed in, stay one value, of the dtype they have: a
+    // whole number typed without a dtype is a 32-bit one.
+    let literal = call("polars.lit", json!({ "value": { "integer": 1 } }));
+    for (what, dtype, walk) in [
+        (
+            "one value of a column",
+            Representative::Int64,
+            select_of(vec![on(
+                "a",
+                vec![call("Expr.first", json!({})), explode(&json!({}))],
+            )]),
+        ),
+        (
+            "a number typed in",
+            Representative::Int32,
+            select_of(vec![chain(literal, vec![explode(&json!({}))])]),
+        ),
+    ] {
+        assert_eq!(walk.refusal(), None, "list.explode of {what}");
+        assert_eq!(
+            last_after(item(&walk, 0)),
+            after(dtype, Shape::One),
+            "list.explode of {what}"
+        );
+    }
+    // The list a column is gathered into by `implode` is a list: its elements are a count the data
+    // decide, which a column beside it does not meet.
+    let walk = select_of(vec![
+        on(
+            "a",
+            vec![call("Expr.implode", json!({})), explode(&json!({}))],
+        ),
+        field("k"),
+    ]);
+    assert_eq!(
+        refusal_source(&walk),
+        RefusalSource::Rule(Rule::ValuesMeetInCount),
+        "list.explode of the list implode gives, beside a column"
+    );
+    for column in ["a", "l"] {
+        let walk = select_of(vec![on(column, vec![call("Expr.arr.explode", json!({}))])]);
+        assert_eq!(
+            refusal_source(&walk),
+            RefusalSource::Polars(Stage::Schema),
+            "arr.explode of {column}"
+        );
+    }
+    let walk = select_of(vec![on("arr", vec![call("Expr.arr.explode", json!({}))])]);
+    assert_eq!(walk.refusal(), None);
+    assert_eq!(
+        last_after(item(&walk, 0)),
+        after(Representative::Int64, Shape::Counted)
+    );
+}
+
+/// `list.explode` of a column that is no list or array is the column as it is, so what the column
+/// has in the walk stays: a count that is a few of the rows, such as `head(2)`, keeps its count and
+/// is met with the values beside it as it is without the explode (Polars 2.2.0 takes the pair
+/// `k.head(2).list.explode()` and `a.head(2)` in each engine, refuses `a.head(2)` beside `k` and
+/// the explode of it beside `a` as it does without the explode, and takes a count beside one
+/// value). No two items of a select write one name, which Polars refuses.
+#[test]
+fn list_explode_of_a_count_that_is_no_list_is_that_count_beside_the_values_it_meets() {
+    let explode = || call("Expr.list.explode", json!({}));
+    let one_value = |name: &str| on(name, vec![call("Expr.first", json!({}))]);
+    // The columns `a` and `k` of the table the file's tests use, and the pairs of `Null` and of
+    // `Struct` columns of a table of their own, where `first` stands for one value.
+    let tables: [(&str, Schema, Representative, [&str; 2]); 3] = [
+        ("whole numbers", source(), Representative::Int64, ["k", "a"]),
+        ("nulls", pairs(), Representative::Null, ["n1", "n2"]),
+        ("structs", pairs(), Representative::Struct, ["s1", "s2"]),
+    ];
+    for (what, table, dtype, [followed, beside]) in tables {
+        let select = |items: Vec<Value>| {
+            walk_over(&table, "LazyFrame.select", json!({ "exprs": many(items) }))
+        };
+        let two = |name: &str, with_explode: bool| {
+            let mut calls = vec![head(2)];
+            if with_explode {
+                calls.push(explode());
+            }
+            on(name, calls)
+        };
+        // As many values as another, which is the count of the head of two of them.
+        let walk = select(vec![two(followed, true), two(beside, false)]);
+        assert_eq!(
+            walk.refusal(),
+            None,
+            "{what}: the head of two, exploded, beside one"
+        );
+        assert_eq!(
+            item(&walk, 0).count(),
+            Some(Count::AtMost(2)),
+            "{what}: the head of two, exploded, keeps its count"
+        );
+        assert_eq!(
+            last_after(item(&walk, 0)),
+            after(dtype, Shape::Counted),
+            "{what}: the head of two, exploded, is still a count"
+        );
+        // Not the rows: refused beside a column, as the head of two is without the explode.
+        for with_explode in [false, true] {
+            let walk = select(vec![two(followed, with_explode), field(beside)]);
+            assert_eq!(
+                refusal_source(&walk),
+                RefusalSource::Rule(Rule::ValuesMeetInCount),
+                "{what}: the head of two beside a column, exploded: {with_explode}"
+            );
+        }
+        let walk = select(vec![field(beside), two(followed, true)]);
+        assert_eq!(
+            refusal_source(&walk),
+            RefusalSource::Rule(Rule::ValuesMeetInCount),
+            "{what}: a column beside the head of two, exploded"
+        );
+        // One value is met by every count.
+        let walk = select(vec![two(followed, true), one_value(beside)]);
+        assert_eq!(
+            walk.refusal(),
+            None,
+            "{what}: the head of two beside one value"
+        );
+    }
+    // An aggregate of the other column is one value too.
+    let walk = select_of(vec![
+        on("k", vec![head(2), explode()]),
+        on("a", vec![call("Expr.sum", json!({}))]),
+    ]);
+    assert_eq!(walk.refusal(), None, "the head of two beside a sum");
+}
+
+/// After a column the tables have no class for (a list of lists, #237) the walk does not know the
+/// dtype of what `list.explode` follows, so it goes blind before the call, says so, and keeps the
+/// column's own shape, many values, and gives no count of the item. Beside a column it is taken, as
+/// a call after such a column is, where `l.list.explode()`, a count not known, is refused; Polars
+/// takes the elements of a list of lists beside a column only where they are as many as the rows,
+/// which the data decide, and that is left to the grids' lines for #237.
+#[test]
+fn list_explode_after_a_column_of_no_class_goes_blind_and_keeps_the_column_as_it_is() {
+    let explode = || call("Expr.list.explode", json!({}));
+    let walk = select_of(vec![on("ll", vec![explode()]), field("k")]);
+    assert_eq!(
+        walk.refusal(),
+        None,
+        "a list of lists exploded, beside a column"
+    );
+    assert!(
+        walk.not_known().is_some(),
+        "the walk says it cannot tell what follows a column of no class"
+    );
+    assert_eq!(
+        item(&walk, 0).count(),
+        None,
+        "the walk gives no count of what it cannot tell"
+    );
+    let walk = select_of(vec![on("l", vec![explode()]), field("k")]);
+    assert_eq!(
+        refusal_source(&walk),
+        RefusalSource::Rule(Rule::ValuesMeetInCount),
+        "a list exploded, beside a column"
+    );
 }

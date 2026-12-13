@@ -835,7 +835,7 @@
     },
     {
       "name": "key-is-elementwise",
-      "statement": "a join's key, and the key of a window in what a group by evaluates in `agg` or `having`, must be elementwise: an aggregate may not stand in it beside a column (`lower_bound` and `upper_bound` are none, as Polars plans each as a literal and drops what it follows), nor a method that takes some of the values, as head and filter do, unless it goes on to an aggregate, nor a column be compared with a null, nor a column of whole numbers be compared for missing values with a literal that is a number with a fraction or a whole number its dtype cannot hold, as Polars reads the literal (a literal of 16 bit floats or of Boolean, and a float that does not cast exactly, are kept), nor a replacement take a value that reads a column"
+      "statement": "a join's key, and the key of a window in what a group by evaluates in `agg` or `having`, must be elementwise: an aggregate may not stand in it beside a column (`lower_bound` and `upper_bound` are none, as Polars plans each as a literal and drops what it follows), nor a method that takes some of the values, as head and filter do, or gives the elements of what it follows, as list.explode does, unless it goes on to an aggregate, nor a column be compared with a null, nor a column of whole numbers be compared for missing values with a literal that is a number with a fraction or a whole number its dtype cannot hold, as Polars reads the literal (a literal of 16 bit floats or of Boolean, and a float that does not cast exactly, are kept), nor a replacement take a value that reads a column"
     },
     {
       "name": "literal-beside-values-in-a-group",

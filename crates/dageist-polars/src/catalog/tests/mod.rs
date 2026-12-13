@@ -10,6 +10,7 @@ mod condition;
 mod dates;
 mod durations;
 mod ewm;
+mod explode;
 mod frame_aggregates;
 mod frame_fills;
 mod frame_reshape;

@@ -1249,6 +1249,25 @@ fn known_outside_select() -> Vec<Known<Kind>> {
         )
         .saying("conversion from `i64` to `null`"),
     ];
+    // The elements of the lists and arrays of the sample, or of the first of them or of one, which
+    // Polars takes where they are as many as the rows or one value, as the sample's lists and
+    // arrays make them with the flags a cell sets.
+    known.push(
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().contains_one_of("method", ["list.explode", "arr.explode"]),
+            "the elements of the sample's lists and arrays, or those of their first values or of \
+             one, are as many as the rows, or one value, with the flags the cell sets, which Polars \
+             takes where it needs one value or the rows; the walk says a count the data decide \
+             and refuses them there: stricter by design, on a sample whose counts are its rows' \
+             by chance (#232)",
+        )
+        .saying_one_of(&[
+            "may not end an expression in",
+            "values-meet-in-count",
+            "window-input-is-not-counted",
+        ]),
+    );
     let list_statistics = ["list.std ", "list.var "];
     let places = ["FilterContinued", "JoinKey", "ShiftFill", "Sort"];
     for (class, methods, places, refusal) in [

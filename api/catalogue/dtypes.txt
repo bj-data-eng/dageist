@@ -34,7 +34,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 250259 combinations: 53192 allowed; 129575 refused when Polars resolved the schema, 67492 when it ran the rows, 0 when it ran the empty table.
+# 250393 combinations: 53281 allowed; 129620 refused when Polars resolved the schema, 67492 when it ran the rows, 0 when it ran the empty table.
 #
 Expr.abs | - | Array(Int64, 2) | - | refused rows: `abs` operation not supported for dtype `array[i64, 2]`
 Expr.abs | - | Boolean | - | refused rows: `abs` operation not supported for dtype `bool`
@@ -19087,6 +19087,73 @@ Expr.arr.dot | other | UInt8 | UInt16 | refused schema: expected Array datatype 
 Expr.arr.dot | other | UInt8 | UInt32 | refused schema: expected Array datatype for array operation, got: UInt8
 Expr.arr.dot | other | UInt8 | UInt64 | refused schema: expected Array datatype for array operation, got: UInt8
 Expr.arr.dot | other | UInt8 | UInt8 | refused schema: expected Array datatype for array operation, got: UInt8
+Expr.arr.explode | - | Array(Boolean, 2) | - | allowed Boolean counted
+Expr.arr.explode | - | Array(Date, 2) | - | allowed Date counted
+Expr.arr.explode | - | Array(Datetime(us), 2) | - | allowed Datetime(us) counted
+Expr.arr.explode | - | Array(Datetime(us, UTC), 2) | - | allowed Datetime(us, UTC) counted
+Expr.arr.explode | - | Array(Decimal(10, 2), 2) | - | allowed Decimal(10, 2) counted
+Expr.arr.explode | - | Array(Duration(us), 2) | - | allowed Duration(us) counted
+Expr.arr.explode | - | Array(Float16, 2) | - | allowed Float16 counted
+Expr.arr.explode | - | Array(Float32, 2) | - | allowed Float32 counted
+Expr.arr.explode | - | Array(Float64, 2) | - | allowed Float64 counted
+Expr.arr.explode | - | Array(Int128, 2) | - | allowed Int128 counted
+Expr.arr.explode | - | Array(Int16, 2) | - | allowed Int16 counted
+Expr.arr.explode | - | Array(Int32, 2) | - | allowed Int32 counted
+Expr.arr.explode | - | Array(Int64, 2) | - | allowed Int64 counted
+Expr.arr.explode | - | Array(Int8, 2) | - | allowed Int8 counted
+Expr.arr.explode | - | Array(Null, 2) | - | allowed Null counted
+Expr.arr.explode | - | Array(String, 2) | - | allowed String counted
+Expr.arr.explode | - | Array(Time, 2) | - | allowed Time counted
+Expr.arr.explode | - | Array(UInt128, 2) | - | allowed UInt128 counted
+Expr.arr.explode | - | Array(UInt16, 2) | - | allowed UInt16 counted
+Expr.arr.explode | - | Array(UInt32, 2) | - | allowed UInt32 counted
+Expr.arr.explode | - | Array(UInt64, 2) | - | allowed UInt64 counted
+Expr.arr.explode | - | Array(UInt8, 2) | - | allowed UInt8 counted
+Expr.arr.explode | - | Boolean | - | refused schema: expected Array datatype for array operation, got: Boolean
+Expr.arr.explode | - | Date | - | refused schema: expected Array datatype for array operation, got: Date
+Expr.arr.explode | - | Datetime(us) | - | refused schema: expected Array datatype for array operation, got: Datetime('μs')
+Expr.arr.explode | - | Datetime(us, UTC) | - | refused schema: expected Array datatype for array operation, got: Datetime('μs', 'UTC')
+Expr.arr.explode | - | Decimal(10, 2) | - | refused schema: expected Array datatype for array operation, got: Decimal(10, 2)
+Expr.arr.explode | - | Duration(us) | - | refused schema: expected Array datatype for array operation, got: Duration('μs')
+Expr.arr.explode | - | Float16 | - | refused schema: expected Array datatype for array operation, got: Float16
+Expr.arr.explode | - | Float32 | - | refused schema: expected Array datatype for array operation, got: Float32
+Expr.arr.explode | - | Float64 | - | refused schema: expected Array datatype for array operation, got: Float64
+Expr.arr.explode | - | Int128 | - | refused schema: expected Array datatype for array operation, got: Int128
+Expr.arr.explode | - | Int16 | - | refused schema: expected Array datatype for array operation, got: Int16
+Expr.arr.explode | - | Int32 | - | refused schema: expected Array datatype for array operation, got: Int32
+Expr.arr.explode | - | Int64 | - | refused schema: expected Array datatype for array operation, got: Int64
+Expr.arr.explode | - | Int8 | - | refused schema: expected Array datatype for array operation, got: Int8
+Expr.arr.explode | - | List(Boolean) | - | refused schema: expected Array datatype for array operation, got: List(Boolean)
+Expr.arr.explode | - | List(Date) | - | refused schema: expected Array datatype for array operation, got: List(Date)
+Expr.arr.explode | - | List(Datetime(us)) | - | refused schema: expected Array datatype for array operation, got: List(Datetime('μs'))
+Expr.arr.explode | - | List(Datetime(us, UTC)) | - | refused schema: expected Array datatype for array operation, got: List(Datetime('μs', 'UTC'))
+Expr.arr.explode | - | List(Decimal(10, 2)) | - | refused schema: expected Array datatype for array operation, got: List(Decimal(10, 2))
+Expr.arr.explode | - | List(Duration(us)) | - | refused schema: expected Array datatype for array operation, got: List(Duration('μs'))
+Expr.arr.explode | - | List(Float16) | - | refused schema: expected Array datatype for array operation, got: List(Float16)
+Expr.arr.explode | - | List(Float32) | - | refused schema: expected Array datatype for array operation, got: List(Float32)
+Expr.arr.explode | - | List(Float64) | - | refused schema: expected Array datatype for array operation, got: List(Float64)
+Expr.arr.explode | - | List(Int128) | - | refused schema: expected Array datatype for array operation, got: List(Int128)
+Expr.arr.explode | - | List(Int16) | - | refused schema: expected Array datatype for array operation, got: List(Int16)
+Expr.arr.explode | - | List(Int32) | - | refused schema: expected Array datatype for array operation, got: List(Int32)
+Expr.arr.explode | - | List(Int64) | - | refused schema: expected Array datatype for array operation, got: List(Int64)
+Expr.arr.explode | - | List(Int8) | - | refused schema: expected Array datatype for array operation, got: List(Int8)
+Expr.arr.explode | - | List(Null) | - | refused schema: expected Array datatype for array operation, got: List(Null)
+Expr.arr.explode | - | List(String) | - | refused schema: expected Array datatype for array operation, got: List(String)
+Expr.arr.explode | - | List(Time) | - | refused schema: expected Array datatype for array operation, got: List(Time)
+Expr.arr.explode | - | List(UInt128) | - | refused schema: expected Array datatype for array operation, got: List(UInt128)
+Expr.arr.explode | - | List(UInt16) | - | refused schema: expected Array datatype for array operation, got: List(UInt16)
+Expr.arr.explode | - | List(UInt32) | - | refused schema: expected Array datatype for array operation, got: List(UInt32)
+Expr.arr.explode | - | List(UInt64) | - | refused schema: expected Array datatype for array operation, got: List(UInt64)
+Expr.arr.explode | - | List(UInt8) | - | refused schema: expected Array datatype for array operation, got: List(UInt8)
+Expr.arr.explode | - | Null | - | refused schema: expected Array datatype for array operation, got: Null
+Expr.arr.explode | - | String | - | refused schema: expected Array datatype for array operation, got: String
+Expr.arr.explode | - | Struct(x: Int64, y: String) | - | refused schema: expected Array datatype for array operation, got: Struct({'x': Int64, 'y': String})
+Expr.arr.explode | - | Time | - | refused schema: expected Array datatype for array operation, got: Time
+Expr.arr.explode | - | UInt128 | - | refused schema: expected Array datatype for array operation, got: UInt128
+Expr.arr.explode | - | UInt16 | - | refused schema: expected Array datatype for array operation, got: UInt16
+Expr.arr.explode | - | UInt32 | - | refused schema: expected Array datatype for array operation, got: UInt32
+Expr.arr.explode | - | UInt64 | - | refused schema: expected Array datatype for array operation, got: UInt64
+Expr.arr.explode | - | UInt8 | - | refused schema: expected Array datatype for array operation, got: UInt8
 Expr.arr.first | - | Array(Boolean, 2) | - | allowed Boolean many
 Expr.arr.first | - | Array(Date, 2) | - | allowed Date many
 Expr.arr.first | - | Array(Datetime(us), 2) | - | allowed Datetime(us) many
@@ -108289,6 +108356,73 @@ Expr.list.drop_nulls | - | UInt16 | - | refused schema: expected List data type 
 Expr.list.drop_nulls | - | UInt32 | - | refused schema: expected List data type for list operation, got: UInt32
 Expr.list.drop_nulls | - | UInt64 | - | refused schema: expected List data type for list operation, got: UInt64
 Expr.list.drop_nulls | - | UInt8 | - | refused schema: expected List data type for list operation, got: UInt8
+Expr.list.explode | - | Array(Boolean, 2) | - | allowed Boolean counted
+Expr.list.explode | - | Array(Date, 2) | - | allowed Date counted
+Expr.list.explode | - | Array(Datetime(us), 2) | - | allowed Datetime(us) counted
+Expr.list.explode | - | Array(Datetime(us, UTC), 2) | - | allowed Datetime(us, UTC) counted
+Expr.list.explode | - | Array(Decimal(10, 2), 2) | - | allowed Decimal(10, 2) counted
+Expr.list.explode | - | Array(Duration(us), 2) | - | allowed Duration(us) counted
+Expr.list.explode | - | Array(Float16, 2) | - | allowed Float16 counted
+Expr.list.explode | - | Array(Float32, 2) | - | allowed Float32 counted
+Expr.list.explode | - | Array(Float64, 2) | - | allowed Float64 counted
+Expr.list.explode | - | Array(Int128, 2) | - | allowed Int128 counted
+Expr.list.explode | - | Array(Int16, 2) | - | allowed Int16 counted
+Expr.list.explode | - | Array(Int32, 2) | - | allowed Int32 counted
+Expr.list.explode | - | Array(Int64, 2) | - | allowed Int64 counted
+Expr.list.explode | - | Array(Int8, 2) | - | allowed Int8 counted
+Expr.list.explode | - | Array(Null, 2) | - | allowed Null counted
+Expr.list.explode | - | Array(String, 2) | - | allowed String counted
+Expr.list.explode | - | Array(Time, 2) | - | allowed Time counted
+Expr.list.explode | - | Array(UInt128, 2) | - | allowed UInt128 counted
+Expr.list.explode | - | Array(UInt16, 2) | - | allowed UInt16 counted
+Expr.list.explode | - | Array(UInt32, 2) | - | allowed UInt32 counted
+Expr.list.explode | - | Array(UInt64, 2) | - | allowed UInt64 counted
+Expr.list.explode | - | Array(UInt8, 2) | - | allowed UInt8 counted
+Expr.list.explode | - | Boolean | - | allowed Boolean counted
+Expr.list.explode | - | Date | - | allowed Date counted
+Expr.list.explode | - | Datetime(us) | - | allowed Datetime(us) counted
+Expr.list.explode | - | Datetime(us, UTC) | - | allowed Datetime(us, UTC) counted
+Expr.list.explode | - | Decimal(10, 2) | - | allowed Decimal(10, 2) counted
+Expr.list.explode | - | Duration(us) | - | allowed Duration(us) counted
+Expr.list.explode | - | Float16 | - | allowed Float16 counted
+Expr.list.explode | - | Float32 | - | allowed Float32 counted
+Expr.list.explode | - | Float64 | - | allowed Float64 counted
+Expr.list.explode | - | Int128 | - | allowed Int128 counted
+Expr.list.explode | - | Int16 | - | allowed Int16 counted
+Expr.list.explode | - | Int32 | - | allowed Int32 counted
+Expr.list.explode | - | Int64 | - | allowed Int64 counted
+Expr.list.explode | - | Int8 | - | allowed Int8 counted
+Expr.list.explode | - | List(Boolean) | - | allowed Boolean counted
+Expr.list.explode | - | List(Date) | - | allowed Date counted
+Expr.list.explode | - | List(Datetime(us)) | - | allowed Datetime(us) counted
+Expr.list.explode | - | List(Datetime(us, UTC)) | - | allowed Datetime(us, UTC) counted
+Expr.list.explode | - | List(Decimal(10, 2)) | - | allowed Decimal(10, 2) counted
+Expr.list.explode | - | List(Duration(us)) | - | allowed Duration(us) counted
+Expr.list.explode | - | List(Float16) | - | allowed Float16 counted
+Expr.list.explode | - | List(Float32) | - | allowed Float32 counted
+Expr.list.explode | - | List(Float64) | - | allowed Float64 counted
+Expr.list.explode | - | List(Int128) | - | allowed Int128 counted
+Expr.list.explode | - | List(Int16) | - | allowed Int16 counted
+Expr.list.explode | - | List(Int32) | - | allowed Int32 counted
+Expr.list.explode | - | List(Int64) | - | allowed Int64 counted
+Expr.list.explode | - | List(Int8) | - | allowed Int8 counted
+Expr.list.explode | - | List(Null) | - | allowed Null counted
+Expr.list.explode | - | List(String) | - | allowed String counted
+Expr.list.explode | - | List(Time) | - | allowed Time counted
+Expr.list.explode | - | List(UInt128) | - | allowed UInt128 counted
+Expr.list.explode | - | List(UInt16) | - | allowed UInt16 counted
+Expr.list.explode | - | List(UInt32) | - | allowed UInt32 counted
+Expr.list.explode | - | List(UInt64) | - | allowed UInt64 counted
+Expr.list.explode | - | List(UInt8) | - | allowed UInt8 counted
+Expr.list.explode | - | Null | - | allowed Null counted
+Expr.list.explode | - | String | - | allowed String counted
+Expr.list.explode | - | Struct(x: Int64, y: String) | - | allowed Struct(x: Int64, y: String) counted
+Expr.list.explode | - | Time | - | allowed Time counted
+Expr.list.explode | - | UInt128 | - | allowed UInt128 counted
+Expr.list.explode | - | UInt16 | - | allowed UInt16 counted
+Expr.list.explode | - | UInt32 | - | allowed UInt32 counted
+Expr.list.explode | - | UInt64 | - | allowed UInt64 counted
+Expr.list.explode | - | UInt8 | - | allowed UInt8 counted
 Expr.list.first | - | Array(Boolean, 2) | - | refused schema: expected List data type for list operation, got: Array(Boolean, 2)
 Expr.list.first | - | Array(Date, 2) | - | refused schema: expected List data type for list operation, got: Array(Date, 2)
 Expr.list.first | - | Array(Datetime(us), 2) | - | refused schema: expected List data type for list operation, got: Array(Datetime('μs'), 2)

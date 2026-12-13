@@ -111,9 +111,14 @@ const TAKEN_OF_NESTED_VALUES: [&str; 5] = [
 /// documents, in `tests/document/structs.rs`.
 const GIVE_SEVERAL_COLUMNS: [&str; 1] = ["Expr.struct.unnest"];
 
-/// The methods of the `struct` namespace that Polars takes a column of any dtype for: it encodes
-/// a whole number or text as JSON as it does a struct, and the catalogue offers it after a struct.
-const TAKEN_OF_ANY_DTYPE: [&str; 1] = ["Expr.struct.json_encode"];
+/// The methods of the `struct` and the `list` namespaces that Polars takes a column of any dtype
+/// for: `struct.json_encode` encodes a whole number or text as JSON as it does a struct, and
+/// `list.explode` is the native explode of the expression, which gives a column that is no list as
+/// it is, whatever the flags, and an array as `arr.explode` does. The tables measure each after
+/// every class they hold, and the walk and the editor's offers follow them, so the editor offers
+/// each after a column of any such class and not after a column of no class (#237); what the
+/// catalogue claims of each in `accepts`, a struct and a list, is the narrower claim.
+const TAKEN_OF_ANY_DTYPE: [&str; 2] = ["Expr.struct.json_encode", "Expr.list.explode"];
 
 /// The methods that read a time zone a `Datetime` has: Polars refuses the sample's `ts`, which has
 /// none, and the sample's `tz` is the column of the group they take.

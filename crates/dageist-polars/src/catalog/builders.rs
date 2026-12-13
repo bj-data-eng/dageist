@@ -149,6 +149,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         Build::Expression(nested_values::arr_count_matches),
     ),
     ("Expr.arr.dot", Build::Expression(nested_values::arr_dot)),
+    ("Expr.arr.explode", Build::Expression(nested::arr_explode)),
     ("Expr.arr.first", Build::Expression(nested::arr_first)),
     ("Expr.arr.get", Build::Expression(nested_values::arr_get)),
     ("Expr.arr.head", Build::Expression(nested_values::arr_head)),
@@ -455,6 +456,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         "Expr.list.drop_nulls",
         Build::Expression(nested::list_drop_nulls),
     ),
+    ("Expr.list.explode", Build::Expression(nested::list_explode)),
     ("Expr.list.first", Build::Expression(nested::list_first)),
     (
         "Expr.list.gather",

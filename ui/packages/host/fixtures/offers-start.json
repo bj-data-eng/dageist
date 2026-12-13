@@ -460,6 +460,21 @@
       "slots": []
     },
     {
+      "entry": "Expr.arr.explode",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method needs the value it applies to before it"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.arr.first",
       "verdict": {
         "kind": "refused",
@@ -2786,6 +2801,21 @@
     },
     {
       "entry": "Expr.list.drop_nulls",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "a method needs the value it applies to before it"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.list.explode",
       "verdict": {
         "kind": "refused",
         "refusal": {

@@ -1080,3 +1080,23 @@ fn the_five_value_methods_are_written_and_read_back_as_the_calls_python_makes() 
         assert_eq!(write(&document).expect("written"), text, "{text}");
     }
 }
+
+/// `list.explode` and `arr.explode` are written as the Polars calls they are, each flag as the
+/// keyword Python takes it by and left out where the call leaves it to its default, and read back
+/// as the document they were written from.
+#[test]
+fn the_two_explodes_are_written_and_read_back_as_the_calls_python_makes() {
+    for text in [
+        "lf.select(pl.col(\"a\").list.explode())\n",
+        "lf.select(pl.col(\"a\").list.explode(empty_as_null=True))\n",
+        "lf.select(pl.col(\"a\").list.explode(keep_nulls=False))\n",
+        "lf.select(pl.col(\"a\").list.explode(empty_as_null=True, keep_nulls=False))\n",
+        "lf.select(pl.col(\"a\").arr.explode())\n",
+        "lf.select(pl.col(\"a\").arr.explode(empty_as_null=True, keep_nulls=False))\n",
+        "lf.select(pl.col(\"a\").list.explode().sum())\n",
+    ] {
+        let document = read(text, TimeZonePolicy::Validate)
+            .unwrap_or_else(|problem| panic!("{text}: {problem:?}"));
+        assert_eq!(write(&document).expect("written"), text, "{text}");
+    }
+}

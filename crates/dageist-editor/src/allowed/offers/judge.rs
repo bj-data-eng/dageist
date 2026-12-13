@@ -421,6 +421,15 @@ pub(super) fn judge(
                 shape = produces.shape;
             }
         }
+        // Polars gives a column that is no list or array as it is by `list.explode`, whatever the
+        // flags, which the tables measured as the elements it gives of a list: as many values, or
+        // one, in the shape of what it follows. The elements of a list or an array are a count.
+        if dageist_catalog::Counting::of(entry, chosen.options)
+            == Some(dageist_catalog::Counting::TheElements)
+            && !dtype.is_nested()
+        {
+            shape = receiver_shape;
+        }
         // The dtype that values are converted to is what the call gives.
         for parameter in entry.parameters() {
             if let Some((_, word)) = chosen
