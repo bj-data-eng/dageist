@@ -813,6 +813,98 @@ fn a_dtype_in_a_zone_outside_the_database_is_read_under_the_policy_the_engine_wa
     }
 }
 
+/// A sort by `document_id` then `timestamp`, descending the first only, and a rename of two fields.
+fn ordered_text() -> String {
+    json!({ "version": 1, "steps": [
+        { "id": "sort", "call": { "entry": "LazyFrame.sort", "arguments": {
+            "by": { "many": [column("document_id"), column("timestamp")] },
+            "descending": { "many": [{ "flag": true }, { "flag": false }] }
+        } } },
+        { "id": "renamed", "call": { "entry": "LazyFrame.rename", "arguments": {
+            "mapping": { "pairs": [
+                [{ "columns": ["document_id"] }, { "string": "id" }],
+                [{ "columns": ["timestamp"] }, { "string": "time" }]
+            ] }
+        } } }
+    ] })
+    .to_string()
+}
+
+#[test]
+fn an_item_and_an_entry_moved_are_edited_by_their_places_and_the_order_follows() {
+    let documents = documents_of(&ordered_text());
+    // The first key of the sort goes after the second, and takes its descending flag along.
+    let answer = edit(
+        documents_clone(&documents),
+        1,
+        json!({ "kind": "moveItem",
+            "item": place(0, "sort", json!([
+                { "kind": "parameter", "name": "by" }, { "kind": "item", "index": 0 }
+            ])),
+            "to": 1 }),
+    )
+    .expect("an answer");
+    assert_eq!(answer["status"], "edited");
+    assert_eq!(answer["revision"], 2);
+    let arguments = &answer["document"]["steps"][0]["call"]["arguments"];
+    let flags: Vec<&Value> = arguments
+        .as_array()
+        .expect("arguments")
+        .iter()
+        .filter(|held| held["parameter"] == "descending")
+        .flat_map(|held| held["value"]["items"].as_array().expect("items"))
+        .collect();
+    assert_eq!(
+        flags,
+        [
+            &json!({ "kind": "flag", "value": false }),
+            &json!({ "kind": "flag", "value": true })
+        ]
+    );
+    let keys: Vec<&str> = arguments
+        .as_array()
+        .expect("arguments")
+        .iter()
+        .filter(|held| held["parameter"] == "by")
+        .flat_map(|held| held["value"]["items"].as_array().expect("items"))
+        .filter_map(|item| item["start"]["call"]["arguments"][0]["value"]["names"][0].as_str())
+        .collect();
+    assert_eq!(keys, ["timestamp", "document_id"]);
+    // The second entry of the rename goes first, by its value.
+    let answer = edit(
+        documents_clone(&documents),
+        1,
+        json!({ "kind": "moveEntry",
+            "entry": place(1, "renamed", json!([
+                { "kind": "parameter", "name": "mapping" }, { "kind": "value", "index": 1 }
+            ])),
+            "to": 0 }),
+    )
+    .expect("an answer");
+    assert_eq!(answer["status"], "edited");
+    let entries = &answer["document"]["steps"][1]["call"]["arguments"][0]["value"]["entries"];
+    let names: Vec<&str> = entries
+        .as_array()
+        .expect("entries")
+        .iter()
+        .filter_map(|entry| entry["key"]["names"][0].as_str())
+        .collect();
+    assert_eq!(names, ["timestamp", "document_id"]);
+    // A position that is no entry's is refused, and the engine says so.
+    let answer = edit(
+        documents_clone(&documents),
+        1,
+        json!({ "kind": "moveEntry",
+            "entry": place(1, "renamed", json!([
+                { "kind": "parameter", "name": "mapping" }, { "kind": "key", "index": 0 }
+            ])),
+            "to": 2 }),
+    )
+    .expect("an answer");
+    assert_eq!(answer["status"], "refused");
+    assert_eq!(answer["problem"]["kind"], "outOfRange");
+}
+
 #[test]
 fn every_edit_the_engine_makes_is_a_request_the_host_reads() {
     // Each request, written out as the view sends it, reads; applying them is the engine's own.
@@ -827,6 +919,7 @@ fn every_edit_the_engine_makes_is_a_request_the_host_reads() {
         json!({ "kind": "setForItem", "call": step_place(0, "sort"), "parameter": "descending", "item": 0, "value": { "kind": "flag", "value": true } }),
         json!({ "kind": "insertItem", "list": step_place(0, "sort"), "at": 0, "item": { "kind": "columns", "names": ["a"] } }),
         json!({ "kind": "removeItem", "item": step_place(0, "sort") }),
+        json!({ "kind": "moveItem", "item": step_place(0, "sort"), "to": 0 }),
         json!({ "kind": "insertTest", "list": step_place(0, "sort"), "at": 0 }),
         json!({ "kind": "insertGroup", "list": step_place(0, "sort"), "at": 0, "entry": "polars.any_horizontal" }),
         json!({ "kind": "groupItems", "list": step_place(0, "sort"), "entry": "polars.all_horizontal" }),
@@ -837,6 +930,7 @@ fn every_edit_the_engine_makes_is_a_request_the_host_reads() {
         json!({ "kind": "insertEntry", "pairs": step_place(0, "sort"), "at": 0,
             "key": { "kind": "columns", "names": ["a"] }, "value": { "kind": "string", "value": "b" } }),
         json!({ "kind": "removeEntry", "entry": step_place(0, "sort") }),
+        json!({ "kind": "moveEntry", "entry": step_place(0, "sort"), "to": 0 }),
         json!({ "kind": "setStart", "expression": step_place(0, "sort"), "start": { "kind": "field", "name": "a" } }),
         json!({ "kind": "startWith", "expression": step_place(0, "sort"), "entry": "polars.when" }),
         json!({ "kind": "wrapChain", "place": step_place(0, "sort"), "entry": "polars.coalesce" }),

@@ -1248,6 +1248,8 @@ export type EditRequest =
       readonly item: ValueRequest;
     }
   | { readonly kind: 'removeItem'; readonly item: EditPlace }
+  /** The item at `item` moved to the position `to` among the items of its list. */
+  | { readonly kind: 'moveItem'; readonly item: EditPlace; readonly to: number }
   | { readonly kind: 'insertTest'; readonly list: EditPlace; readonly at: number }
   /** A new group of the function `entry`, holding one test, put into the list of conditions at `list`. */
   | {
@@ -1274,6 +1276,8 @@ export type EditRequest =
       readonly value: ValueRequest;
     }
   | { readonly kind: 'removeEntry'; readonly entry: EditPlace }
+  /** The entry of pairs whose key or value is at `entry` moved to the position `to`. */
+  | { readonly kind: 'moveEntry'; readonly entry: EditPlace; readonly to: number }
   | { readonly kind: 'setStart'; readonly expression: EditPlace; readonly start: StartRequest }
   | { readonly kind: 'startWith'; readonly expression: EditPlace; readonly entry: string }
   /**
