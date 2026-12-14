@@ -150,14 +150,15 @@ describe('what the host answers for an edit that was made', () => {
   });
 });
 
-describe('what the host answers for an edit the engine refused', () => {
-  it('is the place, the kind of reason, the words for it and the revision it stays at', () => {
+describe('what the host answers for a list of edits the engine refused at one of them', () => {
+  it('is the place, the kind of reason, the words for it, which edit of the list it was and the revision it stays at', () => {
     expect(decodeEditAnswer(refused)).toEqual({
       status: 'refused',
       revision: 1,
+      index: 1,
       place: { stepIndex: 7, stepId: 'nowhere', path: [] },
-      problem: { kind: 'noStep', steps: 2 },
-      message: 'step "nowhere": there is no such step: the document has 2',
+      problem: { kind: 'noStep', steps: 3 },
+      message: 'step "nowhere": there is no such step: the document has 3',
     });
   });
 

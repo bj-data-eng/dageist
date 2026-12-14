@@ -341,10 +341,11 @@ const readEditAnswer: Decode<EditAnswerView> = readTagged<EditAnswerView>('statu
     }),
   },
   refused: {
-    fields: ['revision', 'place', 'problem', 'message'],
+    fields: ['revision', 'index', 'place', 'problem', 'message'],
     read: (fields, path) => ({
       status: 'refused',
       revision: readField(fields, path, 'revision', readCount),
+      index: readField(fields, path, 'index', readCount),
       place: readField(fields, path, 'place', readPlace),
       problem: readField(fields, path, 'problem', readProblem),
       message: readField(fields, path, 'message', readString),
@@ -364,7 +365,7 @@ export function decodeDocumentState(value: unknown): DocumentStateView {
 /**
  * Reads what the host's `edit_document` command sent.
  *
- * @throws {DecodeError} When it is not an answer to an edit, saying where and why.
+ * @throws {DecodeError} When it is not an answer to a list of edits, saying where and why.
  */
 export function decodeEditAnswer(value: unknown): EditAnswerView {
   return readEditAnswer(value, ROOT);
