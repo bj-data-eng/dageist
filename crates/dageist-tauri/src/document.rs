@@ -428,6 +428,22 @@ pub(crate) enum EditRequest {
     RemoveItem { item: EditPlace },
     /// A new test put into a list of conditions.
     InsertTest { list: EditPlace, at: usize },
+    /// A new group of a function that groups tests put into a list of conditions.
+    InsertGroup {
+        list: EditPlace,
+        at: usize,
+        entry: String,
+    },
+    /// Every test of a list of conditions made the tests of one group.
+    GroupItems { list: EditPlace, entry: String },
+    /// A group taken apart into the list of conditions it stands in.
+    UngroupItem { item: EditPlace },
+    /// A group made a group of another function, with the tests it held.
+    SwapGroup { group: EditPlace, entry: String },
+    /// A further case put into a condition that starts from `when`.
+    InsertCase { condition: EditPlace, at: usize },
+    /// A further case taken away from a condition that starts from `when`.
+    RemoveCase { condition: EditPlace, at: usize },
     /// An entry put into pairs.
     InsertEntry {
         pairs: EditPlace,
@@ -535,6 +551,14 @@ impl EditRequest {
             }
             Self::RemoveItem { item } => document.remove_item(&place(item)?),
             Self::InsertTest { list, at } => document.insert_test(&place(list)?, *at),
+            Self::InsertGroup { list, at, entry } => {
+                document.insert_group(&place(list)?, *at, entry)
+            }
+            Self::GroupItems { list, entry } => document.group_items(&place(list)?, entry),
+            Self::UngroupItem { item } => document.ungroup_item(&place(item)?),
+            Self::SwapGroup { group, entry } => document.swap_group(&place(group)?, entry),
+            Self::InsertCase { condition, at } => document.insert_case(&place(condition)?, *at),
+            Self::RemoveCase { condition, at } => document.remove_case(&place(condition)?, *at),
             Self::InsertEntry {
                 pairs,
                 at,
@@ -786,6 +810,11 @@ pub(crate) enum ProblemView {
     NoStart { entry: &'static str },
     /// A function that takes no expression a chain could be the first value of.
     TakesNoChain { entry: &'static str },
+    /// An expression or entry that is no group of conditions; `entry` is null for an expression
+    /// that starts with no call.
+    NotAGroup { entry: Option<&'static str> },
+    /// An expression that does not start from `when`, as a condition does.
+    NotACondition { entry: Option<&'static str> },
     /// An option Polars refuses every other word of.
     CannotAdd { reason: String },
     /// An option that starts with nothing a document holds: it needs its value.
@@ -797,7 +826,7 @@ pub(crate) enum ProblemView {
 #[cfg(test)]
 impl ProblemView {
     /// Every kind, in the order the contract lists them, for the vocabulary snapshot.
-    pub(crate) const KINDS: [&'static str; 14] = [
+    pub(crate) const KINDS: [&'static str; 16] = [
         "noStep",
         "stepChanged",
         "nothing",
@@ -809,6 +838,8 @@ impl ProblemView {
         "unknownEntry",
         "noStart",
         "takesNoChain",
+        "notAGroup",
+        "notACondition",
         "cannotAdd",
         "needsValue",
         "refused",
@@ -841,6 +872,8 @@ fn problem_view(problem: &EditProblem) -> Result<ProblemView, ErrorView> {
         },
         EditProblem::NoStart { entry } => ProblemView::NoStart { entry },
         EditProblem::TakesNoChain { entry } => ProblemView::TakesNoChain { entry },
+        EditProblem::NotAGroup { entry } => ProblemView::NotAGroup { entry: *entry },
+        EditProblem::NotACondition { entry } => ProblemView::NotACondition { entry: *entry },
         EditProblem::CannotAdd(refusal) => ProblemView::CannotAdd {
             reason: refusal.reason().to_owned(),
         },

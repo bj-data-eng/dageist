@@ -420,6 +420,123 @@ fn a_chain_wrapped_in_a_function_is_its_first_value_and_the_methods_after_it_fol
     );
 }
 
+/// A filter `kept` of two tests, the second a group of two.
+fn filtered_text() -> String {
+    let test = |name: &str, number: i64| {
+        json!({ "expression": { "start": {
+            "entry": "polars.col",
+            "arguments": { "name": { "columns": [name] } }
+        }, "then": [{ "entry": "Expr.gt", "arguments": { "other": { "expression": { "start": {
+            "entry": "polars.lit",
+            "arguments": { "value": { "integer": number } }
+        }, "then": [] } } } }] } })
+    };
+    json!({ "version": 1, "steps": [
+        { "id": "kept", "call": { "entry": "LazyFrame.filter", "arguments": {
+            "predicates": { "many": [
+                test("timestamp", 1),
+                { "expression": { "start": {
+                    "entry": "polars.any_horizontal",
+                    "arguments": { "exprs": { "many": [test("document_id", 2), test("timestamp", 3)] } }
+                }, "then": [] } }
+            ] }
+        } } }
+    ] })
+    .to_string()
+}
+
+fn predicates_of_kept() -> Value {
+    json!([{ "kind": "parameter", "name": "predicates" }])
+}
+
+#[test]
+fn the_tests_of_a_filter_are_grouped_and_a_group_is_taken_apart_through_the_host() {
+    let documents = documents_of(&filtered_text());
+    let make = |revision: u64, edit: Value| {
+        edit_view(
+            &documents,
+            NODE,
+            revision,
+            &serde_json::from_value::<EditRequest>(edit).expect("a request"),
+        )
+        .expect("an answer")
+    };
+    make(
+        1,
+        json!({ "kind": "ungroupItem", "item": place(0, "kept", json!([
+            { "kind": "parameter", "name": "predicates" },
+            { "kind": "item", "index": 1 }
+        ])) }),
+    );
+    let apart = state(&documents);
+    let items = &apart["document"]["steps"][0]["call"]["arguments"][0]["value"]["items"];
+    assert_eq!(items.as_array().map(Vec::len), Some(3));
+    make(
+        2,
+        json!({ "kind": "groupItems", "list": place(0, "kept", predicates_of_kept()),
+            "entry": "polars.all_horizontal" }),
+    );
+    let grouped = state(&documents);
+    assert_eq!(grouped["revision"], 3);
+    let items = &grouped["document"]["steps"][0]["call"]["arguments"][0]["value"]["items"];
+    assert_eq!(items.as_array().map(Vec::len), Some(1));
+    assert_eq!(items[0]["start"]["call"]["entry"], "polars.all_horizontal");
+    let held = &items[0]["start"]["call"]["arguments"][0];
+    assert_eq!(held["parameter"], "exprs");
+    assert_eq!(held["value"]["items"].as_array().map(Vec::len), Some(3));
+    make(
+        3,
+        json!({ "kind": "swapGroup", "group": place(0, "kept", json!([
+            { "kind": "parameter", "name": "predicates" },
+            { "kind": "item", "index": 0 }
+        ])), "entry": "polars.any_horizontal" }),
+    );
+    make(
+        4,
+        json!({ "kind": "insertGroup", "list": place(0, "kept", predicates_of_kept()),
+            "at": 1, "entry": "polars.all_horizontal" }),
+    );
+    let made = state(&documents);
+    let items = &made["document"]["steps"][0]["call"]["arguments"][0]["value"]["items"];
+    assert_eq!(items[0]["start"]["call"]["entry"], "polars.any_horizontal");
+    assert_eq!(items[1]["start"]["call"]["entry"], "polars.all_horizontal");
+}
+
+#[test]
+fn what_is_no_group_is_refused_as_no_group_and_what_is_no_condition_as_no_condition() {
+    let documents = documents_of(&filtered_text());
+    let at = place(
+        0,
+        "kept",
+        json!([
+            { "kind": "parameter", "name": "predicates" },
+            { "kind": "item", "index": 0 }
+        ]),
+    );
+    let answer = edit(
+        documents_clone(&documents),
+        1,
+        json!({ "kind": "ungroupItem", "item": at }),
+    )
+    .expect("an answer");
+    assert_eq!(answer["status"], "refused");
+    assert_eq!(answer["place"], at);
+    assert_eq!(
+        answer["problem"],
+        json!({ "kind": "notAGroup", "entry": "polars.col" })
+    );
+    let answer = edit(
+        documents_clone(&documents),
+        1,
+        json!({ "kind": "insertCase", "condition": at, "at": 0 }),
+    )
+    .expect("an answer");
+    assert_eq!(
+        answer["problem"],
+        json!({ "kind": "notACondition", "entry": "polars.col" })
+    );
+}
+
 #[test]
 fn a_function_that_takes_no_expression_is_refused_as_a_function_that_holds_no_chain() {
     let documents = documents_of(&small_text());
@@ -673,6 +790,12 @@ fn every_edit_the_engine_makes_is_a_request_the_host_reads() {
         json!({ "kind": "insertItem", "list": step_place(0, "sort"), "at": 0, "item": { "kind": "columns", "names": ["a"] } }),
         json!({ "kind": "removeItem", "item": step_place(0, "sort") }),
         json!({ "kind": "insertTest", "list": step_place(0, "sort"), "at": 0 }),
+        json!({ "kind": "insertGroup", "list": step_place(0, "sort"), "at": 0, "entry": "polars.any_horizontal" }),
+        json!({ "kind": "groupItems", "list": step_place(0, "sort"), "entry": "polars.all_horizontal" }),
+        json!({ "kind": "ungroupItem", "item": step_place(0, "sort") }),
+        json!({ "kind": "swapGroup", "group": step_place(0, "sort"), "entry": "polars.all_horizontal" }),
+        json!({ "kind": "insertCase", "condition": step_place(0, "sort"), "at": 0 }),
+        json!({ "kind": "removeCase", "condition": step_place(0, "sort"), "at": 0 }),
         json!({ "kind": "insertEntry", "pairs": step_place(0, "sort"), "at": 0,
             "key": { "kind": "columns", "names": ["a"] }, "value": { "kind": "string", "value": "b" } }),
         json!({ "kind": "removeEntry", "entry": step_place(0, "sort") }),
