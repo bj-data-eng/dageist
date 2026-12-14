@@ -907,7 +907,18 @@ mod tests {
             json!({
                 "kind": "pairs",
                 "key": { "kind": "column" },
-                "value": { "kind": "expression" }
+                "value": { "kind": "expression" },
+                "orOne": null
+            })
+        );
+        // `LazyFrame.cast(dtypes)`: a dtype for each column, or one dtype for every column.
+        assert_eq!(
+            parameter(&view(), "LazyFrame.cast", "dtypes")["kind"],
+            json!({
+                "kind": "pairs",
+                "key": { "kind": "column" },
+                "value": { "kind": "dtype" },
+                "orOne": { "kind": "dtype" }
             })
         );
     }
