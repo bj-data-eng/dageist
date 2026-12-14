@@ -2274,9 +2274,12 @@ changes the dtypes of the table as Polars plans them.
   given two pairs is cast by the last of them, and the walk judges that one. The parameter is a kind of its own,
   `Kind::ColumnDtypes`, because the one parameter takes two shapes: pairs of a column and a dtype, as `rename`'s `mapping`
   takes pairs of a column and a name, or one dtype for every column, which no `Kind::Pairs` holds, and a second parameter
-  `dtype` would not be Python's signature, which the inventory test holds the entry to. The host shows the kind to the view as the
-  pairs, so the view draws a cast as its pairs and draws the one dtype, which `dtypes` holds only where a document or its text
-  form writes it, as pairs of none. A dtype key, a `Schema` and a dtype expression as `dtypes` wait: the step names its columns, as
+  `dtype` would not be Python's signature, which the inventory test holds the entry to. The host shows the kind to the view as
+  pairs of a column and a dtype that also take one dtype, so the view draws a cast in the form its document holds: as its pairs,
+  after the word `each column`, or as `every column → Float64`. The word opens a list that turns one form into the other, by the
+  edit that sets the whole argument, which the engine makes like any other: a cast of pairs becomes a cast of the dtype of its first
+  entry that has one, or of the first dtype the engine lists, and a cast of one dtype becomes pairs with no entry, since one dtype
+  for every column names no column. A dtype key, a `Schema` and a dtype expression as `dtypes` wait: the step names its columns, as
   `drop` does.
   The dtypes a pair is cast to are those a document has a word for, among them a moment and a length of time in each unit and a moment
   in a time zone, and a list: a decimal, a binary, a categorical, an enum, an array and a struct have none, so no document
@@ -3197,7 +3200,8 @@ brings in, while a document runs on the columns it reads.
 - *Parameters.* Each method, function and link of a condition given every parameter the
   engine offers, where a chain did not.
 - *Steps.* Each of the 45 steps of the catalogue as the editor adds it, with what it
-  must be given, and with each parameter the engine offers given in turn; and each call of a
+  must be given, and with each parameter the engine offers given in turn, a parameter of columns and
+  dtypes also as one dtype for every column; and each call of a
   group by, in the step that groups, with what it must be given and with each parameter given.
 - *Refusals.* Each cause the engine gives for a step: a table that is not connected, an
   input that is a table, a step with something still to be picked, one that Polars
