@@ -7,7 +7,7 @@
  * document holds, and each pick is sent as an edit.
  */
 
-import { useCallback, useContext, useRef, useState } from 'react';
+import { useCallback, useContext, useState } from 'react';
 
 import type { Look, Offer, OfferGroup, Tone } from '@dageist/design';
 import { Hint, OfferList, Piece, Popover, Slot } from '@dageist/design';
@@ -702,7 +702,7 @@ function GroupLine({
   const adding = useLineAdding(listPath, group.lines);
   const wording = groupWording(group.word);
   // The group's word, which the list that adds a line at the top of its lines opens beside.
-  const head = useRef<HTMLSpanElement>(null);
+  const [head, setHead] = useState<HTMLSpanElement | null>(null);
   const pick = (picked: GroupWord): void => {
     const change = groupChange(group.word, picked);
     if (change.change === 'swap') void edits.swapGroup(path, change.entry);
@@ -717,7 +717,7 @@ function GroupLine({
         }
         add={headActions.add ? { label: 'Add a line after this group', onPress: onAddAfter } : null}
       >
-        <span ref={head}>
+        <span ref={setHead}>
           <GroupWordSlot
             word={group.word}
             tone={tone}
@@ -728,7 +728,7 @@ function GroupLine({
                 'ink',
                 'at the top of its lines',
                 () => {
-                  if (head.current !== null) adding.open(0, head.current);
+                  if (head !== null) adding.open(0, head);
                 },
                 { id: 'add-first', act: true },
               ),
