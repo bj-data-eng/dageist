@@ -210,6 +210,52 @@ fn a_form_the_catalogue_leaves_out_is_refused_with_its_recorded_reason() {
 }
 
 #[test]
+fn a_reader_of_an_expression_or_a_query_is_refused_as_no_operation_a_step_uses() {
+    refused(
+        "lf.with_columns(pl.col(\"a\").meta.is_column())",
+        (1, 29, 43),
+        |problem| {
+            matches!(
+                problem,
+                Problem::LeftOut {
+                    id: "Expr.meta.is_column",
+                    reason: Reason::NeverOffered
+                }
+            )
+        },
+        "it is no operation a step uses",
+    );
+    refused(
+        "lf.with_columns(pl.col(\"a\").inspect())",
+        (1, 29, 36),
+        |problem| {
+            matches!(
+                problem,
+                Problem::LeftOut {
+                    id: "Expr.inspect",
+                    reason: Reason::NeverOffered
+                }
+            )
+        },
+        "it is no operation a step uses",
+    );
+    refused(
+        "lf.describe()",
+        (1, 4, 12),
+        |problem| {
+            matches!(
+                problem,
+                Problem::LeftOut {
+                    id: "LazyFrame.describe",
+                    reason: Reason::NeverOffered
+                }
+            )
+        },
+        "it is no operation a step uses",
+    );
+}
+
+#[test]
 fn a_call_that_cannot_stand_where_it_is_is_refused_with_the_catalogues_reason() {
     refused(
         "lf.col(\"a\")",
