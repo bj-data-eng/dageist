@@ -252,7 +252,11 @@ export function verbOf(entry: string): Verb | null {
   return VERBS.find((verb) => verbId(verb) === entry) ?? null;
 }
 
-/** Returns the parameters of the step `entry` that can be added to it as options. */
+/**
+ * Returns the parameters of the step `entry` that can be added to it as options. Those of a step
+ * with a head of its own that the head draws are not options; neither are those a step with none
+ * cannot be run without.
+ */
 export function stepOptionParameters(
   catalogue: Catalogue,
   entry: string,
@@ -260,7 +264,12 @@ export function stepOptionParameters(
   const found = catalogue.entries.get(entry);
   if (found === undefined) return [];
   const verb = verbOf(entry);
-  return optionParameters(found, verb === null ? [] : coveredParameters(verb));
+  // A step with no head of its own draws what it cannot be run without in its head, so only the
+  // parameters it can be run without are its options.
+  const required = found.parameters
+    .filter((parameter) => parameter.default.kind === 'required')
+    .map((parameter) => parameter.name);
+  return optionParameters(found, verb === null ? required : coveredParameters(verb));
 }
 
 /**
