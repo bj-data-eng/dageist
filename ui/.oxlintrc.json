@@ -206,6 +206,98 @@
   },
   "overrides": [
     {
+      // A feature (canvas) reaches the others only through the shell, and Tauri only through the host.
+      "files": ["packages/canvas/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@dageist/steps", "@dageist/steps/*"],
+                "message": "A feature never imports another feature; the shell composes them."
+              },
+              {
+                "group": ["@dageist/table", "@dageist/table/*"],
+                "message": "A feature never imports another feature; the shell composes them."
+              },
+              {
+                "group": ["@tauri-apps/**"],
+                "message": "Only @dageist/host may use Tauri; ask the host package for it."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // A feature (steps) reaches the others only through the shell, and Tauri only through the host.
+      "files": ["packages/steps/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@dageist/canvas", "@dageist/canvas/*"],
+                "message": "A feature never imports another feature; the shell composes them."
+              },
+              {
+                "group": ["@dageist/table", "@dageist/table/*"],
+                "message": "A feature never imports another feature; the shell composes them."
+              },
+              {
+                "group": ["@tauri-apps/**"],
+                "message": "Only @dageist/host may use Tauri; ask the host package for it."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // A feature (table) reaches the others only through the shell, and Tauri only through the host.
+      "files": ["packages/table/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@dageist/canvas", "@dageist/canvas/*"],
+                "message": "A feature never imports another feature; the shell composes them."
+              },
+              {
+                "group": ["@dageist/steps", "@dageist/steps/*"],
+                "message": "A feature never imports another feature; the shell composes them."
+              },
+              {
+                "group": ["@tauri-apps/**"],
+                "message": "Only @dageist/host may use Tauri; ask the host package for it."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // Tauri is reached only through @dageist/host, which is the one package allowed to import it.
+      "files": ["apps/**", "packages/design/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@tauri-apps/**"],
+                "message": "Only @dageist/host may use Tauri; ask the host package for it."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       // The build and test configuration runs in Node, not in the webview.
       "files": ["apps/*/vite.config.ts", "vitest.config.ts"],
       "plugins": ["typescript", "import", "unicorn", "jsdoc", "oxc", "node"],
