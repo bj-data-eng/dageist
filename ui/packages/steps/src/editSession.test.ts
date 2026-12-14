@@ -180,6 +180,46 @@ describe('an action made on the document a window drew', () => {
   });
 });
 
+describe('an answer made at an older graph revision than the window has seen', () => {
+  const NEWER = { ...at(2), graphRevision: 5 };
+  const OLDER: EditAnswerView = { status: 'edited', ...at(2), graphRevision: 4 };
+
+  it('is not drawn: the window asks for the document again and draws that', async () => {
+    const { session, record } = sessionOver([OLDER], [at(1), NEWER]);
+    await session.load();
+    session.seeGraph(5);
+    const sent = await session.act(1, [REMOVE]);
+    expect(sent.status).toBe('edited');
+    expect(record.held).toEqual([1, 2]);
+    expect(record.loads).toBe(2);
+    expect(record.broadcast).toEqual([2]);
+  });
+
+  it('is not drawn after a report made at a newer graph revision was', async () => {
+    const { session, record } = sessionOver([OLDER], [{ ...at(1), graphRevision: 5 }, NEWER]);
+    await session.load();
+    await session.act(1, [REMOVE]);
+    expect(record.loads).toBe(2);
+    expect(record.held).toEqual([1, 2]);
+  });
+
+  it('is drawn when it was made at the revision seen or a newer one', async () => {
+    const { session, record } = sessionOver(
+      [
+        { status: 'edited', ...NEWER },
+        { status: 'edited', ...at(3), graphRevision: 6 },
+      ],
+      [at(1)],
+    );
+    await session.load();
+    session.seeGraph(5);
+    await session.act(1, [REMOVE]);
+    await session.act(2, [REMOVE]);
+    expect(record.loads).toBe(1);
+    expect(record.held).toEqual([1, 2, 3]);
+  });
+});
+
 describe('an action that is several edits', () => {
   it('is sent as one request that the host makes whole', async () => {
     const { session, record } = sessionOver([edited(2)]);
