@@ -17,7 +17,7 @@ import { autoUpdate, flip, hide, offset, shift, size, useFloating } from '@float
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { belongsTo, returnTarget } from './popoverTree';
+import { belongsTo, returnTarget, tabLeaves } from './popoverTree';
 import type { Floating } from './popoverTree';
 
 /** The space kept between the panel and its anchor, in pixels. */
@@ -71,6 +71,17 @@ const OPEN: Array<Floating<Node>> = [];
 function focusedElement(): HTMLElement | null {
   const active = document.activeElement;
   return active instanceof HTMLElement && active !== document.body ? active : null;
+}
+
+/** Returns the elements of `panel` that Tab stops at, in order. */
+function tabStops(panel: HTMLElement): HTMLElement[] {
+  const found = panel.querySelectorAll<HTMLElement>(
+    'a[href], button, input, select, textarea, [tabindex]',
+  );
+  return [...found].filter(
+    (element) =>
+      element.tabIndex >= 0 && !element.matches(':disabled') && element.getClientRects().length > 0,
+  );
 }
 
 /** What a popover is placed against and holds. */
@@ -147,17 +158,34 @@ export function Popover({ anchor, onDismiss, children }: PopoverProps): React.JS
         event.preventDefault();
       }
     };
+    // The panel stands at the end of the page, so Tab out of it would go nowhere. As with a menu
+    // button's menu, Tab from its last stop, or Shift+Tab from its first, closes it and goes on
+    // from what opened it: Tab to what follows the opener, Shift+Tab to the opener itself.
+    const onTab = (event: KeyboardEvent): void => {
+      if (event.key !== 'Tab' || panel === null) return;
+      const stops = tabStops(panel);
+      const active = document.activeElement;
+      const at = active instanceof HTMLElement ? stops.indexOf(active) : -1;
+      if (!tabLeaves(event.shiftKey, at, stops.length)) return;
+      const target = opener?.isConnected === true ? opener : anchor;
+      target.focus();
+      // Going forward the browser's own Tab carries on from the opener.
+      if (event.shiftKey) event.preventDefault();
+      onDismiss();
+    };
+    panel?.addEventListener('keydown', onTab);
     panel?.addEventListener('wheel', onWheel, { passive: false });
     document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
     document.addEventListener('focusin', onFocusIn);
     return () => {
       document.removeEventListener('focusin', onFocusIn);
+      panel?.removeEventListener('keydown', onTab);
       panel?.removeEventListener('wheel', onWheel);
       document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [anchor, onDismiss, panel]);
+  }, [anchor, onDismiss, opener, panel]);
 
   // Until it is placed, and while its anchor is scrolled out of view, the panel is transparent
   // and out of the pointer's way. It is not hidden, so that something inside it can take the

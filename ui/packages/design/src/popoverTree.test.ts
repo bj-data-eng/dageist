@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { belongsTo, returnTarget } from './popoverTree';
+import { belongsTo, returnTarget, tabLeaves } from './popoverTree';
 import type { Floating } from './popoverTree';
 
 /** Builds a popover whose panel and anchor hold the named places. */
@@ -71,5 +71,27 @@ describe('returnTarget', () => {
 
   it('has nowhere to put focus when both are gone', () => {
     expect(returnTarget('body', lost, 'gone', 'gone', present)).toBeNull();
+  });
+});
+
+describe('tabLeaves', () => {
+  it('stays inside between tab stops', () => {
+    expect(tabLeaves(false, 0, 3)).toBe(false);
+    expect(tabLeaves(false, 1, 3)).toBe(false);
+    expect(tabLeaves(true, 2, 3)).toBe(false);
+    expect(tabLeaves(true, 1, 3)).toBe(false);
+  });
+
+  it('leaves forward from the last tab stop and back from the first', () => {
+    expect(tabLeaves(false, 2, 3)).toBe(true);
+    expect(tabLeaves(true, 0, 3)).toBe(true);
+    expect(tabLeaves(false, 0, 1)).toBe(true);
+    expect(tabLeaves(true, 0, 1)).toBe(true);
+  });
+
+  it('leaves from anything that is not a tab stop', () => {
+    expect(tabLeaves(false, -1, 3)).toBe(true);
+    expect(tabLeaves(true, -1, 3)).toBe(true);
+    expect(tabLeaves(false, 0, 0)).toBe(true);
   });
 });
