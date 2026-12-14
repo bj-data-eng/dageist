@@ -14,7 +14,7 @@ import { useMemo } from 'react';
 import { cx } from '@dageist/design';
 import type { DocumentStepView } from '@dageist/host';
 
-import { dragSettingsFor } from './Chain';
+import { dragSettingsFor, pointerOnly } from './Chain';
 import { useCatalogue } from './EngineProvider';
 import type { PreparedStep } from './model/report';
 import { stepColour, stepHead } from './verbs';
@@ -127,7 +127,7 @@ export function StepNavigator({
   onMove,
   onOpen,
 }: StepNavigatorProps): React.JSX.Element {
-  const settings = useMemo(() => dragSettingsFor(styleNonce), [styleNonce]);
+  const settings = useMemo(() => pointerOnly(dragSettingsFor(styleNonce)), [styleNonce]);
   return (
     <DragDropProvider
       {...settings}

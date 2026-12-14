@@ -13,10 +13,15 @@
  */
 
 import type { Plugins } from '@dnd-kit/abstract';
-import { PointerActivationConstraints, PointerSensor, StyleInjector } from '@dnd-kit/dom';
+import {
+  Accessibility,
+  PointerActivationConstraints,
+  PointerSensor,
+  StyleInjector,
+} from '@dnd-kit/dom';
 import { DragDropProvider } from '@dnd-kit/react';
 import { isSortable, useSortable } from '@dnd-kit/react/sortable';
-import { Fragment, createContext, useCallback, useContext, useState } from 'react';
+import { Fragment, createContext, useCallback, useContext, useMemo, useState } from 'react';
 
 import type { Look, OfferGroup, Tone } from '@dageist/design';
 import type {
@@ -126,6 +131,21 @@ export function dragSettingsFor(styleNonce: string | null): DragSettings {
       ...defaults,
       StyleInjector.configure({ nonce: styleNonce }),
     ],
+  };
+}
+
+/**
+ * Returns `settings` for lists that are dragged by pointer alone. The accessibility plugin
+ * announces keyboard drag instructions and writes `aria-roledescription` and `aria-describedby`
+ * onto the button a thing is picked up by, and a list with no keyboard sensor cannot keep that
+ * promise, so the plugin is left out: the buttons keep their own attributes. Such a list offers
+ * its moves in a menu as well.
+ */
+export function pointerOnly(settings: DragSettings): DragSettings {
+  return {
+    ...settings,
+    plugins: (defaults: Plugins): Plugins =>
+      (settings.plugins?.(defaults) ?? defaults).filter((plugin) => plugin !== Accessibility),
   };
 }
 
@@ -398,7 +418,7 @@ function MethodLink({
             look="plain"
             wrong={wrong}
             names
-            describedAs={`Method ${shown}: swap it, or drag it to another place`}
+            describedAs={`Method ${shown}: swap it for another method`}
             placeholder="Search the methods"
             offers={(typed) =>
               // The parameters the method can be given, then the methods it can be swapped for.
@@ -530,6 +550,7 @@ export function ChainBlocks({
   onRemove,
 }: ChainBlocksProps): React.JSX.Element {
   const settings = useContext(DragSettingsContext);
+  const partSettings = useMemo(() => pointerOnly(settings), [settings]);
   const catalogue = useCatalogue();
   const node = useNode();
   const fresh = useContext(FreshContext);
@@ -660,7 +681,7 @@ export function ChainBlocks({
   const group = `chain:${step.id}:${pathKey(path)}`;
   const methodsDrawn = (
     <DragDropProvider
-      {...settings}
+      {...partSettings}
       onDragEnd={(event) => {
         const dragged = event.operation.source;
         if (event.canceled || !isSortable(dragged)) return;
