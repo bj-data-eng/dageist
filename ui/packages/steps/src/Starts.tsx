@@ -9,12 +9,11 @@
 
 import { useContext } from 'react';
 
-import { Block } from '@dageist/design';
+import type { Fresh } from '@dageist/design';
+import { Block, FreshContext, Line, Lines, PartName, Parts, PartValue } from '@dageist/design';
 import type { CallView, EntryView } from '@dageist/host';
 
 import { useStepAt, useStepEdits } from './editor';
-import type { Fresh } from './Lists';
-import { FreshContext, Line, Lines } from './Lists';
 import { OptionRows, describe, freshKey } from './Parameters';
 import { usePositions } from './positions';
 import { ValueSlot } from './Values';
@@ -94,8 +93,8 @@ function mark(fresh: Fresh, stepId: string, path: Path, opening: Opening): void 
 function Cells({ children }: { readonly children: React.ReactNode }): React.JSX.Element {
   return (
     <>
-      <span className="dg-part-name" />
-      <span className="dg-part-value">{children}</span>
+      <PartName />
+      <PartValue>{children}</PartValue>
     </>
   );
 }
@@ -225,7 +224,7 @@ export function FunctionStart({
     <>
       {name}
       {options}
-      <span className="dg-parts">
+      <Parts>
         <OptionRows
           entry={entry}
           call={call}
@@ -252,7 +251,7 @@ export function FunctionStart({
           around={around}
           layout="cells"
         />
-      </span>
+      </Parts>
       {methods !== null && (
         <Lines>
           <Line>{methods}</Line>

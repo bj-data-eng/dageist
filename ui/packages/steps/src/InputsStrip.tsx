@@ -4,7 +4,7 @@
  * no variables. The host reports them; the view keeps none.
  */
 
-import { Peek } from '@dageist/design';
+import { Ground, Peek } from '@dageist/design';
 
 import { useNode } from './EngineProvider';
 import { inputDetail, inputLines, sourceLines } from './model/inputs';
@@ -13,7 +13,7 @@ import { inputDetail, inputLines, sourceLines } from './model/inputs';
 export function InputsStrip(): React.JSX.Element {
   const node = useNode();
   return (
-    <div className="dg-ground mb-3 flex flex-wrap items-center gap-1.5 text-xs">
+    <Ground className="mb-3 flex flex-wrap items-center gap-1.5 text-xs">
       <span className="pr-1 font-semibold tracking-wide text-muted">Inputs</span>
       <Peek
         describedAs={`Input ${node.source.name}: show what it holds`}
@@ -38,6 +38,6 @@ export function InputsStrip(): React.JSX.Element {
           <span className="text-[11px] text-muted">{inputDetail(input)}</span>
         </Peek>
       ))}
-    </div>
+    </Ground>
   );
 }

@@ -31,21 +31,33 @@ import type {
   ValueRequest,
 } from '@dageist/host';
 import type { Entry, Offer, OfferGroup } from '@dageist/design';
-import { Block, Hint, ManySlot, Piece, Slot, Word } from '@dageist/design';
+import {
+  Block,
+  entriesInView,
+  FreshContext,
+  GivenSelect,
+  Hint,
+  Line,
+  Lines,
+  ManySlot,
+  PartName,
+  PartValue,
+  Piece,
+  Slot,
+  Word,
+} from '@dageist/design';
 
 import type { Asked } from './ask';
 import { useReadTyped } from './ask';
 import { useDrafts, draftKey } from './drafts';
 import { useStepAt, useStepEdits } from './editor';
 import type { Sent } from './editSession';
-import { FreshContext, Line, Lines } from './Lists';
 import {
   DraggableField,
   DraggableRow,
   DraggableRowsContext,
   DraggableThing,
   Ordered,
-  fieldsInView,
   sendReordering,
 } from './Ordered';
 import { useCatalogue, useNode } from './EngineProvider';
@@ -395,7 +407,7 @@ function ColumnsDrawing({
       onDrop={(dropped) => {
         if (dropped.part === 'line') {
           // The fields folded away behind a count are not among those a field is dropped among.
-          const shown = fieldsInView(dropped.element) ?? names.length;
+          const shown = entriesInView(dropped.element) ?? names.length;
           const to = landing(dropped.from, dropped.to, shown);
           if (to !== null) void onMove(dropped.from, to);
         } else if (dropped.part === 'row') {
@@ -1258,9 +1270,8 @@ function EachControl({
           ]
         : kind.words;
     return (
-      <select
+      <GivenSelect
         aria-label={label}
-        className="dg-given"
         value={value}
         onChange={(event) => {
           const word = event.currentTarget.value;
@@ -1273,7 +1284,7 @@ function EachControl({
             {choice.shown}
           </option>
         ))}
-      </select>
+      </GivenSelect>
     );
   }
   return (
@@ -1669,8 +1680,8 @@ function Row({
   if (layout === 'cells') {
     return (
       <>
-        <span className="dg-part-name">{label}</span>
-        <span className="dg-part-value">{children}</span>
+        <PartName>{label}</PartName>
+        <PartValue>{children}</PartValue>
       </>
     );
   }

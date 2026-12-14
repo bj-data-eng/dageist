@@ -10,6 +10,21 @@
 
 export { Block, Equals, Seam, Word } from './Block';
 export type { BlockProps, Look, Tone } from './Block';
+export { FreshContext, Line, Lines } from './Lists';
+export type { Fresh } from './Lists';
+export {
+  Dragged,
+  Dtype,
+  FixedWord,
+  Flow,
+  GRIP,
+  GivenSelect,
+  Ground,
+  Link,
+  PartName,
+  PartValue,
+  Parts,
+} from './Rows';
 export { Hint } from './Hint';
 export type { HintLines, HintProps } from './Hint';
 export { OfferList } from './OfferList';
@@ -22,7 +37,7 @@ export { Piece } from './Piece';
 export type { PieceActions, PieceProps, SideAction } from './Piece';
 export { Popover } from './Popover';
 export type { PopoverProps } from './Popover';
-export { ManySlot, Slot } from './Slot';
+export { ManySlot, Slot, entriesInView } from './Slot';
 export type { Entry, EntryWrapProps, ManySlotProps, SlotProps } from './Slot';
 export { ToggleButton } from './ToggleButton';
 export type { ToggleButtonProps } from './ToggleButton';
