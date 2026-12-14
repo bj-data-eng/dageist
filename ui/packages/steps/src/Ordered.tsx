@@ -7,7 +7,8 @@
  * only draws what is dragged and reports the pick-up and the put-down.
  */
 
-import { PointerActivationConstraints, PointerSensor } from '@dnd-kit/dom';
+import type { Plugins } from '@dnd-kit/abstract';
+import { Accessibility, PointerActivationConstraints, PointerSensor } from '@dnd-kit/dom';
 import { DragDropProvider } from '@dnd-kit/react';
 import { isSortable, useSortable } from '@dnd-kit/react/sortable';
 import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState } from 'react';
@@ -74,12 +75,19 @@ export function Ordered({
   children,
 }: OrderedProps): React.JSX.Element {
   const settings = useContext(DragSettingsContext);
+  // The accessibility plugin writes `aria-pressed`, `aria-grabbed`, `aria-disabled` and more onto
+  // the button a thing is picked up by, which overwrites the button's own state, such as the tick
+  // of a row. These lists leave it out: their buttons keep their own attributes and nothing
+  // around them becomes a tab stop or a button.
+  const plugins = (defaults: Plugins): Plugins =>
+    (settings.plugins?.(defaults) ?? defaults).filter((plugin) => plugin !== Accessibility);
   const [round, setRound] = useState(0);
   return (
     <ListContext.Provider value={list}>
       <DragDropProvider
         key={byPlace ? round : 0}
         {...settings}
+        plugins={plugins}
         onDragEnd={(event) => {
           const dragged = event.operation.source;
           if (event.canceled || !isSortable(dragged)) return;
