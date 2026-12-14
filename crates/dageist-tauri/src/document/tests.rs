@@ -368,7 +368,6 @@ fn a_typed_value_that_starts_an_expression_with_methods_is_retyped_with_its_meth
 
 #[test]
 fn a_chain_wrapped_in_a_function_is_its_first_value_and_the_methods_after_it_follow() {
-    let documents = documents_of(&small_text());
     // `abs` is added after the shift, so that something follows what is wrapped.
     let wrapped = documents_of(&small_text());
     let make = |revision: u64, edit: Value| {
