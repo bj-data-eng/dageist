@@ -10,8 +10,8 @@
 //! `ui/packages/host/src/contract.ts`.
 //!
 //! One command takes every edit, tagged by its kind, so that the check of the revision,
-//! the run of the edited document and the answer are written once, not for each of the
-//! twenty-two edits the engine makes.
+//! the run of the edited document and the answer are written once, not for each edit the
+//! engine makes.
 //!
 //! The document the view receives is not its JSON text: it is a tree of the calls the
 //! document holds, with the words the engine shows each number as, so that the view
