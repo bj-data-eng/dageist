@@ -377,6 +377,7 @@ function TestBlocks({ test, path, frame, remove, add }: TestBlocksProps): React.
               test.column === null || column === null || wrongAt(under(path, { kind: 'start' }))
             }
             openNow={fresh.id === `${step.id}:${pathKey(path)}`}
+            names
             describedAs="The field that is compared"
             placeholder="Search the fields"
             offers={(typed) => [
