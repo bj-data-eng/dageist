@@ -55,7 +55,15 @@ import {
   startsWithEngineWord,
 } from './model/controls';
 import type { Path } from './model/doc';
-import { expressionOf, itemSegment, keySegment, pathKey, under, valueSegment } from './model/doc';
+import {
+  expressionOf,
+  itemSegment,
+  keySegment,
+  listedOf,
+  pathKey,
+  under,
+  valueSegment,
+} from './model/doc';
 import { parameterSegment } from './model/doc';
 import { handlingOf } from './model/edits';
 import { findColumn } from './model/frame';
@@ -478,8 +486,8 @@ const LITERAL_PLACEHOLDERS: Readonly<Record<LiteralType, string>> = {
   float: 'Type a number',
   string: 'Type text',
   date: 'Type a date, such as 2026-03-10',
-  any: 'Type a number or text',
-  anyorlist: 'Type a number or text',
+  any: 'Type a number, text, True or False',
+  anyorlist: 'Type a value, or a list such as [1, 2]',
   duration: 'Type a duration, such as 1mo',
   pattern: 'Type a pattern, such as [aeiou]',
   timeZone: 'Type a time zone, such as Europe/Berlin',
@@ -492,8 +500,8 @@ const LITERAL_WAITING: Readonly<Record<LiteralType, string>> = {
   float: 'number',
   string: 'text',
   date: 'date',
-  any: 'number or text',
-  anyorlist: 'number or text',
+  any: 'number, text or flag',
+  anyorlist: 'value or list',
   duration: 'duration',
   pattern: 'pattern',
   timeZone: 'time zone',
@@ -678,6 +686,7 @@ function OneDrawing({
       return (
         <ValueSlot
           expression={expressionOf(argument)}
+          listed={listedOf(argument)}
           path={path}
           frame={around.frame}
           label={describedAs}

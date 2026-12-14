@@ -19,6 +19,16 @@ import {
 const integer = (value: number): LiteralView => ({ kind: 'integer', value, shown: String(value) });
 const float = (value: number): LiteralView => ({ kind: 'float', value, shown: String(value) });
 const text = (value: string): LiteralView => ({ kind: 'text', value, shown: `"${value}"` });
+const flag = (value: boolean): LiteralView => ({
+  kind: 'flag',
+  value,
+  shown: value ? 'True' : 'False',
+});
+const list = (items: readonly LiteralView[]): LiteralView => ({
+  kind: 'list',
+  items,
+  shown: `[${items.map((item) => item.shown).join(', ')}]`,
+});
 
 const valueOf = (
   type: 'integer' | 'float' | 'string' | 'date' | 'any' | 'anyorlist',
@@ -105,7 +115,63 @@ describe('a typed literal as the argument of a parameter', () => {
     });
   });
 
-  it('is one value of its own kind where the parameter takes a value or a list of them, for no list can be typed', () => {
+  it('is a flag where the parameter takes a value of any type, and no flag for a parameter that takes a number', () => {
+    expect(literalArgument(valueOf('any'), flag(true))).toEqual({ kind: 'flag', value: true });
+    expect(literalArgument(valueOf('anyorlist'), flag(false))).toEqual({
+      kind: 'flag',
+      value: false,
+    });
+    expect(literalArgument(valueOf('integer'), flag(true))).toBeNull();
+    expect(literalArgument(valueOf('float'), flag(true))).toBeNull();
+  });
+
+  it('is a flag as one word of an expression, and a list as one, for a parameter that takes an expression', () => {
+    expect(literalExpression(flag(true))).toEqual({
+      kind: 'expression',
+      expression: { kind: 'literal', literal: { kind: 'flag', value: true } },
+    });
+    expect(
+      literalArgument({ kind: 'expression' }, list([integer(1), text('a'), flag(false)])),
+    ).toEqual({
+      kind: 'expression',
+      expression: {
+        kind: 'literal',
+        literal: {
+          kind: 'list',
+          items: [
+            { kind: 'integer', value: 1 },
+            { kind: 'text', value: 'a' },
+            { kind: 'flag', value: false },
+          ],
+        },
+      },
+    });
+    expect(literalStart(list([integer(1)]))).toEqual({
+      kind: 'literal',
+      literal: { kind: 'list', items: [{ kind: 'integer', value: 1 }] },
+    });
+  });
+
+  it('is a list of the arguments of its items where the parameter takes a value or a list of them, and no list elsewhere', () => {
+    expect(
+      literalArgument(valueOf('anyorlist'), list([integer(1), float(2.5), text('a'), flag(true)])),
+    ).toEqual({
+      kind: 'many',
+      items: [
+        { kind: 'integer', value: 1 },
+        { kind: 'float', value: 2.5 },
+        { kind: 'string', value: 'a' },
+        { kind: 'flag', value: true },
+      ],
+    });
+    expect(literalArgument(valueOf('anyorlist'), list([]))).toEqual({ kind: 'many', items: [] });
+    // A number that is not one is nothing the engine could read, in a list as alone.
+    expect(literalArgument(valueOf('anyorlist'), list([integer(1), float(Number.NaN)]))).toBeNull();
+    expect(literalArgument(valueOf('any'), list([integer(1)]))).toBeNull();
+    expect(literalArgument(valueOf('integer'), list([integer(1)]))).toBeNull();
+  });
+
+  it('is one value of its own kind where the parameter takes a value or a list of them and a value is typed', () => {
     expect(literalArgument(valueOf('anyorlist'), text('a'))).toEqual({
       kind: 'string',
       value: 'a',

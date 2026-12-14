@@ -2885,6 +2885,20 @@ or, for a text the slot does not take, why not. Nothing typed reads as nothing.
   refuses it. A slot that takes a number with a fraction reads a whole number as
   one. A slot that takes a number or text, and an expression, reads a number
   first and the text as typed after it.
+- **A flag** is read as Python writes one, `True` or `False`, with white space
+  around it left out; the text form of a document reads no other case of the
+  words, so `true` is text. It is a `Boolean`, and a slot that takes a number
+  or text, a value of any type or an expression reads it before the text as typed.
+- **A list** is read as Python writes a list of numbers, texts and flags, one
+  deep: square brackets around items apart by commas, each a number as above, a
+  text between double or single quotation marks, or a flag, and a comma may end
+  the list. It is the literal `polars.lit` holds as a list, with the dtype
+  Python gives its items, `List(Int64)` for whole numbers. Python reads one
+  dtype in a list, so items it cannot read as one are refused with its words, in
+  a row of their own before the text. A text that is no such list is only text.
+  Only an expression and the value of `lit` read a list; where a parameter takes
+  a list of whole numbers itself, as the indices of a gather do, the edit that
+  gives it a list typed in holds the list and not the literal.
 - **A duration** is read as Polars reads a duration string, such as `1mo` or
   `2d12h`, by the parser that `dt.offset_by` uses. Given to an expression, as
   `dt.offset_by`'s `by`, `"1d"` is a `String` literal like any other, which the
@@ -2945,6 +2959,16 @@ elsewhere ([Literal::shown](../crates/dageist-editor/src/allowed/literal.rs)):
   editor draws a block that holds text between quotation marks of its own, so
   adding them to the words would show them twice, and escaping is for a Python
   string. A summary has no such drawing, and writes text as a Python string.
+- A flag is `True` or `False`, as Python writes one.
+- A list is its items in square brackets apart by commas, each written as a summary
+  writes it, so a text in a list is quoted and escaped. That is the reading of a
+  typed list. A list a document holds reaches the view item by item, as any value
+  does, and the view lays it out: the first five items and a count of those that
+  follow, `[1, 2, 3, 4, 5, … 2 more]`, drawn in the colour of a value. A number
+  keeps the engine's words, and a flag is `True`, `False` or, where it holds none,
+  `None`. A text is its words as they are, between quotation marks the view writes
+  into the line and with nothing escaped, as a text block holds them; one longer
+  than 24 characters is cut with an ellipsis so that the line keeps its room.
 
 The comparisons a test makes are the catalogue's entries `Expr.eq`, `Expr.ne`,
 `Expr.gt`, `Expr.ge`, `Expr.lt` and `Expr.le`, which the engine lists in the order
@@ -3128,22 +3152,9 @@ Today the declared gaps are these:
 - The value of a keyword constraint of a filter, which the engine walks and names no position
   for, so the editor cannot ask what may stand there
   ([#179](https://github.com/bj-data-eng/dageist/issues/179)).
-- A flag typed in. A document may hold one as the value of `lit`, but the host
-  reads typed text as a number or as text and never as a flag, so the editor has
-  no way to type one ([#177](https://github.com/bj-data-eng/dageist/issues/177)).
-- A list typed in. A document may hold one as the value of `lit` or as what `is_in` looks up, but the host
-  reads typed text as one number or text and never as a list, so the editor has no way to type one, and a
-  list a document holds is drawn by the literal control, which shows one number or text, so the value is drawn as its
-  empty label, marked wrong. The census lists it as a typed value of the class `List(Int64)`, the grid test runs a start
-  of it, and the view declares both gaps in `limits.ts`; no list editor is drawn.
-- A flag a document holds as the value of `lit`, which the editor does not show.
-  The start is drawn as a function and its value by the literal control, which
-  shows a number or text, so the value is drawn as its empty label, marked wrong
-  ([#177](https://github.com/bj-data-eng/dageist/issues/177)). The grid test runs a
-  start of it and finds a method can be added after it.
 - The dtypes of a chain that gives several columns, which the editor does not show:
-  it shows the dtype after a chain only where it is one column
-  ([#177](https://github.com/bj-data-eng/dageist/issues/177)).
+  it shows the dtype after a chain only where it is one column, and waits for the engine to
+  report them ([#419](https://github.com/bj-data-eng/dageist/issues/419)).
 
 A document holds a number, text, a flag or a list of them as the value of `lit` and no other value
 typed in: a date, a time, a moment or a length of time is not a literal a document

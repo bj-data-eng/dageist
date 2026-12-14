@@ -7,7 +7,7 @@ import { decodeCensus } from '../../../host/test-support/census';
 import type { Census } from '../../../host/test-support/census';
 import { compareCensus, planFor } from '../../test-support/census-plans';
 import { sorted } from '../../test-support/sorted';
-import { GAPS, coverKey } from './limits';
+import { GAPS } from './limits';
 
 // Every variant the step editor has to handle, as the host writes them from the Rust types, held
 // against what the editor can draw. A variant the engine or the host gains reaches the census, and
@@ -84,20 +84,12 @@ describe('the census the host wrote', () => {
     expect(compareCensus(planned, GAPS)).toEqual({ undeclared: [], stale: [] });
   });
 
-  it('shows the gaps of a flag a document holds typed in, which the host cannot type and the editor does not show', () => {
-    // The document holds a number, text or a flag as the value of `lit`; the host reads typed text as
-    // a number or text, and the literal control shows a number or text. A date, a time, a moment or
-    // a length of time is not held by a document.
-    expect(sorted([...planned.gaps.keys()])).toEqual([
-      'shown literal flag',
-      'shown literal list',
-      'shown resolution several',
-      'typed flag',
-      'typed list',
-    ]);
-    expect(
-      census.typedValues.filter((value) => !value.readable).map((value) => value.literal),
-    ).toEqual(['flag', 'list']);
+  it('shows the one gap that is left: the dtypes of an expression that gives several columns', () => {
+    // The document holds a number, text, a flag or a list as the value of `lit`; the host reads typed
+    // text as each of them, and the literal control shows each. A date, a time, a moment or a length
+    // of time is not held by a document.
+    expect(sorted([...planned.gaps.keys()])).toEqual(['shown resolution several']);
+    expect(census.typedValues.filter((value) => !value.readable)).toEqual([]);
   });
 
   it('lists the families the view decodes and decides on', () => {
@@ -248,15 +240,13 @@ describe('a family of variants the census gains that the editor lacks', () => {
     ]);
   });
 
-  it('shows the flag as not shown and an expression of several columns as one that has no dtype shown', () => {
-    expect(planned.gaps.get('shown literal flag')).toEqual({ kind: 'shown', what: 'literal flag' });
+  it('shows an expression of several columns as one that has no dtype shown, and no value a document holds as one that is not shown', () => {
     expect(planned.gaps.get('shown resolution several')).toEqual({
       kind: 'shown',
       what: 'resolution several',
     });
-    expect(planned.gaps.get('shown literal list')).toEqual({ kind: 'shown', what: 'literal list' });
-    // Nothing else the census holds is a value that the editor leaves unshown.
-    expect([...planned.gaps.values()].filter((gap) => gap.kind === 'shown')).toHaveLength(3);
+    // A flag and a list of values a document holds are shown, so nothing else is left unshown.
+    expect([...planned.gaps.values()].filter((gap) => gap.kind === 'shown')).toHaveLength(1);
   });
 });
 
@@ -272,26 +262,27 @@ describe('a gap that goes stale when the editor draws what it lacked', () => {
   });
 });
 
-describe('a gap that is declared and the census does not show', () => {
-  it('fails the check where no flag is a typed value of the census, so that the declared gap is stale', () => {
-    const without: Census = {
+describe('a gap that appears when the host stops reading what the editor types', () => {
+  it('finds a gap for a flag and for a list that the host reads no typed text as', () => {
+    const unreadable: Census = {
       ...census,
-      typedValues: census.typedValues.filter((value) => value.literal !== 'flag'),
-      starts: census.starts.filter(
-        (start) => !(start.kind === 'typed' && start.literal === 'flag'),
+      typedValues: census.typedValues.map((value) =>
+        value.literal === 'flag' || value.literal === 'list'
+          ? { ...value, readable: false }
+          : value,
       ),
     };
-    const run = planFor(without);
 
-    expect(compareCensus(run, GAPS)).toEqual({
-      undeclared: [],
-      stale: ['shown literal flag', 'typed flag'],
+    expect(compareCensus(planFor(unreadable), GAPS)).toEqual({
+      undeclared: ['typed flag', 'typed list'],
+      stale: [],
     });
   });
 
-  it('declares the flag once, with its reason', () => {
-    const flags = GAPS.filter((gap) => coverKey(gap.cover) === 'typed flag');
-    expect(flags).toHaveLength(1);
-    expect(flags[0]?.reason).toContain('never as a flag');
+  it('finds no gap for a flag and a list that the host reads, which are typed values of the census', () => {
+    const kinds = census.typedValues.map((value) => value.literal);
+    expect(kinds).toEqual(['integer', 'float', 'text', 'flag', 'list']);
+    expect(census.typedValues.every((value) => value.readable)).toBe(true);
+    expect(GAPS.filter((gap) => gap.cover.kind === 'typed')).toEqual([]);
   });
 });

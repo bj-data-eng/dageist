@@ -252,6 +252,44 @@ fn an_argument_is_set_from_what_the_view_sends_and_the_next_edit_follows_the_new
 }
 
 #[test]
+fn a_flag_and_a_list_the_view_sends_as_a_literal_are_held_as_the_value_of_lit() {
+    let argument_after = |literal: Value| {
+        let documents = documents_of(&small_text());
+        let sent = invoke_on(
+            documents,
+            "edit_document",
+            json!({ "revision": 1, "edit": {
+                "kind": "setArgument",
+                "place": place(1, "earlier", shifted_by()),
+                "value": { "kind": "expression", "expression": {
+                    "kind": "literal", "literal": literal
+                } }
+            } }),
+        )
+        .expect("an answer");
+        sent["document"]["steps"][1]["call"]["arguments"][0]["value"]["entries"][0]["value"]
+            ["links"][0]["arguments"][0]["value"]["start"]["call"]["arguments"][0]["value"]
+            .clone()
+    };
+    assert_eq!(
+        argument_after(json!({ "kind": "flag", "value": true })),
+        json!({ "kind": "flag", "value": true })
+    );
+    assert_eq!(
+        argument_after(json!({ "kind": "list", "items": [
+            { "kind": "integer", "value": 1 },
+            { "kind": "text", "value": "a" },
+            { "kind": "flag", "value": false }
+        ] })),
+        json!({ "kind": "many", "items": [
+            { "kind": "integer", "shown": "1" },
+            { "kind": "string", "value": "a" },
+            { "kind": "flag", "value": false }
+        ] })
+    );
+}
+
+#[test]
 fn a_method_inserted_where_the_report_says_it_stands_gets_the_default_the_tables_allow() {
     let documents = documents_of(&small_text());
     let standing = json!({

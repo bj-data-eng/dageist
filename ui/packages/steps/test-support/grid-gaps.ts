@@ -22,6 +22,8 @@ import gridFixture from '../../host/fixtures/offers-grid.json';
 import nodeInputsFixture from '../../host/fixtures/node-inputs.json';
 import typedDateFixture from '../../host/fixtures/typed-date.json';
 import typedExpressionFixture from '../../host/fixtures/typed-expression.json';
+import typedFlagFixture from '../../host/fixtures/typed-flag.json';
+import typedListFixture from '../../host/fixtures/typed-list.json';
 import typedSampleValuesFixture from '../../host/fixtures/typed-sample-values.json';
 import typedWholeFixture from '../../host/fixtures/typed-whole.json';
 import { decodeCensus } from '../../host/test-support/census';
@@ -64,7 +66,7 @@ function valueAfter(
 
 /**
  * What the engine reads typed text as, by the kind of start it makes: the readings the host wrote
- * for a whole number, for a number with a fraction, for text and for a date, each with the class of
+ * for a whole number, for a number with a fraction, for text, a date, a flag and a list, each with the class of
  * dtype the engine gave it and the text typed to make it.
  */
 const TYPED: ReadonlyMap<
@@ -82,6 +84,8 @@ function typedReadings(): ReadonlyMap<
     typedWholeFixture,
     typedExpressionFixture,
     typedDateFixture,
+    typedFlagFixture,
+    typedListFixture,
     ...Object.values(typedSampleValuesFixture),
   ];
   for (const fixture of fixtures) {
@@ -96,7 +100,7 @@ function typedReadings(): ReadonlyMap<
   return made;
 }
 
-/** Returns the kind of start a typed number or text makes. */
+/** Returns the kind of start a typed number, text, flag or list makes. */
 function typedStartOf(literal: LiteralView): StartKind {
   switch (literal.kind) {
     case 'integer':
@@ -105,6 +109,27 @@ function typedStartOf(literal: LiteralView): StartKind {
       return 'typedFloat';
     case 'text':
       return 'typedText';
+    case 'flag':
+      return 'typedFlag';
+    case 'list':
+      return 'typedList';
+    default:
+      return literal satisfies never;
+  }
+}
+
+/** Returns the argument a document holds for a literal the engine read. */
+function argumentOf(literal: LiteralView): ArgumentView {
+  switch (literal.kind) {
+    case 'integer':
+    case 'float':
+      return { kind: literal.kind, shown: literal.shown };
+    case 'text':
+      return { kind: 'string', value: literal.value };
+    case 'flag':
+      return { kind: 'flag', value: literal.value };
+    case 'list':
+      return { kind: 'many', items: literal.items.map(argumentOf) };
     default:
       return literal satisfies never;
   }
@@ -115,49 +140,12 @@ function typedStart(kind: StartKind): Start {
   const found = TYPED.get(kind);
   if (found === undefined) throw new Error(`the host wrote no reading of ${kind}`);
   const { literal, dtypes } = found;
-  const value: ArgumentView =
-    literal.kind === 'text'
-      ? { kind: 'string', value: literal.value }
-      : { kind: literal.kind, shown: literal.shown };
+  const value = argumentOf(literal);
   return {
     kind,
     name: literal.shown,
     expression: chain(calls(lit(value))),
     leads: valueAfter(dtypes, 'one'),
-  };
-}
-
-/**
- * The start that holds a flag typed in, which the host reads no typed text as: the class of dtype
- * it leads to is the one the census gives a flag a document holds.
- */
-function typedFlagStart(): Start {
-  const flag = census.typedValues.find((value) => value.literal === 'flag');
-  if (flag === undefined || flag.dtype === null) {
-    throw new Error('the census holds no flag typed in, or gives it no dtype');
-  }
-  return {
-    kind: 'typedFlag',
-    name: 'true',
-    expression: chain(calls(lit({ kind: 'flag', value: true }))),
-    leads: valueAfter(new Set([flag.dtype]), 'one'),
-  };
-}
-
-/**
- * The start that holds a list typed in, which the host reads no typed text as: the class of dtype
- * it leads to is the one the census gives a list of whole numbers a document holds.
- */
-function typedListStart(): Start {
-  const list = census.typedValues.find((value) => value.literal === 'list');
-  if (list === undefined || list.dtype === null) {
-    throw new Error('the census holds no list typed in, or gives it no dtype');
-  }
-  return {
-    kind: 'typedList',
-    name: '[1]',
-    expression: chain(calls(lit({ kind: 'many', items: [{ kind: 'integer', shown: '1' }] }))),
-    leads: valueAfter(new Set([list.dtype]), 'one'),
   };
 }
 
@@ -198,8 +186,8 @@ export const STARTS: readonly Start[] = [
   typedStart('typedInteger'),
   typedStart('typedFloat'),
   typedStart('typedText'),
-  typedFlagStart(),
-  typedListStart(),
+  typedStart('typedFlag'),
+  typedStart('typedList'),
   // What a function gives is the engine's to say, so a function leads to every value place.
   ...FUNCTIONS.map((entry): Start => ({
     kind: 'function',

@@ -29,8 +29,8 @@
 //! or a column compared with a null, and [`rule_forbids_a_repeated_pair_of_key_names`](dageist_catalog::allowed::rule_forbids_a_repeated_pair_of_key_names)
 //! for a join's key that makes a pair of output names again.
 //!
-//! [`read_typed`] answers what a text typed into a slot is: a number, a date, a
-//! duration or text, as the engine reads it, with the dtype Polars gives it.
+//! [`read_typed`] answers what a text typed into a slot is: a number, a flag, a list of
+//! them and text, a date or a duration, as the engine reads it, with the dtype Polars gives it.
 
 mod candidates;
 mod fields;

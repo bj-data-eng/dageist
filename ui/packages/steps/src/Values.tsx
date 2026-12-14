@@ -54,7 +54,7 @@ import {
   linesPath,
   removalOf,
 } from './model/conditions';
-import type { ExpressionView, Path, TestView } from './model/doc';
+import type { ExpressionView, Path, TestView, Typed } from './model/doc';
 import {
   expressionOf,
   isWithin,
@@ -76,7 +76,7 @@ import {
   listArgument,
   literalExpression,
 } from './model/requests';
-import type { WordShape } from './model/words';
+import type { ValueDrawing, WordShape } from './model/words';
 import {
   OFFERED_INPUTS,
   actionsOf,
@@ -96,6 +96,11 @@ export function useIsWrongAt(): (path: Path) => boolean {
 export interface ValueSlotProps {
   /** What the document holds, or `null` where it holds nothing there yet. */
   readonly expression: ExpressionView | null;
+  /**
+   * What the document holds there when it is a list, which a parameter that takes a list of whole
+   * numbers holds itself and not as an expression; it is drawn as the one word it is shown by.
+   */
+  readonly listed?: Typed | null | undefined;
   /** The way to the value in the step, or `null` for one that is not in the document yet. */
   readonly path: Path | null;
   readonly frame: Frame;
@@ -129,6 +134,7 @@ function literalBlock(shown: string, text: boolean): { label: string; look: Look
  */
 export function ValueSlot({
   expression,
+  listed = null,
   path,
   frame,
   label,
@@ -145,7 +151,11 @@ export function ValueSlot({
   const edits = useStepEdits();
   const step = useStepAt();
   const list = useListState();
-  const drawing = valueDrawing(expression, path !== null);
+  // A list the parameter holds itself is one word, after which no method can be added.
+  const drawing: ValueDrawing =
+    expression === null && listed !== null
+      ? { drawn: 'word', shape: listed }
+      : valueDrawing(expression, path !== null);
   // The piece a method is being added after, while the list of methods is open.
   const [inserting, setInserting] = useState<HTMLElement | null>(null);
   // What may stand here, as the engine says of the place: the functions that may start an

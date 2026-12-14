@@ -19,7 +19,7 @@ export function cellText(cell: string | null): string {
   return cell ?? NULL_DASH;
 }
 
-/** How a number, text, duration, pattern, path or time zone typed in is shown by what the document holds there. */
+/** How a number, text, flag, list, duration, pattern, path or time zone typed in is shown by what the document holds there. */
 export interface Shown {
   /** Whether it is drawn as text, between quotation marks. */
   readonly text: boolean;
@@ -27,10 +27,63 @@ export interface Shown {
   readonly shown: string;
 }
 
+/** The words a flag is shown as, as the engine writes one: Python's. */
+const FLAG_WORDS = { true: 'True', false: 'False', none: 'None' } as const;
+
+/** How many items of a list are shown before the rest are counted. */
+export const LIST_ITEMS_SHOWN = 5;
+
+/** The longest text of a list's item that is shown whole. */
+const LIST_TEXT_SHOWN = 24;
+
+/** Returns the item of a list as one word, or `null` where it is not one a list typed in holds. */
+function itemWord(item: ArgumentView): string | null {
+  switch (item.kind) {
+    case 'integer':
+    case 'float':
+      return item.shown;
+    case 'string': {
+      const cut =
+        item.value.length > LIST_TEXT_SHOWN
+          ? `${item.value.slice(0, LIST_TEXT_SHOWN)}…`
+          : item.value;
+      return `"${cut}"`;
+    }
+    case 'flag':
+      return item.value === null
+        ? FLAG_WORDS.none
+        : item.value
+          ? FLAG_WORDS.true
+          : FLAG_WORDS.false;
+    default:
+      // A list holds numbers, texts and flags, and no list or expression.
+      return null;
+  }
+}
+
+/**
+ * Returns a list typed in as one line in square brackets, each item as the engine wrote it, a text
+ * between quotation marks, and, where more follow the first few, how many: `[1, 2, 3, 4, 5, … 2 more]`.
+ * It is `null` where an item is not a number, text or flag.
+ */
+function listLine(items: readonly ArgumentView[]): string | null {
+  const words: string[] = [];
+  for (const item of items) {
+    const word = itemWord(item);
+    if (word === null) return null;
+    words.push(word);
+  }
+  const rest = words.length - LIST_ITEMS_SHOWN;
+  const shown = words.slice(0, LIST_ITEMS_SHOWN);
+  if (rest > 0) shown.push(`… ${String(rest)} more`);
+  return `[${shown.join(', ')}]`;
+}
+
 /**
  * Returns how an argument that holds something typed in is shown, or `null` where it holds nothing
- * the editor shows: no argument, a time zone that is none, and a kind of argument that is not typed
- * in. A flag is one of them, so a flag typed in as a value is not shown (#177).
+ * the editor shows: no argument, a flag that is unset, a time zone that is none, a list that holds
+ * more than numbers, texts and flags, and a kind of argument that is not typed in. A flag is its
+ * word, and a list its first values in brackets, in the colour of a value and not of a text.
  */
 export function shownOf(argument: ArgumentView | undefined): Shown | null {
   switch (argument?.kind) {
@@ -39,6 +92,14 @@ export function shownOf(argument: ArgumentView | undefined): Shown | null {
       return { text: false, shown: argument.shown };
     case 'string':
       return { text: true, shown: argument.value };
+    case 'flag':
+      return argument.value === null
+        ? null
+        : { text: false, shown: argument.value ? FLAG_WORDS.true : FLAG_WORDS.false };
+    case 'many': {
+      const line = listLine(argument.items);
+      return line === null ? null : { text: false, shown: line };
+    }
     case 'duration':
     case 'pattern':
     case 'path':

@@ -32,7 +32,7 @@ export function inputArgument(name: string): ValueRequest {
   return expressionArgument({ kind: 'input', name });
 }
 
-/** Returns what a number or text the engine read is, as the one word of an expression. */
+/** Returns what a number, text, flag or list the engine read is, as the one word of an expression. */
 function literalOf(literal: LiteralView): LiteralRequest {
   switch (literal.kind) {
     case 'integer':
@@ -41,6 +41,10 @@ function literalOf(literal: LiteralView): LiteralRequest {
       return { kind: 'float', value: literal.value };
     case 'text':
       return { kind: 'text', value: literal.value };
+    case 'flag':
+      return { kind: 'flag', value: literal.value };
+    case 'list':
+      return { kind: 'list', items: literal.items.map(literalOf) };
     default:
       return literal satisfies never;
   }
@@ -61,6 +65,36 @@ function textOf(literal: LiteralView): string {
   return literal.kind === 'text' ? literal.value : literal.shown;
 }
 
+/** Returns the number a literal holds, or `NaN` where it holds none: text, a flag or a list. */
+function numberOf(literal: LiteralView): number {
+  return literal.kind === 'integer' || literal.kind === 'float' ? literal.value : Number.NaN;
+}
+
+/** Returns what one item of a list the engine read is, as the argument of a value of any type, or `null` where it is none. */
+function itemArgument(literal: LiteralView): ValueRequest | null {
+  switch (literal.kind) {
+    case 'integer':
+    case 'float':
+      return Number.isFinite(literal.value) ? numberArgument(literal.kind, literal.value) : null;
+    case 'text':
+      return { kind: 'string', value: literal.value };
+    case 'flag':
+      return flagArgument(literal.value);
+    case 'list':
+      // A list holds no list.
+      return null;
+    default:
+      return literal satisfies never;
+  }
+}
+
+/** Returns a finite number as the argument of a value of any type: a whole number stays whole, a number with a fraction stays one. */
+function numberArgument(kind: 'integer' | 'float', value: number): ValueRequest {
+  return kind === 'float' || !Number.isSafeInteger(value)
+    ? { kind: 'float', value }
+    : { kind: 'integer', value };
+}
+
 /**
  * Returns `literal` as the argument of a parameter of `kind`: a number for a parameter that takes
  * a number of its type, the text as a duration, a pattern, a path or a time zone where the kind is
@@ -69,7 +103,7 @@ function textOf(literal: LiteralView): string {
  * is nothing to send, and the slot is left as it was.
  */
 export function literalArgument(kind: KindView, literal: LiteralView): ValueRequest | null {
-  const number = literal.kind === 'text' ? Number.NaN : literal.value;
+  const number = numberOf(literal);
   switch (kind.kind) {
     case 'expression':
       return literalExpression(literal);
@@ -81,12 +115,13 @@ export function literalArgument(kind: KindView, literal: LiteralView): ValueRequ
         if (!Number.isFinite(number)) return null;
         return { kind: kind.type, value: number };
       }
-      // A typed value of any type, as `lit` takes: its own kind.
-      if (literal.kind === 'text') return { kind: 'string', value: literal.value };
-      if (!Number.isFinite(number)) return null;
-      return literal.kind === 'float' || !Number.isSafeInteger(number)
-        ? { kind: 'float', value: number }
-        : { kind: 'integer', value: number };
+      // A typed value of any type, as `lit` takes: its own kind, and a list of them where the type takes one.
+      if (literal.kind === 'list') {
+        if (kind.type !== 'anyorlist') return null;
+        const items = literal.items.map(itemArgument);
+        return items.every((item) => item !== null) ? listArgument(items) : null;
+      }
+      return itemArgument(literal);
     case 'duration':
       return { kind: 'duration', text: textOf(literal) };
     case 'pattern':

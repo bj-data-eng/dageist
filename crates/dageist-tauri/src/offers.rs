@@ -267,14 +267,32 @@ impl From<TypedRequest> for Typed {
     }
 }
 
-/// A number or text that a call is given, with the words the engine shows it as: what the view
-/// puts in a block, since the view words no value of its own.
+/// A number, text, flag or list that a call is given, with the words the engine shows it as: what
+/// the view puts in a block, since the view words no value of its own. A list holds the views of
+/// its items, which are none of them a list.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 enum LiteralView {
-    Integer { value: i64, shown: String },
-    Float { value: f64, shown: String },
-    Text { value: String, shown: String },
+    Integer {
+        value: i64,
+        shown: String,
+    },
+    Float {
+        value: f64,
+        shown: String,
+    },
+    Text {
+        value: String,
+        shown: String,
+    },
+    Flag {
+        value: bool,
+        shown: String,
+    },
+    List {
+        items: Vec<LiteralView>,
+        shown: String,
+    },
 }
 
 fn literal_view(literal: &Literal) -> LiteralView {
@@ -290,6 +308,14 @@ fn literal_view(literal: &Literal) -> LiteralView {
         },
         Literal::String(value) => LiteralView::Text {
             value: value.clone(),
+            shown,
+        },
+        Literal::Flag(value) => LiteralView::Flag {
+            value: *value,
+            shown,
+        },
+        Literal::List(items) => LiteralView::List {
+            items: items.iter().map(literal_view).collect(),
             shown,
         },
     }

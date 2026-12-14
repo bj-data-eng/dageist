@@ -169,7 +169,19 @@ pub fn fit(
             }
             _ => None,
         };
-        let given = [(argument.parameter, adapted.unwrap_or(dtype))];
+        // A list of whole numbers typed in is the list a parameter that takes one holds itself,
+        // so the tables are asked of it as the whole numbers it holds.
+        let own_list = matches!(candidate, Candidate::Literal(Literal::List(items))
+            if !items.is_empty() && items.iter().all(|item| matches!(item, Literal::Integer(_))))
+            && argument.entry.parameters().iter().any(|known| {
+                known.name() == argument.parameter && known.takes_a_list_of_whole_numbers()
+            });
+        let asked = if own_list {
+            Representative::Int64
+        } else {
+            adapted.unwrap_or(dtype)
+        };
+        let given = [(argument.parameter, asked)];
         let found = offer(
             argument.entry,
             &place,

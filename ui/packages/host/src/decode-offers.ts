@@ -25,6 +25,7 @@ import type {
 import type { Decode } from './decode';
 import {
   ROOT,
+  readBoolean,
   readField,
   readInteger,
   readList,
@@ -58,6 +59,22 @@ const readLiteral: Decode<LiteralView> = readTagged<LiteralView>('kind', {
     read: (fields, path) => ({
       kind: 'text',
       value: readField(fields, path, 'value', readString),
+      shown: readField(fields, path, 'shown', readString),
+    }),
+  },
+  flag: {
+    fields: ['value', 'shown'],
+    read: (fields, path) => ({
+      kind: 'flag',
+      value: readField(fields, path, 'value', readBoolean),
+      shown: readField(fields, path, 'shown', readString),
+    }),
+  },
+  list: {
+    fields: ['items', 'shown'],
+    read: (fields, path) => ({
+      kind: 'list',
+      items: readField(fields, path, 'items', readList(readLiteral)),
       shown: readField(fields, path, 'shown', readString),
     }),
   },

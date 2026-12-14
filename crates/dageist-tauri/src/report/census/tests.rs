@@ -373,7 +373,7 @@ fn every_start_is_a_field_an_input_a_typed_value_a_function_or_nothing_yet() {
 }
 
 #[test]
-fn a_typed_value_is_a_number_text_flag_or_list_and_the_host_reads_only_the_first_two_kinds() {
+fn a_typed_value_is_a_number_text_flag_or_list_and_the_host_reads_each_of_them() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     let values = typed_values(questions);
@@ -392,8 +392,8 @@ fn a_typed_value_is_a_number_text_flag_or_list_and_the_host_reads_only_the_first
             ("integer", true),
             ("float", true),
             ("text", true),
-            ("flag", false),
-            ("list", false)
+            ("flag", true),
+            ("list", true)
         ]
     );
     // The class Polars gives each, which the readings the host wrote of typed text hold as well.
@@ -405,9 +405,11 @@ fn a_typed_value_is_a_number_text_flag_or_list_and_the_host_reads_only_the_first
 }
 
 #[test]
-fn typed_text_is_never_read_as_a_flag_or_a_moment_the_document_cannot_hold() {
-    // What the host reads of the words that would be a Boolean or a moment is text, in every slot.
-    for text in ["true", "True", "2026-03-10T10:00:00", "10:00:00"] {
+fn typed_text_is_read_as_a_flag_only_as_python_writes_one_and_never_as_a_moment_the_document_cannot_hold()
+ {
+    // What the host reads of the words that would be a moment is text, in every slot, and of a
+    // flag written in any case but Python's.
+    for text in ["true", "TRUE", "2026-03-10T10:00:00", "10:00:00"] {
         for reading in typed_readings_of(text) {
             assert!(
                 ["integer", "float", "text"].contains(&reading.as_str()) || reading == "unread",
@@ -415,6 +417,60 @@ fn typed_text_is_never_read_as_a_flag_or_a_moment_the_document_cannot_hold() {
             );
         }
     }
+}
+
+#[test]
+fn typed_text_is_read_as_a_flag_where_python_writes_one_and_a_list_where_python_writes_one() {
+    for slot in ["expression", "any", "anyorlist"] {
+        assert!(
+            typed_readings_of_in("True", slot).contains(&"flag".to_owned()),
+            "{slot}"
+        );
+    }
+    assert!(typed_readings_of_in("[1, 2]", "expression").contains(&"list".to_owned()));
+    assert!(typed_readings_of_in("[1, 2]", "anyorlist").contains(&"list".to_owned()));
+    // A value of any type takes no list, and a slot of one kind reads neither.
+    assert!(!typed_readings_of_in("[1, 2]", "any").contains(&"list".to_owned()));
+    for slot in ["integer", "float", "string", "date"] {
+        let read = typed_readings_of_in("True", slot);
+        assert!(!read.contains(&"flag".to_owned()), "{slot}: {read:?}");
+    }
+}
+
+/// How the slot named `slot` reads `text`: the kind of literal, or `unread`.
+fn typed_readings_of_in(text: &str, slot: &str) -> Vec<String> {
+    use crate::offers::{TypedRequest, ValueTypeRequest, read_view};
+
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
+    let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
+    let value = |value_type| TypedRequest::Value { value_type };
+    let slot = match slot {
+        "expression" => TypedRequest::Expression,
+        "any" => value(ValueTypeRequest::Any),
+        "anyorlist" => value(ValueTypeRequest::AnyOrList),
+        "integer" => value(ValueTypeRequest::Integer),
+        "float" => value(ValueTypeRequest::Float),
+        "string" => value(ValueTypeRequest::String),
+        "date" => value(ValueTypeRequest::Date),
+        other => panic!("no slot {other}"),
+    };
+    let readings = read_view(text, slot, None, None, questions).expect("read");
+    let readings = serde_json::to_value(readings).expect("readings serialize");
+    readings["readings"]
+        .as_array()
+        .expect("a list")
+        .iter()
+        .map(|reading| {
+            if reading["kind"] == "read" {
+                reading["literal"]["kind"]
+                    .as_str()
+                    .expect("a kind")
+                    .to_owned()
+            } else {
+                "unread".to_owned()
+            }
+        })
+        .collect()
 }
 
 /// How each slot reads `text`: the kind of literal, or `unread`.
@@ -477,6 +533,8 @@ fn every_reading_the_host_wrote_of_typed_text_is_among_the_census_readings() {
         "typed-expression.json",
         "typed-date.json",
         "typed-start-and-argument.json",
+        "typed-flag.json",
+        "typed-list.json",
     ] {
         for reading in committed(file)["readings"].as_array().expect("readings") {
             if reading["kind"] != "read" {
@@ -689,6 +747,8 @@ fn the_words_written_by_hand_are_those_the_host_wrote_in_its_snapshots() {
         "typed-whole.json",
         "typed-expression.json",
         "typed-date.json",
+        "typed-flag.json",
+        "typed-list.json",
     ]
     .iter()
     .flat_map(|file| {

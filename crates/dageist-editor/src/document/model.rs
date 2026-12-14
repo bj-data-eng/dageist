@@ -399,7 +399,7 @@ pub fn literal_expression(literal: &Literal) -> Result<Expression, DocumentRefus
 /// The argument for a parameter of `kind` that holds `literal`, as the
 /// kind holds it: a number for a parameter that takes a number, and text
 /// as a duration, a pattern, a time zone, a path or plain text, as the
-/// parameter's kind says. A whole number that no number holds exactly is
+/// parameter's kind says. A flag is a flag and a list is the list of its items. A whole number that no number holds exactly is
 /// not rounded: it stays a whole number, which [`checked_call`] refuses for a
 /// parameter of numbers. Whether the kind takes the argument is for
 /// [`checked_call`] to say.
@@ -424,6 +424,14 @@ pub fn value_from_literal(literal: &Literal, kind: Kind) -> Value {
         (Literal::String(text), Kind::Path) => Value::Path(text.clone()),
         (Literal::String(text), Kind::Field) => Value::Field(text.clone()),
         (Literal::String(text), _) => Value::String(text.clone()),
+        (Literal::Flag(flag), _) => Value::Flag(Some(*flag)),
+        // A list holds numbers, texts and flags, each as a value of any type holds it.
+        (Literal::List(items), _) => Value::Many(
+            items
+                .iter()
+                .map(|item| value_from_literal(item, Kind::Value(ValueType::Any)))
+                .collect(),
+        ),
     }
 }
 

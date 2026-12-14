@@ -12,7 +12,7 @@ import { GAPS, coverKey, editorLimit } from './limits';
 const catalogue = indexCatalogue(decodeCatalogue(catalogueFixture));
 
 describe('the declared gaps', () => {
-  it('are what a field, a typed value and a condition leave unset, what cannot follow a word, the parameters of a step that are not offered, a flag that cannot be typed and a flag and several dtypes that are not shown', () => {
+  it('are what a field, a typed value and a condition leave unset, what cannot follow a word, the parameters of a step that are not offered and several dtypes that are not shown', () => {
     expect(sorted(GAPS.map((gap) => coverKey(gap.cover)))).toEqual(
       sorted([
         'parameter ChainedThen.when constraints',
@@ -23,15 +23,11 @@ describe('the declared gaps', () => {
         'parameter polars.lit dtype',
         'parameter polars.when constraints',
         'parameter Then.when constraints',
-        'shown literal flag',
-        'shown literal list',
         'shown resolution several',
         'noContext LazyFrame.filter constraints',
         'noContext LazyFrame.remove constraints',
         'stepParameter LazyFrame.join on',
         'stepParameter LazyFrame.sort more_by',
-        'typed flag',
-        'typed list',
       ]),
     );
   });
@@ -54,18 +50,11 @@ describe('the declared gaps', () => {
     }
   });
 
-  it('name the issue that is to show a flag or a list a document holds, to type one and to show the dtypes of several columns', () => {
-    const keys = [
-      'typed flag',
-      'shown literal flag',
-      'typed list',
-      'shown literal list',
-      'shown resolution several',
-    ];
-    for (const gap of GAPS.filter((held) => keys.includes(coverKey(held.cover)))) {
-      expect(gap.reason, coverKey(gap.cover)).toContain('#177');
-    }
-    expect(GAPS.filter((gap) => keys.includes(coverKey(gap.cover)))).toHaveLength(5);
+  it('name the issue of the engine that is to report the dtypes of several columns', () => {
+    const gaps = GAPS.filter((held) => coverKey(held.cover) === 'shown resolution several');
+    expect(gaps).toHaveLength(1);
+    expect(gaps[0]?.reason).toContain('#419');
+    expect(gaps[0]?.reason).not.toContain('#177');
   });
 
   it('are keyed by what they cover, so that two places or two parameters are two gaps', () => {

@@ -114,25 +114,9 @@ export function coverKey(cover: Cover): string {
   }
 }
 
-/** Why no flag can be typed in. */
-const NO_TYPED_FLAG =
-  'a document may hold a flag typed in as the value of lit, which the engine allows, but the host reads typed text as a number or as text and never as a flag, so the editor has no way to type one (#177)';
-
-/** Why a flag a document holds is not shown. */
-const FLAG_NOT_SHOWN =
-  'a flag a document holds typed in as the value of lit is drawn as a function whose value is the literal control, which shows a number or text and no flag, so the value is drawn as its empty label, marked wrong (#177)';
-
-/** Why no list can be typed in. */
-const NO_TYPED_LIST =
-  'a document may hold a list of numbers, texts and flags typed in as the value of lit, as what is_in looks up or, as whole numbers, as the places a gather takes, which the engine allows, but the host reads typed text as one number or text and never as a list, so the editor has no way to type one (#177)';
-
-/** Why a list a document holds is not shown. */
-const LIST_NOT_SHOWN =
-  'a list a document holds typed in as the value of lit, or as the places a gather takes, is drawn as a function whose value is the literal control, which shows one number or text and no list, so the value is drawn as its empty label, marked wrong (#177)';
-
 /** Why the dtypes of an expression that gives several columns are not shown. */
 const SEVERAL_NOT_SHOWN =
-  'the editor shows the dtype after a chain only where it gives one column; the dtypes of a chain that gives several are not shown (#177)';
+  'the editor shows the dtype after a chain only where it gives one column; the dtypes of a chain that gives several are not shown, which waits for the engine to report them (#419)';
 
 /** Why the name of a field of a struct is offered only where the walk reports the fields. */
 const FIELDS_LOST =
@@ -201,10 +185,6 @@ export const GAPS: readonly Gap[] = [
     'constraints',
     'the test of a further case is its predicates; keyword constraints are not drawn',
   ),
-  { cover: { kind: 'typed', literal: 'flag' }, reason: NO_TYPED_FLAG },
-  { cover: { kind: 'shown', what: 'literal flag' }, reason: FLAG_NOT_SHOWN },
-  { cover: { kind: 'typed', literal: 'list' }, reason: NO_TYPED_LIST },
-  { cover: { kind: 'shown', what: 'literal list' }, reason: LIST_NOT_SHOWN },
   { cover: { kind: 'shown', what: 'resolution several' }, reason: SEVERAL_NOT_SHOWN },
 ];
 

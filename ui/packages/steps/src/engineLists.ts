@@ -159,8 +159,8 @@ export function readingRows(
   readings: Asked<readonly PreparedReading[]>,
   onPick: (literal: LiteralView) => void,
 ): Offer[] {
-  const typedRow = (reason: string): Offer =>
-    offer(typed, 'value', '', () => undefined, { id: 'text', look: 'quoted', reason });
+  const typedRow = (reason: string, id = 'text'): Offer =>
+    offer(typed, 'value', '', () => undefined, { id, look: 'quoted', reason });
   switch (readings.state) {
     case 'idle':
       return [];
@@ -170,8 +170,9 @@ export function readingRows(
       return [typedRow(readings.reason)];
     case 'ready':
       return readings.answer.map((reading) => {
-        if (reading.kind === 'unread') return typedRow(reading.reason);
-        const text = reading.literal.kind === 'text';
+        // A text that is read as something else too has a row of its own for each reading.
+        if (reading.kind === 'unread') return typedRow(reading.reason, 'unread');
+        const { kind } = reading.literal;
         return offer(
           reading.literal.shown,
           'value',
@@ -179,7 +180,11 @@ export function readingRows(
           () => {
             onPick(reading.literal);
           },
-          { id: text ? 'text' : 'number', look: text ? 'quoted' : 'plain', reason: reading.reason },
+          {
+            id: kind === 'integer' || kind === 'float' ? 'number' : kind,
+            look: kind === 'text' ? 'quoted' : 'plain',
+            reason: reading.reason,
+          },
         );
       });
     default:

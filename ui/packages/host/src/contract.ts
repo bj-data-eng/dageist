@@ -1159,11 +1159,13 @@ export type EditAnswerView =
       readonly message: string;
     };
 
-/** A number or text that an expression is made of, as an edit sends it. */
+/** A number, text, flag or list that an expression is made of, as an edit sends it. A list holds items that are none of them a list. */
 export type LiteralRequest =
   | { readonly kind: 'integer'; readonly value: number }
   | { readonly kind: 'float'; readonly value: number }
-  | { readonly kind: 'text'; readonly value: string };
+  | { readonly kind: 'text'; readonly value: string }
+  | { readonly kind: 'flag'; readonly value: boolean }
+  | { readonly kind: 'list'; readonly items: readonly LiteralRequest[] };
 
 /** An expression of one word, which an edit puts where an expression stands. */
 export type ExpressionRequest =
@@ -1318,15 +1320,19 @@ export interface PlaceRequest {
 }
 
 /**
- * A number or text the engine reads from what is typed, as a step document writes it, with the
- * words the engine shows it as: a whole number as its digits, a number with a fraction as Python
- * writes it, and text as it is, which the view draws between quotation marks of its own. Mirrors
- * `LiteralView` in crates/dageist-tauri/src/offers.rs.
+ * A number, text, flag or list the engine reads from what is typed, as a step document writes it,
+ * with the words the engine shows it as: a whole number as its digits, a number with a fraction as
+ * Python writes it, text as it is, which the view draws between quotation marks of its own, a flag
+ * as `True` or `False`, and a list in square brackets with its texts quoted. A list holds the
+ * literals of its items, none of which is a list. Mirrors `LiteralView` in
+ * crates/dageist-tauri/src/offers.rs.
  */
 export type LiteralView =
   | { readonly kind: 'integer'; readonly value: number; readonly shown: string }
   | { readonly kind: 'float'; readonly value: number; readonly shown: string }
-  | { readonly kind: 'text'; readonly value: string; readonly shown: string };
+  | { readonly kind: 'text'; readonly value: string; readonly shown: string }
+  | { readonly kind: 'flag'; readonly value: boolean; readonly shown: string }
+  | { readonly kind: 'list'; readonly items: readonly LiteralView[]; readonly shown: string };
 
 /**
  * A value a list holds, which may be picked for a slot: the short name of the dtype of a field or

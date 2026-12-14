@@ -482,3 +482,27 @@ fn a_candidate_fits_the_operand_of_and_and_or_only_where_some_operand_suits_the_
         }
     }
 }
+
+#[test]
+fn a_flag_has_the_class_boolean_and_a_list_has_the_class_python_types_it_as() {
+    let other = argument("Expr.is_in", "other", Representative::Int64);
+    let ints = Literal::List(vec![Literal::Integer(1), Literal::Integer(2)]);
+    let found = fit(&Candidate::Literal(ints.clone()), &other).expect("a class");
+    assert_eq!(found.dtype().name(), "List(Int64)");
+    assert!(found.verdict().is_allowed(), "{found:?}");
+    // A list is what `is_in` looks up, and the text it is not.
+    let text = fit(
+        &Candidate::Literal(Literal::String("[1, 2]".to_owned())),
+        &other,
+    )
+    .expect("a class");
+    assert!(!text.verdict().is_allowed(), "{text:?}");
+    // Python reads no one dtype in a list of whole numbers and text, so it has no class to judge.
+    let mixed = Literal::List(vec![Literal::Integer(1), Literal::String("a".to_owned())]);
+    assert!(fit(&Candidate::Literal(mixed), &other).is_none());
+    // A flag is a Boolean, which `and_` takes after a Boolean.
+    let and = argument("Expr.and_", "others", Representative::Boolean);
+    let flag = fit(&Candidate::Literal(Literal::Flag(true)), &and).expect("a class");
+    assert_eq!(flag.dtype(), Representative::Boolean);
+    assert!(flag.verdict().is_allowed(), "{flag:?}");
+}

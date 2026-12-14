@@ -1,5 +1,5 @@
-//! What a text typed into a slot reads as: a number, a date, a duration or
-//! text, as the engine reads it, with the dtype Polars gives the result.
+//! What a text typed into a slot reads as: a number, a flag, a list, a date, a
+//! duration or text, as the engine reads it, with the dtype Polars gives the result.
 //!
 //! A step document holds a typed value as one of its kinds of argument, so what
 //! the editor needs from the engine is which of them the text it was given is.
@@ -14,6 +14,14 @@
 //!   JSON, which does not carry it exactly past that, and the document is not
 //!   to read back another number than the one that was read. A parameter that
 //!   takes a number with a fraction reads a whole number as one.
+//! - **A flag** as Python writes one, `True` or `False`, with white space around it left out: the
+//!   text form of a step document reads no other word as one. It is a `Boolean`.
+//! - **A list** as Python writes a list of numbers, texts and flags, one deep: square brackets
+//!   around items apart by commas, each a number as above, a text between double or single
+//!   quotation marks, or a flag. It has the dtype Python gives a list of its items, `List` of
+//!   the dtype that types them, and is refused, with Python's words, where Python cannot read
+//!   its items as one dtype. A text that is no such list is read as text only. Only a slot that
+//!   takes a list reads one: an expression, and the value of `lit`.
 //! - **A date** as Polars reads a text as a date when it is given no format:
 //!   `str.to_date` infers it from a fixed list of patterns, and so does this.
 //!   The document holds no date, so the date is carried as the ISO text of the
@@ -117,6 +125,8 @@ pub enum Unread {
     LeadingZero,
     /// It is a number no `f64` holds.
     OutOfRange,
+    /// It is a list whose items Python cannot read as one dtype, for this reason.
+    NotAListOfOneDtype(String),
     /// It is a number with a fraction or an exponent, where a whole number is
     /// wanted.
     NotAWholeNumber,
@@ -139,7 +149,9 @@ impl fmt::Display for Unread {
             Self::TooLargeForAWholeNumber => formatter.write_str(
                 "the whole number is too large to be written exactly; write it with a fraction",
             ),
-            Self::NotADate(reason) | Self::NotADuration(reason) => formatter.write_str(reason),
+            Self::NotADate(reason)
+            | Self::NotADuration(reason)
+            | Self::NotAListOfOneDtype(reason) => formatter.write_str(reason),
         }
     }
 }
@@ -170,6 +182,14 @@ pub fn read_typed(
             let mut readings = Vec::new();
             if let Ok(number) = number(text) {
                 readings.push(Ok(Read::of_literal(number, questions)?));
+            }
+            if let Some(flag) = flag(text) {
+                readings.push(Ok(Read::of_literal(flag, questions)?));
+            }
+            if !matches!(typed, Typed::Value(ValueType::Any))
+                && let Some(list) = list(text)
+            {
+                readings.push(list_reading(list, questions)?);
             }
             readings.push(Ok(Read::of_literal(
                 Literal::String(text.to_owned()),
@@ -248,6 +268,87 @@ fn float_number(text: &str) -> Result<Literal, Unread> {
         WrittenNumber::Float(value) | WrittenNumber::Large(value) => value,
     };
     Ok(Literal::Float(value))
+}
+
+/// The flag `text` is, `True` or `False` as Python writes one.
+fn flag(text: &str) -> Option<Literal> {
+    match text.trim() {
+        "True" => Some(Literal::Flag(true)),
+        "False" => Some(Literal::Flag(false)),
+        _ => None,
+    }
+}
+
+/// The reading of a list typed in: the list with the dtype Python gives its items, or why Python
+/// does not read them as one.
+fn list_reading(
+    list: Literal,
+    questions: QuestionContext<'_>,
+) -> Result<Result<Read, Unread>, EngineError> {
+    match list.list_type() {
+        Some(Err((_, words))) => {
+            questions.request.check()?;
+            Ok(Err(Unread::NotAListOfOneDtype(words)))
+        }
+        _ => Read::of_literal(list, questions).map(Ok),
+    }
+}
+
+/// The list `text` is, written as Python writes a list of numbers, texts and flags, or `None`
+/// where it is no such list.
+fn list(text: &str) -> Option<Literal> {
+    let inner = text.trim().strip_prefix('[')?.strip_suffix(']')?;
+    let mut items = Vec::new();
+    let mut rest = inner.trim_start();
+    while !rest.is_empty() {
+        let (item, after) = list_item(rest)?;
+        items.push(item);
+        let after = after.trim_start();
+        rest = match after.strip_prefix(',') {
+            // A comma may end the list, as Python allows.
+            Some(more) => more.trim_start(),
+            None if after.is_empty() => after,
+            None => return None,
+        };
+    }
+    Some(Literal::List(items))
+}
+
+/// The first item of `text`, a number, a flag or a text between quotation marks, and what follows it.
+fn list_item(text: &str) -> Option<(Literal, &str)> {
+    let first = text.chars().next()?;
+    if first == '"' || first == '\'' {
+        return quoted(text, first);
+    }
+    let end = text.find(',').unwrap_or(text.len());
+    let (word, after) = text.split_at(end);
+    let item = flag(word).or_else(|| number(word.trim()).ok())?;
+    Some((item, after))
+}
+
+/// The text between the quotation marks `quote` that `text` begins with, as Python reads it, and
+/// what follows it.
+fn quoted(text: &str, quote: char) -> Option<(Literal, &str)> {
+    let mut read = String::new();
+    let mut characters = text.char_indices().skip(1);
+    while let Some((at, character)) = characters.next() {
+        match character {
+            found if found == quote => {
+                return Some((Literal::String(read), &text[at + found.len_utf8()..]));
+            }
+            '\\' => {
+                read.push(match characters.next()?.1 {
+                    'n' => '\n',
+                    't' => '\t',
+                    'r' => '\r',
+                    escaped @ ('\\' | '"' | '\'') => escaped,
+                    _ => return None,
+                });
+            }
+            other => read.push(other),
+        }
+    }
+    None
 }
 
 /// The date Polars reads `text` as, with no format given.

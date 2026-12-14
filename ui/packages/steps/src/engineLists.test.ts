@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
 import type { OfferGroup } from '@dageist/design';
-import { decodeCatalogue, decodeWraps } from '@dageist/host';
+import { decodeCatalogue, decodeReadings, decodeWraps } from '@dageist/host';
 
 import catalogueFixture from '../../host/fixtures/catalogue.json';
+import typedFlagFixture from '../../host/fixtures/typed-flag.json';
+import typedListUnreadFixture from '../../host/fixtures/typed-list-unread.json';
+import typedListFixture from '../../host/fixtures/typed-list.json';
 import wrapsValueFixture from '../../host/fixtures/wraps-value.json';
 import type { Maker, Makers } from './engineLists';
-import { listedGroups, wrapFunctions } from './engineLists';
+import { listedGroups, readingRows, wrapFunctions } from './engineLists';
 import { indexCatalogue } from './model/catalogue';
+import { prepareReadings } from './model/offers';
 import type { ListedWord } from './model/words';
 
 /** `true` where a drawing that gives `Given` is accepted for the list of a word of `Kind`. */
@@ -141,5 +145,54 @@ describe('the group of functions that may hold the chain so far', () => {
     const [group] = wrapFunctions(catalogue, { state: 'waiting' }, true, '', () => undefined);
     expect(group?.title).toBe('Put the chain in a function');
     expect(group?.offers.map((offered) => offered.reason)).toEqual(['waiting for the engine']);
+  });
+});
+
+/** The rows that offer what was typed as the engine read it, in the fixture the host wrote. */
+function rowsOf(typed: string, fixture: unknown, starts = false) {
+  return readingRows(
+    typed,
+    { state: 'ready', answer: prepareReadings(decodeReadings(fixture), starts) },
+    () => undefined,
+  );
+}
+
+describe('the rows that offer what was typed as the engine read it', () => {
+  it('has a row for a flag, in the colour of a value, and one for the text, each by its own id', () => {
+    const rows = rowsOf('True', typedFlagFixture);
+    expect(rows.map((row) => [row.id, row.label, row.look, row.note])).toEqual([
+      ['flag', 'True', 'plain', 'Boolean'],
+      ['text', 'True', 'quoted', 'String'],
+    ]);
+  });
+
+  it('has a row for a list as the engine wrote it, with its dtype, and one for the text, which is refused where a list is looked up', () => {
+    const rows = rowsOf('[1, 2]', typedListFixture);
+    expect(rows.map((row) => [row.id, row.label, row.look, row.note])).toEqual([
+      ['list', '[1, 2]', 'plain', 'List(Int64)'],
+      ['text', '[1, 2]', 'quoted', 'String'],
+    ]);
+    expect(rows[0]?.reason).toBeNull();
+    expect(rows[1]?.reason).toContain('is_in');
+  });
+
+  it('says why a list that Python reads as no one dtype is not read, in a row of its own that cannot be picked', () => {
+    const picked: string[] = [];
+    const rows = readingRows(
+      '[1, "a"]',
+      {
+        state: 'ready',
+        answer: prepareReadings(decodeReadings(typedListUnreadFixture), false),
+      },
+      (literal) => {
+        picked.push(literal.shown);
+      },
+    );
+    expect(rows.map((row) => row.id)).toEqual(['unread', 'text']);
+    expect(rows[0]?.reason).toContain('unexpected value while building Series');
+    rows[0]?.onPick();
+    expect(picked).toEqual([]);
+    rows[1]?.onPick();
+    expect(picked).toEqual(['[1, "a"]']);
   });
 });

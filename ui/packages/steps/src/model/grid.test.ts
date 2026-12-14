@@ -135,10 +135,16 @@ describe('the starts that are run', () => {
     expect(leadsTo('typedText', 'Int32', 'one')).toBe(false);
   });
 
-  it('lead to the Boolean places of one value for a flag a document holds typed in, as the census gives it', () => {
+  it('lead to the Boolean places of one value for a flag typed in, as the host reads it', () => {
     expect(leadsTo('typedFlag', 'Boolean', 'one')).toBe(true);
     expect(leadsTo('typedFlag', 'String', 'one')).toBe(false);
     expect(leadsTo('typedFlag', 'Boolean', 'many')).toBe(false);
+  });
+
+  it('lead to the places of one list of the dtype the host gives a list of whole numbers typed in', () => {
+    expect(leadsTo('typedList', 'List(Int64)', 'one')).toBe(true);
+    expect(leadsTo('typedList', 'Int64', 'one')).toBe(false);
+    expect(leadsTo('typedList', 'List(Int64)', 'many')).toBe(false);
   });
 
   it('lead to the places of one value for a connected value and a typed value, of many for a field, and of a count for a list', () => {
@@ -157,11 +163,8 @@ describe('the starts that are typed in', () => {
   it('are drawn by a word that lists the typed values, so that a value can be retyped where it stands', () => {
     // A typed value with methods after it has no other word to be retyped by: a start is changed by
     // the word it is drawn with.
-    const typed = STARTS.filter(
-      (start) =>
-        start.kind.startsWith('typed') && start.kind !== 'typedFlag' && start.kind !== 'typedList',
-    );
-    expect(typed).toHaveLength(3);
+    const typed = STARTS.filter((start) => start.kind.startsWith('typed'));
+    expect(typed).toHaveLength(5);
     for (const start of typed) {
       const body = chainBodyOf(start.expression);
       expect(body.body, start.kind).toBe('typed');

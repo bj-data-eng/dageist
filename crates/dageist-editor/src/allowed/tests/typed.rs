@@ -213,6 +213,7 @@ fn the_words_that_say_why_a_text_is_not_read_are_those_a_person_reads() {
         ),
         (Unread::NotADate("x".to_owned()), "x"),
         (Unread::NotADuration("y".to_owned()), "y"),
+        (Unread::NotAListOfOneDtype("z".to_owned()), "z"),
     ] {
         assert_eq!(why.to_string(), words);
     }
@@ -265,4 +266,244 @@ fn the_smallest_and_largest_whole_numbers_an_i64_holds_are_read_without_overflow
         readings("-9223372036854775809", Typed::Expression)[0],
         float(-9_223_372_036_854_775_808.0)
     );
+}
+
+fn flag(value: bool) -> Result<(Literal, Option<&'static str>), Unread> {
+    Ok((Literal::Flag(value), Some("Boolean")))
+}
+
+fn list(
+    items: Vec<Literal>,
+    dtype: &'static str,
+) -> Result<(Literal, Option<&'static str>), Unread> {
+    Ok((Literal::List(items), Some(dtype)))
+}
+
+#[test]
+fn a_flag_typed_as_python_writes_it_reads_as_a_flag_and_as_text() {
+    for (typed, value) in [("True", true), ("False", false), (" True\t", true)] {
+        assert_eq!(
+            readings(typed, Typed::Expression),
+            [flag(value), text(typed)],
+            "{typed:?}"
+        );
+        assert_eq!(
+            readings(typed, Typed::Value(ValueType::Any)),
+            [flag(value), text(typed)],
+            "{typed:?}"
+        );
+        assert_eq!(
+            readings(typed, Typed::Value(ValueType::AnyOrList)),
+            [flag(value), text(typed)],
+            "{typed:?}"
+        );
+    }
+}
+
+#[test]
+fn a_word_that_python_does_not_write_as_a_flag_is_only_text() {
+    // The text form of a document reads these two words and no other case of them.
+    for typed in [
+        "true",
+        "false",
+        "TRUE",
+        "Yes",
+        "None",
+        "True False",
+        "1 True",
+    ] {
+        assert_eq!(
+            readings(typed, Typed::Expression),
+            [text(typed)],
+            "{typed:?}"
+        );
+    }
+}
+
+#[test]
+fn a_slot_that_takes_one_kind_of_value_reads_no_flag() {
+    assert_eq!(
+        readings("True", Typed::Value(ValueType::Integer)),
+        [Err(Unread::NotANumber)]
+    );
+    assert_eq!(
+        readings("True", Typed::Value(ValueType::String)),
+        [text("True")]
+    );
+}
+
+#[test]
+fn a_list_of_numbers_texts_and_flags_reads_as_the_list_python_makes_of_them_and_as_text() {
+    let items = |written: &str| match readings(written, Typed::Expression)
+        .into_iter()
+        .next()
+        .expect("a reading")
+    {
+        Ok((Literal::List(items), _)) => items,
+        other => panic!("{written}: {other:?}"),
+    };
+    assert_eq!(
+        readings("[1, 2, 3]", Typed::Expression),
+        [
+            list(
+                vec![
+                    Literal::Integer(1),
+                    Literal::Integer(2),
+                    Literal::Integer(3)
+                ],
+                "List(Int64)"
+            ),
+            text("[1, 2, 3]")
+        ]
+    );
+    assert_eq!(
+        items(r#" [ "a" , 'b\'c', "d\n" ] "#),
+        [
+            Literal::String("a".to_owned()),
+            Literal::String("b'c".to_owned()),
+            Literal::String("d\n".to_owned())
+        ]
+    );
+    assert_eq!(
+        items("[True, False,]"),
+        [Literal::Flag(true), Literal::Flag(false)]
+    );
+    assert_eq!(
+        items("[2.5, 1, -3e2]"),
+        [
+            Literal::Float(2.5),
+            Literal::Integer(1),
+            Literal::Float(-300.0)
+        ]
+    );
+    assert_eq!(items("[]"), []);
+    assert_eq!(items(r#"["a,b", "]"]"#).len(), 2);
+}
+
+#[test]
+fn a_list_is_typed_by_its_items_as_python_types_it() {
+    let dtype = |written: &str| {
+        readings(written, Typed::Expression)[0]
+            .as_ref()
+            .expect("read")
+            .1
+    };
+    assert_eq!(dtype("[1, 2]"), Some("List(Int64)"));
+    assert_eq!(dtype("[2.5, 1, True]"), Some("List(Float64)"));
+    assert_eq!(dtype(r#"["a", "b"]"#), Some("List(String)"));
+    assert_eq!(dtype("[True, False]"), Some("List(Boolean)"));
+    assert_eq!(dtype("[]"), Some("List(Null)"));
+}
+
+#[test]
+fn a_list_python_cannot_read_as_one_dtype_is_refused_with_its_words() {
+    for typed in [r#"[1, "a"]"#, r#"["a", 1]"#, "[True, 1]", "[1, 2.5]"] {
+        let found = readings(typed, Typed::Expression);
+        let [Err(Unread::NotAListOfOneDtype(words)), read] = found.as_slice() else {
+            panic!("{typed}: {found:?}");
+        };
+        assert!(
+            words.starts_with("unexpected value while building Series of type"),
+            "{words}"
+        );
+        assert_eq!(read, &text(typed), "{typed}");
+    }
+}
+
+#[test]
+fn what_is_in_square_brackets_but_no_list_of_numbers_texts_and_flags_is_only_text() {
+    for typed in [
+        "[1, 2",
+        "1, 2]",
+        "[[1]]",
+        "[a]",
+        "[1 2]",
+        "[1,, 2]",
+        "[,]",
+        "[,1]",
+        r#"["a]"#,
+        r#"["a" "b"]"#,
+        r#"["\q"]"#,
+        "[None]",
+        "[01]",
+        "[1] ",
+        "[aeiou]",
+    ] {
+        let found = readings(typed, Typed::Expression);
+        if typed == "[1] " {
+            assert!(matches!(found[0], Ok((Literal::List(_), _))), "{typed}");
+        } else {
+            assert_eq!(found, [text(typed)], "{typed:?}");
+        }
+    }
+}
+
+#[test]
+fn only_a_slot_that_takes_a_list_reads_one() {
+    let written = "[1, 2]";
+    assert!(matches!(
+        readings(written, Typed::Value(ValueType::AnyOrList))[0],
+        Ok((Literal::List(_), _))
+    ));
+    for typed in [
+        Typed::Value(ValueType::Any),
+        Typed::Value(ValueType::String),
+        Typed::Pattern,
+        Typed::Path,
+    ] {
+        assert!(
+            readings(written, typed)
+                .iter()
+                .all(|reading| !matches!(reading, Ok((Literal::List(_), _)))),
+            "{typed:?}"
+        );
+    }
+    assert_eq!(
+        readings(written, Typed::Value(ValueType::Integer)),
+        [Err(Unread::NotANumber)]
+    );
+}
+
+#[test]
+fn a_flag_and_a_list_are_shown_as_python_writes_them() {
+    assert_eq!(Literal::Flag(true).shown(), "True");
+    assert_eq!(Literal::Flag(false).shown(), "False");
+    assert_eq!(
+        Literal::List(vec![
+            Literal::Integer(1),
+            Literal::Float(2.0),
+            Literal::String("a\"b".to_owned()),
+            Literal::Flag(true)
+        ])
+        .shown(),
+        r#"[1, 2.0, "a\"b", True]"#
+    );
+    assert_eq!(Literal::List(Vec::new()).shown(), "[]");
+}
+
+#[test]
+fn a_flag_and_a_list_make_the_literal_a_document_holds_and_a_list_of_lists_is_refused() {
+    use crate::document::literal_expression;
+    use dageist_engine_contract::Value;
+
+    let held = |literal: &Literal| {
+        let made = literal_expression(literal).expect("a literal the catalogue takes");
+        let dageist_engine_contract::Start::Call(call) = made.start() else {
+            panic!("a call starts it");
+        };
+        call.argument("value").cloned()
+    };
+    assert_eq!(held(&Literal::Flag(false)), Some(Value::Flag(Some(false))));
+    assert_eq!(
+        held(&Literal::List(vec![
+            Literal::Integer(1),
+            Literal::String("a".to_owned())
+        ])),
+        Some(Value::Many(vec![
+            Value::Integer(1),
+            Value::String("a".to_owned())
+        ]))
+    );
+    literal_expression(&Literal::List(vec![Literal::List(Vec::new())]))
+        .expect_err("a list holds no list");
 }

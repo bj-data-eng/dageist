@@ -32,8 +32,10 @@ impl dageist_editor::allowed::Ending
 pub const fn dageist_editor::allowed::Ending::is_allowed(&self) -> bool
 pub const fn dageist_editor::allowed::Ending::refusal(&self) -> core::option::Option<&dageist_engine_contract::refusal::Refusal>
 pub enum dageist_editor::allowed::Literal
+pub dageist_editor::allowed::Literal::Flag(bool)
 pub dageist_editor::allowed::Literal::Float(f64)
 pub dageist_editor::allowed::Literal::Integer(i64)
+pub dageist_editor::allowed::Literal::List(alloc::vec::Vec<dageist_editor::allowed::Literal>)
 pub dageist_editor::allowed::Literal::String(alloc::string::String)
 impl dageist_editor::allowed::Literal
 pub fn dageist_editor::allowed::Literal::class(&self, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<core::option::Option<dageist_catalog::allowed::dtype::Representative>, dageist_engine_contract::error::EngineError>
@@ -65,6 +67,7 @@ pub enum dageist_editor::allowed::Unread
 pub dageist_editor::allowed::Unread::LeadingZero
 pub dageist_editor::allowed::Unread::NotADate(alloc::string::String)
 pub dageist_editor::allowed::Unread::NotADuration(alloc::string::String)
+pub dageist_editor::allowed::Unread::NotAListOfOneDtype(alloc::string::String)
 pub dageist_editor::allowed::Unread::NotANumber
 pub dageist_editor::allowed::Unread::NotAWholeNumber
 pub dageist_editor::allowed::Unread::OutOfRange
