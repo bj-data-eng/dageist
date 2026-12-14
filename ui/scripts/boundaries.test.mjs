@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { importsOf, isToolingFile, packageOf, problemsIn } from './boundaries.mjs';
+import { climbTarget, importsOf, isToolingFile, packageOf, problemsIn } from './boundaries.mjs';
 
 const declared = new Set(['react', '@dageist/host']);
 const toolchain = new Set(['vitest', 'vite']);
@@ -73,5 +73,34 @@ describe('a file of a package', () => {
   it('may hold a placeholder that only starts like the global', () => {
     const text = "const NONCE = '__TAURI_STYLE_NONCE__';";
     expect(problemsIn('apps/desktop/src/App.tsx', text, declared, toolchain)).toEqual([]);
+  });
+
+  it('may not climb into another package by a relative path', () => {
+    const text = "import { y } from '../../steps/src/y';";
+    expect(problemsIn('packages/canvas/src/x.ts', text, declared, toolchain)).toEqual([
+      'packages/canvas/src/x.ts:1: imports "../../steps/src/y" from inside packages/steps; reach another package by its name',
+    ]);
+    const host = "import { z } from '../../host/src/z';";
+    expect(problemsIn('packages/canvas/src/x.ts', host, declared, toolchain)).toHaveLength(1);
+  });
+
+  it('may climb within its own package', () => {
+    const text = "import { a } from '../../test-support/a';\nimport { b } from './b';";
+    expect(problemsIn('packages/steps/src/model/x.ts', text, declared, toolchain)).toEqual([]);
+  });
+
+  it('may read the host snapshots and test helpers from a test, and nothing else of it', () => {
+    const shared =
+      "import f from '../../host/fixtures/graph.json';\nimport { c } from '../../host/test-support/census';";
+    expect(problemsIn('packages/canvas/src/x.test.ts', shared, declared, toolchain)).toEqual([]);
+    expect(problemsIn('packages/canvas/src/x.ts', shared, declared, toolchain)).toHaveLength(2);
+    const source = "import { z } from '../../host/src/z';";
+    expect(problemsIn('packages/canvas/src/x.test.ts', source, declared, toolchain)).toHaveLength(
+      1,
+    );
+  });
+
+  it('may point outside every package, as a build configuration does', () => {
+    expect(climbTarget('apps/desktop/vite.config.ts', '../../dist')).toBeNull();
   });
 });

@@ -281,8 +281,8 @@
       }
     },
     {
-      // Tauri is reached only through @dageist/host, which is the one package allowed to import it.
-      "files": ["apps/**", "packages/design/**"],
+      // The shell composes the features, so it may import them, but not Tauri.
+      "files": ["apps/**"],
       "rules": {
         "eslint/no-restricted-imports": [
           "error",
@@ -291,6 +291,58 @@
               {
                 "group": ["@tauri-apps/**"],
                 "message": "Only @dageist/host may use Tauri; ask the host package for it."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // The design system knows no feature and, as every package but the host, no Tauri.
+      "files": ["packages/design/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@tauri-apps/**"],
+                "message": "Only @dageist/host may use Tauri; ask the host package for it."
+              },
+              {
+                "group": [
+                  "@dageist/canvas",
+                  "@dageist/canvas/*",
+                  "@dageist/steps",
+                  "@dageist/steps/*",
+                  "@dageist/table",
+                  "@dageist/table/*"
+                ],
+                "message": "The design system and the host know no feature; the shell composes the features."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // The host knows no feature; it is the one package that may import Tauri.
+      "files": ["packages/host/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@dageist/canvas",
+                  "@dageist/canvas/*",
+                  "@dageist/steps",
+                  "@dageist/steps/*",
+                  "@dageist/table",
+                  "@dageist/table/*"
+                ],
+                "message": "The design system and the host know no feature; the shell composes the features."
               }
             ]
           }

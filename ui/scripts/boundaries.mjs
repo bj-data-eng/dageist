@@ -7,7 +7,7 @@
  */
 
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { join, posix, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SOURCE = /\.(?:[cm]?[jt]sx?)$/;
@@ -16,6 +16,8 @@ const SKIPPED = new Set(['node_modules', 'dist', 'fixtures']);
 // merely contains "from" is neither.
 const SPECIFIER =
   /^[ \t]*import[ \t]*(['"])([^'"\n]+)\1|^[ \t]*(?:import|export)\b[^'";=()]*?\bfrom[ \t]*(['"])([^'"\n]+)\3|\bimport\(\s*(['"])([^'"\n]+)\5\)/gm;
+// What a test may reach in the host package: the snapshots the host writes and its test helpers.
+const HOST_TEST_SHARES = ['packages/host/fixtures/', 'packages/host/test-support/'];
 const TAURI_GLOBAL = /\b__TAURI(?:_INTERNALS)?__/g;
 
 /**
@@ -63,6 +65,21 @@ export function isToolingFile(path) {
 }
 
 /**
+ * Returns the apps/ or packages/ directory a relative specifier lands in from `file`, or `null`
+ * when it lands elsewhere, such as in `ui/dist`.
+ *
+ * @param {string} file
+ * @param {string} specifier
+ * @returns {{ owner: string, target: string } | null}
+ */
+export function climbTarget(file, specifier) {
+  const target = posix.normalize(posix.join(posix.dirname(file), specifier.split('?')[0] ?? ''));
+  const [group, name] = target.split('/');
+  if ((group !== 'apps' && group !== 'packages') || name === undefined) return null;
+  return { owner: `${group}/${name}`, target };
+}
+
+/**
  * Returns what is wrong with one file of `owner`, the package that holds it.
  *
  * @param {string} file The file's path relative to `ui/`, with `/` separators.
@@ -76,7 +93,18 @@ export function problemsIn(file, text, declared, toolchain) {
   const tooling = isToolingFile(file);
   for (const { specifier, line } of importsOf(text)) {
     const name = packageOf(specifier);
-    if (name === null) continue;
+    if (name === null) {
+      const climb = climbTarget(file, specifier);
+      const own = file.split('/').slice(0, 2).join('/');
+      const shared =
+        tooling && HOST_TEST_SHARES.some((share) => climb?.target.startsWith(share) === true);
+      if (climb !== null && climb.owner !== own && !shared) {
+        problems.push(
+          `${file}:${line}: imports "${specifier}" from inside ${climb.owner}; reach another package by its name`,
+        );
+      }
+      continue;
+    }
     const allowed =
       declared.has(name) || (tooling && (toolchain.has(name) || name.startsWith('node:')));
     if (!allowed) {
