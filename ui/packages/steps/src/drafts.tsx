@@ -6,10 +6,11 @@
 
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 
-import type { DocumentView, ValueRequest } from '@dageist/host';
+import type { DocumentView } from '@dageist/host';
 
 import type { Path } from './model/doc';
 import { callInStep, givenOf, stepNamed } from './model/doc';
+import type { WaitingEntry } from './model/waiting';
 
 /** The parameter a draft would give a value to: in the step called `step`, at the way `path`. */
 export interface DraftPlace {
@@ -25,12 +26,8 @@ export type Draft = { readonly place: DraftPlace } &
     | { readonly kind: 'option' }
     /** An item of a list, which waits for its value. */
     | { readonly kind: 'item' }
-    /** An entry of pairs, with the key and the value picked so far. */
-    | {
-        readonly kind: 'entry';
-        readonly key: ValueRequest | null;
-        readonly value: ValueRequest | null;
-      }
+    /** The entries of pairs that wait, in the order they were begun, with what each has picked. */
+    | { readonly kind: 'entry'; readonly waiting: readonly WaitingEntry[] }
   );
 
 /** The drafts of the editor, by where they would go. */

@@ -73,6 +73,8 @@ import {
   literalArgument,
   wordArgument,
 } from './model/requests';
+import type { ReadyEntry, Side, WaitingEntry } from './model/waiting';
+import { beginEntry, dropEntry, pickSide, waitingArgument } from './model/waiting';
 
 /** Returns what a parameter is for, for assistive technology: its name, and its label when that adds to it. */
 function describe(parameter: ParameterView): string {
@@ -887,24 +889,33 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
   const entries = argument?.kind === 'pairs' ? argument.entries : [];
   const draftAt = draftKey('entry', step.id, pathKey(path));
   const draft = drafts.get(draftAt);
+  // The entries begun and not finished, which the document does not hold yet.
+  const waiting = draft?.kind === 'entry' ? draft.waiting : [];
+  // An expression may go into the document as a hole; any other value is picked first.
+  const hole = canBeLeftUnpicked(kind.value) ? HOLE : null;
   // Keyword arguments are named; a dictionary maps one thing to another.
   const between = pairsJoiner(parameter);
   const described = describe(parameter);
   // An entry of pairs is taken away; nothing is added after it, a faint word adds one at the end.
   const entryActions = actionsOf('entry');
-  /** Puts a new entry in the document once both sides are known: an expression may wait as a hole. */
-  const send = (key: ValueRequest | null, value: ValueRequest | null): void => {
-    const held = value ?? (canBeLeftUnpicked(kind.value) ? HOLE : null);
-    if (key === null || held === null) {
-      drafts.set(draftAt, { kind: 'entry', key, value, place: { step: step.id, path } });
-      return;
-    }
-    drafts.clear(draftAt);
+  /** Holds `next` as the entries that wait, and forgets the draft once none does. */
+  const keep = (next: readonly WaitingEntry[]): void => {
+    if (next.length === 0) drafts.clear(draftAt);
+    else drafts.set(draftAt, { kind: 'entry', waiting: next, place: { step: step.id, path } });
+  };
+  /** Puts an entry whose sides are both known in the document, after the entries it holds. */
+  const insert = (entry: ReadyEntry): void => {
     if (argument === undefined) {
-      void edits.setArgument(path, { kind: 'pairs', entries: [{ key, value: held }] });
+      void edits.setArgument(path, { kind: 'pairs', entries: [entry] });
     } else {
-      void edits.insertEntry(path, entries.length, key, held);
+      void edits.insertEntry(path, entries.length, entry.key, entry.value);
     }
+  };
+  /** Picks `request` for `side` of the entry that waits at `at`, sending it once it is whole. */
+  const pick = (at: number, side: Side, request: ValueRequest): void => {
+    const picked = pickSide(waiting, at, side, request, hole);
+    keep(picked.waiting);
+    if (picked.ready !== null) insert(picked.ready);
   };
   return (
     <>
@@ -954,15 +965,17 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
           </Piece>
         );
       })}
-      {draft?.kind === 'entry' && (
-        // An entry with a side still to be picked is not in the document: it waits here.
+      {waiting.map((entry, at) => (
+        // An entry with a side still to be picked is not in the document: it waits here, and
+        // shows what has been picked on it.
         <Piece
+          key={`waiting-${at}`}
           remove={
             entryActions.remove
               ? {
                   label: 'Remove this entry',
                   onPress: () => {
-                    drafts.clear(draftAt);
+                    keep(dropEntry(waiting, at));
                   },
                 }
               : null
@@ -972,30 +985,30 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
           <OneDrawing
             kind={kind.key}
             parameter={parameter}
-            argument={undefined}
+            argument={waitingArgument(entry.key)}
             path={null}
             describedAs={`${described}, the name`}
             around={around}
             names
-            openId={freshKey(step.id, under(path, keySegment(entries.length)))}
+            openId={freshKey(step.id, under(path, keySegment(entries.length + at)))}
             onSet={(request) => {
-              send(request, draft.value);
+              pick(at, 'key', request);
             }}
           />
           <Word>{between}</Word>
           <OneDrawing
             kind={kind.value}
             parameter={parameter}
-            argument={undefined}
+            argument={waitingArgument(entry.value)}
             path={null}
             describedAs={`${described}, what it holds`}
             around={around}
             onSet={(request) => {
-              send(draft.key, request);
+              pick(at, 'value', request);
             }}
           />
         </Piece>
-      )}
+      ))}
       <Block
         label="+"
         tone="ink"
@@ -1003,13 +1016,8 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
         waits
         describedAs={`Add one to ${parameter.shown}`}
         onPress={() => {
-          fresh.mark(freshKey(step.id, under(path, keySegment(entries.length))));
-          drafts.set(draftAt, {
-            kind: 'entry',
-            key: null,
-            value: null,
-            place: { step: step.id, path },
-          });
+          fresh.mark(freshKey(step.id, under(path, keySegment(entries.length + waiting.length))));
+          keep(beginEntry(waiting));
         }}
       />
     </>
