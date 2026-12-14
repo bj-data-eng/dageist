@@ -13,6 +13,7 @@ import {
   decodeOptions,
   decodeReadings,
   decodeStepStarts,
+  decodeWraps,
 } from './decode-offers';
 import { decodeDocumentState, decodeEditAnswer } from './decode-document';
 import {
@@ -83,6 +84,8 @@ export function tauriHost(): Host | null {
       invokeDecoded('rows_after_step', decodeRows, { node, revision, step, limit }),
     offersAt: async (place) =>
       invokeDecoded('offers_at', decodeOffers, { positions: place.positions, after: place.after }),
+    wrapsAt: async (place) =>
+      invokeDecoded('wraps_at', decodeWraps, { positions: place.positions, after: place.after }),
     candidateFits: async (request) =>
       invokeDecoded('candidate_fits', decodeFits, {
         start: request.start,

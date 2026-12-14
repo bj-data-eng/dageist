@@ -124,6 +124,8 @@ export type {
   StructView,
   WalkedExpressionView,
   WindowName,
+  WrapOfferView,
+  WrapsView,
   WordsView,
 } from './contract';
 export { BRIDGE_START_COMMAND, BridgeUnavailableError, bridgeHost } from './bridge';
@@ -137,6 +139,7 @@ export {
   decodeOptions,
   decodeReadings,
   decodeStepStarts,
+  decodeWraps,
 } from './decode-offers';
 export { decodeDocumentState, decodeEditAnswer } from './decode-document';
 export {

@@ -277,6 +277,13 @@ const readProblem: Decode<ProblemView> = readTagged<ProblemView>('kind', {
       entry: readField(fields, path, 'entry', readString),
     }),
   },
+  takesNoChain: {
+    fields: ['entry'],
+    read: (fields, path) => ({
+      kind: 'takesNoChain',
+      entry: readField(fields, path, 'entry', readString),
+    }),
+  },
   cannotAdd: {
     fields: ['reason'],
     read: (fields, path) => ({

@@ -1099,6 +1099,7 @@ export const PROBLEM_KINDS = [
   'outOfRange',
   'unknownEntry',
   'noStart',
+  'takesNoChain',
   'cannotAdd',
   'needsValue',
   'refused',
@@ -1126,6 +1127,8 @@ export type ProblemView =
   | { readonly kind: 'unknownEntry'; readonly entry: string }
   /** An entry that starts no step. */
   | { readonly kind: 'noStart'; readonly entry: string }
+  /** A function that takes no expression a chain could be the first value of. */
+  | { readonly kind: 'takesNoChain'; readonly entry: string }
   /** An option that Polars refuses every other word of, for this reason. */
   | { readonly kind: 'cannotAdd'; readonly reason: string }
   /** An option that starts with nothing a document holds: it needs its value. */
@@ -1248,6 +1251,11 @@ export type EditRequest =
   | { readonly kind: 'removeEntry'; readonly entry: EditPlace }
   | { readonly kind: 'setStart'; readonly expression: EditPlace; readonly start: StartRequest }
   | { readonly kind: 'startWith'; readonly expression: EditPlace; readonly entry: string }
+  /**
+   * The chain up to and including the link or the start at `place` made the first value of the
+   * function `entry`, which starts the expression instead; the links after `place` follow it.
+   */
+  | { readonly kind: 'wrapChain'; readonly place: EditPlace; readonly entry: string }
   | {
       readonly kind: 'insertLink';
       readonly expression: EditPlace;
@@ -1389,6 +1397,20 @@ export interface OffersView {
   readonly place: OfferPlaceView;
   /** One for each entry that stands in an expression, ordered by identifier. */
   readonly entries: readonly EntryOfferView[];
+}
+
+/** A function and whether it may hold, as its first value, the chain that has come to a place. */
+export interface WrapOfferView {
+  readonly entry: string;
+  readonly verdict: VerdictView;
+}
+
+/** Every function that starts an expression, offered or refused as the one that holds a chain. Mirrors `WrapsView` in crates/dageist-tauri/src/offers.rs. */
+export interface WrapsView {
+  /** The place of the chain so far, as the engine took it. */
+  readonly place: OfferPlaceView;
+  /** One for each function that starts an expression, ordered by identifier. */
+  readonly entries: readonly WrapOfferView[];
 }
 
 /** What the tables say of a candidate in a slot. */
@@ -1597,6 +1619,12 @@ export interface Host {
    * It rejects with `unknownName` for a place the engine does not know.
    */
   readonly offersAt: (place: PlaceRequest) => Promise<OffersView>;
+  /**
+   * Asks which functions may hold, as their first value, the chain that has come to `place`: every
+   * function that starts an expression, offered or refused, with the engine's reason. It rejects
+   * with `unknownName` for a place the engine does not know.
+   */
+  readonly wrapsAt: (place: PlaceRequest) => Promise<WrapsView>;
   /**
    * Asks which of the candidates fit a slot: as the start of an expression,
    * as the argument of a method, or both. It rejects with `unknownName` for an

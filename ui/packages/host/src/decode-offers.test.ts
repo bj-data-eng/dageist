@@ -7,6 +7,7 @@ import {
   decodeOptions,
   decodeReadings,
   decodeStepStarts,
+  decodeWraps,
 } from './decode-offers';
 import fitsArgumentFixture from '../fixtures/fits-argument.json';
 import fitsStartFixture from '../fixtures/fits-start.json';
@@ -19,6 +20,8 @@ import typedDateFixture from '../fixtures/typed-date.json';
 import typedExpressionFixture from '../fixtures/typed-expression.json';
 import typedUnreadFixture from '../fixtures/typed-unread.json';
 import typedWholeFixture from '../fixtures/typed-whole.json';
+import wrapsStartFixture from '../fixtures/wraps-start.json';
+import wrapsValueFixture from '../fixtures/wraps-value.json';
 import { replaced, withField, without } from '../test-support/tamper';
 
 // The fixtures are written from Rust by the host's snapshot test. They are read as `unknown`,
@@ -34,6 +37,8 @@ const typedExpression: unknown = typedExpressionFixture;
 const typedWhole: unknown = typedWholeFixture;
 const typedDate: unknown = typedDateFixture;
 const typedUnread: unknown = typedUnreadFixture;
+const wrapsValue: unknown = wrapsValueFixture;
+const wrapsStart: unknown = wrapsStartFixture;
 
 /** What decoding `value` with `decode` was refused with. */
 function refusal(decode: (value: unknown) => unknown, value: unknown): DecodeError {
@@ -52,6 +57,49 @@ function entryAt(value: unknown, id: string): number {
   if (found < 0) throw new Error(`no entry ${id}`);
   return found;
 }
+
+describe('the functions that may hold a chain', () => {
+  it('say the place of the chain they were asked at, as the engine took it', () => {
+    expect(decodeWraps(wrapsValue).place).toEqual({
+      context: { outer: 'select', nested: null },
+      after: { kind: 'value', dtype: 'Int64', shape: 'many' },
+    });
+    expect(decodeWraps(wrapsStart).place.after).toEqual({ kind: 'start' });
+  });
+
+  it('are every function that starts an expression, and no method', () => {
+    const entries = decodeWraps(wrapsValue).entries;
+    expect(entries.map((entry) => entry.entry)).toContain('polars.coalesce');
+    expect(entries.some((entry) => entry.entry.startsWith('Expr.'))).toBe(false);
+    expect(entries.some((entry) => entry.entry.startsWith('LazyFrame.'))).toBe(false);
+  });
+
+  it('give what a function that may hold the chain gives, and why the others may not', () => {
+    const entries = decodeWraps(wrapsValue).entries;
+    // A whole number is a count since 1970, which is a moment.
+    expect(entries.find((entry) => entry.entry === 'polars.from_epoch')?.verdict).toMatchObject({
+      kind: 'allowed',
+      result: 'Datetime(us)',
+      shape: 'many',
+    });
+    // A column is picked by its name, so it holds no chain.
+    expect(entries.find((entry) => entry.entry === 'polars.col')?.verdict).toMatchObject({
+      kind: 'refused',
+      refusal: { reason: 'polars.col takes no expression to put a chain in' },
+    });
+  });
+
+  it('are all refused where the chain has nothing yet', () => {
+    const entries = decodeWraps(wrapsStart).entries;
+    expect(entries.length).toBeGreaterThan(0);
+    expect(entries.every((entry) => entry.verdict.kind === 'refused')).toBe(true);
+  });
+
+  it('are refused where the answer is not the functions of a place', () => {
+    expect(refusal(decodeWraps, without(wrapsValue, [], 'entries')).message).toContain('entries');
+    expect(refusal(decodeWraps, withField(wrapsValue, [], 'extra', 1)).message).toContain('extra');
+  });
+});
 
 describe('the offers at a place', () => {
   it('say the place they were asked at, as the engine took it', () => {

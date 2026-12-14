@@ -738,6 +738,7 @@ function problemOf(kind: string, found: unknown, needs: string): unknown {
       return { kind, index: 3, len: 2 };
     case 'unknownEntry':
     case 'noStart':
+    case 'takesNoChain':
       return { kind, entry: 'Expr.a' };
     case 'cannotAdd':
     case 'refused':
