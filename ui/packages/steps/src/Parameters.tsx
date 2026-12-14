@@ -862,7 +862,7 @@ function ManyDrawing({ parameter, argument, path, around }: ListProps): React.JS
         openId={freshKey(step.id, path)}
         list={`fields:${step.id}:${pathKey(path)}`}
         onMove={(from, to) => {
-          sendReordering(edits, reorderingOf('items', path, from, to));
+          void sendReordering(edits, reorderingOf('items', path, from, to));
         }}
         onToggle={(name, held) => {
           if (held) {
@@ -880,9 +880,12 @@ function ManyDrawing({ parameter, argument, path, around }: ListProps): React.JS
   return (
     <Ordered
       list={`items:${step.id}:${pathKey(path)}`}
+      byPlace
       onDrop={(dropped) => {
         const to = landing(dropped.from, dropped.to, items.length);
-        if (to !== null) sendReordering(edits, reorderingOf('items', path, dropped.from, to));
+        return to === null
+          ? undefined
+          : sendReordering(edits, reorderingOf('items', path, dropped.from, to));
       }}
     >
       {items.map((item, at) => (
@@ -1015,9 +1018,12 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
   return (
     <Ordered
       list={`entries:${step.id}:${pathKey(path)}`}
+      byPlace
       onDrop={(dropped) => {
         const to = landing(dropped.from, dropped.to, entries.length);
-        if (to !== null) sendReordering(edits, reorderingOf('entries', path, dropped.from, to));
+        return to === null
+          ? undefined
+          : sendReordering(edits, reorderingOf('entries', path, dropped.from, to));
       }}
     >
       {entries.map((entry, at) => {

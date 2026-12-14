@@ -10,7 +10,7 @@
 import { PointerActivationConstraints, PointerSensor } from '@dnd-kit/dom';
 import { DragDropProvider } from '@dnd-kit/react';
 import { isSortable, useSortable } from '@dnd-kit/react/sortable';
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useState } from 'react';
 
 import type { EntryWrapProps, RowWrapProps } from '@dageist/design';
 import { cx } from '@dageist/design';
@@ -58,16 +58,30 @@ interface OrderedProps {
   /** Tells the list from every other, so that a thing cannot be put down in another list. */
   readonly list: string;
   /** Says what was put down, when it was put in another place than it was picked up at. */
-  readonly onDrop: (dropped: Dropped) => void;
+  readonly onDrop: (dropped: Dropped) => unknown;
+  /**
+   * Whether the things are drawn by their places, so that the one at a place is another after a
+   * move. Dragging moves their elements itself, and React, which sees the same things at the same
+   * places, does not move them back, so the things are drawn again from the start once the edit
+   * has been made. Things drawn by what identifies them need no such thing.
+   */
+  readonly byPlace?: boolean;
   readonly children: React.ReactNode;
 }
 
 /** Holds the things of one list that can be dragged to another place within it. */
-export function Ordered({ list, onDrop, children }: OrderedProps): React.JSX.Element {
+export function Ordered({
+  list,
+  onDrop,
+  byPlace = false,
+  children,
+}: OrderedProps): React.JSX.Element {
   const settings = useContext(DragSettingsContext);
+  const [round, setRound] = useState(0);
   return (
     <ListContext.Provider value={list}>
       <DragDropProvider
+        key={byPlace ? round : 0}
         {...settings}
         onDragEnd={(event) => {
           const dragged = event.operation.source;
@@ -75,12 +89,18 @@ export function Ordered({ list, onDrop, children }: OrderedProps): React.JSX.Ele
           if (dragged.index === dragged.initialIndex) return;
           const part = String(dragged.group).slice(list.length + 1);
           if (part !== 'thing' && part !== 'line' && part !== 'row') return;
-          onDrop({
+          const made = onDrop({
             part,
             from: dragged.initialIndex,
             to: dragged.index,
             element: dragged.element,
           });
+          if (byPlace) {
+            const redraw = (): void => {
+              setRound((before) => before + 1);
+            };
+            void Promise.resolve(made).then(redraw, redraw);
+          }
         }}
       >
         {children}
@@ -162,13 +182,13 @@ export function fieldsInView(element: Element | undefined): number | null {
 }
 
 /** Sends the edit that `reordering` is. */
-export function sendReordering(edits: StepEdits, reordering: Reordering): void {
+export async function sendReordering(edits: StepEdits, reordering: Reordering): Promise<void> {
   switch (reordering.kind) {
     case 'moveItem':
-      void edits.moveItem(reordering.item, reordering.to);
+      await edits.moveItem(reordering.item, reordering.to);
       return;
     case 'moveEntry':
-      void edits.moveEntry(reordering.entry, reordering.to);
+      await edits.moveEntry(reordering.entry, reordering.to);
       return;
     default:
       reordering satisfies never;
