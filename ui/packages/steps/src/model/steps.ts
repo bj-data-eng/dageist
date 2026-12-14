@@ -39,13 +39,13 @@ export function isStep(entry: EntryView): boolean {
 /** Returns the identifiers of the steps the editor offers, from what the catalogue holds. */
 export function offeredSteps(catalogue: Catalogue): OfferedSteps {
   const headed = VERBS.map((verb) => verbId(verb));
-  const plain = catalogue.view.entries
-    .filter((entry) => isStep(entry) && verbOf(entry.id) === null)
-    .toSorted(
-      (left, right) =>
-        wordsOf(left).localeCompare(wordsOf(right)) || left.id.localeCompare(right.id),
-    )
-    .map((entry) => entry.id);
+  const steps = catalogue.view.entries.filter(
+    (entry) => isStep(entry) && verbOf(entry.id) === null,
+  );
+  steps.sort(
+    (left, right) => wordsOf(left).localeCompare(wordsOf(right)) || left.id.localeCompare(right.id),
+  );
+  const plain = steps.map((entry) => entry.id);
   return { headed, plain };
 }
 

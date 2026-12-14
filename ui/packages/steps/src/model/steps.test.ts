@@ -4,6 +4,7 @@ import { decodeCatalogue } from '@dageist/host';
 import type { CallView, EntryView } from '@dageist/host';
 
 import catalogueFixture from '../../../host/fixtures/catalogue.json';
+import { sorted } from '../../test-support/sorted';
 import { indexCatalogue } from './catalogue';
 import type { Catalogue } from './catalogue';
 import { headParameters, isStep, offeredSteps, optionRowsOf } from './steps';
@@ -66,7 +67,7 @@ describe('the steps the editor offers', () => {
     const { headed, plain } = offeredSteps(catalogue);
     const everyStep = catalogue.view.entries.filter(isStep).map((entry) => entry.id);
 
-    expect([...headed, ...plain].toSorted()).toEqual(everyStep.toSorted());
+    expect(sorted([...headed, ...plain])).toEqual(sorted(everyStep));
     expect(everyStep).toHaveLength(45);
     expect(isStep(entryOf('Expr.abs'))).toBe(false);
   });
