@@ -560,11 +560,21 @@ pub enum Rule {
     /// takes `element()`, and refuses every other form of `first`, `last` and `nth`, whatever the
     /// rows.
     PivotAggregateReadsNoColumn,
+    /// `reinterpret` is given `signed` or a `dtype`, and not both and not neither. Python refuses
+    /// both and neither, `reinterpret requires exactly one of `signed` or `dtype` to be specified`,
+    /// before it asks Polars, whatever the receiver, the rows and the engine; a `signed` written as
+    /// none is not given.
+    ReinterpretTakesSignedOrADtype,
+    /// A number typed without a dtype, or what keeps it open, is not reinterpreted: Polars keeps
+    /// such a number in a dtype that is open, and refuses a `dtype` for it when it plans the step
+    /// and a `signed` where the rows evaluate it. Give the number a dtype, as `pl.lit(1,
+    /// dtype=pl.Int64)` does, cast it, or reinterpret a column or an aggregate.
+    OpenNumberIsNotReinterpreted,
 }
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 91] = [
+    pub const ALL: [Self; 93] = [
         Self::AliasIsNoJoinKey,
         Self::AngleIsNotOfAStruct,
         Self::AppendWithoutUpcastMeetsOneDtype,
@@ -617,6 +627,7 @@ impl Rule {
         Self::OneColumnIsNeeded,
         Self::OneOrZeroFitsTheDtype,
         Self::OpenNumberIsNotFloorDividedByANull,
+        Self::OpenNumberIsNotReinterpreted,
         Self::OverlappingIsNotLeftmost,
         Self::ParameterTakesOneValue,
         Self::PatternIsValid,
@@ -624,6 +635,7 @@ impl Rule {
         Self::PivotAggregateReadsNoColumn,
         Self::PlaceIsNotAStruct,
         Self::RangeIsValid,
+        Self::ReinterpretTakesSignedOrADtype,
         Self::ReplacementListMeetsThePatterns,
         Self::ReplacementListsHoldNoNull,
         Self::ReplacementValuesMatchInNumber,
@@ -755,6 +767,8 @@ impl Rule {
             Self::OpenNumberIsNotFloorDividedByANull => {
                 "open-number-is-not-floor-divided-by-a-null"
             }
+            Self::ReinterpretTakesSignedOrADtype => "reinterpret-takes-signed-or-a-dtype",
+            Self::OpenNumberIsNotReinterpreted => "open-number-is-not-reinterpreted",
         }
     }
 

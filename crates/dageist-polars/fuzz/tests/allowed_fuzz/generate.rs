@@ -2761,6 +2761,9 @@ impl Gen<'_> {
         // Whether a fill is given a strategy, in place of a value: Python takes one of them and
         // refuses both and neither.
         let fill_by_strategy = id == "Expr.fill_null" && self.draw.chance(45);
+        // Whether a reinterpretation is given a dtype, in place of `signed`: Python takes one of
+        // them and refuses both and neither, which the grid of the forms holds.
+        let reinterpret_by_dtype = id == "Expr.reinterpret" && self.draw.chance(45);
         // Whether what a replacement replaces is a literal, which is one value, so what it is
         // replaced by must be one value too: Polars refuses values of two other lengths.
         let mut replaces_a_literal = self.host == Host::Pivot;
@@ -3000,6 +3003,20 @@ impl Gen<'_> {
             ));
         }
         given.extend(self.dtype_arguments(entry));
+        if id == "Expr.reinterpret" {
+            // The flag a step always gives is drawn as true or false, never as none, and the dtype
+            // is given in its place, so that the call gives exactly one of the two.
+            given.retain(|(name, _)| !matches!(*name, "signed" | "dtype"));
+            if reinterpret_by_dtype {
+                let class = self.draw.pick(&literal_classes());
+                given.push((
+                    "dtype",
+                    dtype_value(class).expect("a class of the document"),
+                ));
+            } else {
+                given.push(("signed", Value::Flag(Some(self.draw.chance(50)))));
+            }
+        }
         given.extend(self.struct_arguments(entry, receiver_fields));
         given.extend(self.numbers(entry, &given));
         given.extend(self.windows(entry));

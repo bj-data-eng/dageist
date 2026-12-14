@@ -588,6 +588,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("Expr.quantile", Build::Expression(aggregates::quantile)),
     ("Expr.radians", Build::Expression(unary::radians)),
     ("Expr.rank", Build::Expression(ordering::rank)),
+    ("Expr.reinterpret", Build::Expression(values::reinterpret)),
     ("Expr.replace", Build::Expression(values::replace)),
     (
         "Expr.replace_strict",

@@ -151,6 +151,13 @@ impl Walker<'_> {
         {
             return Ok(Some(rule_refusal(Rule::BoundNeedsADtype)));
         }
+        // A number that Polars keeps open, reinterpreted: Polars refuses it for a `dtype` when it
+        // plans the step, and for `signed` where the rows evaluate it, as the dtype it plans is the
+        // one the number falls back to and the rows are made of the open one. The tables read such
+        // a number as the dtype it falls back to and would say it is allowed.
+        if follows_an_untyped_number && link.entry_id() == "Expr.reinterpret" {
+            return Ok(Some(rule_refusal(Rule::OpenNumberIsNotReinterpreted)));
+        }
         // A number that Polars keeps open, divided by a null that has no dtype of a number, floor
         // divided or with the quotient rounded toward zero: Polars divides it through a kernel that
         // borrows the null as a series of the dtype the open number falls back to, and panics where

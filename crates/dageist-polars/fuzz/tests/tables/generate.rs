@@ -322,16 +322,16 @@ fn window_over(key: Representative) -> &'static str {
 }
 
 /// What a call needs besides the parameter under test to mean anything.
-/// Python's `over` is refused without something to group or order by, and
-/// `*more_exprs` extends `partition_by`, so unless `partition_by` or `order_by`
-/// is what is tested, which each stand alone, it is given the key. A rounding to significant
-/// figures is given two, which a number of the dtypes has. A cast is given the dtype of its
-/// receiver, which it converts to itself. A replacement is given what it replaces by and what it
-/// replaces, columns of the receiver's dtype, and a default where it is strict, as the column
-/// that stands for an argument, so that a value the columns do not list is not refused; an
+/// Python's `over` is refused without something to group or order by, and `*more_exprs` extends
+/// `partition_by`, so unless `partition_by` or `order_by` is what is tested, which each stand
+/// alone, it is given the key. A rounding to significant figures is given two, which a number of
+/// the dtypes has. A cast is given the dtype of its receiver, which it converts to itself, and a
+/// reinterpretation `signed`, which every number takes. A replacement is given what it replaces by
+/// and what it replaces, columns of the receiver's dtype, and a default where it is strict, as the
+/// column that stands for an argument, so that a value the columns do not list is not refused; an
 /// interval is given the bound that is not tested. What a strict replacement of an array is given
-/// that replaces it is not an array, for Polars finds no dtype for an array and a default that
-/// is one, which would refuse every dtype that is tested for what it replaces.
+/// that replaces it is not an array, for Polars finds no dtype for an array and a default that is
+/// one, which would refuse every dtype that is tested for what it replaces.
 fn companions(
     entry: &str,
     parameter: Option<&str>,
@@ -404,6 +404,9 @@ fn companions(
         ("Expr.over", _) => vec![("partition_by", expressions(vec![scope.partition()]))],
         ("Expr.round_sig_figs", _) => vec![("digits", Argument::Integer(2))],
         ("Expr.cast", _) => vec![("dtype", Argument::Dtype(polars_example_dtype(receiver)))],
+        // A reinterpretation is given `signed`, which every number takes, a decimal among them,
+        // and which `dtype` is given in place of.
+        ("Expr.reinterpret", _) => vec![("signed", Argument::Flag(Some(true)))],
         ("Expr.replace" | "Expr.replace_strict", Some("old")) => vec![("new", replacing())],
         ("Expr.replace" | "Expr.replace_strict", Some("new")) => vec![("old", own())],
         // The default and what replaces meet in one dtype, so each is tested with the other of
@@ -1092,8 +1095,17 @@ fn method_on(
         .first()
         .map_or(candidate.receiver, |(_, dtype)| *dtype);
     let mut given = companions(id, None, scope, candidate.receiver, argument);
-    // What is given for a parameter stands in place of what it would be given otherwise.
-    given.retain(|(name, _)| !extra.iter().any(|(given, _)| given == name));
+    // What is given for a parameter stands in place of what it would be given otherwise, and of
+    // what the parameter is itself given in place of: a `dtype` that a reinterpretation is given is
+    // not given beside the `signed` that stands for it.
+    given.retain(|(name, _)| {
+        !extra.iter().any(|(given, _)| {
+            given == name
+                || entry.parameters().iter().any(|parameter| {
+                    parameter.name() == *given && parameter.in_place_of() == Some(*name)
+                })
+        })
+    });
     given.extend(extra);
     for (parameter, dtype) in &candidate.arguments {
         let value = argument_expression(id, parameter, *dtype, scope)?;
@@ -1436,6 +1448,12 @@ fn forms(entry: &'static Entry) -> Vec<Form> {
     let mut forms = Vec::new();
     for parameter in entry.parameters() {
         if parameter.in_place_of().is_none() {
+            continue;
+        }
+        // A dtype given in place of another parameter is no form of its own: `reinterpret` is
+        // elementwise whatever it is given, so `signed` and `dtype` stand alike in every place and
+        // the plain cell stands for the dtype form. The grid of the places holds that claim.
+        if parameter.kind() == Kind::Dtype {
             continue;
         }
         let Kind::Choice(words) = parameter.kind() else {
@@ -1958,6 +1976,8 @@ pub(super) struct OptionParameter {
     needed: bool,
     /// The word of the option that leaves the call as it is when it is not given.
     default: Option<String>,
+    /// The parameter the option is given in place of.
+    in_place_of: Option<&'static str>,
 }
 
 /// The classes a document can hold as a dtype, which a parameter of a dtype takes as its words.
@@ -1975,6 +1995,14 @@ fn dtype_classes() -> Vec<Representative> {
 }
 
 pub(super) fn option_parameters(entry: &'static Entry) -> Vec<OptionParameter> {
+    // A flag that another parameter is given in place of is always given by a call, so it has no
+    // word for not being given.
+    let stood_in_for = |name: &str| {
+        entry
+            .parameters()
+            .iter()
+            .any(|parameter| parameter.in_place_of() == Some(name))
+    };
     entry
         .parameters()
         .iter()
@@ -1992,7 +2020,9 @@ pub(super) fn option_parameters(entry: &'static Entry) -> Vec<OptionParameter> {
                         ("true".to_owned(), Argument::Flag(Some(true))),
                         ("false".to_owned(), Argument::Flag(Some(false))),
                     ];
-                    if parameter.default() == ParameterDefault::Python("None") {
+                    if parameter.default() == ParameterDefault::Python("None")
+                        && !stood_in_for(parameter.name())
+                    {
                         values.push(("unset".to_owned(), Argument::Flag(None)));
                     }
                     values
@@ -2019,6 +2049,7 @@ pub(super) fn option_parameters(entry: &'static Entry) -> Vec<OptionParameter> {
                 needed: parameter.kind() == Kind::Dtype
                     && parameter.default() == ParameterDefault::Required,
                 default: default_word(parameter),
+                in_place_of: parameter.in_place_of(),
             })
         })
         .collect()
@@ -2028,7 +2059,8 @@ pub(super) fn option_parameters(entry: &'static Entry) -> Vec<OptionParameter> {
 pub(super) type OptionSet = Vec<(&'static str, String, Argument)>;
 
 /// The sets of options to run: every value of the option when an entry has
-/// one, every pair of values of two options when it has more. An option that a call needs, as a
+/// one, every pair of values of two options when it has more, except two of which one is given in
+/// place of the other, which are each a set of their own. An option that a call needs, as a
 /// cast needs its dtype, is in every set, alone and with each value that is not the default of
 /// each of the other options.
 pub(super) fn option_sets(parameters: &[OptionParameter]) -> Vec<OptionSet> {
@@ -2066,8 +2098,21 @@ pub(super) fn option_sets(parameters: &[OptionParameter]) -> Vec<OptionSet> {
         return single(only);
     }
     let mut sets = Vec::new();
+    // An option given in place of another is a line of its own for each value, not paired with
+    // it, as Python takes one of the two.
+    let related = |first: &OptionParameter, second: &OptionParameter| {
+        first.in_place_of == Some(second.name) || second.in_place_of == Some(first.name)
+    };
+    for parameter in parameters {
+        if parameters.iter().any(|other| related(parameter, other)) {
+            sets.extend(single(parameter));
+        }
+    }
     for (at, first) in parameters.iter().enumerate() {
         for second in &parameters[at + 1..] {
+            if related(first, second) {
+                continue;
+            }
             for (first_text, first_value) in &first.values {
                 for (second_text, second_value) in &second.values {
                     sets.push(vec![

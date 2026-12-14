@@ -8135,6 +8135,52 @@
       ]
     },
     {
+      "id": "Expr.reinterpret",
+      "applies": "expression",
+      "grouped": null,
+      "family": "conversion",
+      "name": "reinterpret",
+      "hint": "the bits of each number read as another number of the same width",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "signed",
+          "shown": "signed",
+          "label": "as the signed or unsigned whole number",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "dtype",
+          "shown": "dtype",
+          "label": "as the dtype",
+          "kind": {
+            "kind": "dtype"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.replace",
       "applies": "expression",
       "grouped": null,

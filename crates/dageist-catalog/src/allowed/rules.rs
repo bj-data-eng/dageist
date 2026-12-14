@@ -139,6 +139,12 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::FillNullLimitNeedsADirection => {
             "a `limit` of `fill_null` is given beside the strategy `forward` or `backward` and no other: Python refuses it beside any other strategy, and beside a value, with `can only specify `limit` when strategy is set to 'backward' or 'forward'`, before it asks Polars, whatever the rows, in both its engines, on a table with rows or none, in the method of an expression and in the step alike"
         }
+        Rule::ReinterpretTakesSignedOrADtype => {
+            "`reinterpret` is given `signed` or a `dtype`, and not both and not neither: Python refuses both and neither with `reinterpret requires exactly one of `signed` or `dtype` to be specified` before it asks Polars, whatever the rows, in both its engines, on a table with rows or none; a `signed` written as none is not given, so `signed=None` beside a `dtype` is a call of the `dtype` alone"
+        }
+        Rule::OpenNumberIsNotReinterpreted => {
+            "`reinterpret` may not follow a number typed without a dtype, or one that the calls that keep it open make of it: Polars keeps such a number in a dtype that is open, and refuses it with a `dtype` when it plans the step and with `signed` where it evaluates the rows, in both its engines; give the number a dtype, as `pl.lit(1, dtype=pl.Int64)` does, cast it, or reinterpret a column or an aggregate"
+        }
         Rule::ShiftFillMeetsTheShiftedDtype => {
             "the dtype shifted and the dtype of the fill have none in common: a list, an array, a struct, a binary, a categorical or an enum is not shifted with a number written without a dtype; a binary, a categorical or an enum is shifted with no fill, a text, a null of the dtype Null or a value of its own dtype, and not with a number, a flag, a decimal, a date, a time of day, a moment, a length of time, a list, an array or a struct, written in or given a dtype, nor a null of such a dtype; and a value of a binary, a categorical or an enum fills no column but a text, a column of the dtype Null and one of its own dtype. Polars' development branch refuses all of these when it plans the shift, with `failed to determine supertype` or `got invalid or ambiguous dtypes`, except a struct shifted with a number written without a dtype, which it plans as the dtype of the number, an upcast it marks to raise an error in 3.0; Polars 2.2.0 does not refuse any of them when it plans the shift, and when it runs it refuses some, panics on some and gives a column for others; a list, an array or a struct shifted with a value of a class of the tables is left to the tables, which refuse a text as the fill of a list or an array, as Polars does; fill the column with a value of its own dtype, or leave the fill out"
         }
@@ -363,6 +369,8 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::MomentIsNotShiftedInAnOpenNumber
         | Rule::BoundNeedsADtype
         | Rule::OpenNumberIsNotFloorDividedByANull
+        | Rule::ReinterpretTakesSignedOrADtype
+        | Rule::OpenNumberIsNotReinterpreted
         | Rule::OneColumnIsNeeded
         | Rule::ParameterTakesOneValue
         | Rule::PatternIsValid
@@ -761,6 +769,28 @@ pub fn forbids_fill_given(given: FillGiven<'_>) -> Option<(Rule, String)> {
         (
             Rule::FillNullLimitNeedsADirection,
             "can only specify `limit` when strategy is set to 'backward' or 'forward'".to_owned(),
+        )
+    })
+}
+
+/// What `reinterpret` is given: whether `signed` is, as a flag and not as none, and whether a dtype
+/// is, whether the tables have a class of it or not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReinterpretGiven {
+    /// Whether `signed` is given a flag.
+    pub signed: bool,
+    /// Whether a `dtype` is given.
+    pub dtype: bool,
+}
+
+/// The rule that forbids `reinterpret` what it is given, if one does, with Python's words: neither
+/// of `signed` and `dtype`, and both.
+#[must_use]
+pub fn forbids_reinterpret_given(given: ReinterpretGiven) -> Option<(Rule, String)> {
+    (given.signed == given.dtype).then(|| {
+        (
+            Rule::ReinterpretTakesSignedOrADtype,
+            "reinterpret requires exactly one of `signed` or `dtype` to be specified".to_owned(),
         )
     })
 }
@@ -1521,6 +1551,8 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::MomentIsNotShiftedInAnOpenNumber
         | Rule::BoundNeedsADtype
         | Rule::OpenNumberIsNotFloorDividedByANull
+        | Rule::ReinterpretTakesSignedOrADtype
+        | Rule::OpenNumberIsNotReinterpreted
         | Rule::AngleIsNotOfAStruct
         | Rule::AppendWithoutUpcastMeetsOneDtype
         | Rule::ConcatArrMeetsOneDtype

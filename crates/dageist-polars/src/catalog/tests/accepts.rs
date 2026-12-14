@@ -271,6 +271,8 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                 Kind::Choice(words) => Argument::Choice(words[0].to_owned()),
                 // A pattern that every method of text that takes one accepts: a group of `a`.
                 Kind::Pattern => Argument::Pattern("(a)".to_owned()),
+                // The flag a method is given that a step always gives: `reinterpret`'s `signed`.
+                Kind::Flag => Argument::Flag(Some(true)),
                 other => panic!("{} takes {other:?}", entry.id().as_str()),
             };
             let value = if matches!(value, Argument::Many(_)) {

@@ -36,11 +36,13 @@
 //! count a combination. A cell is agreed on where the walk and Polars both allow it and the class
 //! of the dtype the walk gives at the start and after each call, where it gives one and Polars
 //! plans one, is the class Polars plans; or both refuse it; or the walk says it cannot tell and
-//! Polars refuses it. The dtypes are compared even where the rows then fail. A call that gives
-//! neither or both of its two parameters is agreed on only where the walk refuses it by the rule
-//! that holds Python's refusal, and a number typed without a dtype that stays open is agreed on
-//! only where the walk refuses it by the rule of the open numbers, so that no cell is refused for
-//! another cause.
+//! Polars refuses it. The dtypes are compared even where the rows then fail. For a call that gives
+//! neither or both of its two parameters the one refusal of the walk that counts is by the rule
+//! that holds Python's refusal, and for a number typed without a dtype that stays open it is by
+//! the rule of the open numbers, so that no such cell is agreed on because the walk refuses it for
+//! another cause. After a `clip` given a typed bound and a `pow` given a typed exponent the walk
+//! does not refuse by the rule of the open numbers (#459), and `Known` lines name the cells where
+//! Polars then refuses alone.
 //!
 //! What the axes leave out, and why, each on its axis:
 //!
@@ -65,7 +67,7 @@
 use dageist_catalog::allowed::Representative;
 use dageist_editor::document::WalkRefusal;
 use dageist_engine_contract::{RefusalSource, Rule};
-use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Scale, Verdicts};
+use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
 use dageist_polars_fuzz::axes;
 use dageist_polars_fuzz::doc::{self, call, chain, column, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
@@ -410,8 +412,9 @@ impl Point {
 
 /// The judgement of a cell: the walk and Polars each say allow or refuse, and where both allow it,
 /// the class of the dtype the walk gives at the start and after each call, where it gives one and
-/// Polars plans one, is held to the class Polars plans. A call Python refuses is held to the rule
-/// that says so, and a number that stays open to the rule of the open numbers.
+/// Polars plans one, is held to the class Polars plans. For a call Python refuses the one refusal
+/// of the walk that counts is by the rule that says so, and for a number that stays open it is by
+/// the rule of the open numbers.
 fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
     let mut question = point.engine.map_or(*question, |engine| question.on(engine));
     let spec = point.spec();
@@ -836,24 +839,330 @@ fn numbers_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The cells no grid can build, and what the walk and Polars say apart.
-fn known() -> Vec<Known<Kind>> {
-    known_unbuildable()
+/// The dtypes a call is given that are a list of an element the tables measure no line for, as the
+/// labels of the forms that give one beside `signed` as none or alone.
+fn unmeasured_list_forms() -> Vec<String> {
+    let mut labels = Vec::new();
+    for (label, _) in targets().iter() {
+        if label.starts_with("List(") && !MEASURED_LISTS.contains(&label) {
+            labels.push(format!("dtype={label}"));
+            labels.push(format!("signed=None, dtype={label}"));
+        }
+    }
+    labels
+}
+
+/// What the walk and Polars say apart in the grid of the forms.
+fn known_of_the_forms() -> Vec<Known<Kind>> {
+    let mut known = known_unbuildable();
+    known.push(
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().one_of("call", unmeasured_list_forms()),
+            "a dtype that is a list of an element the tables do not measure has a class and no line \
+             of the option table, so the walk allows a call given one after every dtype it follows, \
+             where Polars refuses a dtype that is no number of the width of what it follows (#456)",
+        )
+        .saying_one_of(&["cannot reinterpret"]),
+    );
+    known
+}
+
+/// Every call of the axis that Python refuses before it asks Polars: one that gives neither
+/// `signed` nor a `dtype`, and one that gives both.
+fn calls_python_refuses(forms: &Choices<Given>) -> Vec<String> {
+    forms
+        .iter()
+        .filter(|(_, given)| given.is_refused_by_python())
+        .map(|(label, _)| label.to_owned())
+        .collect()
+}
+
+/// Why the walk refuses a call that gives neither or both of `signed` and a `dtype` for another
+/// cause than Python does, where the cell is held to the rule that holds Python's refusal.
+const REFUSED_FIRST_FOR_ANOTHER_CAUSE: &str = "Python refuses a call that gives neither or both of \
+     `signed` and `dtype` before it asks Polars, and the builder refuses it whatever the place; \
+     the walk refuses first for another cause, at the place or at what the call follows, before it \
+     reaches the call";
+
+/// Every call of the axis that Python takes, but `signed=true`, which the tables were measured
+/// with: the calls that may give another dtype than it gives. The kind and the `saying` of a line
+/// bound it to the cells where one does.
+fn calls_python_takes_but_signed_true(forms: &Choices<Given>) -> Vec<String> {
+    forms
+        .iter()
+        .filter(|(label, given)| *label != "signed=true" && !given.is_refused_by_python())
+        .map(|(label, _)| label.to_owned())
+        .collect()
+}
+
+/// Why the walk does not tell what an option gives after one value where it gives another dtype.
+const AFTER_ONE_VALUE: &str = "the option table was measured on a column, so after one value the \
+     walk does not say what the call gives where an option makes it give another dtype than \
+     `signed=true` gives, which the dtype table was measured with, as `signed=false` of a whole \
+     number and a `dtype` other than the one `signed=true` gives do; it reads the dtype as not \
+     known and so does not offer the call where the dtype of an argument, of what a window follows \
+     or of what ends the expression at its place is needed (#258)";
+
+/// What the walk and Polars say apart in the grid of the places.
+fn known_of_the_places() -> Vec<Known<Kind>> {
+    let mut known = known_unbuildable();
+    known.extend([
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new()
+                .is("form", "one value")
+                .one_of("call", calls_python_takes_but_signed_true(&place_forms())),
+            AFTER_ONE_VALUE,
+        )
+        .saying_one_of(&[
+            "the dtype of an argument of",
+            "the dtype before Expr.over is not known",
+            "whether it may end is not known",
+        ]),
+        Known::new(
+            Kind::BuildRefusesOnly,
+            Pattern::new()
+                .one_of(
+                    "place",
+                    ["join_left > over.partition_by", "join_left > over.order_by"],
+                )
+                .one_of("call", calls_python_refuses(&place_forms())),
+            REFUSED_FIRST_FOR_ANOTHER_CAUSE,
+        )
+        .saying("reinterpret requires exactly one of"),
+        Known::new(
+            Kind::BuildRefusesOnly,
+            Pattern::new()
+                .one_of(
+                    "place",
+                    [
+                        "aggregate > over.partition_by",
+                        "having > over.partition_by",
+                    ],
+                )
+                .is("form", "one value")
+                .one_of("call", calls_python_refuses(&place_forms())),
+            REFUSED_FIRST_FOR_ANOTHER_CAUSE,
+        )
+        .saying("reinterpret requires exactly one of"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new().is("place", "pivot aggregate"),
+            "Polars lets an aggregate that gives a value for each row of its group stand in a pivot \
+             where the walk refuses it: stricter by design",
+        )
+        .saying("rule pivot-aggregate-gives-one-value"),
+    ]);
+    known
+}
+
+/// The places of a sort and of the order of a window, where Polars does not evaluate a key that is
+/// one value.
+const ORDER_KEYS: [&str; 6] = [
+    "aggregate > over.order_by",
+    "filter > over.order_by",
+    "group_key > over.order_by",
+    "select > over.order_by",
+    "sort",
+    "sort > over.order_by",
+];
+
+/// The labels of the numbers whose class Polars falls back to is a float.
+fn numbers_of_a_float() -> Vec<String> {
+    numbers()
+        .iter()
+        .filter(|(_, written)| {
+            literals::falls_back_to(written)
+                .is_some_and(|class| axes::kind_of_class(class) == "float")
+        })
+        .map(|(label, _)| label.to_owned())
+        .collect()
+}
+
+/// The labels of the calls between a number and the call that give another call a typed operand.
+fn betweens_with_a_typed_operand() -> [&'static str; 2] {
+    [CLIP_WITH_A_TYPED_BOUND, POWER_WITH_A_TYPED_EXPONENT]
+}
+
+/// What the walk and Polars say apart in the grid of the numbers typed without a dtype.
+fn known_of_the_numbers() -> Vec<Known<Kind>> {
+    let mut known = known_unbuildable();
+    known.extend([
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("place", ORDER_KEYS)
+                .is("dtype", "without a dtype")
+                .one_of("call", ["signed=true", "signed=false"]),
+            "a key that is one value, as a number typed in is, is taken whole by Polars as the key of a \
+             sort and as the key that orders a window, and is not evaluated, so that `signed` of a \
+             number typed without a dtype, which Polars refuses where the rows evaluate it, is taken \
+             there, where the walk refuses it as it refuses it wherever it stands: stricter by design",
+        )
+        .saying("rule open-number-is-not-reinterpreted"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .one_of("place", ["aggregate > over.order_by", "join_left"])
+                .is("between", "a running sum"),
+            "Polars takes a key that is wholly one value, a number typed in that a running sum \
+             follows, as a join's left key and as the key that orders a window in an aggregate of \
+             a group, where the walk refuses the running sum with the tables' words for a call \
+             that is not elementwise (#426)",
+        )
+        .saying_one_of(&[
+            "window expression with non-elementwise",
+            "all join key expressions must be elementwise",
+        ]),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new()
+                .is("dtype", "without a dtype")
+                .is("between", "a fill with a number typed in"),
+            "a number typed in without a dtype that is filled with another number typed in is the \
+             supertype of the two, which Polars gives a dtype and the walk leaves not known, as it \
+             leaves the dtype of such a number beside another operand (#227)",
+        )
+        .saying("the dtype before Expr.fill_null is not known"),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new()
+                .is("dtype", "without a dtype")
+                .is("between", "a sum with a number typed in")
+                .one_of("place", ORDER_KEYS),
+            "a number typed in without a dtype that is added to another number typed in is the \
+             supertype of the two, which Polars gives a dtype and the walk leaves not known (#227), \
+             so that it stops before the reinterpretation and does not reach the rule that refuses it, \
+             where Polars does not evaluate the key and takes it",
+        )
+        .saying("the dtype before Expr.add is not known"),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new()
+                .is("dtype", "as its own dtype")
+                .is("between", "a cast to Int64")
+                .one_of("number", numbers_of_a_float()),
+            "the walk does not say what a literal gives after a cast to a dtype other than its own, as \
+             the tables read a literal as a column of its dtype and not as the one value it is (#258)",
+        )
+        .saying("the dtype before Expr.reinterpret is not known"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("dtype", "without a dtype")
+                .one_of("between", betweens_with_a_typed_operand()),
+            "Polars keeps a number typed without a dtype open through a `clip` given a typed bound \
+             and through a `pow` given an exponent typed as the dtype the number falls back to, \
+             and refuses the call that follows where it plans or evaluates it, where the walk \
+             reads the number as typed after them and does not refuse the call by the rule (#459)",
+        )
+        .saying("cannot reinterpret"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("place", "having > over.order_by")
+                .is("dtype", "without a dtype")
+                .one_of("between", betweens_with_a_typed_operand()),
+            "Polars refuses a window in the predicate of a group whatever number orders it, as the \
+             values of the group are a list it cannot cast to a Boolean, and the walk refuses it \
+             there by the rule having-gives-one-value; after a number typed without a dtype that a \
+             `clip` given a typed bound or a `pow` given a typed exponent keeps open, it does not \
+             refuse the call by the rule of the open numbers, the one refusal this grid counts of \
+             such a number, as it reads the number as typed after them (#459)",
+        )
+        .saying("cannot cast List type"),
+        Known::new(
+            Kind::BuildRefusesOnly,
+            Pattern::new()
+                .one_of(
+                    "place",
+                    ["join_left > over.partition_by", "join_left > over.order_by"],
+                )
+                .one_of("call", calls_python_refuses(&number_forms())),
+            REFUSED_FIRST_FOR_ANOTHER_CAUSE,
+        )
+        .saying("reinterpret requires exactly one of"),
+        Known::new(
+            Kind::BuildRefusesOnly,
+            Pattern::new()
+                .one_of(
+                    "place",
+                    [
+                        "join_left",
+                        "join_left > condition.predicate",
+                        "join_left > condition.value",
+                    ],
+                )
+                .is("between", "a running sum")
+                .one_of("call", calls_python_refuses(&number_forms())),
+            REFUSED_FIRST_FOR_ANOTHER_CAUSE,
+        )
+        .saying("reinterpret requires exactly one of"),
+        Known::new(
+            Kind::BuildRefusesOnly,
+            Pattern::new()
+                .one_of(
+                    "place",
+                    [
+                        "aggregate > over.partition_by",
+                        "having > over.partition_by",
+                    ],
+                )
+                .one_of(
+                    "between",
+                    [
+                        "a running sum",
+                        "its sum",
+                        "its greatest value",
+                        "its first value",
+                        "its absolute value, then its sum",
+                        "its negation, then its greatest value",
+                    ],
+                )
+                .one_of("call", calls_python_refuses(&number_forms())),
+            REFUSED_FIRST_FOR_ANOTHER_CAUSE,
+        )
+        .saying("reinterpret requires exactly one of"),
+        Known::new(
+            Kind::BuildRefusesOnly,
+            Pattern::new()
+                .one_of(
+                    "place",
+                    ["aggregate > over.order_by", "having > over.order_by"],
+                )
+                .is("between", "a running sum")
+                .one_of("call", calls_python_refuses(&number_forms())),
+            REFUSED_FIRST_FOR_ANOTHER_CAUSE,
+        )
+        .saying("reinterpret requires exactly one of"),
+        Known::new(
+            Kind::CannotTellPolarsAllows,
+            Pattern::new().one_of("call", calls_python_takes_but_signed_true(&number_forms())),
+            AFTER_ONE_VALUE,
+        )
+        .saying_one_of(&[
+            "the dtype of an argument of",
+            "the dtype before Expr.over is not known",
+            "whether it may end is not known",
+        ]),
+    ]);
+    known
 }
 
 #[test]
 fn every_form_of_reinterpret_is_what_python_and_polars_say() {
-    forms_grid().assert_agree(&known(), 1);
+    forms_grid().assert_agree(&known_of_the_forms(), 73_080);
 }
 
 #[test]
 fn reinterpret_is_what_polars_says_in_every_place() {
-    places_grid().assert_agree(&known(), 1);
+    places_grid().assert_agree(&known_of_the_places(), 8_940);
 }
 
 #[test]
 fn a_number_typed_without_a_dtype_is_what_polars_says_before_reinterpret() {
-    numbers_grid().assert_agree(&known(), 1);
+    numbers_grid().assert_agree(&known_of_the_numbers(), 82_296);
 }
 
 #[test]

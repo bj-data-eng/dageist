@@ -167,8 +167,9 @@ fn a_parameter_that_is_needed_without_being_required_is_one_of_which_a_step_give
     // Python refuses without a predicate or a constraint, and `polars.struct`, which Python
     // refuses without a field, as the horizontal functions do without an expression. An
     // exponentially weighted method over the rows is given the centre of mass where no other way
-    // of giving its decay is: Python refuses it with none. The mark means nothing on any other
-    // parameter.
+    // of giving its decay is: Python refuses it with none. `reinterpret` is given `signed`, a
+    // flag, or the `dtype` that is given in its place: Python refuses it with neither and with both.
+    // The mark means nothing on any other parameter.
     let mut marked = Vec::new();
     for entry in catalog::entries() {
         for parameter in entry.parameters() {
@@ -191,6 +192,7 @@ fn a_parameter_that_is_needed_without_being_required_is_one_of_which_a_step_give
             ("Expr.fill_null", "value"),
             ("Expr.filter", "predicates"),
             ("Expr.or_", "others"),
+            ("Expr.reinterpret", "signed"),
             ("Expr.replace", "new"),
             ("Expr.replace_strict", "new"),
             ("Expr.str.replace_many", "replace_with"),

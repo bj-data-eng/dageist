@@ -304,6 +304,9 @@ pub dageist_catalog::allowed::Reason::text: alloc::string::String
 pub struct dageist_catalog::allowed::ReceiverFit
 pub dageist_catalog::allowed::ReceiverFit::result: core::option::Option<dageist_catalog::allowed::ResultDtype>
 pub dageist_catalog::allowed::ReceiverFit::shape: dageist_catalog::allowed::table::Shape
+pub struct dageist_catalog::allowed::ReinterpretGiven
+pub dageist_catalog::allowed::ReinterpretGiven::dtype: bool
+pub dageist_catalog::allowed::ReinterpretGiven::signed: bool
 pub struct dageist_catalog::allowed::ResultDtype
 impl dageist_catalog::allowed::ResultDtype
 pub fn dageist_catalog::allowed::ResultDtype::class(&self) -> core::option::Option<dageist_catalog::allowed::Representative>
@@ -348,6 +351,7 @@ pub fn dageist_catalog::allowed::forbids_match_flags(entry: &str, options: &[(&s
 pub fn dageist_catalog::allowed::forbids_non_elementwise_key(context: dageist_catalog::allowed::Context) -> core::option::Option<dageist_engine_contract::refusal::Rule>
 pub fn dageist_catalog::allowed::forbids_numbers(entry: &str, numbers: &[(&str, i64)]) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_receiver(entry: &str, receiver: &dageist_engine_contract::types::Dtype) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
+pub fn dageist_catalog::allowed::forbids_reinterpret_given(given: dageist_catalog::allowed::ReinterpretGiven) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_repeated_key_names(context: dageist_catalog::allowed::Context) -> core::option::Option<dageist_engine_contract::refusal::Rule>
 pub fn dageist_catalog::allowed::forbids_replacement_lists(patterns: dageist_catalog::allowed::TypedTexts, replacements: dageist_catalog::allowed::TypedTexts) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::allowed::forbids_shift_fill(shifted: dageist_catalog::allowed::Shifted, fill: dageist_catalog::allowed::ShiftFill) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
@@ -459,6 +463,7 @@ pub fn dageist_catalog::call::names<'a>(call: &'a dageist_engine_contract::call:
 pub fn dageist_catalog::call::numbers(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, i64)>
 pub fn dageist_catalog::call::patterns<'a>(call: &'a dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, &'a str)>
 pub fn dageist_catalog::call::read_as(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<dageist_engine_contract::types::Dtype>
+pub fn dageist_catalog::call::reinterpret_given_refused(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<(core::option::Option<&'static str>, dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::call::replacement_lists_refused(call: &dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> core::option::Option<(dageist_engine_contract::refusal::Rule, alloc::string::String)>
 pub fn dageist_catalog::call::starred_after(entry: &dageist_catalog::Entry, of: &str) -> core::option::Option<&'static str>
 pub fn dageist_catalog::call::time_zones<'a>(call: &'a dageist_engine_contract::call::Call, entry: &dageist_catalog::Entry) -> alloc::vec::Vec<(&'static str, core::option::Option<&'a str>)>

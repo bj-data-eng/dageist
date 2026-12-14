@@ -19,7 +19,8 @@
 # value only (`shift`'s `n` and `fill_value`), the number 1 of that dtype, and the others are at
 # their defaults. `over` is given `partition_by` unless that or `order_by` is the
 # parameter, each of which it takes alone, and `*more_exprs` extends `partition_by`. A
-# cast is given the dtype of its receiver. A replacement is given what it replaces and
+# cast is given the dtype of its receiver and a reinterpretation `signed=true`. A
+# replacement is given what it replaces and
 # what replaces it, a column `a` of the receiver's dtype for the one that is not tested,
 # and a strict one a default, `a` where `old` is tested and `b` otherwise, so that a value
 # it does not list is not refused; an interval is given `a` for the bound that is not
@@ -34,7 +35,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 250512 combinations: 53400 allowed; 129620 refused when Polars resolved the schema, 67492 when it ran the rows, 0 when it ran the empty table.
+# 250538 combinations: 53414 allowed; 129632 refused when Polars resolved the schema, 67492 when it ran the rows, 0 when it ran the empty table.
 #
 Expr.abs | - | Array(Int64, 2) | - | refused rows: `abs` operation not supported for dtype `array[i64, 2]`
 Expr.abs | - | Boolean | - | refused rows: `abs` operation not supported for dtype `bool`
@@ -186326,6 +186327,32 @@ Expr.rank | - | UInt16 | - | allowed Float64 many
 Expr.rank | - | UInt32 | - | allowed Float64 many
 Expr.rank | - | UInt64 | - | allowed Float64 many
 Expr.rank | - | UInt8 | - | allowed Float64 many
+Expr.reinterpret | - | Array(Int64, 2) | - | refused schema: cannot reinterpret non-numeric input dtype 'Array(Int64, 2)'. Consider casting instead.
+Expr.reinterpret | - | Boolean | - | refused schema: cannot reinterpret non-numeric input dtype 'Boolean'. Consider casting instead.
+Expr.reinterpret | - | Date | - | refused schema: cannot reinterpret non-numeric input dtype 'Date'. Consider casting instead.
+Expr.reinterpret | - | Datetime(us) | - | refused schema: cannot reinterpret non-numeric input dtype 'Datetime('μs')'. Consider casting instead.
+Expr.reinterpret | - | Datetime(us, UTC) | - | refused schema: cannot reinterpret non-numeric input dtype 'Datetime('μs', 'UTC')'. Consider casting instead.
+Expr.reinterpret | - | Decimal(10, 2) | - | allowed Decimal(10, 2) many
+Expr.reinterpret | - | Duration(us) | - | refused schema: cannot reinterpret non-numeric input dtype 'Duration('μs')'. Consider casting instead.
+Expr.reinterpret | - | Float16 | - | allowed Float16 many
+Expr.reinterpret | - | Float32 | - | allowed Float32 many
+Expr.reinterpret | - | Float64 | - | allowed Float64 many
+Expr.reinterpret | - | Int128 | - | allowed Int128 many
+Expr.reinterpret | - | Int16 | - | allowed Int16 many
+Expr.reinterpret | - | Int32 | - | allowed Int32 many
+Expr.reinterpret | - | Int64 | - | allowed Int64 many
+Expr.reinterpret | - | Int8 | - | allowed Int8 many
+Expr.reinterpret | - | List(Int64) | - | refused schema: cannot reinterpret non-numeric input dtype 'List(Int64)'. Consider casting instead.
+Expr.reinterpret | - | List(String) | - | refused schema: cannot reinterpret non-numeric input dtype 'List(String)'. Consider casting instead.
+Expr.reinterpret | - | Null | - | refused schema: cannot reinterpret non-numeric input dtype 'Null'. Consider casting instead.
+Expr.reinterpret | - | String | - | refused schema: cannot reinterpret non-numeric input dtype 'String'. Consider casting instead.
+Expr.reinterpret | - | Struct(x: Int64, y: String) | - | refused schema: cannot reinterpret non-numeric input dtype 'Struct({'x': Int64, 'y': String})'. Consider casting instead.
+Expr.reinterpret | - | Time | - | refused schema: cannot reinterpret non-numeric input dtype 'Time'. Consider casting instead.
+Expr.reinterpret | - | UInt128 | - | allowed Int128 many
+Expr.reinterpret | - | UInt16 | - | allowed Int16 many
+Expr.reinterpret | - | UInt32 | - | allowed Int32 many
+Expr.reinterpret | - | UInt64 | - | allowed Int64 many
+Expr.reinterpret | - | UInt8 | - | allowed Int8 many
 Expr.replace | new | Array(Boolean, 2) | Array(Boolean, 2) | allowed Array(Boolean, 2) many
 Expr.replace | new | Array(Boolean, 2) | Array(Date, 2) | refused rows: casting from Date to Boolean not supported
 Expr.replace | new | Array(Boolean, 2) | Array(Datetime(us), 2) | refused rows: casting from Datetime('μs') to Boolean not supported

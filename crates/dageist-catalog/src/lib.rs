@@ -583,12 +583,14 @@ impl Parameter {
     /// The same parameter, of which a step always gives at least one, though Python takes none:
     /// `and_` and `or_` are the expression they follow without an operand, and `clip` is it
     /// without a bound, which is no use to a step, so they are judged with one. The parameter is
-    /// a starred one, or one of several that stand for one another, as `clip`'s two bounds do.
+    /// a starred one, or one of several that stand for one another, as `clip`'s two bounds do,
+    /// or a flag that another parameter stands for, as `reinterpret`'s `signed` is the one a
+    /// step always gives and its `dtype` is given in its place.
     const fn with_at_least_one(mut self) -> Self {
         assert!(
             matches!(self.default, ParameterDefault::Python(_))
-                && matches!(self.kind, Kind::Expression(_)),
-            "only an optional parameter that holds expressions is one of which a step gives at least one"
+                && matches!(self.kind, Kind::Expression(_) | Kind::Flag),
+            "only an optional parameter that holds expressions or a flag is one of which a step gives at least one"
         );
         self.at_least_one = true;
         self
@@ -638,10 +640,11 @@ impl Parameter {
         self
     }
 
-    /// The same parameter, which Python takes in place of the optional expression `other`: one
+    /// The same parameter, which Python takes in place of the optional parameter `other`: one
     /// of the two is given and not both, as `fill_null`'s `strategy` is given in place of its
-    /// `value`. A step that gives it does not give `other`, so what the tables measured of the
-    /// method with `other` does not judge it.
+    /// `value` and `reinterpret`'s `dtype` in place of its `signed`. A step that gives it does
+    /// not give `other`, so what the tables measured of the method with `other` does not judge
+    /// it.
     const fn given_in_place_of(mut self, other: &'static str) -> Self {
         self.in_place_of = Some(other);
         self
@@ -831,8 +834,9 @@ impl Parameter {
     }
 
     /// Whether a step gives the parameter: Python requires it, or a step always gives at least
-    /// one of it, or of it and the parameters that stand for it. What is offered is judged with it
-    /// given.
+    /// one of it, or of it and the parameters that stand for it, as `fill_null`'s `value` and
+    /// `reinterpret`'s `signed` are given and the parameter in place of each is given instead.
+    /// What is offered is judged with it given.
     #[must_use]
     pub const fn is_needed(&self) -> bool {
         matches!(self.default, ParameterDefault::Required)

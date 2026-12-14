@@ -2762,6 +2762,23 @@ pub(super) const ENTRIES: &[Entry] = &[
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
+    // `reinterpret` reads the bits of a whole number, a float or a decimal as another number of
+    // the same width. `accepts` claims the numbers `Dtypes::Numeric` holds, which leaves the
+    // decimal unclaimed, as no group of dtypes holds it, and Polars takes it. A step always gives
+    // `signed`, and `dtype` is given in its place: Python refuses a call that gives neither or both.
+    Entry {
+        id: EntryId("Expr.reinterpret"),
+        family: Family::Conversion,
+        accepts: NUMERIC,
+        parameters: &[
+            flag("signed", "None").keyword_only().with_at_least_one(),
+            optional("dtype", Kind::Dtype, Shape::One, "None")
+                .keyword_only()
+                .given_in_place_of("signed"),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
     Entry {
         id: EntryId("Expr.replace"),
         family: Family::Conversion,
