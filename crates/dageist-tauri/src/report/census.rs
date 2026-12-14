@@ -387,6 +387,8 @@ const fn literal_word(literal: &Literal) -> &'static str {
         Literal::Integer(_) => "integer",
         Literal::Float(_) => "float",
         Literal::String(_) => "text",
+        Literal::Flag(_) => "flag",
+        Literal::List(_) => "list",
     }
 }
 
@@ -395,6 +397,8 @@ fn literals() -> Vec<Literal> {
         Integer => [Literal::Integer(0)],
         Float => [Literal::Float(0.0)],
         String => [Literal::String(String::new())],
+        Flag => [Literal::Flag(true)],
+        List => [Literal::List(vec![Literal::Integer(0)])],
     )
 }
 
@@ -517,7 +521,7 @@ const fn texts(typed: TypedRequest) -> &'static [&'static str] {
         TypedRequest::Expression
         | TypedRequest::Value {
             value_type: ValueTypeRequest::Any | ValueTypeRequest::AnyOrList,
-        } => &["12", "1.5", "text"],
+        } => &["12", "1.5", "text", "True", "[1, 2]", "[1, \"a\"]"],
         TypedRequest::Value {
             value_type: ValueTypeRequest::Integer,
         } => &["12", "1.5"],

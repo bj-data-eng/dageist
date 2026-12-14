@@ -477,6 +477,8 @@ fn every_reading_the_host_wrote_of_typed_text_is_among_the_census_readings() {
         "typed-expression.json",
         "typed-date.json",
         "typed-start-and-argument.json",
+        "typed-flag.json",
+        "typed-list.json",
     ] {
         for reading in committed(file)["readings"].as_array().expect("readings") {
             if reading["kind"] != "read" {
@@ -689,6 +691,8 @@ fn the_words_written_by_hand_are_those_the_host_wrote_in_its_snapshots() {
         "typed-whole.json",
         "typed-expression.json",
         "typed-date.json",
+        "typed-flag.json",
+        "typed-list.json",
     ]
     .iter()
     .flat_map(|file| {

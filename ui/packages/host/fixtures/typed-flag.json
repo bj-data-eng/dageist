@@ -1,0 +1,24 @@
+{
+  "readings": [
+    {
+      "kind": "read",
+      "literal": {
+        "kind": "flag",
+        "value": true,
+        "shown": "True"
+      },
+      "dtype": "Boolean",
+      "fit": null
+    },
+    {
+      "kind": "read",
+      "literal": {
+        "kind": "text",
+        "value": "True",
+        "shown": "True"
+      },
+      "dtype": "String",
+      "fit": null
+    }
+  ]
+}

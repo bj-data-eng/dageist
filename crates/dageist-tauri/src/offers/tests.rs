@@ -1516,6 +1516,51 @@ fn the_snapshots_are_what_the_commands_return() {
             ),
         ),
         (
+            // A flag, which a slot that takes a number or text reads as a flag and as text.
+            "typed-flag.json",
+            json_of(
+                &read_view("True", TypedRequest::Expression, None, None, questions)
+                    .expect("readings"),
+            ),
+        ),
+        (
+            // A list, read where it is what `is_in` looks up, with what the tables say of it there.
+            "typed-list.json",
+            json_of(
+                &read_view(
+                    "[1, 2]",
+                    TypedRequest::Expression,
+                    None,
+                    Some(&ArgumentRequest {
+                        entry: "Expr.is_in".to_owned(),
+                        parameter: "other".to_owned(),
+                        place: PlaceRequest {
+                            positions: select.clone(),
+                            after: value(Representative::Int64, ValueShapeView::Many),
+                        },
+                    }),
+                    questions,
+                )
+                .expect("readings"),
+            ),
+        ),
+        (
+            // A list whose items Python reads as no one dtype, refused with its words.
+            "typed-list-unread.json",
+            json_of(
+                &read_view(
+                    "[1, \"a\"]",
+                    TypedRequest::Value {
+                        value_type: ValueTypeRequest::AnyOrList,
+                    },
+                    None,
+                    None,
+                    questions,
+                )
+                .expect("readings"),
+            ),
+        ),
+        (
             "typed-whole.json",
             json_of(
                 &read_view(

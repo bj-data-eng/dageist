@@ -216,12 +216,12 @@
     {
       "literal": "flag",
       "dtype": "Boolean",
-      "readable": false
+      "readable": true
     },
     {
       "literal": "list",
       "dtype": "List(Int64)",
-      "readable": false
+      "readable": true
     }
   ],
   "typedReadings": [
@@ -245,6 +245,27 @@
       },
       "literal": "float",
       "dtype": "Float64"
+    },
+    {
+      "slot": {
+        "kind": "expression"
+      },
+      "literal": "flag",
+      "dtype": "Boolean"
+    },
+    {
+      "slot": {
+        "kind": "expression"
+      },
+      "literal": "list",
+      "dtype": "List(Int64)"
+    },
+    {
+      "slot": {
+        "kind": "expression"
+      },
+      "literal": null,
+      "dtype": null
     },
     {
       "slot": {
@@ -321,6 +342,14 @@
     {
       "slot": {
         "kind": "value",
+        "type": "any"
+      },
+      "literal": "flag",
+      "dtype": "Boolean"
+    },
+    {
+      "slot": {
+        "kind": "value",
         "type": "anyorlist"
       },
       "literal": "integer",
@@ -341,6 +370,30 @@
       },
       "literal": "float",
       "dtype": "Float64"
+    },
+    {
+      "slot": {
+        "kind": "value",
+        "type": "anyorlist"
+      },
+      "literal": "flag",
+      "dtype": "Boolean"
+    },
+    {
+      "slot": {
+        "kind": "value",
+        "type": "anyorlist"
+      },
+      "literal": "list",
+      "dtype": "List(Int64)"
+    },
+    {
+      "slot": {
+        "kind": "value",
+        "type": "anyorlist"
+      },
+      "literal": null,
+      "dtype": null
     },
     {
       "slot": {

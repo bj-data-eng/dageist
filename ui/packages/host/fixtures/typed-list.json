@@ -1,0 +1,59 @@
+{
+  "readings": [
+    {
+      "kind": "read",
+      "literal": {
+        "kind": "list",
+        "items": [
+          {
+            "kind": "integer",
+            "value": 1,
+            "shown": "1"
+          },
+          {
+            "kind": "integer",
+            "value": 2,
+            "shown": "2"
+          }
+        ],
+        "shown": "[1, 2]"
+      },
+      "dtype": "List(Int64)",
+      "fit": {
+        "kind": "judged",
+        "dtype": "List(Int64)",
+        "verdict": {
+          "kind": "allowed",
+          "result": "Boolean",
+          "shape": "many",
+          "ending": {
+            "kind": "allowed"
+          }
+        }
+      }
+    },
+    {
+      "kind": "read",
+      "literal": {
+        "kind": "text",
+        "value": "[1, 2]",
+        "shown": "[1, 2]"
+      },
+      "dtype": "String",
+      "fit": {
+        "kind": "judged",
+        "dtype": "String",
+        "verdict": {
+          "kind": "refused",
+          "refusal": {
+            "source": {
+              "by": "rule",
+              "rule": "is-in-takes-a-list"
+            },
+            "reason": "is_in must be given a list or an array to look the value up in, or a collection imploded, and not a collection nested as deeply as the value it follows, as a column of its own dtype is: Polars deprecates that form as ambiguous (pola-rs/polars#22149) and panics on one value looked up in another, so give a list, or the collection imploded: Int64 is looked up in String, which is nested as the value is"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -226,13 +226,16 @@ pub struct DocumentStateView {
 
 // -- What an edit is asked for -------------------------------------------------------------
 
-/// A typed number or text that an expression is made of.
+/// A typed number, text, flag or list that an expression is made of. A list holds items that are
+/// none of them a list: the model refuses one that is.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) enum LiteralRequest {
     Integer { value: i64 },
     Float { value: f64 },
     Text { value: String },
+    Flag { value: bool },
+    List { items: Vec<LiteralRequest> },
 }
 
 impl LiteralRequest {
@@ -241,6 +244,8 @@ impl LiteralRequest {
             Self::Integer { value } => Literal::Integer(*value),
             Self::Float { value } => Literal::Float(*value),
             Self::Text { value } => Literal::String(value.clone()),
+            Self::Flag { value } => Literal::Flag(*value),
+            Self::List { items } => Literal::List(items.iter().map(Self::literal).collect()),
         }
     }
 }

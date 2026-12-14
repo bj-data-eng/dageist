@@ -1,0 +1,18 @@
+{
+  "readings": [
+    {
+      "kind": "unread",
+      "reason": "unexpected value while building Series of type Int64; found value of type String"
+    },
+    {
+      "kind": "read",
+      "literal": {
+        "kind": "text",
+        "value": "[1, \"a\"]",
+        "shown": "[1, \"a\"]"
+      },
+      "dtype": "String",
+      "fit": null
+    }
+  ]
+}
