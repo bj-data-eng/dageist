@@ -65,6 +65,16 @@ export function isToolingFile(path) {
 }
 
 /**
+ * Whether a file is a test or a test's support, which may read the host's fixtures and test support.
+ *
+ * @param {string} path
+ * @returns {boolean}
+ */
+export function isTestFile(path) {
+  return /\.test\.[cm]?tsx?$|(?:^|\/)test-support\//.test(path);
+}
+
+/**
  * Returns the apps/ or packages/ directory a relative specifier lands in from `file`, or `null`
  * when it lands elsewhere, such as in `ui/dist`.
  *
@@ -97,7 +107,8 @@ export function problemsIn(file, text, declared, toolchain) {
       const climb = climbTarget(file, specifier);
       const own = file.split('/').slice(0, 2).join('/');
       const shared =
-        tooling && HOST_TEST_SHARES.some((share) => climb?.target.startsWith(share) === true);
+        isTestFile(file) &&
+        HOST_TEST_SHARES.some((share) => climb?.target.startsWith(share) === true);
       if (climb !== null && climb.owner !== own && !shared) {
         problems.push(
           `${file}:${line}: imports "${specifier}" from inside ${climb.owner}; reach another package by its name`,

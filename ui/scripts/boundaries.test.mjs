@@ -94,6 +94,14 @@ describe('a file of a package', () => {
       "import f from '../../host/fixtures/graph.json';\nimport { c } from '../../host/test-support/census';";
     expect(problemsIn('packages/canvas/src/x.test.ts', shared, declared, toolchain)).toEqual([]);
     expect(problemsIn('packages/canvas/src/x.ts', shared, declared, toolchain)).toHaveLength(2);
+    expect(
+      problemsIn(
+        'apps/desktop/vite.config.ts',
+        shared.replaceAll('../../host/', '../../packages/host/'),
+        declared,
+        toolchain,
+      ),
+    ).toHaveLength(2);
     const source = "import { z } from '../../host/src/z';";
     expect(problemsIn('packages/canvas/src/x.test.ts', source, declared, toolchain)).toHaveLength(
       1,
