@@ -322,3 +322,55 @@ fn a_step_that_groups_is_the_fields_it_groups_by_whether_given_by_position_or_by
         "by 4 fields"
     );
 }
+
+#[test]
+fn any_other_step_is_said_by_the_first_thing_it_is_given_that_is_not_a_flag() {
+    // Worked out by hand: the fields of a list, up to three and otherwise counted; the names of
+    // pairs; a choice by its word; any other value as Python writes it; a flag is passed over.
+    let said = |entry: &str, arguments: Value| summary(step("s", entry, arguments));
+    let columns = |names: &[&str]| {
+        many(
+            names
+                .iter()
+                .map(|name| json!({ "columns": [name] }))
+                .collect(),
+        )
+    };
+    assert_eq!(
+        said("LazyFrame.drop", json!({ "columns": columns(&["a", "b"]) })),
+        "a, b"
+    );
+    assert_eq!(
+        said(
+            "LazyFrame.drop",
+            json!({ "columns": columns(&["a", "b", "c", "d"]) })
+        ),
+        "4 fields"
+    );
+    assert_eq!(
+        said(
+            "LazyFrame.drop",
+            json!({ "strict": { "flag": false }, "columns": columns(&["a"]) })
+        ),
+        "a"
+    );
+    assert_eq!(
+        said(
+            "LazyFrame.fill_null",
+            json!({ "strategy": { "choice": "forward" } })
+        ),
+        "forward"
+    );
+    assert_eq!(
+        said("LazyFrame.slice", json!({ "offset": { "integer": 5 } })),
+        "5"
+    );
+    assert_eq!(
+        said(
+            "LazyFrame.cast",
+            json!({ "dtypes": { "pairs": [[{ "columns": ["a"] }, { "dtype": "Int64" }]] } })
+        ),
+        "a"
+    );
+    assert_eq!(said("LazyFrame.reverse", json!({})), "");
+}
