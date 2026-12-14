@@ -97,7 +97,7 @@
 //! | --- | --- |
 //! | The steps | [`add_step`](Document::add_step), [`swap_step`](Document::swap_step), [`remove_step`](Document::remove_step), [`move_step`](Document::move_step) |
 //! | An argument | [`set_argument`](Document::set_argument), [`clear_argument`](Document::clear_argument), [`add_option`](Document::add_option), [`set_for_item`](Document::set_for_item) |
-//! | Lists and pairs | [`insert_item`](Document::insert_item), [`remove_item`](Document::remove_item), [`insert_test`](Document::insert_test), [`insert_entry`](Document::insert_entry), [`remove_entry`](Document::remove_entry) |
+//! | Lists and pairs | [`insert_item`](Document::insert_item), [`remove_item`](Document::remove_item), [`move_item`](Document::move_item), [`insert_test`](Document::insert_test), [`insert_entry`](Document::insert_entry), [`remove_entry`](Document::remove_entry), [`move_entry`](Document::move_entry) |
 //! | An expression | [`set_start`](Document::set_start), [`start_with`](Document::start_with), [`insert_link`](Document::insert_link), [`swap_link`](Document::swap_link), [`remove_link`](Document::remove_link), [`move_link`](Document::move_link) |
 //! | A step that groups | [`insert_group_call`](Document::insert_group_call), [`swap_group_call`](Document::swap_group_call), [`remove_group_call`](Document::remove_group_call) |
 //!

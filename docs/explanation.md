@@ -4810,7 +4810,14 @@ engine. The decisions below are the ones the core is expected to carry.
   values they give, then the rest of the chain. A `when` holds one condition;
   a further case is a `when` after `otherwise`. Several fields in one step,
   as in Sort table or Select, stay on the row and fold to the room there is,
-  with a count of the rest.
+  with a count of the rest. A field of such a list, an item of a list of
+  expressions and an entry of pairs, as in Rename, is dragged by the first
+  word it is written with to another place among those in view, and a ticked
+  row of a list of fields is dragged among the ticked rows, which the list
+  works out when it opens, first in the order the document holds them, and
+  ticking or unticking leaves every row where it is. Each drop is one edit of
+  the engine, `moveItem` or `moveEntry`, and what a sort keeps for each key,
+  such as its descending flags, moves with it.
 - **Signs as they are typed.** The code face is set without ligatures, so
   two signs side by side are never drawn as one: `==` is two equals signs.
   In a step and in the list of steps, a comparison that has a sign of its

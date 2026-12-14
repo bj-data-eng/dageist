@@ -6,6 +6,7 @@ import type { Offer, OfferGroup, Tone } from '@dageist/design';
 
 import type { Dtype, Frame } from './model/frame';
 import { findColumn } from './model/frame';
+import { fieldsInOrder } from './model/ordering';
 
 /** Reports whether what was typed is found in any of `texts`. Nothing typed finds everything. */
 export function matches(typed: string, ...texts: readonly string[]): boolean {
@@ -52,12 +53,21 @@ export interface FieldOffering {
   readonly reasonFor: (dtype: Dtype) => string | null;
   /** The fields that are ticked, in a list that takes several. `null` in one that takes one. */
   readonly chosen: readonly string[] | null;
+  /**
+   * The fields to list, in the order to list them, for a list that takes several and keeps its
+   * rows where they are while it is open. Without it the ticked fields come first.
+   */
+  readonly rows?: readonly string[];
   /** Returns the control a ticked field has at the end of its row, or `null`. */
   readonly renderExtra: (name: string) => React.ReactNode;
   readonly onPick: (name: string) => void;
 }
 
-/** Lists the fields of `frame` that match what was typed, each with its exact dtype. */
+/**
+ * Lists the fields of `frame` that match what was typed, each with its exact dtype. In a list that
+ * takes several, the ticked fields come first, in the order the document holds them, and the rest
+ * follow in the order of the rows.
+ */
 export function fieldOffers(frame: Frame, typed: string, offering: FieldOffering): Offer[] {
   const { reasonFor, chosen, renderExtra, onPick } = offering;
   const pick = (name: string): (() => void) => {
@@ -65,29 +75,35 @@ export function fieldOffers(frame: Frame, typed: string, offering: FieldOffering
       onPick(name);
     };
   };
-  const found = frame
-    .filter((column) => matches(typed, column.name))
-    .map((column) =>
-      offer(column.name, 'column', column.dtype, pick(column.name), {
-        reason: reasonFor(column.dtype),
-        ticked: chosen === null ? null : chosen.includes(column.name),
-        extra: renderExtra(column.name),
-      }),
-    );
-  if (chosen === null) return found;
-  // A ticked field that is no longer in the rows is still listed, so that it can be unticked.
-  const missing = chosen
-    .filter((name) => findColumn(frame, name) === null && matches(typed, name))
-    .map((name) =>
-      offer(name, 'column', 'not in the rows', pick(name), {
-        id: `missing:${name}`,
-        ticked: true,
-        extra: renderExtra(name),
-      }),
-    );
-  // The fields already ticked come first, so they are in view however long the list is.
-  found.sort((left, right) => Number(right.ticked) - Number(left.ticked));
-  return [...missing, ...found];
+  const rowOf = (name: string, ticked: boolean | null): Offer => {
+    const column = findColumn(frame, name);
+    // A ticked field that is no longer in the rows is still listed, so that it can be unticked.
+    return column === null
+      ? offer(name, 'column', 'not in the rows', pick(name), {
+          id: `missing:${name}`,
+          ticked,
+          extra: renderExtra(name),
+        })
+      : offer(name, 'column', column.dtype, pick(name), {
+          reason: reasonFor(column.dtype),
+          ticked,
+          extra: renderExtra(name),
+        });
+  };
+  const wanted = (name: string): boolean => matches(typed, name);
+  if (chosen === null) {
+    return frame.filter((column) => wanted(column.name)).map((column) => rowOf(column.name, null));
+  }
+  const held = new Set(chosen);
+  if (offering.rows !== undefined) {
+    return offering.rows.map((name) => rowOf(name, held.has(name)));
+  }
+  const { ticked, others } = fieldsInOrder(
+    frame.map((column) => column.name),
+    chosen,
+    wanted,
+  );
+  return [...ticked.map((name) => rowOf(name, true)), ...others.map((name) => rowOf(name, false))];
 }
 
 /** Offers every field, one to pick, with nothing ruled out. */

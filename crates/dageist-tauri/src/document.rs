@@ -10,8 +10,8 @@
 //! `ui/packages/host/src/contract.ts`.
 //!
 //! One command takes every edit, tagged by its kind, so that the check of the revision,
-//! the run of the edited document and the answer are written once, not for each of the
-//! twenty-two edits the engine makes.
+//! the run of the edited document and the answer are written once, not for each edit the
+//! engine makes.
 //!
 //! The document the view receives is not its JSON text: it is a tree of the calls the
 //! document holds, with the words the engine shows each number as, so that the view
@@ -431,6 +431,8 @@ pub(crate) enum EditRequest {
     },
     /// An item taken out of a list.
     RemoveItem { item: EditPlace },
+    /// An item of a list moved to the position `to`.
+    MoveItem { item: EditPlace, to: usize },
     /// A new test put into a list of conditions.
     InsertTest { list: EditPlace, at: usize },
     /// A new group of a function that groups tests put into a list of conditions.
@@ -458,6 +460,8 @@ pub(crate) enum EditRequest {
     },
     /// An entry taken out of pairs.
     RemoveEntry { entry: EditPlace },
+    /// An entry of pairs moved to the position `to`.
+    MoveEntry { entry: EditPlace, to: usize },
     /// What an expression starts from, changed.
     SetStart {
         expression: EditPlace,
@@ -555,6 +559,7 @@ impl EditRequest {
                 document.insert_item(&place(list)?, *at, item.value(policy)?)
             }
             Self::RemoveItem { item } => document.remove_item(&place(item)?),
+            Self::MoveItem { item, to } => document.move_item(&place(item)?, *to),
             Self::InsertTest { list, at } => document.insert_test(&place(list)?, *at),
             Self::InsertGroup { list, at, entry } => {
                 document.insert_group(&place(list)?, *at, entry)
@@ -576,6 +581,7 @@ impl EditRequest {
                 value.value(policy)?,
             ),
             Self::RemoveEntry { entry } => document.remove_entry(&place(entry)?),
+            Self::MoveEntry { entry, to } => document.move_entry(&place(entry)?, *to),
             Self::SetStart { expression, start } => {
                 document.set_start(&place(expression)?, start.start()?)
             }

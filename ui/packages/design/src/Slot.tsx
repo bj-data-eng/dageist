@@ -166,9 +166,23 @@ export interface Entry {
   }>;
 }
 
+/** What an entry of a slot that holds several things is wrapped in. */
+export interface EntryWrapProps {
+  /** The entry's id. */
+  readonly id: string;
+  /** Where the entry stands among the slot's entries. */
+  readonly index: number;
+  readonly children: React.ReactNode;
+}
+
 /** What a slot that holds several things shows and offers. */
 export interface ManySlotProps extends Listing {
   readonly entries: readonly Entry[];
+  /**
+   * Wraps each entry, for a caller that lets entries be dragged to another place. The wrapper
+   * holds the entry and no more: the entry is what is folded away when the room is short.
+   */
+  readonly entryWrap?: React.ComponentType<EntryWrapProps> | undefined;
   /** What the slot says while it holds nothing. */
   readonly empty: string;
   /** What stands between the two words of an entry, such as an arrow. A space when not given. */
@@ -249,6 +263,7 @@ export function ManySlot({
   wide = false,
   wrong = false,
   openNow = false,
+  entryWrap,
   onOpenChange,
   onType,
 }: ManySlotProps): React.JSX.Element {
@@ -286,26 +301,36 @@ export function ManySlot({
   return (
     <>
       <span ref={setSlot} className="dg-many">
-        {entries.map((entry, at) => (
-          <span key={entry.id} data-dg-entry className="dg-entry">
-            {entry.blocks.map((block, part) => (
-              // The words of an entry keep their places.
-              <span key={part}>
-                {part > 0 && <i className="dg-quiet">{between}</i>}
-                <Block
-                  label={block.label}
-                  tone={block.tone}
-                  look={block.look}
-                  describedAs={`${describedAs}: ${block.label}`}
-                  wrong={wrong || entry.wrong}
-                  expanded={open}
-                  onPress={toggle}
-                />
-              </span>
-            ))}
-            {at < entries.length - 1 && <i className="dg-quiet">,</i>}
-          </span>
-        ))}
+        {entries.map((entry, at) => {
+          const drawn = (
+            <span key={entry.id} data-dg-entry className="dg-entry">
+              {entry.blocks.map((block, part) => (
+                // The words of an entry keep their places.
+                <span key={part}>
+                  {part > 0 && <i className="dg-quiet">{between}</i>}
+                  <Block
+                    label={block.label}
+                    tone={block.tone}
+                    look={block.look}
+                    describedAs={`${describedAs}: ${block.label}`}
+                    wrong={wrong || entry.wrong}
+                    expanded={open}
+                    onPress={toggle}
+                  />
+                </span>
+              ))}
+              {at < entries.length - 1 && <i className="dg-quiet">,</i>}
+            </span>
+          );
+          const Wrap = entryWrap;
+          return Wrap === undefined ? (
+            drawn
+          ) : (
+            <Wrap key={entry.id} id={entry.id} index={at}>
+              {drawn}
+            </Wrap>
+          );
+        })}
         {entries.length === 0 && (
           <Block
             label={empty}

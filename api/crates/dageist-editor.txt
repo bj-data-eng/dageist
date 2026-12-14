@@ -512,6 +512,8 @@ pub fn dageist_editor::document::Document::clear_argument(&self, place: &dageist
 pub fn dageist_editor::document::Document::insert_entry(&self, pairs: &dageist_engine_contract::location::Place, at: usize, key: dageist_engine_contract::call::Value, value: dageist_engine_contract::call::Value) -> core::result::Result<Self, dageist_editor::document::EditError>
 pub fn dageist_editor::document::Document::insert_item(&self, list: &dageist_engine_contract::location::Place, at: usize, item: dageist_engine_contract::call::Value) -> core::result::Result<Self, dageist_editor::document::EditError>
 pub fn dageist_editor::document::Document::insert_test(&self, list: &dageist_engine_contract::location::Place, at: usize) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::move_entry(&self, entry: &dageist_engine_contract::location::Place, to: usize) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::move_item(&self, item: &dageist_engine_contract::location::Place, to: usize) -> core::result::Result<Self, dageist_editor::document::EditError>
 pub fn dageist_editor::document::Document::remove_entry(&self, entry: &dageist_engine_contract::location::Place) -> core::result::Result<Self, dageist_editor::document::EditError>
 pub fn dageist_editor::document::Document::remove_item(&self, item: &dageist_engine_contract::location::Place) -> core::result::Result<Self, dageist_editor::document::EditError>
 pub fn dageist_editor::document::Document::set_argument(&self, place: &dageist_engine_contract::location::Place, value: dageist_engine_contract::call::Value) -> core::result::Result<Self, dageist_editor::document::EditError>

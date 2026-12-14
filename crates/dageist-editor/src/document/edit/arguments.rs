@@ -20,6 +20,7 @@ use dageist_engine_contract::{Call, Value};
 enum Change {
     Insert { at: usize, item: Value },
     Remove { at: usize },
+    Move { at: usize, to: usize },
 }
 
 impl Document {
@@ -222,6 +223,23 @@ impl Document {
         self.change_list(item, &list, &Change::Remove { at })
     }
 
+    /// The document with the item at `item` moved to the position `to` among the
+    /// items of its list, and the items between moved over by one. A parameter
+    /// that holds one value for each item of the list, as a sort's `descending`
+    /// does for each key, moves the value of the item with it, where it holds a
+    /// list.
+    ///
+    /// # Errors
+    ///
+    /// When the place names no item, or `to` is not the position of an item.
+    pub fn move_item(&self, item: &Place, to: usize) -> Result<Self, EditError> {
+        let (list, last) = split(item)?;
+        let Segment::Item(at) = last else {
+            return Err(wrong_place(item, Wanted::Item, Thing::of_segment(&last)));
+        };
+        self.change_list(item, &list, &Change::Move { at, to })
+    }
+
     /// The document with a new test put into the list of conditions at `list`,
     /// as the `at`th item: a comparison of a field and a value, each still to be
     /// given, as a new filter starts with. Which comparison it starts as is the
@@ -301,6 +319,46 @@ impl Document {
         )
     }
 
+    /// The document with the entry of pairs whose key or value is at `entry`
+    /// moved to the position `to` among the entries, and the entries between
+    /// moved over by one.
+    ///
+    /// # Errors
+    ///
+    /// When the place names no entry, or `to` is not the position of an entry.
+    pub fn move_entry(&self, entry: &Place, to: usize) -> Result<Self, EditError> {
+        let (pairs, last) = split(entry)?;
+        let (Segment::Key(at) | Segment::Value(at)) = last else {
+            return Err(wrong_place(
+                entry,
+                Wanted::EntryPart,
+                Thing::of_segment(&last),
+            ));
+        };
+        self.edited_at(
+            entry,
+            pairs.path().len(),
+            &Leaf::Value(&|held| match held {
+                Value::Pairs(entries) => {
+                    if at >= entries.len() {
+                        return Err(Fault::beyond(1, EditProblem::Nothing));
+                    }
+                    if to >= entries.len() {
+                        return Err(Fault::here(EditProblem::OutOfRange {
+                            index: to,
+                            len: entries.len(),
+                        }));
+                    }
+                    let mut entries = entries.clone();
+                    let moved = entries.remove(at);
+                    entries.insert(to, moved);
+                    Ok(Value::Pairs(entries))
+                }
+                other => Err(does_not_fit(other)),
+            }),
+        )
+    }
+
     /// Makes `change` to the list at `list`, as an edit at `place`. A list
     /// that is the argument of a parameter is changed with the call that holds
     /// it, so that what it keeps in step goes with it.
@@ -351,6 +409,12 @@ impl Document {
                                 values.remove(offset + *at);
                             }
                         }
+                        Change::Move { at, to } => {
+                            if offset + *at < values.len() && offset + *to < values.len() {
+                                let moved = values.remove(offset + *at);
+                                values.insert(offset + *to, moved);
+                            }
+                        }
                     }
                     made = with_given_alone(&made, follower.name(), Some(Value::Many(values)))?;
                 }
@@ -381,6 +445,19 @@ fn changed(held: &Value, change: &Change) -> Result<Value, Fault> {
                 return Err(Fault::beyond(1, EditProblem::Nothing));
             }
             items.remove(*at);
+        }
+        Change::Move { at, to } => {
+            if *at >= items.len() {
+                return Err(Fault::beyond(1, EditProblem::Nothing));
+            }
+            if *to >= items.len() {
+                return Err(Fault::here(EditProblem::OutOfRange {
+                    index: *to,
+                    len: items.len(),
+                }));
+            }
+            let moved = items.remove(*at);
+            items.insert(*to, moved);
         }
     }
     Ok(Value::Many(items))
