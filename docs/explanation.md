@@ -560,7 +560,7 @@ automatically yet, so they are also a review criterion.
 | --- | --- | --- |
 | Shell | `@dageist/desktop` | The composition root. It decides which host the view talks to and which feature is on screen, and owns the page, the window's frame, the bundler configuration and the design tokens. |
 | Host door | `@dageist/host` | The contract of every IPC command and its two implementations: over Tauri, and over the [bridge](#the-bridge) in a plain browser. No other package knows Tauri or the bridge's transport. |
-| Design system | `@dageist/design` | Primitive components. It knows nothing about dataframes, steps or tables. |
+| Design system | `@dageist/design` | Primitive components, among them the ground and flow a row of code is written on, its lines and links, and the cells of a grid of parameters; the styles that draw them are its own, so a feature writes no `dg-` class name or `data-dg-` attribute. It knows nothing about dataframes, steps or tables. |
 | Features | `@dageist/canvas`, `@dageist/steps`, `@dageist/table` | One package per feature, each exporting one entry component. |
 
 Some components are copied in as source rather than installed, and changed
