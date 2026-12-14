@@ -24,6 +24,8 @@ describe('what the editor does with a refused edit', () => {
       { kind: 'unknownEntry', entry: 'Expr.nope' },
       { kind: 'noStart', entry: 'LazyFrame.head' },
       { kind: 'takesNoChain', entry: 'polars.col' },
+      { kind: 'notAGroup', entry: null },
+      { kind: 'notACondition', entry: 'polars.col' },
       { kind: 'cannotAdd', reason: 'Polars refuses every other word' },
       { kind: 'refused', reason: 'the model refuses it' },
     ];

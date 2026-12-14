@@ -225,6 +225,18 @@ export interface StepRequests {
   readonly removeItem: (path: Path) => EditRequest;
   /** Puts a new test, which the engine starts, into the list at `path`. */
   readonly insertTest: (path: Path, at: number) => EditRequest;
+  /** Puts a new group of the function `entry`, holding one test, into the list of conditions at `path`. */
+  readonly insertGroup: (path: Path, at: number, entry: string) => EditRequest;
+  /** Makes every test of the list of conditions at `path` the tests of one group of `entry`. */
+  readonly groupItems: (path: Path, entry: string) => EditRequest;
+  /** Takes the group at `path`, an item of a list of conditions, apart into that list. */
+  readonly ungroupItem: (path: Path) => EditRequest;
+  /** Makes the group at `path` a group of `entry`, with the tests it held. */
+  readonly swapGroup: (path: Path, entry: string) => EditRequest;
+  /** Puts a further case into the condition at `path`, as the `at`th after the first, before its `otherwise`. */
+  readonly insertCase: (path: Path, at: number) => EditRequest;
+  /** Takes the `at`th further case of the condition at `path` away. */
+  readonly removeCase: (path: Path, at: number) => EditRequest;
   readonly insertEntry: (
     path: Path,
     at: number,
@@ -277,6 +289,17 @@ function requestsOf(at: StepAt): StepRequests {
     }),
     removeItem: (path) => ({ kind: 'removeItem', item: placeOf(at, path) }),
     insertTest: (path, index) => ({ kind: 'insertTest', list: placeOf(at, path), at: index }),
+    insertGroup: (path, index, entry) => ({
+      kind: 'insertGroup',
+      list: placeOf(at, path),
+      at: index,
+      entry,
+    }),
+    groupItems: (path, entry) => ({ kind: 'groupItems', list: placeOf(at, path), entry }),
+    ungroupItem: (path) => ({ kind: 'ungroupItem', item: placeOf(at, path) }),
+    swapGroup: (path, entry) => ({ kind: 'swapGroup', group: placeOf(at, path), entry }),
+    insertCase: (path, index) => ({ kind: 'insertCase', condition: placeOf(at, path), at: index }),
+    removeCase: (path, index) => ({ kind: 'removeCase', condition: placeOf(at, path), at: index }),
     insertEntry: (path, index, key, value) => ({
       kind: 'insertEntry',
       pairs: placeOf(at, path),
@@ -348,6 +371,13 @@ export function useStepEdits(): StepEdits {
       insertItem: async (path, index, item) => act(drawn, [make.insertItem(path, index, item)]),
       removeItem: async (path) => act(drawn, [make.removeItem(path)]),
       insertTest: async (path, index) => act(drawn, [make.insertTest(path, index)]),
+      insertGroup: async (path, index, entry) =>
+        act(drawn, [make.insertGroup(path, index, entry)]),
+      groupItems: async (path, entry) => act(drawn, [make.groupItems(path, entry)]),
+      ungroupItem: async (path) => act(drawn, [make.ungroupItem(path)]),
+      swapGroup: async (path, entry) => act(drawn, [make.swapGroup(path, entry)]),
+      insertCase: async (path, index) => act(drawn, [make.insertCase(path, index)]),
+      removeCase: async (path, index) => act(drawn, [make.removeCase(path, index)]),
       insertEntry: async (path, index, key, value) =>
         act(drawn, [make.insertEntry(path, index, key, value)]),
       removeEntry: async (path) => act(drawn, [make.removeEntry(path)]),

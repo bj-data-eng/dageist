@@ -1100,6 +1100,8 @@ export const PROBLEM_KINDS = [
   'unknownEntry',
   'noStart',
   'takesNoChain',
+  'notAGroup',
+  'notACondition',
   'cannotAdd',
   'needsValue',
   'refused',
@@ -1129,6 +1131,10 @@ export type ProblemView =
   | { readonly kind: 'noStart'; readonly entry: string }
   /** A function that takes no expression a chain could be the first value of. */
   | { readonly kind: 'takesNoChain'; readonly entry: string }
+  /** An entry or an expression that is no group of conditions; `entry` is `null` for one that starts with no call. */
+  | { readonly kind: 'notAGroup'; readonly entry: string | null }
+  /** An expression that does not start from `when`, as a condition does. */
+  | { readonly kind: 'notACondition'; readonly entry: string | null }
   /** An option that Polars refuses every other word of, for this reason. */
   | { readonly kind: 'cannotAdd'; readonly reason: string }
   /** An option that starts with nothing a document holds: it needs its value. */
@@ -1241,6 +1247,23 @@ export type EditRequest =
     }
   | { readonly kind: 'removeItem'; readonly item: EditPlace }
   | { readonly kind: 'insertTest'; readonly list: EditPlace; readonly at: number }
+  /** A new group of the function `entry`, holding one test, put into the list of conditions at `list`. */
+  | {
+      readonly kind: 'insertGroup';
+      readonly list: EditPlace;
+      readonly at: number;
+      readonly entry: string;
+    }
+  /** Every test of the list of conditions at `list` made the tests of one group of the function `entry`. */
+  | { readonly kind: 'groupItems'; readonly list: EditPlace; readonly entry: string }
+  /** The group at `item` taken apart into the list of conditions it stands in. */
+  | { readonly kind: 'ungroupItem'; readonly item: EditPlace }
+  /** The group at `group` made a group of the function `entry`, with the tests it held. */
+  | { readonly kind: 'swapGroup'; readonly group: EditPlace; readonly entry: string }
+  /** A further case put into the condition at `condition`, as the `at`th after the first, before its `otherwise`. */
+  | { readonly kind: 'insertCase'; readonly condition: EditPlace; readonly at: number }
+  /** The `at`th further case of the condition at `condition` taken away. */
+  | { readonly kind: 'removeCase'; readonly condition: EditPlace; readonly at: number }
   | {
       readonly kind: 'insertEntry';
       readonly pairs: EditPlace;

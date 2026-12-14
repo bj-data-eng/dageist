@@ -284,6 +284,20 @@ const readProblem: Decode<ProblemView> = readTagged<ProblemView>('kind', {
       entry: readField(fields, path, 'entry', readString),
     }),
   },
+  notAGroup: {
+    fields: ['entry'],
+    read: (fields, path) => ({
+      kind: 'notAGroup',
+      entry: readField(fields, path, 'entry', readNullable(readString)),
+    }),
+  },
+  notACondition: {
+    fields: ['entry'],
+    read: (fields, path) => ({
+      kind: 'notACondition',
+      entry: readField(fields, path, 'entry', readNullable(readString)),
+    }),
+  },
   cannotAdd: {
     fields: ['reason'],
     read: (fields, path) => ({
