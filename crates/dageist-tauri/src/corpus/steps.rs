@@ -2,13 +2,13 @@
 //! needs, and each parameter of it given.
 
 use dageist_catalog::allowed::Outer;
-use dageist_catalog::{Applies, EntryKind};
+use dageist_catalog::{Applies, EntryKind, Kind};
 use dageist_editor::catalog::StepFrame;
 use dageist_editor::document::Document;
 use dageist_engine_contract::{Place, Segment};
 
 use super::Case;
-use super::arguments::{give, sample_for, with_required};
+use super::arguments::{give, sample, sample_for, with_required};
 use super::documents::{call_at, filled};
 use super::source::{ON_COLUMNS, OTHER, column_of};
 
@@ -83,6 +83,22 @@ pub(super) fn step_cases() -> Vec<Case> {
             let document = filled(&give(&needed, &place, parameter.name(), value));
             cases.push(Case {
                 name: format!("{id} given {}", parameter.name()),
+                document,
+            });
+        }
+        // A parameter of columns and dtypes is also given as one dtype for every column.
+        for parameter in entry
+            .parameters()
+            .iter()
+            .filter(|held| held.kind() == Kind::ColumnDtypes)
+        {
+            let value = sample(Kind::Dtype, Outer::Select);
+            let document = filled(&give(&needed, &place, parameter.name(), value));
+            cases.push(Case {
+                name: format!(
+                    "{id} given one dtype for every column of {}",
+                    parameter.name()
+                ),
                 document,
             });
         }
