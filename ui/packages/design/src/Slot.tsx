@@ -108,7 +108,7 @@ export function Slot({
   }, []);
   const actions: ListAction[] = [];
   if (names && button !== null) {
-    for (const action of [piece.add, piece.remove]) {
+    for (const action of [piece.add, ...piece.moves, piece.remove]) {
       if (action === null) continue;
       actions.push({
         label: action.label,

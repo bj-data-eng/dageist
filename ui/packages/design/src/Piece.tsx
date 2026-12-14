@@ -24,21 +24,33 @@ export interface PieceActions {
   readonly remove: SideAction | null;
   /** Adds something after the piece, or `null` when nothing can follow it. */
   readonly add: SideAction | null;
+  /** Moves the piece to another place, offered between adding and taking away. */
+  readonly moves: readonly SideAction[];
 }
 
 /** What can be done to the nearest piece, for the word that names it. */
-export const PieceContext = createContext<PieceActions>({ remove: null, add: null });
+export const PieceContext = createContext<PieceActions>({ remove: null, add: null, moves: [] });
 
 /** What a piece holds and what can be done to it. */
-export interface PieceProps extends PieceActions {
+export interface PieceProps extends Omit<PieceActions, 'moves'> {
+  /** What moves the piece, when it can be moved. */
+  readonly moves?: readonly SideAction[];
   /** Whether the piece is being dragged to another place. */
   readonly dragged?: boolean;
   readonly children: React.ReactNode;
 }
 
+const NO_MOVES: readonly SideAction[] = [];
+
 /** Holds `children` as one piece. */
-export function Piece({ remove, add, dragged = false, children }: PieceProps): React.JSX.Element {
-  const actions = useMemo(() => ({ remove, add }), [remove, add]);
+export function Piece({
+  remove,
+  add,
+  moves = NO_MOVES,
+  dragged = false,
+  children,
+}: PieceProps): React.JSX.Element {
+  const actions = useMemo(() => ({ remove, add, moves }), [remove, add, moves]);
   return (
     <PieceContext.Provider value={actions}>
       <span className={cx(dragged && 'dg-dragged')}>{children}</span>
