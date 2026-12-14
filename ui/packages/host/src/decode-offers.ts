@@ -1,6 +1,6 @@
 /**
  * @file Reads what the host answers of the offers commands: the calls that
- * may stand at a place, which candidates fit a slot, and what the options of
+ * may stand at a place, the functions that may hold the chain so far, which candidates fit a slot, and what the options of
  * an entry may be set to. See `OffersView`, `FitsView` and `OptionsView` in
  * the contract.
  */
@@ -19,6 +19,8 @@ import type {
   ReadingsView,
   StepStartView,
   StepStartsView,
+  WrapOfferView,
+  WrapsView,
 } from './contract';
 import type { Decode } from './decode';
 import {
@@ -83,6 +85,16 @@ const readEntryOffer: Decode<EntryOfferView> = readRecord(
 const readOffers: Decode<OffersView> = readRecord(['place', 'entries'], (fields, path) => ({
   place: readField(fields, path, 'place', readOfferPlace),
   entries: readField(fields, path, 'entries', readList(readEntryOffer)),
+}));
+
+const readWrapOffer: Decode<WrapOfferView> = readRecord(['entry', 'verdict'], (fields, path) => ({
+  entry: readField(fields, path, 'entry', readString),
+  verdict: readField(fields, path, 'verdict', readVerdict),
+}));
+
+const readWraps: Decode<WrapsView> = readRecord(['place', 'entries'], (fields, path) => ({
+  place: readField(fields, path, 'place', readOfferPlace),
+  entries: readField(fields, path, 'entries', readList(readWrapOffer)),
 }));
 
 const readFit: Decode<FitView> = readTagged<FitView>('kind', {
@@ -165,6 +177,15 @@ const readStepStarts: Decode<StepStartsView> = readRecord(['starts'], (fields, p
  */
 export function decodeOffers(value: unknown): OffersView {
   return readOffers(value, ROOT);
+}
+
+/**
+ * Reads what the host's `wraps_at` command sent.
+ *
+ * @throws {DecodeError} When it is not the functions that may hold a chain, saying where and why.
+ */
+export function decodeWraps(value: unknown): WrapsView {
+  return readWraps(value, ROOT);
 }
 
 /**

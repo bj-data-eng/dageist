@@ -33,6 +33,8 @@
   --color-value: #f3c98b;
   --color-compare: #ff9d5c;
   --color-dtype: #7fd6a4;
+  /* A function that starts a chain. */
+  --color-call: var(--color-verb-select);
   /* Something that cannot be worked out. */
   --color-wrong: #ff7385;
   /* Something that is as it should be, such as a pivot that stays lazy. */

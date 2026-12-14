@@ -7,16 +7,17 @@ pub(super) mod open_numbers;
 pub(super) mod outcome;
 pub(super) mod place;
 
-use dageist_catalog::Entry;
+use dageist_catalog::call::CallPosition;
+use dageist_catalog::{Entry, Kind, Parameter};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{EngineError, Refusal};
 
 use chosen::Chosen;
-use dageist_catalog::allowed::Representative;
 use dageist_catalog::allowed::table::Shape;
+use dageist_catalog::allowed::{Context, Position, Representative};
 use judge::{JudgeError, judge};
 use outcome::{Offer, Verdict};
-use place::OfferPlace;
+use place::{After, OfferPlace};
 
 /// Whether the entry `entry` may stand at `place`, given what has been
 /// [chosen](Chosen) for it, the dtypes of the arguments for its expression
@@ -117,6 +118,103 @@ pub fn offers(
             Ok(Offer {
                 entry,
                 verdict: offer(entry, place, &Chosen::default(), questions)?,
+            })
+        })
+        .collect()
+}
+
+/// The parameter of the function `entry` that holds a chain put inside it: the first, in the
+/// catalogue's order, that the editor offers and that takes an expression, a list of them
+/// included. `None` where the function has none, so that no chain can be its first value.
+#[must_use]
+pub fn wrapped_parameter(entry: &'static Entry) -> Option<&'static Parameter> {
+    entry
+        .parameters()
+        .iter()
+        .find(|parameter| parameter.offered() && matches!(parameter.kind(), Kind::Expression(_)))
+}
+
+/// Whether the function `entry` may start an expression that holds, as its first value, the chain
+/// that has come to `chain`: the function stands where the chain starts and is given a value of
+/// what the chain has so far, for the parameter [`wrapped_parameter`] names. Where the function holds
+/// that parameter in a position of its own, as `polars.when` holds its test, the chain is also judged
+/// as an expression that ends there.
+///
+/// # Errors
+///
+/// When the engine could not complete a question needed to judge the function.
+pub fn wrap(
+    entry: &'static Entry,
+    chain: &OfferPlace,
+    questions: QuestionContext<'_>,
+) -> Result<Verdict, EngineError> {
+    let After::Value { dtype, shape } = chain.after() else {
+        return Ok(Verdict::Refused(Refusal::structure(
+            "there is no value yet to put in a function",
+        )));
+    };
+    let Some(parameter) = wrapped_parameter(entry) else {
+        return Ok(Verdict::Refused(Refusal::structure(format!(
+            "{} takes no expression to put a chain in",
+            entry.id().as_str()
+        ))));
+    };
+    let place = OfferPlace::new(chain.context(), After::Start);
+    let given = [(parameter.name(), dtype)];
+    let verdict = offer(
+        entry,
+        &place,
+        &Chosen::default().with_arguments(&given),
+        questions,
+    )?;
+    let Some(Position::Nested(nested)) =
+        Position::of_parameter(entry.id().as_str(), parameter.name())
+    else {
+        return Ok(verdict);
+    };
+    if !verdict.is_allowed() {
+        return Ok(verdict);
+    }
+    // The chain is all the parameter holds, so it ends there: a condition's test must give a
+    // `Boolean`, which the tables say of a value of its dtype in that position.
+    let inside = OfferPlace::new(
+        Context::inside(chain.context().outer(), nested),
+        After::Start,
+    );
+    let held = match shape {
+        Shape::Many => match dageist_catalog::entry("polars.col") {
+            Some(column) => offer(column, &inside, &Chosen::default().giving(dtype), questions)?,
+            None => Verdict::Refused(Refusal::structure("the catalogue has no polars.col")),
+        },
+        other => offer_input(&inside, dtype, other, questions)?,
+    };
+    Ok(match held {
+        Verdict::Allowed(allowance) => match allowance.can_end().refusal() {
+            Some(refusal) => Verdict::Refused(refusal.clone()),
+            None => verdict,
+        },
+        refused @ Verdict::Refused(_) => refused,
+    })
+}
+
+/// Every function that starts an expression, offered or refused as the one that holds the chain
+/// that has come to `chain` as its first value. A step and a method are not offered: they stand
+/// elsewhere.
+///
+/// # Errors
+///
+/// When the engine could not complete a question needed to judge a function.
+pub fn wraps(
+    chain: &OfferPlace,
+    questions: QuestionContext<'_>,
+) -> Result<Vec<Offer>, EngineError> {
+    dageist_catalog::entries()
+        .iter()
+        .filter(|entry| CallPosition::Start.accepts(entry))
+        .map(|entry| {
+            Ok(Offer {
+                entry,
+                verdict: wrap(entry, chain, questions)?,
             })
         })
         .collect()

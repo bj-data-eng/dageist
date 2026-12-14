@@ -86,7 +86,7 @@ import {
 } from './model/waiting';
 
 /** Returns what a parameter is for, for assistive technology: its name, and its label when that adds to it. */
-function describe(parameter: ParameterView): string {
+export function describe(parameter: ParameterView): string {
   return parameter.label === parameter.shown
     ? parameter.shown
     : `${parameter.shown}: ${parameter.label}`;
@@ -1391,8 +1391,14 @@ export interface OptionRowsProps {
   /** The parameters that may be added: the entry's, less those the owner draws itself. */
   readonly parameters: readonly ParameterView[];
   readonly around: Surroundings;
-  /** Whether each parameter stands on a line of its own beneath the owner, or all follow it on its line. */
-  readonly layout: 'inline' | 'lines';
+  /**
+   * Whether each parameter stands on a line of its own beneath the owner, as `lines` in lines of
+   * their own that the rows themselves make, `cells` as the name and the value of each in the two
+   * columns of a grid the owner makes, or all follow it on its line.
+   */
+  readonly layout: 'inline' | 'lines' | 'cells';
+  /** The parameters drawn waiting for their value where the document does not hold one: those the owner must be given. */
+  readonly waits?: readonly string[] | undefined;
 }
 
 /** Draws every parameter of an owner that is set, and any that is waiting for its value. */
@@ -1403,6 +1409,7 @@ export function OptionRows({
   parameters,
   around,
   layout,
+  waits = [],
 }: OptionRowsProps): React.JSX.Element | null {
   // Whether a parameter is at what Polars holds when it is not given is the engine's to say.
   const atDefault = usePreparedStep()?.atDefault;
@@ -1419,17 +1426,17 @@ export function OptionRows({
   const waiting = parameters.filter(
     (parameter) =>
       !given.some((held) => held.parameter.name === parameter.name) &&
-      drafts.get(
-        draftKey('option', step.id, pathKey(under(callPath, parameterSegment(parameter.name)))),
-      ) !== undefined,
+      (waits.includes(parameter.name) ||
+        drafts.get(
+          draftKey('option', step.id, pathKey(under(callPath, parameterSegment(parameter.name)))),
+        ) !== undefined),
   );
   const row = (
     parameter: ParameterView,
     argument: ArgumentView | undefined,
     path: Path,
   ): React.JSX.Element => (
-    <Row key={parameter.name} layout={layout}>
-      <Word>{parameter.shown}</Word>
+    <Row key={parameter.name} layout={layout} label={<Word>{parameter.shown}</Word>}>
       {argument === undefined ? (
         // An option that has no value yet is not in the document: it waits here until it has one.
         <OneDrawing
@@ -1467,10 +1474,31 @@ export function OptionRows({
 
 function Row({
   layout,
+  label,
   children,
 }: {
-  readonly layout: 'inline' | 'lines';
+  readonly layout: 'inline' | 'lines' | 'cells';
+  /** The parameter's name, which a grid sets in a column of its own. */
+  readonly label: React.ReactNode;
   readonly children: React.ReactNode;
 }): React.JSX.Element {
-  return layout === 'lines' ? <Line>{children}</Line> : <>{children}</>;
+  if (layout === 'cells') {
+    return (
+      <>
+        <span className="dg-part-name">{label}</span>
+        <span className="dg-part-value">{children}</span>
+      </>
+    );
+  }
+  return layout === 'inline' ? (
+    <>
+      {label}
+      {children}
+    </>
+  ) : (
+    <Line>
+      {label}
+      {children}
+    </Line>
+  );
 }

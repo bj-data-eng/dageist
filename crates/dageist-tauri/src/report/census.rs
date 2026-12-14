@@ -795,6 +795,7 @@ fn problems() -> Vec<ProblemView> {
         OutOfRange => [ProblemView::OutOfRange { index: 0, len: 0 }],
         UnknownEntry => [ProblemView::UnknownEntry { entry: String::new() }],
         NoStart => [ProblemView::NoStart { entry: "" }],
+        TakesNoChain => [ProblemView::TakesNoChain { entry: "" }],
         CannotAdd => [ProblemView::CannotAdd { reason: String::new() }],
         NeedsValue => [ProblemView::NeedsValue { parameter: "" }],
         Refused => [ProblemView::Refused { reason: String::new() }],

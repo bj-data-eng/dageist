@@ -49,6 +49,26 @@
   text-indent: -3ch;
 }
 
+/*
+ * What a function that starts a chain is given, in a grid: the name of each named part in a
+ * column of its own, so that the values start in one place, and the values of a list in the
+ * column of the values, under one another. A column with no name in it has no width.
+ */
+.dg-parts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  text-indent: 0;
+}
+
+.dg-part-name > .dg-quiet {
+  padding: 0 7px;
+}
+
+.dg-part-value {
+  padding-left: 3ch;
+  text-indent: -3ch;
+}
+
 /* The quiet words: by, on, then, otherwise, a comma, the equals sign and the caret. */
 .dg-quiet {
   color: var(--color-muted);
@@ -119,6 +139,10 @@
 
 [data-tone='function'] {
   --tone: color-mix(in srgb, var(--color-ink) 82%, var(--ground));
+}
+
+[data-tone='call'] {
+  --tone: color-mix(in srgb, var(--color-call, var(--color-ink)) 92%, var(--ground));
 }
 
 [data-tone='value'] {

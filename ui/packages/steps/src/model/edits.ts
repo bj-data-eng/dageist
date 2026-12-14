@@ -29,6 +29,7 @@ export function handlingOf(problem: ProblemView): Handling {
     case 'outOfRange':
     case 'unknownEntry':
     case 'noStart':
+    case 'takesNoChain':
     case 'cannotAdd':
     case 'refused':
       return 'tell';

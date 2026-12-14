@@ -16,14 +16,7 @@ import type {
 } from '@dageist/host';
 
 import type { Catalogue } from '../src/model/catalogue';
-import {
-  HEAD,
-  START_FUNCTIONS,
-  VERBS,
-  conditionId,
-  groupedHeadOf,
-  verbId,
-} from '../src/model/catalogue';
+import { HEAD, VERBS, conditionId, groupedHeadOf, verbId } from '../src/model/catalogue';
 import { isStep } from '../src/model/steps';
 import type { ParameterControl } from '../src/model/controls';
 import { settingOf } from '../src/model/controls';
@@ -145,7 +138,12 @@ function wordsOf(
     outerIsDrawn(catalogue, context) &&
     (context.nested === null || nestedIsDrawn(catalogue, context.nested));
   if (!drawn || kind === 'condition') return [];
-  if (kind === 'value') return [{ word: 'insertion' }, { word: 'method', options: false }];
+  if (kind === 'value') {
+    return [
+      { word: 'insertion', wraps: true },
+      { word: 'method', options: false },
+    ];
+  }
   return [
     { word: 'value', fromPath: true },
     { word: 'chainStart' },
@@ -170,7 +168,10 @@ export function routeOf(entry: EntryView): Route {
   // A field is one the list of fields picks and a typed value one the typed values do.
   if (entry.id === FIELD_ID) return { route: 'group', group: 'fields' };
   if (entry.id === LITERAL_ID) return { route: 'group', group: 'values' };
-  if (START_FUNCTIONS.has(entry.id)) return { route: 'group', group: 'functions' };
+  // Every other function starts a chain from the list of functions, and `when` is one of them.
+  if (entry.applies === 'function' || entry.id === conditionId('when')) {
+    return { route: 'group', group: 'functions' };
+  }
   if (MADE_WITH_WHEN.has(entry.id)) return { route: 'with', via: conditionId('when') };
   if (entry.applies === 'expression') return { route: 'group', group: 'methods' };
   // Every step the catalogue holds is offered in the list of steps.

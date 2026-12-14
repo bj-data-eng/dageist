@@ -68,6 +68,13 @@ fn asked(other: &str) -> Vec<(&'static str, Value, First)> {
             json!({ "positions": select, "after": { "kind": "start" } }),
         ),
         (
+            "wraps_at",
+            json!({
+                "positions": select,
+                "after": { "kind": "value", "dtype": "Int64", "shape": "many" },
+            }),
+        ),
+        (
             "candidate_fits",
             json!({
                 "start": select,
@@ -172,6 +179,7 @@ fn window(workspace: Workspace, cache: &Path) -> WebviewWindow<MockRuntime> {
             crate::node::edit_document,
             crate::node::rows_after_step,
             crate::offers::offers_at,
+            crate::offers::wraps_at,
             crate::offers::candidate_fits,
             crate::offers::read_typed,
             crate::sample_table::open_sample_window,

@@ -13,6 +13,7 @@ import {
   decodeOffers,
   decodeOptions,
   decodeReadings,
+  decodeWraps,
 } from '@dageist/host';
 
 import catalogueFixture from '../../../host/fixtures/catalogue.json';
@@ -27,6 +28,8 @@ import typedExpressionFixture from '../../../host/fixtures/typed-expression.json
 import typedStartAndArgumentFixture from '../../../host/fixtures/typed-start-and-argument.json';
 import typedUnreadFixture from '../../../host/fixtures/typed-unread.json';
 import typedWholeFixture from '../../../host/fixtures/typed-whole.json';
+import wrapsStartFixture from '../../../host/fixtures/wraps-start.json';
+import wrapsValueFixture from '../../../host/fixtures/wraps-value.json';
 import { replaced } from '../../../host/test-support/tamper';
 import { indexCatalogue } from './catalogue';
 import {
@@ -36,6 +39,8 @@ import {
   prepareOffers,
   prepareOptions,
   prepareReadings,
+  startOffers,
+  wrapOffers,
 } from './offers';
 import { NO_POSITIONS, placeRequest, positionsOf, startRequest, within } from './place';
 
@@ -44,6 +49,8 @@ const catalogue = indexCatalogue(decodeCatalogue(catalogueFixture));
 const afterDatetime = decodeOffers(offersValueFixture);
 const atStart = decodeOffers(offersStartFixture);
 const afterThen = decodeOffers(offersConditionFixture);
+const wrapsAfterNumbers = decodeWraps(wrapsValueFixture);
+const wrapsAtStart = decodeWraps(wrapsStartFixture);
 
 describe('the methods the engine offers after a timestamp', () => {
   const families = prepareOffers(catalogue, afterDatetime, ['expression']);
@@ -221,6 +228,51 @@ describe('the calls the engine offers at the start of an expression', () => {
     expect(start.find((offer) => offer.name === 'col')).toMatchObject({ reason: null });
   });
 
+  it('are every function that starts a chain, `when` first and the others by the words the catalogue gives them', () => {
+    const rows = startOffers(catalogue, atStart);
+    const names = rows.map((row) => row.name);
+    // `when` begins most chains that are more than a value, and the rest follow in the catalogue's words.
+    expect(names[0]).toBe('when');
+    const others = names.slice(1);
+    const ordered = others.slice();
+    ordered.sort();
+    expect(others).toEqual(ordered);
+    // The 40 functions that start an expression besides a field and a typed value, and `when`.
+    expect(rows).toHaveLength(41);
+    for (const name of [
+      'all_horizontal',
+      'coalesce',
+      'concat_str',
+      'date',
+      'datetime',
+      'duration',
+      'element',
+      'int_range',
+      'len',
+      'struct',
+      'zeros',
+    ]) {
+      expect(names, name).toContain(name);
+    }
+    // A field and a typed value have lists of their own, and the links of a condition follow `when`.
+    for (const name of ['col', 'lit', 'then', 'otherwise']) {
+      expect(names, name).not.toContain(name);
+    }
+  });
+
+  it('carry the engine’s reason for a function it refuses, and none for one it allows', () => {
+    const rows = startOffers(catalogue, atStart);
+    const named = (name: string) => rows.find((row) => row.name === name);
+    expect(named('element')).toMatchObject({
+      stoppedBy: 'engine',
+      reason: "`polars.element` stands only in a pivot's aggregate",
+    });
+    expect(named('coalesce')).toMatchObject({ stoppedBy: null, reason: null });
+    expect(named('when')).toMatchObject({ stoppedBy: null, reason: null });
+    // No function is stopped by the editor: it draws every one the engine allows.
+    expect(rows.filter((row) => row.stoppedBy === 'editor')).toEqual([]);
+  });
+
   it('cannot be a further case of a condition, which the editor does not draw', () => {
     const rows = prepareOffers(catalogue, afterThen, ['condition']).flatMap(
       (family) => family.offers,
@@ -234,6 +286,61 @@ describe('the calls the engine offers at the start of an expression', () => {
       reason: 'the editor draws one case of a when; a further case follows otherwise',
     });
     expect(byName('When.then')?.stoppedBy).toBe('engine');
+  });
+});
+
+describe('the functions the engine says may hold a chain of whole numbers', () => {
+  const rows = wrapOffers(catalogue, wrapsAfterNumbers);
+  const named = (name: string) => rows.find((row) => row.name === name);
+
+  it('are the functions that start a chain, ordered as the start list orders them', () => {
+    const names = rows.map((row) => row.name);
+    // A field and a typed value are picked by name or by typing, never given a chain, and have lists of their own.
+    for (const name of ['col', 'lit', 'then', 'otherwise']) {
+      expect(names, name).not.toContain(name);
+    }
+    expect(names[0]).toBe('when');
+    const others = names.slice(1);
+    const ordered = others.slice();
+    ordered.sort();
+    expect(others).toEqual(ordered);
+    // The same functions the start list offers, so that every one the engine may refuse stays listed.
+    expect(names).toEqual(startOffers(catalogue, atStart).map((row) => row.name));
+  });
+
+  it('carry no reason for a function that may hold the chain', () => {
+    for (const name of ['coalesce', 'concat_str', 'date', 'datetime', 'from_epoch']) {
+      expect(named(name), name).toMatchObject({ stoppedBy: null, reason: null });
+    }
+  });
+
+  it('carry the engine’s reason for a function that may not, with who stopped it', () => {
+    // A column, a count of rows and the like take no expression, as the engine says.
+    expect(named('element')).toMatchObject({
+      stoppedBy: 'engine',
+      reason: 'polars.element takes no expression to put a chain in',
+    });
+    // Polars reads the first two values of a range as dates or moments.
+    expect(named('date_range')).toMatchObject({
+      stoppedBy: 'engine',
+      reason: "'start' must be Date or Datetime, got Int64",
+    });
+    // A whole number is no test of a condition, by the rule the engine names.
+    expect(named('when')).toMatchObject({
+      stoppedBy: 'engine',
+      reason: "a condition's predicate must be Boolean",
+    });
+  });
+
+  it('are all refused for the reason the engine gives where there is no value yet', () => {
+    const none = wrapOffers(catalogue, wrapsAtStart);
+    expect(none.length).toBe(rows.length);
+    for (const row of none) {
+      expect(row, row.name).toMatchObject({
+        stoppedBy: 'engine',
+        reason: 'there is no value yet to put in a function',
+      });
+    }
   });
 });
 

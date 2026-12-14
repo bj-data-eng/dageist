@@ -13,6 +13,7 @@ import startsFixture from '../fixtures/step-starts.json';
 import rowsFixture from '../fixtures/step-rows.json';
 import blockFixture from '../fixtures/table-block-window.json';
 import windowFixture from '../fixtures/table-window.json';
+import wrapsFixture from '../fixtures/wraps-value.json';
 import { readBlockFixture } from '../test-support/block-fixture';
 import { withField } from '../test-support/tamper';
 
@@ -171,6 +172,19 @@ describe('the host that calls the bridge', () => {
       path: '/bridge/option_offers',
       body: { entry: 'LazyFrame.join', chosen },
     });
+  });
+
+  it('sends the place of the chain so far to ask which functions may hold it', async () => {
+    bridgeAnswers(() => jsonResponse(wrapsFixture));
+    const place = {
+      positions: [{ kind: 'outer', name: 'select' }],
+      after: { kind: 'value', dtype: 'Int64', shape: 'many' },
+    } as const;
+
+    const wraps = await bridgeHost().wrapsAt(place);
+
+    expect(wraps.entries.map((entry) => entry.entry)).toContain('polars.coalesce');
+    expect(sent[0]).toMatchObject({ path: '/bridge/wraps_at', body: place });
   });
 
   it('sends the columns and the tables a new step is started on, and decodes what each step starts with', async () => {

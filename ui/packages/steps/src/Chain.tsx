@@ -27,7 +27,7 @@ import type {
 } from '@dageist/host';
 import { Hint, OfferList, Piece, Popover, Seam, Slot, Word } from '@dageist/design';
 
-import { useCandidateFits, useOffers, useOptions, useReadTyped } from './ask';
+import { useCandidateFits, useOffers, useOptions, useReadTyped, useWraps } from './ask';
 import type { FitSlot } from './ask';
 import { useStepAt, useStepEdits } from './editor';
 import { useCatalogue, useNode } from './EngineProvider';
@@ -39,9 +39,11 @@ import {
   methodGroups,
   startFunctions,
   valueGroup,
+  wrapFunctions,
 } from './engineLists';
 import { FreshContext, Line, Lines } from './Lists';
 import { OptionRows, freshKey, optionOffers, useOptionToggle } from './Parameters';
+import { FunctionStart, markOpening, markOpeningAfterWrap } from './Starts';
 import { useListState, usePositions } from './positions';
 import { ConditionBlocks, ValueSlot, useIsWrongAt } from './Values';
 import { matches, offer, titled } from './offers';
@@ -87,6 +89,8 @@ import {
   literalExpression,
   literalStart,
 } from './model/requests';
+import { START_TONE, startLayoutOf } from './model/starts';
+import { holdsValue, wrapPlaceOf, wrapRequest } from './model/wraps';
 import { OFFERED_INPUTS, actionsOf, chainBodyOf, startWordOf } from './model/words';
 
 /** How every drag-and-drop area in the editor is set up. */
@@ -465,18 +469,25 @@ export function MethodInsertion({
   // What may stand where a method would be added, as the engine says of the place it reported.
   const place = dtypes?.places[at] ?? null;
   const inserting = useOffers(place === null ? null : placeRequest(place));
+  // Where the chain so far has a value, the functions that may hold it are asked of the engine too.
+  const wrapping = useWraps(wrapRequest(place));
   return (
     <Popover anchor={anchor} onDismiss={onDone}>
       <OfferList
         placeholder="Search the methods"
         groups={(typed) =>
           listedGroups(
-            { word: 'insertion' },
+            { word: 'insertion', wraps: holdsValue(place) },
             {
               methods: () =>
                 methodGroups(catalogue, inserting, place !== null, typed, (_name, picked) => {
                   fresh.mark(freshKey(step.id, under(path, linkSegment(at))));
                   void edits.insertLink(path, at, picked.id, standingOf(place));
+                }),
+              wraps: () =>
+                wrapFunctions(catalogue, wrapping, place !== null, typed, (id) => {
+                  markOpeningAfterWrap(fresh, step.id, path, catalogue.entries.get(id) ?? null);
+                  void edits.wrapChain(wrapPlaceOf(path, at), id);
                 }),
             },
           )
@@ -566,6 +577,15 @@ export function ChainBlocks({
   // What may start the chain: the functions, the connected inputs and the fields the engine allows.
   const startList = useListState();
   const startKnown = positions.length > 0;
+  // A function that starts the chain has options, which are set from the word it is named by.
+  const startEntry = startCall === null ? null : (catalogue.entries.get(startCall.entry) ?? null);
+  const startLayout = startLayoutOf(startEntry);
+  const toggleStartOption = useOptionToggle(startPath);
+  const startOptionsAsked = useOptions(
+    startList.open && chainBody.body === 'function' && startEntry !== null && startCall !== null
+      ? { entry: startEntry.id, chosen: chosenOptions(startEntry, startCall.arguments) }
+      : null,
+  );
   const startOffers = useOffers(startList.open && startKnown ? startRequest(positions) : null);
   const startFits = useCandidateFits(
     startKnown ? { start: positions, argument: null } : null,
@@ -618,20 +638,23 @@ export function ChainBlocks({
         void edits.setStart(path, { kind: 'field', name: picked });
       },
     };
-    return listedGroups(startWordOf(chainBody), {
+    return listedGroups(startWordOf(chainBody, startLayout.options.length > 0), {
+      options: () =>
+        startCall === null
+          ? []
+          : [
+              optionOffers(
+                startLayout.options,
+                new Set(startCall.arguments.map((held) => held.parameter)),
+                typed,
+                toggleStartOption,
+                startOptionsAsked,
+              ),
+            ],
       values: () => [valueGroup(rows)],
       functions: () =>
         startFunctions(catalogue, startOffers, startKnown, typed, (id) => {
-          if (id === 'polars.when') {
-            fresh.mark(
-              freshKey(
-                step.id,
-                under(startPath, parameterSegment(CONDITION_TESTS), itemSegment(0)),
-              ),
-            );
-          } else {
-            fresh.mark(`${freshKey(step.id, path)}:method`);
-          }
+          markOpening(fresh, step.id, path, catalogue.entries.get(id) ?? null);
           void edits.startWith(path, id);
         }),
       inputs: () => [inputGroup(rows)],
@@ -817,26 +840,23 @@ export function ChainBlocks({
     );
   } else if (chainBody.body === 'function' && startCall !== null) {
     // A function the editor has no word of its own for is drawn as its name, with what it was given.
-    const entry = catalogue.entries.get(startCall.entry) ?? null;
     body = (
-      <>
-        {startSlot(
-          entry?.name ?? startCall.entry,
-          'function',
+      <FunctionStart
+        entry={startEntry}
+        call={startCall}
+        callPath={startPath}
+        frame={frame}
+        name={startSlot(
+          startEntry?.name ?? startCall.entry,
+          START_TONE,
           'plain',
-          [`${entry?.name ?? startCall.entry} · ${entry?.hint ?? 'not in the catalogue'}`],
+          [
+            `${startEntry?.name ?? startCall.entry} · ${startEntry?.hint ?? 'not in the catalogue'}`,
+          ],
           'The function the chain starts from',
         )}
-        <OptionRows
-          entry={entry}
-          call={startCall}
-          callPath={startPath}
-          parameters={entry?.parameters ?? []}
-          around={{ frame, items: () => [] }}
-          layout="inline"
-        />
-        {methodsDrawn}
-      </>
+        methods={methods.length > 0 ? methodsDrawn : null}
+      />
     );
   } else if (chainBody.body === 'typed') {
     // A number or text typed in is drawn as the word it is shown by, with its methods after it.

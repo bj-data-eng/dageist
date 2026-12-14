@@ -29,10 +29,13 @@ const catalogue = indexCatalogue(decodeCatalogue(catalogueFixture));
 /** Every word of the editor that opens a list, in each form it takes. */
 const WORDS: readonly ListedWord[] = [
   { word: 'chainStart' },
+  { word: 'functionStart', options: true },
+  { word: 'functionStart', options: false },
   { word: 'typedStart' },
   { word: 'method', options: true },
   { word: 'method', options: false },
-  { word: 'insertion' },
+  { word: 'insertion', wraps: true },
+  { word: 'insertion', wraps: false },
   { word: 'value', fromPath: true },
   { word: 'value', fromPath: false },
   { word: 'argument' },
@@ -46,11 +49,14 @@ describe('the groups each kind of word may list', () => {
     for (const word of WORDS) {
       const table = GROUPS_OF_WORD[word.word];
       const lacks: readonly Group[] =
-        (word.word === 'method' || word.word === 'step') && !word.options
+        (word.word === 'method' || word.word === 'step' || word.word === 'functionStart') &&
+        !word.options
           ? ['options']
           : word.word === 'value' && !word.fromPath
             ? ['functions']
-            : [];
+            : word.word === 'insertion' && !word.wraps
+              ? ['wraps']
+              : [];
       expect(listsOf(word), JSON.stringify(word)).toEqual(
         table.filter((group: Group) => !lacks.includes(group)),
       );
@@ -59,7 +65,10 @@ describe('the groups each kind of word may list', () => {
 
   it('are the whole table for the form of each word that has every group', () => {
     for (const word of WORDS) {
-      const full = !('options' in word && !word.options) && !('fromPath' in word && !word.fromPath);
+      const full =
+        !('options' in word && !word.options) &&
+        !('fromPath' in word && !word.fromPath) &&
+        !('wraps' in word && !word.wraps);
       if (full) expect(listsOf(word), JSON.stringify(word)).toEqual(GROUPS_OF_WORD[word.word]);
     }
   });
@@ -68,6 +77,20 @@ describe('the groups each kind of word may list', () => {
 describe('the groups a word lists', () => {
   it('are the functions, inputs and fields for the word a chain starts from', () => {
     expect(listsOf({ word: 'chainStart' })).toEqual(['functions', 'inputs', 'fields']);
+  });
+
+  it('are the options, where the function has some, then the functions, inputs and fields, for the word a function starts from', () => {
+    expect(listsOf({ word: 'functionStart', options: true })).toEqual([
+      'options',
+      'functions',
+      'inputs',
+      'fields',
+    ]);
+    expect(listsOf({ word: 'functionStart', options: false })).toEqual([
+      'functions',
+      'inputs',
+      'fields',
+    ]);
   });
 
   it('are the typed values first, then the functions, inputs and fields, for the word a typed value starts from', () => {
@@ -80,8 +103,9 @@ describe('the groups a word lists', () => {
     expect(listsOf({ word: 'method', options: false })).toEqual(['methods']);
   });
 
-  it('are the methods alone for the list that adds one after a piece', () => {
-    expect(listsOf({ word: 'insertion' })).toEqual(['methods']);
+  it('are the methods, then the functions that may hold the chain so far where it has a value, for the list that adds one after a piece', () => {
+    expect(listsOf({ word: 'insertion', wraps: true })).toEqual(['methods', 'wraps']);
+    expect(listsOf({ word: 'insertion', wraps: false })).toEqual(['methods']);
   });
 
   it('are the chain row, typed values, inputs and fields for a value, and functions where it is in the document', () => {
@@ -120,9 +144,12 @@ describe('the groups a kind of word may list', () => {
   it('hold every group the list of a word of that kind lists', () => {
     const words = [
       { word: 'chainStart' },
+      { word: 'functionStart', options: true },
+      { word: 'functionStart', options: false },
       { word: 'method', options: true },
       { word: 'method', options: false },
-      { word: 'insertion' },
+      { word: 'insertion', wraps: true },
+      { word: 'insertion', wraps: false },
       { word: 'value', fromPath: true },
       { word: 'value', fromPath: false },
       { word: 'argument' },
@@ -260,6 +287,19 @@ describe('the word a chain starts from', () => {
 
     expect(startWordOf(typed)).toEqual({ word: 'typedStart' });
     expect(listsOf(startWordOf(typed))).toContain('values');
+  });
+
+  it('is the word that lists the options of a function for a chain that starts from one, where it has some', () => {
+    const body = chainBodyOf(chain(calls(bare('polars.datetime'))));
+
+    expect(startWordOf(body, true)).toEqual({ word: 'functionStart', options: true });
+    expect(startWordOf(body, false)).toEqual({ word: 'functionStart', options: false });
+    expect(listsOf(startWordOf(body, true))).toEqual(['options', 'functions', 'inputs', 'fields']);
+    expect(listsOf(startWordOf(body, false))).not.toContain('options');
+    // The options a field or an input has are none, whatever is asked.
+    expect(startWordOf(chainBodyOf(chain(calls(col('document_id')))), true)).toEqual({
+      word: 'chainStart',
+    });
   });
 
   it('is the word that lists no typed value for a field, an input and nothing yet', () => {

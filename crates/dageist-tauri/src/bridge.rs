@@ -50,6 +50,7 @@ use crate::node::{node_view, rows_view};
 use crate::offers::{
     AfterRequest, ArgumentRequest, CandidateRequest, ChosenOptionRequest, PositionRequest,
     TypedRequest, fits_answer, offers_answer, options_view, readings_answer, step_starts_view,
+    wraps_answer,
 };
 use crate::sample_table::open_table::OpenTable;
 use crate::sample_table::{
@@ -260,6 +261,7 @@ enum Command {
     EditDocument,
     RowsAfterStep,
     OffersAt,
+    WrapsAt,
     CandidateFits,
     ReadTyped,
     OptionOffers,
@@ -271,7 +273,7 @@ enum Command {
 
 impl Command {
     /// Every command the bridge serves.
-    const ALL: [Self; 22] = [
+    const ALL: [Self; 23] = [
         Self::CoreIdentity,
         Self::OperationCatalogue,
         Self::Graph,
@@ -287,6 +289,7 @@ impl Command {
         Self::EditDocument,
         Self::RowsAfterStep,
         Self::OffersAt,
+        Self::WrapsAt,
         Self::CandidateFits,
         Self::ReadTyped,
         Self::OptionOffers,
@@ -314,6 +317,7 @@ impl Command {
             Self::EditDocument => "edit_document",
             Self::RowsAfterStep => "rows_after_step",
             Self::OffersAt => "offers_at",
+            Self::WrapsAt => "wraps_at",
             Self::CandidateFits => "candidate_fits",
             Self::ReadTyped => "read_typed",
             Self::OptionOffers => "option_offers",
@@ -411,6 +415,10 @@ impl Command {
             Self::OffersAt => {
                 let OffersArguments { positions, after } = arguments(body)?;
                 json(&offers_answer(&session.workspace, &positions, after)?)
+            }
+            Self::WrapsAt => {
+                let OffersArguments { positions, after } = arguments(body)?;
+                json(&wraps_answer(&session.workspace, &positions, after)?)
             }
             Self::CandidateFits => {
                 let FitsArguments {

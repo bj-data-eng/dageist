@@ -19,7 +19,7 @@ use tauri::{WebviewWindow, WebviewWindowBuilder};
 use super::{
     AfterRequest, ArgumentRequest, CandidateRequest, ChosenOptionRequest, PlaceRequest,
     PositionRequest, TypedRequest, ValueTypeRequest, fits_view, offers_view, options_view,
-    read_view, step_starts_view,
+    read_view, step_starts_view, wraps_view,
 };
 use crate::failure::ErrorView;
 use crate::graph::workspace::Workspace;
@@ -39,6 +39,7 @@ fn window() -> WebviewWindow<MockRuntime> {
         ))
         .invoke_handler(tauri::generate_handler![
             super::offers_at,
+            super::wraps_at,
             super::candidate_fits,
             super::read_typed,
             super::option_offers,
@@ -175,6 +176,81 @@ fn what_follows_a_datetime_is_what_polars_allows_of_it_with_the_reason_for_the_r
         answer["entries"].as_array().expect("entries").len(),
         not_steps
     );
+}
+
+#[test]
+fn a_function_is_offered_to_hold_a_chain_as_polars_takes_a_value_of_what_the_chain_has() {
+    let asked = |dtype: &str| {
+        invoke(
+            "wraps_at",
+            json!({
+                "positions": [{ "kind": "outer", "name": "select" }],
+                "after": { "kind": "value", "dtype": dtype, "shape": "many" }
+            }),
+        )
+        .expect("wraps")
+    };
+    let datetimes = asked("Datetime(us)");
+    assert_eq!(
+        datetimes["place"],
+        json!({
+            "context": { "outer": "select", "nested": null },
+            "after": { "kind": "value", "dtype": "Datetime(us)", "shape": "many" }
+        })
+    );
+    // The first of several values may be a timestamp, and the chain goes on as one.
+    assert_eq!(
+        offered(&datetimes, "polars.coalesce")["verdict"]["result"],
+        json!("Datetime(us)")
+    );
+    // Polars cannot make a moment of a count since 1970 from a timestamp, and says so.
+    let epoch = &offered(&datetimes, "polars.from_epoch")["verdict"];
+    assert_eq!(epoch["kind"], "refused");
+    assert_eq!(
+        epoch["refusal"]["source"],
+        json!({ "by": "polars", "stage": "schema" })
+    );
+    // A whole number is a count since 1970, which is a timestamp.
+    let counts = asked("Int64");
+    assert_eq!(
+        offered(&counts, "polars.from_epoch")["verdict"]["result"],
+        json!("Datetime(us)")
+    );
+    // A column is picked by its name, so it holds no chain; every other entry is a function, and
+    // the methods and steps are not asked of.
+    let column = &offered(&counts, "polars.col")["verdict"]["refusal"];
+    assert_eq!(column["source"], json!({ "by": "structure" }));
+    assert_eq!(
+        column["reason"],
+        "polars.col takes no expression to put a chain in"
+    );
+    for entry in counts["entries"].as_array().expect("entries") {
+        let id = entry["entry"].as_str().expect("an id");
+        let found = dageist_catalog::entry(id).expect("a catalogue entry");
+        assert!(
+            dageist_catalog::call::CallPosition::Start.accepts(found),
+            "{id}"
+        );
+    }
+}
+
+#[test]
+fn nothing_holds_a_chain_where_there_is_no_value_yet() {
+    for after in [
+        json!({ "kind": "start" }),
+        json!({ "kind": "condition", "state": "then" }),
+    ] {
+        let answer = invoke(
+            "wraps_at",
+            json!({ "positions": [{ "kind": "outer", "name": "select" }], "after": after }),
+        )
+        .expect("wraps");
+        assert!(allowed(&answer).is_empty(), "{after}");
+        assert_eq!(
+            offered(&answer, "polars.coalesce")["verdict"]["refusal"]["reason"],
+            "there is no value yet to put in a function"
+        );
+    }
 }
 
 #[test]
@@ -1323,6 +1399,21 @@ fn the_snapshots_are_what_the_commands_return() {
                 )
                 .expect("offers"),
             ),
+        ),
+        (
+            "wraps-value.json",
+            json_of(
+                &wraps_view(
+                    &select,
+                    value(Representative::Int64, ValueShapeView::Many),
+                    questions,
+                )
+                .expect("wraps"),
+            ),
+        ),
+        (
+            "wraps-start.json",
+            json_of(&wraps_view(&select, AfterRequest::Start, questions).expect("wraps")),
         ),
         (
             "fits-start.json",

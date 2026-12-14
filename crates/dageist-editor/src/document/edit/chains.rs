@@ -12,7 +12,7 @@ use super::super::error::{CallPosition, Place, Segment};
 use super::super::model::{Document, admitted_entry, check_position, checked_expression};
 use super::error::{EditError, EditProblem, Thing, Wanted};
 use super::path::{Fault, Leaf};
-use super::starting::{link_call, start_calls};
+use super::starting::{link_call, start_calls, wrapping_calls};
 use super::steps::entry_named;
 use dageist_engine_contract::{Expression, Start, Value};
 
@@ -68,6 +68,54 @@ impl Document {
                     .cloned(),
             );
             checked_expression(Start::Call(start.clone()), all).map_err(Fault::refused)
+        })
+    }
+
+    /// The document with the chain up to and including `place` made the first value of the
+    /// function `entry`, which starts the expression instead, and the links after `place` kept
+    /// after the function.
+    ///
+    /// `place` is a link, which the chain comes to as its last, or the start of an expression,
+    /// which is then all the chain there is. The first value is the first the function takes of an
+    /// expression, as [`allowed::wrapped_parameter`](crate::allowed::wrapped_parameter) says: the
+    /// one item of its list of values, or its first part, such as the `year` of `polars.date`. The
+    /// other expressions the function must be given start as holes, as
+    /// [`start_with`](Self::start_with) makes them, and `polars.when` also starts with the `then`
+    /// and `otherwise` it needs, which come before the links that were kept. What dtype the function
+    /// can take there is for the report to say; see [`allowed::wrap`](crate::allowed::wrap).
+    ///
+    /// # Errors
+    ///
+    /// When the place names no link or start of an expression, `entry` is not in the catalogue or
+    /// is not a function that starts an expression, the function takes no expression to hold the
+    /// chain ([`EditProblem::TakesNoChain`]), or the model refuses the result: the chain up to
+    /// `place` is not a whole expression, as a condition cut before its `otherwise` is not.
+    pub fn wrap_chain(&self, place: &Place, entry: &str) -> Result<Self, EditError> {
+        let (expression, through) = wrapped_through(place)?;
+        let entry = entry_named(entry, place)?;
+        check_position(CallPosition::Start, entry).map_err(|cause| {
+            EditError::new(
+                expression.clone().then(Segment::Start),
+                EditProblem::Refused(cause),
+            )
+        })?;
+        let kept = through.map_or(0, |at| at + 1);
+        self.with_expression(place, expression.path().len(), &|held| {
+            if kept > held.links().len() {
+                return Err(Fault::beyond(1, EditProblem::Nothing));
+            }
+            let chain = checked_expression(held.start().clone(), held.links()[..kept].to_vec())
+                .map_err(Fault::refused)?;
+            let Some((start, mut links)) = wrapping_calls(entry, chain)? else {
+                return Err(Fault::beyond(
+                    1,
+                    EditProblem::TakesNoChain {
+                        entry: entry.id().as_str(),
+                    },
+                ));
+            };
+            links.extend(held.links()[kept..].iter().cloned());
+            checked_expression(Start::Call(start), links).map_err(Fault::refused)
         })
     }
 
@@ -217,6 +265,23 @@ impl Document {
             }),
         )
     }
+}
+
+/// The place of the expression `place` is the start or a link of, and the link, which is `None`
+/// for the start.
+fn wrapped_through(place: &Place) -> Result<(Place, Option<usize>), EditError> {
+    if let Some((Segment::Start, before)) = place.path().split_last() {
+        let mut expression = Place::of_step(
+            place.step_index().unwrap_or_default(),
+            place.step_id().cloned(),
+        );
+        for segment in before {
+            expression = expression.then(segment.clone());
+        }
+        return Ok((expression, None));
+    }
+    let (expression, at) = link_of(place)?;
+    Ok((expression, Some(at)))
 }
 
 /// The place of the expression a link is of, and where the link is.

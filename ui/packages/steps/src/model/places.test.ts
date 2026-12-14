@@ -44,7 +44,7 @@ describe('the words that stand at a place', () => {
 
   it('are the list that adds a method and the name of a method after a value', () => {
     expect(wordsAt(catalogue, SELECT, 'value')).toEqual([
-      { word: 'insertion' },
+      { word: 'insertion', wraps: true },
       { word: 'method', options: false },
     ]);
   });
@@ -142,9 +142,18 @@ describe('how an entry is picked', () => {
     expect(routeOf(entryOf('polars.lit'))).toEqual({ route: 'group', group: 'values' });
   });
 
-  it('is from the functions for `when` and `element`, the functions a chain starts from', () => {
-    expect(routeOf(entryOf('polars.when'))).toEqual({ route: 'group', group: 'functions' });
-    expect(routeOf(entryOf('polars.element'))).toEqual({ route: 'group', group: 'functions' });
+  it('is from the functions for `when`, `element` and every other function a chain starts from', () => {
+    for (const id of [
+      'polars.when',
+      'polars.element',
+      'polars.coalesce',
+      'polars.datetime',
+      'polars.int_range',
+      'polars.len',
+      'polars.struct',
+    ]) {
+      expect(routeOf(entryOf(id)), id).toEqual({ route: 'group', group: 'functions' });
+    }
   });
 
   it('is with `when` for the `then` and the `otherwise` of the one case', () => {
@@ -157,8 +166,7 @@ describe('how an entry is picked', () => {
     expect(routeOf(entryOf('LazyFrame.head'))).toEqual({ route: 'group', group: 'steps' });
   });
 
-  it('is none for a function a chain does not start from, and for a further case of a condition', () => {
-    expect(routeOf(entryOf('polars.int_range'))).toEqual({ route: 'none' });
+  it('is none for a further case of a condition', () => {
     expect(routeOf(entryOf('Then.when'))).toEqual({ route: 'none' });
     expect(routeOf(entryOf('ChainedThen.otherwise'))).toEqual({ route: 'none' });
   });
@@ -181,7 +189,9 @@ describe('whether an entry can be picked at a place', () => {
     expect(canPick(catalogue, entryOf('When.then'), CONDITION)).toBe(true);
     expect(canPick(catalogue, entryOf('When.then'), START)).toBe(false);
     expect(canPick(catalogue, entryOf('Then.when'), CONDITION)).toBe(false);
-    expect(canPick(catalogue, entryOf('polars.int_range'), START)).toBe(false);
+    // A function that starts a chain is picked where an expression starts, and nowhere after a value.
+    expect(canPick(catalogue, entryOf('polars.int_range'), START)).toBe(true);
+    expect(canPick(catalogue, entryOf('polars.int_range'), VALUE)).toBe(false);
   });
 
   it('is not so in a context where no word stands, whatever the entry', () => {

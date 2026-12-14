@@ -33,6 +33,7 @@ import {
   valueGroup,
 } from './engineLists';
 import { FreshContext, Line, Lines } from './Lists';
+import { markOpening } from './Starts';
 import { anyField, counted, fieldOffers, matches, offer, titled } from './offers';
 import { useFieldHint } from './origins';
 import { PositionsContext, useListState, usePositions } from './positions';
@@ -125,6 +126,7 @@ export function ValueSlot({
   const fresh = useContext(FreshContext);
   const fieldHint = useFieldHint();
   const edits = useStepEdits();
+  const step = useStepAt();
   const list = useListState();
   const drawing = valueDrawing(expression, path !== null);
   // The piece a method is being added after, while the list of methods is open.
@@ -182,6 +184,7 @@ export function ValueSlot({
           path === null
             ? []
             : startFunctions(catalogue, startOffers, startKnown, typed, (id) => {
+                markOpening(fresh, step.id, path, catalogue.entries.get(id) ?? null);
                 void edits.startWith(path, id);
               }),
       },

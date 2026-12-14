@@ -2978,7 +2978,8 @@ result:
 | How a value is drawn: as one word, as one word that a method can follow, as a chain, or as the lines of a condition; a connected input or a number or text typed in is drawn as a word a method can follow where it stands in the document, and as a word with its methods after it where it has some | `valueDrawing`, `chainBodyOf`, `lineDrawing` in `model/words.ts` |
 | Which control a parameter gets, and which parameters of a method are options | `controlOf`, `oneControlOf`, `startsWithEngineWord`, `methodOptionParameters` in [model/controls.ts](../ui/packages/steps/src/model/controls.ts); the name of a field of a struct gets the control `field`, which offers the fields the walk reports for the place the method stands at (`fields` of each walked expression, one for each of its places), each with its dtype, and none where the walk does not know them |
 | Which parameters a step's head draws, and so which are options | `HEAD`, which the head reads for the names of its parameters, in [model/catalogue.ts](../ui/packages/steps/src/model/catalogue.ts); `HeadName` is the type of those names, a step parameter is drawn by one, and `CONDITION_TESTS`, which a `when` reads for its predicates, is the name `HEAD` gives a filter's |
-| Which functions a chain starts from besides a field and a typed value | `START_FUNCTIONS` in `model/catalogue.ts`, which the start list reads through `startOffers` |
+| Which functions a chain starts from besides a field and a typed value, and their order: every function the catalogue gives to start an expression and `when`, as the engine allows or refuses each at the place, `when` first and then by the catalogue's words; the view keeps no list of which | `startOffers`, `orderedStarts` in [model/offers.ts](../ui/packages/steps/src/model/offers.ts), which the start list reads through `startFunctions` |
+| How a function that starts a chain is laid out: which of its parameters are a list of values, one chain to a line, which are named parts that wait to be picked, which are options that follow its name or stand on a line of their own once given, and what opens when it is picked; a parameter the catalogue does not offer is never drawn | `startLayoutOf`, `placeOfPart`, `valuesOf`, `valueLabels`, `openingOf` in [model/starts.ts](../ui/packages/steps/src/model/starts.ts), drawn by [Starts.tsx](../ui/packages/steps/src/Starts.tsx) |
 | What a step's report and its rows say, beside its row and at its end | `sayingOf`, `rowEndOf`, `rowsFailure` in [model/report.ts](../ui/packages/steps/src/model/report.ts) |
 
 What stays in the components is the arrangement: placement, folding to the room
@@ -2996,11 +2997,13 @@ documentation says so rather than pretend otherwise. It is kept with the test, i
   catalogue's parameter settings say, and after a value a list that adds a
   method and the name of a method. A component that moves a word is not caught.
 - Which group of a list an entry is picked from. A method comes from the methods,
-  `when` and `element` from the functions, a field from the fields and a typed
+  `when` and every other function that starts a chain from the functions, a field from the fields and a typed
   value from the typed values, and `then` and `otherwise` come with `when`. The
   field, the typed value, `then` and `otherwise` are named by the constants the
-  reading of a document uses, and the functions by `START_FUNCTIONS`; that
-  `col` is picked as a field and `lit` as a typed value is not checked.
+  reading of a document uses; that `col` is picked as a field and `lit` as a
+  typed value is not checked. Every other function is picked from the
+  functions, which `startOffers` lists from the catalogue and not from a list
+  of the view's.
 - Which parameters of the field, the typed value and `when` the editor sets,
   `SET_BY_THE_ENTRY` in `model/controls.ts`: the drawings of those three entries
   are not checked against it.
@@ -3107,12 +3110,6 @@ Today the declared gaps are these:
 
 - A further case of a condition, which the editor draws as a `when` after
   `otherwise`, in the 38 contexts where the engine allows one.
-- The functions the editor does not start a chain from, each declared in `limits.ts` as not a start: `all_horizontal`,
-  `any_horizontal`, `arctan2`, `arg_sort_by`, `arg_where`, `business_day_count`, `coalesce`, `concat_arr`, `concat_list`,
-  `concat_str`, `corr`, `cov`, `cum_sum_horizontal`, `date`, `date_range`, `datetime`, `datetime_range`, `duration`, `first`,
-  `format`, `from_epoch`, `int_range`, `last`, `len`, `linear_space`, `max_horizontal`, `mean_horizontal`, `min_horizontal`, `nth`,
-  `ones`, `repeat`, `rolling_corr`, `rolling_cov`, `row_index`, `struct`, `sum_horizontal`, `time`, `time_range` and `zeros`. It
-  starts a chain from a field, a connected input, a typed value, `when` and `element`.
 - The parameters of a start or a condition that it does not set: `col`'s further
   names, `lit`'s dtype and its object flag, and the keyword constraints of a
   condition.

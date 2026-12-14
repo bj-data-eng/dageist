@@ -28,6 +28,8 @@ export type Group =
   | 'options'
   /** The methods that may follow what comes before. */
   | 'methods'
+  /** The functions that may hold the chain so far as their first value. */
+  | 'wraps'
   /** The steps that can be added or changed to. */
   | 'steps';
 
@@ -38,12 +40,14 @@ export const OFFERED_INPUTS = ['value', 'list'] as const;
 export type ListedWord =
   /** The word a chain starts from, which swaps the start. */
   | { readonly word: 'chainStart' }
+  /** The word a chain starts from where it starts from a function, which also sets the function's options. */
+  | { readonly word: 'functionStart'; readonly options: boolean }
   /** The word a chain starts from where it starts from a number or text typed in, which also retypes it. */
   | { readonly word: 'typedStart' }
   /** The name of a method, which swaps the method and sets its options. */
   | { readonly word: 'method'; readonly options: boolean }
-  /** The list that adds a method after a piece. */
-  | { readonly word: 'insertion' }
+  /** The list that adds a method after a piece: `wraps` says whether there is a value to put in a function. */
+  | { readonly word: 'insertion'; readonly wraps: boolean }
   /** The slot of a value: `fromPath` says whether the value is in the document, so that a function can start it. */
   | { readonly word: 'value'; readonly fromPath: boolean }
   /** The slot of a method's argument. */
@@ -56,9 +60,10 @@ export type ListedWord =
 /** What each kind of word may list, in the order it shows it: the groups its components make. */
 export const GROUPS_OF_WORD = {
   chainStart: ['functions', 'inputs', 'fields'],
+  functionStart: ['options', 'functions', 'inputs', 'fields'],
   typedStart: ['values', 'functions', 'inputs', 'fields'],
   method: ['options', 'methods'],
-  insertion: ['methods'],
+  insertion: ['methods', 'wraps'],
   value: ['chain', 'values', 'inputs', 'fields', 'functions'],
   argument: ['values', 'inputs', 'fields'],
   step: ['options', 'steps'],
@@ -70,20 +75,22 @@ export type GroupOfWord<Kind extends ListedWord['word']> = (typeof GROUPS_OF_WOR
 
 /**
  * Returns the groups the list of `word` holds, in the order it shows them: those `GROUPS_OF_WORD`
- * gives its kind, less the options of a name that has none to set and the functions of a value that
- * is not in the document.
+ * gives its kind, less the options of a name that has none to set, the functions of a value that
+ * is not in the document and the wrapping of a place that has no value yet.
  */
 export function listsOf(word: ListedWord): readonly Group[] {
   const groups: readonly Group[] = GROUPS_OF_WORD[word.word];
   switch (word.word) {
     case 'method':
     case 'step':
+    case 'functionStart':
       return word.options ? groups : groups.filter((group) => group !== 'options');
     case 'value':
       return word.fromPath ? groups : groups.filter((group) => group !== 'functions');
+    case 'insertion':
+      return word.wraps ? groups : groups.filter((group) => group !== 'wraps');
     case 'chainStart':
     case 'typedStart':
-    case 'insertion':
     case 'argument':
     case 'newStep':
       return groups;
@@ -162,12 +169,15 @@ export function chainBodyOf(expression: ExpressionView): ChainBody {
 /**
  * Returns the word the chain laid out as `body` starts from: one that starts from a number or text
  * typed in lists the typed values too, since its value is retyped where it stands and a method
- * that follows it stays.
+ * that follows it stays; one that starts from a function lists the function's options where it
+ * has `options` to set.
  */
 export function startWordOf(
   body: ChainBody,
-): Extract<ListedWord, { readonly word: 'chainStart' | 'typedStart' }> {
-  return body.body === 'typed' ? { word: 'typedStart' } : { word: 'chainStart' };
+  options = false,
+): Extract<ListedWord, { readonly word: 'chainStart' | 'typedStart' | 'functionStart' }> {
+  if (body.body === 'typed') return { word: 'typedStart' };
+  return body.body === 'function' ? { word: 'functionStart', options } : { word: 'chainStart' };
 }
 
 /** How a line of a condition is drawn. */

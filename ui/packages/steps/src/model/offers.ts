@@ -19,10 +19,12 @@ import type {
   OptionsView,
   ReadingsView,
   RefusalView,
+  WrapsView,
 } from '@dageist/host';
 
 import type { Catalogue } from './catalogue';
-import { START_FUNCTIONS } from './catalogue';
+import { conditionId } from './catalogue';
+import { FIELD_ID, LITERAL_ID } from './doc';
 import { editorLimit } from './limits';
 
 /** Returns the first line of `reason`, which is what Polars says before it prints more. */
@@ -137,13 +139,61 @@ export function methodFamilies(catalogue: Catalogue, view: OffersView): Prepared
 }
 
 /**
+ * Returns whether the entry called `id` is a function the editor starts a chain from besides a
+ * field and a typed value, which have lists of their own: `when`, which starts a condition, and
+ * every function the catalogue gives to start an expression. The view keeps no list of which.
+ */
+function startsChain(catalogue: Catalogue, id: string): boolean {
+  if (id === FIELD_ID || id === LITERAL_ID) return false;
+  const entry = catalogue.entries.get(id);
+  return entry !== undefined && (entry.applies === 'function' || id === conditionId('when'));
+}
+
+/**
+ * Returns the offers of the functions ordered for a list: `when` first, which begins most
+ * chains that are more than a value, then the others by the words the catalogue shows them by.
+ */
+export function orderedStarts(offers: readonly PreparedOffer[]): PreparedOffer[] {
+  const rank = (offered: PreparedOffer): number => (offered.id === conditionId('when') ? 0 : 1);
+  const ordered = offers.slice();
+  ordered.sort((left, right) => {
+    if (rank(left) !== rank(right)) return rank(left) - rank(right);
+    if (left.name === right.name) return 0;
+    return left.name < right.name ? -1 : 1;
+  });
+  return ordered;
+}
+
+/**
  * Prepares the functions of `view` that the editor starts a chain from besides a field, an input
- * and a typed value, which the engine allows or refuses at the place, in the engine's order.
+ * and a typed value, which the engine allows or refuses at the place, each with the engine's
+ * reason where it refuses, in the order `orderedStarts` gives.
  */
 export function startOffers(catalogue: Catalogue, view: OffersView): PreparedOffer[] {
-  return prepareOffers(catalogue, view, ['function', 'condition'])
-    .flatMap((family) => family.offers)
-    .filter((offered) => START_FUNCTIONS.has(offered.id));
+  return orderedStarts(
+    prepareOffers(catalogue, view, ['function', 'condition'])
+      .flatMap((family) => family.offers)
+      .filter((offered) => startsChain(catalogue, offered.id)),
+  );
+}
+
+/**
+ * Prepares the functions of `view` that the editor starts a chain from, which the engine allows or
+ * refuses as the one that holds the chain so far as its first value, each with the engine's reason
+ * where it refuses, in the order `orderedStarts` gives. A row says where a chain may not end, as the
+ * rows of the start list do: it is the function alone that ends there, where nothing follows it.
+ */
+export function wrapOffers(catalogue: Catalogue, view: WrapsView): PreparedOffer[] {
+  return startOffers(catalogue, {
+    place: view.place,
+    entries: view.entries.map((held) => ({
+      entry: held.entry,
+      verdict: held.verdict,
+      argument: null,
+      leftOut: null,
+      slots: [],
+    })),
+  });
 }
 
 /** What the engine says of a candidate in a slot. */

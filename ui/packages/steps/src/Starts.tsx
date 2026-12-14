@@ -1,0 +1,263 @@
+/**
+ * @file A function that starts a chain, drawn as the editor draws `when`: its name, and under it
+ * what it is given on lines of its own. A function that takes several values owns a list of them,
+ * one chain to a line, with a faint word waiting to add one; a function whose values are named
+ * parts shows each part by its Polars name with a chain of its own; its other options follow its
+ * name as a method's options follow the method's. Which parameter is drawn how is decided in
+ * `model/starts.ts`, and this only draws what that says.
+ */
+
+import { useContext } from 'react';
+
+import { Block } from '@dageist/design';
+import type { CallView, EntryView } from '@dageist/host';
+
+import { useStepAt, useStepEdits } from './editor';
+import type { Fresh } from './Lists';
+import { FreshContext, Line, Lines } from './Lists';
+import { OptionRows, describe, freshKey } from './Parameters';
+import { usePositions } from './positions';
+import { ValueSlot } from './Values';
+import type { Path } from './model/doc';
+import {
+  START_SEGMENT,
+  expressionOf,
+  givenOf,
+  itemSegment,
+  parameterSegment,
+  pathKey,
+  under,
+} from './model/doc';
+import type { Frame } from './model/frame';
+import { within } from './model/place';
+import { HOLE, listArgument } from './model/requests';
+import type { Opening, ValueList } from './model/starts';
+import {
+  hasLines,
+  inlineOptions,
+  lineOptions,
+  openingAfterWrap,
+  openingOf,
+  startLayoutOf,
+  valueLabels,
+  valuesOf,
+} from './model/starts';
+
+/**
+ * Marks what opens as soon as the function `entry` has been made to start the expression at `path`
+ * of the step `stepId`: the first thing it must be given, or the list of methods after it where it
+ * must be given nothing.
+ */
+export function markOpening(
+  fresh: Fresh,
+  stepId: string,
+  path: Path,
+  entry: EntryView | null,
+): void {
+  mark(fresh, stepId, path, openingOf(entry));
+}
+
+/**
+ * Marks what opens as soon as the chain at `path` of the step `stepId` has been put inside the
+ * function `entry` as its first value: the next thing the function must be given, or nothing.
+ */
+export function markOpeningAfterWrap(
+  fresh: Fresh,
+  stepId: string,
+  path: Path,
+  entry: EntryView | null,
+): void {
+  mark(fresh, stepId, path, openingAfterWrap(entry));
+}
+
+/** Marks `opening`, which is of the function that starts the expression at `path` of the step `stepId`. */
+function mark(fresh: Fresh, stepId: string, path: Path, opening: Opening): void {
+  switch (opening.kind) {
+    case 'part': {
+      const part = under(path, START_SEGMENT, parameterSegment(opening.parameter));
+      fresh.mark(
+        freshKey(stepId, opening.item === null ? part : under(part, itemSegment(opening.item))),
+      );
+      return;
+    }
+    case 'methods':
+      fresh.mark(`${freshKey(stepId, path)}:method`);
+      return;
+    case 'nothing':
+      return;
+    default:
+      opening satisfies never;
+  }
+}
+
+/** Sets what a row of a list holds in the column of the values, with no name before it. */
+function Cells({ children }: { readonly children: React.ReactNode }): React.JSX.Element {
+  return (
+    <>
+      <span className="dg-part-name" />
+      <span className="dg-part-value">{children}</span>
+    </>
+  );
+}
+
+interface ValueLinesProps {
+  readonly list: ValueList;
+  /** The function's call. */
+  readonly call: CallView;
+  /** The way to the call in the step. */
+  readonly callPath: Path;
+  readonly frame: Frame;
+}
+
+/** Draws the values of a list, each as a chain on a line of its own, and a faint word that adds another. */
+function ValueLines({ list, call, callPath, frame }: ValueLinesProps): React.JSX.Element {
+  const fresh = useContext(FreshContext);
+  const edits = useStepEdits();
+  const step = useStepAt();
+  const outer = usePositions();
+  const { rest } = list;
+  const restPath = under(callPath, parameterSegment(rest.name));
+  const held = givenOf(call, rest.name);
+  const count = held?.kind === 'many' ? held.items.length : 0;
+  return (
+    <>
+      {valuesOf(list, call).map(({ parameter, item }) => {
+        const parameterPath = under(callPath, parameterSegment(parameter.name));
+        const path = item === null ? parameterPath : under(parameterPath, itemSegment(item));
+        const given = givenOf(call, parameter.name);
+        const value =
+          item === null ? given : given?.kind === 'many' ? given.items[item] : undefined;
+        // The values stand where the chain stands, unless the catalogue names a position for them.
+        const stands = within(outer, parameter.position);
+        return (
+          <Cells key={pathKey(path)}>
+            <ValueSlot
+              expression={expressionOf(value)}
+              path={path}
+              frame={frame}
+              label={describe(parameter)}
+              positions={stands.length === 0 ? null : stands}
+              argument={null}
+              openId={freshKey(step.id, path)}
+              // The first value is the one the function must be given, so it is only unset.
+              onRemove={
+                item === null
+                  ? undefined
+                  : () => {
+                      void edits.removeItem(path);
+                    }
+              }
+              onSet={(request) => {
+                void edits.setArgument(path, request);
+              }}
+            />
+          </Cells>
+        );
+      })}
+      <Cells>
+        <Block
+          label="+"
+          tone="ink"
+          look="plain"
+          waits
+          describedAs={`Add one to ${rest.shown}`}
+          onPress={() => {
+            fresh.mark(freshKey(step.id, under(restPath, itemSegment(count))));
+            if (held === undefined) void edits.setArgument(restPath, listArgument([HOLE]));
+            else void edits.insertItem(restPath, count, HOLE);
+          }}
+        />
+      </Cells>
+    </>
+  );
+}
+
+/** What a function that starts a chain shows and reports. */
+export interface FunctionStartProps {
+  /** The function's entry, or `null` where the catalogue lacks it. */
+  readonly entry: EntryView | null;
+  /** The call that starts the chain. */
+  readonly call: CallView;
+  /** The way to the call in the step. */
+  readonly callPath: Path;
+  readonly frame: Frame;
+  /** The function's name as a word, with what can be done to it. */
+  readonly name: React.JSX.Element;
+  /** The methods that carry on from the function, or `null` where there are none. */
+  readonly methods: React.JSX.Element | null;
+}
+
+/**
+ * Draws a function that starts a chain: its name, with the options that are not chains after it,
+ * then what it is given on lines of its own beneath, and the methods that carry on from it on a
+ * last line. A function that is given nothing on lines of its own is drawn on one line.
+ */
+export function FunctionStart({
+  entry,
+  call,
+  callPath,
+  frame,
+  name,
+  methods,
+}: FunctionStartProps): React.JSX.Element {
+  const layout = startLayoutOf(entry);
+  const around = { frame, items: (of: string) => valueLabels(entry, call, of) };
+  const options = (
+    <OptionRows
+      entry={entry}
+      call={call}
+      callPath={callPath}
+      parameters={inlineOptions(layout)}
+      around={around}
+      layout="inline"
+    />
+  );
+  if (!hasLines(layout, call)) {
+    return (
+      <>
+        {name}
+        {options}
+        {methods}
+      </>
+    );
+  }
+  return (
+    <>
+      {name}
+      {options}
+      <span className="dg-parts">
+        <OptionRows
+          entry={entry}
+          call={call}
+          callPath={callPath}
+          parameters={layout.required}
+          around={around}
+          layout="cells"
+          waits={layout.required.map((parameter) => parameter.name)}
+        />
+        {layout.lists.map((list) => (
+          <ValueLines
+            key={list.rest.name}
+            list={list}
+            call={call}
+            callPath={callPath}
+            frame={frame}
+          />
+        ))}
+        <OptionRows
+          entry={entry}
+          call={call}
+          callPath={callPath}
+          parameters={lineOptions(layout)}
+          around={around}
+          layout="cells"
+        />
+      </span>
+      {methods !== null && (
+        <Lines>
+          <Line>{methods}</Line>
+        </Lines>
+      )}
+    </>
+  );
+}

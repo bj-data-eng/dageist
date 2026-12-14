@@ -234,6 +234,11 @@ export interface StepRequests {
   readonly removeEntry: (path: Path) => EditRequest;
   readonly setStart: (path: Path, start: StartRequest) => EditRequest;
   readonly startWith: (path: Path, entry: string) => EditRequest;
+  /**
+   * Makes the function `entry` the start of the expression, with the chain up to the link or the
+   * start at `path` as its first value, and the links after `path` carrying on after it.
+   */
+  readonly wrapChain: (path: Path, entry: string) => EditRequest;
   readonly insertLink: (
     path: Path,
     at: number,
@@ -282,6 +287,7 @@ function requestsOf(at: StepAt): StepRequests {
     removeEntry: (path) => ({ kind: 'removeEntry', entry: placeOf(at, path) }),
     setStart: (path, start) => ({ kind: 'setStart', expression: placeOf(at, path), start }),
     startWith: (path, entry) => ({ kind: 'startWith', expression: placeOf(at, path), entry }),
+    wrapChain: (path, entry) => ({ kind: 'wrapChain', place: placeOf(at, path), entry }),
     insertLink: (path, index, entry, standing) => ({
       kind: 'insertLink',
       expression: placeOf(at, path),
@@ -347,6 +353,7 @@ export function useStepEdits(): StepEdits {
       removeEntry: async (path) => act(drawn, [make.removeEntry(path)]),
       setStart: async (path, start) => act(drawn, [make.setStart(path, start)]),
       startWith: async (path, entry) => act(drawn, [make.startWith(path, entry)]),
+      wrapChain: async (path, entry) => act(drawn, [make.wrapChain(path, entry)]),
       insertLink: async (path, index, entry, standing) =>
         act(drawn, [make.insertLink(path, index, entry, standing)]),
       swapLink: async (path, entry, standing) => act(drawn, [make.swapLink(path, entry, standing)]),

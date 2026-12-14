@@ -1,0 +1,529 @@
+{
+  "place": {
+    "context": {
+      "outer": "select",
+      "nested": null
+    },
+    "after": {
+      "kind": "start"
+    }
+  },
+  "entries": [
+    {
+      "entry": "polars.all_horizontal",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.any_horizontal",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.arctan2",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.arg_sort_by",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.arg_where",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.business_day_count",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.coalesce",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.col",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.concat_arr",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.concat_list",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.concat_str",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.corr",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.cov",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.cum_sum_horizontal",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.date",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.date_range",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.datetime",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.datetime_range",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.duration",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.element",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.first",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.format",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.from_epoch",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.int_range",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.last",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.len",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.linear_space",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.lit",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.max_horizontal",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.mean_horizontal",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.min_horizontal",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.nth",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.ones",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.repeat",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.rolling_corr",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.rolling_cov",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.row_index",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.struct",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.sum_horizontal",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.time",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.time_range",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.when",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    },
+    {
+      "entry": "polars.zeros",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "there is no value yet to put in a function"
+        }
+      }
+    }
+  ]
+}

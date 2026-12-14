@@ -206,6 +206,9 @@ pub fn dageist_editor::allowed::offers(place: &dageist_editor::allowed::OfferPla
 pub fn dageist_editor::allowed::option_offers(entry: &dageist_catalog::Entry, chosen: &[(&str, &str)]) -> alloc::vec::Vec<dageist_editor::allowed::OptionOffer>
 pub fn dageist_editor::allowed::read_typed(text: &str, typed: dageist_editor::allowed::Typed, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<alloc::vec::Vec<core::result::Result<dageist_editor::allowed::Read, dageist_editor::allowed::Unread>>, dageist_engine_contract::error::EngineError>
 pub fn dageist_editor::allowed::slots_at_start(entry: &'static dageist_catalog::Entry) -> alloc::vec::Vec<&'static str>
+pub fn dageist_editor::allowed::wrap(entry: &'static dageist_catalog::Entry, chain: &dageist_editor::allowed::OfferPlace, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<dageist_editor::allowed::Verdict, dageist_engine_contract::error::EngineError>
+pub fn dageist_editor::allowed::wrapped_parameter(entry: &'static dageist_catalog::Entry) -> core::option::Option<&'static dageist_catalog::Parameter>
+pub fn dageist_editor::allowed::wraps(chain: &dageist_editor::allowed::OfferPlace, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<alloc::vec::Vec<dageist_editor::allowed::Offer>, dageist_engine_contract::error::EngineError>
 pub mod dageist_editor::catalog
 pub enum dageist_editor::catalog::Setting
 pub dageist_editor::catalog::Setting::Comparison
@@ -386,6 +389,8 @@ pub dageist_editor::document::EditProblem::OutOfRange::len: usize
 pub dageist_editor::document::EditProblem::Refused(dageist_editor::document::Cause)
 pub dageist_editor::document::EditProblem::StepChanged
 pub dageist_editor::document::EditProblem::StepChanged::found: dageist_engine_contract::location::StepId
+pub dageist_editor::document::EditProblem::TakesNoChain
+pub dageist_editor::document::EditProblem::TakesNoChain::entry: &'static str
 pub dageist_editor::document::EditProblem::UnknownEntry(alloc::string::String)
 pub dageist_editor::document::EditProblem::WrongPlace
 pub dageist_editor::document::EditProblem::WrongPlace::found: dageist_editor::document::Thing
@@ -520,6 +525,7 @@ pub fn dageist_editor::document::Document::remove_link(&self, link: &dageist_eng
 pub fn dageist_editor::document::Document::set_start(&self, expression: &dageist_engine_contract::location::Place, start: dageist_engine_contract::call::Start) -> core::result::Result<Self, dageist_editor::document::EditError>
 pub fn dageist_editor::document::Document::start_with(&self, expression: &dageist_engine_contract::location::Place, entry: &str) -> core::result::Result<Self, dageist_editor::document::EditError>
 pub fn dageist_editor::document::Document::swap_link(&self, link: &dageist_engine_contract::location::Place, entry: &str, standing: core::option::Option<&dageist_editor::allowed::OfferPlace>, questions: dageist_engine_contract::polars::interface::QuestionContext<'_>) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::wrap_chain(&self, place: &dageist_engine_contract::location::Place, entry: &str) -> core::result::Result<Self, dageist_editor::document::EditError>
 impl dageist_editor::document::Document
 pub fn dageist_editor::document::Document::new(steps: alloc::vec::Vec<dageist_editor::document::Step>) -> core::result::Result<Self, dageist_editor::document::DocumentRefusal>
 pub fn dageist_editor::document::Document::steps(&self) -> &[dageist_editor::document::Step]

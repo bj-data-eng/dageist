@@ -117,10 +117,6 @@ export function coverKey(cover: Cover): string {
 /** Why a further case of a condition is not drawn. */
 const FURTHER_CASE = 'the editor draws one case of a when; a further case follows otherwise';
 
-/** Why a function that starts a chain is not offered. */
-const NOT_A_START =
-  'the editor starts a chain from a field, an input, a typed value, when and element; this function is not offered where an expression starts';
-
 /** Why no flag can be typed in. */
 const NO_TYPED_FLAG =
   'a document may hold a flag typed in as the value of lit, which the engine allows, but the host reads typed text as a number or as text and never as a flag, so the editor has no way to type one (#177)';
@@ -162,46 +158,6 @@ export const GAPS: readonly Gap[] = [
   entryGap('ChainedThen.when', FURTHER_CASE),
   entryGap('ChainedWhen.then', FURTHER_CASE),
   entryGap('Then.when', FURTHER_CASE),
-  // The functions the editor does not start a chain from.
-  entryGap('polars.all_horizontal', NOT_A_START),
-  entryGap('polars.any_horizontal', NOT_A_START),
-  entryGap('polars.arctan2', NOT_A_START),
-  entryGap('polars.arg_sort_by', NOT_A_START),
-  entryGap('polars.arg_where', NOT_A_START),
-  entryGap('polars.business_day_count', NOT_A_START),
-  entryGap('polars.coalesce', NOT_A_START),
-  entryGap('polars.concat_arr', NOT_A_START),
-  entryGap('polars.concat_list', NOT_A_START),
-  entryGap('polars.concat_str', NOT_A_START),
-  entryGap('polars.corr', NOT_A_START),
-  entryGap('polars.cov', NOT_A_START),
-  entryGap('polars.cum_sum_horizontal', NOT_A_START),
-  entryGap('polars.date', NOT_A_START),
-  entryGap('polars.date_range', NOT_A_START),
-  entryGap('polars.datetime', NOT_A_START),
-  entryGap('polars.datetime_range', NOT_A_START),
-  entryGap('polars.duration', NOT_A_START),
-  entryGap('polars.first', NOT_A_START),
-  entryGap('polars.format', NOT_A_START),
-  entryGap('polars.from_epoch', NOT_A_START),
-  entryGap('polars.int_range', NOT_A_START),
-  entryGap('polars.last', NOT_A_START),
-  entryGap('polars.len', NOT_A_START),
-  entryGap('polars.linear_space', NOT_A_START),
-  entryGap('polars.max_horizontal', NOT_A_START),
-  entryGap('polars.mean_horizontal', NOT_A_START),
-  entryGap('polars.min_horizontal', NOT_A_START),
-  entryGap('polars.nth', NOT_A_START),
-  entryGap('polars.ones', NOT_A_START),
-  entryGap('polars.repeat', NOT_A_START),
-  entryGap('polars.rolling_corr', NOT_A_START),
-  entryGap('polars.rolling_cov', NOT_A_START),
-  entryGap('polars.row_index', NOT_A_START),
-  entryGap('polars.struct', NOT_A_START),
-  entryGap('polars.sum_horizontal', NOT_A_START),
-  entryGap('polars.time', NOT_A_START),
-  entryGap('polars.time_range', NOT_A_START),
-  entryGap('polars.zeros', NOT_A_START),
   // The names of a struct's fields, which are offered where the walk reports them.
   parameterGap('Expr.struct.drop', 'names', FIELDS_LOST),
   parameterGap('Expr.struct.field', 'name', FIELDS_LOST),

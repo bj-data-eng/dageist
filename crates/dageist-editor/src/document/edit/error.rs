@@ -114,6 +114,12 @@ pub enum EditProblem {
         /// The entry's identifier.
         entry: &'static str,
     },
+    /// A function that takes no expression a chain could be the first value of: it cannot be
+    /// made to start a chain that is put inside it.
+    TakesNoChain {
+        /// The entry's identifier.
+        entry: &'static str,
+    },
     /// A parameter that cannot be added as an option, because Polars refuses
     /// every value it could start with beside the options already set.
     CannotAdd(Refusal),
@@ -159,6 +165,9 @@ impl fmt::Display for EditProblem {
             }
             Self::UnknownEntry(entry) => write!(formatter, "the catalogue has no entry {entry:?}"),
             Self::NoStart { entry } => write!(formatter, "{entry} has no start as a step"),
+            Self::TakesNoChain { entry } => {
+                write!(formatter, "{entry} takes no expression to hold a chain")
+            }
             Self::CannotAdd(refusal) => write!(formatter, "{}", refusal.reason()),
             Self::NeedsValue { parameter } => {
                 write!(

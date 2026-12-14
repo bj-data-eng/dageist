@@ -17,6 +17,7 @@ import {
   decodeOptions,
   decodeReadings,
   decodeStepStarts,
+  decodeWraps,
 } from './decode-offers';
 import { decodeDocumentState, decodeEditAnswer } from './decode-document';
 import {
@@ -131,6 +132,8 @@ export function bridgeHost(): Host {
       call('rows_after_step', decodeRows, { node, revision, step, limit }),
     offersAt: async (place) =>
       call('offers_at', decodeOffers, { positions: place.positions, after: place.after }),
+    wrapsAt: async (place) =>
+      call('wraps_at', decodeWraps, { positions: place.positions, after: place.after }),
     candidateFits: async (request) =>
       call('candidate_fits', decodeFits, {
         start: request.start,
