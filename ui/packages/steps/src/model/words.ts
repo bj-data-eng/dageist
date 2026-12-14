@@ -202,6 +202,29 @@ export function lineDrawing(
   return test === null ? { drawn: 'chain' } : { drawn: 'condition', test };
 }
 
+/** Where a method is added after the field of a comparison line, and what the list says of it. */
+export interface FieldInsertion {
+  /** What the field word's list says it does. */
+  readonly label: string;
+  /** The place among the line's links the method is added at: first, before the comparison. */
+  readonly at: number;
+}
+
+/**
+ * Returns what the field word of a comparison line offers for adding a method after it, which the
+ * start of a chain offers too, worded as its own is, or `null` where a method cannot follow it.
+ * The method is added at the first link, so that the comparison stays last, and the line is then
+ * drawn as the chain it is.
+ */
+export function fieldInsertion(test: TestView): FieldInsertion | null {
+  if (!actionsOf('chainStart').add) return null;
+  return {
+    label:
+      test.column === null ? 'Add a method after the field' : `Add a method after ${test.column}`,
+    at: 0,
+  };
+}
+
 /** A piece the editor draws with actions of its own. */
 export type PieceKind =
   /** The word a chain starts from, which takes the whole chain away. */
