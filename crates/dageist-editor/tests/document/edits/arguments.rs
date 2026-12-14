@@ -914,6 +914,145 @@ fn an_entry_is_added_to_pairs_and_taken_away_by_its_key_or_its_value() {
     assert_steps(&by_key, vec![rename(vec![("a", "x")])]);
 }
 
+#[test]
+fn a_column_is_moved_within_a_list_of_columns() {
+    let document = read(vec![step(
+        "dropped",
+        "LazyFrame.drop",
+        json!({ "columns": columns_of(&["a", "b", "c"]) }),
+    )]);
+    let item = |at| inside(0, "dropped", vec![parameter("columns"), Segment::Item(at)]);
+    let expected = |names: &[&str]| {
+        vec![step(
+            "dropped",
+            "LazyFrame.drop",
+            json!({ "columns": columns_of(names) }),
+        )]
+    };
+    let forward = document.move_item(&item(0), 2).expect("moved forward");
+    assert_steps(&forward, expected(&["b", "c", "a"]));
+    let back = document.move_item(&item(2), 0).expect("moved back");
+    assert_steps(&back, expected(&["c", "a", "b"]));
+    let same = document.move_item(&item(1), 1).expect("left where it is");
+    assert_steps(&same, expected(&["a", "b", "c"]));
+}
+
+#[test]
+fn a_key_moved_in_a_sort_takes_its_per_key_option_with_it() {
+    let document = read(vec![sort(
+        json!({ "descending": many(vec![flag(true), flag(false)]) }),
+    )]);
+    let edited = document
+        .move_item(
+            &inside(0, "order", vec![parameter("by"), Segment::Item(0)]),
+            1,
+        )
+        .expect("moved");
+    assert_steps(
+        &edited,
+        vec![step(
+            "order",
+            "LazyFrame.sort",
+            json!({
+                "by": many(vec![field("b"), field("a")]),
+                "descending": many(vec![flag(false), flag(true)]),
+            }),
+        )],
+    );
+}
+
+#[test]
+fn a_key_moved_in_the_more_keys_of_a_sort_moves_its_value_of_the_per_key_option() {
+    let document = read(vec![step(
+        "order",
+        "LazyFrame.sort",
+        json!({
+            "by": many(vec![field("a")]),
+            "more_by": many(vec![field("b"), field("c")]),
+            "descending": many(vec![flag(true), flag(false), flag(true)]),
+        }),
+    )]);
+    let edited = document
+        .move_item(
+            &inside(0, "order", vec![parameter("more_by"), Segment::Item(0)]),
+            1,
+        )
+        .expect("moved");
+    // `b` was the second key and `c` the third, so only those two values change places.
+    assert_steps(
+        &edited,
+        vec![step(
+            "order",
+            "LazyFrame.sort",
+            json!({
+                "by": many(vec![field("a")]),
+                "more_by": many(vec![field("c"), field("b")]),
+                "descending": many(vec![flag(true), flag(true), flag(false)]),
+            }),
+        )],
+    );
+}
+
+#[test]
+fn an_item_is_not_moved_to_a_position_that_is_not_one_or_from_a_place_that_is_not_an_item() {
+    let document = read(vec![drop_columns()]);
+    let list = inside(0, "dropped", vec![parameter("columns")]);
+    let first = list.clone().then(Segment::Item(0));
+    let error = refused(document.move_item(&first, 2));
+    // The position is the list's to refuse, so the error is at the list.
+    assert_eq!(error.place(), &list);
+    assert!(matches!(
+        error.problem(),
+        EditProblem::OutOfRange { index: 2, len: 2 }
+    ));
+    let past = list.clone().then(Segment::Item(5));
+    assert!(matches!(
+        refused(document.move_item(&past, 0)).problem(),
+        EditProblem::Nothing
+    ));
+    assert!(matches!(
+        refused(document.move_item(&list, 0)).problem(),
+        EditProblem::WrongPlace { .. }
+    ));
+}
+
+#[test]
+fn an_entry_is_moved_among_the_entries_of_pairs_by_its_key_or_its_value() {
+    let rename = |entries: Vec<(&str, &str)>| {
+        step(
+            "renamed",
+            "LazyFrame.rename",
+            json!({ "mapping": { "pairs": entries
+                .into_iter()
+                .map(|(from, to)| json!([{ "columns": [from] }, { "string": to }]))
+                .collect::<Vec<_>>() } }),
+        )
+    };
+    let part = |segment| inside(0, "renamed", vec![parameter("mapping"), segment]);
+    let document = read(vec![rename(vec![("a", "x"), ("b", "y"), ("c", "z")])]);
+    let by_key = document
+        .move_entry(&part(Segment::Key(0)), 2)
+        .expect("moved");
+    assert_steps(
+        &by_key,
+        vec![rename(vec![("b", "y"), ("c", "z"), ("a", "x")])],
+    );
+    let by_value = document
+        .move_entry(&part(Segment::Value(2)), 0)
+        .expect("moved");
+    assert_steps(
+        &by_value,
+        vec![rename(vec![("c", "z"), ("a", "x"), ("b", "y")])],
+    );
+    let beyond = refused(document.move_entry(&part(Segment::Key(0)), 3));
+    assert!(matches!(
+        beyond.problem(),
+        EditProblem::OutOfRange { index: 3, len: 3 }
+    ));
+    let none = refused(document.move_entry(&part(Segment::Key(4)), 0));
+    assert!(matches!(none.problem(), EditProblem::Nothing));
+}
+
 fn shifted(n: Json) -> Json {
     step(
         "shifting",
