@@ -64,8 +64,9 @@ impl Document {
     /// # Errors
     ///
     /// When `entry` is not in the catalogue or makes no group
-    /// ([`EditProblem::NotAGroup`]), the place names no list of conditions, or the list holds
-    /// no item to group ([`EditProblem::Nothing`]).
+    /// ([`EditProblem::NotAGroup`]), the place names no list ([`EditProblem::WrongPlace`]), or the
+    /// list holds no item to group ([`EditProblem::Nothing`]). Whether the items are conditions is
+    /// the walk's to judge, as for any other edit.
     pub fn group_items(&self, list: &Place, entry: &str) -> Result<Self, EditError> {
         let entry = group_entry(entry, list)?;
         self.changing_list(list, list, &|held| {
