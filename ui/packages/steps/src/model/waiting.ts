@@ -1,14 +1,15 @@
 /**
  * @file The entries of pairs the person has begun and not finished. A document holds no entry of
  * pairs that lacks a side, so the editor keeps each such entry, with what has been picked on each
- * side so far, until both sides are known and it can go into the document. Several can wait at
- * once, in the order they were begun.
+ * side so far, until both sides are known and the document has taken it. Several can wait at
+ * once, in the order they were begun, each known by its own number while it waits.
  */
 
 import type { ArgumentView, ValueRequest } from '@dageist/host';
 
-/** An entry of pairs that waits for a side: what has been picked on each side so far. */
+/** An entry of pairs that waits: its number among those that wait, and what each side has picked. */
 export interface WaitingEntry {
+  readonly id: number;
   readonly key: ValueRequest | null;
   readonly value: ValueRequest | null;
 }
@@ -18,6 +19,7 @@ export type Side = 'key' | 'value';
 
 /** An entry whose two sides are known, which can go into the document. */
 export interface ReadyEntry {
+  readonly id: number;
   readonly key: ValueRequest;
   readonly value: ValueRequest;
 }
@@ -28,39 +30,43 @@ export interface Picked {
   readonly ready: ReadyEntry | null;
 }
 
-/** Returns the entries that wait with one more begun after them, with nothing picked on either side. */
+/**
+ * Returns the entries that wait with one more begun after them, with nothing picked on either side
+ * and a number none of the others has.
+ */
 export function beginEntry(waiting: readonly WaitingEntry[]): readonly WaitingEntry[] {
-  return [...waiting, { key: null, value: null }];
+  const id = waiting.reduce((highest, entry) => Math.max(highest, entry.id + 1), 0);
+  return [...waiting, { id, key: null, value: null }];
 }
 
-/** Returns the entries that wait without the one at `at`; the others keep their order. */
-export function dropEntry(waiting: readonly WaitingEntry[], at: number): readonly WaitingEntry[] {
-  return waiting.filter((_entry, index) => index !== at);
+/** Returns the entries that wait without the one numbered `id`; the others keep their order. */
+export function dropEntry(waiting: readonly WaitingEntry[], id: number): readonly WaitingEntry[] {
+  return waiting.filter((entry) => entry.id !== id);
 }
 
 /**
- * Returns what waits once `request` is picked for `side` of the entry at `at`. An entry whose two
- * sides are then known leaves those that wait and is returned as ready; the others keep their
- * order and what was picked on them. `hole` is what a value not picked yet may stand as in the
- * document, an expression with nothing picked, or `null` where the value must be picked first.
- * A place where no entry waits changes nothing.
+ * Returns what waits once `request` is picked for `side` of the entry numbered `id`, and that entry
+ * as ready to go into the document where both its sides are then known. The entry keeps waiting,
+ * with what it picked, until the document has taken it; the others keep their order and picks.
+ * `hole` is what a value not picked yet may stand as in the document, an expression with nothing
+ * picked, or `null` where the value must be picked first. Where no entry has that number, nothing
+ * changes.
  */
 export function pickSide(
   waiting: readonly WaitingEntry[],
-  at: number,
+  id: number,
   side: Side,
   request: ValueRequest,
   hole: ValueRequest | null,
 ): Picked {
-  const entry = waiting[at];
+  const entry = waiting.find((each) => each.id === id);
   if (entry === undefined) return { waiting, ready: null };
   const picked: WaitingEntry =
     side === 'key' ? { ...entry, key: request } : { ...entry, value: request };
+  const after = waiting.map((each) => (each.id === id ? picked : each));
   const value = picked.value ?? hole;
-  if (picked.key === null || value === null) {
-    return { waiting: waiting.map((each, index) => (index === at ? picked : each)), ready: null };
-  }
-  return { waiting: dropEntry(waiting, at), ready: { key: picked.key, value } };
+  if (picked.key === null || value === null) return { waiting: after, ready: null };
+  return { waiting: after, ready: { id, key: picked.key, value } };
 }
 
 /**

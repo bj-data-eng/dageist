@@ -37,6 +37,7 @@ import type { Asked } from './ask';
 import { useReadTyped } from './ask';
 import { useDrafts, draftKey } from './drafts';
 import { useStepAt, useStepEdits } from './editor';
+import type { Sent } from './editSession';
 import { FreshContext, Line, Lines } from './Lists';
 import { useCatalogue, useNode } from './EngineProvider';
 import { ValueSlot } from './Values';
@@ -898,24 +899,38 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
   const described = describe(parameter);
   // An entry of pairs is taken away; nothing is added after it, a faint word adds one at the end.
   const entryActions = actionsOf('entry');
-  /** Holds `next` as the entries that wait, and forgets the draft once none does. */
-  const keep = (next: readonly WaitingEntry[]): void => {
-    if (next.length === 0) drafts.clear(draftAt);
-    else drafts.set(draftAt, { kind: 'entry', waiting: next, place: { step: step.id, path } });
+  /**
+   * Changes the entries that wait by `alter`, applied to those held when the change is made, so
+   * that picks made one after another before a draw all hold. The draft goes once none waits.
+   */
+  const change = (alter: (before: readonly WaitingEntry[]) => readonly WaitingEntry[]): void => {
+    drafts.update(draftAt, (held) => {
+      const after = alter(held?.kind === 'entry' ? held.waiting : []);
+      return after.length === 0
+        ? undefined
+        : { kind: 'entry', waiting: after, place: { step: step.id, path } };
+    });
   };
   /** Puts an entry whose sides are both known in the document, after the entries it holds. */
-  const insert = (entry: ReadyEntry): void => {
-    if (argument === undefined) {
-      void edits.setArgument(path, { kind: 'pairs', entries: [entry] });
-    } else {
-      void edits.insertEntry(path, entries.length, entry.key, entry.value);
-    }
-  };
-  /** Picks `request` for `side` of the entry that waits at `at`, sending it once it is whole. */
-  const pick = (at: number, side: Side, request: ValueRequest): void => {
-    const picked = pickSide(waiting, at, side, request, hole);
-    keep(picked.waiting);
-    if (picked.ready !== null) insert(picked.ready);
+  const insert = async (entry: ReadyEntry): Promise<Sent> =>
+    argument === undefined
+      ? edits.setArgument(path, {
+          kind: 'pairs',
+          entries: [{ key: entry.key, value: entry.value }],
+        })
+      : edits.insertEntry(path, entries.length, entry.key, entry.value);
+  /**
+   * Picks `request` for `side` of the entry numbered `id`, and sends the entry once it is whole. It
+   * waits, showing what it picked, until the document has taken it: an edit the engine refuses,
+   * such as one made against a document another edit has since changed, loses nothing.
+   */
+  const pick = (id: number, side: Side, request: ValueRequest): void => {
+    const { ready } = pickSide(waiting, id, side, request, hole);
+    change((before) => pickSide(before, id, side, request, hole).waiting);
+    if (ready === null) return;
+    void insert(ready).then((sent) => {
+      if (sent.status === 'edited') change((before) => dropEntry(before, id));
+    });
   };
   return (
     <>
@@ -969,13 +984,13 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
         // An entry with a side still to be picked is not in the document: it waits here, and
         // shows what has been picked on it.
         <Piece
-          key={`waiting-${at}`}
+          key={`waiting-${entry.id}`}
           remove={
             entryActions.remove
               ? {
                   label: 'Remove this entry',
                   onPress: () => {
-                    keep(dropEntry(waiting, at));
+                    change((before) => dropEntry(before, entry.id));
                   },
                 }
               : null
@@ -992,7 +1007,7 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
             names
             openId={freshKey(step.id, under(path, keySegment(entries.length + at)))}
             onSet={(request) => {
-              pick(at, 'key', request);
+              pick(entry.id, 'key', request);
             }}
           />
           <Word>{between}</Word>
@@ -1004,7 +1019,7 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
             describedAs={`${described}, what it holds`}
             around={around}
             onSet={(request) => {
-              pick(at, 'value', request);
+              pick(entry.id, 'value', request);
             }}
           />
         </Piece>
@@ -1017,7 +1032,7 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
         describedAs={`Add one to ${parameter.shown}`}
         onPress={() => {
           fresh.mark(freshKey(step.id, under(path, keySegment(entries.length + waiting.length))));
-          keep(beginEntry(waiting));
+          change(beginEntry);
         }}
       />
     </>
