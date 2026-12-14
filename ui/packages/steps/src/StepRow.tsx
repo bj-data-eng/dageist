@@ -75,12 +75,12 @@ import {
 } from './model/doc';
 import { groupLayoutOf } from './model/group';
 import type { Frame } from './model/frame';
+import { joinTableAction } from './model/actions';
 import { findTable, tablesOf } from './model/inputs';
 import { chosenOptions } from './model/offers';
 import type { PreparedStep } from './model/report';
 import { outputDtypeOf, rowEndOf, sayingOf } from './model/report';
 import { NO_POSITIONS, within } from './model/place';
-import { fieldArgument, listArgument } from './model/requests';
 import { headParameters, offeredSteps, optionRowsOf } from './model/steps';
 import { actionsOf } from './model/words';
 import { PreparedStepProvider, usePreparedStep } from './engine';
@@ -371,23 +371,9 @@ function JoinHead({ call, frame }: HeadProps): React.JSX.Element {
         onChange={(picked) => {
           const joined = findTable(node, picked);
           const first = joined?.columns[0]?.name;
-          // The keys belonged to the old table, so start from the new table's first field: two
-          // edits, the second made only if the first was.
-          void edits.together((make) => {
-            const picking = make.setArgument([parameterSegment(HEAD.join.other)], {
-              kind: 'table',
-              name: picked,
-            });
-            return first === undefined
-              ? [picking]
-              : [
-                  picking,
-                  make.setArgument(
-                    [parameterSegment(HEAD.join.rightOn)],
-                    listArgument([fieldArgument(first)]),
-                  ),
-                ];
-          });
+          // The keys belonged to the old table, so start from the new table's first field: the two
+          // edits are made as one.
+          void edits.together((make) => joinTableAction(make, HEAD.join, picked, first));
         }}
       />
       <Word>on</Word>

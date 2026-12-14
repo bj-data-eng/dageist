@@ -76,7 +76,7 @@ export function useEditor(host: Host, node: string, graph: number): Editor {
       {
         load: async () => host.nodeDocument(node),
         restart: async () => restartEngine(host),
-        edit: async (revision, edit) => host.editDocument(node, revision, edit),
+        edit: async (revision, edits) => host.editDocument(node, revision, edits),
       },
       {
         held: setState,

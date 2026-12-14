@@ -3,8 +3,8 @@
  * React. The host holds the document and its revision. An action is made against the revision of
  * the document the person saw when they did it, never the newest one the window holds, because the
  * places in an edit are built from what was drawn: against a newer document they would land on a
- * step the person never saw. An action that is several edits chains the revisions from the answers
- * and stops at the first edit that does not go through. What the host says of the document is
+ * step the person never saw. An action that is several edits is sent as one request, which the host
+ * makes whole or not at all. What the host says of the document is
  * taken whatever revision it is at, since a host that has been restarted is at a lower one; only an
  * answer that a later request has overtaken is dropped.
  */
@@ -18,11 +18,13 @@ import { failureOf } from './model/failure';
 
 /** What an action came to, for the part of the editor that did it. */
 export type Sent =
-  /** The edits were made, and this is the document the last of them gave. */
+  /** The edits were made, and this is the document they gave. */
   | { readonly status: 'edited'; readonly state: DocumentStateView }
-  /** The engine refused an edit, for this kind of reason, which the editor may decide on. */
+  /** The engine refused one edit, for this kind of reason, which the editor may decide on. None was made. */
   | {
       readonly status: 'refused';
+      /** Which edit of the action it was, counting from zero. */
+      readonly index: number;
       readonly problem: ProblemView;
       readonly message: string;
     }
@@ -37,8 +39,8 @@ export interface SessionPort {
   readonly load: () => Promise<DocumentStateView>;
   /** Asks the host to start the engine again, once it stopped. */
   readonly restart: () => Promise<FailureView | null>;
-  /** Makes an edit against `revision`. */
-  readonly edit: (revision: number, edit: EditRequest) => Promise<EditAnswerView>;
+  /** Makes `edits` as one against `revision`. */
+  readonly edit: (revision: number, edits: Action) => Promise<EditAnswerView>;
 }
 
 /** What the session tells its window. */
@@ -66,9 +68,8 @@ export interface Session {
    */
   readonly retry: () => Promise<void>;
   /**
-   * Makes `edits` one after another. The first is made against `drawn`, the revision of the
-   * document the person saw, and each after it against the revision the one before gave. It stops
-   * at the first that is not made. `null` is for a window that has no document yet.
+   * Makes `edits` as one request against `drawn`, the revision of the document the person saw:
+   * all of them are made or none is. `null` is for a window that has no document yet.
    */
   readonly act: (drawn: number | null, edits: Action) => Promise<Sent>;
   /** Says that another window has made the document be at `said`. */
@@ -133,34 +134,33 @@ export function createSession(port: SessionPort, listener: SessionListener): Ses
 
   const run = async (drawn: number | null, edits: Action): Promise<Sent> => {
     if (drawn === null) return NOT_LOADED;
-    let against = drawn;
-    let last: Sent = { status: 'failed', reason: 'Nothing was done.' };
-    for (const edit of edits) {
-      try {
-        const answer = await port.edit(against, edit);
-        if (answer.status === 'refused') {
-          // An option that starts with nothing is not a mistake: the editor asks for its value.
-          if (handlingOf(answer.problem) === 'tell') tell(answer.message);
-          return { status: 'refused', problem: answer.problem, message: answer.message };
-        }
-        stamp += 1;
-        hold(answer);
-        listener.edited(answer.revision);
-        against = answer.revision;
-        last = { status: 'edited', state: answer };
-      } catch (error) {
-        if (error instanceof HostError && error.kind === 'stale') {
-          tell(CHANGED_SINCE);
-          await load();
-          return { status: 'stale' };
-        }
-        tell(wordsOf(error));
-        // What was drawn may be old, as after the host was restarted: ask for the document again.
-        await load();
-        return { status: 'failed', reason: wordsOf(error) };
+    try {
+      const answer = await port.edit(drawn, edits);
+      if (answer.status === 'refused') {
+        // An option that starts with nothing is not a mistake: the editor asks for its value.
+        if (handlingOf(answer.problem) === 'tell') tell(answer.message);
+        return {
+          status: 'refused',
+          index: answer.index,
+          problem: answer.problem,
+          message: answer.message,
+        };
       }
+      stamp += 1;
+      hold(answer);
+      listener.edited(answer.revision);
+      return { status: 'edited', state: answer };
+    } catch (error) {
+      if (error instanceof HostError && error.kind === 'stale') {
+        tell(CHANGED_SINCE);
+        await load();
+        return { status: 'stale' };
+      }
+      tell(wordsOf(error));
+      // What was drawn may be old, as after the host was restarted: ask for the document again.
+      await load();
+      return { status: 'failed', reason: wordsOf(error) };
     }
-    return last;
   };
 
   return {

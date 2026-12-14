@@ -62,7 +62,7 @@ interface Seen {
   readonly failures: Array<FailureView | null>;
   restarts: number;
   readonly broadcast: number[];
-  readonly asked: Array<{ revision: number; kind: string }>;
+  readonly asked: Array<{ revision: number; kinds: string[] }>;
   loads: number;
 }
 
@@ -95,8 +95,8 @@ function sessionOver(
       if (answer === undefined) throw new Error('no restart scripted');
       return answer;
     },
-    edit: async (revision, edit) => {
-      record.asked.push({ revision, kind: edit.kind });
+    edit: async (revision, edits) => {
+      record.asked.push({ revision, kinds: edits.map((edit) => edit.kind) });
       const answer = answers[nextAnswer];
       nextAnswer += 1;
       if (answer === undefined) throw new Error('no answer scripted');
@@ -129,7 +129,7 @@ describe('an action made on the document a window drew', () => {
     const sent = await session.act(1, [REMOVE]);
 
     // The window holds revision 2 but the person acted on what was drawn at 1.
-    expect(record.asked).toEqual([{ revision: 1, kind: 'removeStep' }]);
+    expect(record.asked).toEqual([{ revision: 1, kinds: ['removeStep'] }]);
     expect(sent.status).toBe('edited');
   });
 
@@ -168,58 +168,60 @@ describe('an action made on the document a window drew', () => {
     const two = session.act(2, [MOVE]);
     await Promise.resolve();
     // The second waits while the first is out.
-    expect(record.asked).toEqual([{ revision: 1, kind: 'removeStep' }]);
+    expect(record.asked).toEqual([{ revision: 1, kinds: ['removeStep'] }]);
 
     first.resolve(edited(2));
     await Promise.all([one, two]);
 
     expect(record.asked).toEqual([
-      { revision: 1, kind: 'removeStep' },
-      { revision: 2, kind: 'moveStep' },
+      { revision: 1, kinds: ['removeStep'] },
+      { revision: 2, kinds: ['moveStep'] },
     ]);
   });
 });
 
 describe('an action that is several edits', () => {
-  it('makes each against the revision the one before gave', async () => {
-    const { session, record } = sessionOver([edited(2), edited(3)]);
+  it('is sent as one request that the host makes whole', async () => {
+    const { session, record } = sessionOver([edited(2)]);
 
     const sent = await session.act(1, [REMOVE, MOVE]);
 
-    expect(record.asked).toEqual([
-      { revision: 1, kind: 'removeStep' },
-      { revision: 2, kind: 'moveStep' },
-    ]);
-    expect(sent.status === 'edited' && sent.state.revision).toBe(3);
-    expect(record.held).toEqual([2, 3]);
-    expect(record.broadcast).toEqual([2, 3]);
+    expect(record.asked).toEqual([{ revision: 1, kinds: ['removeStep', 'moveStep'] }]);
+    expect(sent.status === 'edited' && sent.state.revision).toBe(2);
+    expect(record.held).toEqual([2]);
+    expect(record.broadcast).toEqual([2]);
   });
 
-  it('stops at the first edit the engine refuses, and says why', async () => {
+  it('is refused whole where the engine refuses one of its edits, and says which and why', async () => {
     const refused: EditAnswerView = {
       status: 'refused',
       revision: 1,
+      index: 1,
       place: { stepIndex: 0, stepId: 'sort', path: [] },
       problem: { kind: 'nothing' },
       message: 'nothing is there',
     };
-    const { session, record } = sessionOver([refused, edited(2)]);
+    const { session, record } = sessionOver([refused]);
 
     const sent = await session.act(1, [REMOVE, MOVE]);
 
-    expect(record.asked).toEqual([{ revision: 1, kind: 'removeStep' }]);
+    expect(record.asked).toHaveLength(1);
     expect(sent).toEqual({
       status: 'refused',
+      index: 1,
       problem: { kind: 'nothing' },
       message: 'nothing is there',
     });
     expect(record.notices).toEqual(['nothing is there']);
+    expect(record.held).toEqual([]);
+    expect(record.broadcast).toEqual([]);
   });
 
   it('does not tell the person of a refusal that only asks for a value', async () => {
     const needs: EditAnswerView = {
       status: 'refused',
       revision: 1,
+      index: 0,
       place: { stepIndex: 0, stepId: 'sort', path: [] },
       problem: { kind: 'needsValue', parameter: 'descending' },
       message: 'descending needs a value',
@@ -232,18 +234,18 @@ describe('an action that is several edits', () => {
     expect(record.notices).toEqual([]);
   });
 
-  it('stops at the first edit that is stale, and does not go on against the newer document', async () => {
+  it('is stale as a whole where the host has moved on, and none of it is made', async () => {
     const stale = new HostError(
       'edit_document',
       'stale',
       'the document is at revision 4 now, not 1',
     );
-    const { session, record } = sessionOver([stale, edited(5)], [at(4)]);
+    const { session, record } = sessionOver([stale], [at(4)]);
 
     const sent = await session.act(1, [REMOVE, MOVE]);
 
     expect(sent).toEqual({ status: 'stale' });
-    expect(record.asked).toEqual([{ revision: 1, kind: 'removeStep' }]);
+    expect(record.asked).toEqual([{ revision: 1, kinds: ['removeStep', 'moveStep'] }]);
     expect(record.held).toEqual([4]);
   });
 
@@ -257,8 +259,8 @@ describe('an action that is several edits', () => {
     expect(record.notices).toEqual([failure.message]);
   });
 
-  it('stops where the host cannot be asked, and says what went wrong', async () => {
-    const { session, record } = sessionOver([new Error('no network'), edited(2)]);
+  it('fails as a whole where the host cannot be asked, and says what went wrong', async () => {
+    const { session, record } = sessionOver([new Error('no network')]);
 
     const sent = await session.act(1, [REMOVE, MOVE]);
 
