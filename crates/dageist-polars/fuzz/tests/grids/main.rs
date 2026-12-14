@@ -40,6 +40,7 @@ mod output_names;
 mod panic_support;
 mod range_counts;
 mod ranges;
+mod reinterpret;
 mod repeat_count;
 mod replace;
 mod rolling;
