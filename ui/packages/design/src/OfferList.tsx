@@ -206,7 +206,13 @@ export function OfferList({
         </label>
       )}
       {choices && (
-        <div ref={list} className="dg-offer-list">
+        <div
+          ref={list}
+          // The rows are moved through by the arrow keys from the search box, so the list that
+          // holds them, which a browser lets be focused to scroll it, is not a tab stop.
+          tabIndex={-1}
+          className="dg-offer-list"
+        >
           {shown.map((group, at) => (
             <section
               // Groups keep their order while the list is open, so a group's place identifies it.

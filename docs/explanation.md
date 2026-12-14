@@ -599,6 +599,21 @@ Three rules keep this workable as the application grows:
   refusals, the rows after a step as text, and the short summary of each step,
   and the view shows them.
 
+The view can be used from the keyboard, and what it draws does not announce
+what it cannot do. A popover opens with focus in its search box, moves between
+rows with the arrow keys and picks with Enter. It closes on Escape, on a press
+outside it and when focus moves out of it, and focus goes back to what had it
+when it opened, unless the press landed on something that takes focus. A list
+opened from a row of another list counts as part of it. The drag-and-drop areas
+take a pointer only, so they leave out dnd kit's accessibility plugin, whose
+keyboard instructions and role descriptions they could not keep. The table's
+grid is a table to assistive technology, with its whole row and column counts
+and the place of every row and cell drawn, not a grid, because it is read and
+its cells take no focus; its scroller is a tab stop that the arrow keys, Page
+Up and Down, Home and End scroll. A button that cannot be pressed for a while,
+such as the table viewer's modes while a table opens, says it is disabled and
+stays focusable.
+
 The view reaches Tauri through the `window.__TAURI__` global that
 `app.withGlobalTauri` injects. The host package declares the global's types by
 hand, covering only the members it uses, inside the module that reads it, so no

@@ -13,10 +13,15 @@
  */
 
 import type { Plugins } from '@dnd-kit/abstract';
-import { PointerActivationConstraints, PointerSensor, StyleInjector } from '@dnd-kit/dom';
+import {
+  Accessibility,
+  PointerActivationConstraints,
+  PointerSensor,
+  StyleInjector,
+} from '@dnd-kit/dom';
 import { DragDropProvider } from '@dnd-kit/react';
 import { isSortable, useSortable } from '@dnd-kit/react/sortable';
-import { Fragment, createContext, useCallback, useContext, useState } from 'react';
+import { Fragment, createContext, useCallback, useContext, useMemo, useState } from 'react';
 
 import type { Look, OfferGroup, Tone } from '@dageist/design';
 import type {
@@ -105,6 +110,8 @@ import {
   literalStart,
 } from './model/requests';
 import { START_TONE, startLayoutOf } from './model/starts';
+import { movesOf } from './model/moves';
+import type { MoveOffer } from './model/moves';
 import { holdsValue, wrapPlaceOf, wrapRequest } from './model/wraps';
 import { OFFERED_INPUTS, actionsOf, chainBodyOf, startWordOf } from './model/words';
 
@@ -129,6 +136,21 @@ export function dragSettingsFor(styleNonce: string | null): DragSettings {
   };
 }
 
+/**
+ * Returns `settings` for lists that are dragged by pointer alone. The accessibility plugin
+ * announces keyboard drag instructions and writes `aria-roledescription` and `aria-describedby`
+ * onto the button a thing is picked up by, and a list with no keyboard sensor cannot keep that
+ * promise, so the plugin is left out: the buttons keep their own attributes. Such a list offers
+ * its moves in a menu as well.
+ */
+export function pointerOnly(settings: DragSettings): DragSettings {
+  return {
+    ...settings,
+    plugins: (defaults: Plugins): Plugins =>
+      (settings.plugins?.(defaults) ?? defaults).filter((plugin) => plugin !== Accessibility),
+  };
+}
+
 /** The drag-and-drop settings the editor's chains share. */
 export const DragSettingsContext = createContext<DragSettings>({});
 
@@ -143,6 +165,16 @@ const PART_SENSORS = [
     preventActivation: () => false,
   }),
 ];
+
+/** The word of each method now drawn, by its group and place, for putting focus on a method that was moved. */
+const PART_BUTTONS = new Map<string, HTMLButtonElement>();
+
+/** Returns what the methods of a chain are called where the person sees them. */
+function methodNames(catalogue: Catalogue, calls: readonly CallView[]): readonly string[] {
+  return calls.map(
+    (call) => catalogue.entries.get(call.entry)?.name ?? methodNameOf(call.entry) ?? call.entry,
+  );
+}
 
 /** Takes the word of a button that nothing places a list against. */
 function keepNothing(): void {}
@@ -320,6 +352,8 @@ interface MethodLinkProps {
   readonly onAddAfter: (piece: HTMLElement) => void;
   /** The group the method may be dragged within. */
   readonly group: string;
+  /** The moves its list offers, to the places they put it at among the links of its expression. */
+  readonly moves: readonly MoveOffer[];
 }
 
 /** Draws one method of a chain as a piece behind its caret. */
@@ -331,6 +365,7 @@ function MethodLink({
   frame,
   onAddAfter,
   group,
+  moves,
 }: MethodLinkProps): React.JSX.Element {
   const catalogue = useCatalogue();
   const edits = useStepEdits();
@@ -362,6 +397,26 @@ function MethodLink({
     accept: `part:${group}`,
     sensors: PART_SENSORS,
   });
+  const moveActions = moves.map((move) => ({
+    label: move.label,
+    onPress: () => {
+      // The method's word stays where it is while the methods around it change places, so focus
+      // is put on the word now at the place the method moved to once the edit is made, and
+      // stays where it is when the edit was refused or did not go through.
+      void edits.moveLink(path, move.to).then((sent) => {
+        if (sent.status !== 'edited') return;
+        requestAnimationFrame(() => {
+          PART_BUTTONS.get(`${group}:${String(move.to)}`)?.focus();
+        });
+      });
+    },
+  }));
+  const keepWord = (element: HTMLButtonElement | null): void => {
+    handleRef(element);
+    const key = `${group}:${String(index)}`;
+    if (element === null) PART_BUTTONS.delete(key);
+    else PART_BUTTONS.set(key, element);
+  };
   const swap = (picked: PreparedOffer): void => {
     void edits.swapLink(path, picked.id, standingOf(place));
   };
@@ -373,6 +428,7 @@ function MethodLink({
       <Seam />
       <Piece
         dragged={isDragSource}
+        moves={moveActions}
         remove={
           actions.remove
             ? {
@@ -398,7 +454,7 @@ function MethodLink({
             look="plain"
             wrong={wrong}
             names
-            describedAs={`Method ${shown}: swap it, or drag it to another place`}
+            describedAs={`Method ${shown}: swap it for another method, or move it`}
             placeholder="Search the methods"
             offers={(typed) =>
               // The parameters the method can be given, then the methods it can be swapped for.
@@ -415,7 +471,7 @@ function MethodLink({
             }
             onOpenChange={list.onOpenChange}
             onType={list.onType}
-            buttonRef={handleRef}
+            buttonRef={keepWord}
           />
         </Hint>
         {rule !== null && (
@@ -530,6 +586,7 @@ export function ChainBlocks({
   onRemove,
 }: ChainBlocksProps): React.JSX.Element {
   const settings = useContext(DragSettingsContext);
+  const partSettings = useMemo(() => pointerOnly(settings), [settings]);
   const catalogue = useCatalogue();
   const node = useNode();
   const fresh = useContext(FreshContext);
@@ -658,9 +715,10 @@ export function ChainBlocks({
 
   // Each chain sorts its own methods, so a method cannot leave its chain.
   const group = `chain:${step.id}:${pathKey(path)}`;
+  const names = methodNames(catalogue, methods);
   const methodsDrawn = (
     <DragDropProvider
-      {...settings}
+      {...partSettings}
       onDragEnd={(event) => {
         const dragged = event.operation.source;
         if (event.canceled || !isSortable(dragged)) return;
@@ -681,6 +739,7 @@ export function ChainBlocks({
             frame={frame}
             group={group}
             onAddAfter={addAt(index + 1)}
+            moves={movesOf(names, at).map((move) => ({ ...move, to: before + move.to }))}
           />
         );
       })}
