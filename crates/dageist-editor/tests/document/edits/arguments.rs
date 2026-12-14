@@ -1030,3 +1030,42 @@ fn a_number_that_is_not_finite_is_refused_where_it_was_put() {
         EditProblem::Refused(Cause::NotFinite)
     ));
 }
+
+fn gather(indices: Json) -> Json {
+    step(
+        "gathered",
+        "LazyFrame.gather",
+        json!({ "indices": indices }),
+    )
+}
+
+#[test]
+fn a_list_of_whole_numbers_typed_in_is_held_as_the_list_by_a_parameter_that_takes_one() {
+    let document = read(vec![gather(whole(0))]);
+    let list = |items: Vec<Literal>| {
+        Value::Expression(literal_expression(&Literal::List(items)).expect("a list"))
+    };
+    let place = inside(0, "gathered", vec![parameter("indices")]);
+    let edited = document
+        .set_argument(&place, list(vec![Literal::Integer(1), Literal::Integer(3)]))
+        .expect("set");
+    assert_steps(
+        &edited,
+        vec![gather(many(vec![
+            json!({ "integer": 1 }),
+            json!({ "integer": 3 }),
+        ]))],
+    );
+    // A list that holds more than whole numbers stays the literal, which the walk refuses there.
+    let kept = document
+        .set_argument(
+            &place,
+            list(vec![Literal::Integer(1), Literal::String("a".to_owned())]),
+        )
+        .expect("set");
+    assert!(
+        kept.write().contains("polars.lit"),
+        "the literal stays: {}",
+        kept.write()
+    );
+}

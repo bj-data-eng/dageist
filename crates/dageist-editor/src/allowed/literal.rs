@@ -1,11 +1,13 @@
-//! A number or text typed in, and the dtype Polars gives it.
+//! A number, text, flag or list typed in, and the dtype Polars gives it.
 
 use dageist_engine_contract::polars::{QueryError, QuestionContext};
 use dageist_engine_contract::{EngineError, LiteralValue};
 
-use dageist_catalog::allowed::Representative;
+use crate::document::{value_from_literal, value_python};
+use dageist_catalog::allowed::{ListElement, Representative, typed_list_dtype};
+use dageist_catalog::{Kind, ValueType};
 
-/// A number or text typed in, as a document writes it.
+/// A number, text, flag or list typed in, as a document writes it.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Literal {
     /// A whole number.
@@ -14,6 +16,11 @@ pub enum Literal {
     Float(f64),
     /// Text.
     String(String),
+    /// A flag, `True` or `False`.
+    Flag(bool),
+    /// A list of numbers, texts and flags, one deep: no item of it is a list. The dtype of the
+    /// list is the one Python gives its items, which [`class`](Self::class) works out.
+    List(Vec<Literal>),
 }
 
 impl Literal {
@@ -26,13 +33,28 @@ impl Literal {
     ///   1e16 on is written with an exponent, `1e+20`, as a summary writes it;
     /// - text as it is, with no quotation marks and nothing escaped. The editor draws text
     ///   between quotation marks of its own, and a summary, which has no such drawing,
-    ///   writes it as a Python string.
+    ///   writes it as a Python string;
+    /// - a flag as Python writes it, `True` or `False`;
+    /// - a list in square brackets, each item written as a summary writes it, so that a
+    ///   text in a list is quoted and escaped, which the editor draws no quotation marks for.
     #[must_use]
     pub fn shown(&self) -> String {
         match self {
             Self::Integer(value) => value.to_string(),
             Self::Float(value) => dageist_engine_contract::format_float(*value),
             Self::String(text) => text.clone(),
+            Self::Flag(true) => "True".to_owned(),
+            Self::Flag(false) => "False".to_owned(),
+            Self::List(items) => {
+                let written: Vec<String> = items
+                    .iter()
+                    .map(|item| {
+                        value_python(&value_from_literal(item, Kind::Value(ValueType::Any)))
+                            .unwrap_or_default()
+                    })
+                    .collect();
+                format!("[{}]", written.join(", "))
+            }
         }
     }
 
@@ -49,6 +71,20 @@ impl Literal {
         questions: QuestionContext<'_>,
     ) -> Result<Option<Representative>, EngineError> {
         let value = match self {
+            // A flag is a Boolean and a list the one Python types its items as, which the walk
+            // reads as they are typed, without asking Polars.
+            Self::Flag(_) => {
+                questions.request.check()?;
+                return Ok(Some(Representative::Boolean));
+            }
+            Self::List(_) => {
+                questions.request.check()?;
+                return Ok(self
+                    .list_type()
+                    .and_then(Result::ok)
+                    .as_ref()
+                    .and_then(Representative::of));
+            }
             Self::Integer(value) => LiteralValue::Integer(*value),
             Self::Float(value) => match LiteralValue::float(*value) {
                 Ok(literal) => literal,
@@ -65,5 +101,28 @@ impl Literal {
             Err(QueryError::Rejected(_)) => Ok(None),
             Err(QueryError::Engine(error)) => Err(error),
         }
+    }
+
+    /// The dtype Python gives a list of `items`, or the rule and the words that refuse it where
+    /// it gives it none. `None` for what is no list.
+    ///
+    pub(crate) fn list_type(
+        &self,
+    ) -> Option<Result<dageist_engine_contract::Dtype, (dageist_engine_contract::Rule, String)>>
+    {
+        let Self::List(items) = self else {
+            return None;
+        };
+        let elements: Vec<ListElement> = items
+            .iter()
+            .map(|item| match item {
+                Self::Integer(_) => Some(ListElement::Whole),
+                Self::Float(_) => Some(ListElement::Float),
+                Self::String(_) => Some(ListElement::Text),
+                Self::Flag(_) => Some(ListElement::Flag),
+                Self::List(_) => None,
+            })
+            .collect::<Option<_>>()?;
+        Some(typed_list_dtype(&elements, None))
     }
 }

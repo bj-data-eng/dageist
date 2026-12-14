@@ -100,6 +100,10 @@ pub(super) enum Leaf<'a> {
 /// that is `None`, as [`with_given_alone`] does, and the values that a parameter holds
 /// for each key kept with their keys when this changes how many keys `parameter` holds.
 ///
+/// A list of whole numbers typed in as `polars.lit` alone, given to a parameter that takes
+/// such a list itself, as the indices of a gather do, is held as that list: the parameter
+/// takes the list and refuses the literal, which is a list as a value is.
+///
 /// The values lie in the order of the keys, which are those of the parameter the values
 /// are for and then those of the starred parameter after it. Where `parameter` is one of
 /// the two, the values of its keys are the stretch of them that starts where its keys
@@ -116,6 +120,7 @@ pub(super) fn with_given(
     parameter: &str,
     value: Option<Value>,
 ) -> Result<Call, Fault> {
+    let value = value.map(|value| held_as_the_list(call, parameter, value));
     let mut made = with_given_alone(call, parameter, value)?;
     let entry = admitted_entry(call);
     for follower in entry.parameters() {
@@ -296,4 +301,28 @@ pub(super) fn rebuild_value(
         }
         _ => Err(misfit()),
     }
+}
+
+/// `value` as `parameter` of `call` holds it: the list of whole numbers itself where `value` is
+/// `polars.lit` of one alone and the parameter takes such a list, and `value` otherwise.
+fn held_as_the_list(call: &Call, parameter: &str, value: Value) -> Value {
+    let takes_the_list = admitted_entry(call)
+        .parameters()
+        .iter()
+        .any(|known| known.name() == parameter && known.takes_a_list_of_whole_numbers());
+    if !takes_the_list {
+        return value;
+    }
+    if let Value::Expression(expression) = &value
+        && expression.links().is_empty()
+        && let Start::Call(start) = expression.start()
+        && start.entry_id() == "polars.lit"
+        && start.argument("dtype").is_none()
+        && let Some(Value::Many(items)) = start.argument("value")
+        && !items.is_empty()
+        && items.iter().all(|item| matches!(item, Value::Integer(_)))
+    {
+        return Value::Many(items.clone());
+    }
+    value
 }
