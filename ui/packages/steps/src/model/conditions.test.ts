@@ -54,8 +54,16 @@ describe('the groups of a condition', () => {
   });
 
   it('are worded as the word over their lines and what it asks of them', () => {
-    expect(groupWording('all')).toEqual({ text: 'all of', hint: 'every line must hold' });
-    expect(groupWording('any')).toEqual({ text: 'any of', hint: 'one line is enough' });
+    expect(groupWording('all')).toEqual({
+      text: 'all of',
+      hint: 'every line must hold',
+      joiner: 'and',
+    });
+    expect(groupWording('any')).toEqual({
+      text: 'any of',
+      hint: 'one line is enough',
+      joiner: 'or',
+    });
   });
 
   it('are a call of the function alone, with the lines it holds', () => {

@@ -42,10 +42,15 @@ export function groupWordOf(entry: string): GroupWord | null {
 }
 
 /** What a group is called, as the word over its lines, and what it means. */
-export function groupWording(word: GroupWord): { readonly text: string; readonly hint: string } {
+export function groupWording(word: GroupWord): {
+  readonly text: string;
+  readonly hint: string;
+  /** The word that joins a line to the one before it. */
+  readonly joiner: 'and' | 'or';
+} {
   return word === 'all'
-    ? { text: 'all of', hint: 'every line must hold' }
-    : { text: 'any of', hint: 'one line is enough' };
+    ? { text: 'all of', hint: 'every line must hold', joiner: 'and' }
+    : { text: 'any of', hint: 'one line is enough', joiner: 'or' };
 }
 
 /** A line of a condition that is a group. */

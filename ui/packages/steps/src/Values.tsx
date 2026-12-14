@@ -7,7 +7,7 @@
  * document holds, and each pick is sent as an edit.
  */
 
-import { useCallback, useContext, useState } from 'react';
+import { useCallback, useContext, useRef, useState } from 'react';
 
 import type { Look, Offer, OfferGroup, Tone } from '@dageist/design';
 import { Hint, OfferList, Piece, Popover, Slot } from '@dageist/design';
@@ -583,6 +583,8 @@ interface LineItemsProps {
   readonly items: readonly ArgumentView[];
   readonly frame: Frame;
   readonly tone: Tone;
+  /** The group the lines make, which decides the word that joins one line to the next. */
+  readonly word: GroupWord;
   /** What adds a line to the list. */
   readonly adding: LineAdding;
   /** Whether the lines are those of a group, which is taken away with its last line. */
@@ -597,10 +599,12 @@ function LineItems({
   items,
   frame,
   tone,
+  word,
   adding,
   inGroup,
   removeOwner,
 }: LineItemsProps): React.JSX.Element {
+  const { joiner } = groupWording(word);
   const catalogue = useCatalogue();
   const edits = useStepEdits();
   return (
@@ -622,7 +626,7 @@ function LineItems({
           adding.open(at + 1, anchor);
         };
         const add = lineActions.add
-          ? { label: 'Add a line after this one, joined by and', onPress: addAfter }
+          ? { label: `Add a line after this one, joined by ${joiner}`, onPress: addAfter }
           : null;
         switch (drawing.drawn) {
           case 'chain':
@@ -697,6 +701,8 @@ function GroupLine({
   const listPath = linesPath(path);
   const adding = useLineAdding(listPath, group.lines);
   const wording = groupWording(group.word);
+  // The group's word, which the list that adds a line at the top of its lines opens beside.
+  const head = useRef<HTMLSpanElement>(null);
   const pick = (picked: GroupWord): void => {
     const change = groupChange(group.word, picked);
     if (change.change === 'swap') void edits.swapGroup(path, change.entry);
@@ -711,28 +717,40 @@ function GroupLine({
         }
         add={headActions.add ? { label: 'Add a line after this group', onPress: onAddAfter } : null}
       >
-        <GroupWordSlot
-          word={group.word}
-          tone={tone}
-          onPick={pick}
-          more={[
-            offer(
-              'Take the group apart',
-              'ink',
-              'its lines join the lines this group is one of',
-              () => {
-                void edits.ungroupItem(path);
-              },
-              { id: 'apart', act: true },
-            ),
-          ]}
-        />
+        <span ref={head}>
+          <GroupWordSlot
+            word={group.word}
+            tone={tone}
+            onPick={pick}
+            more={[
+              offer(
+                `Add a line to ${wording.text}`,
+                'ink',
+                'at the top of its lines',
+                () => {
+                  if (head.current !== null) adding.open(0, head.current);
+                },
+                { id: 'add-first', act: true },
+              ),
+              offer(
+                'Take the group apart',
+                'ink',
+                'its lines join the lines this group is one of',
+                () => {
+                  void edits.ungroupItem(path);
+                },
+                { id: 'apart', act: true },
+              ),
+            ]}
+          />
+        </span>
       </Piece>
       <LineItems
         listPath={listPath}
         items={itemsOf(group.lines)}
         frame={frame}
         tone={tone}
+        word={group.word}
         adding={adding}
         inGroup
         removeOwner={onRemove}
@@ -852,6 +870,7 @@ export function ConditionBlocks({
         items={items}
         frame={frame}
         tone={tone}
+        word={layout.word}
         adding={adding}
         inGroup={layout.held === 'group'}
         removeOwner={() => {
