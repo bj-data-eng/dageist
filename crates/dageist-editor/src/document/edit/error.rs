@@ -120,6 +120,19 @@ pub enum EditProblem {
         /// The entry's identifier.
         entry: &'static str,
     },
+    /// An expression that is no group of conditions where an edit needs one: a group is a call of
+    /// `polars.any_horizontal` or `polars.all_horizontal` and nothing after it, or an entry that
+    /// cannot make one.
+    NotAGroup {
+        /// The entry's identifier, or `None` for an expression that starts with no call.
+        entry: Option<&'static str>,
+    },
+    /// An expression that is no condition where an edit needs one: a condition starts from
+    /// `polars.when`.
+    NotACondition {
+        /// The entry's identifier of the call it starts from, or `None` where it starts with none.
+        entry: Option<&'static str>,
+    },
     /// A parameter that cannot be added as an option, because Polars refuses
     /// every value it could start with beside the options already set.
     CannotAdd(Refusal),
@@ -167,6 +180,20 @@ impl fmt::Display for EditProblem {
             Self::NoStart { entry } => write!(formatter, "{entry} has no start as a step"),
             Self::TakesNoChain { entry } => {
                 write!(formatter, "{entry} takes no expression to hold a chain")
+            }
+            Self::NotAGroup { entry: Some(entry) } => {
+                write!(formatter, "{entry} is no group of conditions")
+            }
+            Self::NotAGroup { entry: None } => formatter
+                .write_str("an expression that starts with no call is no group of conditions"),
+            Self::NotACondition { entry: Some(entry) } => {
+                write!(
+                    formatter,
+                    "an expression that starts from {entry} is no condition"
+                )
+            }
+            Self::NotACondition { entry: None } => {
+                formatter.write_str("an expression that starts with no call is no condition")
             }
             Self::CannotAdd(refusal) => write!(formatter, "{}", refusal.reason()),
             Self::NeedsValue { parameter } => {
