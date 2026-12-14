@@ -1,7 +1,7 @@
 //! Offers against Polars' documented behavior, each result confirmed by
 //! running Polars on its own API.
 
-use super::local::{offer, offers};
+use super::local::{offer, offers, wraps};
 
 use crate::allowed::{After, Chosen, ConditionState, Ending, OfferPlace, Unknown, Verdict};
 use dageist_catalog::allowed::{Context, Nested, Outer, Position, Representative, Shape};
@@ -581,4 +581,49 @@ fn the_entries_a_place_offers_are_those_that_can_follow_what_it_has() {
     assert!(at_start("polars.col") && at_start("polars.lit") && at_start("polars.when"));
     assert!(!at_start("Expr.cum_sum") && !at_start("When.then"));
     assert!(!at_start("polars.element"));
+}
+
+#[test]
+fn a_function_is_offered_to_hold_a_chain_where_it_takes_a_value_of_what_the_chain_has() {
+    let chain = select_after(Representative::Int64);
+    let wrapping = wraps(&chain);
+    let found = |id: &str| {
+        wrapping
+            .iter()
+            .find(|offered| offered.entry().id().as_str() == id)
+            .unwrap_or_else(|| panic!("no offer of {id}"))
+    };
+    // A function that takes a value for its first part may hold the chain.
+    assert!(found("polars.coalesce").verdict().is_allowed());
+    assert!(found("polars.from_epoch").verdict().is_allowed());
+    // A column is picked by its name: it takes no expression to put a chain in.
+    let column = found("polars.col").verdict().refusal().expect("refused");
+    assert!(
+        column.reason().contains("takes no expression"),
+        "{column:?}"
+    );
+    // Only what starts an expression is asked of: no method, no step.
+    assert!(wrapping.iter().all(|offered| matches!(
+        offered.entry().applies(),
+        dageist_catalog::Applies::Function | dageist_catalog::Applies::Condition
+    )));
+}
+
+#[test]
+fn a_function_is_refused_where_the_chain_has_no_value_yet() {
+    for chain in [
+        OfferPlace::new(Context::step(Outer::Select), After::Start),
+        OfferPlace::new(
+            Context::step(Outer::Select),
+            After::Condition(ConditionState::When),
+        ),
+    ] {
+        let wrapping = wraps(&chain);
+        assert!(!wrapping.is_empty());
+        assert!(
+            wrapping
+                .iter()
+                .all(|offered| offered.verdict().refusal().is_some())
+        );
+    }
 }

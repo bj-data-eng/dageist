@@ -53,5 +53,5 @@ pub(crate) use offers::open_numbers::{
 };
 pub use offers::outcome::{Allowance, Ending, Offer, Unknown, Verdict};
 pub use offers::place::{After, ConditionState, OfferPlace};
-pub use offers::{offer, offer_input, offers};
+pub use offers::{offer, offer_input, offers, wrap, wrapped_parameter, wraps};
 pub use typed::{LARGEST_WHOLE_NUMBER, Read, Typed, Unread, read_typed};

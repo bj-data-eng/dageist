@@ -394,6 +394,23 @@ pub(super) fn start_calls(entry: &'static Entry) -> Result<(Call, Vec<Call>), Fa
     Ok((start, links))
 }
 
+/// The call of the function `entry` as the start of an expression that holds `chain` as its first
+/// value, and the links that complete what it starts, as [`start_calls`] gives them. The chain is
+/// the one item of the list the first parameter that takes an expression holds, or its one value;
+/// the other parameters the function must be given start as holes. `None` where the function has
+/// no such parameter.
+pub(super) fn wrapping_calls(
+    entry: &'static Entry,
+    chain: Expression,
+) -> Result<Option<(Call, Vec<Call>)>, Fault> {
+    let Some(first) = allowed::wrapped_parameter(entry) else {
+        return Ok(None);
+    };
+    let (start, links) = start_calls(entry)?;
+    let held = in_shape(Value::Expression(chain), first.shape());
+    Ok(Some((with_given(&start, first.name(), Some(held))?, links)))
+}
+
 /// What the option `parameter` of `call` starts with when it is added.
 pub(super) fn option_start(call: &Call, parameter: &'static Parameter) -> Result<Value, Fault> {
     if matches!(parameter.kind(), Kind::Flag | Kind::Choice(_)) {

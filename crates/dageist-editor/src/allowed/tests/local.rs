@@ -182,6 +182,10 @@ pub(super) fn offers(place: &OfferPlace) -> Vec<Offer> {
     ask(|questions| allowed::offers(place, questions))
 }
 
+pub(super) fn wraps(chain: &OfferPlace) -> Vec<Offer> {
+    ask(|questions| allowed::wraps(chain, questions))
+}
+
 pub(super) fn fit(candidate: &Candidate, slot: &Slot<'_>) -> Option<Fit> {
     ask(|questions| allowed::fit(candidate, slot, questions))
 }

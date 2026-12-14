@@ -512,3 +512,250 @@ fn swapping_a_method_where_the_tables_say_where_it_stands_gives_the_new_method_p
         ))],
     );
 }
+
+/// The place of the start of the one expression of `calc`.
+fn start() -> dageist_engine_contract::Place {
+    item().then(Segment::Start)
+}
+
+#[test]
+fn wrapping_a_chain_makes_it_the_first_value_and_the_methods_after_it_follow() {
+    let document = read(vec![select(field_then(
+        "a",
+        vec![
+            call("Expr.abs", json!({})),
+            call("Expr.is_null", json!({})),
+            call("Expr.not_", json!({})),
+        ],
+    ))]);
+    let edited = document
+        .wrap_chain(&link(1), "polars.coalesce")
+        .expect("wrapped");
+    // The chain up to and including `is_null` is the first value; `not_` stays after the function.
+    assert_steps(
+        &edited,
+        vec![select(chain(
+            call(
+                "polars.coalesce",
+                json!({ "exprs": field_then(
+                    "a",
+                    vec![call("Expr.abs", json!({})), call("Expr.is_null", json!({}))],
+                ) }),
+            ),
+            vec![call("Expr.not_", json!({}))],
+        ))],
+    );
+}
+
+#[test]
+fn wrapping_the_start_makes_the_start_alone_the_first_value() {
+    let document = read(vec![select(field_then(
+        "a",
+        vec![call("Expr.abs", json!({}))],
+    ))]);
+    let edited = document
+        .wrap_chain(&start(), "polars.coalesce")
+        .expect("wrapped");
+    assert_steps(
+        &edited,
+        vec![select(chain(
+            call("polars.coalesce", json!({ "exprs": field("a") })),
+            vec![call("Expr.abs", json!({}))],
+        ))],
+    );
+}
+
+#[test]
+fn wrapping_a_chain_in_a_function_that_takes_only_a_list_makes_it_the_one_item_of_the_list() {
+    let document = read(vec![select(field_then(
+        "a",
+        vec![call("Expr.is_null", json!({}))],
+    ))]);
+    let edited = document
+        .wrap_chain(&link(0), "polars.all_horizontal")
+        .expect("wrapped");
+    assert_steps(
+        &edited,
+        vec![select(chain(
+            call(
+                "polars.all_horizontal",
+                json!({ "exprs": many(vec![field_then(
+                    "a",
+                    vec![call("Expr.is_null", json!({}))],
+                )]) }),
+            ),
+            vec![],
+        ))],
+    );
+}
+
+#[test]
+fn wrapping_a_chain_in_a_function_of_named_parts_puts_it_in_the_first_part_and_leaves_holes() {
+    let document = read(vec![select(field_then(
+        "a",
+        vec![call("Expr.abs", json!({}))],
+    ))]);
+    let date = document.wrap_chain(&link(0), "polars.date").expect("date");
+    assert_steps(
+        &date,
+        vec![select(chain(
+            call(
+                "polars.date",
+                json!({
+                    "year": field_then("a", vec![call("Expr.abs", json!({}))]),
+                    "month": hole(),
+                    "day": hole(),
+                }),
+            ),
+            vec![],
+        ))],
+    );
+    // The part that takes the chain is the first the function takes, and the options it has stay
+    // as Polars has them, not given.
+    let epoch = document
+        .wrap_chain(&link(0), "polars.from_epoch")
+        .expect("from_epoch");
+    assert_steps(
+        &epoch,
+        vec![select(chain(
+            call(
+                "polars.from_epoch",
+                json!({ "column": field_then("a", vec![call("Expr.abs", json!({}))]) }),
+            ),
+            vec![],
+        ))],
+    );
+}
+
+#[test]
+fn wrapping_a_chain_in_when_makes_it_the_test_and_leaves_the_then_and_the_otherwise_to_pick() {
+    let document = read(vec![select(field_then(
+        "a",
+        vec![
+            call("Expr.is_null", json!({})),
+            call("Expr.not_", json!({})),
+        ],
+    ))]);
+    let edited = document.wrap_chain(&link(0), "polars.when").expect("when");
+    assert_steps(
+        &edited,
+        vec![select(chain(
+            call(
+                "polars.when",
+                json!({ "predicates": many(vec![field_then(
+                    "a",
+                    vec![call("Expr.is_null", json!({}))],
+                )]) }),
+            ),
+            vec![
+                call("When.then", json!({ "statement": hole() })),
+                call("Then.otherwise", json!({ "statement": hole() })),
+                call("Expr.not_", json!({})),
+            ],
+        ))],
+    );
+}
+
+#[test]
+fn a_chain_inside_a_part_is_wrapped_and_the_wrapped_chain_wraps_again() {
+    let inner = field_then("a", vec![call("Expr.abs", json!({}))]);
+    let document = read(vec![select(chain(
+        call("polars.coalesce", json!({ "exprs": inner })),
+        vec![],
+    ))]);
+    // The first value of the `coalesce`, which is a chain of its own.
+    let first = item().then(Segment::Start).then(parameter("exprs"));
+    let edited = document
+        .wrap_chain(&first.clone().then(Segment::Link(0)), "polars.from_epoch")
+        .expect("wrapped inside the part");
+    let epoch = chain(
+        call(
+            "polars.from_epoch",
+            json!({ "column": field_then("a", vec![call("Expr.abs", json!({}))]) }),
+        ),
+        vec![],
+    );
+    assert_steps(
+        &edited,
+        vec![select(chain(
+            call("polars.coalesce", json!({ "exprs": epoch.clone() })),
+            vec![],
+        ))],
+    );
+    // Wrapping the whole chain of the step again puts the `coalesce` inside another.
+    let again = edited
+        .wrap_chain(&start(), "polars.concat_str")
+        .expect("wrapped again");
+    assert_steps(
+        &again,
+        vec![select(chain(
+            call(
+                "polars.concat_str",
+                json!({ "exprs": chain(
+                    call("polars.coalesce", json!({ "exprs": epoch })),
+                    vec![],
+                ) }),
+            ),
+            vec![],
+        ))],
+    );
+}
+
+#[test]
+fn a_function_that_takes_no_expression_cannot_hold_a_chain() {
+    let document = read(vec![select(field_then(
+        "a",
+        vec![call("Expr.abs", json!({}))],
+    ))]);
+    let error = refused(document.wrap_chain(&link(0), "polars.col"));
+    assert!(matches!(
+        error.problem(),
+        EditProblem::TakesNoChain {
+            entry: "polars.col"
+        }
+    ));
+    assert_eq!(error.place(), &link(0));
+}
+
+#[test]
+fn a_method_is_no_function_to_wrap_a_chain_in() {
+    let document = read(vec![select(field("a"))]);
+    let error = refused(document.wrap_chain(&start(), "Expr.abs"));
+    assert!(matches!(
+        error.problem(),
+        EditProblem::Refused(Cause::WrongPlace {
+            entry: "Expr.abs",
+            ..
+        })
+    ));
+    assert_eq!(error.place(), &start());
+    let unknown = refused(document.wrap_chain(&start(), "polars.nothing"));
+    assert!(matches!(unknown.problem(), EditProblem::UnknownEntry(_)));
+}
+
+#[test]
+fn only_a_link_or_a_start_is_wrapped_and_a_link_that_is_not_there_is_nothing() {
+    let document = read(vec![select(field_then(
+        "a",
+        vec![call("Expr.abs", json!({}))],
+    ))]);
+    let error = refused(document.wrap_chain(&item(), "polars.coalesce"));
+    assert!(matches!(error.problem(), EditProblem::WrongPlace { .. }));
+    let past = refused(document.wrap_chain(&link(3), "polars.coalesce"));
+    assert!(matches!(past.problem(), EditProblem::Nothing));
+    assert_eq!(past.place(), &link(3));
+}
+
+#[test]
+fn a_condition_cut_before_its_otherwise_is_no_chain_to_wrap() {
+    let (start_call, links) = started_condition();
+    let document = read(vec![select(chain(start_call, links))]);
+    // The `then` alone leaves the condition without its `otherwise`.
+    let error = refused(document.wrap_chain(&link(0), "polars.coalesce"));
+    assert!(matches!(error.problem(), EditProblem::Refused(_)));
+    // The whole condition is a chain, and wraps.
+    let whole = document
+        .wrap_chain(&link(1), "polars.coalesce")
+        .expect("wrapped");
+    assert!(whole.write().contains("polars.coalesce"));
+}
