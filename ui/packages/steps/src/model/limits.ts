@@ -131,11 +131,11 @@ const FLAG_NOT_SHOWN =
 
 /** Why no list can be typed in. */
 const NO_TYPED_LIST =
-  'a document may hold a list of numbers, texts and flags typed in as the value of lit or as what is_in looks up, which the engine allows, but the host reads typed text as one number or text and never as a list, so the editor has no way to type one';
+  'a document may hold a list of numbers, texts and flags typed in as the value of lit, as what is_in looks up or, as whole numbers, as the places a gather takes, which the engine allows, but the host reads typed text as one number or text and never as a list, so the editor has no way to type one (#177)';
 
 /** Why a list a document holds is not shown. */
 const LIST_NOT_SHOWN =
-  'a list a document holds typed in as the value of lit is drawn as a function whose value is the literal control, which shows one number or text and no list, so the value is drawn as its empty label, marked wrong';
+  'a list a document holds typed in as the value of lit, or as the places a gather takes, is drawn as a function whose value is the literal control, which shows one number or text and no list, so the value is drawn as its empty label, marked wrong (#177)';
 
 /** Why the dtypes of an expression that gives several columns are not shown. */
 const SEVERAL_NOT_SHOWN =
@@ -144,19 +144,6 @@ const SEVERAL_NOT_SHOWN =
 /** Why the name of a field of a struct is offered only where the walk reports the fields. */
 const FIELDS_LOST =
   'the editor offers the names of the fields the walk reports for the struct the method follows; where the walk lost them, as after a condition of structs or in the values of a pivot, none is offered and the engine refuses a name that is no field (#185)';
-
-/** Why a step the editor draws by its parameters alone is not added from the list of steps. */
-const NOT_A_STEP_OF_THE_LIST =
-  'the list of steps holds the eight steps the editor has heads for; this step is drawn by its parameters alone, so a document may hold it and no list adds it (#137)';
-
-/** Why the step gather is not added from the list of steps, and why the list of places it holds is drawn as a gap. */
-const GATHER_PLACES_AS_A_LIST =
-  'the list of steps holds the eight steps the editor has heads for; this step is drawn by its parameters alone, so a document may hold it and no list adds it (#137), and its places typed in as a list of whole numbers, which the engine allows, are drawn as an empty expression slot, since the editor draws an expression there and no list';
-
-/** Declares the step `entry`, which no list adds. */
-function stepGap(entry: string, reason = NOT_A_STEP_OF_THE_LIST): Gap {
-  return { cover: { kind: 'step', entry }, reason };
-}
 
 /** Declares the entry `entry`, which the editor cannot pick or make, for `reason`. */
 function entryGap(entry: string, reason: string): Gap {
@@ -218,60 +205,27 @@ export const GAPS: readonly Gap[] = [
   // The names of a struct's fields, which are offered where the walk reports them.
   parameterGap('Expr.struct.drop', 'names', FIELDS_LOST),
   parameterGap('Expr.struct.field', 'name', FIELDS_LOST),
-  // The steps no list adds: the editor adds the eight it has heads for.
-  stepGap('LazyFrame.bottom_k'),
-  stepGap('LazyFrame.cast'),
-  stepGap('LazyFrame.clear'),
-  stepGap('LazyFrame.count'),
-  stepGap('LazyFrame.drop'),
-  stepGap('LazyFrame.drop_nans'),
-  stepGap('LazyFrame.drop_nulls'),
-  stepGap('LazyFrame.explode'),
-  stepGap('LazyFrame.fill_nan'),
-  stepGap('LazyFrame.fill_null'),
-  stepGap('LazyFrame.first'),
-  stepGap('LazyFrame.gather', GATHER_PLACES_AS_A_LIST),
-  stepGap('LazyFrame.gather_every'),
-  stepGap('LazyFrame.head'),
-  stepGap('LazyFrame.last'),
-  stepGap('LazyFrame.limit'),
-  stepGap('LazyFrame.max'),
-  stepGap('LazyFrame.mean'),
-  stepGap('LazyFrame.median'),
-  stepGap('LazyFrame.min'),
-  stepGap('LazyFrame.null_count'),
-  stepGap('LazyFrame.quantile'),
-  stepGap('LazyFrame.remove'),
-  stepGap('LazyFrame.reverse'),
-  stepGap('LazyFrame.select_seq'),
-  stepGap('LazyFrame.shift'),
-  stepGap('LazyFrame.slice'),
-  stepGap('LazyFrame.std'),
-  stepGap('LazyFrame.sum'),
-  stepGap('LazyFrame.tail'),
-  stepGap('LazyFrame.top_k'),
-  stepGap('LazyFrame.unique'),
-  stepGap('LazyFrame.unnest'),
-  stepGap('LazyFrame.unpivot'),
-  stepGap('LazyFrame.var'),
-  stepGap('LazyFrame.with_columns_seq'),
-  stepGap('LazyFrame.with_row_index'),
   // The parameters of a step that its head does not draw and its options do not offer.
   {
     cover: { kind: 'stepParameter', entry: 'LazyFrame.sort', parameter: 'more_by' },
     reason:
-      'the fields to order by are one list, so a second list of more fields is not offered (#137)',
+      'the fields to order by are one list, so a second list of more fields is not offered by design',
   },
   {
     cover: { kind: 'stepParameter', entry: 'LazyFrame.join', parameter: 'on' },
     reason:
-      'the keys of the two tables are one list each, so `on`, one list of keys both tables share, is not offered (#137)',
+      'the keys of the two tables are one list each, so `on`, one list of keys both tables share, is not offered by design',
   },
   // An expression the walk gives no context.
   {
     cover: { kind: 'noContext', entry: 'LazyFrame.filter', parameter: 'constraints' },
     reason:
       'the engine walks the value of a keyword constraint of a filter and reports no context for it, so the editor cannot ask what may stand there (#179)',
+  },
+  {
+    cover: { kind: 'noContext', entry: 'LazyFrame.remove', parameter: 'constraints' },
+    reason:
+      'the engine walks the value of a keyword constraint of a remove and reports no context for it, so the editor cannot ask what may stand there (#179)',
   },
   // The parameters of the entries the editor draws as a word of their own, which it does not set.
   parameterGap(

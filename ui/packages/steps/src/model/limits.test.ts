@@ -12,7 +12,7 @@ import { GAPS, coverKey, editorLimit } from './limits';
 const catalogue = indexCatalogue(decodeCatalogue(catalogueFixture));
 
 describe('the declared gaps', () => {
-  it('are a further case of a condition, the functions that do not start a chain, what a field, a typed value and a condition leave unset, what cannot follow a word, the steps no list adds and the parameters of a step that are not offered, a flag that cannot be typed and a flag and several dtypes that are not shown', () => {
+  it('are a further case of a condition, the functions that do not start a chain, what a field, a typed value and a condition leave unset, what cannot follow a word, the parameters of a step that are not offered, a flag that cannot be typed and a flag and several dtypes that are not shown', () => {
     expect(sorted(GAPS.map((gap) => coverKey(gap.cover)))).toEqual(
       sorted([
         'entry ChainedThen.otherwise',
@@ -68,43 +68,7 @@ describe('the declared gaps', () => {
         'shown literal list',
         'shown resolution several',
         'noContext LazyFrame.filter constraints',
-        'step LazyFrame.bottom_k',
-        'step LazyFrame.cast',
-        'step LazyFrame.clear',
-        'step LazyFrame.count',
-        'step LazyFrame.drop',
-        'step LazyFrame.drop_nans',
-        'step LazyFrame.drop_nulls',
-        'step LazyFrame.explode',
-        'step LazyFrame.fill_nan',
-        'step LazyFrame.fill_null',
-        'step LazyFrame.first',
-        'step LazyFrame.gather',
-        'step LazyFrame.gather_every',
-        'step LazyFrame.head',
-        'step LazyFrame.last',
-        'step LazyFrame.limit',
-        'step LazyFrame.max',
-        'step LazyFrame.mean',
-        'step LazyFrame.median',
-        'step LazyFrame.min',
-        'step LazyFrame.null_count',
-        'step LazyFrame.quantile',
-        'step LazyFrame.remove',
-        'step LazyFrame.reverse',
-        'step LazyFrame.select_seq',
-        'step LazyFrame.shift',
-        'step LazyFrame.slice',
-        'step LazyFrame.std',
-        'step LazyFrame.sum',
-        'step LazyFrame.tail',
-        'step LazyFrame.top_k',
-        'step LazyFrame.unique',
-        'step LazyFrame.unnest',
-        'step LazyFrame.unpivot',
-        'step LazyFrame.var',
-        'step LazyFrame.with_columns_seq',
-        'step LazyFrame.with_row_index',
+        'noContext LazyFrame.remove constraints',
         'stepParameter LazyFrame.join on',
         'stepParameter LazyFrame.sort more_by',
         'typed flag',
@@ -121,23 +85,28 @@ describe('the declared gaps', () => {
     }
   });
 
-  it('name the issue that tracks the steps the list does not add and the parameters of a step that are not offered', () => {
+  it('are no step the list leaves out, and say the parameters of a step that are not offered are not by design', () => {
     for (const gap of GAPS) {
+      expect(gap.cover.kind, coverKey(gap.cover)).not.toBe('step');
       if (gap.cover.kind === 'stepParameter') {
-        expect(gap.reason, coverKey(gap.cover)).toContain('#137');
-      }
-      if (gap.cover.kind === 'step') {
-        expect(gap.reason, coverKey(gap.cover)).toContain('#137');
+        expect(gap.reason, coverKey(gap.cover)).toContain('not offered by design');
+        expect(gap.reason, coverKey(gap.cover)).not.toMatch(/#\d+/);
       }
     }
   });
 
-  it('name the issue that is to show a flag a document holds, to type one and to show the dtypes of several columns', () => {
-    const keys = ['typed flag', 'shown literal flag', 'shown resolution several'];
+  it('name the issue that is to show a flag or a list a document holds, to type one and to show the dtypes of several columns', () => {
+    const keys = [
+      'typed flag',
+      'shown literal flag',
+      'typed list',
+      'shown literal list',
+      'shown resolution several',
+    ];
     for (const gap of GAPS.filter((held) => keys.includes(coverKey(held.cover)))) {
       expect(gap.reason, coverKey(gap.cover)).toContain('#177');
     }
-    expect(GAPS.filter((gap) => keys.includes(coverKey(gap.cover)))).toHaveLength(3);
+    expect(GAPS.filter((gap) => keys.includes(coverKey(gap.cover)))).toHaveLength(5);
   });
 
   it('are keyed by what they cover, so that two places or two parameters are two gaps', () => {

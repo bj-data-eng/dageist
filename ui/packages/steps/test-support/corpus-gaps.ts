@@ -43,6 +43,7 @@ import {
 import type { Cover, Gap, StartKind } from '../src/model/limits';
 import { FOUND_BY, coverKey } from '../src/model/limits';
 import { methodFamilies, startOffers } from '../src/model/offers';
+import { headNames, offeredSteps } from '../src/model/steps';
 import type { PreparedOffer } from '../src/model/offers';
 import { START } from '../src/model/place';
 import { prepareRun, sayingOf } from '../src/model/report';
@@ -266,16 +267,18 @@ class Rebuild {
     }
     const verb = verbOf(call.entry);
     const route = routeOf(entry);
+    const offered = offeredSteps(this.using);
     if (
-      verb === null ||
+      ![...offered.headed, ...offered.plain].includes(call.entry) ||
       route.route !== 'group' ||
       !listsOf({ word: 'newStep' }).includes(route.group)
     ) {
-      // A step no list adds is drawn by its parameters alone, which no list sets.
+      // A step no list adds, though a document may hold it.
       this.gap({ kind: 'step', entry: call.entry }, piece);
       return;
     }
-    const head = Object.values<string>(HEAD[verb]);
+    const head =
+      verb === null ? headNames(entry, call) : new Set(Object.values<string>(HEAD[verb]));
     const options = new Set(stepOptionParameters(this.using, call.entry).map((held) => held.name));
     for (const given of call.arguments) {
       const parameter = entry.parameters.find((held) => held.name === given.parameter);
@@ -284,11 +287,11 @@ class Rebuild {
         this.fail(at, 'the catalogue gives the step no such parameter');
         continue;
       }
-      if (!head.includes(given.parameter) && !options.has(given.parameter)) {
+      if (!head.has(given.parameter) && !options.has(given.parameter)) {
         this.gap({ kind: 'stepParameter', entry: call.entry, parameter: given.parameter }, at);
         continue;
       }
-      const line = verb === 'filter' && given.parameter === CONDITION_TESTS;
+      const line = given.parameter === CONDITION_TESTS && head.has(given.parameter);
       this.argument(
         at,
         parameter,
