@@ -371,8 +371,7 @@ export function useStepEdits(): StepEdits {
       insertItem: async (path, index, item) => act(drawn, [make.insertItem(path, index, item)]),
       removeItem: async (path) => act(drawn, [make.removeItem(path)]),
       insertTest: async (path, index) => act(drawn, [make.insertTest(path, index)]),
-      insertGroup: async (path, index, entry) =>
-        act(drawn, [make.insertGroup(path, index, entry)]),
+      insertGroup: async (path, index, entry) => act(drawn, [make.insertGroup(path, index, entry)]),
       groupItems: async (path, entry) => act(drawn, [make.groupItems(path, entry)]),
       ungroupItem: async (path) => act(drawn, [make.ungroupItem(path)]),
       swapGroup: async (path, entry) => act(drawn, [make.swapGroup(path, entry)]),
