@@ -18,6 +18,9 @@ import optionsFixture from '../fixtures/options.json';
 import stepStartsFixture from '../fixtures/step-starts.json';
 import typedDateFixture from '../fixtures/typed-date.json';
 import typedExpressionFixture from '../fixtures/typed-expression.json';
+import typedFlagFixture from '../fixtures/typed-flag.json';
+import typedListUnreadFixture from '../fixtures/typed-list-unread.json';
+import typedListFixture from '../fixtures/typed-list.json';
 import typedUnreadFixture from '../fixtures/typed-unread.json';
 import typedWholeFixture from '../fixtures/typed-whole.json';
 import wrapsStartFixture from '../fixtures/wraps-start.json';
@@ -37,6 +40,9 @@ const typedExpression: unknown = typedExpressionFixture;
 const typedWhole: unknown = typedWholeFixture;
 const typedDate: unknown = typedDateFixture;
 const typedUnread: unknown = typedUnreadFixture;
+const typedFlag: unknown = typedFlagFixture;
+const typedList: unknown = typedListFixture;
+const typedListUnread: unknown = typedListUnreadFixture;
 const wrapsValue: unknown = wrapsValueFixture;
 const wrapsStart: unknown = wrapsStartFixture;
 
@@ -186,7 +192,7 @@ describe('the offers at a place', () => {
         replaced(offersValue, ['entries', at, 'argument', 'literal', 'kind'], 'big'),
       ).message,
     ).toBe(
-      `$.entries[${String(at)}].argument.literal.kind: must be one of "integer", "float", "text", not "big"`,
+      `$.entries[${String(at)}].argument.literal.kind: must be one of "integer", "float", "text", "flag", "list", not "big"`,
     );
     expect(
       refusal(decodeOffers, without(offersValue, ['entries', at, 'argument', 'literal'], 'shown'))
@@ -312,6 +318,48 @@ describe('the readings of a typed text', () => {
     ]);
   });
 
+  it('give a flag as the word the engine writes it with and the dtype Boolean', () => {
+    const [flag, text] = decodeReadings(typedFlag).readings;
+    expect(flag).toEqual({
+      kind: 'read',
+      literal: { kind: 'flag', value: true, shown: 'True' },
+      dtype: 'Boolean',
+      fit: null,
+    });
+    expect(text).toMatchObject({ kind: 'read', literal: { kind: 'text', value: 'True' } });
+  });
+
+  it('give a list with its items, the dtype Python gives them and what the tables say of it where it is looked up', () => {
+    const [list, text] = decodeReadings(typedList).readings;
+    expect(list).toMatchObject({
+      kind: 'read',
+      literal: {
+        kind: 'list',
+        items: [
+          { kind: 'integer', value: 1, shown: '1' },
+          { kind: 'integer', value: 2, shown: '2' },
+        ],
+        shown: '[1, 2]',
+      },
+      dtype: 'List(Int64)',
+      fit: { kind: 'judged', dtype: 'List(Int64)', verdict: { kind: 'allowed' } },
+    });
+    // `is_in` looks a list up, and the text of one is refused.
+    expect(text).toMatchObject({
+      kind: 'read',
+      fit: { kind: 'judged', verdict: { kind: 'refused' } },
+    });
+  });
+
+  it('give the words Python says of a list it cannot read as one dtype, before the text', () => {
+    const [refused, text] = decodeReadings(typedListUnread).readings;
+    expect(refused?.kind).toBe('unread');
+    expect(refused?.kind === 'unread' ? refused.reason : '').toContain(
+      'unexpected value while building Series',
+    );
+    expect(text).toMatchObject({ kind: 'read', literal: { kind: 'text', value: '[1, "a"]' } });
+  });
+
   it('give the reason a text is not what it was typed into', () => {
     const [reading] = decodeReadings(typedUnread).readings;
     expect(reading?.kind).toBe('unread');
@@ -329,6 +377,12 @@ describe('the readings of a typed text', () => {
       refusal(decodeReadings, replaced(typedWhole, ['readings', 0, 'literal', 'value'], 1.5))
         .message,
     ).toBe('$.readings[0].literal.value: must be a whole number, not 1.5');
+    expect(
+      refusal(
+        decodeReadings,
+        replaced(typedList, ['readings', 0, 'literal', 'items', 1, 'value'], 'x'),
+      ).message,
+    ).toBe('$.readings[0].literal.items[1].value: must be a whole number, not a string');
     expect(refusal(decodeReadings, withField(typedUnread, [], 'extra', 1)).message).toBe(
       '$: has the field "extra", which the contract lacks',
     );
