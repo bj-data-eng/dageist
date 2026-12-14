@@ -14,7 +14,7 @@ import { isSortable, useSortable } from '@dnd-kit/react/sortable';
 import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState } from 'react';
 
 import type { EntryWrapProps, RowWrapProps } from '@dageist/design';
-import { cx } from '@dageist/design';
+import { Dragged, GRIP } from '@dageist/design';
 
 import { DragSettingsContext } from './Chain';
 import type { StepEdits } from './editor';
@@ -41,10 +41,10 @@ const AFTER_MOVING = [
 ];
 
 /** A thing is picked up by its first word, which is a button already. */
-const BY_FIRST_WORD = '.dg-block';
+const BY_FIRST_WORD = GRIP.firstWord;
 
 /** A row of a list is picked up by its button. */
-const BY_ROW_BUTTON = '.dg-offer-pick';
+const BY_ROW_BUTTON = GRIP.rowButton;
 
 /** The rows of a list of fields that can be dragged, by field. */
 export const DraggableRowsContext = createContext<ReadonlySet<string>>(new Set());
@@ -159,9 +159,9 @@ interface DraggableThingProps {
 export function DraggableThing({ index, children }: DraggableThingProps): React.JSX.Element {
   const { ref, dragged } = useDraggable(String(index), index, 'thing', BY_FIRST_WORD);
   return (
-    <span ref={ref} className={cx(dragged && 'dg-dragged')}>
+    <Dragged ref={ref} dragged={dragged}>
       {children}
-    </span>
+    </Dragged>
   );
 }
 
@@ -169,9 +169,9 @@ export function DraggableThing({ index, children }: DraggableThingProps): React.
 export function DraggableField({ id, index, children }: EntryWrapProps): React.JSX.Element {
   const { ref, dragged } = useDraggable(id, index, 'line', BY_FIRST_WORD);
   return (
-    <span ref={ref} className={cx(dragged && 'dg-dragged')}>
+    <Dragged ref={ref} dragged={dragged}>
       {children}
-    </span>
+    </Dragged>
   );
 }
 
@@ -182,21 +182,10 @@ export function DraggableRow({ offer, index, children }: RowWrapProps): React.JS
   const { ref, dragged } = useDraggable(offer.id, index, 'row', BY_ROW_BUTTON, !ticked);
   if (!ticked) return <>{children}</>;
   return (
-    <div ref={ref} className={cx(dragged && 'dg-dragged')}>
+    <Dragged ref={ref} dragged={dragged} block>
       {children}
-    </div>
+    </Dragged>
   );
-}
-
-/**
- * Returns how many of the fields of the list a dragged one belongs to stand in view, or `null`
- * where they cannot be counted. A list on a line is folded to the room it has, and the fields
- * folded away are not in view.
- */
-export function fieldsInView(element: Element | undefined): number | null {
-  const slot = element?.closest('.dg-many');
-  if (slot === null || slot === undefined) return null;
-  return slot.querySelectorAll('[data-dg-entry]:not(.dg-extra)').length;
 }
 
 /** Sends the edit that `reordering` is. */

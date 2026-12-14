@@ -9,15 +9,16 @@ import { isSortable } from '@dnd-kit/react/sortable';
 import { useMemo, useState } from 'react';
 
 import type { DocumentStepView, FrameRequest } from '@dageist/host';
-import { Slot } from '@dageist/design';
+import type { Fresh } from '@dageist/design';
+import { FreshContext, Ground, Slot } from '@dageist/design';
 
 import { useStepStarts } from './ask';
-import { DragSettingsContext, dragSettingsFor } from './Chain';
+import { ChainBlocks, DragSettingsContext, MethodInsertion, dragSettingsFor } from './Chain';
+import type { ChainDrawing } from './chainDrawing';
+import { ChainDrawingContext } from './chainDrawing';
 import { useListEdits } from './editor';
 import { useCatalogue, useNode } from './EngineProvider';
 import { listedGroups } from './engineLists';
-import type { Fresh } from './Lists';
-import { FreshContext } from './Lists';
 import { useListState } from './positions';
 import { freshKey } from './Parameters';
 import { STEP_GROUP, StepRow, frameRequest, stepOffers } from './StepRow';
@@ -32,6 +33,9 @@ import { OriginsContext, originsBefore } from './origins';
 
 /** What a step with no results before it has: no field made by a step. */
 const NO_ORIGINS: Origins = new Map();
+
+/** The chain and the list that adds a method to it, which the values of every step draw. */
+const CHAIN_DRAWING: ChainDrawing = { ChainBlocks, MethodInsertion };
 
 /** What a step list shows and reports. */
 export interface StepListProps {
@@ -94,78 +98,80 @@ export function StepList({
   };
 
   return (
-    <DragSettingsContext.Provider value={dragSettings}>
-      <FreshContext.Provider value={fresh}>
-        <div onPointerDownCapture={settle} onKeyDownCapture={settle}>
-          <DragDropProvider
-            {...dragSettings}
-            onDragEnd={(event) => {
-              const { source: dragged } = event.operation;
-              if (event.canceled || !isSortable(dragged)) return;
-              if (dragged.group === STEP_GROUP && dragged.index !== dragged.initialIndex) {
-                const moved = steps[dragged.initialIndex];
-                if (moved !== undefined) {
-                  void listEdits.moveStep(
-                    { index: dragged.initialIndex, id: moved.id },
-                    dragged.index,
-                  );
+    <ChainDrawingContext.Provider value={CHAIN_DRAWING}>
+      <DragSettingsContext.Provider value={dragSettings}>
+        <FreshContext.Provider value={fresh}>
+          <div onPointerDownCapture={settle} onKeyDownCapture={settle}>
+            <DragDropProvider
+              {...dragSettings}
+              onDragEnd={(event) => {
+                const { source: dragged } = event.operation;
+                if (event.canceled || !isSortable(dragged)) return;
+                if (dragged.group === STEP_GROUP && dragged.index !== dragged.initialIndex) {
+                  const moved = steps[dragged.initialIndex];
+                  if (moved !== undefined) {
+                    void listEdits.moveStep(
+                      { index: dragged.initialIndex, id: moved.id },
+                      dragged.index,
+                    );
+                  }
                 }
-              }
-            }}
-          >
-            <div className="rounded-lg border border-line">
-              {steps.map((step, index) => {
-                const result = results[index];
-                if (result === undefined) return null;
-                return (
-                  <OriginsContext.Provider key={step.id} value={origins[index] ?? NO_ORIGINS}>
-                    <PreparedStepProvider value={result}>
-                      <StepRow
-                        step={step}
-                        index={index}
-                        frame={frameBefore(index)}
-                        result={result}
-                        selected={step.id === selectedId}
-                        onSelect={() => {
-                          if (step.id !== selectedId) onChoose(step.id);
-                        }}
-                        onAdd={addStep}
-                      />
-                    </PreparedStepProvider>
-                  </OriginsContext.Provider>
-                );
-              })}
-            </div>
-          </DragDropProvider>
-          {/* A faint step waits after the last one. */}
-          <div className="dg-ground dg-code mt-1 pl-[44px] [text-indent:0]">
-            <Slot
-              label="step"
-              tone="ink"
-              look="plain"
-              waits
-              describedAs="Add a step at the end"
-              placeholder="Search the steps"
-              offers={(typed) =>
-                listedGroups(
-                  { word: 'newStep' },
-                  {
-                    steps: () =>
-                      stepOffers(catalogue, typed, endStarts, (entry) => {
-                        addStep(
-                          steps.length,
-                          entry,
-                          frameRequest(results.at(-1)?.after ?? source, tablesOf(node)),
-                        );
-                      }),
-                  },
-                )
-              }
-              onOpenChange={endList.onOpenChange}
-            />
+              }}
+            >
+              <div className="rounded-lg border border-line">
+                {steps.map((step, index) => {
+                  const result = results[index];
+                  if (result === undefined) return null;
+                  return (
+                    <OriginsContext.Provider key={step.id} value={origins[index] ?? NO_ORIGINS}>
+                      <PreparedStepProvider value={result}>
+                        <StepRow
+                          step={step}
+                          index={index}
+                          frame={frameBefore(index)}
+                          result={result}
+                          selected={step.id === selectedId}
+                          onSelect={() => {
+                            if (step.id !== selectedId) onChoose(step.id);
+                          }}
+                          onAdd={addStep}
+                        />
+                      </PreparedStepProvider>
+                    </OriginsContext.Provider>
+                  );
+                })}
+              </div>
+            </DragDropProvider>
+            {/* A faint step waits after the last one. */}
+            <Ground code className="mt-1 pl-[44px] [text-indent:0]">
+              <Slot
+                label="step"
+                tone="ink"
+                look="plain"
+                waits
+                describedAs="Add a step at the end"
+                placeholder="Search the steps"
+                offers={(typed) =>
+                  listedGroups(
+                    { word: 'newStep' },
+                    {
+                      steps: () =>
+                        stepOffers(catalogue, typed, endStarts, (entry) => {
+                          addStep(
+                            steps.length,
+                            entry,
+                            frameRequest(results.at(-1)?.after ?? source, tablesOf(node)),
+                          );
+                        }),
+                    },
+                  )
+                }
+                onOpenChange={endList.onOpenChange}
+              />
+            </Ground>
           </div>
-        </div>
-      </FreshContext.Provider>
-    </DragSettingsContext.Provider>
+        </FreshContext.Provider>
+      </DragSettingsContext.Provider>
+    </ChainDrawingContext.Provider>
   );
 }

@@ -10,7 +10,7 @@
 import { useCallback, useContext, useState } from 'react';
 
 import type { Look, Offer, OfferGroup, SideAction, Tone } from '@dageist/design';
-import { Hint, OfferList, Piece, Popover, Slot } from '@dageist/design';
+import { FreshContext, Hint, Line, Lines, OfferList, Piece, Popover, Slot } from '@dageist/design';
 import type {
   ArgumentRequest,
   ArgumentView,
@@ -21,7 +21,8 @@ import type {
 
 import type { FitSlot } from './ask';
 import { useCandidateFits, useOffers, useReadTyped } from './ask';
-import { ChainBlocks, MethodInsertion } from './Chain';
+import type { ChainBlocksProps, MethodInsertionProps } from './chainDrawing';
+import { useChainDrawing } from './chainDrawing';
 import { useStepAt, useStepEdits } from './editor';
 import { useCatalogue, useNode } from './EngineProvider';
 import { usePreparedStep } from './engine';
@@ -33,7 +34,6 @@ import {
   startFunctions,
   valueGroup,
 } from './engineLists';
-import { FreshContext, Line, Lines } from './Lists';
 import { markOpening } from './Starts';
 import { anyField, counted, fieldOffers, matches, offer, titled } from './offers';
 import { useFieldHint } from './origins';
@@ -85,6 +85,18 @@ import {
   noAddition,
   valueDrawing,
 } from './model/words';
+
+/** Draws a chain, which the list of steps supplies, so that this file does not import the chain's. */
+function ChainBlocks(props: ChainBlocksProps): React.JSX.Element {
+  const { ChainBlocks: Drawn } = useChainDrawing();
+  return <Drawn {...props} />;
+}
+
+/** Draws the list that adds a method, which the list of steps supplies. */
+function MethodInsertion(props: MethodInsertionProps): React.JSX.Element {
+  const { MethodInsertion: Drawn } = useChainDrawing();
+  return <Drawn {...props} />;
+}
 
 /** Returns whether the engine's report puts what is wrong with the step in or at `path`. */
 export function useIsWrongAt(): (path: Path) => boolean {

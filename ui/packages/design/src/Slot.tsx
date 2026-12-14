@@ -189,6 +189,17 @@ export interface ManySlotProps extends Listing {
   readonly between?: string;
 }
 
+/**
+ * Returns how many of the entries of the list `element` belongs to stand in view, or `null`
+ * where they cannot be counted. A list on a line is folded to the room it has, and the entries
+ * folded away are not in view.
+ */
+export function entriesInView(element: Element | undefined): number | null {
+  const slot = element?.closest('.dg-many');
+  if (slot === null || slot === undefined) return null;
+  return slot.querySelectorAll('[data-dg-entry]:not(.dg-extra)').length;
+}
+
 /** The room a count takes at the end of a folded slot. */
 const COUNT_ROOM = 40;
 

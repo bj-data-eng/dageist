@@ -20,7 +20,14 @@ import type {
 } from '@dageist/host';
 import {
   Block,
+  cx,
+  Dtype,
+  FixedWord,
+  Flow,
+  FreshContext,
+  Ground,
   Hint,
+  Line,
   OfferList,
   Peek,
   Piece,
@@ -28,13 +35,11 @@ import {
   Slot,
   TypedBlock,
   Word,
-  cx,
 } from '@dageist/design';
 
 import { StepProvider, useListEdits, useStepAt, useStepEdits } from './editor';
 import { useCatalogue, useNode } from './EngineProvider';
 import { listedGroups } from './engineLists';
-import { FreshContext } from './Lists';
 import type { Surroundings } from './Parameters';
 import {
   OptionRows,
@@ -272,7 +277,7 @@ function NamedChain({
       />
       {words.dtype && dtype !== null && (
         <Hint lines={entry?.hint === undefined ? [] : [entry.hint]} code={false}>
-          <span className="dg-dtype">{dtype}</span>
+          <Dtype>{dtype}</Dtype>
         </Hint>
       )}
     </>
@@ -311,7 +316,7 @@ function AddColumnHead({ call, frame }: HeadProps): React.JSX.Element {
         />
       )}
       {more.map((entry, at) => (
-        <span key={at + 1} className="dg-line">
+        <Line key={at + 1}>
           <NamedChain
             call={call}
             callPath={NO_PATH}
@@ -323,7 +328,7 @@ function AddColumnHead({ call, frame }: HeadProps): React.JSX.Element {
             value={entry.value}
             fresh={false}
           />
-        </span>
+        </Line>
       ))}
       {givenOf(call, HEAD.with_columns.exprs) !== undefined && (
         <StepParameter call={call} name={HEAD.with_columns.exprs} frame={frame} />
@@ -378,9 +383,9 @@ function JoinHead({ call, frame }: HeadProps): React.JSX.Element {
       />
       <Word>on</Word>
       <StepParameter call={call} name={HEAD.join.leftOn} frame={frame} />
-      <span data-tone="compare" data-look="compare" className="dg-block dg-fixed">
+      <FixedWord tone="compare" look="compare">
         ==
-      </span>
+      </FixedWord>
       <StepParameter call={call} name={HEAD.join.rightOn} frame={table?.columns ?? []} />
     </>
   );
@@ -436,7 +441,7 @@ function NamedChains({
   return (
     <>
       {entries.map((entry, at) => (
-        <span key={at} className="dg-line">
+        <Line key={at}>
           <NamedChain
             call={call}
             callPath={callPath}
@@ -448,7 +453,7 @@ function NamedChains({
             value={entry.value}
             fresh={false}
           />
-        </span>
+        </Line>
       ))}
       {entries.length === 0 && found !== undefined && (
         // None is in the document: the list of them is drawn with what adds one, after its name,
@@ -480,7 +485,7 @@ function HavingLine({ call, at, frame }: HeadProps & { readonly at: number }): R
       ? null
       : (groupedHeadOf(entry).find((parameter) => parameter.kind.kind === 'expression') ?? null);
   return (
-    <span className="dg-line">
+    <Line>
       <Piece
         remove={
           actions.remove
@@ -515,7 +520,7 @@ function HavingLine({ call, at, frame }: HeadProps & { readonly at: number }): R
           tone="verb"
         />
       )}
-    </span>
+    </Line>
   );
 }
 
@@ -551,7 +556,7 @@ function FinishingLine({
   const listed = head.find((parameter) => parameter.kind.kind === 'expression') ?? null;
   const named = head.find((parameter) => parameter.kind.kind === 'pairs') ?? null;
   return (
-    <span className="dg-line">
+    <Line>
       <Hint lines={entry === null ? [] : [entry.hint]} code={false}>
         <Slot
           label={entry?.name ?? call.entry}
@@ -605,7 +610,7 @@ function FinishingLine({
         around={around}
         layout="inline"
       />
-    </span>
+    </Line>
   );
 }
 
@@ -660,7 +665,7 @@ function GroupHead({
         frame={frame}
       />
       {layout.having === null && having !== null && (
-        <span className="dg-line">
+        <Line>
           <Block
             label="+ having"
             tone="ink"
@@ -672,7 +677,7 @@ function GroupHead({
               void edits.insertGroupCall(0, having.id);
             }}
           />
-        </span>
+        </Line>
       )}
       {layout.having !== null && (
         <HavingLine call={layout.having.call} at={layout.having.at} frame={frame} />
@@ -770,19 +775,19 @@ function Outcome({ call, result }: OutcomeProps): React.JSX.Element | null {
           ]}
           code={false}
         >
-          <span className="dg-dtype">{String(end.columns)} columns</span>
+          <Dtype>{String(end.columns)} columns</Dtype>
         </Peek>
       );
     case 'column':
       // The first values come from the rows the engine ran; without them the dtype is all there is.
-      if (end.first === null) return <span className="dg-dtype">{end.dtype}</span>;
+      if (end.first === null) return <Dtype>{end.dtype}</Dtype>;
       return (
         <Peek
           describedAs={`${end.alias} is ${end.dtype}: show its first values`}
           lines={[end.first]}
           code
         >
-          <span className="dg-dtype">{end.dtype}</span>
+          <Dtype>{end.dtype}</Dtype>
         </Peek>
       );
     case 'join': {
@@ -798,11 +803,11 @@ function Outcome({ call, result }: OutcomeProps): React.JSX.Element | null {
         >
           <span className="text-xs text-muted">
             adds{' '}
-            <span className="dg-dtype">
+            <Dtype>
               {end.added.length === 1 && only !== undefined
                 ? only.name
                 : `${String(end.added.length)} columns`}
-            </span>
+            </Dtype>
           </span>
         </Peek>
       );
@@ -810,17 +815,16 @@ function Outcome({ call, result }: OutcomeProps): React.JSX.Element | null {
     case 'kept':
       return (
         <span className="text-xs text-muted">
-          keeps{' '}
-          <span className="dg-dtype">{`${String(end.kept)} of ${String(end.received)} rows`}</span>
+          keeps <Dtype>{`${String(end.kept)} of ${String(end.received)} rows`}</Dtype>
         </span>
       );
     case 'grouped':
       return (
         <span className="text-xs text-muted">
           gives{' '}
-          <span className="dg-dtype">
+          <Dtype>
             {`${String(end.groups)} ${end.groups === 1 ? 'group' : 'groups'} of ${String(end.received)} rows`}
-          </span>
+          </Dtype>
         </span>
       );
     default:
@@ -920,11 +924,11 @@ function Row({
   const saying = sayingOf(result);
   const actions = actionsOf('step');
   return (
-    <div
+    <Ground
       ref={ref}
       data-step-id={step.id}
       className={cx(
-        'dg-ground border-b border-line bg-panel first:rounded-t-lg last:rounded-b-lg last:border-b-0',
+        'border-b border-line bg-panel first:rounded-t-lg last:rounded-b-lg last:border-b-0',
         stepColour(call.entry),
         selected && 'bg-row [--ground:var(--color-row)]',
         isDragSource && 'opacity-60',
@@ -950,7 +954,7 @@ function Row({
         >
           {number}
         </button>
-        <div data-dg-flow className="dg-code">
+        <Flow>
           {/* The step's name is the word that names it: its list adds a step after and removes it. */}
           <Piece
             remove={
@@ -1006,17 +1010,17 @@ function Row({
             layout="lines"
           />
           {missing && (
-            <span className="dg-line font-sans text-xs text-wrong">
+            <Line problem>
               {`The catalogue has no entry ${call.entry}, so this step has no words to show.`}
-            </span>
+            </Line>
           )}
           {saying.says === 'problem' &&
             saying.lines.map((line) => (
-              <span key={line} className="dg-line font-sans text-xs text-wrong">
+              <Line key={line} problem>
                 {line}
-              </span>
+              </Line>
             ))}
-        </div>
+        </Flow>
         <span className="shrink-0 pl-3 text-xs text-muted">
           <Outcome call={call} result={result} />
         </span>
@@ -1042,6 +1046,6 @@ function Row({
           />
         </Popover>
       )}
-    </div>
+    </Ground>
   );
 }

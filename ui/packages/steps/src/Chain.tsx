@@ -26,7 +26,20 @@ import type {
   OfferPlaceView,
   ValueRequest,
 } from '@dageist/host';
-import { Block, Hint, OfferList, Piece, Popover, Seam, Slot, Word } from '@dageist/design';
+import {
+  Block,
+  FreshContext,
+  Hint,
+  Line,
+  Lines,
+  Link,
+  OfferList,
+  Piece,
+  Popover,
+  Seam,
+  Slot,
+  Word,
+} from '@dageist/design';
 
 import { useCandidateFits, useOffers, useOptions, useReadTyped, useWraps } from './ask';
 import type { FitSlot } from './ask';
@@ -42,10 +55,10 @@ import {
   valueGroup,
   wrapFunctions,
 } from './engineLists';
-import { FreshContext, Line, Lines } from './Lists';
 import { OptionRows, freshKey, optionOffers, useOptionToggle } from './Parameters';
 import { FunctionStart, markOpening, markOpeningAfterWrap } from './Starts';
 import { useListState, usePositions } from './positions';
+import type { ChainBlocksProps, MethodInsertionProps } from './chainDrawing';
 import { ConditionBlocks, ValueSlot, useIsWrongAt } from './Values';
 import { matches, offer, titled } from './offers';
 import { useFieldHint } from './origins';
@@ -356,7 +369,7 @@ function MethodLink({
   const given = new Set(call.arguments.map((held) => held.parameter));
   const actions = actionsOf('method');
   return (
-    <span ref={ref} className="dg-link">
+    <Link ref={ref}>
       <Seam />
       <Piece
         dragged={isDragSource}
@@ -434,7 +447,7 @@ function MethodLink({
           <span className="font-sans text-xs text-wrong">{`not in the catalogue as ${methodId(shown)}`}</span>
         )}
       </Piece>
-    </span>
+    </Link>
   );
 }
 
@@ -442,18 +455,6 @@ function MethodLink({
 interface Insertion {
   readonly at: number;
   readonly anchor: HTMLElement;
-}
-
-/** Where the list that adds a method is, and which place of an expression the method is added at. */
-export interface MethodInsertionProps {
-  /** The way to the expression in the step. */
-  readonly path: Path;
-  /** The place among the links of the expression the method is added at. */
-  readonly at: number;
-  /** The piece the list opens from. */
-  readonly anchor: HTMLElement;
-  /** Says the list was closed, with or without a pick. */
-  readonly onDone: () => void;
 }
 
 /**
@@ -503,18 +504,6 @@ export function MethodInsertion({
       />
     </Popover>
   );
-}
-
-/** What a chain shows and reports. */
-export interface ChainBlocksProps {
-  /** The expression the document holds. */
-  readonly expression: ExpressionView;
-  /** The way to the expression in the step. */
-  readonly path: Path;
-  /** The columns the chain's fields are picked from. */
-  readonly frame: Frame;
-  /** Takes the whole chain away, leaving its place for something else. */
-  readonly onRemove: () => void;
 }
 
 /** Returns the word a condition's entry is shown by, with its hint, and whether the catalogue lacks it. */
