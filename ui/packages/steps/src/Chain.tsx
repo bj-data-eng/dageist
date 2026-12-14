@@ -401,8 +401,10 @@ function MethodLink({
     label: move.label,
     onPress: () => {
       // The method's word stays where it is while the methods around it change places, so focus
-      // is put on the word now at the place the method moved to once the edit is made.
-      void edits.moveLink(path, move.to).then(() => {
+      // is put on the word now at the place the method moved to once the edit is made, and
+      // stays where it is when the edit was refused or did not go through.
+      void edits.moveLink(path, move.to).then((sent) => {
+        if (sent.status !== 'edited') return;
         requestAnimationFrame(() => {
           PART_BUTTONS.get(`${group}:${String(move.to)}`)?.focus();
         });
