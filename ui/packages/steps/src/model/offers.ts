@@ -19,6 +19,7 @@ import type {
   OptionsView,
   ReadingsView,
   RefusalView,
+  WrapsView,
 } from '@dageist/host';
 
 import type { Catalogue } from './catalogue';
@@ -174,6 +175,25 @@ export function startOffers(catalogue: Catalogue, view: OffersView): PreparedOff
       .flatMap((family) => family.offers)
       .filter((offered) => startsChain(catalogue, offered.id)),
   );
+}
+
+/**
+ * Prepares the functions of `view` that the editor starts a chain from, which the engine allows or
+ * refuses as the one that holds the chain so far as its first value, each with the engine's reason
+ * where it refuses, in the order `orderedStarts` gives. A row says where a chain may not end, as the
+ * rows of the start list do: it is the function alone that ends there, where nothing follows it.
+ */
+export function wrapOffers(catalogue: Catalogue, view: WrapsView): PreparedOffer[] {
+  return startOffers(catalogue, {
+    place: view.place,
+    entries: view.entries.map((held) => ({
+      entry: held.entry,
+      verdict: held.verdict,
+      argument: null,
+      leftOut: null,
+      slots: [],
+    })),
+  });
 }
 
 /** What the engine says of a candidate in a slot. */

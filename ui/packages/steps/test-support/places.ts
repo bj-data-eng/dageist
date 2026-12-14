@@ -138,7 +138,12 @@ function wordsOf(
     outerIsDrawn(catalogue, context) &&
     (context.nested === null || nestedIsDrawn(catalogue, context.nested));
   if (!drawn || kind === 'condition') return [];
-  if (kind === 'value') return [{ word: 'insertion' }, { word: 'method', options: false }];
+  if (kind === 'value') {
+    return [
+      { word: 'insertion', wraps: true },
+      { word: 'method', options: false },
+    ];
+  }
   return [
     { word: 'value', fromPath: true },
     { word: 'chainStart' },

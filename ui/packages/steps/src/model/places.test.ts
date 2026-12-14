@@ -44,7 +44,7 @@ describe('the words that stand at a place', () => {
 
   it('are the list that adds a method and the name of a method after a value', () => {
     expect(wordsAt(catalogue, SELECT, 'value')).toEqual([
-      { word: 'insertion' },
+      { word: 'insertion', wraps: true },
       { word: 'method', options: false },
     ]);
   });

@@ -31,11 +31,12 @@ import {
 import type { Frame } from './model/frame';
 import { within } from './model/place';
 import { HOLE, listArgument } from './model/requests';
-import type { ValueList } from './model/starts';
+import type { Opening, ValueList } from './model/starts';
 import {
   hasLines,
   inlineOptions,
   lineOptions,
+  openingAfterWrap,
   openingOf,
   startLayoutOf,
   valueLabels,
@@ -53,7 +54,24 @@ export function markOpening(
   path: Path,
   entry: EntryView | null,
 ): void {
-  const opening = openingOf(entry);
+  mark(fresh, stepId, path, openingOf(entry));
+}
+
+/**
+ * Marks what opens as soon as the chain at `path` of the step `stepId` has been put inside the
+ * function `entry` as its first value: the next thing the function must be given, or nothing.
+ */
+export function markOpeningAfterWrap(
+  fresh: Fresh,
+  stepId: string,
+  path: Path,
+  entry: EntryView | null,
+): void {
+  mark(fresh, stepId, path, openingAfterWrap(entry));
+}
+
+/** Marks `opening`, which is of the function that starts the expression at `path` of the step `stepId`. */
+function mark(fresh: Fresh, stepId: string, path: Path, opening: Opening): void {
   switch (opening.kind) {
     case 'part': {
       const part = under(path, START_SEGMENT, parameterSegment(opening.parameter));

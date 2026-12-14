@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import type { OfferGroup } from '@dageist/design';
+import { decodeCatalogue, decodeWraps } from '@dageist/host';
 
+import catalogueFixture from '../../host/fixtures/catalogue.json';
+import wrapsValueFixture from '../../host/fixtures/wraps-value.json';
 import type { Maker, Makers } from './engineLists';
-import { listedGroups } from './engineLists';
+import { listedGroups, wrapFunctions } from './engineLists';
+import { indexCatalogue } from './model/catalogue';
 import type { ListedWord } from './model/words';
 
 /** `true` where a drawing that gives `Given` is accepted for the list of a word of `Kind`. */
@@ -64,6 +68,16 @@ describe('the groups a list is made of', () => {
     expect(titles(listedGroups({ word: 'method', options: false }, makers))).toEqual(['methods']);
   });
 
+  it('hold the functions that may hold the chain so far after the methods, where there is a value to put in one', () => {
+    const makers = { methods: made('methods'), wraps: made('wraps') };
+
+    expect(titles(listedGroups({ word: 'insertion', wraps: true }, makers))).toEqual([
+      'methods',
+      'wraps',
+    ]);
+    expect(titles(listedGroups({ word: 'insertion', wraps: false }, makers))).toEqual(['methods']);
+  });
+
   it('are none from a function that makes none, as a function with nothing to offer makes', () => {
     const groups = listedGroups(
       { word: 'value', fromPath: true },
@@ -88,5 +102,44 @@ describe('the groups a list is made of', () => {
       { readonly functions: Maker; readonly inputs: Maker; readonly fields: Maker }
     > = true;
     expect([lacking, lackingSome, complete]).toEqual([false, false, true]);
+  });
+});
+
+describe('the group of functions that may hold the chain so far', () => {
+  const catalogue = indexCatalogue(decodeCatalogue(catalogueFixture));
+  const ready = { state: 'ready', answer: decodeWraps(wrapsValueFixture) } as const;
+
+  it('has a row for each function the engine answered, with its reason where it may not hold the chain', () => {
+    const [group] = wrapFunctions(catalogue, ready, true, '', () => undefined);
+    expect(group?.title).toBe('Put the chain in a function');
+    const row = (label: string) => group?.offers.find((offered) => offered.label === label);
+    expect(row('coalesce')?.reason).toBeNull();
+    expect(row('element')?.reason).toBe('polars.element takes no expression to put a chain in');
+    expect(group?.offers[0]?.label).toBe('when');
+  });
+
+  it('gives the identifier of the function that was picked', () => {
+    const picked: string[] = [];
+    const [group] = wrapFunctions(catalogue, ready, true, '', (id) => {
+      picked.push(id);
+    });
+    group?.offers.find((offered) => offered.label === 'from_epoch')?.onPick();
+    expect(picked).toEqual(['polars.from_epoch']);
+  });
+
+  it('is narrowed to what was typed, and is no group where nothing matches', () => {
+    const [group] = wrapFunctions(catalogue, ready, true, 'concat', () => undefined);
+    expect(group?.offers.map((offered) => offered.label)).toEqual([
+      'concat_arr',
+      'concat_list',
+      'concat_str',
+    ]);
+    expect(wrapFunctions(catalogue, ready, true, 'zzzz', () => undefined)).toEqual([]);
+  });
+
+  it('says it is waiting for the engine under its own heading while the engine has not answered', () => {
+    const [group] = wrapFunctions(catalogue, { state: 'waiting' }, true, '', () => undefined);
+    expect(group?.title).toBe('Put the chain in a function');
+    expect(group?.offers.map((offered) => offered.reason)).toEqual(['waiting for the engine']);
   });
 });

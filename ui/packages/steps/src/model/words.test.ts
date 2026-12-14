@@ -34,7 +34,8 @@ const WORDS: readonly ListedWord[] = [
   { word: 'typedStart' },
   { word: 'method', options: true },
   { word: 'method', options: false },
-  { word: 'insertion' },
+  { word: 'insertion', wraps: true },
+  { word: 'insertion', wraps: false },
   { word: 'value', fromPath: true },
   { word: 'value', fromPath: false },
   { word: 'argument' },
@@ -53,7 +54,9 @@ describe('the groups each kind of word may list', () => {
           ? ['options']
           : word.word === 'value' && !word.fromPath
             ? ['functions']
-            : [];
+            : word.word === 'insertion' && !word.wraps
+              ? ['wraps']
+              : [];
       expect(listsOf(word), JSON.stringify(word)).toEqual(
         table.filter((group: Group) => !lacks.includes(group)),
       );
@@ -62,7 +65,10 @@ describe('the groups each kind of word may list', () => {
 
   it('are the whole table for the form of each word that has every group', () => {
     for (const word of WORDS) {
-      const full = !('options' in word && !word.options) && !('fromPath' in word && !word.fromPath);
+      const full =
+        !('options' in word && !word.options) &&
+        !('fromPath' in word && !word.fromPath) &&
+        !('wraps' in word && !word.wraps);
       if (full) expect(listsOf(word), JSON.stringify(word)).toEqual(GROUPS_OF_WORD[word.word]);
     }
   });
@@ -97,8 +103,9 @@ describe('the groups a word lists', () => {
     expect(listsOf({ word: 'method', options: false })).toEqual(['methods']);
   });
 
-  it('are the methods alone for the list that adds one after a piece', () => {
-    expect(listsOf({ word: 'insertion' })).toEqual(['methods']);
+  it('are the methods, then the functions that may hold the chain so far where it has a value, for the list that adds one after a piece', () => {
+    expect(listsOf({ word: 'insertion', wraps: true })).toEqual(['methods', 'wraps']);
+    expect(listsOf({ word: 'insertion', wraps: false })).toEqual(['methods']);
   });
 
   it('are the chain row, typed values, inputs and fields for a value, and functions where it is in the document', () => {
@@ -141,7 +148,8 @@ describe('the groups a kind of word may list', () => {
       { word: 'functionStart', options: false },
       { word: 'method', options: true },
       { word: 'method', options: false },
-      { word: 'insertion' },
+      { word: 'insertion', wraps: true },
+      { word: 'insertion', wraps: false },
       { word: 'value', fromPath: true },
       { word: 'value', fromPath: false },
       { word: 'argument' },

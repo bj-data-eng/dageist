@@ -6,7 +6,7 @@
  */
 
 import type { Offer, OfferGroup } from '@dageist/design';
-import type { CandidateRequest, LiteralView, NodeView, OffersView } from '@dageist/host';
+import type { CandidateRequest, LiteralView, NodeView, OffersView, WrapsView } from '@dageist/host';
 
 import type { Asked, CandidateFits, Fits } from './ask';
 import { anyField, counted, fieldOffers, matches, offer, titled } from './offers';
@@ -14,7 +14,13 @@ import type { Catalogue } from './model/catalogue';
 import { methodNameOf } from './model/catalogue';
 import type { Frame } from './model/frame';
 import type { PreparedFamily, PreparedOffer, PreparedReading } from './model/offers';
-import { candidateKey, methodFamilies, refusalWords, startOffers } from './model/offers';
+import {
+  candidateKey,
+  methodFamilies,
+  refusalWords,
+  startOffers,
+  wrapOffers,
+} from './model/offers';
 import type { Group, GroupOfWord, ListedWord } from './model/words';
 import { listsOf } from './model/words';
 
@@ -275,6 +281,40 @@ export function startFunctions(
       ),
     );
   return [titled('Functions', rows)];
+}
+
+/** What the group of functions that hold the chain so far is headed. */
+const WRAPS_TITLE = 'Put the chain in a function';
+
+/**
+ * Returns the group of functions the engine says may hold the chain so far as their first value,
+ * each with its reason where it may not, or the one row that says why there are none yet. `onPick`
+ * is given the identifier of the function that was picked.
+ */
+export function wrapFunctions(
+  catalogue: Catalogue,
+  asked: Asked<WrapsView>,
+  known: boolean,
+  typed: string,
+  onPick: (id: string) => void,
+): OfferGroup[] {
+  const unanswered = unlessAnswered(asked, known);
+  if (unanswered !== null) return [{ ...unanswered, title: WRAPS_TITLE }];
+  if (asked.state !== 'ready') return [];
+  const rows = wrapOffers(catalogue, asked.answer)
+    .filter((offered) => matches(typed, offered.name, offered.hint))
+    .map((offered) =>
+      offer(
+        offered.name,
+        'function',
+        offered.hint,
+        () => {
+          onPick(offered.id);
+        },
+        { id: offered.id, reason: offered.reason },
+      ),
+    );
+  return rows.length === 0 ? [] : [titled(WRAPS_TITLE, rows)];
 }
 
 /**

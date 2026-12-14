@@ -202,3 +202,27 @@ export function openingOf(entry: EntryView | null): Opening {
   if (first !== undefined) return { kind: 'part', parameter: first.name, item: null };
   return layout.lists.length > 0 ? { kind: 'nothing' } : { kind: 'methods' };
 }
+
+/**
+ * Returns what opens when a chain has been put inside the function `entry` as its first value: the
+ * first thing the function must still be given besides that value, which is the first of its
+ * parameters, in the catalogue's order, that takes an expression as the engine puts the chain in;
+ * or nothing, where the function needs no more, since the chain it holds is already there to carry
+ * on from.
+ */
+export function openingAfterWrap(entry: EntryView | null): Opening {
+  const layout = startLayoutOf(entry);
+  const needed = new Set([
+    ...layout.required,
+    ...layout.lists.flatMap((list) => (list.head === null ? [] : [list.head])),
+  ]);
+  const wrapped = entry?.parameters.find(
+    (parameter) => parameter.offered && parameter.kind.kind === 'expression',
+  );
+  const next = entry?.parameters.find(
+    (parameter) => needed.has(parameter) && parameter !== wrapped,
+  );
+  return next === undefined
+    ? { kind: 'nothing' }
+    : { kind: 'part', parameter: next.name, item: null };
+}

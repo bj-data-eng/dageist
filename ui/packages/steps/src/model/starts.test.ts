@@ -11,6 +11,7 @@ import {
   inlineOptions,
   lineOptions,
   START_TONE,
+  openingAfterWrap,
   openingOf,
   placeOfPart,
   startLayoutOf,
@@ -342,6 +343,40 @@ describe('what opens when a function is picked', () => {
       expect(openingOf(entryOf(id)), id).toEqual({ kind: 'methods' });
     }
     expect(openingOf(null)).toEqual({ kind: 'methods' });
+  });
+});
+
+describe('what opens once a chain has been put inside a function as its first value', () => {
+  it('is the next part the function must be given, as the first is held by the chain', () => {
+    // `polars.date(year=<chain>, month, day)`: the year is the chain, so the month is what is next.
+    expect(openingAfterWrap(entryOf('polars.date'))).toEqual({
+      kind: 'part',
+      parameter: 'month',
+      item: null,
+    });
+    expect(openingAfterWrap(entryOf('polars.datetime'))).toEqual({
+      kind: 'part',
+      parameter: 'month',
+      item: null,
+    });
+    expect(openingAfterWrap(entryOf('polars.business_day_count'))).toEqual({
+      kind: 'part',
+      parameter: 'end',
+      item: null,
+    });
+  });
+
+  it('is nothing where the chain was the one value the function must be given', () => {
+    for (const id of ['polars.from_epoch', 'polars.coalesce', 'polars.concat_str']) {
+      expect(openingAfterWrap(entryOf(id)), id).toEqual({ kind: 'nothing' });
+    }
+    // A list that is only a list has the chain as its first item, and waits for its faint word.
+    expect(openingAfterWrap(entryOf('polars.sum_horizontal'))).toEqual({ kind: 'nothing' });
+    expect(openingAfterWrap(null)).toEqual({ kind: 'nothing' });
+  });
+
+  it('is nothing for a condition, which holds the chain as its first test and draws its cases itself', () => {
+    expect(openingAfterWrap(entryOf('polars.when'))).toEqual({ kind: 'nothing' });
   });
 });
 

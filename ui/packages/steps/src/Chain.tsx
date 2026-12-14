@@ -27,7 +27,7 @@ import type {
 } from '@dageist/host';
 import { Hint, OfferList, Piece, Popover, Seam, Slot, Word } from '@dageist/design';
 
-import { useCandidateFits, useOffers, useOptions, useReadTyped } from './ask';
+import { useCandidateFits, useOffers, useOptions, useReadTyped, useWraps } from './ask';
 import type { FitSlot } from './ask';
 import { useStepAt, useStepEdits } from './editor';
 import { useCatalogue, useNode } from './EngineProvider';
@@ -39,10 +39,11 @@ import {
   methodGroups,
   startFunctions,
   valueGroup,
+  wrapFunctions,
 } from './engineLists';
 import { FreshContext, Line, Lines } from './Lists';
 import { OptionRows, freshKey, optionOffers, useOptionToggle } from './Parameters';
-import { FunctionStart, markOpening } from './Starts';
+import { FunctionStart, markOpening, markOpeningAfterWrap } from './Starts';
 import { useListState, usePositions } from './positions';
 import { ConditionBlocks, ValueSlot, useIsWrongAt } from './Values';
 import { matches, offer, titled } from './offers';
@@ -89,6 +90,7 @@ import {
   literalStart,
 } from './model/requests';
 import { START_TONE, startLayoutOf } from './model/starts';
+import { holdsValue, wrapPlaceOf, wrapRequest } from './model/wraps';
 import { OFFERED_INPUTS, actionsOf, chainBodyOf, startWordOf } from './model/words';
 
 /** How every drag-and-drop area in the editor is set up. */
@@ -467,18 +469,25 @@ export function MethodInsertion({
   // What may stand where a method would be added, as the engine says of the place it reported.
   const place = dtypes?.places[at] ?? null;
   const inserting = useOffers(place === null ? null : placeRequest(place));
+  // Where the chain so far has a value, the functions that may hold it are asked of the engine too.
+  const wrapping = useWraps(wrapRequest(place));
   return (
     <Popover anchor={anchor} onDismiss={onDone}>
       <OfferList
         placeholder="Search the methods"
         groups={(typed) =>
           listedGroups(
-            { word: 'insertion' },
+            { word: 'insertion', wraps: holdsValue(place) },
             {
               methods: () =>
                 methodGroups(catalogue, inserting, place !== null, typed, (_name, picked) => {
                   fresh.mark(freshKey(step.id, under(path, linkSegment(at))));
                   void edits.insertLink(path, at, picked.id, standingOf(place));
+                }),
+              wraps: () =>
+                wrapFunctions(catalogue, wrapping, place !== null, typed, (id) => {
+                  markOpeningAfterWrap(fresh, step.id, path, catalogue.entries.get(id) ?? null);
+                  void edits.wrapChain(wrapPlaceOf(path, at), id);
                 }),
             },
           )
