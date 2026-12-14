@@ -553,8 +553,10 @@ core's contracts into commands, windows and serializable views.
 
 The view is built with React, styled with Tailwind CSS and bundled by Vite. It
 is an npm workspace of small packages, and what each part may depend on is
-written down in its `package.json`. Nothing checks those boundaries
-automatically yet, so they are also a review criterion.
+written down in its `package.json`. The view's lint gate checks those
+boundaries: a package imports only what its own `package.json` declares, a
+feature imports no other feature, and nothing outside the host package imports
+Tauri or names its global.
 
 | Part | Package | Responsibility |
 | --- | --- | --- |
@@ -599,7 +601,8 @@ Three rules keep this workable as the application grows:
 
 The view reaches Tauri through the `window.__TAURI__` global that
 `app.withGlobalTauri` injects. The host package declares the global's types by
-hand, covering only the members it uses.
+hand, covering only the members it uses, inside the module that reads it, so no
+other package can name them.
 
 What the host sends is JSON, which TypeScript can only call `unknown`, so the
 host package does not trust it with a type assertion. A decoder beside the

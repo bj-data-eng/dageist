@@ -449,6 +449,11 @@ npm --prefix ui run build
 npm --prefix ui run test
 ```
 
+`lint` first runs `ui/scripts/boundaries.mjs` for what a rule cannot say: a package
+imports only what its own `package.json` declares, and only `@dageist/host` names
+Tauri's global. The lint's import restrictions keep a feature from importing
+another feature and everything outside the host from importing Tauri.
+
 `test` is Vitest. It tests the view's data layers only, the decoders in
 `ui/packages/host` and pure preparation functions, against the fixtures written
 from Rust, with expectations written by hand; React components have no tests.

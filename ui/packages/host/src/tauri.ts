@@ -30,9 +30,42 @@ import { decodeIdentity, decodeTable } from './decode-sample';
 import { deliverMessage, sealMessage } from './envelope';
 import { hostError } from './failure';
 
+/*
+ * The Tauri host injects `window.__TAURI__` because `app.withGlobalTauri` is enabled. It is
+ * absent when the view is opened in a plain browser. Only the members the view uses are
+ * declared, and only here, so no other package can name them.
+ */
+
+interface TauriCore {
+  invoke<T>(command: string, args?: Record<string, unknown>): Promise<T>;
+}
+
+/** An event one window sends and every window can listen to. */
+interface TauriEvent<T> {
+  readonly payload: T;
+}
+
+interface TauriEvents {
+  emit(event: string, payload?: unknown): Promise<void>;
+  listen<T>(event: string, handler: (event: TauriEvent<T>) => void): Promise<() => void>;
+}
+
+/** What the Tauri host injects into the window. */
+interface TauriGlobal {
+  readonly core: TauriCore;
+  readonly event: TauriEvents;
+}
+
+/** Returns what Tauri injected into the window, or `undefined` in a plain browser. */
+function injectedTauri(): TauriGlobal | undefined {
+  // The host's configuration promises this shape whenever the global exists.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  return (window as { readonly __TAURI__?: TauriGlobal }).__TAURI__;
+}
+
 /** Returns the Tauri host, or `null` when the page is open in a plain browser. */
 export function tauriHost(): Host | null {
-  const found = window.__TAURI__;
+  const found = injectedTauri();
   if (found === undefined) return null;
   const { core, event: events } = found;
 
