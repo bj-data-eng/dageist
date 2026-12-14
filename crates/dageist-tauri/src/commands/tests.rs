@@ -55,9 +55,9 @@ fn asked(other: &str) -> Vec<(&'static str, Value, First)> {
         ("node_document", json!({ "node": NODE })),
         (
             "edit_document",
-            json!({ "node": NODE, "revision": 1, "edit": { "kind": "removeStep", "step": {
+            json!({ "node": NODE, "revision": 1, "edits": [{ "kind": "removeStep", "step": {
                 "stepIndex": 11, "stepId": "pivot", "path": [],
-            } } }),
+            } }] }),
         ),
         (
             "rows_after_step",

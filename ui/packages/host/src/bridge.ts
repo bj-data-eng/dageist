@@ -126,8 +126,8 @@ export function bridgeHost(): Host {
     openWorkspace: async (folder) => call('open_workspace', decodeGraph, { folder }),
     nodeInputs: async (node) => call('node_inputs', decodeNode, { node }),
     nodeDocument: async (node) => call('node_document', decodeDocumentState, { node }),
-    editDocument: async (node, revision, edit) =>
-      call('edit_document', decodeEditAnswer, { node, revision, edit }),
+    editDocument: async (node, revision, edits) =>
+      call('edit_document', decodeEditAnswer, { node, revision, edits }),
     rowsAfterStep: async (node, revision, step, limit) =>
       call('rows_after_step', decodeRows, { node, revision, step, limit }),
     offersAt: async (place) =>

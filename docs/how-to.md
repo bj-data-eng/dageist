@@ -327,8 +327,8 @@ document and of an answer to an edit,
 `document::tests::the_snapshots_are_what_the_commands_return` fails and names
 the file that differs. Two files in `ui/packages/host/fixtures/` are written by
 it from `edit_document`: `edit-edited.json`, the answer to an edit that was
-made, and `edit-refused.json`, the answer to one the engine refuses. Write them
-from the host's own serializer, format them, then run the view's tests:
+made, and `edit-refused.json`, the answer to a list of two edits whose second
+the engine refuses. Write them from the host's own serializer, format them, then run the view's tests:
 
 ```sh
 DAGEIST_REFRESH_EDITS=1 cargo test --offline --locked -p dageist-tauri document::tests::the_snapshots_are_what_the_commands_return

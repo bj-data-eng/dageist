@@ -404,19 +404,19 @@ pub async fn node_document<R: Runtime>(
     .await
 }
 
-/// Makes the edit `edit` on the document of the transform `node`, which must be at `revision`,
-/// and reports the edited document with its new revision and what running it reported, or why
-/// the engine refused the edit.
+/// Makes the edits `edits` in order on the document of the transform `node`, which must be at
+/// `revision`, and reports the edited document with its new revision and what running it
+/// reported, or which edit the engine refused and why. The edits are made whole or not at all.
 #[tauri::command]
 pub async fn edit_document<R: Runtime>(
     app: AppHandle<R>,
     node: String,
     revision: u64,
-    edit: EditRequest,
+    edits: Vec<EditRequest>,
 ) -> Result<EditAnswerView, ErrorView> {
     crate::native_ipc::blocking(move || {
         let workspace = app.state::<Workspace>();
-        edit_view(&workspace, &node, revision, &edit)
+        edit_view(&workspace, &node, revision, &edits)
     })
     .await
 }

@@ -78,8 +78,8 @@ export function tauriHost(): Host | null {
     openWorkspace: async (folder) => invokeDecoded('open_workspace', decodeGraph, { folder }),
     nodeInputs: async (node) => invokeDecoded('node_inputs', decodeNode, { node }),
     nodeDocument: async (node) => invokeDecoded('node_document', decodeDocumentState, { node }),
-    editDocument: async (node, revision, edit) =>
-      invokeDecoded('edit_document', decodeEditAnswer, { node, revision, edit }),
+    editDocument: async (node, revision, edits) =>
+      invokeDecoded('edit_document', decodeEditAnswer, { node, revision, edits }),
     rowsAfterStep: async (node, revision, step, limit) =>
       invokeDecoded('rows_after_step', decodeRows, { node, revision, step, limit }),
     offersAt: async (place) =>

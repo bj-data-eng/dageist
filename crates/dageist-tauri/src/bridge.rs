@@ -118,7 +118,7 @@ struct NodeArguments {
 struct EditArguments {
     node: String,
     revision: u64,
-    edit: EditRequest,
+    edits: Vec<EditRequest>,
 }
 
 #[derive(serde::Deserialize)]
@@ -393,9 +393,9 @@ impl Command {
                 let EditArguments {
                     node,
                     revision,
-                    edit,
+                    edits,
                 } = arguments(body)?;
-                json(&edit_view(&session.workspace, &node, revision, &edit)?)
+                json(&edit_view(&session.workspace, &node, revision, &edits)?)
             }
             Self::RowsAfterStep => {
                 let RowsArguments {

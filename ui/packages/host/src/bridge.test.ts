@@ -240,20 +240,19 @@ describe('the host that calls the bridge', () => {
     expect(sent[0]).toMatchObject({ path: '/bridge/open_sample_window', body: { keys: 10 } });
   });
 
-  it('posts an edit with the revision it was made against and decodes what it came to', async () => {
+  it('posts its edits as one list with the revision they were made against and decodes what they came to', async () => {
     bridgeAnswers(() => jsonResponse(editedFixture));
 
-    const answer = await bridgeHost().editDocument('00000000-0000-7000-8000-000000000006', 1, {
-      kind: 'removeStep',
-      step: { stepIndex: 0, stepId: 'sort', path: [] },
-    });
+    const answer = await bridgeHost().editDocument('00000000-0000-7000-8000-000000000006', 1, [
+      { kind: 'removeStep', step: { stepIndex: 0, stepId: 'sort', path: [] } },
+    ]);
 
     expect(answer.status).toBe('edited');
     expect(sent[0]).toMatchObject({
       path: '/bridge/edit_document',
       body: {
         revision: 1,
-        edit: { kind: 'removeStep', step: { stepIndex: 0, stepId: 'sort', path: [] } },
+        edits: [{ kind: 'removeStep', step: { stepIndex: 0, stepId: 'sort', path: [] } }],
       },
     });
   });

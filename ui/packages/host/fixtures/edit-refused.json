@@ -1,6 +1,7 @@
 {
   "status": "refused",
   "revision": 1,
+  "index": 1,
   "place": {
     "stepIndex": 7,
     "stepId": "nowhere",
@@ -8,7 +9,7 @@
   },
   "problem": {
     "kind": "noStep",
-    "steps": 2
+    "steps": 3
   },
-  "message": "step \"nowhere\": there is no such step: the document has 2"
+  "message": "step \"nowhere\": there is no such step: the document has 3"
 }

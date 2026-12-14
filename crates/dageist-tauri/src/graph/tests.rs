@@ -372,7 +372,8 @@ fn a_transform_with_nothing_to_start_from_says_so_and_a_stale_edit_on_it_is_stal
         json!({ "kind": "removeStep", "step": { "stepIndex": 0, "stepId": "sort", "path": [] } }),
     )
     .expect("a request");
-    let stale = crate::document::edit_view(&workspace, &loose, 7, &edit).expect_err("stale");
+    let stale = crate::document::edit_view(&workspace, &loose, 7, std::slice::from_ref(&edit))
+        .expect_err("stale");
     assert_eq!(
         serde_json::to_value(&stale).expect("a view")["kind"],
         "stale"
@@ -556,8 +557,13 @@ fn a_graph_edit_keeps_separate_layout_and_document_edits_made_while_it_is_worked
                 .expect("placed during preparation");
             }
             1 => {
-                crate::document::edit_view(&workspace, NODE, document_revision, &remove)
-                    .expect("edited during preparation");
+                crate::document::edit_view(
+                    &workspace,
+                    NODE,
+                    document_revision,
+                    std::slice::from_ref(&remove),
+                )
+                .expect("edited during preparation");
             }
             _ => {}
         }
@@ -631,8 +637,10 @@ fn every_edit_the_host_makes_is_saved_as_a_commit_and_the_workspace_opens_as_it_
         "step": { "stepIndex": 0, "stepId": "sort", "path": [] },
     }))
     .expect("a request");
-    crate::document::edit_view(&workspace, NODE, 7, &remove).expect_err("stale");
-    crate::document::edit_view(&workspace, NODE, 1, &remove).expect("removed");
+    crate::document::edit_view(&workspace, NODE, 7, std::slice::from_ref(&remove))
+        .expect_err("stale");
+    crate::document::edit_view(&workspace, NODE, 1, std::slice::from_ref(&remove))
+        .expect("removed");
     assert_eq!(
         subjects(),
         "Change the steps of Step timing\nMove Step timing\n\
@@ -720,7 +728,7 @@ fn a_document_edit_committed_before_checkout_failure_survives_the_next_save() {
     let kept = folder.0.join("workspace");
     let before_head = git(&kept, &["rev-parse", "HEAD"]);
     let path = blocked_mirror_file(&kept, "steps.json");
-    let error = crate::document::edit_view(&workspace, NODE, 1, &remove_first_step())
+    let error = crate::document::edit_view(&workspace, NODE, 1, &[remove_first_step()])
         .expect_err("the steps cannot be written to the checkout");
     assert!(
         serde_json::to_value(error).unwrap()["message"]
@@ -793,7 +801,7 @@ fn a_graph_edit_committed_before_checkout_failure_survives_the_next_save() {
         );
     }
 
-    crate::document::edit_view(&workspace, NODE, 1, &remove_first_step())
+    crate::document::edit_view(&workspace, NODE, 1, &[remove_first_step()])
         .expect("save an unrelated document edit");
     assert_eq!(std::fs::read_to_string(path).unwrap(), saved_node);
     let reopened = reopen_after_save_failure(&workspace, &kept);

@@ -1149,16 +1149,18 @@ export type ProblemView =
   | { readonly kind: 'refused'; readonly reason: string };
 
 /**
- * What an edit came to. Mirrors `EditAnswerView` in crates/dageist-tauri/src/document.rs.
+ * What a list of edits came to. Mirrors `EditAnswerView` in crates/dageist-tauri/src/document.rs.
  */
 export type EditAnswerView =
-  /** The edit was made: the document as it is now, at its new revision. */
+  /** Every edit of the list was made: the document as it is now, at its new revision. */
   | ({ readonly status: 'edited' } & DocumentStateView)
-  /** The engine refused the edit, here, for this reason. The document is as it was. */
+  /** The engine refused one edit of the list, here, for this reason. Nothing of the list was made: the document is as it was. */
   | {
       readonly status: 'refused';
       /** The revision the document stays at. */
       readonly revision: number;
+      /** Which edit of the list was refused, counting from zero. */
+      readonly index: number;
       readonly place: PlaceView;
       readonly problem: ProblemView;
       /** The engine's words for the refusal. */
@@ -1631,14 +1633,15 @@ export interface Host {
    */
   readonly nodeDocument: (node: string) => Promise<DocumentStateView>;
   /**
-   * Makes `edit` on the document of the transform `node`, which must be at `revision`, and
-   * reports the edited document at its new revision, or why the engine refused the edit. It
-   * rejects with `stale` when the document is at another revision.
+   * Makes `edits` in order on the document of the transform `node`, which must be at `revision`,
+   * as one edit: the document is edited whole at one new revision, or the engine refuses the edit
+   * at some index of the list and none of them is made. A single edit is a list of one, and a list
+   * is never empty. It rejects with `stale` when the document is at another revision.
    */
   readonly editDocument: (
     node: string,
     revision: number,
-    edit: EditRequest,
+    edits: readonly EditRequest[],
   ) => Promise<EditAnswerView>;
   /**
    * Gives the rows after the step `step` of the document of the transform `node` at `revision`,

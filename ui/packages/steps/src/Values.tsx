@@ -14,7 +14,6 @@ import { Hint, OfferList, Piece, Popover, Slot } from '@dageist/design';
 import type {
   ArgumentRequest,
   ArgumentView,
-  EditRequest,
   LiteralView,
   PositionView,
   ValueRequest,
@@ -23,7 +22,6 @@ import type {
 import type { FitSlot } from './ask';
 import { useCandidateFits, useOffers, useReadTyped } from './ask';
 import { ChainBlocks, MethodInsertion } from './Chain';
-import type { StepRequests } from './editor';
 import { useStepAt, useStepEdits } from './editor';
 import { useCatalogue, useNode } from './EngineProvider';
 import { usePreparedStep } from './engine';
@@ -67,6 +65,7 @@ import {
 import type { Frame } from './model/frame';
 import { findColumn } from './model/frame';
 import { findInput, inputLines } from './model/inputs';
+import { lineIntoNewListAction } from './model/actions';
 import { comparisonOption, comparisonOptions } from './model/catalogue';
 import { NO_POSITIONS, placeRequest, startRequest } from './model/place';
 import {
@@ -535,13 +534,11 @@ function useLineAdding(listPath: Path, lines: ArgumentView | undefined): LineAdd
       else void edits.insertItem(listPath, at, HOLE);
       return;
     }
-    const insert = (make: StepRequests): EditRequest =>
-      group === null
-        ? make.insertTest(listPath, at)
-        : make.insertGroup(listPath, at, groupId(group));
     if (lines === undefined) {
-      // The list is not in the document yet, so it is made first, and the line goes into it.
-      void edits.together((make) => [make.setArgument(listPath, listArgument([])), insert(make)]);
+      // The list is not in the document yet, so it is made first, and the line goes into it: one
+      // action.
+      const entry = group === null ? null : groupId(group);
+      void edits.together((make) => lineIntoNewListAction(make, listPath, at, entry));
     } else if (group === null) {
       void edits.insertTest(listPath, at);
     } else {

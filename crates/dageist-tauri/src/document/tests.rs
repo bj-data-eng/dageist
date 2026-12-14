@@ -67,7 +67,7 @@ fn edit(documents: Workspace, revision: u64, edit: Value) -> Result<Value, Value
     invoke_on(
         documents,
         "edit_document",
-        json!({ "revision": revision, "edit": edit }),
+        json!({ "revision": revision, "edits": [edit] }),
     )
 }
 
@@ -233,13 +233,13 @@ fn an_argument_is_set_from_what_the_view_sends_and_the_next_edit_follows_the_new
     let sent = invoke_on(
         documents,
         "edit_document",
-        json!({ "revision": 1, "edit": {
+        json!({ "revision": 1, "edits": [{
             "kind": "setArgument",
             "place": shift_n,
             "value": { "kind": "expression", "expression": {
                 "kind": "literal", "literal": { "kind": "integer", "value": 3 }
             } }
-        } }),
+        }] }),
     )
     .expect("an answer");
     assert_eq!(sent["revision"], 2);
@@ -258,13 +258,13 @@ fn a_flag_and_a_list_the_view_sends_as_a_literal_are_held_as_the_value_of_lit() 
         let sent = invoke_on(
             documents,
             "edit_document",
-            json!({ "revision": 1, "edit": {
+            json!({ "revision": 1, "edits": [{
                 "kind": "setArgument",
                 "place": place(1, "earlier", shifted_by()),
                 "value": { "kind": "expression", "expression": {
                     "kind": "literal", "literal": literal
                 } }
-            } }),
+            }] }),
         )
         .expect("an answer");
         sent["document"]["steps"][1]["call"]["arguments"][0]["value"]["entries"][0]["value"]
@@ -299,7 +299,7 @@ fn a_method_inserted_where_the_report_says_it_stands_gets_the_default_the_tables
     let sent = invoke_on(
         documents,
         "edit_document",
-        json!({ "revision": 1, "edit": {
+        json!({ "revision": 1, "edits": [{
             "kind": "insertLink",
             "expression": place(1, "earlier", json!([
                 { "kind": "parameter", "name": "named_exprs" },
@@ -308,7 +308,7 @@ fn a_method_inserted_where_the_report_says_it_stands_gets_the_default_the_tables
             "at": 1,
             "entry": "Expr.dt.date",
             "standing": standing
-        } }),
+        }] }),
     )
     .expect("an answer");
     let links = &sent["document"]["steps"][1]["call"]["arguments"][0]["value"]["entries"][0]["value"]
@@ -369,7 +369,7 @@ fn a_typed_value_that_starts_an_expression_with_methods_is_retyped_with_its_meth
             &documents,
             NODE,
             revision,
-            &serde_json::from_value::<EditRequest>(edit).expect("a request"),
+            &[serde_json::from_value::<EditRequest>(edit).expect("a request")],
         )
         .expect("an answer")
     };
@@ -413,7 +413,7 @@ fn a_chain_wrapped_in_a_function_is_its_first_value_and_the_methods_after_it_fol
             &wrapped,
             NODE,
             revision,
-            &serde_json::from_value::<EditRequest>(edit).expect("a request"),
+            &[serde_json::from_value::<EditRequest>(edit).expect("a request")],
         )
         .expect("an answer")
     };
@@ -495,7 +495,7 @@ fn the_tests_of_a_filter_are_grouped_and_a_group_is_taken_apart_through_the_host
             &documents,
             NODE,
             revision,
-            &serde_json::from_value::<EditRequest>(edit).expect("a request"),
+            &[serde_json::from_value::<EditRequest>(edit).expect("a request")],
         )
         .expect("an answer")
     };
@@ -617,10 +617,10 @@ fn an_edit_made_against_an_older_revision_is_refused_and_changes_nothing() {
         &documents,
         NODE,
         1,
-        &serde_json::from_value::<EditRequest>(
+        &[serde_json::from_value::<EditRequest>(
             json!({ "kind": "removeStep", "step": step_place(1, "earlier") }),
         )
-        .expect("a request"),
+        .expect("a request")],
     )
     .expect("an answer");
     assert_eq!(json(&after)["revision"], 2);
@@ -630,10 +630,10 @@ fn an_edit_made_against_an_older_revision_is_refused_and_changes_nothing() {
             &documents,
             NODE,
             1,
-            &serde_json::from_value::<EditRequest>(
+            &[serde_json::from_value::<EditRequest>(
                 json!({ "kind": "removeStep", "step": step_place(0, "sort") }),
             )
-            .expect("a request"),
+            .expect("a request")],
         )
         .expect_err("a rejection"),
     );
@@ -652,6 +652,101 @@ fn an_edit_made_against_an_older_revision_is_refused_and_changes_nothing() {
             .map(Vec::len),
         Some(1)
     );
+}
+
+/// Sends `edits` as one request against `revision` and gives the answer, or the failure, as JSON.
+fn edits_together(documents: &Workspace, revision: u64, edits: Value) -> Result<Value, Value> {
+    let edits: Vec<EditRequest> = serde_json::from_value(edits).expect("requests");
+    edit_view(documents, NODE, revision, &edits)
+        .map(|answer| json(&answer))
+        .map_err(|error| json(&error))
+}
+
+#[test]
+fn a_list_of_edits_is_made_whole_and_moves_the_revision_once() {
+    let documents = documents_of(&small_text());
+    let answer = edits_together(
+        &documents,
+        1,
+        json!([
+            { "kind": "removeStep", "step": step_place(1, "earlier") },
+            { "kind": "removeStep", "step": step_place(0, "sort") }
+        ]),
+    )
+    .expect("an answer");
+    assert_eq!(answer["status"], "edited");
+    assert_eq!(answer["revision"], 2);
+    assert_eq!(
+        answer["document"]["steps"].as_array().map(Vec::len),
+        Some(0)
+    );
+    assert_eq!(state(&documents)["revision"], 2);
+    assert_eq!(state(&documents), {
+        let mut held = answer.clone();
+        held.as_object_mut().expect("an answer").remove("status");
+        held
+    });
+}
+
+#[test]
+fn a_list_refused_at_its_second_edit_keeps_nothing_and_says_which_edit_it_was() {
+    let documents = documents_of(&small_text());
+    let before = state(&documents);
+    // The first edit is made on the copy; the second names the step it removed.
+    let answer = edits_together(
+        &documents,
+        1,
+        json!([
+            { "kind": "removeStep", "step": step_place(1, "earlier") },
+            { "kind": "removeStep", "step": step_place(1, "earlier") }
+        ]),
+    )
+    .expect("an answer");
+    assert_eq!(answer["status"], "refused");
+    assert_eq!(answer["index"], 1);
+    assert_eq!(answer["revision"], 1);
+    assert_eq!(answer["place"], step_place(1, "earlier"));
+    assert_eq!(state(&documents), before);
+    // The list that was refused did not use up the revision.
+    let again = edits_together(
+        &documents,
+        1,
+        json!([{ "kind": "removeStep", "step": step_place(1, "earlier") }]),
+    )
+    .expect("an answer");
+    assert_eq!(again["status"], "edited");
+    assert_eq!(again["revision"], 2);
+}
+
+#[test]
+fn a_list_made_against_an_older_revision_is_stale_and_changes_nothing() {
+    let documents = documents_of(&small_text());
+    edits_together(
+        &documents,
+        1,
+        json!([{ "kind": "removeStep", "step": step_place(1, "earlier") }]),
+    )
+    .expect("an answer");
+    let after = state(&documents);
+    let stale = edits_together(
+        &documents,
+        1,
+        json!([
+            { "kind": "removeStep", "step": step_place(0, "sort") },
+            { "kind": "removeStep", "step": step_place(0, "sort") }
+        ]),
+    )
+    .expect_err("a rejection");
+    assert_eq!(stale["kind"], "stale");
+    assert_eq!(state(&documents), after);
+}
+
+#[test]
+fn a_list_of_no_edits_is_a_failed_command() {
+    let documents = documents_of(&small_text());
+    let failed = edits_together(&documents, 1, json!([])).expect_err("a rejection");
+    assert_eq!(failed["kind"], "failed");
+    assert_eq!(state(&documents)["revision"], 1);
 }
 
 #[test]
@@ -1066,7 +1161,7 @@ fn a_request_with_a_field_the_edit_lacks_or_a_kind_it_has_not_is_not_read() {
 }
 
 /// The documents the snapshots are written from: the small document, after one edit that was made
-/// and one that was refused.
+/// and after a list of two whose second edit was refused.
 fn made_and_refused() -> (Value, Value) {
     let documents = documents_of(&small_text());
     let made = edit(
@@ -1076,10 +1171,15 @@ fn made_and_refused() -> (Value, Value) {
             "frame": { "columns": ["document_id", "timestamp"], "tables": [] } }),
     )
     .expect("an answer");
-    let refused = edit(
-        documents,
+    // The first edit of the list is made on the copy, and the second is refused.
+    let refused = edits_together(
+        &documents,
         1,
-        json!({ "kind": "removeStep", "step": step_place(7, "nowhere") }),
+        json!([
+            { "kind": "addStep", "at": 1, "entry": "LazyFrame.head",
+                "frame": { "columns": ["document_id", "timestamp"], "tables": [] } },
+            { "kind": "removeStep", "step": step_place(7, "nowhere") }
+        ]),
     )
     .expect("an answer");
     (made, refused)
@@ -1180,7 +1280,8 @@ fn an_edit_whose_answer_cannot_be_given_is_not_made() {
     assert!(matches!(failed, Ok(Err(_))));
     assert_eq!(state(&documents), before);
     // The same edit then goes through, against the same revision.
-    let made = super::edit_view(&documents, NODE, 1, &request).expect("an answer");
+    let made =
+        super::edit_view(&documents, NODE, 1, std::slice::from_ref(&request)).expect("an answer");
     assert!(matches!(made, EditAnswerView::Edited(_)));
     assert_eq!(state(&documents)["revision"], 2);
 }
@@ -1199,7 +1300,7 @@ fn two_writers_on_one_revision_make_one_edit_and_the_other_is_stale() {
                         "step": step_place(1, "earlier")
                     }))
                     .expect("a request");
-                    super::edit_view(&documents, NODE, 1, &request)
+                    super::edit_view(&documents, NODE, 1, std::slice::from_ref(&request))
                         .map(|answer| json(&answer))
                         .map_err(|error| json(&error))
                 })
