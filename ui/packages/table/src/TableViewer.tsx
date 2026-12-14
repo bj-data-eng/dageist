@@ -142,7 +142,13 @@ export function TableViewer({ host }: TableViewerProps): React.JSX.Element {
       details={current.report === '' ? [shape] : [shape, current.report]}
       actions={modeBar}
     >
-      <TableGrid key={mode} view={view} fetchBlock={host.fetchTableBlock} onReport={onReport} />
+      <TableGrid
+        key={mode}
+        view={view}
+        label={info.title}
+        fetchBlock={host.fetchTableBlock}
+        onReport={onReport}
+      />
     </Panel>
   );
 }

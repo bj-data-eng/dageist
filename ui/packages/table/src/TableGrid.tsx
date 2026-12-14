@@ -3,7 +3,21 @@
  * around the visible area exists in the page; scrolling past it fetches the
  * next block. The host writes every cell, the number of every row and the report
  * of every block as text, and the grid draws them as they are.
+ *
+ * To assistive technology it is a table, not a grid: it is read, never
+ * edited, and its cells take no focus, so the grid pattern's promise of
+ * moving from cell to cell with the arrow keys would be one it does not keep.
+ * The scroller is the one tab stop, and the browser scrolls it from the
+ * keyboard (arrows, Page Up and Down, Home and End), which the scroll mapping
+ * follows as it follows any scroll. Only a block of rows and columns is drawn,
+ * so every row and cell says its place in the whole table, and the table says
+ * how many rows and columns it has.
  */
+
+// The table's parts are placed by their own position and scale, which table elements cannot be
+// given without losing their table meaning, so they are divs that carry the roles. The scroller
+// is focusable so that the keyboard can scroll it.
+/* oxlint-disable jsx-a11y/prefer-tag-over-role, jsx-a11y/no-noninteractive-tabindex */
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
@@ -91,10 +105,16 @@ function scrollGeometry(scroller: HTMLElement, view: TableView): ScrollGeometry 
 /** Draws the rows of a block: `columns` are its cells by column, and `numeric` says which are drawn to the right. */
 function BodyRows({
   columns,
+  firstRow,
+  firstColumn,
   numbers,
   numeric,
 }: {
   readonly columns: BlockView['columns'];
+  /** The place in the table of the block's first row, from zero. */
+  readonly firstRow: number;
+  /** The place in the table of the block's first column, from zero. */
+  readonly firstColumn: number;
   readonly numbers: readonly string[];
   readonly numeric: readonly boolean[];
 }): React.JSX.Element {
@@ -105,6 +125,9 @@ function BodyRows({
           // A row keeps its place from one block to the next, so React updates the cells in
           // place and does not build the rows again; the number of a row changes with the block.
           key={row}
+          role="row"
+          // The header is the first row, so the first row of data is the second.
+          aria-rowindex={firstRow + row + 2}
           className="absolute left-0 flex border-b border-line hover:bg-row"
           style={{
             top: row * ROW_HEIGHT,
@@ -118,6 +141,8 @@ function BodyRows({
               <span
                 // Cells never move within a row, so their position identifies them.
                 key={index}
+                role="cell"
+                aria-colindex={firstColumn + index + 1}
                 className={cx(
                   'shrink-0 overflow-hidden border-r border-line px-2.5 text-ellipsis whitespace-nowrap',
                   numeric[index] === true && 'text-right',
@@ -139,6 +164,8 @@ function BodyRows({
 export interface TableGridProps {
   /** The table's shape. */
   readonly view: TableView;
+  /** What the table is called, for assistive technology. */
+  readonly label: string;
   /** Fetches a block of the table. */
   readonly fetchBlock: (request: BlockRequest) => Promise<BlockView>;
   /** Receives a one-line description of each block as it is drawn, or of a failure. */
@@ -146,7 +173,12 @@ export interface TableGridProps {
 }
 
 /** Draws `view` as a grid and keeps it filled as it scrolls. */
-export function TableGrid({ view, fetchBlock, onReport }: TableGridProps): React.JSX.Element {
+export function TableGrid({
+  view,
+  label,
+  fetchBlock,
+  onReport,
+}: TableGridProps): React.JSX.Element {
   const scroller = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const numbers = useRef<HTMLDivElement>(null);
@@ -261,7 +293,14 @@ export function TableGrid({ view, fetchBlock, onReport }: TableGridProps): React
   return (
     <div
       ref={scroller}
-      className="min-h-0 flex-1 overflow-auto text-[13px] tabular-nums [overflow-anchor:none]"
+      role="table"
+      aria-label={label}
+      // Every row and column, not only those drawn; the header is a row of its own.
+      aria-rowcount={view.rows + 1}
+      aria-colcount={view.columns.length}
+      // The one tab stop, so that the keyboard can scroll it.
+      tabIndex={0}
+      className="min-h-0 flex-1 overflow-auto text-[13px] tabular-nums [overflow-anchor:none] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
     >
       <div
         className="relative"
@@ -271,10 +310,13 @@ export function TableGrid({ view, fetchBlock, onReport }: TableGridProps): React
         }}
       >
         <div
+          role="row"
+          aria-rowindex={1}
           className="sticky top-0 z-20 border-b border-line-strong bg-raised"
           style={{ height: HEADER_HEIGHT }}
         >
           <div
+            aria-hidden="true"
             className="sticky left-0 z-10 flex h-full items-center justify-end border-r border-line-strong bg-raised px-2.5 text-muted"
             style={{ width: GUTTER_WIDTH }}
           >
@@ -283,6 +325,8 @@ export function TableGrid({ view, fetchBlock, onReport }: TableGridProps): React
           {headColumns.map((column, at) => (
             <div
               key={column.name}
+              role="columnheader"
+              aria-colindex={(block?.columnStart ?? 0) + at + 1}
               className="absolute top-0 flex h-full flex-col justify-center overflow-hidden border-r border-line px-2.5 whitespace-nowrap"
               style={{
                 left: GUTTER_WIDTH + ((block?.columnStart ?? 0) + at) * COLUMN_WIDTH,
@@ -295,6 +339,8 @@ export function TableGrid({ view, fetchBlock, onReport }: TableGridProps): React
           ))}
         </div>
         <div
+          // The place of a row is said by the row itself.
+          aria-hidden="true"
           className="sticky left-0 z-10 overflow-clip border-r border-line-strong bg-raised"
           style={{ width: GUTTER_WIDTH, height: rowsHeight }}
         >
@@ -321,7 +367,11 @@ export function TableGrid({ view, fetchBlock, onReport }: TableGridProps): React
           them from stretching the scroller's height, which would move the
           scrollbar's thumb under the pointer.
         */}
-        <div className="absolute inset-x-0 bottom-0 overflow-clip" style={{ top: HEADER_HEIGHT }}>
+        <div
+          role="rowgroup"
+          className="absolute inset-x-0 bottom-0 overflow-clip"
+          style={{ top: HEADER_HEIGHT }}
+        >
           <div
             ref={body}
             className="absolute top-0"
@@ -330,6 +380,8 @@ export function TableGrid({ view, fetchBlock, onReport }: TableGridProps): React
             {drawn !== null && (
               <BodyRows
                 columns={drawn.sent.columns}
+                firstRow={drawn.block.rowStart}
+                firstColumn={drawn.block.columnStart}
                 numbers={drawn.sent.numbers}
                 numeric={numeric.slice(drawn.block.columnStart, drawn.block.columnEnd)}
               />
