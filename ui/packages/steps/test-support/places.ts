@@ -23,8 +23,8 @@ import {
   conditionId,
   groupedHeadOf,
   verbId,
-  verbOf,
 } from '../src/model/catalogue';
+import { isStep } from '../src/model/steps';
 import type { ParameterControl } from '../src/model/controls';
 import { settingOf } from '../src/model/controls';
 import { FIELD_ID, LITERAL_ID, OTHERWISE, THEN } from '../src/model/doc';
@@ -173,7 +173,8 @@ export function routeOf(entry: EntryView): Route {
   if (START_FUNCTIONS.has(entry.id)) return { route: 'group', group: 'functions' };
   if (MADE_WITH_WHEN.has(entry.id)) return { route: 'with', via: conditionId('when') };
   if (entry.applies === 'expression') return { route: 'group', group: 'methods' };
-  if (entry.applies === 'frame' && verbOf(entry.id) !== null) {
+  // Every step the catalogue holds is offered in the list of steps.
+  if (isStep(entry)) {
     return { route: 'group', group: 'steps' };
   }
   return { route: 'none' };

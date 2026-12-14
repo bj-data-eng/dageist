@@ -46,6 +46,8 @@
   --color-verb-rename: #f08fb0;
   --color-verb-join: #cbbcff;
   --color-verb-pivot: #7fc4e8;
+  /* Every other step of the catalogue, which has no head of its own. */
+  --color-verb-step: #b7d66b;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   /* Code is set as it is typed: two signs side by side are never drawn as one. */

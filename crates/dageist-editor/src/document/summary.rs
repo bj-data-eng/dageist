@@ -12,7 +12,7 @@ use dageist_catalog::Comparison;
 
 use super::model::Step;
 use super::wording::{field_alone, value_python};
-use dageist_engine_contract::{Expression, Start, Value};
+use dageist_engine_contract::{Expression, Given, Start, Value};
 
 /// How many names a list names before it says how many there are instead.
 const NAMED: usize = 3;
@@ -24,7 +24,8 @@ impl Step {
     /// What the step works on, in the words of `words`, such as `by document_id,
     /// timestamp` for a sort or `Complete` for a column that is added: the
     /// words that follow the step's head. A step the catalogue gives no
-    /// summary for is the empty text.
+    /// summary of its own is said by the first thing it is given that is not
+    /// a flag, and a step given nothing is the empty text.
     #[must_use]
     pub fn summary(&self, words: &Words) -> String {
         let say = Say { words };
@@ -102,7 +103,13 @@ impl Step {
                 };
                 say.phrase(SummaryPhrase::PivotedOn { field: &field })
             }
-            _ => String::new(),
+            // Any other step is said by the first thing it is given that is not a flag.
+            _ => call
+                .arguments()
+                .iter()
+                .map(Given::value)
+                .find(|value| !matches!(value, Value::Flag(_)))
+                .map_or_else(String::new, |value| say.given(value)),
         }
     }
 }
@@ -137,6 +144,21 @@ impl Say<'_> {
             count if count <= NAMED => self.listed(names),
             count => self.phrase(SummaryPhrase::Fields { count }),
         }
+    }
+
+    /// What a step with no words of its own is given: the fields of a list
+    /// or the names of its pairs, as a short list or how many there are, a
+    /// choice by its word, and any other value as a key is said.
+    fn given(&self, value: &Value) -> String {
+        let names: Vec<String> = match value {
+            Value::Columns(names) => names.clone(),
+            Value::Many(items) => items.iter().map(|item| self.key(item)).collect(),
+            Value::Pairs(pairs) => pairs.iter().map(|(name, _)| self.key(name)).collect(),
+            // A choice is said by its catalogue word, without the quotes of a text.
+            Value::Choice(word) => return word.clone(),
+            other => return self.key(other),
+        };
+        self.fields(&names)
     }
 
     /// A value that is a key or an argument: a field by its name, a typed

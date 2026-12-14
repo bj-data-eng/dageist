@@ -69,6 +69,9 @@ describe('the verbs of the steps the editor offers', () => {
     expect(names('LazyFrame.sort')).not.toContain('more_by');
     // A step the editor draws by its parameters alone offers all it has that the engine offers.
     expect(names('LazyFrame.head')).toContain('n');
+    // What such a step cannot be run without is drawn in its head, so it is not an option.
+    expect(names('LazyFrame.top_k')).toEqual(['reverse']);
+    expect(names('LazyFrame.cast')).toEqual(['strict']);
   });
 });
 

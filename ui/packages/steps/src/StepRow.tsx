@@ -8,9 +8,9 @@
  */
 
 import { useSortable } from '@dnd-kit/react/sortable';
-import { useCallback, useContext, useMemo, useState } from 'react';
+import { Fragment, useCallback, useContext, useMemo, useState } from 'react';
 
-import type { OfferGroup } from '@dageist/design';
+import type { Offer, OfferGroup } from '@dageist/design';
 import type {
   ArgumentView,
   CallView,
@@ -49,17 +49,16 @@ import type { Asked } from './ask';
 import { useOptions, useStepStarts } from './ask';
 import { useListState } from './positions';
 import { stepColour, stepHead, stepNote } from './verbs';
-import type { Catalogue, HeadName } from './model/catalogue';
+import type { Catalogue } from './model/catalogue';
 import {
+  CONDITION_TESTS,
   HEAD,
-  VERBS,
   finishingEntries,
   groupedHeadOf,
   havingEntry,
   optionParameters,
   positionOfParameter,
   stepOptionParameters,
-  verbId,
   verbOf,
 } from './model/catalogue';
 import type { Path } from './model/doc';
@@ -82,6 +81,7 @@ import type { PreparedStep } from './model/report';
 import { outputDtypeOf, rowEndOf, sayingOf } from './model/report';
 import { NO_POSITIONS, within } from './model/place';
 import { fieldArgument, listArgument } from './model/requests';
+import { headParameters, offeredSteps, optionRowsOf } from './model/steps';
 import { actionsOf } from './model/words';
 import { PreparedStepProvider, usePreparedStep } from './engine';
 
@@ -119,24 +119,25 @@ export function stepOffers(
   starts: Asked<ReadonlySet<string>>,
   onPick: (entry: string) => void,
 ): OfferGroup[] {
-  return [
-    titled(
-      'Step',
-      VERBS.map((verb) => verbId(verb))
-        .filter((entry) => matches(typed, stepHead(catalogue, entry), stepNote(catalogue, entry)))
-        .map((entry) =>
-          offer(
-            stepHead(catalogue, entry),
-            'ink',
-            stepNote(catalogue, entry),
-            () => {
-              if (starts.state === 'ready' && starts.answer.has(entry)) onPick(entry);
-            },
-            { look: 'verb', reason: startReason(catalogue, entry, starts) },
-          ),
+  const { headed, plain } = offeredSteps(catalogue);
+  const rows = (entries: readonly string[]): Offer[] =>
+    entries
+      .filter((entry) => matches(typed, stepHead(catalogue, entry), stepNote(catalogue, entry)))
+      .map((entry) =>
+        offer(
+          stepHead(catalogue, entry),
+          'ink',
+          stepNote(catalogue, entry),
+          () => {
+            if (starts.state === 'ready' && starts.answer.has(entry)) onPick(entry);
+          },
+          // Two steps can share their words, so each row is known by its step's identifier.
+          { id: `step:${entry}`, look: 'verb', reason: startReason(catalogue, entry, starts) },
         ),
-    ),
-  ];
+      );
+  // The steps with a head written for them come first; the rest of the catalogue's steps follow.
+  const groups = [titled('Step', rows(headed)), titled('More steps', rows(plain))];
+  return groups.filter((group) => group.offers.length > 0);
 }
 
 /** Returns what the engine needs to know to start a step on `frame`: its columns, and the tables to bring in. */
@@ -172,7 +173,7 @@ function StepParameter({
   call,
   name,
   frame,
-}: HeadProps & { readonly name: HeadName }): React.JSX.Element {
+}: HeadProps & { readonly name: string }): React.JSX.Element {
   const catalogue = useCatalogue();
   const parameter = catalogue.entries
     .get(call.entry)
@@ -697,6 +698,32 @@ function GroupHead({
   );
 }
 
+/**
+ * Draws the head of a step that has none written for it: the parameters that are its structure,
+ * each after the word the catalogue gives it, drawn by its kind.
+ */
+function PlainHead({
+  entry,
+  call,
+  frame,
+}: HeadProps & { readonly entry: EntryView }): React.JSX.Element {
+  return (
+    <>
+      {headParameters(entry, call).map(({ parameter, label }) => (
+        <Fragment key={parameter.name}>
+          {label !== null && <Word>{label}</Word>}
+          {parameter.name === CONDITION_TESTS ? (
+            // The tests of a condition are drawn as a filter draws them.
+            <FilterHead call={call} frame={frame} />
+          ) : (
+            <StepParameter call={call} name={parameter.name} frame={frame} />
+          )}
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
 /** Draws what a step takes, by the step it is. */
 function Head({
   step,
@@ -706,6 +733,7 @@ function Head({
   readonly frame: Frame;
 }): React.JSX.Element | null {
   const { call } = step;
+  const catalogue = useCatalogue();
   const verb = verbOf(call.entry);
   switch (verb) {
     case 'with_columns':
@@ -724,8 +752,10 @@ function Head({
       return <JoinHead call={call} frame={frame} />;
     case 'pivot':
       return <PivotHead call={call} frame={frame} />;
-    case null:
-      return null;
+    case null: {
+      const entry = catalogue.entries.get(call.entry);
+      return entry === undefined ? null : <PlainHead entry={entry} call={call} frame={frame} />;
+    }
     default:
       return verb satisfies never;
   }
@@ -897,6 +927,8 @@ function Row({
   const changeStarts = useStepStarts(list.open, frame, node);
   const addStarts = useStepStarts(adding !== null, result.after, node);
   const parameters = stepOptionParameters(catalogue, call.entry);
+  // What the head of a step with none of its own draws is not drawn again among the options set.
+  const optionRows = entry === null ? parameters : optionRowsOf(parameters, entry, call);
   const given = new Set(call.arguments.map((held) => held.parameter));
   const tables = tablesOf(node);
   const saying = sayingOf(result);
@@ -983,7 +1015,7 @@ function Row({
             entry={entry}
             call={call}
             callPath={NO_PATH}
-            parameters={parameters}
+            parameters={optionRows}
             around={{ frame, items: (of) => keyLabels(call, of) }}
             layout="lines"
           />

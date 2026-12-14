@@ -112,50 +112,12 @@ describe('the corpus, rebuilt through the functions the components call', () => 
     expect(compareCorpus(found, GAPS).stale).toEqual([]);
   });
 
-  it('finds a step no list adds and a parameter of a step that is not offered, as the catalogue says', () => {
-    // The step list holds the eight steps with heads; thirty-seven more are drawn by their parameters.
+  it('finds no step the list leaves out, and the parameters of a step that are not offered, as the catalogue says', () => {
+    // The list offers every step the catalogue holds: the eight with heads, then the rest.
     const steps = [...found.gaps.values()].flatMap((gap) =>
       gap.cover.kind === 'step' ? [gap.cover.entry] : [],
     );
-    expect(sorted(steps)).toEqual([
-      'LazyFrame.bottom_k',
-      'LazyFrame.cast',
-      'LazyFrame.clear',
-      'LazyFrame.count',
-      'LazyFrame.drop',
-      'LazyFrame.drop_nans',
-      'LazyFrame.drop_nulls',
-      'LazyFrame.explode',
-      'LazyFrame.fill_nan',
-      'LazyFrame.fill_null',
-      'LazyFrame.first',
-      'LazyFrame.gather',
-      'LazyFrame.gather_every',
-      'LazyFrame.head',
-      'LazyFrame.last',
-      'LazyFrame.limit',
-      'LazyFrame.max',
-      'LazyFrame.mean',
-      'LazyFrame.median',
-      'LazyFrame.min',
-      'LazyFrame.null_count',
-      'LazyFrame.quantile',
-      'LazyFrame.remove',
-      'LazyFrame.reverse',
-      'LazyFrame.select_seq',
-      'LazyFrame.shift',
-      'LazyFrame.slice',
-      'LazyFrame.std',
-      'LazyFrame.sum',
-      'LazyFrame.tail',
-      'LazyFrame.top_k',
-      'LazyFrame.unique',
-      'LazyFrame.unnest',
-      'LazyFrame.unpivot',
-      'LazyFrame.var',
-      'LazyFrame.with_columns_seq',
-      'LazyFrame.with_row_index',
-    ]);
+    expect(steps).toEqual([]);
     const parameters = [...found.gaps.values()].flatMap((gap) =>
       gap.cover.kind === 'stepParameter' ? [`${gap.cover.entry} ${gap.cover.parameter}`] : [],
     );
@@ -170,12 +132,13 @@ describe('the corpus, rebuilt through the functions the components call', () => 
   });
 
   it('places every expression of a step that was run, and finds the one the walk gives no context', () => {
-    // The engine walks the value of a keyword constraint of a filter and names no position for
+    // The engine walks the value of a keyword constraint of a filter or a remove and names no position for
     // it, so no list can be asked what may stand there: a declared gap. An expression of a step
     // that was not run has no walk at all, and the corpus holds none.
     expect(found.unplaced).toEqual([]);
     expect([...found.gaps.keys()].filter((key) => key.startsWith('noContext'))).toEqual([
       'noContext LazyFrame.filter constraints',
+      'noContext LazyFrame.remove constraints',
     ]);
   });
 });
@@ -343,18 +306,21 @@ describe('a corpus that lacks something, or holds what the editor cannot draw', 
     const declared = GAPS.filter((gap) => gap.cover.kind !== 'noContext');
 
     expect(compareCorpus(found, declared)).toEqual({
-      undeclared: ['noContext LazyFrame.filter constraints'],
+      undeclared: [
+        'noContext LazyFrame.filter constraints',
+        'noContext LazyFrame.remove constraints',
+      ],
       stale: [],
     });
   });
 
-  it('fails the check where a piece the corpus shows is not declared, such as a step no list adds', () => {
+  it('fails the check where a piece the corpus shows is not declared, such as an expression the walk gives no context', () => {
     const declared = GAPS.filter(
-      (gap) => !(gap.cover.kind === 'step' && gap.cover.entry === 'LazyFrame.head'),
+      (gap) => !(gap.cover.kind === 'noContext' && gap.cover.entry === 'LazyFrame.remove'),
     );
 
     expect(compareCorpus(found, declared)).toEqual({
-      undeclared: ['step LazyFrame.head'],
+      undeclared: ['noContext LazyFrame.remove constraints'],
       stale: [],
     });
   });
