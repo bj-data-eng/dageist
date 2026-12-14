@@ -687,7 +687,8 @@ A method that follows a list or an array is measured on the classes `measured_cl
 `crates/dageist-catalog/src/allowed/table.rs` names: the 26 of `Representative::MEASURED`, which a list or an
 array of another element dtype is read as by `Representative::sibling`; those and the lists and arrays of
 the core element dtypes, for a method `SENSITIVE` names, whose answer depends on the element dtype; and every
-class, for a method of the `list` or the `arr` namespace. The test
+class, for a method of the `list` or the `arr` namespace and for `Expr.explode`, the native explode that
+`Expr.list.explode` is, which gives the elements of a list or an array whatever their dtype. The test
 `allowed::tests::siblings` runs Polars on every combination that is read as another and fails with the
 methods that need to be named, or that are named and need not be, so a new method is held to the claim by
 running it. A method that Polars panics on for an element dtype says so in `Rule::forbids_receiver`, which

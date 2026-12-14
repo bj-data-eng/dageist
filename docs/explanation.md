@@ -751,7 +751,8 @@ does, and the walk carries the list through each of them. The list calls `list.r
 Polars looks the number up in as it should, and the walk refuses a number made of literals beside them all the same,
 for which call settles the list is its evaluator's. `concat_list` is not catalogued, so that
 it is not part of the rule yet; a catalogue entry for it is held to the lookup by the grid's axis of the
-calls after a list, which the catalogue draws, and `list.explode` gives a count, which that axis leaves out as it does every call that counts. The grid of the lookup holds it to Polars in every place.
+calls after a list, which the catalogue draws, and `explode` and `list.explode` give a count, which that axis leaves out
+as it does every call that counts. The grid of the lookup holds it to Polars in every place.
 
 A number typed without a dtype that Polars keeps open, or one that the calls that keep it open make of it, divided by
 a null that has no dtype of a number with `floordiv` or `truncdiv`, panics Polars in both its engines, in a
@@ -1085,8 +1086,9 @@ What Polars does with each is what the tables say, and some of it is not what a 
   walk knows. `sort`, `sort_by`, `reverse`, `arg_sort`, `rank`, `diff`, `pct_change` and `rle_id` look at the
   whole column, so none of them is elementwise, which a join's key must be, and the tables say so.
 - `rank` gives a `Float64` for `average` and a `UInt32` for every other `method`, and `arg_sort` and `rle_id`
-  a `UInt32`. A `rank` of `random` takes a `seed`, a whole number from zero that Python passes as an unsigned
-  64-bit number, and is another order each time it runs without one. `diff` of dates and moments is a length
+  a `UInt32`. A `rank` takes a `seed`, a whole number from zero that Python passes as an unsigned
+  64-bit number whatever its `method` (`seed-is-unsigned` refuses one below nothing), and a `rank` of `random` is
+  another order each time it runs without one. `diff` of dates and moments is a length
   of time, in nanoseconds for a time of day, and of an unsigned whole number up to `UInt64` the signed one
   that holds every difference (`UInt8` gives `Int16`, `UInt64` gives `Int64`), where a `UInt128` stays a
   `UInt128`; it takes what a subtraction takes, and refuses text, a `Boolean`, a list of text and a struct
@@ -1174,7 +1176,8 @@ and the walk applies it to the operands of a method, to the predicates and value
 of a select, where a step that adds columns, `with_columns`, meets them with the rows. A window takes a value as long
 as its group, so `window-input-is-not-counted` refuses a count unless the window joins the values of a group into a
 list or explodes them, and a call that ranks the rows by one value that a method took of one value, as `arg_sort_by` does and `sort_by` does of its keys, whatever the window joins. A join's key that holds a method that takes some of the values, or that gives the elements of what it follows, as
-`list.explode` does, is not elementwise, unless it goes on to an aggregate: the key `a.head(2).sum()` is one value.
+`explode` and `list.explode` do, is not elementwise, unless it goes on to an aggregate: the key `a.head(2).sum()` is one
+value.
 
 A connected list is a count of values of its own. It is the values of another table, or a list the graph holds,
 so how many it has is not how many rows the table a step reads has: the walk gives it the shape `counted`, whose
@@ -1220,6 +1223,9 @@ What Polars does with them, and what the grids hold of it:
   values; the methods of a key give a window with one sample, and the sum none. The window of a method of `_by` is
   read with the key, which must be a whole number of 32 or 64 bits, a date or a moment, and is as long as the values
   the window follows, which `rolling-key-matches-the-values` holds.
+- Polars checks the dtype of the key of a rolling method of `_by` only where it reads a value of it, so that it takes
+  a key of a time of day or of a length of time that holds nothing but nulls, which it refuses on rows that hold
+  values; the walk refuses it by the tables either way, stricter by design, where Polars skips a part.
 - The mean, the median, a quantile, the standard deviation and the variance of a narrow float, of nulls and of text
   that is numbers written out, and the standard deviation and the variance of a date, a moment and a time of day,
   are planned by Polars 2.2.0 as the dtype of what they follow and run as floats of 64 bits, so that the walk
@@ -1326,9 +1332,60 @@ and the grids of `value_methods.rs` hold them to Polars and to Python's own chec
 - `peak_max` and `peak_min` give a `Boolean` for each value, whether it is higher or lower than the values beside
   it, and take what the rolling extremes take.
 - `hash` takes a `seed`, a whole number from nothing, which Python passes on as an unsigned whole number of 64 bits
-  and refuses below nothing before it asks Polars (`hash-seed-is-unsigned`), and gives a `UInt64` for every dtype. A
-  document writes a whole number of 64 bits with a sign, so the seed it holds reaches `9223372036854775807` and no
-  further, though Python and Polars take one up to `18446744073709551615`; the grid leaves those seeds out.
+  and refuses below nothing before it asks Polars, and gives a `UInt64` for every dtype. The same holds of the seed of
+  `rank`, `rolling_rank`, `rolling_rank_by` and `shuffle`, which Python converts before it asks Polars, so one rule,
+  `seed-is-unsigned`, refuses a seed below nothing wherever a catalogued method takes one, and a `rolling_rank` given
+  both such a seed and a `min_samples` above its `window_size` is refused for the seed. A document writes a whole
+  number of 64 bits with a sign, so the seed it holds reaches `9223372036854775807` and no further, though Python and
+  Polars take one up to `18446744073709551615`; the grid of the seeds, `seeds.rs`, built from every entry of the
+  catalogue that has a parameter named `seed`, leaves those seeds out. `sample` and `list.sample` take a seed too and
+  join the rule when they are catalogued.
+- `set_sorted` marks the values it follows as in order, in the order and with the nulls where `descending` and
+  `nulls_last` say, which Python takes as a `bool` and refuses `None` for. It keeps the values, the dtype and the count,
+  takes every dtype in every place, and Polars does not check the claim: a claim that is false of the rows is the
+  data's, and the walk offers it as Polars does. A claim, true or false, changes no dtype Polars plans and no
+  refusal the tables record; what it changes is what the later call does with the rows, as `sort`, `unique` and `max`
+  of rows in no order, which the grids, comparing dtypes and refusals, do not see. A few calls panic on a claim that is
+  false of the rows, under conditions the grids' `Known` lines state, each the data's:
+  - In the in-memory engine of Polars 2.2.0 `rolling_sum_by`, `rolling_mean_by`, `rolling_std_by` and `rolling_var_by`
+    panic on a key claimed in order that makes the window of a row start after its end, `3 1 2` claimed ascending
+    and `2 1 3` claimed descending, and only where the values beside the key hold no null: `1 3 2` and `3 2 1` claimed
+    ascending do not panic, nor does a key beside values that hold a null. The streaming engine, which the one Polars
+    picks may be, panics on `3 1 2` claimed ascending with one thread or two and on `2 1 3` claimed descending with one
+    thread, and with three or four on neither; the other five rolling methods of a key, and `ewm_mean_by` and
+    `ewm_sum_by`, panic on none of them in a release build.
+  - `unique_counts` of a Boolean that holds a true, a false and a null panics in the in-memory engine where its first
+    row is no null and the first value that is no null contradicts the claim, as a true, a null and a false do claimed
+    ascending, and a false, a null and a true claimed descending; Polars reads the position of the first true or false
+    from the flag, finds none and unwraps it. A debug build of Polars also asserts what a claim says of the nulls, where
+    `max`, `min`, `arg_max`, `arg_min` and `backward_fill` take the first or the last row that is no null of a column
+    claimed in order, that the row they take is no null, and where `unique_counts` of a Boolean and `max_by` find where
+    the nulls begin, that the row after the values that are no null is a null: each takes the nulls to stand together at
+    one end of the rows, so that a null between two values breaks it, which no claim of an order is true of. Its
+    streaming engine, which the one Polars picks may be, panics on `max`, `min`, `arg_max`, `arg_min` and `max_by` with
+    one thread, and on `backward_fill`, at a select, as a key of `sort` or of a group, as the value of a condition and
+    as the key that partitions a window, with one thread, and with two, three or four on none of them; `backward_fill`
+    as the key that orders a window it runs in memory, so that it panics there as the in-memory engine does, at every
+    number of threads from one to four. In the same build the rank of `rolling_rank_by` asserts that the window of a
+    rank moves forward along its key, which `3 1 2` claimed ascending and `2 1 3` claimed descending break: the
+    in-memory engine panics at every number of threads from one to four, and the streaming engine on `3 1 2` with one
+    thread or two and on `2 1 3` with one thread, and with three or four on neither.
+
+  The grids of `sorted_and_shuffled.rs` cross each such call on rows the claim is true of, on rows it is false of and on
+  rows of nulls alone, and name each cell that panics in a `Known` line, as the data's. `LazyFrame.set_sorted`, the step
+  that marks columns of a table, is not catalogued yet: it takes names and lists of flags, and what Polars refuses of it
+  is the optimizer's.
+- `shuffle` keeps the dtype, the values and the count in another order, and takes every dtype in every place but where
+  the tables refuse it: a join's key, which Polars refuses where it plans the join, "all join key expressions must be
+  elementwise"; the key that orders or partitions a window in an aggregate of a group, a `having` and a pivot's
+  aggregate, which Polars refuses as a window expression that is not elementwise in an aggregation context; and the end
+  of a `having` over a Boolean, where the list it gives for each group is refused as a cast of a list to a Boolean. A
+  `shuffle` that goes on to an aggregate, as `shuffle(1).max()`, or that follows one value of a column, as
+  `first().shuffle(1)`, is one value, which Polars evaluates and takes as a join's left key and as the key that orders a
+  window in an aggregate of a group, where the walk refuses it as it refuses a `shuffle` that is not elementwise
+  ([#426](https://github.com/bj-data-eng/dageist/issues/426)); as the key that partitions such a window it is refused
+  by both. With a seed the order is the same in each run and in each engine; without one it differs from run to run,
+  which the grids do not see.
 
 Nine methods that follow another column or ask what a dtype holds are in the families their kind says: `min_by`,
 `max_by`, `dot`, `index_of`, `lower_bound` and `upper_bound` (Aggregate), `top_k_by` and `bottom_k_by` (Rows) and
@@ -1416,14 +1473,15 @@ or reverse each array are in the families their kind says: `is_sorted` (Checks),
 - The walk reads `is_sorted` and `get` as calls that give one value, which meets each of the values beside it as an
   aggregate's does, and `rle` as a count of values.
 
-Two methods that give each element of a list or an array as a value of its own, `list.explode` and `arr.explode`, are
-in the family Rows. Each has Python's two keyword flags, `empty_as_null`, false unless told, and `keep_nulls`, true unless
-told, and the grids of `explode_elements.rs` hold them to Polars. What they do:
+Three methods that give each element of a list or an array as a value of its own, `explode`, `list.explode` and
+`arr.explode`, are in the family Rows. Each has Python's two keyword flags, `empty_as_null`, false unless told, and
+`keep_nulls`, true unless told, and the grids of `explode_elements.rs` hold them to Polars. What they do:
 
-- `list.explode` is the native explode of the expression, `Expr.explode`, and `arr.explode` the native explode of an
-  array. Each gives the dtype of the elements one level down, a list of lists gives lists, and keeps the unit, the zone
-  and the precision of the elements; where the walk gives the unit, the zone or the precision of the class's example
-  and not the column's own, as it does after every call that keeps the dtype of what it follows, the grid names the cells
+- `explode` and `list.explode` are one native call of Polars, the explode of the expression, which Python builds the
+  same way for both, and `arr.explode` is the native explode of an array. Each gives the dtype of the elements one level
+  down, a list of lists gives lists, and keeps the unit, the zone and the precision of the elements; where the walk
+  gives the unit, the zone or the precision of the class's example and not the column's own, as it does after every call
+  that keeps the dtype of what it follows, the grid names the cells
   ([#425](https://github.com/bj-data-eng/dageist/issues/425)). The tables have no class for a list or an array that
   holds lists, arrays or structs, so the walk cannot tell what a call gives of one
   ([#237](https://github.com/bj-data-eng/dageist/issues/237)).
@@ -1435,10 +1493,10 @@ told, and the grids of `explode_elements.rs` hold them to Polars. What they do:
   input unless the window joins or explodes, and where the table of counts refuses a count, and it is taken where an
   aggregate of it goes on, as `explode().sum()` is one value. Three rows decide the count by chance, so the tables write
   `counted` for it. After a column that is no list or array, Polars gives the column as it is, whatever the flags, so
-  where the walk knows the dtype of what `list.explode` follows, it gives what it follows: as many values, and in the
-  shape it has, so that a column stays the table's rows and one value of it, or a number typed in, stays one value. The
-  offers say the same. Where the walk knows no class for what it follows, a column of no class, it goes blind before the
-  call and keeps the shape and the count the receiver has, and says it cannot tell
+  where the walk knows the dtype of what `explode` and `list.explode` follow, it gives what it follows: as many values,
+  and in the shape it has, so that a column stays the table's rows and one value of it, or a number typed in, stays one
+  value. The offers say the same. Where the walk knows no class for what it follows, a column of no class, it goes blind
+  before the call and keeps the shape and the count the receiver has, and says it cannot tell
   ([#237](https://github.com/bj-data-eng/dageist/issues/237)).
 - A join's key that holds one is refused where Polars plans the step, "all join key expressions must be elementwise",
   whatever the rows: by the tables where they have a line for a list or an array the key starts from, and by the rule
@@ -1446,12 +1504,16 @@ told, and the grids of `explode_elements.rs` hold them to Polars. What they do:
   a column that is no list or array, which the walk gives as it is. An explode that goes on to an
   aggregate is one value, which Polars takes where the aggregate holds for the elements' dtype; the walk, which has no
   class for the elements of a list of lists, takes it as it takes every call of a dtype it cannot tell.
-- Polars takes `list.explode` after a list, after an array, where it gives what `arr.explode` gives, and after a column
-  that is neither, which it gives as it is, so the tables measure it on every class and the walk follows them, as it
-  follows `struct.json_encode` after a column that is no struct, and the editor offers it after a column of any class the
-  tables hold, and not after a column of no class. The catalogue's `accepts` for it is the narrower claim, lists, which
-  the test of what Polars refuses names. `arr.explode` is refused by Polars after every other dtype, with rows and with
-  none, when it plans the step; as the key of `sort` or `sort_by` Polars refuses it only when the rows run.
+- Polars takes `explode` and `list.explode` after a list, after an array, where they give what `arr.explode` gives, and
+  after a column that is neither, which they give as it is, so the tables measure them on every class, `explode` by
+  `is_of_nested_dtypes` of the tables as the methods of the `list` and `arr` namespaces are, since its answer is the
+  element dtype and a class that stands for another would give the wrong one, and the walk follows the tables, as it
+  follows `struct.json_encode` after a column that is no struct, and the editor offers them after a column of any class
+  the tables hold, and not after a column of no class. The catalogue's `accepts` for `explode` is any dtype and for
+  `list.explode` the narrower claim, lists, which the test of what Polars refuses names. The step `explode` of a table
+  is stricter by design than the expression, `explode-takes-lists-and-arrays`. `arr.explode` is refused by Polars after
+  every other dtype, with rows and with none, when it plans the step; as the key of `sort` or `sort_by` Polars refuses
+  it only when the rows run.
 - What the rows decide is a `Known` line of the grids. Where the values an explode gives are as many as the rows, or one
   value, by chance of the sample, Polars takes them where the walk refuses a count
   ([#232](https://github.com/bj-data-eng/dageist/issues/232)). Where the two engines of Polars 2.2.0, and its main
@@ -1495,10 +1557,11 @@ told, and the grids of `explode_elements.rs` hold them to Polars. What they do:
   step, where the engines part, and as the key that orders a window, which every engine refuses
   ([#430](https://github.com/bj-data-eng/dageist/issues/430)); the pivot's aggregate, which Polars takes where the
   rule `pivot-aggregate-gives-one-value` refuses it, stricter by design; a key that is wholly one value, an aggregate
-  of the elements, which Polars takes whole and does not evaluate and the walk refuses a call of by what it refuses
-  when it is run, the limit the other grids' keys have and no issue tracks; a condition as the predicate of a filter,
-  which the rule `filter-predicate-is-boolean` refuses where Polars takes it as a Boolean; and `implode` of a struct,
-  a list of structs the tables have no class for ([#237](https://github.com/bj-data-eng/dageist/issues/237)).
+  of the elements, which Polars takes whole, and does not evaluate, as the key of `sort`, as the order key of a window
+  inside it and as the key of `sort_by` in a select, where the walk's refusal of a call a dtype does not take is
+  stricter by design; a condition as the predicate of a filter, which the rule `filter-predicate-is-boolean` refuses
+  where Polars takes it as a Boolean; and `implode` of a struct, a list of structs the tables have no class for
+  ([#237](https://github.com/bj-data-eng/dageist/issues/237)).
 
 `implode` is an aggregate of its own kind: it gathers the values into one list of their dtype, and gives that one
 value for every dtype, a list and a struct included, whose own dtype has no class of its own, so the value that
@@ -3216,7 +3279,7 @@ brings in, while a document runs on the columns it reads.
   it after, one value, many values and a count of values, in the first context where
   the walk of the document allows it and, where it can, where an expression may end at
   it. A chain goes on for up to eight methods after the one it is made for, each one that
-  needs nothing given and that no chain held yet, so 601 chains hold all 362 methods at
+  needs nothing given and that no chain held yet, so 600 chains hold all 365 methods at
   every shape they stand after, but the seven pairs of a method and a shape that the tests
   declare, and 39 more chains hold a method in each of the other 38 contexts where the engine
   allows one: all but the keys of a window in a join's key and in a pivot's aggregate, which
@@ -3851,7 +3914,7 @@ and referenced from the lines of the context table they govern:
 | `time-format-is-readable` | The format given to a method that reads text as a date or a moment, where it is exact, is one Polars can compile: it refuses a format with the hours or the minutes without the other, with the seconds and no hours, or with a 12-hour clock without a meridiem or a meridiem without a 12-hour clock, whatever the text, in both its engines, on a table with rows or none. It compiles no such format for a time of day, nor for a method that is not exact, which reads the text the rows hold. |
 | `decimal-scale-is-in-range` | The scale `to_decimal` is given, where it is typed in, is a whole number from nothing to 38. Python cannot pass a scale below nothing to Polars as the unsigned whole number it takes, and Polars refuses one past the 38 digits of the decimal it makes, whatever the text, in both its engines, on a table with rows or none. |
 | `integer-base-fits-thirty-two-bits` | The base `to_integer` is given, where it is typed in, is a whole number that an unsigned whole number of 32 bits holds, from nothing to 4294967295: Polars casts it to one, strictly, and refuses a base below nothing or past that, whatever the text, in both its engines, on a table with rows or none; a base that is no base of a number, as 0, 1 and one above 36 are, it refuses only where it reads a text, which the rows decide. |
-| `hash-seed-is-unsigned` | The seed `hash` is given, where it is typed in, is a whole number from nothing. Python passes it to Polars as an unsigned whole number of 64 bits and refuses a seed below nothing before it asks Polars, whatever the values, on a table with rows or none. |
+| `seed-is-unsigned` | The seed of `hash`, `rank`, `rolling_rank`, `rolling_rank_by` and `shuffle`, where it is typed in, is a whole number from nothing: Python passes it to Polars as an unsigned whole number of 64 bits and refuses a seed below nothing before it asks Polars, whatever the values, the method of a rank and the engine, on a table with rows or none. |
 | `json-path-is-valid` | A JSON path typed in is one Polars can compile, as `$.a` and `$[0]` are and `a`, an empty text and `$.` are not. Polars compiles the path before it reads a row and refuses one it cannot, whatever the values, on a table with rows or none, in both its engines; a text that is no JSON, or holds nothing at a path that compiles, gives a null where the rows are read. |
 | `place-is-not-a-struct` | The place `get` reads of each list or array is a whole number. Polars casts what it is given, and panics, where the rows run, on a struct, by an unwrap of the cast that failed. |
 | `element-only-in-pivot-aggregate` | `polars.element` stands only in a pivot's aggregate. Polars refuses it elsewhere, but as a panic when the table is sorted. |
@@ -3862,7 +3925,7 @@ and referenced from the lines of the context table they govern:
 | `fill-null-takes-a-value-or-a-strategy` | `fill_null` is given a value or a strategy, and not both and not neither. Python refuses both, `cannot specify both `value` and `strategy``, and neither, `must specify either a fill `value` or `strategy``, before it asks Polars, in the method of an expression and in the step alike; a `limit` given alone is neither. |
 | `fill-null-limit-needs-a-direction` | A `limit` of `fill_null` is given beside the strategy `forward` or `backward` and no other. Python refuses it beside any other strategy, and beside a value, `can only specify `limit` when strategy is set to 'backward' or 'forward'`, before it asks Polars, in the method of an expression and in the step alike. |
 | `shift-fill-meets-the-shifted-dtype` | The dtype shifted and the dtype of the fill have none in common: a list, an array, a struct, a binary, a categorical or an enum is not shifted with a number written without a dtype. A binary, a categorical or an enum is shifted with no fill, a text, a null of the dtype Null or a value of its own dtype, and not with a number, a flag, a decimal, a date, a time of day, a moment, a length of time, a list, an array or a struct, written in or given a dtype, nor a null of such a dtype; and a value of a binary, a categorical or an enum fills no column but a text, a column of the dtype Null and one of its own dtype. Polars' development branch refuses all of these when it plans the shift, with `failed to determine supertype` or `got invalid or ambiguous dtypes`, except a struct shifted with a number written without a dtype, which it plans as the dtype of the number, an upcast it marks to raise an error in 3.0; Polars 2.2.0 does not refuse any of them when it plans the shift, and when it runs it refuses some, panics on some and gives a column for others. A list, an array or a struct shifted with a value of a class of the tables is left to the tables, which refuse a text as the fill of a list or an array, as Polars does. |
-| `key-is-elementwise` | A join's own key holds no aggregate beside a column (`lower_bound` and `upper_bound` are none, as Polars plans each as a literal and drops what it follows), no method that takes some of the values, as `head` and `filter` do, and none that gives the elements of what it follows, as `list.explode` does, unless it goes on to an aggregate, which makes the key one value; such a method is not elementwise even of a literal, so a key that holds one of a literal is refused, no `eq_missing` or `ne_missing` of a column of whole numbers with a literal that is a number with a fraction, or a whole number that the dtype of the column cannot hold, which Polars 2.2.0 decides while it coerces the types, for no value of the column is the number, and leaves a constant repeated to the length of the column, which it refuses as not elementwise, for `repeat` is no elementwise call and the length is an aggregate, and no column compared with a null literal, `is_between` being two comparisons of its value with each bound, so a bound that is a null literal with no dtype is one and a null it follows, or a bound of a dtype, is not. Polars refuses such a key as not elementwise: it decides a comparison with a null literal while it coerces the types, and leaves a null repeated to the length of what is compared, or a plain null where that is one value, at any depth, in an operand, before a method or in a condition's predicate, and a key whose column has gone is not elementwise. A key holds no replacement whose old or new values read a column, which Polars calls elementwise only where they are literals, except where a fold drops it as it drops an aggregate: `a.replace_strict(old=b, new=1).sum() < null` in a condition's predicate is taken, for Polars never evaluates the replacement, and the same replacement given a number to compare with is refused. A subtraction with a null does not drop an aggregate it follows or is given: `k != f.len() - null` is refused. Nor does a fold drop a side that is more than one value or literals alone: `(k - a.sum()) > (b.first() == null)` is refused, for Polars evaluates the side that holds a column beside the aggregate. It allows a key that is wholly an aggregate, a null alone, a comparison of literals, a null beside a column that is not compared, an aggregate compared with a null, a column compared with a null inside the one value that a comparison of a null is given (`null != (f != null).min()` is a null whatever it is given, and `null != f` leaves a null where a column was), a column compared with a null that a later comparison with a null drops with the one value it follows (`(null > h).last() >= null` drops `null > h`, which `(null > h) >= null` does not), and in the key of a window in a select, a filter or a sort an aggregate beside a column. `and_` and `or_` given no operand are the expression they follow, so a null followed by one is still the null a comparison is given, and a comparison that follows it is the first Polars meets. A comparison of missing values, `eq_missing` or `ne_missing`, with a whole number that some dtype cannot hold, below zero or above 127, is one Polars decides where the dtype of what it compares cannot hold the number. Where what is compared is one value, as a count is, it gives a plain constant, so what it follows is a literal and an aggregate in it is not met: `len() ne_missing -1` less a column is taken, for an unsigned count cannot hold a number below zero, and a number from zero to 127, or any other comparison, is not decided, so the key is refused. A number with a fraction is decided for a count as it is for any whole numbers, which leaves a constant, and kept where the dtype has fractions. Where it is a value for each row, the walk knows the dtype of the column and says which of the two: it refuses the number the dtype cannot hold, whether the number follows the column or leads it, takes the one it holds, as a cast that widens the dtype does, and says that it cannot tell where the dtype is not known. Polars decides no comparison with a whole number that a document can write as a whole number against a column of `Int128`, which holds them all, nor against one of `UInt128`, not even with a number below zero; a fraction is decided for either, as is a float below zero for `UInt128`, and a whole number above what `Int128` holds, which only a literal of `UInt128` made of a text or a float can be, is decided for the unsigned columns of 8 to 64 bits and kept for the others. The literal is what the step engine makes of its value and dtype, which is the value cast to the dtype, so a float or a text given a dtype of whole numbers is a whole number and a text given a float's dtype is a float. Polars reads it so: a literal of whole numbers, or with no dtype, is decided where the column cannot hold it; one of 32 or 64 bit floats, or a float with no dtype, is the number it is where that number casts to the float exactly (below 2^24 for 32 bit floats beside the 8 and 16 bit whole numbers, below 2^53 otherwise), and is decided where it has a fraction or the column cannot hold it, a float below zero being decided even for `UInt128`. The comparison is kept for a literal of 16 bit floats, of `Boolean` or of any dtype that is not a number, and for a float that does not cast exactly. What the dtype of an aggregate decides, whether Polars keeps the comparison, the document does not decide, so a limit covers it. A column of the dtype Null holds a null in every row, so comparing it with a null or a column leaves no value of it to replace, though it is a column to an aggregate beside it. The rule holds what the evidence settles. What Polars does with a comparison with what an earlier one folded depends on dtypes that the document does not decide, so a limit covers it, and so does an interval with a null bound of a dtype or a whole number below zero as a bound. The context table measured an entry as the whole key, and what a key holds is a matter of the whole expression, so the caller that walks it asks `rule_forbids_a_key_known_not_elementwise`. The key of a window in what a group by evaluates, in `agg` or in `having`, is held to the same: Polars refuses a window that groups or orders by what is not elementwise where a group evaluates it, and accepts one in a select, a filter or a sort key. |
+| `key-is-elementwise` | A join's own key holds no aggregate beside a column (`lower_bound` and `upper_bound` are none, as Polars plans each as a literal and drops what it follows), no method that takes some of the values, as `head` and `filter` do, and none that gives the elements of what it follows, as `explode` and `list.explode` do, unless it goes on to an aggregate, which makes the key one value; such a method is not elementwise even of a literal, so a key that holds one of a literal is refused, no `eq_missing` or `ne_missing` of a column of whole numbers with a literal that is a number with a fraction, or a whole number that the dtype of the column cannot hold, which Polars 2.2.0 decides while it coerces the types, for no value of the column is the number, and leaves a constant repeated to the length of the column, which it refuses as not elementwise, for `repeat` is no elementwise call and the length is an aggregate, and no column compared with a null literal, `is_between` being two comparisons of its value with each bound, so a bound that is a null literal with no dtype is one and a null it follows, or a bound of a dtype, is not. Polars refuses such a key as not elementwise: it decides a comparison with a null literal while it coerces the types, and leaves a null repeated to the length of what is compared, or a plain null where that is one value, at any depth, in an operand, before a method or in a condition's predicate, and a key whose column has gone is not elementwise. A key holds no replacement whose old or new values read a column, which Polars calls elementwise only where they are literals, except where a fold drops it as it drops an aggregate: `a.replace_strict(old=b, new=1).sum() < null` in a condition's predicate is taken, for Polars never evaluates the replacement, and the same replacement given a number to compare with is refused. A subtraction with a null does not drop an aggregate it follows or is given: `k != f.len() - null` is refused. Nor does a fold drop a side that is more than one value or literals alone: `(k - a.sum()) > (b.first() == null)` is refused, for Polars evaluates the side that holds a column beside the aggregate. It allows a key that is wholly an aggregate, a null alone, a comparison of literals, a null beside a column that is not compared, an aggregate compared with a null, a column compared with a null inside the one value that a comparison of a null is given (`null != (f != null).min()` is a null whatever it is given, and `null != f` leaves a null where a column was), a column compared with a null that a later comparison with a null drops with the one value it follows (`(null > h).last() >= null` drops `null > h`, which `(null > h) >= null` does not), and in the key of a window in a select, a filter or a sort an aggregate beside a column. `and_` and `or_` given no operand are the expression they follow, so a null followed by one is still the null a comparison is given, and a comparison that follows it is the first Polars meets. A comparison of missing values, `eq_missing` or `ne_missing`, with a whole number that some dtype cannot hold, below zero or above 127, is one Polars decides where the dtype of what it compares cannot hold the number. Where what is compared is one value, as a count is, it gives a plain constant, so what it follows is a literal and an aggregate in it is not met: `len() ne_missing -1` less a column is taken, for an unsigned count cannot hold a number below zero, and a number from zero to 127, or any other comparison, is not decided, so the key is refused. A number with a fraction is decided for a count as it is for any whole numbers, which leaves a constant, and kept where the dtype has fractions. Where it is a value for each row, the walk knows the dtype of the column and says which of the two: it refuses the number the dtype cannot hold, whether the number follows the column or leads it, takes the one it holds, as a cast that widens the dtype does, and says that it cannot tell where the dtype is not known. Polars decides no comparison with a whole number that a document can write as a whole number against a column of `Int128`, which holds them all, nor against one of `UInt128`, not even with a number below zero; a fraction is decided for either, as is a float below zero for `UInt128`, and a whole number above what `Int128` holds, which only a literal of `UInt128` made of a text or a float can be, is decided for the unsigned columns of 8 to 64 bits and kept for the others. The literal is what the step engine makes of its value and dtype, which is the value cast to the dtype, so a float or a text given a dtype of whole numbers is a whole number and a text given a float's dtype is a float. Polars reads it so: a literal of whole numbers, or with no dtype, is decided where the column cannot hold it; one of 32 or 64 bit floats, or a float with no dtype, is the number it is where that number casts to the float exactly (below 2^24 for 32 bit floats beside the 8 and 16 bit whole numbers, below 2^53 otherwise), and is decided where it has a fraction or the column cannot hold it, a float below zero being decided even for `UInt128`. The comparison is kept for a literal of 16 bit floats, of `Boolean` or of any dtype that is not a number, and for a float that does not cast exactly. What the dtype of an aggregate decides, whether Polars keeps the comparison, the document does not decide, so a limit covers it. A column of the dtype Null holds a null in every row, so comparing it with a null or a column leaves no value of it to replace, though it is a column to an aggregate beside it. The rule holds what the evidence settles. What Polars does with a comparison with what an earlier one folded depends on dtypes that the document does not decide, so a limit covers it, and so does an interval with a null bound of a dtype or a whole number below zero as a bound. The context table measured an entry as the whole key, and what a key holds is a matter of the whole expression, so the caller that walks it asks `rule_forbids_a_key_known_not_elementwise`. The key of a window in what a group by evaluates, in `agg` or in `having`, is held to the same: Polars refuses a window that groups or orders by what is not elementwise where a group evaluates it, and accepts one in a select, a filter or a sort key. |
 | `literal-beside-values-in-a-group` | In `agg`, in `having` and in a pivot's aggregate, a literal that a method maps or whose values it replaces is given no values beside it: `dt.replace`, `str.splitn` and `str.split_exact` refuse the values of the group as a map of one value beside many (in a `having` where the call stands beside another value), and in a `having` one value of an aggregate, and `sort_by` refuses them where it stands alone; `replace` and `replace_strict` refuse both, as a replacement of a literal by values for each row that Polars does not yet implement, and `str.replace`, `str.replace_all` and the default of `replace_strict` refuse both in `agg` and one value of an aggregate in a `having`. The grid in `group_kernels_grid.rs` holds each cell of it to Polars. |
 | `folded-function-is-no-join-key` | A moment or a length of time made of numbers typed in is no part of a join's key. Polars makes a literal of a `polars.datetime` of no zone, or a `polars.duration`, whose every part is a number typed in or not given, and names it by an alias, which a join's key may not hold anywhere, in a condition of it as well: it refuses the key with `'alias' is not allowed in a join key`. A column among the parts, or a zone, leaves the call a call. The values may stop the folding, as a month of 13 does, and Polars then refuses the call when the rows run, which both refuse. The walk asks the rule of each such start in a key; `polars.date` and `polars.time` are always named by an alias, so the tables refuse them in a key. |
 | `alias-is-no-join-key` | `alias` stands nowhere in a join's key, nor do `row_index`, `ones` and `zeros`, which Python makes with an alias. Polars refuses it wherever it stands in the key, whatever the rows, and says of an `alias` `'alias' is not allowed in a join key, use 'with_columns' first`; add the column in a step before the join, or name a column the key reads with a method of `name`, which a key may hold. |
@@ -4484,6 +4547,12 @@ asserts none of those.
 The methods of the `list` and the `arr` namespace are drawn only where `DAGEIST_FUZZ_FOCUS` names one of them,
 and the column under test is then a list or an array of any element dtype.
 
+`explode` is measured and drawn as those methods are, and `set_sorted` is drawn only where the focus names it: Polars
+checks no claim of an order, so a campaign's random rows make a claim false and some calls after it panic, where a debug
+build asserts the claim and where the key of `rolling_sum_by`, `rolling_mean_by`, `rolling_std_by` and `rolling_var_by`
+slices past its window, which is the data's and no disagreement a control could settle. `shuffle` is drawn in every
+campaign, with the seeds it draws for every method that takes one.
+
 The calls that read, name or make a [struct](#structs), which are the methods of the `struct` namespace,
 `value_counts`, `str.split_exact` and `str.splitn`, `list.to_struct` and `arr.to_struct`, and the function
 `polars.struct`, are drawn only where the focus names one of them too, and the struct columns are then
@@ -4724,15 +4793,30 @@ The grids are in `crates/dageist-polars/fuzz/tests/grids/`:
   and of `is_business_day`; the number of days in every form; every week mask of the lengths, flags and unset flags
   that decide; the holidays in every form beside every class; the two ends of a count of every class; the two ends of a count
   as many values as the rows, one value and two values, each beside each; and each call at every place.
-- `explode_elements.rs` holds `list.explode` and `arr.explode`: every class and dtype of the world, and every list and
-  array nested a level deeper, as the receiver in each form; every setting of the two flags beside every receiver; the
-  tables of empty lists, of arrays of width 0 and of nulls alone; every place an expression stands; a call after each
-  explode, the plain calls that the tables say give one value or keep as many values of whole numbers, and the cuts,
-  the counts, the readers of the elements' dtype and the methods of lists, arrays and structs the grid names; and the values an
-  explode gives beside a column, in a select beside a column, in `with_columns`, added to a column, as the key of
-  `sort_by`, `top_k_by`, `min_by` and `max_by`, and as the key of a group whose aggregate reads a column, with an
-  aggregate and a call that keeps the values after it, as the column and as one value of it; each in each engine, on a
-  table of three rows and of none.
+- `explode_elements.rs` holds `explode`, `list.explode` and `arr.explode`: every class and dtype of the world, and every
+  list and array nested a level deeper, as the receiver in each form; every setting of the two flags beside every
+  receiver; the tables of empty lists, of arrays of width 0 and of nulls alone; every place an expression stands; a call
+  after each explode, the plain calls that the tables say give one value or keep as many values of whole numbers, and
+  the cuts, the counts, the readers of the elements' dtype and the methods of lists, arrays and structs the grid names;
+  and the values an explode gives beside a column, in a select beside a column, in `with_columns`, added to a column, as
+  the key of `sort_by`, `top_k_by`, `min_by` and `max_by`, and as the key of a group whose aggregate reads a column,
+  with an aggregate and a call that keeps the values after it, as the column and as one value of it; each in each
+  engine, on a table of three rows and of none.
+- `seeds.rs` holds the seed of every entry of the catalogue that has a parameter named `seed`: `hash`, `rank` with its
+  method `random` and with the one it is left to, `rolling_rank`, `rolling_rank_by` and `shuffle`; the whole numbers on
+  each side of nothing and at the edges of the number a document holds, a number with a fraction and a text, and a seed
+  not set; a column of text, of a whole number and of a float as the receiver; each in each engine, on a table of three
+  rows and of none.
+- `sorted_and_shuffled.rs` holds `set_sorted` and `shuffle` in five grids: every class and dtype of the world as the
+  receiver in each form and a null typed in, every setting of the two flags of `set_sorted` and a seeded and an unseeded
+  `shuffle`, on the world's rows and on rows that are all null; every place an expression stands; a call after each,
+  the calls that read an order, `sort`, `unique`, `unique_counts`, `max`, `median`, `quantile`, `rank`, `is_sorted`,
+  `search_sorted`, `index_of`, `top_k`, a cut, and an aggregate and a window, at every place on the world's rows and in
+  a select on rows in the order the claim says, on rows that are not in order and on rows of nulls alone; and the key
+  of each method of `_by` that Polars reads as sorted, the rolling ones and `ewm_mean_by` and `ewm_sum_by`, called on
+  by each, beside values that hold a null and values that hold none, with every other method of `_by` named on the axis
+  of the methods, a guard that fails where one is neither crossed nor named; each in each engine, on a table of three
+  rows and of none.
 - `group.rs` holds [a step that groups](#the-step-that-groups): a key of every class in every form, with
   `maintain_order` unset, true and false; every aggregate, by position and by name, with its dtype; every call that
   does not aggregate, alone and around the first value, which gives a list of its dtype for each group; every
