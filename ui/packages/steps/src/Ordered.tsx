@@ -10,7 +10,7 @@
 import { PointerActivationConstraints, PointerSensor } from '@dnd-kit/dom';
 import { DragDropProvider } from '@dnd-kit/react';
 import { isSortable, useSortable } from '@dnd-kit/react/sortable';
-import { createContext, useContext, useState } from 'react';
+import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState } from 'react';
 
 import type { EntryWrapProps, RowWrapProps } from '@dageist/design';
 import { cx } from '@dageist/design';
@@ -31,25 +31,19 @@ export interface Dropped {
   readonly element: Element | undefined;
 }
 
-/** The sensors that pick a thing up by the first thing inside it that `grip` finds, after a few pixels. */
-function pickedUpBy(grip: string): Array<ReturnType<typeof PointerSensor.configure>> {
-  return [
-    PointerSensor.configure({
-      activationConstraints: [new PointerActivationConstraints.Distance({ value: 6 })],
-      preventActivation: (event, source) => {
-        const { target } = event;
-        const held = source.element?.querySelector(grip);
-        return !(target instanceof Node && held?.contains(target) === true);
-      },
-    }),
-  ];
-}
+/** Things are picked up after the pointer has moved a few pixels, so a plain press still opens the word's list. */
+const AFTER_MOVING = [
+  PointerSensor.configure({
+    activationConstraints: [new PointerActivationConstraints.Distance({ value: 6 })],
+    preventActivation: () => false,
+  }),
+];
 
-/** A thing is picked up by its first word. */
-const BY_FIRST_WORD = pickedUpBy('.dg-block');
+/** A thing is picked up by its first word, which is a button already. */
+const BY_FIRST_WORD = '.dg-block';
 
 /** A row of a list is picked up by its button. */
-const BY_ROW_BUTTON = pickedUpBy('.dg-offer-pick');
+const BY_ROW_BUTTON = '.dg-offer-pick';
 
 /** The rows of a list of fields that can be dragged, by field. */
 export const DraggableRowsContext = createContext<ReadonlySet<string>>(new Set());
@@ -117,21 +111,34 @@ function useDraggable(
   id: string,
   index: number,
   part: Part,
-  sensors: typeof BY_FIRST_WORD,
+  grip: string,
   disabled = false,
 ): { readonly ref: (element: Element | null) => void; readonly dragged: boolean } {
   const list = useContext(ListContext);
   const group = `${list}:${part}`;
-  const { ref, isDragSource } = useSortable({
+  const { ref, handleRef, isDragSource } = useSortable({
     id,
     index,
     group,
     type: group,
     accept: group,
-    sensors,
+    sensors: AFTER_MOVING,
     disabled,
   });
-  return { ref, dragged: isDragSource };
+  // The thing's own button, its first word or its row's button, is what picks it up. Nothing
+  // around it becomes a button or a tab stop, and a press elsewhere takes no focus.
+  const element = useRef<Element | null>(null);
+  useLayoutEffect(() => {
+    handleRef(disabled ? null : (element.current?.querySelector(grip) ?? null));
+  });
+  const attach = useCallback(
+    (held: Element | null) => {
+      element.current = held;
+      ref(held);
+    },
+    [ref],
+  );
+  return { ref: attach, dragged: isDragSource };
 }
 
 interface DraggableThingProps {
@@ -185,15 +192,13 @@ export function fieldsInView(element: Element | undefined): number | null {
 }
 
 /** Sends the edit that `reordering` is. */
-export async function sendReordering(edits: StepEdits, reordering: Reordering): Promise<void> {
+export async function sendReordering(edits: StepEdits, reordering: Reordering): Promise<boolean> {
   switch (reordering.kind) {
     case 'moveItem':
-      await edits.moveItem(reordering.item, reordering.to);
-      return;
+      return (await edits.moveItem(reordering.item, reordering.to)).status === 'edited';
     case 'moveEntry':
-      await edits.moveEntry(reordering.entry, reordering.to);
-      return;
+      return (await edits.moveEntry(reordering.entry, reordering.to)).status === 'edited';
     default:
-      reordering satisfies never;
+      return reordering satisfies never;
   }
 }

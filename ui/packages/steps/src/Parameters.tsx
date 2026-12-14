@@ -350,7 +350,7 @@ interface ColumnsDrawingProps {
   /** Picks the field `name`, which the list has not, or takes it away, which it has. */
   readonly onToggle: (name: string, held: boolean) => void;
   /** Moves the field at `from` among those held to the position `to`. */
-  readonly onMove: (from: number, to: number) => void;
+  readonly onMove: (from: number, to: number) => Promise<boolean>;
   /** Tells the list from every other, for the fields that are dragged within it. */
   readonly list: string;
 }
@@ -396,13 +396,19 @@ function ColumnsDrawing({
           // The fields folded away behind a count are not among those a field is dropped among.
           const shown = fieldsInView(dropped.element) ?? names.length;
           const to = landing(dropped.from, dropped.to, shown);
-          if (to !== null) onMove(dropped.from, to);
+          if (to !== null) void onMove(dropped.from, to);
         } else if (dropped.part === 'row') {
           const dragged = dragInBlock(layout, names, rowsFor(narrowed), dropped.from, dropped.to);
           if (dragged !== null) {
-            // The row moves at once, since the person is moving it.
+            // The row moves, and goes back if the engine did not make the move.
+            const before = kept;
             setKept(dragged.layout);
-            onMove(dragged.move.from, dragged.move.to);
+            const restore = (): void => {
+              setKept((now) => (now === dragged.layout ? before : now));
+            };
+            onMove(dragged.move.from, dragged.move.to).then((made) => {
+              if (!made) restore();
+            }, restore);
           }
         }
       }}
@@ -878,8 +884,8 @@ function ManyDrawing({ parameter, argument, path, around }: ListProps): React.JS
         describedAs={describe(parameter)}
         openId={freshKey(step.id, path)}
         list={`fields:${step.id}:${pathKey(path)}`}
-        onMove={(from, to) => {
-          void sendReordering(edits, reorderingOf('items', path, from, to));
+        onMove={async (from, to) => {
+          return sendReordering(edits, reorderingOf('items', path, from, to));
         }}
         onToggle={(name, held) => {
           if (held) {
