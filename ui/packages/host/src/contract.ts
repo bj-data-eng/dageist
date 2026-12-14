@@ -1020,12 +1020,14 @@ export interface DocumentView {
 
 /**
  * What a window needs to draw the node's steps: the document the host holds, the revision it is
- * at, and what running it reported. Mirrors `DocumentStateView` in
+ * at, the graph revision its report was made at, and what running it reported. Mirrors `DocumentStateView` in
  * crates/dageist-tauri/src/document.rs.
  */
 export interface DocumentStateView {
   /** Goes up by one with each edit, from the milliseconds since the Unix epoch when the host started. An edit carries the revision it was made against. */
   readonly revision: number;
+  /** The revision of the graph whose inputs the report was made from. A report made at an older one than a window has seen is not drawn. */
+  readonly graphRevision: number;
   readonly document: DocumentView;
   readonly run: RunView;
 }

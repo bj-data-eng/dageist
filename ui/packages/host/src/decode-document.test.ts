@@ -45,6 +45,7 @@ describe('the document the host holds for the document-timing node', () => {
 
   it('is at its first revision, with the twelve steps in order and what running them reported', () => {
     expect(held.revision).toBe(1);
+    expect(held.graphRevision).toBe(0);
     expect(held.document.steps.map((step) => step.id)).toEqual([
       'sort',
       'step_index',
@@ -143,6 +144,7 @@ describe('what the host answers for an edit that was made', () => {
     expect(answer.status).toBe('edited');
     if (answer.status !== 'edited') return;
     expect(answer.revision).toBe(2);
+    expect(answer.graphRevision).toBe(0);
     expect(answer.document.steps.map((step) => step.id)).toEqual(['sort', 'head', 'earlier']);
     expect(answer.run.steps).toHaveLength(3);
     // A new `head` is given nothing: Polars takes its five rows.
@@ -207,6 +209,18 @@ describe('a document or an answer that is not what the host sends', () => {
     );
     expect(refusal(decodeDocumentState, replaced(state, ['revision'], -1)).message).toBe(
       '$.revision: must be a whole number from 0, not -1',
+    );
+  });
+
+  it('is refused where the graph revision is missing or is not a count', () => {
+    expect(refusal(decodeDocumentState, without(state, [], 'graphRevision')).message).toBe(
+      '$: is missing the field "graphRevision"',
+    );
+    expect(refusal(decodeDocumentState, replaced(state, ['graphRevision'], 'x')).path).toBe(
+      '$.graphRevision',
+    );
+    expect(refusal(decodeEditAnswer, without(edited, [], 'graphRevision')).message).toBe(
+      '$: is missing the field "graphRevision"',
     );
   });
 
