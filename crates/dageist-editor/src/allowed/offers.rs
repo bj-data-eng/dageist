@@ -13,8 +13,8 @@ use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{EngineError, Refusal};
 
 use chosen::Chosen;
-use dageist_catalog::allowed::Representative;
 use dageist_catalog::allowed::table::Shape;
+use dageist_catalog::allowed::{Context, Position, Representative};
 use judge::{JudgeError, judge};
 use outcome::{Offer, Verdict};
 use place::{After, OfferPlace};
@@ -136,7 +136,9 @@ pub fn wrapped_parameter(entry: &'static Entry) -> Option<&'static Parameter> {
 
 /// Whether the function `entry` may start an expression that holds, as its first value, the chain
 /// that has come to `chain`: the function stands where the chain starts and is given a value of
-/// what the chain has so far, for the parameter [`wrapped_parameter`] names.
+/// what the chain has so far, for the parameter [`wrapped_parameter`] names. Where the function holds
+/// that parameter in a position of its own, as `polars.when` holds its test, the chain is also judged
+/// as an expression that ends there.
 ///
 /// # Errors
 ///
@@ -146,7 +148,7 @@ pub fn wrap(
     chain: &OfferPlace,
     questions: QuestionContext<'_>,
 ) -> Result<Verdict, EngineError> {
-    let After::Value { dtype, .. } = chain.after() else {
+    let After::Value { dtype, shape } = chain.after() else {
         return Ok(Verdict::Refused(Refusal::structure(
             "there is no value yet to put in a function",
         )));
@@ -159,12 +161,40 @@ pub fn wrap(
     };
     let place = OfferPlace::new(chain.context(), After::Start);
     let given = [(parameter.name(), dtype)];
-    offer(
+    let verdict = offer(
         entry,
         &place,
         &Chosen::default().with_arguments(&given),
         questions,
-    )
+    )?;
+    let Some(Position::Nested(nested)) =
+        Position::of_parameter(entry.id().as_str(), parameter.name())
+    else {
+        return Ok(verdict);
+    };
+    if !verdict.is_allowed() {
+        return Ok(verdict);
+    }
+    // The chain is all the parameter holds, so it ends there: a condition's test must give a
+    // `Boolean`, which the tables say of a value of its dtype in that position.
+    let inside = OfferPlace::new(
+        Context::inside(chain.context().outer(), nested),
+        After::Start,
+    );
+    let held = match shape {
+        Shape::Many => match dageist_catalog::entry("polars.col") {
+            Some(column) => offer(column, &inside, &Chosen::default().giving(dtype), questions)?,
+            None => Verdict::Refused(Refusal::structure("the catalogue has no polars.col")),
+        },
+        other => offer_input(&inside, dtype, other, questions)?,
+    };
+    Ok(match held {
+        Verdict::Allowed(allowance) => match allowance.can_end().refusal() {
+            Some(refusal) => Verdict::Refused(refusal.clone()),
+            None => verdict,
+        },
+        refused @ Verdict::Refused(_) => refused,
+    })
 }
 
 /// Every function that starts an expression, offered or refused as the one that holds the chain

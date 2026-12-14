@@ -481,11 +481,13 @@
     {
       "entry": "polars.when",
       "verdict": {
-        "kind": "allowed",
-        "result": null,
-        "shape": "many",
-        "ending": {
-          "kind": "allowed"
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "rule",
+            "rule": "condition-predicate-is-boolean"
+          },
+          "reason": "a condition's predicate must be Boolean"
         }
       }
     },

@@ -627,3 +627,25 @@ fn a_function_is_refused_where_the_chain_has_no_value_yet() {
         );
     }
 }
+
+#[test]
+fn a_condition_holds_a_chain_as_its_test_only_where_the_chain_gives_a_boolean() {
+    let number = wraps(&select_after(Representative::Int64));
+    let boolean = wraps(&select_after(Representative::Boolean));
+    let when = |offered: &[crate::allowed::Offer]| {
+        offered
+            .iter()
+            .find(|offer| offer.entry().id().as_str() == "polars.when")
+            .map(|offer| offer.verdict().clone())
+            .expect("an offer of when")
+    };
+    let refusal = when(&number)
+        .refusal()
+        .cloned()
+        .expect("a number is no test");
+    assert_eq!(
+        refusal.source(),
+        RefusalSource::Rule(Rule::ConditionPredicateIsBoolean)
+    );
+    assert!(when(&boolean).is_allowed(), "{:?}", when(&boolean));
+}
