@@ -319,8 +319,8 @@ by David Tolnay, under your choice of either license:
 * License: [MIT License](licenses/syn/LICENSE-MIT)
 * Homepage: [syn](https://github.com/dtolnay/syn)
 
-This product depends on tauri 2.12.5 and its build-time companion tauri-build
-2.7.4, distributed by the Tauri Programme within The Commons Conservancy, under
+This product depends on tauri 2.12.7 and its build-time companion tauri-build
+2.7.6, distributed by the Tauri Programme within The Commons Conservancy, under
 your choice of either license:
 
 * License: [Apache License 2.0](licenses/tauri/LICENSE-APACHE-2.0)
