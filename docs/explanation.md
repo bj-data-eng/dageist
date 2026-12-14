@@ -4814,7 +4814,8 @@ engine. The decisions below are the ones the core is expected to carry.
   expressions and an entry of pairs, as in Rename, is dragged by the first
   word it is written with to another place among those in view, and a ticked
   row of a list of fields is dragged among the ticked rows, which the list
-  shows first in the order the document holds them. Each drop is one edit of
+  works out when it opens, first in the order the document holds them, and
+  ticking or unticking leaves every row where it is. Each drop is one edit of
   the engine, `moveItem` or `moveEntry`, and what a sort keeps for each key,
   such as its descending flags, moves with it.
 - **Signs as they are typed.** The code face is set without ligatures, so
