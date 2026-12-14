@@ -138,6 +138,8 @@ pub enum SummaryWord {
     PivotedOn,
     /// One rename: the name it was and the name it becomes.
     Renamed,
+    /// A cast of one dtype for every column: the dtype.
+    EveryColumn,
     /// A comparison: the field, the sign and the value.
     Compared,
     /// A field that is not picked yet.
@@ -170,7 +172,7 @@ pub enum SummaryWord {
 
 impl SummaryWord {
     /// Every word, in the order a language file lists them.
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 22] = [
         Self::NoFields,
         Self::Fields,
         Self::SortedBy,
@@ -178,6 +180,7 @@ impl SummaryWord {
         Self::JoinedOn,
         Self::PivotedOn,
         Self::Renamed,
+        Self::EveryColumn,
         Self::Compared,
         Self::Field,
         Self::Name,
@@ -205,6 +208,7 @@ impl SummaryWord {
             Self::JoinedOn => "joined_on",
             Self::PivotedOn => "pivoted_on",
             Self::Renamed => "renamed",
+            Self::EveryColumn => "every_column",
             Self::Compared => "compared",
             Self::Field => "field",
             Self::Name => "name",
@@ -231,6 +235,7 @@ impl SummaryWord {
             Self::JoinedOn => &["table", "fields"],
             Self::PivotedOn => &["field"],
             Self::Renamed => &["from", "to"],
+            Self::EveryColumn => &["dtype"],
             Self::Compared => &["field", "sign", "value"],
             Self::NoFields
             | Self::Field
@@ -290,6 +295,11 @@ pub enum SummaryPhrase<'a> {
         /// The name it becomes.
         to: &'a str,
     },
+    /// See [`SummaryWord::EveryColumn`].
+    EveryColumn {
+        /// The dtype every column is cast to.
+        dtype: &'a str,
+    },
     /// See [`SummaryWord::Compared`].
     Compared {
         /// The field.
@@ -342,6 +352,7 @@ impl SummaryPhrase<'_> {
             Self::JoinedOn { .. } => SummaryWord::JoinedOn,
             Self::PivotedOn { .. } => SummaryWord::PivotedOn,
             Self::Renamed { .. } => SummaryWord::Renamed,
+            Self::EveryColumn { .. } => SummaryWord::EveryColumn,
             Self::Compared { .. } => SummaryWord::Compared,
             Self::Field => SummaryWord::Field,
             Self::Name => SummaryWord::Name,
@@ -372,6 +383,7 @@ impl SummaryPhrase<'_> {
                 vec![("table", table.to_owned()), ("fields", fields.to_owned())]
             }
             Self::PivotedOn { field } => vec![("field", field.to_owned())],
+            Self::EveryColumn { dtype } => vec![("dtype", (*dtype).to_owned())],
             Self::Renamed { from, to } => {
                 vec![("from", from.to_owned()), ("to", to.to_owned())]
             }

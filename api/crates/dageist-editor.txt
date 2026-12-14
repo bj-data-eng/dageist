@@ -239,6 +239,8 @@ pub dageist_editor::catalog::SummaryPhrase::Compared::sign: &'a str
 pub dageist_editor::catalog::SummaryPhrase::Compared::value: &'a str
 pub dageist_editor::catalog::SummaryPhrase::Condition
 pub dageist_editor::catalog::SummaryPhrase::Equal
+pub dageist_editor::catalog::SummaryPhrase::EveryColumn
+pub dageist_editor::catalog::SummaryPhrase::EveryColumn::dtype: &'a str
 pub dageist_editor::catalog::SummaryPhrase::Field
 pub dageist_editor::catalog::SummaryPhrase::Fields
 pub dageist_editor::catalog::SummaryPhrase::Fields::count: usize
@@ -271,6 +273,7 @@ pub dageist_editor::catalog::SummaryWord::AtMost
 pub dageist_editor::catalog::SummaryWord::Compared
 pub dageist_editor::catalog::SummaryWord::Condition
 pub dageist_editor::catalog::SummaryWord::Equal
+pub dageist_editor::catalog::SummaryWord::EveryColumn
 pub dageist_editor::catalog::SummaryWord::Field
 pub dageist_editor::catalog::SummaryWord::Fields
 pub dageist_editor::catalog::SummaryWord::Greater
@@ -287,7 +290,7 @@ pub dageist_editor::catalog::SummaryWord::SortedBy
 pub dageist_editor::catalog::SummaryWord::Value
 pub dageist_editor::catalog::SummaryWord::Worked
 impl dageist_editor::catalog::SummaryWord
-pub const dageist_editor::catalog::SummaryWord::ALL: [Self; 21]
+pub const dageist_editor::catalog::SummaryWord::ALL: [Self; 22]
 pub const fn dageist_editor::catalog::SummaryWord::key(self) -> &'static str
 pub const fn dageist_editor::catalog::SummaryWord::places(self) -> &'static [&'static str]
 pub enum dageist_editor::catalog::WordsError

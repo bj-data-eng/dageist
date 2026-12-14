@@ -372,5 +372,12 @@ fn any_other_step_is_said_by_the_first_thing_it_is_given_that_is_not_a_flag() {
         ),
         "a"
     );
+    assert_eq!(
+        said(
+            "LazyFrame.cast",
+            json!({ "dtypes": { "dtype": "Float64" } })
+        ),
+        "every column → Float64"
+    );
     assert_eq!(said("LazyFrame.reverse", json!({})), "");
 }
