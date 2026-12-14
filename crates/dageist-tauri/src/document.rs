@@ -215,11 +215,15 @@ pub fn document_view(document: &Document) -> DocumentView {
     }
 }
 
-/// What a window needs to draw the node's steps: the document, the revision it is at, and what
-/// running it reported.
+/// What a window needs to draw the node's steps: the document, the revision it is at, the
+/// revision of the graph the report was made at, and what running it reported.
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DocumentStateView {
     revision: u64,
+    /// The revision of the graph whose inputs the report was made from. A window that has seen a
+    /// newer graph revision does not take a report made at an older one.
+    graph_revision: u64,
     document: DocumentView,
     run: RunView,
 }
@@ -1083,6 +1087,7 @@ fn prepared_state(
     Ok((
         DocumentStateView {
             revision,
+            graph_revision: snapshot.session.graph_revision(),
             document: document_view(document),
             run,
         },

@@ -11,9 +11,9 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { Panel, singleFlight } from '@dageist/design';
 import type { Host, NodeView } from '@dageist/host';
 
+import { catalogueOf } from './catalogueOf';
 import { FailureNotice } from './FailureNotice';
 import type { Catalogue } from './model/catalogue';
-import { indexCatalogue } from './model/catalogue';
 import type { FailureView } from './model/failure';
 import { failureOf, restartEngine } from './model/failure';
 
@@ -71,7 +71,8 @@ export interface EngineProviderProps {
 
 /**
  * Fetches the catalogue and the inputs of the transform `node` from `host` and draws `children`
- * once they are there.
+ * once they are there. The catalogue is fetched once per host; the inputs are fetched again at each
+ * revision of the graph.
  */
 export function EngineProvider({
   host,
@@ -87,13 +88,14 @@ export function EngineProvider({
   const fetchParts = useCallback((): void => {
     newest.current += 1;
     const mine = newest.current;
-    Promise.all([host.operationCatalogue(), host.nodeInputs(id)])
-      .then(([view, node]) => {
+    // The catalogue is asked of the host once; only the inputs are asked again.
+    Promise.all([catalogueOf(host), host.nodeInputs(id)])
+      .then(([catalogue, node]) => {
         if (mine !== newest.current) return;
         setFetched({
           host,
           graph,
-          outcome: { state: 'ready', parts: { host, catalogue: indexCatalogue(view), node } },
+          outcome: { state: 'ready', parts: { host, catalogue, node } },
         });
       })
       .catch((error: unknown) => {

@@ -70,6 +70,8 @@ export function useEditor(host: Host, node: string, graph: number): Editor {
   const [failure, setFailure] = useState<FailureView | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const session = useRef<Session | null>(null);
+  // The graph revision the window has loaded the document at, which a session made later starts from.
+  const loadedAt = useRef(graph);
 
   useEffect(() => {
     const made = createSession(
@@ -88,6 +90,7 @@ export function useEditor(host: Host, node: string, graph: number): Editor {
       },
     );
     session.current = made;
+    made.seeGraph(loadedAt.current);
     void made.load();
     const stop = host.listen(TOPIC, (message) => {
       if (typeof message !== 'object' || message === null) return;
@@ -114,10 +117,10 @@ export function useEditor(host: Host, node: string, graph: number): Editor {
 
   // What the steps run on is what the graph binds to them, so a changed graph is a changed report:
   // the document is asked for again at each revision of the graph after the one it was loaded at.
-  const loadedAt = useRef(graph);
   useEffect(() => {
     if (loadedAt.current === graph) return;
     loadedAt.current = graph;
+    session.current?.seeGraph(graph);
     void session.current?.load();
   }, [graph]);
 

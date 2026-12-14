@@ -322,9 +322,10 @@ const readProblem: Decode<ProblemView> = readTagged<ProblemView>('kind', {
 });
 
 const readState: Decode<DocumentStateView> = readRecord(
-  ['revision', 'document', 'run'],
+  ['revision', 'graphRevision', 'document', 'run'],
   (fields, path) => ({
     revision: readField(fields, path, 'revision', readCount),
+    graphRevision: readField(fields, path, 'graphRevision', readCount),
     document: readField(fields, path, 'document', readDocument),
     run: readField(fields, path, 'run', readRun),
   }),
@@ -332,10 +333,11 @@ const readState: Decode<DocumentStateView> = readRecord(
 
 const readEditAnswer: Decode<EditAnswerView> = readTagged<EditAnswerView>('status', {
   edited: {
-    fields: ['revision', 'document', 'run'],
+    fields: ['revision', 'graphRevision', 'document', 'run'],
     read: (fields, path) => ({
       status: 'edited',
       revision: readField(fields, path, 'revision', readCount),
+      graphRevision: readField(fields, path, 'graphRevision', readCount),
       document: readField(fields, path, 'document', readDocument),
       run: readField(fields, path, 'run', readRun),
     }),

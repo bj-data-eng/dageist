@@ -6,7 +6,9 @@
  * step the person never saw. An action that is several edits is sent as one request, which the host
  * makes whole or not at all. What the host says of the document is
  * taken whatever revision it is at, since a host that has been restarted is at a lower one; only an
- * answer that a later request has overtaken is dropped.
+ * answer that a later request has overtaken is dropped. An answer to an edit made at an older
+ * revision of the graph than the session has seen is not drawn either: its report was made from
+ * inputs that are no longer the transform's, so the document is asked for again.
  */
 
 import type { DocumentStateView, EditAnswerView, EditRequest, ProblemView } from '@dageist/host';
@@ -15,6 +17,7 @@ import { HostError } from '@dageist/host';
 import { handlingOf } from './model/edits';
 import type { FailureView } from './model/failure';
 import { failureOf } from './model/failure';
+import { isOlderThanSeen, newestSeen } from './model/graphRevisions';
 
 /** What an action came to, for the part of the editor that did it. */
 export type Sent =
@@ -72,6 +75,8 @@ export interface Session {
    * all of them are made or none is. `null` is for a window that has no document yet.
    */
   readonly act: (drawn: number | null, edits: Action) => Promise<Sent>;
+  /** Says that the graph is at `revision`, which a report made at an older one is not drawn after. */
+  readonly seeGraph: (revision: number) => void;
   /** Says that another window has made the document be at `said`. */
   readonly heard: (said: number) => void;
   /** Ends the session: its window is gone and is told nothing more. */
@@ -92,6 +97,8 @@ const CHANGED_SINCE = 'The steps changed since you did this, so it was not done.
 /** Opens the session of one window over `port`, which tells `listener` what it learns. */
 export function createSession(port: SessionPort, listener: SessionListener): Session {
   let held: number | null = null;
+  // The newest revision of the graph the window has been told of or been sent a report at.
+  let graphSeen: number | null = null;
   let open = true;
   // Counts the requests whose answers decide what the window holds: a request for the document, and
   // an answer to an edit. An answer to a request for the document counts only if nothing came
@@ -103,6 +110,7 @@ export function createSession(port: SessionPort, listener: SessionListener): Ses
 
   const hold = (state: DocumentStateView): void => {
     held = state.revision;
+    graphSeen = newestSeen(graphSeen, state.graphRevision);
     if (!open) return;
     listener.held(state);
     listener.failure(null);
@@ -146,6 +154,13 @@ export function createSession(port: SessionPort, listener: SessionListener): Ses
           message: answer.message,
         };
       }
+      if (isOlderThanSeen(answer.graphRevision, graphSeen)) {
+        // The edit was made, but its report is of inputs the graph has since changed: the other
+        // windows are told, and this one asks for the document at the graph it has seen.
+        listener.edited(answer.revision);
+        await load();
+        return { status: 'edited', state: answer };
+      }
       stamp += 1;
       hold(answer);
       listener.edited(answer.revision);
@@ -173,6 +188,9 @@ export function createSession(port: SessionPort, listener: SessionListener): Ses
       );
       queue = next;
       return next;
+    },
+    seeGraph: (revision) => {
+      graphSeen = newestSeen(graphSeen, revision);
     },
     heard: (said) => {
       if (said !== held) void load();

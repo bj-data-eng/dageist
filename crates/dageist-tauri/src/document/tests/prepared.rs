@@ -240,6 +240,10 @@ fn a_failed_foreground_report_leaves_its_seed_unpublished() {
     let state = crate::document::document_state_view(&fixture.workspace, fixture.target.as_str())
         .expect("the document can be reported by a new request");
     assert_eq!(state.revision, revision);
+    assert_eq!(
+        state.graph_revision,
+        fixture.workspace.snapshot().graph_revision()
+    );
     let ready = fixture
         .ready()
         .expect("a successful read publishes its seed");
@@ -269,5 +273,11 @@ fn an_accepted_edit_can_publish_its_foreground_seed() {
         panic!("the edit should be accepted: {answer:?}");
     };
     assert_eq!(state.revision, revision + 1);
+    assert_eq!(
+        state.graph_revision,
+        fixture.workspace.snapshot().graph_revision()
+    );
+    let json = serde_json::to_value(&state).expect("the state serializes");
+    assert_eq!(json["graphRevision"], state.graph_revision);
     assert!(fixture.ready().is_some());
 }
