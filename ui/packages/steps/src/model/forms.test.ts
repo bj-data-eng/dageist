@@ -54,24 +54,32 @@ describe('what turns one form into the other', () => {
     const [toOne, toPairs] = formChoices(pairs(['id', 'Int64'], ['amount', 'Float64']), listed);
     expect(toOne).toMatchObject({
       form: 'one',
-      label: 'Cast every column to one dtype',
+      label: 'every column, one dtype',
       held: false,
       request: { kind: 'dtype', name: 'Int64' },
       reason: null,
     });
     expect(toPairs).toMatchObject({
       form: 'pairs',
-      label: 'Cast each column on its own',
+      label: 'each column on its own',
       held: true,
     });
   });
 
-  it('starts one dtype for every column with the first dtype the engine lists when no entry holds one', () => {
-    expect(formChoices({ kind: 'pairs', entries: [] }, listed)[0]?.request).toEqual({
+  it('starts one dtype for every column with String when no entry holds one, wherever the engine lists it', () => {
+    const first = ['Boolean', 'Int64', 'String'];
+    expect(formChoices({ kind: 'pairs', entries: [] }, first)[0]?.request).toEqual({
       kind: 'dtype',
       name: 'String',
     });
     expect(formChoices(undefined, listed)[0]?.request).toEqual({ kind: 'dtype', name: 'String' });
+  });
+
+  it('starts one dtype with the first the engine lists where it does not list String', () => {
+    expect(formChoices(undefined, ['Boolean', 'Int64'])[0]?.request).toEqual({
+      kind: 'dtype',
+      name: 'Boolean',
+    });
   });
 
   it('cannot start one dtype where the engine lists none', () => {

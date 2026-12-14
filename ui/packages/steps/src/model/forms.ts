@@ -35,17 +35,20 @@ interface FormWords {
   readonly note: string;
 }
 
+/** The dtype every dtype can be cast to. */
+const TEXT_DTYPE = 'String';
+
 /** The words of the forms of a parameter of columns and dtypes. */
 const DTYPE_WORDS: Readonly<Record<Form, FormWords>> = {
   pairs: {
     name: 'each column',
-    label: 'Cast each column on its own',
-    note: 'a dtype for each column that is named',
+    label: 'each column on its own',
+    note: 'a dtype for each',
   },
   one: {
     name: 'every column',
-    label: 'Cast every column to one dtype',
-    note: 'one dtype for all of them',
+    label: 'every column, one dtype',
+    note: 'the same for all',
   },
 };
 
@@ -83,10 +86,15 @@ function firstDtype(argument: ArgumentView | undefined): string | null {
   return null;
 }
 
+/** Returns the dtype a cast of every column starts with where none is held: text, or else the first dtype the engine lists. */
+function fallbackDtype(listed: readonly string[]): string | null {
+  return listed.includes(TEXT_DTYPE) ? TEXT_DTYPE : (listed[0] ?? null);
+}
+
 /**
  * Returns the two forms of the parameter, each as the row that holds the parameter in it. Pairs to
- * one dtype starts with the dtype of the first entry that has one, or else the first dtype the
- * engine lists; one dtype to pairs starts with no entries, since a dtype for every column does not
+ * one dtype starts with the dtype of the first entry that has one, or else `String` where the
+ * engine lists it and the first dtype it lists where not; one dtype to pairs starts with no entries, since a dtype for every column does not
  * name a column.
  */
 export function formChoices(
@@ -94,7 +102,7 @@ export function formChoices(
   listedDtypes: readonly string[],
 ): readonly FormChoice[] {
   const now = formOf(argument);
-  const start = firstDtype(argument) ?? listedDtypes[0] ?? null;
+  const start = firstDtype(argument) ?? fallbackDtype(listedDtypes);
   const dtype: ValueRequest | null = start === null ? null : wordArgument({ kind: 'dtype' }, start);
   const pairs: ValueRequest = { kind: 'pairs', entries: [] };
   return [
