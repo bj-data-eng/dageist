@@ -2964,10 +2964,11 @@ elsewhere ([Literal::shown](../crates/dageist-editor/src/allowed/literal.rs)):
   writes it, so a text in a list is quoted and escaped. That is the reading of a
   typed list. A list a document holds reaches the view item by item, as any value
   does, and the view lays it out: the first five items and a count of those that
-  follow, `[1, 2, 3, 4, 5, … 2 more]`. A number keeps the engine's words and a flag
-  is `True` or `False`. A text is drawn as a text block is, as it is between
-  quotation marks of the editor's own, and one longer than 24 characters is cut
-  with an ellipsis so that a line keeps its room.
+  follow, `[1, 2, 3, 4, 5, … 2 more]`, drawn in the colour of a value. A number
+  keeps the engine's words, and a flag is `True`, `False` or, where it holds none,
+  `None`. A text is its words as they are, between quotation marks the view writes
+  into the line and with nothing escaped, as a text block holds them; one longer
+  than 24 characters is cut with an ellipsis so that the line keeps its room.
 
 The comparisons a test makes are the catalogue's entries `Expr.eq`, `Expr.ne`,
 `Expr.gt`, `Expr.ge`, `Expr.lt` and `Expr.le`, which the engine lists in the order
