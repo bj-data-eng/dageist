@@ -42,7 +42,11 @@ export function isDrawn(control: ParameterControl): boolean {
     case 'many':
       return control.each.control !== 'none';
     case 'pairs':
-      return control.key.control !== 'none' && control.value.control !== 'none';
+      return (
+        control.key.control !== 'none' &&
+        control.value.control !== 'none' &&
+        control.orOne?.control !== 'none'
+      );
     case 'perItem':
       return control.each !== 'none';
     default:

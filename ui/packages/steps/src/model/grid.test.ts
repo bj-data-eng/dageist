@@ -340,7 +340,8 @@ describe('a gap that is found and not declared, or declared and not found', () =
           kind: {
             kind: 'pairs',
             key: { kind: 'column' },
-            value: { kind: 'pairs', key: { kind: 'column' }, value: { kind: 'flag' } },
+            value: { kind: 'pairs', key: { kind: 'column' }, value: { kind: 'flag' }, orOne: null },
+            orOne: null,
           },
         },
       ],

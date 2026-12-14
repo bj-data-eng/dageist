@@ -96,6 +96,10 @@ enum KindView {
     Pairs {
         key: Box<KindView>,
         value: Box<KindView>,
+        /// The kind of the one argument that may stand for every entry, where the parameter also
+        /// takes one: `cast`'s `dtypes` takes one dtype for every column.
+        #[serde(rename = "orOne")]
+        or_one: Option<Box<KindView>>,
     },
 }
 
@@ -475,14 +479,17 @@ fn kind_of(
         },
         Kind::Table => KindView::Table,
         Kind::Path => KindView::Path,
-        // The view draws the pairs; the dtype of every column is read and kept as it is written.
+        // Pairs of a column and a dtype, or one dtype for every column, which the view draws as a
+        // form of its own.
         Kind::ColumnDtypes => KindView::Pairs {
             key: Box::new(kind_of(entry, parameter, Kind::Column, words)?),
             value: Box::new(kind_of(entry, parameter, Kind::Dtype, words)?),
+            or_one: Some(Box::new(kind_of(entry, parameter, Kind::Dtype, words)?)),
         },
         Kind::Pairs(key, value) => KindView::Pairs {
             key: Box::new(kind_of(entry, parameter, *key, words)?),
             value: Box::new(kind_of(entry, parameter, *value, words)?),
+            or_one: None,
         },
     })
 }
@@ -900,7 +907,18 @@ mod tests {
             json!({
                 "kind": "pairs",
                 "key": { "kind": "column" },
-                "value": { "kind": "expression" }
+                "value": { "kind": "expression" },
+                "orOne": null
+            })
+        );
+        // `LazyFrame.cast(dtypes)`: a dtype for each column, or one dtype for every column.
+        assert_eq!(
+            parameter(&view(), "LazyFrame.cast", "dtypes")["kind"],
+            json!({
+                "kind": "pairs",
+                "key": { "kind": "column" },
+                "value": { "kind": "dtype" },
+                "orOne": { "kind": "dtype" }
             })
         );
     }

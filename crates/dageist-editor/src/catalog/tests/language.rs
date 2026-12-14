@@ -325,6 +325,7 @@ fn one_phrase_of_each() -> Vec<SummaryPhrase<'static>> {
         },
         SummaryPhrase::PivotedOn { field: "a" },
         SummaryPhrase::Renamed { from: "a", to: "b" },
+        SummaryPhrase::EveryColumn { dtype: "Int64" },
         SummaryPhrase::Compared {
             field: "a",
             sign: "==",
@@ -378,6 +379,10 @@ fn every_summary_word_has_a_phrase_that_fills_exactly_its_places() {
     assert_eq!(
         words.say(SummaryPhrase::Renamed { from: "a", to: "b" }),
         "a → b"
+    );
+    assert_eq!(
+        words.say(SummaryPhrase::EveryColumn { dtype: "Float64" }),
+        "every column → Float64"
     );
     assert_eq!(words.say(SummaryPhrase::Separator), ", ");
 }

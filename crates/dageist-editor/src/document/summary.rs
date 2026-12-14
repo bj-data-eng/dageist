@@ -77,6 +77,15 @@ impl Step {
                 })
             }
             "LazyFrame.rename" => say.renames(call.argument("mapping")),
+            // One dtype for every column is said as it reads in the editor; pairs are said by
+            // the columns they name, as any other step given pairs is.
+            "LazyFrame.cast" => match call.argument("dtypes") {
+                Some(Value::Dtype(dtype)) => say.phrase(SummaryPhrase::EveryColumn {
+                    dtype: &dtype.to_string(),
+                }),
+                Some(other) => say.given(other),
+                None => String::new(),
+            },
             "LazyFrame.join" => {
                 let table = match call.argument("other") {
                     Some(Value::Table(name)) => name.clone(),

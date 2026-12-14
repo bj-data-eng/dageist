@@ -138,6 +138,8 @@ export function argumentFits(control: ParameterControl, value: ArgumentView): st
       }
       return null;
     case 'pairs': {
+      // One argument for every entry, where the parameter takes one.
+      if (control.orOne !== null && value.kind !== 'pairs') return oneFits(control.orOne, value);
       if (value.kind !== 'pairs') return `a ${value.kind}, where entries are drawn`;
       for (const entry of value.entries) {
         const problem = oneFits(control.key, entry.key) ?? oneFits(control.value, entry.value);

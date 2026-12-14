@@ -75,6 +75,7 @@ import {
 } from './model/doc';
 import { parameterSegment } from './model/doc';
 import { handlingOf } from './model/edits';
+import { formChoices, formName, formOf, takesBothForms } from './model/forms';
 import { findColumn } from './model/frame';
 import type { Dtype, Frame } from './model/frame';
 import { findInput } from './model/inputs';
@@ -978,6 +979,81 @@ function ManyDrawing({ parameter, argument, path, around }: ListProps): React.JS
   );
 }
 
+/**
+ * Draws the word that names which form a parameter of pairs that also takes one argument holds,
+ * such as `every column` for a cast of one dtype. Its list turns the parameter into the other form.
+ */
+function FormSlot({
+  parameter,
+  argument,
+  path,
+}: {
+  readonly parameter: ParameterView;
+  readonly argument: ArgumentView | undefined;
+  readonly path: Path;
+}): React.JSX.Element {
+  const edits = useStepEdits();
+  const { listedDtypes } = useCatalogue().view;
+  const choices = formChoices(argument, listedDtypes);
+  return (
+    <Slot
+      label={formName(formOf(argument))}
+      tone="ink"
+      look="plain"
+      describedAs={`${describe(parameter)}, which form it holds`}
+      placeholder="Search"
+      offers={(typed) => [
+        titled(
+          null,
+          choices
+            .filter((choice) => matches(typed, choice.label, choice.note))
+            .map((choice) =>
+              offer(
+                choice.label,
+                'ink',
+                choice.note,
+                () => {
+                  if (!choice.held && choice.request !== null) {
+                    void edits.setArgument(path, choice.request);
+                  }
+                },
+                { id: `form:${choice.form}`, ticked: choice.held, reason: choice.reason },
+              ),
+            ),
+        ),
+      ]}
+    />
+  );
+}
+
+/** Draws the one dtype a parameter holds for every entry: after the word that says so, a dtype chosen from the list. */
+function EveryDrawing({
+  parameter,
+  argument,
+  path,
+}: {
+  readonly parameter: ParameterView;
+  readonly argument: ArgumentView | undefined;
+  readonly path: Path;
+}): React.JSX.Element {
+  const edits = useStepEdits();
+  const step = useStepAt();
+  return (
+    <>
+      <FormSlot parameter={parameter} argument={argument} path={path} />
+      <Word>{pairsJoiner(parameter)}</Word>
+      <DtypeDrawing
+        describedAs={`${describe(parameter)}, the dtype of every column`}
+        openId={freshKey(step.id, path)}
+        value={wordOf(argument)}
+        onChange={(word) => {
+          void edits.setArgument(path, wordArgument({ kind: 'dtype' }, word));
+        }}
+      />
+    </>
+  );
+}
+
 /** Draws the entries of a `pairs` parameter: the key of each beside its value. */
 function PairsDrawing({ parameter, argument, path, around }: ListProps): React.JSX.Element {
   const fresh = useContext(FreshContext);
@@ -1364,8 +1440,15 @@ export function ParameterDrawing({
       );
       break;
     case 'pairs':
-      drawing = (
+      drawing = !takesBothForms(parameter) ? (
         <PairsDrawing parameter={parameter} argument={argument} path={path} around={around} />
+      ) : formOf(argument) === 'one' ? (
+        <EveryDrawing parameter={parameter} argument={argument} path={path} />
+      ) : (
+        <>
+          <FormSlot parameter={parameter} argument={argument} path={path} />
+          <PairsDrawing parameter={parameter} argument={argument} path={path} around={around} />
+        </>
       );
       break;
     case 'columns':

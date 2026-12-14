@@ -251,6 +251,14 @@ describe('the catalogue the host sends', () => {
       kind: 'pairs',
       key: { kind: 'column' },
       value: { kind: 'expression' },
+      orOne: null,
+    });
+    // `cast` takes pairs of a column and a dtype, or one dtype for every column.
+    expect(parameter('LazyFrame.cast', 'dtypes')?.kind).toEqual({
+      kind: 'pairs',
+      key: { kind: 'column' },
+      value: { kind: 'dtype' },
+      orOne: { kind: 'dtype' },
     });
     // `LazyFrame.join(other, ...)` has no default, which Python writes as nothing.
     expect(parameter('LazyFrame.join', 'other')).toMatchObject({

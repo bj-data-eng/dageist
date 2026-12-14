@@ -82,12 +82,18 @@ const readKind: Decode<KindView> = readTagged<KindView>('kind', {
   table: { fields: [], read: () => ({ kind: 'table' }) },
   path: { fields: [], read: () => ({ kind: 'path' }) },
   pairs: {
-    fields: ['key', 'value'],
+    fields: ['key', 'value', 'orOne'],
     read: (fields, path) => ({
       kind: 'pairs',
       // A pair's two sides are kinds in their own right, so a kind reads itself.
       key: readField(fields, path, 'key', (value, at) => readKind(value, at)),
       value: readField(fields, path, 'value', (value, at) => readKind(value, at)),
+      orOne: readField(
+        fields,
+        path,
+        'orOne',
+        readNullable((value, at) => readKind(value, at)),
+      ),
     }),
   },
 });

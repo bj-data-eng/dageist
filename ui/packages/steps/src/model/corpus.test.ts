@@ -17,6 +17,7 @@ import { catalogue, entryOf, grid } from '../../test-support/grid-gaps';
 import { sorted } from '../../test-support/sorted';
 import type { Catalogue } from './catalogue';
 import type { Gap } from './limits';
+import { formOf } from './forms';
 import { GAPS } from './limits';
 
 /** Reads a file of the corpus as the host wrote it. */
@@ -255,7 +256,13 @@ describe('a corpus that lacks something, or holds what the editor cannot draw', 
               kind: {
                 kind: 'pairs',
                 key: { kind: 'column' },
-                value: { kind: 'pairs', key: { kind: 'column' }, value: { kind: 'flag' } },
+                value: {
+                  kind: 'pairs',
+                  key: { kind: 'column' },
+                  value: { kind: 'flag' },
+                  orOne: null,
+                },
+                orOne: null,
               },
             }
           : parameter,
@@ -359,5 +366,19 @@ describe('a corpus that lacks something, or holds what the editor cannot draw', 
 
     expect(run.failures[0]).toContain('the editor says nothing of the step');
     expect(run.failures[0]).toContain(accepted.name);
+  });
+});
+
+describe('the corpus step that casts every column to one dtype', () => {
+  const held = PARTS.steps.documents.find((candidate) =>
+    candidate.name.includes('one dtype for every column'),
+  );
+  const call = held?.document.steps[0]?.call;
+  const dtypes = call?.arguments.find((argument) => argument.parameter === 'dtypes')?.value;
+
+  it('holds the dtypes as one dtype, which the decoder reads as a dtype and the editor draws as one form', () => {
+    expect(call?.entry).toBe('LazyFrame.cast');
+    expect(dtypes).toEqual({ kind: 'dtype', name: 'Int64' });
+    expect(formOf(dtypes)).toBe('one');
   });
 });

@@ -128,7 +128,7 @@ function kindFrom(kind: CensusKind): KindView | null {
     case 'pairs': {
       const key = kind.key === null ? null : kindFrom(kind.key);
       const value = kind.value === null ? null : kindFrom(kind.value);
-      return key === null || value === null ? null : { kind: 'pairs', key, value };
+      return key === null || value === null ? null : { kind: 'pairs', key, value, orOne: null };
     }
     default:
       return null;
