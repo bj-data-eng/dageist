@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { NULL_DASH, cellText, shownOf, valuesLine } from './values';
+import type { ArgumentView } from '@dageist/host';
+
+import { LIST_ITEMS_SHOWN, NULL_DASH, cellText, shownOf, valuesLine } from './values';
 
 describe('the values of a column as a line', () => {
   it('are the values the engine wrote, apart by commas', () => {
@@ -50,8 +52,68 @@ describe('how what is typed in is shown', () => {
     expect(shownOf({ kind: 'columns', names: ['a'] })).toBeNull();
   });
 
-  it('is nothing for a flag typed in, which the editor does not show yet (#177)', () => {
-    expect(shownOf({ kind: 'flag', value: true })).toBeNull();
+  it('is the word the engine writes for a flag, in the colour of a value and not of a text', () => {
+    expect(shownOf({ kind: 'flag', value: true })).toEqual({ text: false, shown: 'True' });
+    expect(shownOf({ kind: 'flag', value: false })).toEqual({ text: false, shown: 'False' });
+  });
+
+  it('is nothing for a flag that is unset, which leaves the choice to Polars', () => {
     expect(shownOf({ kind: 'flag', value: null })).toBeNull();
+  });
+});
+
+/** A whole number a list holds, as the engine wrote it. */
+const whole = (shown: string): ArgumentView => ({ kind: 'integer', shown });
+
+describe('how a list typed in is shown', () => {
+  it('is its values apart by commas in square brackets, as the engine wrote each', () => {
+    expect(shownOf({ kind: 'many', items: [whole('1'), whole('2'), whole('3')] })).toEqual({
+      text: false,
+      shown: '[1, 2, 3]',
+    });
+    expect(
+      shownOf({
+        kind: 'many',
+        items: [
+          { kind: 'float', shown: '2.0' },
+          { kind: 'string', value: 'a b' },
+          { kind: 'flag', value: false },
+          { kind: 'flag', value: null },
+        ],
+      }),
+    ).toEqual({ text: false, shown: '[2.0, "a b", False, None]' });
+  });
+
+  it('is two brackets for a list of nothing', () => {
+    expect(shownOf({ kind: 'many', items: [] })).toEqual({ text: false, shown: '[]' });
+  });
+
+  it('keeps the first values of a long list and counts those that follow', () => {
+    const items = ['1', '2', '3', '4', '5', '6', '7'].map(whole);
+    expect(shownOf({ kind: 'many', items })).toEqual({
+      text: false,
+      shown: '[1, 2, 3, 4, 5, … 2 more]',
+    });
+    expect(shownOf({ kind: 'many', items: items.slice(0, LIST_ITEMS_SHOWN) })).toEqual({
+      text: false,
+      shown: '[1, 2, 3, 4, 5]',
+    });
+    expect(shownOf({ kind: 'many', items: [...items, whole('8')] })?.shown).toBe(
+      '[1, 2, 3, 4, 5, … 3 more]',
+    );
+  });
+
+  it('cuts a text of a list that is longer than a word, between its quotation marks', () => {
+    const long = 'a'.repeat(40);
+    expect(shownOf({ kind: 'many', items: [{ kind: 'string', value: long }] })?.shown).toBe(
+      `["${'a'.repeat(24)}…"]`,
+    );
+  });
+
+  it('is nothing where an item is more than a number, text or flag, or a list in a list', () => {
+    expect(
+      shownOf({ kind: 'many', items: [whole('1'), { kind: 'columns', names: ['a'] }] }),
+    ).toBeNull();
+    expect(shownOf({ kind: 'many', items: [{ kind: 'many', items: [] }] })).toBeNull();
   });
 });

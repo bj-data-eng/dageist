@@ -15,6 +15,7 @@ import type {
 } from '@dageist/host';
 
 import { CONDITION_TESTS } from './catalogue';
+import { shownOf } from './values';
 
 /** The way from a step to a thing inside it, outermost first. */
 export type Path = readonly SegmentView[];
@@ -192,7 +193,7 @@ export type Shape =
   | { readonly kind: 'unset' }
   /** A field alone. */
   | { readonly kind: 'column'; readonly name: string }
-  /** A number or text typed in, alone, with the words the engine shows it as. */
+  /** A number, text, flag or list typed in, alone, with the words the engine shows it as. */
   | { readonly kind: 'literal'; readonly shown: string; readonly text: boolean }
   /** A connected input alone. */
   | { readonly kind: 'input'; readonly name: string }
@@ -214,21 +215,40 @@ export function fieldNameOf(call: CallView): string | null {
   return name !== undefined && more.length === 0 ? name : null;
 }
 
-/** A number or text typed in, as the words the editor shows it by. */
+/** A number, text, flag or list typed in, as the words the editor shows it by. */
 export type Typed = Extract<Shape, { readonly kind: 'literal' }>;
 
 /**
- * Returns the number or text a call of `polars.lit` holds alone, as it is shown, or `null` where
- * the call is another or holds a value the editor shows no word for, such as a flag.
+ * Returns the number, text, flag or list a call of `polars.lit` holds alone, as it is shown, or
+ * `null` where the call is another, holds nothing the editor shows a word for, such as a flag that
+ * is unset, or holds a list of more than numbers, texts and flags.
  */
 export function typedOf(call: CallView): Typed | null {
   if (call.entry !== LITERAL_ID || call.arguments.length !== 1) return null;
   const value = call.arguments[0]?.value;
-  if (value?.kind === 'integer' || value?.kind === 'float') {
-    return { kind: 'literal', shown: value.shown, text: false };
+  const shown = shownOf(value);
+  if (value === undefined || shown === null) return null;
+  switch (value.kind) {
+    case 'integer':
+    case 'float':
+    case 'string':
+    case 'flag':
+    case 'many':
+      return { kind: 'literal', ...shown };
+    default:
+      return null;
   }
-  if (value?.kind === 'string') return { kind: 'literal', shown: value.value, text: true };
-  return null;
+}
+
+/**
+ * Returns the list of whole numbers an argument is where a parameter that takes an expression holds
+ * the list itself, as the indices of a gather do, in the words it is shown by, or `null` where the
+ * argument is no list the editor shows a word for.
+ */
+export function listedOf(argument: ArgumentView | undefined): Typed | null {
+  if (argument?.kind !== 'many') return null;
+  const shown = shownOf(argument);
+  return shown === null ? null : { kind: 'literal', ...shown };
 }
 
 /** Returns what an expression is, in the editor's terms. */

@@ -12,6 +12,7 @@ import {
   itemSegment,
   keySegment,
   linkSegment,
+  listedOf,
   parameterSegment,
   pathKey,
   shapeOf,
@@ -101,10 +102,40 @@ describe('what an expression is, as the editor draws it', () => {
     ).toEqual({ kind: 'literal', shown: 'Company A', text: true });
   });
 
-  it('is a chain for any other literal, such as a flag, or one with another argument', () => {
+  it('is a literal, with the word of the flag or the values of the list, for a flag or a list alone', () => {
     expect(shapeOf(chain({ kind: 'call', call: lit({ kind: 'flag', value: true }) }))).toEqual({
+      kind: 'literal',
+      shown: 'True',
+      text: false,
+    });
+    expect(
+      shapeOf(
+        chain({
+          kind: 'call',
+          call: lit({
+            kind: 'many',
+            items: [
+              { kind: 'integer', shown: '1' },
+              { kind: 'integer', shown: '2' },
+            ],
+          }),
+        }),
+      ),
+    ).toEqual({ kind: 'literal', shown: '[1, 2]', text: false });
+  });
+
+  it('is a chain for a flag that is unset, a list of more than values typed in, or a literal with another argument', () => {
+    expect(shapeOf(chain({ kind: 'call', call: lit({ kind: 'flag', value: null }) }))).toEqual({
       kind: 'chain',
     });
+    expect(
+      shapeOf(
+        chain({
+          kind: 'call',
+          call: lit({ kind: 'many', items: [{ kind: 'columns', names: ['a'] }] }),
+        }),
+      ),
+    ).toEqual({ kind: 'chain' });
     expect(
       shapeOf(
         chain({
@@ -310,5 +341,25 @@ describe('the call a way reaches in a step', () => {
     // The argument itself is not a call.
     expect(callAt(stepIndex, column)).toBeNull();
     expect(callAt(stepIndex, [parameterSegment('named_exprs'), itemSegment(0)])).toBeNull();
+  });
+});
+
+describe('a list a parameter that takes an expression holds itself', () => {
+  it('is the one word of its values, as the indices of a gather are held', () => {
+    expect(
+      listedOf({
+        kind: 'many',
+        items: [
+          { kind: 'integer', shown: '0' },
+          { kind: 'integer', shown: '2' },
+        ],
+      }),
+    ).toEqual({ kind: 'literal', shown: '[0, 2]', text: false });
+  });
+
+  it('is nothing for an expression, a missing argument or a list of more than values', () => {
+    expect(listedOf(undefined)).toBeNull();
+    expect(listedOf({ kind: 'integer', shown: '1' })).toBeNull();
+    expect(listedOf({ kind: 'many', items: [{ kind: 'columns', names: ['a'] }] })).toBeNull();
   });
 });
