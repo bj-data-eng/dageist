@@ -13,7 +13,7 @@ use super::{
     Compared, Difference, Failure, LIMIT, Leniency, compare_first_values, compare_previews, order,
     settle, settle_crashed,
 };
-use crate::doc::{call, column, column_then, flag, many, named, then, whole};
+use crate::doc::{call, column, column_then, flag, integer, many, named, then, whole};
 use crate::judge::{Case, Connections};
 
 fn case_of(entry: &str, arguments: Value) -> Case {
@@ -423,6 +423,33 @@ fn the_values_of_top_k_and_bottom_k_are_in_no_order_polars_keeps() {
             "{entry}"
         );
     }
+}
+
+/// What the document of a select of `a` and a call of `entry` leaves free, with the call written as
+/// a `shuffle`: a document that the catalogue is not asked about, for the freedom a document leaves
+/// is read of its text, so that what is held is the harness's reading of a seed and not an entry.
+fn freedom_of_a_shuffle(entry: &str, arguments: Value) -> Freedom {
+    let case = select_a(vec![call(entry, arguments)]);
+    let text = case.document.write().replace(entry, "Expr.shuffle");
+    Freedom::of_steps(&text).remove(0)
+}
+
+#[test]
+fn the_values_of_a_shuffle_that_is_given_no_seed_are_in_no_order_polars_keeps() {
+    assert_eq!(
+        freedom_of_a_shuffle("Expr.reverse", json!({})).values,
+        columns(&[("a", false)])
+    );
+}
+
+#[test]
+fn the_values_of_a_shuffle_that_is_given_a_seed_are_held_to_their_order() {
+    // `rank` takes a seed, as `shuffle` does, so its document holds the argument as a seeded
+    // `shuffle` writes it.
+    assert_eq!(
+        freedom_of_a_shuffle("Expr.rank", json!({ "seed": integer(1) })).values,
+        columns(&[])
+    );
 }
 
 #[test]

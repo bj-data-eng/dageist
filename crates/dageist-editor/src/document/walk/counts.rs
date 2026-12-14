@@ -171,7 +171,7 @@ impl Walker<'_> {
         };
         if let Some(counting) = Counting::of(entry, &words) {
             // Polars gives a column that is no list or array as it is, whatever the flags, so the
-            // values of it that `list.explode` gives are the values it follows, as many and in the
+            // values of it that `explode` and `list.explode` give are the values it follows, as many and in the
             // shape they have: the table's rows stay the table's rows, and one value stays one. After a
             // list or an array they are the elements, which no count says. The walk asks this of a
             // receiver whose class it knows: after one of no class (#237) it goes blind before the

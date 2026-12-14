@@ -86,3 +86,62 @@ fn a_quantile_is_given_a_window_of_two_values_where_it_is_not_given_one() {
     assert_eq!(said, "`min_samples` (3) should be <= `window_size` (2)");
     assert!(forbids_numbers("Expr.rolling_sum", &[("min_samples", 3)]).is_none());
 }
+
+#[test]
+fn a_seed_below_nothing_is_refused_for_every_method_that_takes_a_seed() {
+    let mut taking_a_seed = Vec::new();
+    for entry in dageist_catalog::entries() {
+        if entry
+            .parameters()
+            .iter()
+            .any(|parameter| parameter.name() == "seed")
+        {
+            taking_a_seed.push(entry.id().as_str());
+        }
+    }
+    for wanted in [
+        "Expr.hash",
+        "Expr.rank",
+        "Expr.rolling_rank",
+        "Expr.rolling_rank_by",
+        "Expr.shuffle",
+    ] {
+        assert!(
+            taking_a_seed.contains(&wanted),
+            "{wanted}: {taking_a_seed:?}"
+        );
+    }
+    for entry in taking_a_seed {
+        for seed in [-1, i64::MIN] {
+            let (rule, said) = forbids_numbers(entry, &[("seed", seed)])
+                .unwrap_or_else(|| panic!("{entry} takes the seed {seed}"));
+            assert_eq!(rule, Rule::SeedIsUnsigned, "{entry}");
+            assert!(said.contains(&seed.to_string()), "{said}");
+        }
+        for seed in [0, 1, i64::MAX] {
+            assert!(
+                forbids_numbers(entry, &[("seed", seed)]).is_none(),
+                "{entry} refused the seed {seed}"
+            );
+        }
+        assert!(forbids_numbers(entry, &[]).is_none(), "{entry}");
+    }
+}
+
+#[test]
+fn a_rolling_rank_given_a_seed_below_nothing_and_more_samples_than_its_window_is_refused_for_the_seed()
+ {
+    let (rule, said) = forbids_numbers(
+        "Expr.rolling_rank",
+        &[("window_size", 2), ("min_samples", 3), ("seed", -1)],
+    )
+    .expect("refused");
+    assert_eq!(rule, Rule::SeedIsUnsigned);
+    assert!(said.contains("-1"), "{said}");
+    let (rule, _) = forbids_numbers(
+        "Expr.rolling_rank",
+        &[("window_size", 2), ("min_samples", 3), ("seed", 1)],
+    )
+    .expect("refused");
+    assert_eq!(rule, Rule::RollingMinSamplesFitsTheWindow);
+}

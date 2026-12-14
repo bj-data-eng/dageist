@@ -84,9 +84,10 @@ fn a_fill_by_a_strategy_is_refused_after_a_class_it_is_not_measured_on() {
     }
 }
 
-/// `list.explode` is offered after a list or an array as its elements, a count of values, and after
-/// a column that is neither as that column, which Polars gives as it is: as many values, and one
-/// where it follows one. `arr.explode` follows arrays only, and is offered as their elements.
+/// `explode` and `list.explode` are offered after a list or an array as its elements, a count of
+/// values, and after a column that is neither as that column, which Polars gives as it is: as many
+/// values, and one where it follows one. `arr.explode` follows arrays only, and is offered as their
+/// elements.
 #[test]
 fn explode_is_offered_as_the_elements_of_a_list_and_as_the_column_it_follows_that_is_no_list() {
     use crate::allowed::{After, Chosen, OfferPlace, Verdict};
@@ -121,11 +122,13 @@ fn explode_is_offered_as_the_elements_of_a_list_and_as_the_column_it_follows_tha
             Shape::Counted,
         ),
     ] {
-        assert_eq!(
-            shape_of("Expr.list.explode", class, shape),
-            Some(offered),
-            "list.explode after {class}, {shape:?}"
-        );
+        for id in ["Expr.explode", "Expr.list.explode"] {
+            assert_eq!(
+                shape_of(id, class, shape),
+                Some(offered),
+                "{id} after {class}, {shape:?}"
+            );
+        }
     }
     for (class, offered) in [
         (Representative::Array(Inner::Int64), Some(Shape::Counted)),

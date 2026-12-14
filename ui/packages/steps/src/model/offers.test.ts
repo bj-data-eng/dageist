@@ -59,9 +59,9 @@ describe('the methods the engine offers after a timestamp', () => {
 
   it('are grouped by family, the shortest group first, and those of a length in the catalogue order', () => {
     // The methods of each family: window one, cumulative and rounding five, the fields of a struct seven,
-    // maths, the search of text, nulls and names nine, order and logic ten, arithmetic and checks twelve,
+    // maths, the search of text, nulls and names nine, logic ten, order, arithmetic and checks twelve,
     // pieces of text thirteen, trigonometry fifteen, text and conversion seventeen, compare twenty-three,
-    // rolling twenty-six, temporal forty-five, rows forty-eight, and aggregate sixty.
+    // rolling twenty-six, temporal forty-five, rows forty-nine, and aggregate sixty.
     expect(families.map((family) => [family.key, family.offers.length])).toEqual([
       ['window', 1],
       ['cumulative', 5],
@@ -71,8 +71,8 @@ describe('the methods the engine offers after a timestamp', () => {
       ['search', 9],
       ['nulls', 9],
       ['names', 9],
-      ['order', 10],
       ['logic', 10],
+      ['order', 12],
       ['arithmetic', 12],
       ['checks', 12],
       ['pieces', 13],
@@ -82,7 +82,7 @@ describe('the methods the engine offers after a timestamp', () => {
       ['compare', 23],
       ['rolling', 26],
       ['temporal', 45],
-      ['rows', 48],
+      ['rows', 49],
       ['aggregate', 60],
     ]);
     expect(families[0]?.title).toBe('Window');
@@ -107,6 +107,7 @@ describe('the methods the engine offers after a timestamp', () => {
       'bottom_k',
       'bottom_k_by',
       'diff',
+      'explode',
       'extend_constant',
       'filter',
       'first',

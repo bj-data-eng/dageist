@@ -7,9 +7,9 @@
 //! gives a whole number of 64 bits.
 //!
 //! Python refuses what it checks before Polars is asked: a `form` of `normalize` that is none of
-//! `NFC`, `NFKC`, `NFD` and `NFKD`, an `encoding` of `encode` that is neither `hex` nor `base64`,
-//! and a `seed` of `hash` that is no unsigned whole number of 64 bits, with a word or a number of
-//! the wrong kind. Polars refuses, whatever the values, a JSON path that its parser does not read.
+//! `NFC`, `NFKC`, `NFD` and `NFKD`, and an `encoding` of `encode` that is neither `hex` nor
+//! `base64`, with a word or a number of the wrong kind; the grid of the seeds of the catalogue
+//! holds the `seed` of `hash`, which Python takes as an unsigned whole number of 64 bits. Polars refuses, whatever the values, a JSON path that its parser does not read.
 //! What the rows decide, text that is no JSON, a number that is no code point of Unicode and a
 //! division by zero, is for a `Known` line.
 //!
@@ -27,8 +27,8 @@
 //!   typed null of the class, a number typed in at the edges of the whole numbers and of the
 //!   numbers with a fraction given each dtype or none, and a null given each dtype or none, beside a
 //!   receiver of every class and a number typed without a dtype;
-//! - the `base` of `x_log_y` and the `seed` of `hash` at the framework's edges, with each side of
-//!   the bounds Polars or Python holds them to kept at a quick run;
+//! - the `base` of `x_log_y` at the framework's edges, with each side of the bounds Polars holds it
+//!   to kept at a quick run;
 //! - each setting that is a flag, a choice or a number, one at a time.
 //!
 //! Polars is asked as a step, in the rows of a table of three and of a table of none, as the tables
@@ -38,10 +38,9 @@
 //!
 //! What the axes leave out, and why:
 //!
-//! - a seed above the largest whole number of 64 bits with a sign is left out of the seeds, which a
-//!   document cannot write, and a whole number that a float of 64 bits does not hold exactly is left
-//!   out of the bases, which a document writes as the nearest float;
-//! - the words, the paths, the operands, the bases and the seeds are crossed with the receiver that
+//! - a whole number that a float of 64 bits does not hold exactly is left out of the bases, which a
+//!   document writes as the nearest float;
+//! - the words, the paths, the operands and the bases are crossed with the receiver that
 //!   the method takes, and with the forms that read it, only where the cell varies them: the grid
 //!   of the receivers crosses every class and every form;
 //! - they are crossed in a select only: a place does not read an argument differently, and the
@@ -437,7 +436,7 @@ fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
 /// Why the grids that cross the arguments stand in a select only.
 const SELECT_ONLY_ARGUMENTS: &str = "every argument is crossed in a select only: a place does not \
      read an argument differently, except that Polars may not evaluate a call at a place, and the \
-     refusals of the words, the paths, the operands, the bases and the seeds are Polars' or \
+     refusals of the words, the paths, the operands and the bases are Polars' or \
      Python's, whatever the place; the grid of every place crosses each method with the arguments \
      it is given where a cell varies nothing";
 
@@ -667,36 +666,6 @@ fn operands_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The seeds a bound lies between: each side of nothing, and the edges of the whole numbers of 64 bits.
-const SEED_EDGES: [i64; 6] = [i64::MIN, -1, 0, 1, i64::MAX - 1, i64::MAX];
-
-/// The seeds `hash` is given: the whole numbers a quick run keeps one of each kind of, the edges of a
-/// seed, which are each side of nothing and of the largest whole number of 64 bits, and the numbers
-/// with a fraction at the run's scale, which a document holds no seed as.
-fn seeds() -> Choices<Written> {
-    let mut axis = Choices::new("seed");
-    let mut kept: Vec<Written> = Vec::new();
-    for (label, written) in whole_numbers().iter() {
-        kept.push(written.clone());
-        axis = axis.with(label.to_owned(), written.clone());
-    }
-    for number in SEED_EDGES {
-        let written = Written::Integer(number);
-        if !kept.contains(&written) {
-            axis = axis.with(written.label(), written);
-        }
-    }
-    for (label, written) in literals::of_run(literals::edge_floats(), 4).iter() {
-        axis = axis.with(label.to_owned(), written.clone());
-    }
-    axis.leave_out(
-        "9223372036854775808 to 18446744073709551615",
-        "Python and Polars take a seed up to the largest unsigned whole number of 64 bits, and a \
-         document holds a whole number of 64 bits with a sign, so a seed above its largest cannot \
-         be written",
-    )
-}
-
 /// A whole number as the number with a fraction a document writes it as for a parameter that takes
 /// a number, which is the same value where a float of 64 bits holds it exactly.
 fn written_as_a_number(number: i64) -> Option<Written> {
@@ -763,32 +732,6 @@ fn bases_grid() -> Verdicts<Outcome> {
             Choices::of("form", [("a column", Form::Column)]).leave_out(
                 "every other form",
                 "the form of the receiver does not change what a base is read as: the grid of the \
-                 receivers crosses every form",
-            ),
-            |point, form| point.form = Some(*form),
-        )
-        .judge(|point| judged(point, &question))
-}
-
-/// The grid of the seed of `hash`.
-fn seeds_grid() -> Verdicts<Outcome> {
-    let question = question();
-    Grid::<Point>::new("value-method-seeds")
-        .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
-            point.stand = Some(*stand);
-        })
-        .axis(
-            methods("method", |which| which == Which::Hash),
-            |point, which| point.call(*which),
-        )
-        .axis(seeds(), |point, seed| point.set("seed", seed.json()))
-        .axis(own_receiver(), |point, receiver| {
-            point.receiver = Some(receiver.clone());
-        })
-        .axis(
-            Choices::of("form", [("a column", Form::Column)]).leave_out(
-                "every other form",
-                "the form of the receiver does not change what a seed is read as: the grid of the \
                  receivers crosses every form",
             ),
             |point, form| point.form = Some(*form),
@@ -866,15 +809,6 @@ fn words_python_refuses() -> Vec<String> {
     refused
 }
 
-/// The labels of the seeds that are numbers with a fraction, or floats of any value.
-fn float_seeds() -> Vec<String> {
-    seeds()
-        .iter()
-        .filter(|(_, written)| matches!(written, Written::Float(_)))
-        .map(|(label, _)| label.to_owned())
-        .collect()
-}
-
 /// What the document cannot write of the arguments, and what a place does to a call that the call
 /// is not why of.
 pub(super) fn known_arguments() -> Vec<Known<Kind>> {
@@ -887,14 +821,6 @@ pub(super) fn known_arguments() -> Vec<Known<Kind>> {
              method, which Python refuses with a ValueError before it asks Polars",
         )
         .saying("has no choice"),
-        Known::new(
-            Kind::Unbuildable,
-            Pattern::new().one_of("seed", float_seeds()),
-            "the seed of `hash` is a whole number in the document, so a number with a fraction, or \
-             a float of any value, is no seed it can write; Python refuses a float as a seed with a \
-             TypeError",
-        )
-        .saying("seed takes a whole number"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("place", "filter > condition.value"),
@@ -1089,11 +1015,6 @@ fn every_operand_of_x_log_y_and_truncdiv_is_what_polars_says() {
 #[test]
 fn every_base_of_x_log_y_is_what_polars_says() {
     bases_grid().assert_agree(&known(), 96);
-}
-
-#[test]
-fn every_seed_of_hash_is_what_python_and_polars_say() {
-    seeds_grid().assert_agree(&known(), 45);
 }
 
 #[test]

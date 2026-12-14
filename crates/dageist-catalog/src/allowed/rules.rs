@@ -164,7 +164,7 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
             "the names the step `unpivot` gives the column of the names of the values and the column of the values, `variable` and `value` where it is given none, are two names and neither is a column of the table, whether the step reads the column as `on`, as `index` or leaves it out: Polars refuses a name that is one with `duplicate column name` when it plans the step, whatever the rows, in both its engines, on a table with rows or none"
         }
         Rule::KeyIsElementwise => {
-            "a join's key, and the key of a window in what a group by evaluates in `agg` or `having`, must be elementwise: an aggregate may not stand in it beside a column (`lower_bound` and `upper_bound` are none, as Polars plans each as a literal and drops what it follows), nor a method that takes some of the values, as head and filter do, or gives the elements of what it follows, as list.explode does, unless it goes on to an aggregate, nor a column be compared with a null, nor a column of whole numbers be compared for missing values with a literal that is a number with a fraction or a whole number its dtype cannot hold, as Polars reads the literal (a literal of 16 bit floats or of Boolean, and a float that does not cast exactly, are kept), nor a replacement take a value that reads a column"
+            "a join's key, and the key of a window in what a group by evaluates in `agg` or `having`, must be elementwise: an aggregate may not stand in it beside a column (`lower_bound` and `upper_bound` are none, as Polars plans each as a literal and drops what it follows), nor a method that takes some of the values, as head and filter do, or gives the elements of what it follows, as explode and list.explode do, unless it goes on to an aggregate, nor a column be compared with a null, nor a column of whole numbers be compared for missing values with a literal that is a number with a fraction or a whole number its dtype cannot hold, as Polars reads the literal (a literal of 16 bit floats or of Boolean, and a float that does not cast exactly, are kept), nor a replacement take a value that reads a column"
         }
         Rule::LiteralBesideValuesInAGroup => {
             "in `agg`, in `having` and in a pivot's aggregate, a literal that dt.replace, str.splitn or str.split_exact maps may not be given the values of the group beside it (in a `having` only where it stands beside another value), nor one value that an aggregate gave in a `having`, a literal that sort_by sorts by them may not stand alone, and a literal that replace, replace_strict, str.replace or str.replace_all replaces may not be given either: Polars cannot replace a literal by values for each row, and refuses the map of one value beside many as of another length"
@@ -172,8 +172,8 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::LookupListIsTyped => {
             "a value made of literals alone, or that reads a whole number other than an Int32, may not be looked up with is_in in a list gathered from numbers typed without a dtype, as a repeat of one is, or what the calls that keep it open make of it, nor in what the calls that keep a list make of such a list: Polars makes the set to look in as a series of the open dtype, which it cannot make, and panics, for a value of literals; the open numbers fall back to an Int32, which a whole number of another dtype is refused beside, or panics beside where a group by or a window runs it in memory, so give the numbers a dtype, or cast the column to an Int32"
         }
-        Rule::HashSeedIsUnsigned => {
-            "the seed `hash` is given, where it is typed in, is a whole number from nothing: Python passes it to Polars as an unsigned whole number of 64 bits and refuses a seed below nothing before it asks Polars, whatever the values, on a table with rows or none"
+        Rule::SeedIsUnsigned => {
+            "the seed of `hash`, `rank`, `rolling_rank`, `rolling_rank_by` and `shuffle`, where it is typed in, is a whole number from nothing: Python passes it to Polars as an unsigned whole number of 64 bits and refuses a seed below nothing before it asks Polars, whatever the values, the method of a rank and the engine, on a table with rows or none"
         }
         Rule::JsonPathIsValid => {
             "a JSON path typed in must be one Polars can compile, as `$.a` and `$[0]` are and `a`, an empty text and `$.` are not: Polars compiles the path before it reads a row and refuses one it cannot, whatever the values, on a table with rows or none, in both its engines; a text that is no JSON, or holds nothing at a path that compiles, gives a null where the rows are read"
@@ -334,7 +334,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::MomentsShareAZone
         | Rule::NanosecondMomentIsHeld
         | Rule::NanosecondMomentHasAYear
-        | Rule::HashSeedIsUnsigned
+        | Rule::SeedIsUnsigned
         | Rule::JsonPathIsValid
         | Rule::FieldIsOfTheStruct
         | Rule::FieldNamesFitTheStruct
@@ -482,24 +482,26 @@ pub fn forbids_receiver(entry: &str, receiver: &Dtype) -> Option<(Rule, String)>
 }
 
 /// The rule that forbids `entry` the whole numbers it is given, if one does, with the words that say
-/// why: a rolling window that needs more samples than it holds, which Polars refuses for the sum,
-/// the smallest, the largest, the mean, the median, the standard deviation, the variance, a quantile
-/// and a rank of a count of values, and the correlation and the covariance of two such windows. A quantile's window is 2 values where it is not given. The skew
-/// and the kurtosis are given nothing for it. The seed of `hash` is a whole number from nothing, which
-/// Python passes on as an unsigned one.
+/// why: a seed below nothing, which Python cannot convert to the unsigned whole number it passes
+/// to Polars, whichever method takes it, and a rolling window that needs more samples than
+/// it holds, which Polars refuses for the sum, the smallest, the largest, the mean, the median,
+/// the standard deviation, the variance, a quantile and a rank of a count of values, and the
+/// correlation and the covariance of two such windows. A quantile's window is 2 values where it is
+/// not given. The skew and the kurtosis are given nothing for it. The seed is judged first, for
+/// Python converts every argument before it asks Polars, so a rolling rank given a seed below
+/// nothing and more samples than its window holds is refused for the seed.
 #[must_use]
 pub fn forbids_numbers(entry: &str, numbers: &[(&str, i64)]) -> Option<(Rule, String)> {
-    if entry == "Expr.hash" {
-        let seed = numbers.iter().find(|(name, _)| *name == "seed")?.1;
-        return (seed < 0).then(|| {
-            (
-                Rule::HashSeedIsUnsigned,
-                format!(
-                    "the seed {seed} is below nothing, which Python cannot convert to the \
-                     unsigned whole number it passes to Polars"
-                ),
-            )
-        });
+    if let Some((_, seed)) = numbers.iter().find(|(name, _)| *name == "seed")
+        && *seed < 0
+    {
+        return Some((
+            Rule::SeedIsUnsigned,
+            format!(
+                "the seed {seed} is below nothing, which Python cannot convert to the \
+                 unsigned whole number it passes to Polars"
+            ),
+        ));
     }
     let default = match entry {
         "Expr.rolling_quantile" => Some(2),
@@ -1551,7 +1553,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::MomentsShareAZone
         | Rule::NanosecondMomentIsHeld
         | Rule::NanosecondMomentHasAYear
-        | Rule::HashSeedIsUnsigned
+        | Rule::SeedIsUnsigned
         | Rule::JsonPathIsValid
         | Rule::FieldIsOfTheStruct
         | Rule::FieldNamesFitTheStruct

@@ -47,8 +47,8 @@ pub enum Counting {
     /// list, and an array of width 0, gives no value or, told so, one null, and a null list or
     /// array gives one null or, told so, none. The data decide how many, and no count of the walk
     /// is exact, not even of arrays, for a null array gives one value whatever its width and an
-    /// array of width 0 gives one null that `empty_as_null` asks for: `list.explode` and
-    /// `arr.explode`.
+    /// array of width 0 gives one null that `empty_as_null` asks for: `explode`, `list.explode`
+    /// and `arr.explode`.
     TheElements,
     /// As many values as the arguments fix, where a function starts an expression: the bounds and
     /// the step or interval of a range, the number of samples of a linear space, the times a value
@@ -71,7 +71,7 @@ impl Counting {
             "Expr.unique" | "Expr.mode" | "Expr.arg_unique" | "Expr.unique_counts"
             | "Expr.value_counts" => Self::TheData,
             "Expr.rle" => Self::TheRuns,
-            "Expr.list.explode" | "Expr.arr.explode" => Self::TheElements,
+            "Expr.explode" | "Expr.list.explode" | "Expr.arr.explode" => Self::TheElements,
             "Expr.filter" | "Expr.arg_true" | "polars.arg_where" => Self::TheCondition,
             "Expr.append" => Self::Followed("other"),
             "Expr.extend_constant" => Self::Extended("n"),

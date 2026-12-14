@@ -3064,6 +3064,26 @@ label = "largest first"
 name = "nulls_last"
 label = "empty values last"
 
+[entries."Expr.set_sorted"]
+name = "set_sorted"
+hint = "mark the values as in order, which is not checked"
+
+[entries."Expr.set_sorted".parameters.descending]
+name = "descending"
+label = "largest first"
+
+[entries."Expr.set_sorted".parameters.nulls_last]
+name = "nulls_last"
+label = "empty values last"
+
+[entries."Expr.shuffle"]
+name = "shuffle"
+hint = "the values in a random order"
+
+[entries."Expr.shuffle".parameters.seed]
+name = "seed"
+label = "random seed"
+
 [entries."Expr.sort_by"]
 name = "sort_by"
 hint = "the values in the order of other values"
@@ -3795,6 +3815,18 @@ drop = "drop"
 [entries."Expr.list.drop_nulls"]
 name = "list.drop_nulls"
 hint = "each list without its empty values"
+
+[entries."Expr.explode"]
+name = "explode"
+hint = "each element of each list or array as a value of its own, and a column that is neither as it is"
+
+[entries."Expr.explode".parameters.empty_as_null]
+name = "empty_as_null"
+label = "an empty list or array gives a null"
+
+[entries."Expr.explode".parameters.keep_nulls]
+name = "keep_nulls"
+label = "a null list or array gives a null"
 
 [entries."Expr.list.explode"]
 name = "list.explode"

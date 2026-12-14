@@ -1,15 +1,15 @@
-//! `Expr.list.explode` and `Expr.arr.explode`, which give each element of a list or an array as a
-//! value of its own, held to Polars over grids, both ways.
+//! `Expr.explode`, `Expr.list.explode` and `Expr.arr.explode`, which give each element of a list or an
+//! array as a value of its own, held to Polars over grids, both ways.
 //!
 //! Each takes two keyword flags, `empty_as_null` and `keep_nulls`, which Python takes as a `bool` and
 //! passes on as they are, and refuses a flag given `None`, or a value that is no flag, with a
-//! `TypeError` before Polars is asked, which the grids leave out. `list.explode` is the native explode
-//! of the expression, which Polars takes after a list, after an array and after a column that is
-//! neither, and gives that column as it is; `arr.explode` is the native explode of an array, which
-//! Polars refuses after any other dtype, with rows and with none. Each gives the dtype of the
-//! elements, one level down, and how many values the data decide: an empty list gives none or, with
-//! `empty_as_null`, one null; a null list or array gives one null or, without `keep_nulls`, none; an
-//! array of width 0 gives what an empty list does.
+//! `TypeError` before Polars is asked, which the grids leave out. `explode` and `list.explode` are
+//! the one native explode of the expression, which Polars takes after a list, after an array and
+//! after a column that is neither, and gives that column as it is; `arr.explode` is the native
+//! explode of an array, which Polars refuses after any other dtype, with rows and with none. Each
+//! gives the dtype of the elements, one level down, and how many values the data decide: an empty
+//! list gives none or, with `empty_as_null`, one null; a null list or array gives one null or,
+//! without `keep_nulls`, none; an array of width 0 gives what an empty list does.
 //!
 //! What the grids cross, each in its own grid:
 //!
@@ -81,23 +81,25 @@ use polars::prelude::{
 };
 use serde_json::{Map, Value, json};
 
-use super::rolling::{Form, KEYS, NO_CLASS, Stand, given, known_unbuildable, select};
+use super::rolling::{Form, NO_CLASS, Stand, given, known_unbuildable, select};
 use super::value_methods::dtype_polars_gives;
 
 /// A method of the batch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Which {
+    Explode,
     ListExplode,
     ArrExplode,
 }
 
 impl Which {
-    /// The two methods of the batch: the one list of the grids, which a test holds to the
+    /// The three methods of the batch: the one list of the grids, which a test holds to the
     /// catalogue.
-    const ALL: [Self; 2] = [Self::ListExplode, Self::ArrExplode];
+    const ALL: [Self; 3] = [Self::Explode, Self::ListExplode, Self::ArrExplode];
 
     const fn id(self) -> &'static str {
         match self {
+            Self::Explode => "Expr.explode",
             Self::ListExplode => "Expr.list.explode",
             Self::ArrExplode => "Expr.arr.explode",
         }
@@ -649,6 +651,7 @@ fn afters() -> Choices<After> {
         "Expr.list.len",
         "Expr.arr.sum",
         "Expr.arr.first",
+        "Expr.explode",
         "Expr.list.explode",
         "Expr.arr.explode",
     ] {
@@ -827,7 +830,7 @@ impl Point {
 }
 
 /// The dtype Polars plans for what the first expression of a select gives, as the tables write it.
-fn planned_dtype(case: &Case) -> Option<String> {
+pub(super) fn planned_dtype(case: &Case) -> Option<String> {
     let step = &case.document.steps()[0];
     let no_tables = |_: &str| None;
     let planned = dageist_polars_fuzz::panics::watch(|| {
@@ -848,7 +851,7 @@ fn planned_dtype(case: &Case) -> Option<String> {
 /// Where the dtype of the first column the rows of the select give, on the table of three rows and
 /// on the table of none, in the engine the cell asks, is not the dtype Polars plans for it: the
 /// words of how.
-fn rows_dtype_differ_from_the_plan(case: &Case, engine: Engine) -> Option<String> {
+pub(super) fn rows_dtype_differ_from_the_plan(case: &Case, engine: Engine) -> Option<String> {
     let planned = planned_dtype(case)?;
     let step = &case.document.steps()[0];
     let no_tables = |_: &str| None;
@@ -1071,6 +1074,10 @@ fn beside_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
+/// The methods that take a column that is no list or array and give it as it is: `explode` and
+/// `list.explode`, which are one native call of Polars; `arr.explode` refuses such a column.
+const COLUMN_EXPLODES: [&str; 2] = ["Expr.explode", "Expr.list.explode"];
+
 /// What the walk and Polars say apart where the call is not why: a class the tables have no class
 /// of. Every line is shared, for the grids of this file use one list.
 fn known_of_the_places() -> Vec<Known<Kind>> {
@@ -1095,10 +1102,10 @@ fn known_of_the_elements() -> Vec<Known<Kind>> {
         Known::new(
             Kind::DtypeDiffers,
             Pattern::new().contains_one_of("receiver", ["Datetime(", "Duration(", "Decimal("]),
-            "what `list.explode` and `arr.explode` give is the dtype of the elements of what they \
-             follow, or, of a column that is no list, its own, whose unit, zone or precision the \
-             walk gives as the class's example where the column holds another, as it does after \
-             every call that keeps the dtype of what it follows (#425)",
+            "what `explode`, `list.explode` and `arr.explode` give is the dtype of the elements of \
+             what they follow, or, of a column that is no list, its own, whose unit, zone or \
+             precision the walk gives as the class's example where the column holds another, as it \
+             does after every call that keeps the dtype of what it follows (#425)",
         )
         .saying_one_of(&["Datetime(", "Duration(", "Decimal("]),
         Known::new(
@@ -1210,7 +1217,7 @@ fn key_aggregates() -> Vec<String> {
 /// What the walk and Polars say apart where the count of the values the data decide meets the
 /// rows, or one value, in a place.
 fn known_of_the_counts() -> Vec<Known<Kind>> {
-    let methods = ["Expr.list.explode", "Expr.arr.explode"];
+    let methods = ["Expr.explode", "Expr.list.explode", "Expr.arr.explode"];
     let flat = receivers_where(|receiver| receiver.column.depth() == 0);
     let nested = receivers_where(|receiver| receiver.column.depth() > 0);
     let empty_receivers = receivers_where(|receiver| receiver.column.label.contains(", empty "));
@@ -1238,16 +1245,16 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .is("method", "Expr.list.explode")
+                .one_of("method", COLUMN_EXPLODES)
                 .one_of("receiver", flat.clone())
                 .one_of("call after", counting_calls()),
-            "what `list.explode` gives of a column that is no list is the column, as many values as \
-             the table has rows, and a call after it that takes some of the values, as `head`, \
-             `unique` and the rest the catalogue counts do, gives a count the arguments and the \
-             data decide, which the walk refuses where the rows or one value are needed; on the \
-             sample's three rows the count of the default of `head` or `top_k`, the different \
-             values of the column, or the cut the grid names, is the rows, the rows of each group \
-             of a group by or a window, or one value, which Polars takes (#232)",
+            "what `explode` and `list.explode` give of a column that is no list is the column, as \
+             many values as the table has rows, and a call after it that takes some of the values, \
+             as `head`, `unique` and the rest the catalogue counts do, gives a count the arguments \
+             and the data decide, which the walk refuses where the rows or one value are needed; \
+             on the sample's three rows the count of the default of `head` or `top_k`, the \
+             different values of the column, or the cut the grid names, is the rows, the rows of \
+             each group of a group by or a window, or one value, which Polars takes (#232)",
         )
         .saying_one_of(&COUNT_WORDS),
         Known::new(
@@ -1465,12 +1472,14 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .one_of("method", methods)
-                .one_of("place", KEYS)
+                .one_of("place", ["sort", "sort > over.order_by"])
                 .one_of("call after", key_aggregates()),
             "a key that is wholly one value, as an aggregate of the elements is, is taken whole by \
-             Polars whatever calls it holds, as a sort key or an order key of a window, and is not \
-             evaluated: the walk refuses a call of such a key by what it refuses when it is run \
-             (the limit of a key that is wholly one value)",
+             Polars as the key of the `sort` step and as the key that orders a window inside it, \
+             whatever calls it holds, and is not evaluated, so that Polars takes a call there that \
+             it refuses in a select, as the sum of a date or `arr.explode` of a column that is no \
+             array: the walk refuses a call of such a key by what it refuses when it is run (the \
+             limit of a key that is wholly one value)",
         )
         .saying_one_of(&KEY_WORDS),
         Known::new(
@@ -1479,10 +1488,12 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
                 .one_of("method", methods)
                 .is("beside", "the key of sort_by")
                 .one_of("call after", key_aggregates()),
-            "a key of `sort_by` that is wholly one value, as an aggregate of the elements is, is \
-             taken whole by Polars whatever calls it holds, and is not evaluated: the walk refuses \
-             a call of such a key by what it refuses when it is run (the limit of a key that is \
-             wholly one value)",
+            "a key of `sort_by` in a select that is wholly one value, as an aggregate of the \
+             elements is, is taken whole by Polars, in each engine, whatever calls it holds, and is \
+             not evaluated, so that Polars takes a call there that it refuses in a select, as the \
+             sum of a date or `arr.explode` of a column that is no array: the walk refuses a call \
+             of such a key by what it refuses when it is run (the limit of a key that is wholly one \
+             value)",
         )
         .saying_one_of(&KEY_WORDS),
         Known::new(
@@ -1533,14 +1544,14 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
-                .is("method", "Expr.list.explode")
+                .one_of("method", COLUMN_EXPLODES)
                 .one_of("receiver", flat.clone())
                 .is("form", "one value")
                 .one_of("call after", calls_that_keep_one_value())
                 .is("engine", "in memory"),
-            "`list.explode` of one value of a column that is no list, or of a number typed in, \
-             gives that one value, which the walk takes beside the table's rows, and which the \
-             in-memory engine of Polars refuses where the rows are more, in a select, in \
+            "`explode` and `list.explode` of one value of a column that is no list, or of a number \
+             typed in, gives that one value, which the walk takes beside the table's rows, and \
+             which the in-memory engine of Polars refuses where the rows are more, in a select, in \
              `with_columns`, as a key that must be as many as they, as it does `unique` of one \
              value; the streaming engine repeats it (#430)",
         )
@@ -1548,21 +1559,21 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
-                .is("method", "Expr.list.explode")
+                .one_of("method", COLUMN_EXPLODES)
                 .one_of("receiver", flat.clone())
                 .is("form", "one value")
                 .is("place", "sort")
                 .is("engine", "in memory"),
-            "`list.explode` of one value of a column that is no list, or of a number typed in, \
-             gives that one value, which the walk takes as a key of the `sort` step, and which the \
-             in-memory engine of Polars refuses where the rows are more, as it does `unique` of one \
-             value; the streaming engine repeats it (#430)",
+            "`explode` and `list.explode` of one value of a column that is no list, or of a number \
+             typed in, gives that one value, which the walk takes as a key of the `sort` step, and \
+             which the in-memory engine of Polars refuses where the rows are more, as it does \
+             `unique` of one value; the streaming engine repeats it (#430)",
         )
         .saying("sort expressions must have same length as DataFrame"),
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
-                .is("method", "Expr.list.explode")
+                .one_of("method", COLUMN_EXPLODES)
                 .one_of("receiver", flat.clone())
                 .is("form", "one value")
                 .one_of(
@@ -1574,40 +1585,41 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
                         "group_key > over.order_by",
                     ],
                 ),
-            "`list.explode` of one value of a column that is no list gives that one value, which the \
-             walk takes as the key that orders a window, and which Polars refuses there in every \
-             engine for it is fewer values than the rows, as it does `unique` of one value (#430)",
+            "`explode` and `list.explode` of one value of a column that is no list give that one \
+             value, which the walk takes as the key that orders a window, and which Polars refuses \
+             there in every engine for it is fewer values than the rows, as it does `unique` of \
+             one value (#430)",
         )
         .saying("order by expression evaluated to a length"),
         Known::new(
             Kind::DtypeDiffers,
             Pattern::new()
-                .is("method", "Expr.list.explode")
+                .one_of("method", COLUMN_EXPLODES)
                 .one_of("receiver", flat.clone())
                 .is("form", "one value")
                 .one_of("place", ["aggregate", "aggregate > condition.value"]),
-            "`list.explode` of one value of a column that is no list can give a series even where \
-             it follows one value: in the aggregates of a group by Polars gives a list for each \
-             group, and the walk keeps the dtype of the value (#244)",
+            "`explode` and `list.explode` of one value of a column that is no list can give a \
+             series even where it follows one value: in the aggregates of a group by Polars gives \
+             a list for each group, and the walk keeps the dtype of the value (#244)",
         )
         .saying("Polars gives List("),
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
-                .is("method", "Expr.list.explode")
+                .one_of("method", COLUMN_EXPLODES)
                 .starts("receiver", "Struct(")
                 .is("form", "one value")
                 .is("place", "aggregate > condition.value"),
-            "`list.explode` of one value of a struct can give a series even where it follows one \
-             value: the value of a condition in the aggregates of a group by is then a list for \
-             each group, as many values as the group's rows are not, which `zip_with` refuses, \
-             where the walk keeps one value (#244)",
+            "`explode` and `list.explode` of one value of a struct can give a series even where it \
+             follows one value: the value of a condition in the aggregates of a group by is then a \
+             list for each group, as many values as the group's rows are not, which `zip_with` \
+             refuses, where the walk keeps one value (#244)",
         )
         .saying("zip_with"),
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
-                .is("method", "Expr.list.explode")
+                .one_of("method", COLUMN_EXPLODES)
                 .one_of("receiver", flat)
                 .is("form", "a column")
                 .is("call after", "Expr.drop_nulls"),
@@ -1620,7 +1632,7 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
-                .is("method", "Expr.list.explode")
+                .one_of("method", COLUMN_EXPLODES)
                 .one_of("receiver", only_nulls)
                 .is("form", "one value")
                 .is("call after", "Expr.drop_nulls"),
@@ -1632,7 +1644,7 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
-                .is("method", "Expr.list.explode")
+                .one_of("method", COLUMN_EXPLODES)
                 .one_of("receiver", with_values)
                 .is("form", "one value")
                 .is("call after", "Expr.drop_nulls")
@@ -1646,7 +1658,7 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
-                .is("method", "Expr.list.explode")
+                .one_of("method", COLUMN_EXPLODES)
                 .is("receiver", "Int64, nulls")
                 .one_of("beside", beside_a_key_of_a_pick)
                 .one_of("call after", ["Expr.mode", "Expr.unique"])
@@ -1664,7 +1676,7 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new()
-                .is("method", "Expr.list.explode")
+                .one_of("method", COLUMN_EXPLODES)
                 .starts("receiver", "Struct(")
                 .is("call after", "Expr.implode"),
             "`implode` gathers the structs a column that is no list gives into a list of structs, \
@@ -1675,6 +1687,92 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
     ]
     .map(Known::shared)
     .into()
+}
+
+/// What a debug build of Polars asserts of a claim of an order that the sample's rows are not in,
+/// which a release build does not check: a line for each engine that names the cells only where the
+/// build asserts.
+fn known_of_a_claim_of_an_order() -> Vec<Known<Kind>> {
+    if !cfg!(debug_assertions) {
+        return Vec::new();
+    }
+    let flat = receivers_where(|receiver| receiver.column.depth() == 0);
+    by_engine(
+        || {
+            Pattern::new()
+                .one_of("method", COLUMN_EXPLODES)
+                .one_of("receiver", flat.clone())
+                .is("beside", "the key of max_by")
+                .is("call after", "Expr.set_sorted")
+        },
+        "incorrect sorted flag",
+        "a debug build of Polars asserts, where `max_by` reads the greatest of a key marked as in \
+         ascending order that holds a null, in `first_null`, that the row after the values that \
+         are no null is a null, which it takes from the flag to be the first of the nulls standing \
+         together at the end; the key is a column that is no list, which `explode` and \
+         `list.explode` give as it is, and the sample's rows hold a null between two values, which \
+         the marking is false of, so that the row there holds a value; a release build does not \
+         check it, so that a claim that is false of the rows is the data's, in the in-memory engine",
+        "a debug build of Polars asserts, where `max_by` reads the greatest of a key marked as in \
+         ascending order that holds a null, in `first_null`, that the row after the values that \
+         are no null is a null, which it takes from the flag to be the first of the nulls standing \
+         together at the end; the key is a column that is no list, which `explode` and \
+         `list.explode` give as it is, and the sample's rows hold a null between two values, which \
+         the marking is false of, so that the row there holds a value; a release build does not \
+         check it, so that a claim that is false of the rows is the data's, in the streaming \
+         engine, which the one Polars picks may be, where Polars has one thread and not where it \
+         has two, three or four, so that a run names these cells or none by the threads Polars \
+         has",
+    )
+    .into_iter()
+    .collect()
+}
+
+/// The line of a pattern for the in-memory engine, where a build of Polars panics.
+pub(super) fn in_memory_line(
+    pattern: Pattern,
+    saying: &'static str,
+    reason: &'static str,
+) -> Known<Kind> {
+    Known::new(
+        Kind::PolarsPanicked,
+        pattern.is("engine", "in memory"),
+        reason,
+    )
+    .saying(saying)
+    .shared()
+}
+
+/// The line of a pattern for the streaming engine, which the one Polars picks may be: it names the
+/// cells that engine makes, which are none where a run of Polars has more threads than the engine
+/// panics with.
+pub(super) fn streaming_line(
+    pattern: Pattern,
+    saying: &'static str,
+    reason: &'static str,
+) -> Known<Kind> {
+    Known::new(
+        Kind::PolarsPanicked,
+        pattern.one_of("engine", ["streaming", "the one Polars picks"]),
+        reason,
+    )
+    .saying(saying)
+    .shared()
+}
+
+/// What a build of Polars does where a claim of an order is false of the rows, as a line for the
+/// in-memory engine and one for the streaming engine, which the one Polars picks may be, each of
+/// the same cells.
+pub(super) fn by_engine(
+    pattern: impl Fn() -> Pattern,
+    saying: &'static str,
+    in_memory: &'static str,
+    streaming: &'static str,
+) -> [Known<Kind>; 2] {
+    [
+        in_memory_line(pattern(), saying, in_memory),
+        streaming_line(pattern(), saying, streaming),
+    ]
 }
 
 /// What the walk and Polars say apart where a condition gives a filter its predicate: the one line of
@@ -1698,6 +1796,7 @@ fn known_of_the_methods() -> Vec<Known<Kind>> {
     let mut known = known_of_the_places();
     known.extend(known_of_the_elements());
     known.extend(known_of_the_counts());
+    known.extend(known_of_a_claim_of_an_order());
     known.extend(known_of_a_filter());
     known
 }
@@ -1711,27 +1810,27 @@ fn known() -> Vec<Known<Kind>> {
 
 #[test]
 fn every_receiver_of_the_explodes_is_what_polars_says() {
-    receivers_grid().assert_agree(&known(), 2_634);
+    receivers_grid().assert_agree(&known(), 3_951);
 }
 
 #[test]
 fn every_flag_of_the_explodes_is_what_polars_says() {
-    flags_grid().assert_agree(&known(), 14_688);
+    flags_grid().assert_agree(&known(), 22_032);
 }
 
 #[test]
 fn an_explode_is_what_polars_says_in_every_place() {
-    places_grid().assert_agree(&known(), 32_832);
+    places_grid().assert_agree(&known(), 49_248);
 }
 
 #[test]
 fn a_call_after_an_explode_is_what_polars_says_in_every_place() {
-    after_grid().assert_agree(&known(), 217_512);
+    after_grid().assert_agree(&known(), 344_736);
 }
 
 #[test]
 fn the_values_an_explode_gives_beside_the_rows_are_what_polars_says() {
-    beside_grid().assert_agree(&known(), 241_920);
+    beside_grid().assert_agree(&known(), 393_984);
 }
 
 #[test]

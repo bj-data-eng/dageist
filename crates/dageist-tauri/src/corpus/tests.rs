@@ -461,8 +461,8 @@ const NOT_HELD: &[(&str, &str)] = &[
         "no document the corpus plans reads text as a decimal of a scale below nothing or past the 38 digits; the grid of the settings holds each cell of it to Polars and to Python's own refusal",
     ),
     (
-        "hash-seed-is-unsigned",
-        "no document the corpus plans gives `hash` a seed below nothing; the grid of the seeds holds each cell of it to Python's own refusal",
+        "seed-is-unsigned",
+        "no document the corpus plans gives `hash`, `rank`, `rolling_rank`, `rolling_rank_by` or `shuffle` a seed below nothing; the grid of the seeds of the catalogue holds each cell of it to Python's own refusal",
     ),
     (
         "json-path-is-valid",

@@ -484,10 +484,11 @@ pub enum Rule {
     /// engines. A base that is no base of a number, as 0, 1 and those above 36 are, it refuses only
     /// where it reads a text, which is for the data to say.
     IntegerBaseFitsThirtyTwoBits,
-    /// The seed `hash` is given, where it is typed in, is a whole number from nothing: Python passes it
-    /// on as an unsigned whole number of 64 bits and refuses one below nothing before it asks Polars,
-    /// whatever the values, on a table with rows or none.
-    HashSeedIsUnsigned,
+    /// The seed a method is given, where it is typed in, is a whole number from nothing: Python passes
+    /// the seed of `hash`, `rank`, `rolling_rank`, `rolling_rank_by` and `shuffle` on as an unsigned
+    /// whole number of 64 bits and refuses one below nothing before it asks Polars, whatever the
+    /// values, the method of a rank and the engine, on a table with rows or none.
+    SeedIsUnsigned,
     /// The path `json_path_match` is given, where it is typed in, is one Polars can compile: it compiles
     /// the path before it reads a row and refuses one it cannot, whatever the values, on a table with
     /// rows or none, in both its engines. A text that is no JSON, or holds nothing at a path that
@@ -596,7 +597,6 @@ impl Rule {
         Self::GroupKeysDependOnTheTable,
         Self::GroupWindowReadsTheTable,
         Self::GroupedNamesAreDistinct,
-        Self::HashSeedIsUnsigned,
         Self::HavingCastsToBoolean,
         Self::HavingGivesOneValue,
         Self::HolidaysAreAListOfDates,
@@ -630,6 +630,7 @@ impl Rule {
         Self::RollingKeyMatchesTheValues,
         Self::RollingMinSamplesFitsTheWindow,
         Self::RollingValuesAreNotAStruct,
+        Self::SeedIsUnsigned,
         Self::ShiftFillMeetsTheShiftedDtype,
         Self::StrptimeDtypeIsATime,
         Self::StructArithmeticNeedsNumbers,
@@ -700,7 +701,6 @@ impl Rule {
             Self::HavingGivesOneValue => "having-gives-one-value",
             Self::HolidaysAreAListOfDates => "holidays-are-a-list-of-dates",
             Self::IntegerBaseFitsThirtyTwoBits => "integer-base-fits-thirty-two-bits",
-            Self::HashSeedIsUnsigned => "hash-seed-is-unsigned",
             Self::JsonPathIsValid => "json-path-is-valid",
             Self::IsInTakesAList => "is-in-takes-a-list",
             Self::JoinKeyNamesAreNotRepeated => "join-key-names-are-not-repeated",
@@ -723,6 +723,7 @@ impl Rule {
             Self::RollingKeyMatchesTheValues => "rolling-key-matches-the-values",
             Self::RollingMinSamplesFitsTheWindow => "rolling-min-samples-fits-the-window",
             Self::RollingValuesAreNotAStruct => "rolling-values-are-not-a-struct",
+            Self::SeedIsUnsigned => "seed-is-unsigned",
             Self::ShiftFillMeetsTheShiftedDtype => "shift-fill-meets-the-shifted-dtype",
             Self::StrptimeDtypeIsATime => "strptime-dtype-is-a-time",
             Self::StructArithmeticNeedsNumbers => "struct-arithmetic-needs-numbers",

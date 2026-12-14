@@ -1010,9 +1010,10 @@ fn known_polars() -> Vec<Known<Kind>> {
             Kind::BuildRefusesOnly,
             Pattern::new(),
             "the catalogue holds a whole number typed in to the range the parameter of Python's \
-             binding takes, a count of values, of samples or of the deviation's divisor, or a \
-             seed, below nothing or past the width of its unsigned number, and refuses one outside \
-             it when it builds the step, as Python does; the walk reads no value typed in (#259)",
+             binding takes, a count of values, of samples or of the deviation's divisor, below \
+             nothing or past the width of its unsigned number, and refuses one outside it when it \
+             builds the step, as Python does; the walk reads no such value (#259), and refuses only a \
+             seed below nothing, by the rule seed-is-unsigned",
         )
         .saying("takes a whole number from"),
         Known::new(

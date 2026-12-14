@@ -1081,12 +1081,18 @@ fn the_five_value_methods_are_written_and_read_back_as_the_calls_python_makes() 
     }
 }
 
-/// `list.explode` and `arr.explode` are written as the Polars calls they are, each flag as the
+/// `explode`, `list.explode` and `arr.explode` are written as the Polars calls they are, each flag as the
 /// keyword Python takes it by and left out where the call leaves it to its default, and read back
 /// as the document they were written from.
 #[test]
-fn the_two_explodes_are_written_and_read_back_as_the_calls_python_makes() {
+fn the_explodes_are_written_and_read_back_as_the_calls_python_makes() {
     for text in [
+        "lf.select(pl.col(\"a\").explode())\n",
+        "lf.select(pl.col(\"a\").explode(empty_as_null=True))\n",
+        "lf.select(pl.col(\"a\").explode(keep_nulls=False))\n",
+        "lf.select(pl.col(\"a\").explode(empty_as_null=True, keep_nulls=False))\n",
+        "lf.select(pl.first().explode())\n",
+        "lf.select(pl.nth(1).explode(keep_nulls=False))\n",
         "lf.select(pl.col(\"a\").list.explode())\n",
         "lf.select(pl.col(\"a\").list.explode(empty_as_null=True))\n",
         "lf.select(pl.col(\"a\").list.explode(keep_nulls=False))\n",
@@ -1099,4 +1105,42 @@ fn the_two_explodes_are_written_and_read_back_as_the_calls_python_makes() {
             .unwrap_or_else(|problem| panic!("{text}: {problem:?}"));
         assert_eq!(write(&document).expect("written"), text, "{text}");
     }
+}
+
+/// `set_sorted` and `shuffle` are written as the Polars calls they are, each flag of `set_sorted` as
+/// the keyword Python takes it by and left out where the call leaves it to its default, the seed of
+/// `shuffle` left out where there is none and written alone as the number it is where there is one (it
+/// is Python's first parameter, so a keyword is read as the same call and written as the number),
+/// at a column named and at a column read by its place, and read back as the document they were
+/// written from.
+#[test]
+fn set_sorted_and_shuffle_are_written_and_read_back_as_the_calls_python_makes() {
+    for text in [
+        "lf.select(pl.col(\"a\").set_sorted())\n",
+        "lf.select(pl.col(\"a\").set_sorted(descending=True))\n",
+        "lf.select(pl.col(\"a\").set_sorted(nulls_last=True))\n",
+        "lf.select(pl.col(\"a\").set_sorted(descending=True, nulls_last=True))\n",
+        "lf.select(pl.col(\"a\").set_sorted(descending=False, nulls_last=True))\n",
+        "lf.select(pl.first().set_sorted(descending=True))\n",
+        "lf.select(pl.nth(1).set_sorted(nulls_last=True))\n",
+        "lf.select(pl.col(\"a\").set_sorted().max())\n",
+        "lf.select(pl.col(\"a\").shuffle())\n",
+        "lf.select(pl.col(\"a\").shuffle(1))\n",
+        "lf.select(pl.first().shuffle(0))\n",
+        "lf.select(pl.nth(1).shuffle(12345))\n",
+        "lf.select(pl.col(\"a\").shuffle(7).first())\n",
+    ] {
+        let document = read(text, TimeZonePolicy::Validate)
+            .unwrap_or_else(|problem| panic!("{text}: {problem:?}"));
+        assert_eq!(write(&document).expect("written"), text, "{text}");
+    }
+    let by_keyword = read(
+        "lf.select(pl.col(\"a\").shuffle(seed=1))\n",
+        TimeZonePolicy::Validate,
+    )
+    .expect("the keyword is read");
+    assert_eq!(
+        write(&by_keyword).expect("written"),
+        "lf.select(pl.col(\"a\").shuffle(1))\n"
+    );
 }

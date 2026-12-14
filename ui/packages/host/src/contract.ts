@@ -723,7 +723,7 @@ export const RULE_NAMES = [
   'ewm-decay-is-valid',
   'ewm-key-matches-the-values',
   'nanosecond-moment-has-a-year',
-  'hash-seed-is-unsigned',
+  'seed-is-unsigned',
   'json-path-is-valid',
   'bound-needs-a-dtype',
   'angle-is-not-of-a-struct',

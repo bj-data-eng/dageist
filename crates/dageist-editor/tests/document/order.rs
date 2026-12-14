@@ -89,6 +89,18 @@ fn the_walk_gives_a_value_for_each_row_after_a_method_that_keeps_the_rows_and_on
     };
     each("Expr.sort", json!({}), Representative::Int64);
     each("Expr.reverse", json!({}), Representative::Int64);
+    each("Expr.set_sorted", json!({}), Representative::Int64);
+    each(
+        "Expr.set_sorted",
+        json!({ "descending": { "flag": true }, "nulls_last": { "flag": true } }),
+        Representative::Int64,
+    );
+    each("Expr.shuffle", json!({}), Representative::Int64);
+    each(
+        "Expr.shuffle",
+        json!({ "seed": { "integer": 1 } }),
+        Representative::Int64,
+    );
     each("Expr.diff", json!({}), Representative::Int64);
     each("Expr.pct_change", json!({}), Representative::Float64);
     each("Expr.rank", json!({}), Representative::Float64);
@@ -191,6 +203,8 @@ fn a_method_that_is_not_elementwise_is_refused_by_polars_as_a_join_key() {
     for (entry, arguments) in [
         ("Expr.sort", json!({})),
         ("Expr.reverse", json!({})),
+        ("Expr.shuffle", json!({})),
+        ("Expr.shuffle", json!({ "seed": { "integer": 1 } })),
         ("Expr.rank", json!({ "method": word("dense") })),
         ("Expr.arg_sort", json!({})),
         ("Expr.diff", json!({})),
@@ -229,5 +243,65 @@ fn a_count_beside_a_column_is_refused_in_a_join_key_as_any_aggregate_is() {
             RefusalSource::Rule(Rule::KeyIsElementwise),
             "{entry}"
         );
+    }
+}
+
+/// A claim of an order is no key that Polars refuses: it is the column it follows, as many values,
+/// so a join may hold it, as Polars plans it.
+#[test]
+fn a_claim_of_an_order_is_an_elementwise_join_key() {
+    for arguments in [json!({}), json!({ "descending": { "flag": true } })] {
+        let walk = join_walk(method("a", "Expr.set_sorted", arguments));
+        assert_eq!(
+            walk.refusal().map(|refusal| refusal.refusal().source()),
+            None
+        );
+    }
+}
+
+/// The seed of every method that takes one is a whole number from nothing, which Python passes to
+/// Polars as an unsigned one: the rule `seed-is-unsigned` refuses one below nothing in each of
+/// them, whatever the method of a rank, and takes nothing, zero and the largest a document holds.
+#[test]
+fn a_seed_below_nothing_is_refused_by_one_rule_in_every_method_that_takes_one() {
+    let seeded = |entry: &str, seed: i64, others: Value| {
+        let mut arguments = others;
+        arguments["seed"] = json!({ "integer": seed });
+        select_walk(method("a", entry, arguments))
+    };
+    let window = json!({ "window_size": { "integer": 2 } });
+    for (entry, others) in [
+        ("Expr.hash", json!({})),
+        ("Expr.rank", json!({})),
+        ("Expr.rank", json!({ "method": word("random") })),
+        ("Expr.shuffle", json!({})),
+        ("Expr.rolling_rank", window.clone()),
+        (
+            "Expr.rolling_rank",
+            json!({ "window_size": { "integer": 2 }, "min_samples": { "integer": 3 } }),
+        ),
+    ] {
+        for seed in [-1, i64::MIN] {
+            let walk = seeded(entry, seed, others.clone());
+            let refusal = walk
+                .refusal()
+                .unwrap_or_else(|| panic!("{entry} took the seed {seed}"));
+            assert_eq!(
+                refusal.refusal().source(),
+                RefusalSource::Rule(Rule::SeedIsUnsigned),
+                "{entry}, seed {seed}: {others}"
+            );
+        }
+        if others.get("min_samples").is_none() {
+            for seed in [0, 1, i64::MAX] {
+                assert_eq!(
+                    seeded(entry, seed, others.clone())
+                        .refusal()
+                        .map(|refusal| refusal.refusal().source()),
+                    None,
+                    "{entry}, seed {seed}"
+                );
+            }
+        }
     }
 }

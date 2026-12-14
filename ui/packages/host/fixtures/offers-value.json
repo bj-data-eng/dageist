@@ -2145,6 +2145,20 @@
       "slots": []
     },
     {
+      "entry": "Expr.explode",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Datetime(us)",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.extend_constant",
       "verdict": {
         "kind": "allowed",
@@ -4342,6 +4356,20 @@
       "slots": []
     },
     {
+      "entry": "Expr.set_sorted",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Datetime(us)",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.shift",
       "verdict": {
         "kind": "allowed",
@@ -4359,6 +4387,20 @@
           "shown": "1"
         }
       },
+      "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.shuffle",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Datetime(us)",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
       "leftOut": null,
       "slots": []
     },

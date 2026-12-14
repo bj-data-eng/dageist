@@ -181,6 +181,9 @@ polars-lazy = { path = "../../vendor/polars/crates/polars-lazy", default-feature
 ] }
 # The release makes Polars' own allocator the global allocator.
 polars-ooc = { path = "../../vendor/polars/crates/polars-ooc", default-features = false, features = ["fast_alloc"] }
+# `set_sorted` names the claim it marks a value with, `AExprSorted`, which no re-export of the
+# `polars` crate holds. Its features are those the build of `polars` already turns on.
+polars-plan = { path = "../../vendor/polars/crates/polars-plan", default-features = false }
 # The worker reports the memory Polars stops at, which its own configuration says and no part of
 # the `polars` crate gives. Its only feature, `serde`, is off, as in the build of `polars`.
 polars-config = { path = "../../vendor/polars/crates/polars-config", default-features = false }

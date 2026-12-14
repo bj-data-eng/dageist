@@ -84,7 +84,6 @@
 #   group-keys-depend-on-the-table: a group by that goes on to count its groups needs a key that depends on the table, or keys that are one value each: where no key depends on the table, as a column, a selection of columns, the length of the table, a window over its rows, a rolling window and the field of a struct do, and one is not one value, as a range, a repeat, a linear space, a connected list, a literal's head, the value counts of a literal that are unnested or what is made of them value by value are not, Polars' streaming engine plans the groups by sizing them from a column of the table, and where every aggregate reads none either, as `len` does, the table has been pruned to no column and the plan panics on `input_schema.get_at_index(0).unwrap()` (`crates/polars-stream/src/physical_plan/lower_group_by.rs:1244`, Python Polars 2.2.0); the engine asks Polars' own analysis of each key against the table the step reads, as the group by is built, whether it depends on the table and whether it is one value, and a key Polars cannot resolve is not one value; a key that depends on the table, as a column does, or is one value, as a literal, an aggregate of values or a condition of literals is, and an aggregate of a column, of a literal, or none at all, give it a plan that works, where no key is a window, which `group-window-reads-the-table` refuses; give a key that reads a column, or make the values in a step before the group by.
 #   group-window-reads-the-table: a window may not stand in the keys or the aggregates of a group by whose keys and aggregates read no column of the table, where one key is not one value: Polars' streaming engine plans such a group by from a table it has pruned to no column, and sizes the rows of a window from nothing; where the window is in an aggregate or in the condition of `having` and the keys make more groups than the table has rows it reads past what it holds and its process ends with a segmentation fault, and where a key is the window, the keys it gives are the value of the window once and the memory that held nothing for the rest (Python Polars 2.2.0); the engine asks Polars' own analysis of each key, condition and aggregate against the table the step reads, as the group by is built, whether it reads a column and whether a key is one value; give an aggregate of a column beside the window, or a key that reads a column, or make the values in a step before the group by.
 #   grouped-names-are-distinct: the columns a group by gives must be named differently: a key is named by the column it reads or the name it is given, an aggregate by the column its chain reads or the name it is given, and Polars refuses two that are named alike, as a key and an aggregate of the same column are.
-#   hash-seed-is-unsigned: the seed `hash` is given, where it is typed in, is a whole number from nothing: Python passes it to Polars as an unsigned whole number of 64 bits and refuses a seed below nothing before it asks Polars, whatever the values, on a table with rows or none.
 #   having-casts-to-boolean: a having's predicate must be a value Polars casts to a Boolean to keep a group or not: a Boolean, a number, or null where it stands alone, and not text, a date, a list or a struct, which it refuses when it runs the rows; beside another predicate, which Polars combines it with as the predicates of a filter are, it must be a Boolean.
 #   having-gives-one-value: a having's predicate must give one value for each group: the values of the group, as a column or a method that keeps some of them gives, are a list that Polars cannot cast to a Boolean when it runs the rows, so give an aggregate such as the sum, the first value, whether all are true, or a count compared with a number.
 #   holidays-are-a-list-of-dates: the holidays a business-day call is given are a list of dates, an expression of the dtype `List(Date)`: Polars refuses an expression of any other dtype when it works out the schema, with `dtype of holidays list must be List(Date)`, whatever the rows, in both its engines, on a table with rows or none, and whatever the receiver is: a number typed without a dtype, a null, a date or a moment, a list of numbers, of texts, of moments or of lists, an array and a struct, and a list typed in without elements, which is a list of nulls; a list of dates typed in, a column of lists of dates and a null given the dtype of a list of dates are read, and the rows may still refuse a null among the dates.
@@ -94,7 +93,7 @@
 #   json-path-is-valid: a JSON path typed in must be one Polars can compile, as `$.a` and `$[0]` are and `a`, an empty text and `$.` are not: Polars compiles the path before it reads a row and refuses one it cannot, whatever the values, on a table with rows or none, in both its engines; a text that is no JSON, or holds nothing at a path that compiles, gives a null where the rows are read.
 #   kept-order-needs-keys-of-the-rows: where `maintain_order` keeps the order of the groups, a key must give one value or as many as the table has rows: Polars refuses a key that takes some of the values, as head, filter and drop_nulls do, for lengths that differ where the arguments or the data make it fewer, so give the key as a column, or leave the order unset.
 #   key-flags-are-one-for-each-key: the flags a call takes for each key, `reverse` of `top_k_by`, `bottom_k_by` and the steps `top_k` and `bottom_k`, and `descending` and `nulls_last` of `arg_sort_by`, `sort_by` and the step `sort`, are one flag, which is the flag of every key, or a list with one flag for each key, each true or false: Python refuses a list of another length with `the length of `reverse` (1) does not match the length of `by` (2)`, and a flag of the list that is not set with `'None' is not an instance of 'bool'`, before it asks Polars, whatever the rows, in both its engines, on a table with rows or none.
-#   key-is-elementwise: a join's key, and the key of a window in what a group by evaluates in `agg` or `having`, must be elementwise: an aggregate may not stand in it beside a column (`lower_bound` and `upper_bound` are none, as Polars plans each as a literal and drops what it follows), nor a method that takes some of the values, as head and filter do, or gives the elements of what it follows, as list.explode does, unless it goes on to an aggregate, nor a column be compared with a null, nor a column of whole numbers be compared for missing values with a literal that is a number with a fraction or a whole number its dtype cannot hold, as Polars reads the literal (a literal of 16 bit floats or of Boolean, and a float that does not cast exactly, are kept), nor a replacement take a value that reads a column.
+#   key-is-elementwise: a join's key, and the key of a window in what a group by evaluates in `agg` or `having`, must be elementwise: an aggregate may not stand in it beside a column (`lower_bound` and `upper_bound` are none, as Polars plans each as a literal and drops what it follows), nor a method that takes some of the values, as head and filter do, or gives the elements of what it follows, as explode and list.explode do, unless it goes on to an aggregate, nor a column be compared with a null, nor a column of whole numbers be compared for missing values with a literal that is a number with a fraction or a whole number its dtype cannot hold, as Polars reads the literal (a literal of 16 bit floats or of Boolean, and a float that does not cast exactly, are kept), nor a replacement take a value that reads a column.
 #   literal-beside-values-in-a-group: in `agg`, in `having` and in a pivot's aggregate, a literal that dt.replace, str.splitn or str.split_exact maps may not be given the values of the group beside it (in a `having` only where it stands beside another value), nor one value that an aggregate gave in a `having`, a literal that sort_by sorts by them may not stand alone, and a literal that replace, replace_strict, str.replace or str.replace_all replaces may not be given either: Polars cannot replace a literal by values for each row, and refuses the map of one value beside many as of another length.
 #   lookup-list-is-typed: a value made of literals alone, or that reads a whole number other than an Int32, may not be looked up with is_in in a list gathered from numbers typed without a dtype, as a repeat of one is, or what the calls that keep it open make of it, nor in what the calls that keep a list make of such a list: Polars makes the set to look in as a series of the open dtype, which it cannot make, and panics, for a value of literals; the open numbers fall back to an Int32, which a whole number of another dtype is refused beside, or panics beside where a group by or a window runs it in memory, so give the numbers a dtype, or cast the column to an Int32.
 #   moment-is-not-shifted-in-an-open-number: a date, a moment, a length of time or a time of day may not be shifted with a fill that is a number typed without a dtype, or one that the calls that keep it open make of it: Polars plans the shift as the dtype of what it shifts and builds the fill as another, and its streaming engine panics where it reads the values it built, in some places and not in others, so the fill is required to have a dtype wherever the shift stands; give the fill a dtype, as `pl.lit(1, dtype=pl.Int64)` does, or leave the fill out.
@@ -118,6 +117,7 @@
 #   rolling-key-matches-the-values: the key a rolling window of a length of time follows must be given as many values as the values the window follows: where the values the window follows hold any, Polars refuses a key of one value beside many values, of many beside one, and of none beside any, as of another length, in both its engines, on a table with rows or none; where they hold none, as on a table with no rows or after a condition that keeps no row, it takes a key of any number of values, which it does not read; a key whose count of values that the data or the arguments decide is not known to be theirs is refused too.
 #   rolling-min-samples-fits-the-window: the samples a rolling window needs to give a value may be no more than the window holds: Polars refuses a `min_samples` above the `window_size` of the sum, the smallest, the largest, the mean, the median, the standard deviation, the variance, a quantile and a rank of a window of a count of values, and the correlation and the covariance of two such windows, whatever the values, in its in-memory engine, and in its streaming engine where the values the window follows hold any, as one value or the rows of a table with rows do; where they hold none, as on a table with no rows or after a condition that keeps no row, its streaming engine gives nothing; the skew and the kurtosis give nothing for it and are not refused.
 #   rolling-values-are-not-a-struct: the mean, the median, a quantile, the standard deviation and the variance of the values in a window may not be asked of a struct: Polars casts the struct to numbers field by field, and panics where it reads the rows, whatever the window, the key and the fields, in both its engines; take the statistic of a field of the struct.
+#   seed-is-unsigned: the seed of `hash`, `rank`, `rolling_rank`, `rolling_rank_by` and `shuffle`, where it is typed in, is a whole number from nothing: Python passes it to Polars as an unsigned whole number of 64 bits and refuses a seed below nothing before it asks Polars, whatever the values, the method of a rank and the engine, on a table with rows or none.
 #   shift-fill-meets-the-shifted-dtype: the dtype shifted and the dtype of the fill have none in common: a list, an array, a struct, a binary, a categorical or an enum is not shifted with a number written without a dtype; a binary, a categorical or an enum is shifted with no fill, a text, a null of the dtype Null or a value of its own dtype, and not with a number, a flag, a decimal, a date, a time of day, a moment, a length of time, a list, an array or a struct, written in or given a dtype, nor a null of such a dtype; and a value of a binary, a categorical or an enum fills no column but a text, a column of the dtype Null and one of its own dtype. Polars' development branch refuses all of these when it plans the shift, with `failed to determine supertype` or `got invalid or ambiguous dtypes`, except a struct shifted with a number written without a dtype, which it plans as the dtype of the number, an upcast it marks to raise an error in 3.0; Polars 2.2.0 does not refuse any of them when it plans the shift, and when it runs it refuses some, panics on some and gives a column for others; a list, an array or a struct shifted with a value of a class of the tables is left to the tables, which refuse a text as the fill of a list or an array, as Polars does; fill the column with a value of its own dtype, or leave the fill out.
 #   strptime-dtype-is-a-time: the dtype `strptime` is given is `Date`, `Datetime` or `Time`: Python reads it to choose the method it calls and refuses any other before it asks Polars, whatever the text, saying that `dtype` must be of type {Date, Datetime, Time}.
 #   struct-arithmetic-needs-numbers: arithmetic with a struct needs its fields to be numbers: Polars refuses the absolute value, the negation, the sign, a clip and a power of a struct whatever its fields are, the sum, the difference, the product and the quotients of one that has a field of text, a date, a moment or a time, and every operator of a struct and a list, whatever the fields and the values.
@@ -152,7 +152,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 37620 combinations: 26008 allowed; 5004 refused when Polars resolved the schema, 6608 when it ran the rows, 0 when it ran the empty table.
+# 37890 combinations: 26185 allowed; 5046 refused when Polars resolved the schema, 6659 when it ran the rows, 0 when it ran the empty table.
 #
 ChainedThen.otherwise | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed -
 ChainedThen.otherwise | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed -
@@ -12754,6 +12754,96 @@ Expr.exp | sort > over.partition_by | continues | Int64 | - | - | allowed Float6
 Expr.exp | sort > over.partition_by | ends | Int64 | - | - | allowed Float64 many
 Expr.exp | sort | continues | Int64 | - | - | allowed Float64 many
 Expr.exp | sort | ends | Int64 | - | - | allowed Float64 many
+Expr.explode | aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 counted
+Expr.explode | aggregate > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean counted
+Expr.explode | aggregate > condition.value | continues | Int64 | - | - | allowed Int64 counted
+Expr.explode | aggregate > condition.value | ends | Int64 | - | - | allowed Int64 counted
+Expr.explode | aggregate > over.order_by | continues | Int64 | - | key-is-elementwise | allowed Int64 counted
+Expr.explode | aggregate > over.order_by | ends | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.explode | aggregate > over.partition_by | continues | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.explode | aggregate > over.partition_by | ends | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.explode | aggregate | continues | Int64 | - | - | allowed Int64 counted
+Expr.explode | aggregate | ends | Int64 | - | - | allowed Int64 counted
+Expr.explode | filter > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 counted
+Expr.explode | filter > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | refused rows: lengths don't match: zip node received non-equal length inputs
+Expr.explode | filter > condition.value | continues | Int64 | - | filter-predicate-is-boolean | allowed Int64 counted
+Expr.explode | filter > condition.value | ends | Boolean | - | filter-predicate-is-boolean | refused rows: lengths don't match: zip node received non-equal length inputs
+Expr.explode | filter > over.order_by | continues | Int64 | - | - | allowed Int64 counted
+Expr.explode | filter > over.order_by | ends | Int64 | - | - | refused rows: lengths don't match: the order by expression evaluated to a length: 2 that doesn't match the input DataFrame: 3
+Expr.explode | filter > over.partition_by | continues | Int64 | - | - | allowed Int64 counted
+Expr.explode | filter > over.partition_by | ends | Int64 | - | - | refused rows: lengths don't match: zip node received non-equal length inputs
+Expr.explode | filter | continues | Int64 | - | filter-predicate-is-boolean | allowed Int64 counted
+Expr.explode | filter | ends | Boolean | - | filter-predicate-is-boolean | refused rows: lengths don't match: zip node received non-equal length inputs
+Expr.explode | group_key > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 counted
+Expr.explode | group_key > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean counted
+Expr.explode | group_key > condition.value | continues | Int64 | - | - | allowed Int64 counted
+Expr.explode | group_key > condition.value | ends | Int64 | - | - | allowed Int64 counted
+Expr.explode | group_key > over.order_by | continues | Int64 | - | - | allowed Int64 counted
+Expr.explode | group_key > over.order_by | ends | Int64 | - | - | refused rows: lengths don't match: the order by expression evaluated to a length: 2 that doesn't match the input DataFrame: 3
+Expr.explode | group_key > over.partition_by | continues | Int64 | - | - | allowed Int64 counted
+Expr.explode | group_key > over.partition_by | ends | Int64 | - | - | refused rows: lengths don't match: zip node received non-equal length inputs
+Expr.explode | group_key | continues | Int64 | - | - | allowed Int64 counted
+Expr.explode | group_key | ends | Int64 | - | - | allowed Int64 counted
+Expr.explode | having > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 counted
+Expr.explode | having > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.explode | having > condition.value | continues | Int64 | - | having-casts-to-boolean | allowed Int64 counted
+Expr.explode | having > condition.value | ends | Boolean | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.explode | having > over.order_by | continues | Int64 | - | key-is-elementwise | allowed Int64 counted
+Expr.explode | having > over.order_by | ends | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.explode | having > over.partition_by | continues | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.explode | having > over.partition_by | ends | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.explode | having | continues | Int64 | - | having-casts-to-boolean,having-gives-one-value | allowed Int64 counted
+Expr.explode | having | ends | Boolean | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.explode | join_left > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 counted
+Expr.explode | join_left > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.explode | join_left > condition.value | continues | Int64 | - | - | allowed Int64 counted
+Expr.explode | join_left > condition.value | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.explode | join_left > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.explode | join_left > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.explode | join_left > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.explode | join_left > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.explode | join_left | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 counted
+Expr.explode | join_left | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.explode | join_right > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 counted
+Expr.explode | join_right > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.explode | join_right > condition.value | continues | Int64 | - | - | allowed Int64 counted
+Expr.explode | join_right > condition.value | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.explode | join_right > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.explode | join_right > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.explode | join_right > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.explode | join_right > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.explode | join_right | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 counted
+Expr.explode | join_right | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.explode | pivot_aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 counted
+Expr.explode | pivot_aggregate > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean counted
+Expr.explode | pivot_aggregate > condition.value | continues | Int64 | - | - | allowed Int64 counted
+Expr.explode | pivot_aggregate > condition.value | ends | Int64 | - | - | allowed Int64 counted
+Expr.explode | pivot_aggregate > over.order_by | continues | Int64 | - | - | refused rows: lengths don't match: the length of the window expression did not match that of the group
+Expr.explode | pivot_aggregate > over.order_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.explode | pivot_aggregate > over.partition_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.explode | pivot_aggregate > over.partition_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.explode | pivot_aggregate | continues | Int64 | - | pivot-aggregate-gives-one-value | allowed Int64 counted
+Expr.explode | pivot_aggregate | ends | Int64 | - | pivot-aggregate-gives-one-value | allowed Int64 counted
+Expr.explode | select > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 counted
+Expr.explode | select > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean counted
+Expr.explode | select > condition.value | continues | Int64 | - | - | allowed Int64 counted
+Expr.explode | select > condition.value | ends | Int64 | - | - | allowed Int64 counted
+Expr.explode | select > over.order_by | continues | Int64 | - | - | allowed Int64 counted
+Expr.explode | select > over.order_by | ends | Int64 | - | - | refused rows: lengths don't match: the order by expression evaluated to a length: 2 that doesn't match the input DataFrame: 3
+Expr.explode | select > over.partition_by | continues | Int64 | - | - | allowed Int64 counted
+Expr.explode | select > over.partition_by | ends | Int64 | - | - | refused rows: lengths don't match: zip node received non-equal length inputs
+Expr.explode | select | continues | Int64 | - | - | allowed Int64 counted
+Expr.explode | select | ends | Int64 | - | - | allowed Int64 counted
+Expr.explode | sort > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 counted
+Expr.explode | sort > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | refused rows: lengths don't match: zip node received non-equal length inputs
+Expr.explode | sort > condition.value | continues | Int64 | - | - | allowed Int64 counted
+Expr.explode | sort > condition.value | ends | Int64 | - | - | refused rows: lengths don't match: zip node received non-equal length inputs
+Expr.explode | sort > over.order_by | continues | Int64 | - | - | allowed Int64 counted
+Expr.explode | sort > over.order_by | ends | Int64 | - | - | refused rows: lengths don't match: the order by expression evaluated to a length: 2 that doesn't match the input DataFrame: 3
+Expr.explode | sort > over.partition_by | continues | Int64 | - | - | allowed Int64 counted
+Expr.explode | sort > over.partition_by | ends | Int64 | - | - | refused rows: lengths don't match: zip node received non-equal length inputs
+Expr.explode | sort | continues | Int64 | - | - | allowed Int64 counted
+Expr.explode | sort | ends | Int64 | - | - | refused rows: lengths don't match: zip node received non-equal length inputs
 Expr.extend_constant | aggregate > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed Int64 counted
 Expr.extend_constant | aggregate > condition.predicate | ends | Boolean | Boolean | condition-predicate-is-boolean | allowed Boolean counted
 Expr.extend_constant | aggregate > condition.value | continues | Int64 | Int64 | - | allowed Int64 counted
@@ -26524,6 +26614,96 @@ Expr.search_sorted | sort > over.partition_by | continues | Int64 | Int64 | - | 
 Expr.search_sorted | sort > over.partition_by | ends | Int64 | Int64 | - | allowed UInt32 many
 Expr.search_sorted | sort | continues | Int64 | Int64 | - | allowed UInt32 many
 Expr.search_sorted | sort | ends | Int64 | Int64 | - | allowed UInt32 many
+Expr.set_sorted | aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.set_sorted | aggregate > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.set_sorted | aggregate > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | aggregate > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | aggregate > over.order_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.set_sorted | aggregate > over.order_by | ends | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.set_sorted | aggregate > over.partition_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.set_sorted | aggregate > over.partition_by | ends | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.set_sorted | aggregate | continues | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | aggregate | ends | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | filter > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.set_sorted | filter > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.set_sorted | filter > condition.value | continues | Int64 | - | filter-predicate-is-boolean | allowed Int64 many
+Expr.set_sorted | filter > condition.value | ends | Boolean | - | filter-predicate-is-boolean | allowed Boolean many
+Expr.set_sorted | filter > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | filter > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | filter > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | filter > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | filter | continues | Int64 | - | filter-predicate-is-boolean | allowed Int64 many
+Expr.set_sorted | filter | ends | Boolean | - | filter-predicate-is-boolean | allowed Boolean many
+Expr.set_sorted | group_key > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.set_sorted | group_key > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.set_sorted | group_key > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | group_key > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | group_key > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | group_key > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | group_key > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | group_key > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | group_key | continues | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | group_key | ends | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | having > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.set_sorted | having > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.set_sorted | having > condition.value | continues | Int64 | - | having-casts-to-boolean | allowed Int64 many
+Expr.set_sorted | having > condition.value | ends | Boolean | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.set_sorted | having > over.order_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.set_sorted | having > over.order_by | ends | Int64 | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.set_sorted | having > over.partition_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.set_sorted | having > over.partition_by | ends | Int64 | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.set_sorted | having | continues | Int64 | - | having-casts-to-boolean,having-gives-one-value | allowed Int64 many
+Expr.set_sorted | having | ends | Boolean | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.set_sorted | join_left > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.set_sorted | join_left > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.set_sorted | join_left > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | join_left > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | join_left > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.set_sorted | join_left > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.set_sorted | join_left > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.set_sorted | join_left > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.set_sorted | join_left | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.set_sorted | join_left | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.set_sorted | join_right > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.set_sorted | join_right > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.set_sorted | join_right > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | join_right > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | join_right > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.set_sorted | join_right > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.set_sorted | join_right > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.set_sorted | join_right > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.set_sorted | join_right | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.set_sorted | join_right | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.set_sorted | pivot_aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.set_sorted | pivot_aggregate > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.set_sorted | pivot_aggregate > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | pivot_aggregate > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | pivot_aggregate > over.order_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.set_sorted | pivot_aggregate > over.order_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.set_sorted | pivot_aggregate > over.partition_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.set_sorted | pivot_aggregate > over.partition_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.set_sorted | pivot_aggregate | continues | Int64 | - | pivot-aggregate-gives-one-value | allowed Int64 many
+Expr.set_sorted | pivot_aggregate | ends | Int64 | - | pivot-aggregate-gives-one-value | allowed Int64 many
+Expr.set_sorted | select > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.set_sorted | select > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.set_sorted | select > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | select > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | select > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | select > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | select > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | select > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | select | continues | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | select | ends | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | sort > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.set_sorted | sort > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.set_sorted | sort > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | sort > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | sort > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | sort > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | sort > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | sort > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | sort | continues | Int64 | - | - | allowed Int64 many
+Expr.set_sorted | sort | ends | Int64 | - | - | allowed Int64 many
 Expr.shift | aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
 Expr.shift | aggregate > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
 Expr.shift | aggregate > condition.value | continues | Int64 | - | - | allowed Int64 many
@@ -26614,6 +26794,96 @@ Expr.shift | sort > over.partition_by | continues | Int64 | - | - | allowed Int6
 Expr.shift | sort > over.partition_by | ends | Int64 | - | - | allowed Int64 many
 Expr.shift | sort | continues | Int64 | - | - | allowed Int64 many
 Expr.shift | sort | ends | Int64 | - | - | allowed Int64 many
+Expr.shuffle | aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.shuffle | aggregate > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.shuffle | aggregate > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.shuffle | aggregate > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.shuffle | aggregate > over.order_by | continues | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.shuffle | aggregate > over.order_by | ends | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.shuffle | aggregate > over.partition_by | continues | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.shuffle | aggregate > over.partition_by | ends | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.shuffle | aggregate | continues | Int64 | - | - | allowed Int64 many
+Expr.shuffle | aggregate | ends | Int64 | - | - | allowed Int64 many
+Expr.shuffle | filter > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.shuffle | filter > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.shuffle | filter > condition.value | continues | Int64 | - | filter-predicate-is-boolean | allowed Int64 many
+Expr.shuffle | filter > condition.value | ends | Boolean | - | filter-predicate-is-boolean | allowed Boolean many
+Expr.shuffle | filter > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.shuffle | filter > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.shuffle | filter > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.shuffle | filter > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.shuffle | filter | continues | Int64 | - | filter-predicate-is-boolean | allowed Int64 many
+Expr.shuffle | filter | ends | Boolean | - | filter-predicate-is-boolean | allowed Boolean many
+Expr.shuffle | group_key > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.shuffle | group_key > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.shuffle | group_key > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.shuffle | group_key > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.shuffle | group_key > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.shuffle | group_key > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.shuffle | group_key > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.shuffle | group_key > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.shuffle | group_key | continues | Int64 | - | - | allowed Int64 many
+Expr.shuffle | group_key | ends | Int64 | - | - | allowed Int64 many
+Expr.shuffle | having > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.shuffle | having > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.shuffle | having > condition.value | continues | Int64 | - | having-casts-to-boolean | allowed Int64 many
+Expr.shuffle | having > condition.value | ends | Boolean | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.shuffle | having > over.order_by | continues | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.shuffle | having > over.order_by | ends | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.shuffle | having > over.partition_by | continues | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.shuffle | having > over.partition_by | ends | Int64 | - | key-is-elementwise | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.shuffle | having | continues | Int64 | - | having-casts-to-boolean,having-gives-one-value | allowed Int64 many
+Expr.shuffle | having | ends | Boolean | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.shuffle | join_left > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.shuffle | join_left > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.shuffle | join_left > condition.value | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.shuffle | join_left > condition.value | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.shuffle | join_left > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.shuffle | join_left > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.shuffle | join_left > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.shuffle | join_left > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.shuffle | join_left | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.shuffle | join_left | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.shuffle | join_right > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.shuffle | join_right > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | refused schema: all join key expressions must be elementwise.
+Expr.shuffle | join_right > condition.value | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.shuffle | join_right > condition.value | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.shuffle | join_right > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.shuffle | join_right > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.shuffle | join_right > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.shuffle | join_right > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.shuffle | join_right | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.shuffle | join_right | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | refused schema: all join key expressions must be elementwise.
+Expr.shuffle | pivot_aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.shuffle | pivot_aggregate > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.shuffle | pivot_aggregate > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.shuffle | pivot_aggregate > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.shuffle | pivot_aggregate > over.order_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.shuffle | pivot_aggregate > over.order_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.shuffle | pivot_aggregate > over.partition_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.shuffle | pivot_aggregate > over.partition_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.shuffle | pivot_aggregate | continues | Int64 | - | pivot-aggregate-gives-one-value | allowed Int64 many
+Expr.shuffle | pivot_aggregate | ends | Int64 | - | pivot-aggregate-gives-one-value | allowed Int64 many
+Expr.shuffle | select > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.shuffle | select > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.shuffle | select > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.shuffle | select > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.shuffle | select > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.shuffle | select > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.shuffle | select > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.shuffle | select > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.shuffle | select | continues | Int64 | - | - | allowed Int64 many
+Expr.shuffle | select | ends | Int64 | - | - | allowed Int64 many
+Expr.shuffle | sort > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.shuffle | sort > condition.predicate | ends | Boolean | - | condition-predicate-is-boolean | allowed Boolean many
+Expr.shuffle | sort > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.shuffle | sort > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.shuffle | sort > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.shuffle | sort > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.shuffle | sort > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.shuffle | sort > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.shuffle | sort | continues | Int64 | - | - | allowed Int64 many
+Expr.shuffle | sort | ends | Int64 | - | - | allowed Int64 many
 Expr.sign | aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
 Expr.sign | aggregate > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `a`
 Expr.sign | aggregate > condition.value | continues | Int64 | - | - | allowed Int64 many

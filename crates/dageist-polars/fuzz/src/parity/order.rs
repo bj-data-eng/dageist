@@ -3,11 +3,11 @@
 //!
 //! Polars leaves an order free only where it is not asked for: the rows of a group by that is not
 //! given `maintain_order`, and the values of `mode` and `unique` that are not given it and of
-//! `value_counts` that is not given `sort`, and the rows of a sort that tie on its keys, where it is
-//! not given `maintain_order`. A sort whose keys are no column of its output is read no further
-//! than that its rows are in some order. Two runs of one engine differ in them as two engines
-//! do. Every other step keeps the order of its rows, and a call asked for its order keeps its
-//! values in it, so another order there is a difference.
+//! `value_counts` that is not given `sort`, and of `shuffle` that is not given a seed, and the rows
+//! of a sort that tie on its keys, where it is not given `maintain_order`. A sort whose keys are no
+//! column of its output is read no further than that its rows are in some order. Two runs of one
+//! engine differ in them as two engines do. Every other step keeps the order of its rows, and a
+//! call asked for its order keeps its values in it, so another order there is a difference.
 //!
 //! [`Freedom`] reads from a step of the document what it leaves free: whether the rows of its
 //! output are, and which of its columns hold values a free call gives. [`compare`] holds two
@@ -24,6 +24,9 @@ enum Asks {
     Flag(&'static str),
     /// A choice, which asks for it when it is anything but `none`.
     Choice(&'static str),
+    /// A whole number, which asks for it when it is given: the call draws the order of its values
+    /// at random unless a seed fixes it.
+    Seed(&'static str),
     /// Nothing: the call gives its values in no order that is kept, and says so.
     Nothing,
 }
@@ -31,10 +34,11 @@ enum Asks {
 /// The calls that give their values in no order Polars keeps unless asked, each with what asks
 /// for it. `top_k` and `bottom_k` say in Polars' documentation that their values are in no
 /// particular order, so that nothing asks for one.
-const UNORDERED_VALUES: [(&str, Asks); 5] = [
+const UNORDERED_VALUES: [(&str, Asks); 6] = [
     ("Expr.mode", Asks::Flag("maintain_order")),
     ("Expr.unique", Asks::Flag("maintain_order")),
     ("Expr.value_counts", Asks::Flag("sort")),
+    ("Expr.shuffle", Asks::Seed("seed")),
     ("Expr.top_k", Asks::Nothing),
     ("Expr.bottom_k", Asks::Nothing),
 ];
@@ -206,6 +210,9 @@ fn is_free(call: &Value, calls: &[(&str, Asks)]) -> bool {
                 Asks::Choice(choice) => call["arguments"]
                     .get(*choice)
                     .is_none_or(|held| *held == serde_json::json!({ "choice": "none" })),
+                // A seed that is not given leaves the draw to chance; a document holds no other
+                // writing of none, and any seed it holds is taken to fix the order.
+                Asks::Seed(seed) => call["arguments"].get(*seed).is_none(),
             }
     })
 }

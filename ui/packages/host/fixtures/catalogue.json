@@ -4541,6 +4541,60 @@
       "parameters": []
     },
     {
+      "id": "Expr.explode",
+      "applies": "expression",
+      "grouped": null,
+      "family": "rows",
+      "name": "explode",
+      "hint": "each element of each list or array as a value of its own, and a column that is neither as it is",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "empty_as_null",
+          "shown": "empty_as_null",
+          "label": "an empty list or array gives a null",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "keep_nulls",
+          "shown": "keep_nulls",
+          "label": "a null list or array gives a null",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": true
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": true
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.extend_constant",
       "applies": "expression",
       "grouped": null,
@@ -10708,6 +10762,60 @@
       ]
     },
     {
+      "id": "Expr.set_sorted",
+      "applies": "expression",
+      "grouped": null,
+      "family": "order",
+      "name": "set_sorted",
+      "hint": "mark the values as in order, which is not checked",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "descending",
+          "shown": "descending",
+          "label": "largest first",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        },
+        {
+          "name": "nulls_last",
+          "shown": "nulls_last",
+          "label": "empty values last",
+          "kind": {
+            "kind": "flag"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "flag",
+            "value": false
+          },
+          "defaultSetting": {
+            "kind": "flag",
+            "value": false
+          },
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
       "id": "Expr.shift",
       "applies": "expression",
       "grouped": null,
@@ -10745,6 +10853,36 @@
           "label": "fill with",
           "kind": {
             "kind": "expression"
+          },
+          "shape": {
+            "shape": "one"
+          },
+          "default": {
+            "kind": "none"
+          },
+          "defaultSetting": null,
+          "position": null,
+          "offered": true
+        }
+      ]
+    },
+    {
+      "id": "Expr.shuffle",
+      "applies": "expression",
+      "grouped": null,
+      "family": "order",
+      "name": "shuffle",
+      "hint": "the values in a random order",
+      "head": null,
+      "lazy": true,
+      "parameters": [
+        {
+          "name": "seed",
+          "shown": "seed",
+          "label": "random seed",
+          "kind": {
+            "kind": "value",
+            "type": "integer"
           },
           "shape": {
             "shape": "one"
