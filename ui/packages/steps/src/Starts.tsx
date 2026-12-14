@@ -72,6 +72,16 @@ export function markOpening(
   }
 }
 
+/** Sets what a row of a list holds in the column of the values, with no name before it. */
+function Cells({ children }: { readonly children: React.ReactNode }): React.JSX.Element {
+  return (
+    <>
+      <span className="dg-part-name" />
+      <span className="dg-part-value">{children}</span>
+    </>
+  );
+}
+
 interface ValueLinesProps {
   readonly list: ValueList;
   /** The function's call. */
@@ -102,7 +112,7 @@ function ValueLines({ list, call, callPath, frame }: ValueLinesProps): React.JSX
         // The values stand where the chain stands, unless the catalogue names a position for them.
         const stands = within(outer, parameter.position);
         return (
-          <Line key={pathKey(path)}>
+          <Cells key={pathKey(path)}>
             <ValueSlot
               expression={expressionOf(value)}
               path={path}
@@ -123,10 +133,10 @@ function ValueLines({ list, call, callPath, frame }: ValueLinesProps): React.JSX
                 void edits.setArgument(path, request);
               }}
             />
-          </Line>
+          </Cells>
         );
       })}
-      <Line>
+      <Cells>
         <Block
           label="+"
           tone="ink"
@@ -139,7 +149,7 @@ function ValueLines({ list, call, callPath, frame }: ValueLinesProps): React.JSX
             else void edits.insertItem(restPath, count, HOLE);
           }}
         />
-      </Line>
+      </Cells>
     </>
   );
 }
@@ -194,40 +204,42 @@ export function FunctionStart({
     );
   }
   return (
-    <Lines>
-      <Line>
-        {name}
-        {options}
+    <>
+      {name}
+      {options}
+      <span className="dg-parts">
+        <OptionRows
+          entry={entry}
+          call={call}
+          callPath={callPath}
+          parameters={layout.required}
+          around={around}
+          layout="cells"
+          waits={layout.required.map((parameter) => parameter.name)}
+        />
+        {layout.lists.map((list) => (
+          <ValueLines
+            key={list.rest.name}
+            list={list}
+            call={call}
+            callPath={callPath}
+            frame={frame}
+          />
+        ))}
+        <OptionRows
+          entry={entry}
+          call={call}
+          callPath={callPath}
+          parameters={lineOptions(layout)}
+          around={around}
+          layout="cells"
+        />
+      </span>
+      {methods !== null && (
         <Lines>
-          <OptionRows
-            entry={entry}
-            call={call}
-            callPath={callPath}
-            parameters={layout.required}
-            around={around}
-            layout="rows"
-            waits={layout.required.map((parameter) => parameter.name)}
-          />
-          {layout.lists.map((list) => (
-            <ValueLines
-              key={list.rest.name}
-              list={list}
-              call={call}
-              callPath={callPath}
-              frame={frame}
-            />
-          ))}
-          <OptionRows
-            entry={entry}
-            call={call}
-            callPath={callPath}
-            parameters={lineOptions(layout)}
-            around={around}
-            layout="rows"
-          />
+          <Line>{methods}</Line>
         </Lines>
-      </Line>
-      {methods !== null && <Line>{methods}</Line>}
-    </Lines>
+      )}
+    </>
   );
 }

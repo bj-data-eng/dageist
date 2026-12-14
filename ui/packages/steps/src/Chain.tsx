@@ -88,7 +88,7 @@ import {
   literalExpression,
   literalStart,
 } from './model/requests';
-import { startLayoutOf } from './model/starts';
+import { START_TONE, startLayoutOf } from './model/starts';
 import { OFFERED_INPUTS, actionsOf, chainBodyOf, startWordOf } from './model/words';
 
 /** How every drag-and-drop area in the editor is set up. */
@@ -839,7 +839,7 @@ export function ChainBlocks({
         frame={frame}
         name={startSlot(
           startEntry?.name ?? startCall.entry,
-          'function',
+          START_TONE,
           'plain',
           [
             `${startEntry?.name ?? startCall.entry} · ${startEntry?.hint ?? 'not in the catalogue'}`,

@@ -14,6 +14,8 @@ import { cx } from './cx';
 export type Tone =
   | 'column'
   | 'function'
+  /** A function that starts a chain, which is written in a colour of its own. */
+  | 'call'
   | 'value'
   | 'compare'
   | 'input'

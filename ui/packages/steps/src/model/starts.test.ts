@@ -10,6 +10,7 @@ import {
   hasLines,
   inlineOptions,
   lineOptions,
+  START_TONE,
   openingOf,
   placeOfPart,
   startLayoutOf,
@@ -341,5 +342,14 @@ describe('what opens when a function is picked', () => {
       expect(openingOf(entryOf(id)), id).toEqual({ kind: 'methods' });
     }
     expect(openingOf(null)).toEqual({ kind: 'methods' });
+  });
+});
+
+describe('the colour of a function that starts a chain', () => {
+  it('is a call’s own, which is none of those of a field, a value, an input or a method', () => {
+    expect(START_TONE).toBe('call');
+    for (const other of ['column', 'value', 'input', 'table', 'function', 'ink']) {
+      expect(START_TONE).not.toBe(other);
+    }
   });
 });

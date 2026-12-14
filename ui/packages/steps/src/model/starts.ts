@@ -13,10 +13,18 @@
  * option that is added from the list of the function's name, and is then drawn as a line.
  */
 
+import type { Tone } from '@dageist/design';
 import type { CallView, EntryView, ParameterView } from '@dageist/host';
 
 import { CONDITION_TESTS, conditionId } from './catalogue';
 import { expressionOf, givenOf, shapeOf } from './doc';
+
+/**
+ * The colour the name of a function that starts a chain is written in, a call's own: the name of a
+ * method keeps the colour of a function, which is nearly the ink, and a field and a typed value have
+ * theirs, so a function that starts a chain reads as one.
+ */
+export const START_TONE: Tone = 'call';
 
 /** A list of values: each is a chain on a line of its own, and a faint word adds another. */
 export interface ValueList {

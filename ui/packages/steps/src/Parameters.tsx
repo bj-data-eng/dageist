@@ -1393,10 +1393,10 @@ export interface OptionRowsProps {
   readonly around: Surroundings;
   /**
    * Whether each parameter stands on a line of its own beneath the owner, as `lines` in lines of
-   * their own that the rows themselves make, `rows` as the lines alone for an owner that sets them
-   * in, or all follow it on its line.
+   * their own that the rows themselves make, `cells` as the name and the value of each in the two
+   * columns of a grid the owner makes, or all follow it on its line.
    */
-  readonly layout: 'inline' | 'lines' | 'rows';
+  readonly layout: 'inline' | 'lines' | 'cells';
   /** The parameters drawn waiting for their value where the document does not hold one: those the owner must be given. */
   readonly waits?: readonly string[] | undefined;
 }
@@ -1436,8 +1436,7 @@ export function OptionRows({
     argument: ArgumentView | undefined,
     path: Path,
   ): React.JSX.Element => (
-    <Row key={parameter.name} layout={layout}>
-      <Word>{parameter.shown}</Word>
+    <Row key={parameter.name} layout={layout} label={<Word>{parameter.shown}</Word>}>
       {argument === undefined ? (
         // An option that has no value yet is not in the document: it waits here until it has one.
         <OneDrawing
@@ -1475,10 +1474,31 @@ export function OptionRows({
 
 function Row({
   layout,
+  label,
   children,
 }: {
-  readonly layout: 'inline' | 'lines' | 'rows';
+  readonly layout: 'inline' | 'lines' | 'cells';
+  /** The parameter's name, which a grid sets in a column of its own. */
+  readonly label: React.ReactNode;
   readonly children: React.ReactNode;
 }): React.JSX.Element {
-  return layout === 'inline' ? <>{children}</> : <Line>{children}</Line>;
+  if (layout === 'cells') {
+    return (
+      <>
+        <span className="dg-part-name">{label}</span>
+        <span className="dg-part-value">{children}</span>
+      </>
+    );
+  }
+  return layout === 'inline' ? (
+    <>
+      {label}
+      {children}
+    </>
+  ) : (
+    <Line>
+      {label}
+      {children}
+    </Line>
+  );
 }
