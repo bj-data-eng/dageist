@@ -2,9 +2,9 @@
  * @file The document the editor draws, and how it changes it. The host holds the node's document
  * and its revision; a window asks for both, draws them, and says what the person did as an edit
  * made against the revision it drew. The engine makes the edit, so a window never builds or
- * changes a document: it sends the edit and draws what the host answers with. Edits are sent one
- * after another, each against the revision the one before it gave, so an action that is several
- * edits, such as a join's table and then its right keys, is sent in order.
+ * changes a document: it sends the edit and draws what the host answers with. An action that is
+ * several edits, such as a join's table and then its right keys, is sent as one request holding its
+ * edits in order, which the host makes whole or refuses, naming the edit it refused.
  *
  * When another window has changed the document, the host refuses an edit made against the old
  * revision. The window then asks for the document again, and the person does it again against
@@ -352,8 +352,7 @@ export type StepEdits = {
     : never;
 } & {
   /**
-   * Makes several edits as one action, each against the revision the one before gave, and stops at
-   * the first that does not go through.
+   * Makes several edits as one action: one request, which the host makes whole or not at all.
    */
   readonly together: (build: (requests: StepRequests) => Action) => Promise<Sent>;
 };
