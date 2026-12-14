@@ -3944,6 +3944,22 @@
       "slots": []
     },
     {
+      "entry": "Expr.reinterpret",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "schema"
+          },
+          "reason": "cannot reinterpret non-numeric input dtype 'Datetime('μs')'. Consider casting instead."
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.replace",
       "verdict": {
         "kind": "allowed",

@@ -1,7 +1,7 @@
 //! Builders of the methods that fill, cast and replace the values of an expression.
 
 use super::super::{Arguments, BuildError};
-use super::reading::{optional_dtype, optional_unsigned, refused, whole};
+use super::reading::{optional_dtype, optional_flag, optional_unsigned, refused, whole};
 use dageist_catalog::choices::FILL_STRATEGY;
 use polars::chunked_array::cast::CastOptions;
 use polars::prelude::{Expr, FillNullStrategy};
@@ -39,6 +39,19 @@ pub(super) fn fill_null(expr: Expr, arguments: &Arguments) -> Result<Expr, Build
         }),
         (None, None) => expr,
     })
+}
+
+/// As Python's `reinterpret` takes its arguments: `signed` or a `dtype`, and not both and not
+/// neither; a `signed` given as none is not given, and the refusal is Python's own.
+pub(super) fn reinterpret(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let signed = optional_flag(arguments, "signed")?;
+    let dtype = optional_dtype(arguments, "dtype")?;
+    if signed.is_some() == dtype.is_some() {
+        return Err(refused(
+            "reinterpret requires exactly one of `signed` or `dtype` to be specified",
+        ));
+    }
+    Ok(expr.reinterpret(signed, dtype))
 }
 
 pub(super) fn forward_fill(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {

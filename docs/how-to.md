@@ -694,6 +694,11 @@ methods that need to be named, or that are named and need not be, so a new metho
 running it. A method that Polars panics on for an element dtype says so in `Rule::forbids_receiver`, which
 the tables, the offers and a run of a document read before they ask Polars, and `allowed::tests::panics`
 runs the combination in a process of its own to show it.
+A method that Python takes one of two parameters of, as `fill_null` takes a `value` or a `strategy` and `reinterpret`
+a `signed` or a `dtype`, marks the one a step always gives with `with_at_least_one`, which a flag may carry as an
+expression does, and the other `given_in_place_of` it. A named rule refuses neither and both, as Python does, at the
+call and at the second; the generator of the tables gives the method the one it always gives where `companions` names
+it, writes each option in place of another as a line of its own, and the campaign draws one of the two.
 A new step of a table also needs what a new step starts with, in `start_step` in
 `crates/dageist-editor/src/catalog/starting.rs`, and, where it has a flag or a choice, what the generator
 of the option table gives it to run on, in `option_step` under `crates/dageist-polars/fuzz/tests/tables/`.

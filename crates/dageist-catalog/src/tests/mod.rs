@@ -14,6 +14,7 @@ mod inventory;
 mod key_flags;
 mod ownership_starting;
 mod patterns;
+mod reinterpret;
 mod roles;
 mod timezones;
 mod typed_list;

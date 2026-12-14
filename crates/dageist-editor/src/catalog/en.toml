@@ -2993,6 +2993,18 @@ label = "compared with"
 name = "null_count"
 hint = "number of empty values"
 
+[entries."Expr.reinterpret"]
+name = "reinterpret"
+hint = "the bits of each number read as another number of the same width"
+
+[entries."Expr.reinterpret".parameters.signed]
+name = "signed"
+label = "as the signed or unsigned whole number"
+
+[entries."Expr.reinterpret".parameters.dtype]
+name = "dtype"
+label = "as the dtype"
+
 [entries."Expr.replace"]
 name = "replace"
 hint = "values swapped for others of the same dtype"

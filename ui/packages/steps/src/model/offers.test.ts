@@ -60,7 +60,7 @@ describe('the methods the engine offers after a timestamp', () => {
   it('are grouped by family, the shortest group first, and those of a length in the catalogue order', () => {
     // The methods of each family: window one, cumulative and rounding five, the fields of a struct seven,
     // maths, the search of text, nulls and names nine, logic ten, order, arithmetic and checks twelve,
-    // pieces of text thirteen, trigonometry fifteen, text and conversion seventeen, compare twenty-three,
+    // pieces of text thirteen, trigonometry fifteen, text seventeen, conversion eighteen, compare twenty-three,
     // rolling twenty-six, temporal forty-five, rows forty-nine, and aggregate sixty.
     expect(families.map((family) => [family.key, family.offers.length])).toEqual([
       ['window', 1],
@@ -78,7 +78,7 @@ describe('the methods the engine offers after a timestamp', () => {
       ['pieces', 13],
       ['trigonometry', 15],
       ['text', 17],
-      ['conversion', 17],
+      ['conversion', 18],
       ['compare', 23],
       ['rolling', 26],
       ['temporal', 45],

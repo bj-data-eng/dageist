@@ -257,8 +257,9 @@ pub fn claimed_class(place: Option<allowed::OfferPlace>, by_group: bool) -> Opti
 
 /// The class the walk says `expression`, the expression of `step` at its place, has at its start
 /// and after each of its links, as Polars is held to it: in an aggregate and a predicate of a group
-/// by, what is many values is a list of them for each group, and elsewhere the start is held to
-/// what [`class_at_start`] says.
+/// by, what is many values is a list of them for each group, and the start is held to what
+/// [`class_at_start`] says there as elsewhere, for a number typed without a dtype is one value, of
+/// which no group makes a list.
 #[must_use]
 pub fn claimed_classes(
     step: &Step,
@@ -275,11 +276,7 @@ pub fn claimed_classes(
         .first()
         .copied()
         .and_then(|place| claimed_class(place, by_group));
-    let start = if by_group {
-        followed
-    } else {
-        class_at_start(step, expression, followed)
-    };
+    let start = class_at_start(step, expression, followed);
     let links = places
         .iter()
         .skip(1)

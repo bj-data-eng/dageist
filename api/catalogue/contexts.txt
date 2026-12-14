@@ -37,7 +37,9 @@
 # option in place of a parameter, as a fill takes a strategy in place of a value, has the
 # lines of each word of it besides, the entry written with the form, such as
 # `Expr.fill_null[strategy=forward]`, for Polars calls a fill by `zero` elementwise and by
-# `forward` not. `drop_nulls` and `drop_nans` are measured on a column with no null, for
+# `forward` not. A reinterpretation is measured with `signed=true`, which every number
+# takes, and `dtype` stands alike in every place, as it is elementwise whatever it is given.
+# `drop_nulls` and `drop_nans` are measured on a column with no null, for
 # how many values a column that holds one gives is for the rows to say. The result of an allowed
 # method is what it gives on its own. `col` and `lit` are measured, where the chain ends and
 # a `Boolean` is needed, on a `Boolean` column and literal, and on a column of whole numbers
@@ -104,6 +106,7 @@
 #   one-column-is-needed: a filter's only predicate must be one column: an expression that gives several, as the unnest of a struct of several fields does, is ambiguous, and one that gives none, as the unnest of a struct of no field does, is empty, and Polars refuses both; beside another predicate each expression it expands to is a predicate of its own, which it takes.
 #   one-or-zero-fits-the-dtype: `ones` and `zeros` are given the dtype of a whole number, a float, `Boolean`, text, a decimal that holds the value, or a list or an array of them: Python has no one or zero for a date, a moment, a time of day, a length of time, `Null`, `Binary`, `Categorical`, `Enum` or a struct, and refuses it with "invalid dtype" before it asks Polars, whatever the rows; a list or an array of a dtype that has none is taken by Python, which fills it with nulls.
 #   open-number-is-not-floor-divided-by-a-null: a number typed without a dtype, or one that the calls that keep it open make of it, may not be divided by a null typed without a dtype with `floordiv` or `truncdiv`, given the dtype Null or made of such nulls: Polars divides it through a kernel that borrows the null as a series of the dtype the open number falls back to, and panics where it is none, in both its engines; divide a number of a dtype of its own, a column or an aggregate, or give the null a dtype.
+#   open-number-is-not-reinterpreted: `reinterpret` may not follow a number typed without a dtype, or one that the calls that keep it open make of it: Polars keeps such a number in a dtype that is open, and refuses it with a `dtype` when it plans the step and with `signed` where it evaluates the rows, in both its engines; give the number a dtype, as `pl.lit(1, dtype=pl.Int64)` does, cast it, or reinterpret a column or an aggregate.
 #   overlapping-is-not-leftmost: `extract_many` and `find_many` are not asked for matches that overlap and for the match that starts first together: Python refuses the two flags set, with "can not match overlapping patterns when leftmost == True", before it asks Polars, whatever the texts and the rows.
 #   parameter-takes-one-value: a parameter that Polars reads as one value must be given one: not the rows, nor a count of values that the data or the arguments decide, and, for the count of rows that `shift` and `diff` look back by and the value `shift` fills with, not the one value that a method took of one value either, which Polars cannot tell is one before the rows run.
 #   pattern-is-valid: a pattern must be a valid regular expression.
@@ -111,6 +114,7 @@
 #   pivot-aggregate-reads-no-column: a pivot's aggregate reads the values it aggregates with `element()` and no column, by its name or by its place: Polars takes `first()` and `nth(0)`, `strict` set or not, there as it takes `element()`, and refuses every other form of `first`, `last` and `nth`, a name given to `first` or `last`, `last()`, and `nth` of another place, of several places or of none among them, whatever the rows; read the values with `element()`.
 #   place-is-not-a-struct: the place that `get` reads of each list or array is a whole number, or what Polars casts to one, and not a struct: Polars panics on one where the rows run, unwrapping the cast that failed.
 #   range-is-valid: a range or a repeat typed in must be one Polars can make and cut: a step other than nothing, an interval above nothing that its bounds are read in, bounds the dtype holds, a number of values that is not below nothing, and, of it, no length below nothing to cut any value by; and the number of values that `extend_constant` adds, typed in, must be read as a whole number from 0 to 2^64 less 1: a whole number from nothing up, a float above minus one and below 2^64, which is cut toward nothing, or a text of digits of such a whole number, and no null, no number of minus one or less or of 2^64 or more and no other text: Polars casts it to an unsigned whole number of 64 bits, refuses it in its in-memory engine and panics on it in its streaming engine, whatever the values are.
+#   reinterpret-takes-signed-or-a-dtype: `reinterpret` is given `signed` or a `dtype`, and not both and not neither: Python refuses both and neither with `reinterpret requires exactly one of `signed` or `dtype` to be specified` before it asks Polars, whatever the rows, in both its engines, on a table with rows or none; a `signed` written as none is not given, so `signed=None` beside a `dtype` is a call of the `dtype` alone.
 #   replacement-list-meets-the-patterns: what `replace_many` replaces by, where it and the texts it replaces are both lists typed in, is one text or as many as the texts it replaces: Polars refuses any other length when the step runs, with "can't broadcast Series", on a table with rows or none, in both its engines, and meets the lengths before it looks for a null. A null list typed in as either gives nulls before that, whatever the other holds, which the rule does not refuse. The rule reads only lists typed in: where either list is an expression, whether the lengths fit is what the list it gives decides, which the rows decide for an expression of the table's columns and is the same on every table for one such as a list typed in taken as its first value, so the walk refuses no such pair and leaves it to Polars, which refuses it when the step runs if the lists do not fit.
 #   replacement-lists-hold-no-null: where `replace_many` is given two lists typed in, no text among either holds a null once their lengths fit. Polars refuses a null among the texts it replaces, and one among what replaces them, with "'patterns'/'replace_with' should not have nulls", whatever the texts and the rows, in both its engines. It takes the one null of a list of replacements beside a list typed in of no texts to replace, which is broadcast to nothing, and it gives nulls where either list is a null list typed in, whatever the other holds, which the rule does not refuse. The rule reads only lists typed in: where either list is an expression, whether it is a null list or a null stands in it is what the list it gives decides, which the rows decide for an expression of the table's columns and is the same on every table for one such as a list typed in taken as its first value, so the walk refuses no such pair and leaves it to Polars, which refuses it when the step runs if a null stands among the texts.
 #   replacement-values-match-in-number: a replacement takes as many new values as old ones, or one, and a strict one a default of as many values as what it follows, or one.
@@ -152,7 +156,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 37890 combinations: 26185 allowed; 5046 refused when Polars resolved the schema, 6659 when it ran the rows, 0 when it ran the empty table.
+# 37980 combinations: 26249 allowed; 5056 refused when Polars resolved the schema, 6675 when it ran the rows, 0 when it ran the empty table.
 #
 ChainedThen.otherwise | aggregate > condition.predicate | continues | - | - | condition-predicate-is-boolean | allowed -
 ChainedThen.otherwise | aggregate > condition.predicate | ends | - | - | condition-predicate-is-boolean | allowed -
@@ -24094,6 +24098,96 @@ Expr.rank | sort > over.partition_by | continues | Int64 | - | - | allowed Float
 Expr.rank | sort > over.partition_by | ends | Int64 | - | - | allowed Float64 many
 Expr.rank | sort | continues | Int64 | - | - | allowed Float64 many
 Expr.rank | sort | ends | Int64 | - | - | allowed Float64 many
+Expr.reinterpret | aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.reinterpret | aggregate > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `a`
+Expr.reinterpret | aggregate > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | aggregate > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | aggregate > over.order_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.reinterpret | aggregate > over.order_by | ends | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.reinterpret | aggregate > over.partition_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.reinterpret | aggregate > over.partition_by | ends | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.reinterpret | aggregate | continues | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | aggregate | ends | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | filter > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.reinterpret | filter > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `a`
+Expr.reinterpret | filter > condition.value | continues | Int64 | - | filter-predicate-is-boolean | allowed Int64 many
+Expr.reinterpret | filter > condition.value | ends | Int64 | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Int64`
+Expr.reinterpret | filter > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | filter > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | filter > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | filter > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | filter | continues | Int64 | - | filter-predicate-is-boolean | allowed Int64 many
+Expr.reinterpret | filter | ends | Int64 | - | filter-predicate-is-boolean | refused schema: filter predicate must be of type `Boolean`, got `Int64`
+Expr.reinterpret | group_key > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.reinterpret | group_key > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `a`
+Expr.reinterpret | group_key > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | group_key > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | group_key > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | group_key > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | group_key > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | group_key > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | group_key | continues | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | group_key | ends | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | having > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.reinterpret | having > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `a`
+Expr.reinterpret | having > condition.value | continues | Int64 | - | having-casts-to-boolean | allowed Int64 many
+Expr.reinterpret | having > condition.value | ends | Int64 | - | having-casts-to-boolean | refused rows: cannot cast List type (inner: 'Int64', to: 'Boolean')
+Expr.reinterpret | having > over.order_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.reinterpret | having > over.order_by | ends | Int64 | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.reinterpret | having > over.partition_by | continues | Int64 | - | key-is-elementwise | allowed Int64 many
+Expr.reinterpret | having > over.partition_by | ends | Int64 | - | key-is-elementwise | refused rows: cannot cast List type (inner: 'Boolean', to: 'Boolean')
+Expr.reinterpret | having | continues | Int64 | - | having-casts-to-boolean,having-gives-one-value | allowed Int64 many
+Expr.reinterpret | having | ends | Int64 | - | having-casts-to-boolean,having-gives-one-value | refused rows: cannot cast List type (inner: 'Int64', to: 'Boolean')
+Expr.reinterpret | join_left > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.reinterpret | join_left > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.reinterpret | join_left > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | join_left > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | join_left > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.reinterpret | join_left > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.reinterpret | join_left > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.reinterpret | join_left > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.reinterpret | join_left | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.reinterpret | join_left | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.reinterpret | join_right > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.reinterpret | join_right > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `ra`
+Expr.reinterpret | join_right > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | join_right > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | join_right > over.order_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.reinterpret | join_right > over.order_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.reinterpret | join_right > over.partition_by | continues | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.reinterpret | join_right > over.partition_by | ends | Int64 | - | - | refused schema: all join key expressions must be elementwise.
+Expr.reinterpret | join_right | continues | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.reinterpret | join_right | ends | Int64 | - | join-key-names-are-not-repeated,key-is-elementwise | allowed Int64 many
+Expr.reinterpret | pivot_aggregate > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.reinterpret | pivot_aggregate > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `a`
+Expr.reinterpret | pivot_aggregate > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | pivot_aggregate > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | pivot_aggregate > over.order_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.reinterpret | pivot_aggregate > over.order_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.reinterpret | pivot_aggregate > over.partition_by | continues | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.reinterpret | pivot_aggregate > over.partition_by | ends | Int64 | - | - | refused rows: window expression with non-elementwise `partition_by` or `order_by` not allowed in aggregation context
+Expr.reinterpret | pivot_aggregate | continues | Int64 | - | pivot-aggregate-gives-one-value | allowed Int64 many
+Expr.reinterpret | pivot_aggregate | ends | Int64 | - | pivot-aggregate-gives-one-value | allowed Int64 many
+Expr.reinterpret | select > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.reinterpret | select > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `a`
+Expr.reinterpret | select > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | select > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | select > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | select > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | select > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | select > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | select | continues | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | select | ends | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | sort > condition.predicate | continues | Int64 | - | condition-predicate-is-boolean | allowed Int64 many
+Expr.reinterpret | sort > condition.predicate | ends | Int64 | - | condition-predicate-is-boolean | refused rows: invalid series dtype: expected `Boolean`, got `i64` for series with name `a`
+Expr.reinterpret | sort > condition.value | continues | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | sort > condition.value | ends | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | sort > over.order_by | continues | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | sort > over.order_by | ends | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | sort > over.partition_by | continues | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | sort > over.partition_by | ends | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | sort | continues | Int64 | - | - | allowed Int64 many
+Expr.reinterpret | sort | ends | Int64 | - | - | allowed Int64 many
 Expr.replace | aggregate > condition.predicate | continues | Int64 | Int64 | condition-predicate-is-boolean | allowed Int64 many
 Expr.replace | aggregate > condition.predicate | ends | Boolean | Boolean | condition-predicate-is-boolean | allowed Boolean many
 Expr.replace | aggregate > condition.value | continues | Int64 | Int64 | - | allowed Int64 many

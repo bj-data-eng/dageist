@@ -297,7 +297,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.pipe", Reason::TakesPythonFunction),
     LeftOut::new("Expr.pipe_with_dtype", Reason::TakesPythonFunction),
     LeftOut::new("Expr.qcut", Reason::Deprecated),
-    LeftOut::new("Expr.reinterpret", Reason::NotYetCatalogued),
     LeftOut::new("Expr.repeat_by", Reason::NotYetCatalogued),
     LeftOut::new("Expr.reshape", Reason::NotYetCatalogued),
     LeftOut::new("Expr.rolling", Reason::NotYetCatalogued),

@@ -1190,3 +1190,29 @@ fn set_sorted_and_shuffle_are_written_and_read_back_as_the_calls_python_makes() 
         "lf.select(pl.col(\"a\").shuffle(1))\n"
     );
 }
+
+/// `reinterpret` is written as the Polars call it is, `signed` and `dtype` each by the keyword
+/// Python takes it by, at a column named and at a column read by its place, and read back as the
+/// document it was written from. A `signed` written as none is written as it is, beside a `dtype`
+/// and alone, and a call that gives neither is written as it is read, for it is the walk and not the
+/// text that refuses it.
+#[test]
+fn reinterpret_is_written_and_read_back_as_the_call_python_makes() {
+    for text in [
+        "lf.select(pl.col(\"a\").reinterpret(signed=True))\n",
+        "lf.select(pl.col(\"a\").reinterpret(signed=False))\n",
+        "lf.select(pl.col(\"a\").reinterpret(dtype=pl.UInt64))\n",
+        "lf.select(pl.col(\"a\").reinterpret(dtype=pl.Float32))\n",
+        "lf.select(pl.col(\"a\").reinterpret(signed=None, dtype=pl.UInt64))\n",
+        "lf.select(pl.col(\"a\").reinterpret(signed=None))\n",
+        "lf.select(pl.first().reinterpret(signed=False))\n",
+        "lf.select(pl.nth(1).reinterpret(dtype=pl.Int8))\n",
+        "lf.select(pl.col(\"a\").reinterpret(signed=False).sum())\n",
+        "lf.select(pl.col(\"a\").reinterpret())\n",
+        "lf.select(pl.col(\"a\").reinterpret(signed=True, dtype=pl.Int64))\n",
+    ] {
+        let document = read(text, TimeZonePolicy::Validate)
+            .unwrap_or_else(|problem| panic!("{text}: {problem:?}"));
+        assert_eq!(write(&document).expect("written"), text, "{text}");
+    }
+}

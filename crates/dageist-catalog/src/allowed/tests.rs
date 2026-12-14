@@ -249,6 +249,9 @@ fn the_context_table_has_a_line_for_every_entry_that_is_not_a_step_in_every_cont
         .filter(|parameter| parameter.in_place_of().is_some())
         .map(|parameter| match parameter.kind() {
             Kind::Choice(words) => words.len(),
+            // A dtype given in place of a flag is not a form of its own: the plain cell stands for
+            // it, as `reinterpret` is elementwise whatever it is given.
+            Kind::Dtype => 0,
             other => panic!("{other:?} is given in place of a parameter and is no choice"),
         })
         .sum::<usize>();
@@ -273,33 +276,56 @@ fn the_context_table_has_a_line_for_every_entry_that_is_not_a_step_in_every_cont
     }
 }
 
+/// One option of an entry, as the option table counts it.
+struct OptionCount {
+    /// How many words the table gives it.
+    count: usize,
+    /// Whether the call needs it, as a cast needs the dtype it gives.
+    needed: bool,
+    name: &'static str,
+    /// The parameter it is given in place of.
+    in_place_of: Option<&'static str>,
+}
+
 /// What each option of `entry` may be set to, by the words the table uses: how many, and whether
 /// the call needs it, as a cast needs the dtype it gives. A dtype is one word for each class a
-/// document can hold.
-fn option_values(entry: &catalog::Entry) -> Vec<(usize, bool, bool)> {
+/// document can hold. A flag that another option is given in place of has no `unset` word.
+fn option_values(entry: &catalog::Entry) -> Vec<OptionCount> {
     let classes = Representative::MEASURED
         .into_iter()
         .filter(|class| DocumentDtype::new(class.example_dtype(), TimeZonePolicy::Validate).is_ok())
         .count();
+    let stood_in_for = |name: &str| {
+        entry
+            .parameters()
+            .iter()
+            .any(|parameter| parameter.in_place_of() == Some(name))
+    };
     entry
         .parameters()
         .iter()
         // The dtype a method converts values to is measured by the cast.
         .filter(|parameter| parameter.converts().is_empty())
         .filter(|parameter| !table::NOT_MEASURED.contains(&(entry.id().as_str(), parameter.name())))
-        .filter_map(|parameter| match parameter.kind() {
-            Kind::Flag => Some((
-                2 + usize::from(parameter.default() == ParameterDefault::Python("None")),
-                false,
-                true,
-            )),
-            Kind::Choice(words) => Some((words.len(), false, true)),
-            Kind::Dtype => Some((
-                classes,
-                parameter.default() == ParameterDefault::Required,
-                false,
-            )),
-            _ => None,
+        .filter_map(|parameter| {
+            let (count, needed) = match parameter.kind() {
+                Kind::Flag => (
+                    2 + usize::from(
+                        parameter.default() == ParameterDefault::Python("None")
+                            && !stood_in_for(parameter.name()),
+                    ),
+                    false,
+                ),
+                Kind::Choice(words) => (words.len(), false),
+                Kind::Dtype => (classes, parameter.default() == ParameterDefault::Required),
+                _ => return None,
+            };
+            Some(OptionCount {
+                count,
+                needed,
+                name: parameter.name(),
+                in_place_of: parameter.in_place_of(),
+            })
         })
         .collect()
 }
@@ -320,19 +346,34 @@ fn the_option_table_covers_each_option_of_one_and_each_pair_of_values_of_more_on
             [] => 0,
             // A call that needs a dtype has a line for each dtype alone and for each with each
             // value of another option that is not that option's default.
-            _ if values.iter().any(|(_, needed, _)| *needed) => {
+            _ if values.iter().any(|option| option.needed) => {
                 let (needed, others): (Vec<_>, Vec<_>) =
-                    values.iter().partition(|(_, needed, _)| *needed);
-                let [(dtypes, _, _)] = needed.as_slice() else {
+                    values.iter().partition(|option| option.needed);
+                let [dtypes] = needed.as_slice() else {
                     panic!("{} needs more than one option", entry.id().as_str())
                 };
-                dtypes * (1 + others.iter().map(|(count, _, _)| count - 1).sum::<usize>())
+                dtypes.count * (1 + others.iter().map(|option| option.count - 1).sum::<usize>())
             }
-            [(only, _, _)] => *only,
+            [only] => only.count,
             many => {
-                let sum: usize = many.iter().map(|(count, _, _)| count).sum();
-                let squares: usize = many.iter().map(|(count, _, _)| count * count).sum();
-                (sum * sum - squares) / 2
+                // Every pair of options has a line for each pair of values, except a pair of which
+                // one is given in place of the other, which is a line of its own for each value of
+                // each, as Python takes one of the two.
+                let related = |first: &OptionCount, second: &OptionCount| {
+                    first.in_place_of == Some(second.name) || second.in_place_of == Some(first.name)
+                };
+                let mut sets = 0;
+                for (at, first) in many.iter().enumerate() {
+                    if many.iter().any(|other| related(first, other)) {
+                        sets += first.count;
+                    }
+                    for second in &many[at + 1..] {
+                        if !related(first, second) {
+                            sets += first.count * second.count;
+                        }
+                    }
+                }
+                sets
             }
         };
         // A method is measured on each dtype, and so is a function on the dtype of its subject; a
@@ -706,14 +747,16 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
         Rule::NanosecondMomentHasAYear => Some(Rule::OneColumnIsNeeded),
         Rule::OneColumnIsNeeded => Some(Rule::OneOrZeroFitsTheDtype),
         Rule::OneOrZeroFitsTheDtype => Some(Rule::OpenNumberIsNotFloorDividedByANull),
-        Rule::OpenNumberIsNotFloorDividedByANull => Some(Rule::OverlappingIsNotLeftmost),
+        Rule::OpenNumberIsNotFloorDividedByANull => Some(Rule::OpenNumberIsNotReinterpreted),
+        Rule::OpenNumberIsNotReinterpreted => Some(Rule::OverlappingIsNotLeftmost),
         Rule::OverlappingIsNotLeftmost => Some(Rule::ParameterTakesOneValue),
         Rule::ParameterTakesOneValue => Some(Rule::PatternIsValid),
         Rule::PatternIsValid => Some(Rule::PivotAggregateGivesOneValue),
         Rule::PivotAggregateGivesOneValue => Some(Rule::PivotAggregateReadsNoColumn),
         Rule::PivotAggregateReadsNoColumn => Some(Rule::PlaceIsNotAStruct),
         Rule::PlaceIsNotAStruct => Some(Rule::RangeIsValid),
-        Rule::RangeIsValid => Some(Rule::ReplacementListMeetsThePatterns),
+        Rule::RangeIsValid => Some(Rule::ReinterpretTakesSignedOrADtype),
+        Rule::ReinterpretTakesSignedOrADtype => Some(Rule::ReplacementListMeetsThePatterns),
         Rule::ReplacementListMeetsThePatterns => Some(Rule::ReplacementListsHoldNoNull),
         Rule::ReplacementListsHoldNoNull => Some(Rule::ReplacementValuesMatchInNumber),
         Rule::ReplacementValuesMatchInNumber => Some(Rule::RollingKeyMatchesTheValues),

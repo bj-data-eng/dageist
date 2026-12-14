@@ -757,6 +757,8 @@ export const RULE_NAMES = [
   'column-place-is-in-the-table',
   'one-or-zero-fits-the-dtype',
   'pivot-aggregate-reads-no-column',
+  'reinterpret-takes-signed-or-a-dtype',
+  'open-number-is-not-reinterpreted',
 ] as const;
 
 /** The name of a rule the engine holds that Polars does not. */

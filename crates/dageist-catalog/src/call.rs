@@ -473,6 +473,27 @@ pub fn fill_given_refused(
     Some((at, rule, said))
 }
 
+/// What `reinterpret` is refused for, as Python refuses it before it asks Polars: the parameter the
+/// refusal is at, none where the call gives nothing to put it at, and the rule and words. A call
+/// given neither `signed` nor a `dtype` is refused at the call, and one given both at the `dtype`.
+/// A `signed` written as none is not given, and a `dtype` is given whether the tables have a class
+/// of it or not. None for any other entry.
+#[must_use]
+pub fn reinterpret_given_refused(
+    call: &Call,
+    entry: &Entry,
+) -> Option<(Option<&'static str>, Rule, String)> {
+    if entry.id().as_str() != "Expr.reinterpret" {
+        return None;
+    }
+    let given = crate::allowed::ReinterpretGiven {
+        signed: matches!(call.argument("signed"), Some(Value::Flag(Some(_)))),
+        dtype: call.argument("dtype").is_some(),
+    };
+    let (rule, said) = crate::allowed::forbids_reinterpret_given(given)?;
+    Some((given.dtype.then_some("dtype"), rule, said))
+}
+
 /// How many keys a call holds for the parameter `of`, which a parameter of flags is one for each of:
 /// the items of the parameter and of the starred parameter that follows it in Python's signature,
 /// where it has one. An argument that is no list is one key, and a parameter not given holds none.

@@ -860,10 +860,11 @@ use to a step, so the catalogue marks the operands as needed and the tables, the
 and `fit` judge them with at least one: `and` is offered after a whole number or a Boolean
 and refused after a float. The tables judge each operand beside what the method follows,
 as they do for any method with more than one expression parameter, and not beside what the
-operands before it gave. The mark is on any optional parameter that holds expressions and
-of which a step always gives at least one, and `clip`'s two bounds carry it for the same
-reason: a clip with neither is the expression as it was, which Polars allows after any
-dtype, and is no use to a step. A bound given on its own is judged by its own lines of the
+operands before it gave. The mark is on any optional parameter of which a step always gives
+at least one. `clip`'s two bounds carry it for the same reason: a clip with neither is the
+expression as it was, which Polars allows after any dtype, and is no use to a step.
+`reinterpret`'s flag `signed` carries it too, with the `dtype` given in its place, as Python
+refuses a call that gives neither. A bound given on its own is judged by its own lines of the
 tables.
 
 The maths of one value are three families beside Arithmetic, so that a method's list stays
@@ -1387,6 +1388,39 @@ and the grids of `value_methods.rs` hold them to Polars and to Python's own chec
   ([#426](https://github.com/bj-data-eng/dageist/issues/426)); as the key that partitions such a window it is refused
   by both. With a seed the order is the same in each run and in each engine; without one it differs from run to run,
   which the grids do not see.
+- `reinterpret` reads the bits of a number as another number of the same width. It takes `signed` or a `dtype`, one of
+  the two: Python refuses a call that gives neither and one that gives both,
+  ``reinterpret requires exactly one of `signed` or `dtype` to be specified``, before it asks Polars, and a `signed`
+  written as none is not given. The rule `reinterpret-takes-signed-or-a-dtype` refuses neither at the call and both at
+  the `dtype`, and the build refuses them in the same words. A step always gives `signed`, as it always gives the
+  `value` of `fill_null`, and gives the `dtype` in its place, so a call the editor adds starts with neither and is
+  refused until one is given. Polars takes a whole number, a float or a decimal and refuses every other dtype when it
+  plans the step, "cannot reinterpret non-numeric input dtype". `signed=true` gives an unsigned whole number as the
+  signed one of its width and `signed=false` a signed one as the unsigned one, and each leaves every other number as
+  it is, a float and a decimal among them: `signed=false` of a `Float32` gives a `Float32`, as the code of Polars does
+  where its documentation says an unsigned whole number. A `dtype` takes the dtypes of the width of what it follows,
+  `Int8` and `UInt8` at 8 bits; `Int16`, `UInt16` and `Float16` at 16; `Int32`, `UInt32` and `Float32` at 32; `Int64`,
+  `UInt64` and `Float64` at 64; `Int128` and `UInt128` at 128; and of a decimal `Int128` only. Polars refuses every
+  other dtype a document writes when it plans the step, "cannot reinterpret from ... to ...". A document holds no
+  `Decimal` dtype, so a whole number of 128 bits is never reinterpreted as one. The call keeps the count of values and
+  stands wherever an elementwise call stands, `signed` and `dtype` alike. The tables measure it with `signed=true`,
+  which every number takes, and the option table has a line of its own for `signed=true`, `signed=false` and each
+  dtype, which are not paired with one another. A number typed without a dtype is refused by
+  `open-number-is-not-reinterpreted`: Polars keeps it in an open dtype, refuses a `dtype` for it where it plans the
+  step, and `signed` where the rows evaluate it, in a select, a filter, the key and the aggregate of a group, a window
+  and a condition, in both engines. Polars does not evaluate such a number as the key of a sort or as the key that
+  orders a window, and takes it there, where the walk refuses it as it refuses it everywhere: stricter by design. A
+  number typed with a dtype, a cast, a running sum and an aggregate that directly follows the number are taken; an
+  aggregate after a call that keeps the number open keeps it open. A `dtype` that is a list of an element the tables
+  do not measure has a class and no line of the option table, which the walk allows where Polars refuses it
+  ([#456](https://github.com/bj-data-eng/dageist/issues/456)); the grid of the forms names those cells. After a
+  Binary, a Categorical or an Enum column, which the tables have no class of, the walk does not tell whether the call
+  is taken, and Polars refuses it ([#237](https://github.com/bj-data-eng/dageist/issues/237)). Polars keeps a number
+  typed without a dtype open through a `clip` given a typed bound and through a `pow` given an exponent that does not
+  make a whole number a float, where the walk reads it as typed and does not refuse the call by the rule
+  ([#459](https://github.com/bj-data-eng/dageist/issues/459)). A number typed in that a running sum follows is one
+  value, which Polars takes as a join's left key and as the key that orders a window in an aggregate of a group, where
+  the walk refuses the running sum ([#426](https://github.com/bj-data-eng/dageist/issues/426)).
 
 Nine methods that follow another column or ask what a dtype holds are in the families their kind says: `min_by`,
 `max_by`, `dot`, `index_of`, `lower_bound` and `upper_bound` (Aggregate), `top_k_by` and `bottom_k_by` (Rows) and
@@ -3193,7 +3227,7 @@ The census holds:
 - The 67 classes of dtype, the 3 shapes of a value, the 3 kinds of place and the
   4 states of a condition.
 - The 5 causes of a refusal, the 3 sources it comes from, its 3 stages and the
-  91 rules the engine holds that Polars does not, each with what it says.
+  93 rules the engine holds that Polars does not, each with what it says.
 - The 4 outcomes of a step, the 4 states of its rows, which are not counted, not
   reached, counted and failed, and the 19 states a step can be reported in: its
   outcome, the cause where it was refused, its rows, and what came before it,
@@ -3269,7 +3303,7 @@ report it gives of it, and the view rebuilds every piece of every one.
 
 **What it holds.** The corpus is five files of
 `ui/packages/host/fixtures/`, `corpus-methods.json`, `corpus-starts.json`,
-`corpus-parameters.json`, `corpus-steps.json` and `corpus-refused.json`, 1040
+`corpus-parameters.json`, `corpus-steps.json` and `corpus-refused.json`, 1044
 documents in all and about 3.3 MB, written one document to a line and left alone by
 the formatter. Each document has a name that says what it is for, the document as
 the host sends it and the report of running it, which the view decodes with the
@@ -3280,7 +3314,7 @@ brings in, while a document runs on the columns it reads.
   it after, one value, many values and a count of values, in the first context where
   the walk of the document allows it and, where it can, where an expression may end at
   it. A chain goes on for up to eight methods after the one it is made for, each one that
-  needs nothing given and that no chain held yet, so 600 chains hold all 365 methods at
+  needs nothing given and that no chain held yet, so 603 chains hold all 366 methods at
   every shape they stand after, but the seven pairs of a method and a shape that the tests
   declare, and 39 more chains hold a method in each of the other 38 contexts where the engine
   allows one: all but the keys of a window in a join's key and in a pivot's aggregate, which
@@ -3871,7 +3905,10 @@ A method that takes an option in place of a parameter, as `fill_null` takes a
 well as for the method as it is, under its name with the form after it, such as
 `Expr.fill_null[strategy=forward]`: Polars calls a fill by `zero` or by `one` elementwise, as a
 join's key must be, and a fill by any other word not, so one line would say a wrong thing of
-one of them. `is_in` is measured with a list column as the values it tests
+one of them. A parameter that a step always gives and another is given in place of, as `reinterpret`'s `signed` is, is
+measured with the companion `signed=true`, which every number takes, and the `dtype` given in its place has no cell
+of its own, for `reinterpret` is elementwise whatever it is given: the grid of the places holds `signed` and the
+dtypes alike wherever they stand. `is_in` is measured with a list column as the values it tests
 membership in: Polars meets a list row by row, so a join may key on it, where the same call given a column of its own dtype,
 which Polars deprecates, is [omitted](#the-omitted-forms) and was a set met whole, no key. `drop_nulls` and `drop_nans` are measured on a column that holds no null: how many
 values a column has once the nulls are dropped is for the rows to say, and a column that holds
@@ -3946,6 +3983,8 @@ and referenced from the lines of the context table they govern:
 | `lookup-list-is-typed` | A value made of literals alone, or that reads a whole number other than an `Int32`, is not looked up with `is_in` in a list gathered from numbers typed without a dtype, as a repeat of one is, or what the calls that keep it open make of it, nor in what the calls that keep a list make of such a list. Polars makes the set to look a value of literals in as a series of the open dtype, which it cannot make, and panics in both engines; it folds some of such values into a literal first and the walk cannot tell which, so it refuses every one. The open numbers fall back to an `Int32`, which a whole number of another dtype is refused beside, or panics beside in the engine that runs a group by or a window in memory. Give the numbers a dtype, or cast the column to an `Int32`. |
 | `open-number-is-not-floor-divided-by-a-null` | A number typed without a dtype, or one that the calls that keep it open make of it, is not divided by a null that has no dtype of a number with `floordiv` or `truncdiv`: typed in without a dtype, given the dtype `Null`, or made of such nulls. Polars divides it through a kernel that borrows the null as a series of the dtype the open number falls back to, and panics where it is none, in both its engines. Give the number a dtype, divide a column or an aggregate, or give the null a dtype. |
 | `bound-needs-a-dtype` | `lower_bound` and `upper_bound` are not asked of a number typed without a dtype, or one that the calls that keep it open make of it: Polars cannot say the bound of the open dtype it keeps such a number as, and refuses it when it plans the step, whatever the values, in both its engines, on a table with rows or none. Give the number a dtype, or ask a column. |
+| `reinterpret-takes-signed-or-a-dtype` | `reinterpret` is given `signed` or a `dtype`, and not both and not neither. Python refuses both and neither, ``reinterpret requires exactly one of `signed` or `dtype` to be specified``, before it asks Polars, whatever the rows, in both its engines, on a table with rows or none. A `signed` written as none is not given, so `signed=None` beside a `dtype` is a call of the `dtype` alone. |
+| `open-number-is-not-reinterpreted` | `reinterpret` does not follow a number typed without a dtype, or one that the calls that keep it open make of it. Polars keeps such a number in a dtype that is open, and refuses a `dtype` for it where it plans the step and `signed` where the rows evaluate it, in both its engines. Give the number a dtype, as `pl.lit(1, dtype=pl.Int64)` does, cast it, or reinterpret a column or an aggregate. |
 | `angle-is-not-of-a-struct` | The angle of a point, `arctan2`, is not asked of a struct, as the `y` or as the `x`. Polars reads the `y` as numbers and overflows its stack where a row of a struct holds a value, which ends the process in both its engines whatever the fields, and panics where it unwraps the cast of a struct given as the `x`, in both its engines. A table with no row, and a struct that is null in every row, give nothing, which the rule refuses as well. Take the angle of a field of the struct, or of a column. |
 | `append-without-upcast-meets-one-dtype` | An append that is told not to upcast, `upcast` set to false, is given the dtype of the values it follows. Polars joins two columns of one dtype and refuses two that differ, as a whole number beside a float, a moment in a unit beside another, or a number typed without a dtype beside any, whatever the values, in both its engines, on a table with rows or none; with `upcast` at true it meets the two in the dtype that holds both. |
 | `concat-arr-meets-one-dtype` | The expressions `concat_arr` gathers into an array are of one dtype, an array of it or not: Polars refuses a whole number beside a float, a moment in a unit beside another, a decimal of one precision beside another, or a number typed without a dtype beside any, whatever the values, in both its engines, on a table with rows or none. Give them one dtype, cast the others, or gather them into a list, which meets them in a supertype. |
@@ -3980,6 +4019,10 @@ decide whether it may end, it is not known to end until the call is told the
 dtype it gives, and the rules then judge it. A method whose result an argument
 decides is likewise not known to end a place that needs a `Boolean` until the
 argument is chosen.
+
+An option given in place of another option, as `reinterpret`'s `dtype` is in place of its `signed`, has a line of its
+own for each of its values and is not paired with it, as Python takes one of the two, and a flag that another option is
+given in place of has no `unset` word.
 
 What the options chosen give, `offer` reads from the option table: a window whose
 `mapping_strategy` is `join` gives a `List` of what it follows, and `dt.total_days`
@@ -4818,6 +4861,19 @@ The grids are in `crates/dageist-polars/fuzz/tests/grids/`:
   by each, beside values that hold a null and values that hold none, with every other method of `_by` named on the axis
   of the methods, a guard that fails where one is neither crossed nor named; each in each engine, on a table of three
   rows and of none.
+- `reinterpret.rs` holds `reinterpret` in three grids: every class and dtype of the world as what it follows, in the
+  column, one value, the first row and a literal, with a call that gives neither `signed` nor a `dtype`, `signed` as
+  none, true and false, each dtype a document writes alone and beside `signed` as none, true and false; every place an
+  expression stands, over a whole number, an unsigned one, a float of 16 and of 64 bits and a decimal, as the column
+  and as one value, with `signed` and four dtypes; and the numbers typed without a dtype, one for each dtype Polars
+  falls back to, with and without a dtype, after what keeps them open, among it a `clip` given a typed bound and a
+  `pow` given a typed exponent, what settles them and what gives them a dtype, at every place but a pivot's aggregate,
+  with `signed` and five dtypes. The last two grids cross a call that gives neither and one that gives both as well.
+  For a call that gives neither or both the one refusal of the walk that counts is by
+  `reinterpret-takes-signed-or-a-dtype`, and for a number that stays open it is by `open-number-is-not-reinterpreted`,
+  which the walk does not give after a `clip` given a typed bound and a `pow` given a typed exponent
+  ([#459](https://github.com/bj-data-eng/dageist/issues/459)); each in each engine, on a table of three rows and of
+  none.
 - `group.rs` holds [a step that groups](#the-step-that-groups): a key of every class in every form, with
   `maintain_order` unset, true and false; every aggregate, by position and by name, with its dtype; every call that
   does not aggregate, alone and around the first value, which gives a list of its dtype for each group; every
