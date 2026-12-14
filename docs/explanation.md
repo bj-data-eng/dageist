@@ -2278,7 +2278,7 @@ changes the dtypes of the table as Polars plans them.
   pairs of a column and a dtype that also take one dtype, so the view draws a cast in the form its document holds: as its pairs,
   after the word `each column`, or as `every column → Float64`. The word opens a list that turns one form into the other, by the
   edit that sets the whole argument, which the engine makes like any other: a cast of pairs becomes a cast of the dtype of its first
-  entry that has one, or of the first dtype the engine lists, and a cast of one dtype becomes pairs with no entry, since one dtype
+  entry that has one, or else of `String`, which every dtype casts to, and a cast of one dtype becomes pairs with no entry, since one dtype
   for every column names no column. A dtype key, a `Schema` and a dtype expression as `dtypes` wait: the step names its columns, as
   `drop` does.
   The dtypes a pair is cast to are those a document has a word for, among them a moment and a length of time in each unit and a moment
