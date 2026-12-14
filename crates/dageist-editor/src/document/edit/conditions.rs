@@ -49,8 +49,9 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// When `entry` is not in the catalogue or makes no group
-    /// ([`EditProblem::NotAGroup`]), or as [`insert_item`](Self::insert_item).
+    /// When `entry` is not in the catalogue ([`EditProblem::UnknownEntry`]), makes no group
+    /// ([`EditProblem::NotAGroup`]) or cannot start an expression, or the group cannot be made
+    /// ([`EditProblem::Refused`]), or as [`insert_item`](Self::insert_item).
     pub fn insert_group(&self, list: &Place, at: usize, entry: &str) -> Result<Self, EditError> {
         let entry = group_entry(entry, list)?;
         let test = started_test().map_err(|fault| fault.at(list))?;
@@ -63,10 +64,12 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// When `entry` is not in the catalogue or makes no group
-    /// ([`EditProblem::NotAGroup`]), the place names no list ([`EditProblem::WrongPlace`]), or the
-    /// list holds no item to group ([`EditProblem::Nothing`]). Whether the items are conditions is
-    /// the walk's to judge, as for any other edit.
+    /// When `entry` is not in the catalogue ([`EditProblem::UnknownEntry`]), makes no group
+    /// ([`EditProblem::NotAGroup`]) or cannot start an expression, or the group cannot be made
+    /// ([`EditProblem::Refused`]); when the place names no argument ([`EditProblem::Nothing`]) or
+    /// no list ([`EditProblem::WrongPlace`]), or the list holds no item to group
+    /// ([`EditProblem::Nothing`]). Whether the items are conditions is the walk's to judge, as for
+    /// any other edit.
     pub fn group_items(&self, list: &Place, entry: &str) -> Result<Self, EditError> {
         let entry = group_entry(entry, list)?;
         self.changing_list(list, list, &|held| {
@@ -125,8 +128,9 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// When `entry` is not in the catalogue or makes no group, or the expression is no group
-    /// ([`EditProblem::NotAGroup`]), or one that has methods after it.
+    /// When `entry` is not in the catalogue ([`EditProblem::UnknownEntry`]), makes no group or
+    /// cannot start an expression ([`EditProblem::NotAGroup`], [`EditProblem::Refused`]), or the
+    /// expression is no group or one that has methods after it ([`EditProblem::NotAGroup`]).
     pub fn swap_group(&self, group: &Place, entry: &str) -> Result<Self, EditError> {
         let entry = group_entry(entry, group)?;
         self.with_expression(group, group.path().len(), &|held| {
