@@ -165,8 +165,12 @@ export function Popover({ anchor, onDismiss, children }: PopoverProps): React.JS
       if (event.key !== 'Tab' || panel === null) return;
       const stops = tabStops(panel);
       const active = document.activeElement;
-      const at = active instanceof HTMLElement ? stops.indexOf(active) : -1;
-      if (!tabLeaves(event.shiftKey, at, stops.length)) return;
+      // What has focus may be no tab stop, so the stops are counted on each side of it.
+      const lies = (stop: HTMLElement, side: number): boolean =>
+        active !== null && stop !== active && (stop.compareDocumentPosition(active) & side) !== 0;
+      const before = stops.filter((stop) => lies(stop, Node.DOCUMENT_POSITION_FOLLOWING)).length;
+      const after = stops.filter((stop) => lies(stop, Node.DOCUMENT_POSITION_PRECEDING)).length;
+      if (!tabLeaves(event.shiftKey, before, after)) return;
       const target = opener?.isConnected === true ? opener : anchor;
       target.focus();
       // Going forward the browser's own Tab carries on from the opener.

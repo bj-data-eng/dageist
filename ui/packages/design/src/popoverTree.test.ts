@@ -76,22 +76,27 @@ describe('returnTarget', () => {
 
 describe('tabLeaves', () => {
   it('stays inside between tab stops', () => {
-    expect(tabLeaves(false, 0, 3)).toBe(false);
-    expect(tabLeaves(false, 1, 3)).toBe(false);
-    expect(tabLeaves(true, 2, 3)).toBe(false);
-    expect(tabLeaves(true, 1, 3)).toBe(false);
+    expect(tabLeaves(false, 0, 2)).toBe(false);
+    expect(tabLeaves(false, 1, 1)).toBe(false);
+    expect(tabLeaves(true, 2, 0)).toBe(false);
+    expect(tabLeaves(true, 1, 1)).toBe(false);
   });
 
   it('leaves forward from the last tab stop and back from the first', () => {
-    expect(tabLeaves(false, 2, 3)).toBe(true);
-    expect(tabLeaves(true, 0, 3)).toBe(true);
-    expect(tabLeaves(false, 0, 1)).toBe(true);
-    expect(tabLeaves(true, 0, 1)).toBe(true);
+    expect(tabLeaves(false, 2, 0)).toBe(true);
+    expect(tabLeaves(true, 0, 2)).toBe(true);
+    expect(tabLeaves(false, 0, 0)).toBe(true);
+    expect(tabLeaves(true, 0, 0)).toBe(true);
   });
 
-  it('leaves from anything that is not a tab stop', () => {
-    expect(tabLeaves(false, -1, 3)).toBe(true);
-    expect(tabLeaves(true, -1, 3)).toBe(true);
-    expect(tabLeaves(false, 0, 0)).toBe(true);
+  it('goes on inside from something that is no tab stop while stops lie ahead', () => {
+    // A scrolling list focused between the search box and the actions below it.
+    expect(tabLeaves(false, 1, 2)).toBe(false);
+    expect(tabLeaves(true, 1, 2)).toBe(false);
+  });
+
+  it('leaves from something that is no tab stop with none ahead', () => {
+    expect(tabLeaves(false, 3, 0)).toBe(true);
+    expect(tabLeaves(true, 0, 3)).toBe(true);
   });
 });

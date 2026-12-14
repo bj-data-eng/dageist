@@ -61,11 +61,11 @@ export function returnTarget<Place>(
 }
 
 /**
- * Reports whether a Tab leaves the popover, as it does from its last tab stop going forward and
- * from its first going back. `at` is the place of the tab stop that has focus among `count` of them,
- * or -1 when focus is on none of them. Tab between stops inside the popover stays as it is.
+ * Reports whether a Tab leaves the popover, as it does when no tab stop of the popover lies ahead
+ * in the direction of the Tab. `before` and `after` count the tab stops that precede and follow
+ * what has focus, which may itself be no tab stop, such as a list the browser lets be focused to
+ * scroll it. Tab between stops inside the popover stays as it is.
  */
-export function tabLeaves(backwards: boolean, at: number, count: number): boolean {
-  if (at < 0 || count === 0) return true;
-  return backwards ? at === 0 : at === count - 1;
+export function tabLeaves(backwards: boolean, before: number, after: number): boolean {
+  return backwards ? before === 0 : after === 0;
 }
