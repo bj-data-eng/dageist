@@ -9,7 +9,7 @@
 
 import { useCallback, useContext, useState } from 'react';
 
-import type { Look, Offer, OfferGroup, Tone } from '@dageist/design';
+import type { Look, Offer, OfferGroup, SideAction, Tone } from '@dageist/design';
 import { Hint, OfferList, Piece, Popover, Slot } from '@dageist/design';
 import type {
   ArgumentRequest,
@@ -80,6 +80,7 @@ import type { ValueDrawing, WordShape } from './model/words';
 import {
   OFFERED_INPUTS,
   actionsOf,
+  fieldInsertion,
   lineDrawing,
   listsChainRow,
   noAddition,
@@ -323,10 +324,17 @@ interface TestBlocksProps {
   /** The way to the expression that is the test. */
   readonly path: Path;
   readonly frame: Frame;
+  /** Takes the line away, which each of the three words offers. */
+  readonly remove: SideAction | null;
+  /** Adds a line after this one, which the comparison and the value offer. */
+  readonly add: SideAction | null;
 }
 
-/** Draws a comparison as three blocks: a field, a comparison and a value. */
-function TestBlocks({ test, path, frame }: TestBlocksProps): React.JSX.Element {
+/**
+ * Draws a comparison as three blocks: a field, a comparison and a value. The field also adds a
+ * method after it, which makes the line a chain.
+ */
+function TestBlocks({ test, path, frame, remove, add }: TestBlocksProps): React.JSX.Element {
   const fresh = useContext(FreshContext);
   const catalogue = useCatalogue();
   const prepared = usePreparedStep();
@@ -349,80 +357,101 @@ function TestBlocks({ test, path, frame }: TestBlocksProps): React.JSX.Element {
           place: { positions, after: { kind: 'value', dtype: column.dtype, shape: 'many' } },
         };
   const standing = prepared?.chains.get(pathKey(path))?.places[0] ?? null;
+  const [inserting, setInserting] = useState<HTMLElement | null>(null);
+  const insertion = fieldInsertion(test);
 
   // What each comparison is written as and means is the engine's, as the catalogue lists it.
   const held = comparisonOption(catalogue, test.comparison.entry);
   return (
     <>
-      <Hint lines={fieldHint(column)} code={false}>
-        <Slot
-          label={test.column ?? 'field'}
-          tone={test.column === null ? 'value' : 'column'}
-          look={test.column === null ? 'none' : 'plain'}
-          wrong={test.column === null || column === null || wrongAt(under(path, { kind: 'start' }))}
-          openNow={fresh.id === `${step.id}:${pathKey(path)}`}
-          describedAs="The field that is compared"
-          placeholder="Search the fields"
-          offers={(typed) => [
-            counted(
-              'Fields',
-              fieldOffers(
-                frame,
-                typed,
-                anyField((name) => {
-                  void edits.setStart(path, { kind: 'field', name });
-                }),
+      <Piece
+        remove={remove}
+        add={insertion === null ? null : { label: insertion.label, onPress: setInserting }}
+      >
+        <Hint lines={fieldHint(column)} code={false}>
+          <Slot
+            label={test.column ?? 'field'}
+            tone={test.column === null ? 'value' : 'column'}
+            look={test.column === null ? 'none' : 'plain'}
+            wrong={
+              test.column === null || column === null || wrongAt(under(path, { kind: 'start' }))
+            }
+            openNow={fresh.id === `${step.id}:${pathKey(path)}`}
+            describedAs="The field that is compared"
+            placeholder="Search the fields"
+            offers={(typed) => [
+              counted(
+                'Fields',
+                fieldOffers(
+                  frame,
+                  typed,
+                  anyField((name) => {
+                    void edits.setStart(path, { kind: 'field', name });
+                  }),
+                ),
               ),
+            ]}
+          />
+        </Hint>
+      </Piece>
+      {inserting !== null && insertion !== null && (
+        <MethodInsertion
+          path={path}
+          at={insertion.at}
+          anchor={inserting}
+          onDone={() => {
+            setInserting(null);
+          }}
+        />
+      )}
+      <Piece remove={remove} add={add}>
+        <Slot
+          label={held.sign}
+          tone="compare"
+          look="compare"
+          wrong={wrongAt(linkPath)}
+          names
+          describedAs={`Comparison: ${held.hint}`}
+          placeholder="Search the comparisons"
+          offers={(typed) => [
+            titled(
+              'Comparison',
+              comparisonOptions(catalogue)
+                .filter((option) => matches(typed, option.entry, option.sign, option.hint))
+                .map((option) =>
+                  offer(
+                    option.sign,
+                    'compare',
+                    option.hint,
+                    () => {
+                      void edits.swapLink(
+                        linkPath,
+                        option.entry,
+                        standing === null ? null : placeRequest(standing),
+                      );
+                    },
+                    { id: option.entry, look: 'compare' },
+                  ),
+                ),
             ),
           ]}
         />
-      </Hint>
-      <Slot
-        label={held.sign}
-        tone="compare"
-        look="compare"
-        wrong={wrongAt(linkPath)}
-        names
-        describedAs={`Comparison: ${held.hint}`}
-        placeholder="Search the comparisons"
-        offers={(typed) => [
-          titled(
-            'Comparison',
-            comparisonOptions(catalogue)
-              .filter((option) => matches(typed, option.entry, option.sign, option.hint))
-              .map((option) =>
-                offer(
-                  option.sign,
-                  'compare',
-                  option.hint,
-                  () => {
-                    void edits.swapLink(
-                      linkPath,
-                      option.entry,
-                      standing === null ? null : placeRequest(standing),
-                    );
-                  },
-                  { id: option.entry, look: 'compare' },
-                ),
-              ),
-          ),
-        ]}
-      />
-      <ValueSlot
-        expression={expressionOf(test.other)}
-        path={valuePath}
-        frame={frame}
-        label={
-          test.column === null
-            ? 'The value it is compared with'
-            : `Value compared with ${test.column}`
-        }
-        positions={positions.length === 0 ? null : positions}
-        argument={argument}
-        onSet={(request) => {
-          void edits.setArgument(valuePath, request);
-        }}
-      />
+        <ValueSlot
+          expression={expressionOf(test.other)}
+          path={valuePath}
+          frame={frame}
+          label={
+            test.column === null
+              ? 'The value it is compared with'
+              : `Value compared with ${test.column}`
+          }
+          positions={positions.length === 0 ? null : positions}
+          argument={argument}
+          onSet={(request) => {
+            void edits.setArgument(valuePath, request);
+          }}
+        />
+      </Piece>
     </>
   );
 }
@@ -667,9 +696,13 @@ function LineItems({
           case 'condition':
             return (
               <Line key={at}>
-                <Piece remove={remove} add={add}>
-                  <TestBlocks test={drawing.test} path={itemPath} frame={frame} />
-                </Piece>
+                <TestBlocks
+                  test={drawing.test}
+                  path={itemPath}
+                  frame={frame}
+                  remove={remove}
+                  add={add}
+                />
               </Line>
             );
           default:
