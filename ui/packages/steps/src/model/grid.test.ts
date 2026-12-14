@@ -189,32 +189,16 @@ describe('the grid, run through the functions the components call', () => {
     ).toEqual([]);
   });
 
-  it('finds the entries the engine allows that no list offers, and no others', () => {
-    // A further case of a condition follows `otherwise`, which the editor draws as one case. Every
-    // function that starts a chain is offered where an expression starts.
+  it('finds no entry the engine allows that no list offers', () => {
+    // Every function that starts a chain is offered where an expression starts, and every link of a
+    // condition, the further cases' included, is made with `when` and its words.
     expect(
       sorted(
         [...found.gaps.values()].flatMap((gap) =>
           gap.cover.kind === 'entry' ? [gap.cover.entry] : [],
         ),
       ),
-    ).toEqual(
-      sorted(['ChainedThen.otherwise', 'ChainedThen.when', 'ChainedWhen.then', 'Then.when']),
-    );
-  });
-
-  it('finds a further case of a condition in the 39 contexts where the engine allows one', () => {
-    // The engine allows the links of a further case in every context but the keys of a window in a
-    // join key or a pivot's aggregate, 39 of the 45 that the editor draws, which include the 15 of
-    // a step that groups; each shows in one place of each.
-    for (const id of [
-      'ChainedThen.otherwise',
-      'ChainedThen.when',
-      'ChainedWhen.then',
-      'Then.when',
-    ]) {
-      expect(found.gaps.get(`entry ${id}`)?.places, id).toBe(39);
-    }
+    ).toEqual([]);
   });
 
   it('finds the parameters of a field, a struct, a typed value and a condition that the editor does not set', () => {
@@ -225,12 +209,14 @@ describe('the grid, run through the functions the components call', () => {
         ),
       ),
     ).toEqual([
+      'ChainedThen.when constraints',
       'Expr.struct.drop names',
       'Expr.struct.field name',
       'polars.col more_names',
       'polars.lit allow_object',
       'polars.lit dtype',
       'polars.when constraints',
+      'Then.when constraints',
     ]);
   });
 

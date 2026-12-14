@@ -1,18 +1,20 @@
 /**
  * @file Values and the conditions made of them. A value is a field, a connected input, something
  * typed, or a chain of its own, written where it stands. A comparison is a field, a comparison and
- * a value as three words. A condition is a list of them on lines beneath its word, all of which
- * must hold; one comparison is a list of one. What is drawn is what the document holds, and each
- * pick is sent as an edit.
+ * a value as three words. A condition is a list of them on lines beneath its word, which says
+ * whether all of them must hold or any one is enough; a line can be a group of lines of its own,
+ * set in again with a word of its own. One comparison is a list of one. What is drawn is what the
+ * document holds, and each pick is sent as an edit.
  */
 
 import { useCallback, useContext, useState } from 'react';
 
-import type { Look, OfferGroup, Tone } from '@dageist/design';
+import type { Look, Offer, OfferGroup, Tone } from '@dageist/design';
 import { Hint, OfferList, Piece, Popover, Slot } from '@dageist/design';
 import type {
   ArgumentRequest,
   ArgumentView,
+  EditRequest,
   LiteralView,
   PositionView,
   ValueRequest,
@@ -21,6 +23,7 @@ import type {
 import type { FitSlot } from './ask';
 import { useCandidateFits, useOffers, useReadTyped } from './ask';
 import { ChainBlocks, MethodInsertion } from './Chain';
+import type { StepRequests } from './editor';
 import { useStepAt, useStepEdits } from './editor';
 import { useCatalogue, useNode } from './EngineProvider';
 import { usePreparedStep } from './engine';
@@ -37,6 +40,20 @@ import { markOpening } from './Starts';
 import { anyField, counted, fieldOffers, matches, offer, titled } from './offers';
 import { useFieldHint } from './origins';
 import { PositionsContext, useListState, usePositions } from './positions';
+import type { ConditionGroup, GroupWord, LineKind } from './model/conditions';
+import {
+  GROUP_WORDS,
+  conditionLayoutOf,
+  groupChange,
+  groupId,
+  groupOfKind,
+  groupWording,
+  headChange,
+  itemsOf,
+  lineChoices,
+  linesPath,
+  removalOf,
+} from './model/conditions';
 import type { ExpressionView, Path, TestView } from './model/doc';
 import {
   expressionOf,
@@ -413,28 +430,324 @@ interface ConditionProps {
   readonly tone: Tone;
 }
 
-/** What goes where a line is added: a comparison, or a chain. */
-function lineOffers(typed: string, onTest: () => void, onChain: () => void): OfferGroup[] {
+/** What goes where a line is added: a comparison, a group, or a chain. */
+function lineOffers(typed: string, onKind: (kind: LineKind) => void): OfferGroup[] {
   return [
     titled(
       'Add a line',
-      [
-        offer('field == value', 'value', 'a comparison', onTest, { look: 'none', act: true }),
-        offer('…', 'function', 'a chain of its own, ending in a comparison', onChain, {
-          id: 'chain',
-          look: 'dots',
-          act: true,
-        }),
-      ].filter((row) => matches(typed, row.label, row.note)),
+      lineChoices()
+        .map((choice) => {
+          const group = groupOfKind(choice.kind);
+          const onPick = (): void => {
+            onKind(choice.kind);
+          };
+          if (choice.kind === 'chain') {
+            return offer(choice.label, 'function', choice.note, onPick, {
+              id: 'chain',
+              look: 'dots',
+              act: true,
+            });
+          }
+          return group === null
+            ? offer(choice.label, 'value', choice.note, onPick, { look: 'none', act: true })
+            : offer(choice.label, 'function', choice.note, onPick, {
+                id: `group:${group}`,
+                look: 'plain',
+                act: true,
+              });
+        })
+        .filter((row) => matches(typed, row.label, row.note)),
     ),
   ];
 }
 
+/** What adds a line to a list of conditions: the list that offers the kinds, and what each kind does. */
+interface LineAdding {
+  /** Opens the list that adds a line at `at` against `anchor`. */
+  readonly open: (at: number, anchor: HTMLElement) => void;
+  /** Adds a line of `kind` at `at`, without asking. */
+  readonly add: (kind: LineKind, at: number) => void;
+  /** The list while it is open, to be drawn beside the lines. */
+  readonly list: React.JSX.Element | null;
+}
+
 /**
- * Draws a condition where it stands: the word `all of`, which heads the lines set in beneath it, each a
- * comparison or a chain of its own. The word's list ends with adding a line and with taking the
- * whole condition away, and removing its last line leaves a condition with nothing in it, which is
- * an empty slot that offers how to start one again.
+ * Returns how a line is added to the list of conditions at `listPath`, which holds `lines`, or
+ * nothing yet where `lines` is `undefined`. A list that is not in the document yet is made first,
+ * and the line goes into it.
+ */
+function useLineAdding(listPath: Path, lines: ArgumentView | undefined): LineAdding {
+  const edits = useStepEdits();
+  const fresh = useContext(FreshContext);
+  const step = useStepAt();
+  const [adding, setAdding] = useState<{ at: number; anchor: HTMLElement } | null>(null);
+  const closeList = useCallback(() => {
+    setAdding(null);
+  }, []);
+  const add = (kind: LineKind, at: number): void => {
+    const itemPath = under(listPath, itemSegment(at));
+    const group = groupOfKind(kind);
+    // A new group opens at its first test, and any other line at itself.
+    const opens = group === null ? itemPath : under(linesPath(itemPath), itemSegment(0));
+    fresh.mark(`${step.id}:${pathKey(opens)}`);
+    if (kind === 'chain') {
+      if (lines === undefined) void edits.setArgument(listPath, listArgument([HOLE]));
+      else void edits.insertItem(listPath, at, HOLE);
+      return;
+    }
+    const insert = (make: StepRequests): EditRequest =>
+      group === null
+        ? make.insertTest(listPath, at)
+        : make.insertGroup(listPath, at, groupId(group));
+    if (lines === undefined) {
+      // The list is not in the document yet, so it is made first, and the line goes into it.
+      void edits.together((make) => [make.setArgument(listPath, listArgument([])), insert(make)]);
+    } else if (group === null) {
+      void edits.insertTest(listPath, at);
+    } else {
+      void edits.insertGroup(listPath, at, groupId(group));
+    }
+  };
+  return {
+    open: (at, anchor) => {
+      setAdding({ at, anchor });
+    },
+    add,
+    list:
+      adding === null ? null : (
+        <Popover anchor={adding.anchor} onDismiss={closeList}>
+          <OfferList
+            placeholder="Search"
+            groups={(typed) =>
+              lineOffers(typed, (kind) => {
+                add(kind, adding.at);
+              })
+            }
+            keepOpen={false}
+            wide={false}
+            onDone={closeList}
+          />
+        </Popover>
+      ),
+  };
+}
+
+/** What the word that heads a group shows and does. */
+interface GroupWordProps {
+  readonly word: GroupWord;
+  readonly tone: Tone;
+  /** Says what the person picked for the word. */
+  readonly onPick: (picked: GroupWord) => void;
+  /** What the list ends with besides the two words: things to do to the group. */
+  readonly more: readonly Offer[];
+}
+
+/** Draws `all of` or `any of`, the word over the lines of a group, which opens the list that changes it. */
+function GroupWordSlot({ word, tone, onPick, more }: GroupWordProps): React.JSX.Element {
+  const wording = groupWording(word);
+  return (
+    <Slot
+      label={wording.text}
+      tone={tone}
+      look="plain"
+      names
+      describedAs={`${wording.text}: ${wording.hint}`}
+      placeholder="Search"
+      offers={(typed) => [
+        titled(
+          'The lines below',
+          GROUP_WORDS.map((held) => ({ held, shown: groupWording(held) }))
+            .filter(({ shown }) => matches(typed, shown.text, shown.hint))
+            .map(({ held, shown }) =>
+              offer(
+                shown.text,
+                'function',
+                shown.hint,
+                () => {
+                  onPick(held);
+                },
+                { id: `group:${held}`, ticked: held === word },
+              ),
+            ),
+        ),
+        ...(more.length === 0 || typed !== '' ? [] : [titled(null, more)]),
+      ]}
+    />
+  );
+}
+
+/** What the lines of a condition or of a group show and report. */
+interface LineItemsProps {
+  /** The way to the list the lines are in. */
+  readonly listPath: Path;
+  readonly items: readonly ArgumentView[];
+  readonly frame: Frame;
+  readonly tone: Tone;
+  /** What adds a line to the list. */
+  readonly adding: LineAdding;
+  /** Whether the lines are those of a group, which is taken away with its last line. */
+  readonly inGroup: boolean;
+  /** Takes the group the lines belong to away. */
+  readonly removeOwner: () => void;
+}
+
+/** Draws the lines of a list of conditions, each a comparison, a group of lines of its own, or a chain. */
+function LineItems({
+  listPath,
+  items,
+  frame,
+  tone,
+  adding,
+  inGroup,
+  removeOwner,
+}: LineItemsProps): React.JSX.Element {
+  const catalogue = useCatalogue();
+  const edits = useStepEdits();
+  return (
+    <Lines>
+      {items.map((item, at) => {
+        const itemPath = under(listPath, itemSegment(at));
+        const expression = expressionOf(item);
+        if (expression === null) return null;
+        const drawing = lineDrawing(expression, catalogue.comparisons);
+        const lineActions = actionsOf('conditionLine');
+        const removeLine = (): void => {
+          if (removalOf(items.length, inGroup) === 'group') removeOwner();
+          else void edits.removeItem(itemPath);
+        };
+        const remove = lineActions.remove
+          ? { label: 'Remove this line', onPress: removeLine }
+          : null;
+        const addAfter = (anchor: HTMLElement): void => {
+          adding.open(at + 1, anchor);
+        };
+        const add = lineActions.add
+          ? { label: 'Add a line after this one, joined by and', onPress: addAfter }
+          : null;
+        switch (drawing.drawn) {
+          case 'chain':
+            // A chain is a line of its own, and its start takes the line away.
+            return (
+              <Line key={at}>
+                <ChainBlocks
+                  expression={expression}
+                  path={itemPath}
+                  frame={frame}
+                  onRemove={removeLine}
+                />
+              </Line>
+            );
+          case 'group':
+            return (
+              <Line key={at}>
+                <GroupLine
+                  group={drawing.group}
+                  path={itemPath}
+                  frame={frame}
+                  tone={tone}
+                  onRemove={removeLine}
+                  onAddAfter={addAfter}
+                />
+              </Line>
+            );
+          case 'condition':
+            return (
+              <Line key={at}>
+                <Piece remove={remove} add={add}>
+                  <TestBlocks test={drawing.test} path={itemPath} frame={frame} />
+                </Piece>
+              </Line>
+            );
+          default:
+            return drawing satisfies never;
+        }
+      })}
+    </Lines>
+  );
+}
+
+/** What a group that is a line of a condition shows and reports. */
+interface GroupLineProps {
+  readonly group: ConditionGroup;
+  /** The colour of the word that heads the group: the condition's own. */
+  readonly tone: Tone;
+  /** The way to the group in the step. */
+  readonly path: Path;
+  readonly frame: Frame;
+  /** Takes the group away from the list it is a line of. */
+  readonly onRemove: () => void;
+  /** Opens the list that adds a line after the group in the list it is a line of. */
+  readonly onAddAfter: (anchor: HTMLElement) => void;
+}
+
+/**
+ * Draws a group that is a line of a condition: the word `all of` or `any of`, and its lines set in
+ * one step beneath it, which are drawn as the lines of any condition are, groups included.
+ */
+function GroupLine({
+  group,
+  path,
+  frame,
+  tone,
+  onRemove,
+  onAddAfter,
+}: GroupLineProps): React.JSX.Element {
+  const edits = useStepEdits();
+  const headActions = actionsOf('conditionHead');
+  const listPath = linesPath(path);
+  const adding = useLineAdding(listPath, group.lines);
+  const wording = groupWording(group.word);
+  const pick = (picked: GroupWord): void => {
+    const change = groupChange(group.word, picked);
+    if (change.change === 'swap') void edits.swapGroup(path, change.entry);
+  };
+  return (
+    <>
+      <Piece
+        remove={
+          headActions.remove
+            ? { label: `Remove this ${wording.text} group`, onPress: onRemove }
+            : null
+        }
+        add={headActions.add ? { label: 'Add a line after this group', onPress: onAddAfter } : null}
+      >
+        <GroupWordSlot
+          word={group.word}
+          tone={tone}
+          onPick={pick}
+          more={[
+            offer(
+              'Take the group apart',
+              'ink',
+              'its lines join the lines this group is one of',
+              () => {
+                void edits.ungroupItem(path);
+              },
+              { id: 'apart', act: true },
+            ),
+          ]}
+        />
+      </Piece>
+      <LineItems
+        listPath={listPath}
+        items={itemsOf(group.lines)}
+        frame={frame}
+        tone={tone}
+        adding={adding}
+        inGroup
+        removeOwner={onRemove}
+      />
+      {adding.list}
+    </>
+  );
+}
+
+/**
+ * Draws a condition where it stands: the word `all of` or `any of`, which heads the lines set in
+ * beneath it, each a comparison, a group of lines of its own, or a chain of its own. The word's
+ * list chooses between the two and ends with adding a line and with taking the whole condition
+ * away, and removing its last line leaves a condition with nothing in it, which is an empty slot
+ * that offers how to start one again.
  */
 export function ConditionBlocks({
   path,
@@ -443,170 +756,110 @@ export function ConditionBlocks({
   positions,
   tone,
 }: ConditionProps): React.JSX.Element {
-  const catalogue = useCatalogue();
   const edits = useStepEdits();
-  const fresh = useContext(FreshContext);
-  const step = useStepAt();
-  const [adding, setAdding] = useState<{ at: number; anchor: HTMLElement } | null>(null);
-  const closeList = useCallback(() => {
-    setAdding(null);
-  }, []);
-  const comparisons = catalogue.comparisons;
+  const layout = conditionLayoutOf(argument);
+  // The lines are the list's own, or those of the one group it holds, which is its head.
+  const listPath = under(path, ...layout.within);
+  const adding = useLineAdding(listPath, layout.lines);
   const headActions = actionsOf('conditionHead');
-  const items = argument?.kind === 'many' ? argument.items : [];
+  const items = itemsOf(layout.lines);
+  // A condition with no line at all offers how to start one; a group with none shows its word alone.
+  const empty = itemsOf(argument).length === 0;
+  const wording = groupWording(layout.word);
 
-  /** Puts a new test at `at`, in the list as it is: given, or about to be. */
-  const addTest = (at: number): void => {
-    fresh.mark(`${step.id}:${pathKey(under(path, itemSegment(at)))}`);
-    if (argument === undefined) {
-      // The list is not in the document yet, so it is made first, and the test goes into it.
-      void edits.together((make) => [
-        make.setArgument(path, listArgument([])),
-        make.insertTest(path, at),
-      ]);
-    } else {
-      void edits.insertTest(path, at);
+  const pick = (picked: GroupWord): void => {
+    const change = headChange(layout, picked);
+    switch (change.change) {
+      case 'keep':
+        return;
+      case 'group':
+        void edits.groupItems(path, change.entry);
+        return;
+      case 'ungroup':
+        void edits.ungroupItem(under(path, itemSegment(0)));
+        return;
+      case 'swap':
+        void edits.swapGroup(under(path, itemSegment(0)), change.entry);
+        return;
+      default:
+        change satisfies never;
     }
   };
-  const addChain = (at: number): void => {
-    fresh.mark(`${step.id}:${pathKey(under(path, itemSegment(at)))}`);
-    if (argument === undefined) void edits.setArgument(path, listArgument([HOLE]));
-    else void edits.insertItem(path, at, HOLE);
+  const clear = (): void => {
+    void edits.setArgument(path, listArgument([]));
   };
 
-  const body =
-    items.length === 0 ? (
-      <Slot
-        label="condition"
-        tone="value"
-        look="none"
-        wrong
-        describedAs="The condition: nothing is picked yet"
-        placeholder="Search"
-        offers={(typed) => [
-          titled(
-            'A list of comparisons',
-            [
+  const body = empty ? (
+    <Slot
+      label="condition"
+      tone="value"
+      look="none"
+      wrong
+      describedAs="The condition: nothing is picked yet"
+      placeholder="Search"
+      offers={(typed) => [
+        titled(
+          'A list of comparisons',
+          GROUP_WORDS.map((word) => ({ word, shown: groupWording(word) }))
+            .map(({ word, shown }) =>
               offer(
-                'all of',
+                shown.text,
                 'function',
-                'every line must hold',
+                shown.hint,
                 () => {
-                  addTest(0);
+                  adding.add(word === 'all' ? 'test' : word, 0);
                 },
-                { act: true },
+                { id: `group:${word}`, act: true },
               ),
-            ].filter((row) => matches(typed, row.label, row.note)),
-          ),
-          titled(
-            'A chain',
-            [
-              offer(
-                '…',
-                'function',
-                'a chain of its own, ending in a comparison',
-                () => {
-                  addChain(0);
+            )
+            .filter((row) => matches(typed, row.label, row.note)),
+        ),
+        titled(
+          'A chain',
+          [
+            offer(
+              '…',
+              'function',
+              'a chain of its own, ending in a comparison',
+              () => {
+                adding.add('chain', 0);
+              },
+              { id: 'chain', look: 'dots', act: true },
+            ),
+          ].filter((row) => matches(typed, row.label, row.note)),
+        ),
+      ]}
+    />
+  ) : (
+    <>
+      <Piece
+        remove={headActions.remove ? { label: 'Remove the condition', onPress: clear } : null}
+        add={
+          headActions.add
+            ? {
+                label: `Add a line to ${wording.text}`,
+                onPress: (anchor: HTMLElement) => {
+                  adding.open(0, anchor);
                 },
-                { id: 'chain', look: 'dots', act: true },
-              ),
-            ].filter((row) => matches(typed, row.label, row.note)),
-          ),
-        ]}
-      />
-    ) : (
-      <>
-        <Piece
-          remove={
-            headActions.remove
-              ? {
-                  label: 'Remove the condition',
-                  onPress: () => {
-                    void edits.setArgument(path, listArgument([]));
-                  },
-                }
-              : null
-          }
-          add={
-            headActions.add
-              ? {
-                  label: 'Add a line to all of',
-                  onPress: (anchor: HTMLElement) => {
-                    setAdding({ at: 0, anchor });
-                  },
-                }
-              : null
-          }
-        >
-          <span data-tone={tone} className="dg-block dg-fixed">
-            all of
-          </span>
-        </Piece>
-        <Lines>
-          {items.map((item, at) => {
-            const itemPath = under(path, itemSegment(at));
-            const expression = expressionOf(item);
-            if (expression === null) return null;
-            const drawing = lineDrawing(expression, comparisons);
-            const lineActions = actionsOf('conditionLine');
-            const removeLine = (): void => {
-              void edits.removeItem(itemPath);
-            };
-            const remove = lineActions.remove
-              ? { label: 'Remove this line', onPress: removeLine }
-              : null;
-            const add = lineActions.add
-              ? {
-                  label: 'Add a line after this one, joined by and',
-                  onPress: (anchor: HTMLElement) => {
-                    setAdding({ at: at + 1, anchor });
-                  },
-                }
-              : null;
-            if (drawing.drawn === 'chain') {
-              // A chain is a line of its own, and its start takes the line away.
-              return (
-                <Line key={at}>
-                  <ChainBlocks
-                    expression={expression}
-                    path={itemPath}
-                    frame={frame}
-                    onRemove={removeLine}
-                  />
-                </Line>
-              );
-            }
-            return (
-              <Line key={at}>
-                <Piece remove={remove} add={add}>
-                  <TestBlocks test={drawing.test} path={itemPath} frame={frame} />
-                </Piece>
-              </Line>
-            );
-          })}
-        </Lines>
-        {adding !== null && (
-          <Popover anchor={adding.anchor} onDismiss={closeList}>
-            <OfferList
-              placeholder="Search"
-              groups={(typed) =>
-                lineOffers(
-                  typed,
-                  () => {
-                    addTest(adding.at);
-                  },
-                  () => {
-                    addChain(adding.at);
-                  },
-                )
               }
-              keepOpen={false}
-              wide={false}
-              onDone={closeList}
-            />
-          </Popover>
-        )}
-      </>
-    );
+            : null
+        }
+      >
+        <GroupWordSlot word={layout.word} tone={tone} onPick={pick} more={[]} />
+      </Piece>
+      <LineItems
+        listPath={listPath}
+        items={items}
+        frame={frame}
+        tone={tone}
+        adding={adding}
+        inGroup={layout.held === 'group'}
+        removeOwner={() => {
+          void edits.removeItem(under(path, itemSegment(0)));
+        }}
+      />
+      {adding.list}
+    </>
+  );
   return <PositionsContext.Provider value={positions}>{body}</PositionsContext.Provider>;
 }

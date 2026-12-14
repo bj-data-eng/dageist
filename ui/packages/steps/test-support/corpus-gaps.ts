@@ -27,6 +27,7 @@ import { CONDITION_TESTS, HEAD, stepOptionParameters, verbOf } from '../src/mode
 import type { Catalogue } from '../src/model/catalogue';
 import type { OneControl, ParameterControl } from '../src/model/controls';
 import { controlOf, settingOf } from '../src/model/controls';
+import { linesPath } from '../src/model/conditions';
 import type { ExpressionView, Path } from '../src/model/doc';
 import {
   START_SEGMENT,
@@ -398,6 +399,16 @@ class Rebuild {
     const places = walked?.places ?? [];
     const calls = walked?.calls ?? [];
     this.pieces += 1;
+
+    // A group is a line of a condition drawn as the word over its own lines, which are lines of a
+    // condition too, groups included, and not as the function it is made with.
+    const grouped = line ? lineDrawing(expression, this.using.comparisons) : null;
+    if (grouped?.drawn === 'group') {
+      if (grouped.group.lines !== undefined) {
+        this.inside(`${piece} › lines`, grouped.group.lines, linesPath(path), report, true);
+      }
+      return;
+    }
 
     // The start, from the list at the place where the expression starts.
     const startPlace: OfferPlaceView | null = context === null ? null : { context, after: START };

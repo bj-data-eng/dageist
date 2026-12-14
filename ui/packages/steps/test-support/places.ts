@@ -20,7 +20,14 @@ import { HEAD, VERBS, conditionId, groupedHeadOf, verbId } from '../src/model/ca
 import { isStep } from '../src/model/steps';
 import type { ParameterControl } from '../src/model/controls';
 import { settingOf } from '../src/model/controls';
-import { FIELD_ID, LITERAL_ID, OTHERWISE, THEN } from '../src/model/doc';
+import {
+  FIELD_ID,
+  FURTHER_THEN,
+  FURTHER_WHENS,
+  LITERAL_ID,
+  OTHERWISES,
+  THEN,
+} from '../src/model/doc';
 import { START } from '../src/model/place';
 import type { Actions, Group, ListedWord, ValueDrawing } from '../src/model/words';
 import { actionsOf, listsOf } from '../src/model/words';
@@ -160,8 +167,13 @@ export type Route =
   /** The editor has no way to pick or make it. */
   | { readonly route: 'none' };
 
-/** The links the editor draws with `when`: the one `then` and the one `otherwise`. */
-const MADE_WITH_WHEN: ReadonlySet<string> = new Set([THEN, OTHERWISE]);
+/** The links the editor draws with `when`: the `then` of each case, the `when` of each further one and the `otherwise`. */
+const MADE_WITH_WHEN: ReadonlySet<string> = new Set([
+  THEN,
+  FURTHER_THEN,
+  ...FURTHER_WHENS,
+  ...OTHERWISES,
+]);
 
 /** Returns how the editor picks or makes `entry`. */
 export function routeOf(entry: EntryView): Route {

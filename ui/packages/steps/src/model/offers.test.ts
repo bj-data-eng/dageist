@@ -273,18 +273,15 @@ describe('the calls the engine offers at the start of an expression', () => {
     expect(rows.filter((row) => row.stoppedBy === 'editor')).toEqual([]);
   });
 
-  it('cannot be a further case of a condition, which the editor does not draw', () => {
+  it('can be a further case of a condition, which the editor draws with its own word and not as a method', () => {
     const rows = prepareOffers(catalogue, afterThen, ['condition']).flatMap(
       (family) => family.offers,
     );
     const byName = (id: string) => rows.find((offer) => offer.id === id);
-    // After `then`, `otherwise` ends the condition, which the editor draws, and a further `when`
-    // goes on, which it does not.
+    // After `then`, `otherwise` ends the condition and a further `when` goes on, and the editor
+    // draws both, so neither is stopped by it.
     expect(byName('Then.otherwise')).toMatchObject({ reason: null, stoppedBy: null });
-    expect(byName('Then.when')).toMatchObject({
-      stoppedBy: 'editor',
-      reason: 'the editor draws one case of a when; a further case follows otherwise',
-    });
+    expect(byName('Then.when')).toMatchObject({ reason: null, stoppedBy: null });
     expect(byName('When.then')?.stoppedBy).toBe('engine');
   });
 });
