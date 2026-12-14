@@ -2572,8 +2572,8 @@ The host holds the node's step document and its revision, and the editor draws
 it and changes it only by sending the engine's edits through the host, in
 [ui/packages/steps/src/](../ui/packages/steps/src/editor.tsx). A window asks for
 the document, which comes with the report of running it, and says what the
-person did as an edit made against the revision it drew. One command takes every
-edit, tagged by its kind, so that the check of the revision, the run of the edited
+person did as one or more edits made against the revision it drew. One command takes a
+list of edits, each tagged by its kind, so that the check of the revision, the run of the edited
 document and the answer are written once and not for each of the engine's
 nineteen edits. The host refuses an edit made against another revision, so a place
 taken from an earlier document never lands on a step that has since taken its
@@ -2590,9 +2590,11 @@ An edit is made against the revision of the document the person saw when they di
 not the newest one the window holds, because the places in it are built from what was
 drawn: against a newer document they would land on a step the person never saw, and the
 host answers it as stale. An action that is several edits, such as a join's table and then
-its right keys, is one action: its edits are sent in order, each against the revision the
-one before gave, and it stops at the first that is refused or stale, so no later edit goes
-against a document it was not made for. The queue, the revisions and the loading of the
+its right keys, is one request: the list is sent together, and the host makes the edits in
+order on a copy of the document, each on the document the one before gave, and keeps the
+copy only if every one is made, so the revision moves once. The edit that is refused is
+answered with its place, its problem and its index in the list, and nothing of the list is
+kept, so a document is never left with half of what the person did. The queue, the revisions and the loading of the
 document are plain TypeScript in
 [ui/packages/steps/src/editSession.ts](../ui/packages/steps/src/editSession.ts), tested
 with a stand-in for the host. The document the host gives on being asked is the window's

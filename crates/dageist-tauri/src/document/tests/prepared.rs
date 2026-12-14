@@ -258,9 +258,13 @@ fn an_accepted_edit_can_publish_its_foreground_seed() {
     .expect("the edit request");
     assert!(fixture.ready().is_none());
 
-    let answer =
-        crate::document::edit_view(&fixture.workspace, fixture.target.as_str(), revision, &edit)
-            .expect("the edit saved");
+    let answer = crate::document::edit_view(
+        &fixture.workspace,
+        fixture.target.as_str(),
+        revision,
+        std::slice::from_ref(&edit),
+    )
+    .expect("the edit saved");
     let crate::document::EditAnswerView::Edited(state) = answer else {
         panic!("the edit should be accepted: {answer:?}");
     };

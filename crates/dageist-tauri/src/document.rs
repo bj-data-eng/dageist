@@ -899,13 +899,15 @@ fn problem_view(problem: &EditProblem) -> Result<ProblemView, ErrorView> {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "status", rename_all = "camelCase")]
 pub enum EditAnswerView {
-    /// The edit was made: the document as it is now, its new revision, and what running it
-    /// reported.
+    /// Every edit of the list was made: the document as it is now, its new revision, and what
+    /// running it reported.
     Edited(DocumentStateView),
-    /// The engine refused the edit, here, for this reason, in words and as a kind. The
-    /// document is as it was.
+    /// The engine refused the edit at `index` of the list, here, for this reason, in words and
+    /// as a kind. Nothing of the list was kept: the document is as it was.
     Refused {
         revision: u64,
+        /// Which edit of the list was refused, counting from zero.
+        index: usize,
         place: PlaceView,
         problem: ProblemView,
         message: String,
@@ -1088,9 +1090,11 @@ fn prepared_state(
     ))
 }
 
-/// Makes `request` on the document of the transform `node`, which must be at `revision`, and
-/// reports it: the edited document at its new revision with what running it reported, or why the
-/// engine refused.
+/// Makes `requests` in order on the document of the transform `node`, which must be at
+/// `revision`, and reports them as one: the edited document at its new revision with what running
+/// it reported, or which edit the engine refused and why. The edits are made on a copy, each on
+/// the document the one before gave, and the copy is kept only if every one was made, so the
+/// revision moves once, by one.
 ///
 /// The edit and its report are made on a snapshot of the session, which must be at `revision`,
 /// without holding the lock. The edit is committed under the lock if the workspace is still
@@ -1099,13 +1103,14 @@ fn prepared_state(
 ///
 /// # Errors
 ///
-/// A command that fails is a `stale` revision, a transform the graph lacks, a request that names
-/// a place or a dtype the engine has no word for, or a failure to run the document.
+/// A command that fails is a `stale` revision, a transform the graph lacks, a list with no edit
+/// in it, a request that names a place or a dtype the engine has no word for, or a failure to run
+/// the document.
 pub fn edit_view(
     workspace: &Workspace,
     node: &str,
     revision: u64,
-    request: &EditRequest,
+    requests: &[EditRequest],
 ) -> Result<EditAnswerView, ErrorView> {
     let editor_request = Work::Graph.request();
     let engine = workspace.engine_context(&editor_request);
@@ -1119,20 +1124,30 @@ pub fn edit_view(
     if current != revision {
         return Err(stale(revision, current));
     }
-    let edited = match request.make(
-        document,
-        QuestionContext::new(workspace.engine(), engine.request),
-    )? {
-        Ok(edited) => edited,
-        Err(error) => {
-            return Ok(EditAnswerView::Refused {
-                revision,
-                place: place_view(error.place()),
-                problem: problem_view(error.problem())?,
-                message: error.to_string(),
-            });
+    if requests.is_empty() {
+        return Err(ErrorView::of(
+            ErrorKind::Failed,
+            "an edit of the document needs at least one edit",
+        ));
+    }
+    let mut edited = document.clone();
+    for (index, request) in requests.iter().enumerate() {
+        match request.make(
+            &edited,
+            QuestionContext::new(workspace.engine(), engine.request),
+        )? {
+            Ok(made) => edited = made,
+            Err(error) => {
+                return Ok(EditAnswerView::Refused {
+                    revision,
+                    index,
+                    place: place_view(error.place()),
+                    problem: problem_view(error.problem())?,
+                    message: error.to_string(),
+                });
+            }
         }
-    };
+    }
     let request = Request::new(&snapshot.session, snapshot.generation, &node);
     let (state, publication) = prepared_state(
         workspace,

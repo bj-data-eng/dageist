@@ -464,7 +464,7 @@ fn an_edit_is_made_on_the_document_the_bridge_holds_and_the_next_request_sees_it
     let reply = call(
         &bridge,
         "edit_document",
-        &json!({ "revision": 1, "edit": { "kind": "removeStep", "step": step_place(11, "pivot") } }),
+        &json!({ "revision": 1, "edits": [{ "kind": "removeStep", "step": step_place(11, "pivot") }] }),
     );
 
     assert_eq!(reply.status, 200);
@@ -505,7 +505,7 @@ fn an_edit_the_engine_refuses_is_a_200_that_says_so_and_leaves_the_document() {
     let reply = call(
         &bridge,
         "edit_document",
-        &json!({ "revision": 1, "edit": { "kind": "removeStep", "step": step_place(1, "absent") } }),
+        &json!({ "revision": 1, "edits": [{ "kind": "removeStep", "step": step_place(1, "absent") }] }),
     );
 
     assert_eq!(reply.status, 200);
@@ -529,7 +529,7 @@ fn an_edit_made_against_another_revision_is_a_422_that_is_stale_and_changes_noth
     let reply = call(
         &bridge,
         "edit_document",
-        &json!({ "revision": 5, "edit": { "kind": "removeStep", "step": step_place(11, "pivot") } }),
+        &json!({ "revision": 5, "edits": [{ "kind": "removeStep", "step": step_place(11, "pivot") }] }),
     );
 
     assert_eq!(reply.status, 422);
@@ -547,7 +547,7 @@ fn a_place_that_names_no_step_is_a_400() {
     let reply = call(
         &bridge,
         "edit_document",
-        &json!({ "revision": 1, "edit": { "kind": "removeStep", "step": { "path": [] } } }),
+        &json!({ "revision": 1, "edits": [{ "kind": "removeStep", "step": { "path": [] } }] }),
     );
 
     assert_eq!(reply.status, 400);
@@ -842,11 +842,11 @@ fn a_body_that_is_not_the_commands_arguments_is_a_400() {
         ("edit_document", br#"{"revision": 5}"#),
         (
             "edit_document",
-            br#"{"revision": 1, "edit": {"kind": "removeStep", "step": {"stepIndex": 0, "stepId": null, "path": []}}, "extra": true}"#,
+            br#"{"revision": 1, "edits": [{"kind": "removeStep", "step": {"stepIndex": 0, "stepId": null, "path": []}}], "extra": true}"#,
         ),
         (
             "edit_document",
-            br#"{"revision": 1, "edit": {"kind": "levitate"}}"#,
+            br#"{"revision": 1, "edits": [{"kind": "levitate"}]}"#,
         ),
         (
             "rows_after_step",
