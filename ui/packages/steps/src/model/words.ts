@@ -38,6 +38,8 @@ export const OFFERED_INPUTS = ['value', 'list'] as const;
 export type ListedWord =
   /** The word a chain starts from, which swaps the start. */
   | { readonly word: 'chainStart' }
+  /** The word a chain starts from where it starts from a function, which also sets the function's options. */
+  | { readonly word: 'functionStart'; readonly options: boolean }
   /** The word a chain starts from where it starts from a number or text typed in, which also retypes it. */
   | { readonly word: 'typedStart' }
   /** The name of a method, which swaps the method and sets its options. */
@@ -56,6 +58,7 @@ export type ListedWord =
 /** What each kind of word may list, in the order it shows it: the groups its components make. */
 export const GROUPS_OF_WORD = {
   chainStart: ['functions', 'inputs', 'fields'],
+  functionStart: ['options', 'functions', 'inputs', 'fields'],
   typedStart: ['values', 'functions', 'inputs', 'fields'],
   method: ['options', 'methods'],
   insertion: ['methods'],
@@ -78,6 +81,7 @@ export function listsOf(word: ListedWord): readonly Group[] {
   switch (word.word) {
     case 'method':
     case 'step':
+    case 'functionStart':
       return word.options ? groups : groups.filter((group) => group !== 'options');
     case 'value':
       return word.fromPath ? groups : groups.filter((group) => group !== 'functions');
@@ -162,12 +166,15 @@ export function chainBodyOf(expression: ExpressionView): ChainBody {
 /**
  * Returns the word the chain laid out as `body` starts from: one that starts from a number or text
  * typed in lists the typed values too, since its value is retyped where it stands and a method
- * that follows it stays.
+ * that follows it stays; one that starts from a function lists the function's options where it
+ * has `options` to set.
  */
 export function startWordOf(
   body: ChainBody,
-): Extract<ListedWord, { readonly word: 'chainStart' | 'typedStart' }> {
-  return body.body === 'typed' ? { word: 'typedStart' } : { word: 'chainStart' };
+  options = false,
+): Extract<ListedWord, { readonly word: 'chainStart' | 'typedStart' | 'functionStart' }> {
+  if (body.body === 'typed') return { word: 'typedStart' };
+  return body.body === 'function' ? { word: 'functionStart', options } : { word: 'chainStart' };
 }
 
 /** How a line of a condition is drawn. */

@@ -86,7 +86,7 @@ import {
 } from './model/waiting';
 
 /** Returns what a parameter is for, for assistive technology: its name, and its label when that adds to it. */
-function describe(parameter: ParameterView): string {
+export function describe(parameter: ParameterView): string {
   return parameter.label === parameter.shown
     ? parameter.shown
     : `${parameter.shown}: ${parameter.label}`;
@@ -1391,8 +1391,14 @@ export interface OptionRowsProps {
   /** The parameters that may be added: the entry's, less those the owner draws itself. */
   readonly parameters: readonly ParameterView[];
   readonly around: Surroundings;
-  /** Whether each parameter stands on a line of its own beneath the owner, or all follow it on its line. */
-  readonly layout: 'inline' | 'lines';
+  /**
+   * Whether each parameter stands on a line of its own beneath the owner, as `lines` in lines of
+   * their own that the rows themselves make, `rows` as the lines alone for an owner that sets them
+   * in, or all follow it on its line.
+   */
+  readonly layout: 'inline' | 'lines' | 'rows';
+  /** The parameters drawn waiting for their value where the document does not hold one: those the owner must be given. */
+  readonly waits?: readonly string[] | undefined;
 }
 
 /** Draws every parameter of an owner that is set, and any that is waiting for its value. */
@@ -1403,6 +1409,7 @@ export function OptionRows({
   parameters,
   around,
   layout,
+  waits = [],
 }: OptionRowsProps): React.JSX.Element | null {
   // Whether a parameter is at what Polars holds when it is not given is the engine's to say.
   const atDefault = usePreparedStep()?.atDefault;
@@ -1419,9 +1426,10 @@ export function OptionRows({
   const waiting = parameters.filter(
     (parameter) =>
       !given.some((held) => held.parameter.name === parameter.name) &&
-      drafts.get(
-        draftKey('option', step.id, pathKey(under(callPath, parameterSegment(parameter.name)))),
-      ) !== undefined,
+      (waits.includes(parameter.name) ||
+        drafts.get(
+          draftKey('option', step.id, pathKey(under(callPath, parameterSegment(parameter.name)))),
+        ) !== undefined),
   );
   const row = (
     parameter: ParameterView,
@@ -1469,8 +1477,8 @@ function Row({
   layout,
   children,
 }: {
-  readonly layout: 'inline' | 'lines';
+  readonly layout: 'inline' | 'lines' | 'rows';
   readonly children: React.ReactNode;
 }): React.JSX.Element {
-  return layout === 'lines' ? <Line>{children}</Line> : <>{children}</>;
+  return layout === 'inline' ? <>{children}</> : <Line>{children}</Line>;
 }

@@ -32,6 +32,28 @@ describe('the groups a list is made of', () => {
     expect(titles(groups)).toEqual(['functions', 'inputs', 'fields']);
   });
 
+  it('hold the options of a function first where it has some, then the functions, inputs and fields', () => {
+    const makers = {
+      options: made('options'),
+      values: made('values'),
+      fields: made('fields'),
+      functions: made('functions'),
+      inputs: made('inputs'),
+    };
+
+    expect(titles(listedGroups({ word: 'functionStart', options: true }, makers))).toEqual([
+      'options',
+      'functions',
+      'inputs',
+      'fields',
+    ]);
+    expect(titles(listedGroups({ word: 'functionStart', options: false }, makers))).toEqual([
+      'functions',
+      'inputs',
+      'fields',
+    ]);
+  });
+
   it('leave out a group the word does not list, though the drawing has a function for it', () => {
     const makers = { options: made('options'), methods: made('methods') };
 
