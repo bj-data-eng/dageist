@@ -154,7 +154,7 @@ impl Say<'_> {
             Value::Columns(names) => names.clone(),
             Value::Many(items) => items.iter().map(|item| self.key(item)).collect(),
             Value::Pairs(pairs) => pairs.iter().map(|(name, _)| self.key(name)).collect(),
-            // A choice is one of the catalogue's words, said as the editor shows it.
+            // A choice is said by its catalogue word, without the quotes of a text.
             Value::Choice(word) => return word.clone(),
             other => return self.key(other),
         };

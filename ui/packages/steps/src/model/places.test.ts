@@ -152,7 +152,7 @@ describe('how an entry is picked', () => {
     expect(routeOf(entryOf('Then.otherwise'))).toEqual({ route: 'with', via: 'polars.when' });
   });
 
-  it('is from the steps for a step the editor offers, and none for a step it does not', () => {
+  it('is from the steps for a step the editor offers', () => {
     expect(routeOf(entryOf('LazyFrame.sort'))).toEqual({ route: 'group', group: 'steps' });
     expect(routeOf(entryOf('LazyFrame.head'))).toEqual({ route: 'group', group: 'steps' });
   });
