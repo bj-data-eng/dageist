@@ -42,6 +42,7 @@ import { FreshContext, Line, Lines } from './Lists';
 import {
   DraggableField,
   DraggableRow,
+  DraggableRowsContext,
   DraggableThing,
   Ordered,
   fieldsInView,
@@ -77,7 +78,15 @@ import { handlingOf } from './model/edits';
 import { findColumn } from './model/frame';
 import type { Dtype, Frame } from './model/frame';
 import { findInput } from './model/inputs';
-import { fieldsInOrder, landing, reorderingOf, tickedMove } from './model/ordering';
+import type { Layout } from './model/ordering';
+import {
+  dragInBlock,
+  draggableRows,
+  landing,
+  openingLayout,
+  reorderingOf,
+  shownRows,
+} from './model/ordering';
 import type { PreparedOption, PreparedReading } from './model/offers';
 import { placeRequest, within } from './model/place';
 import type { Shown } from './model/values';
@@ -373,12 +382,12 @@ function ColumnsDrawing({
   }));
   // What is typed into the list narrows the rows it shows, which a drop among them is counted in.
   const [narrowed, setNarrowed] = useState('');
-  const listed = (): readonly string[] =>
-    fieldsInOrder(
-      frame.map((column) => column.name),
-      names,
-      (name) => matches(narrowed, name),
-    ).ticked;
+  // The rows stand as they did when the list opened, however they are ticked while it is open.
+  const fields = frame.map((column) => column.name);
+  const [kept, setKept] = useState<Layout | null>(null);
+  const layout = kept ?? openingLayout(fields, names);
+  const rowsFor = (typed: string): readonly string[] =>
+    shownRows(layout, fields, names, (name) => matches(typed, name));
   return (
     <Ordered
       list={list}
@@ -389,40 +398,48 @@ function ColumnsDrawing({
           const to = landing(dropped.from, dropped.to, shown);
           if (to !== null) onMove(dropped.from, to);
         } else if (dropped.part === 'row') {
-          const move = tickedMove(names, listed(), dropped.from, dropped.to);
-          if (move !== null) onMove(move.from, move.to);
+          const dragged = dragInBlock(layout, names, rowsFor(narrowed), dropped.from, dropped.to);
+          if (dragged !== null) {
+            // The row moves at once, since the person is moving it.
+            setKept(dragged.layout);
+            onMove(dragged.move.from, dragged.move.to);
+          }
         }
       }}
     >
-      <ManySlot
-        entries={entries}
-        entryWrap={DraggableField}
-        empty={empty}
-        describedAs={describedAs}
-        placeholder="Search the fields"
-        wide={wide}
-        openNow={useIsFresh(openId)}
-        onOpenChange={(open) => {
-          if (!open) setNarrowed('');
-        }}
-        onType={setNarrowed}
-        offers={(typed) => [
-          {
-            ...counted(
-              'Fields',
-              fieldOffers(frame, typed, {
-                reasonFor,
-                chosen: names,
-                renderExtra: () => null,
-                onPick: (name) => {
-                  onToggle(name, names.includes(name));
-                },
-              }),
-            ),
-            rowWrap: DraggableRow,
-          },
-        ]}
-      />
+      <DraggableRowsContext.Provider value={draggableRows(layout, names)}>
+        <ManySlot
+          entries={entries}
+          entryWrap={DraggableField}
+          empty={empty}
+          describedAs={describedAs}
+          placeholder="Search the fields"
+          wide={wide}
+          openNow={useIsFresh(openId)}
+          onOpenChange={(open) => {
+            setKept(open ? openingLayout(fields, names) : null);
+            if (!open) setNarrowed('');
+          }}
+          onType={setNarrowed}
+          offers={(typed) => [
+            {
+              ...counted(
+                'Fields',
+                fieldOffers(frame, typed, {
+                  reasonFor,
+                  chosen: names,
+                  rows: rowsFor(typed),
+                  renderExtra: () => null,
+                  onPick: (name) => {
+                    onToggle(name, names.includes(name));
+                  },
+                }),
+              ),
+              rowWrap: DraggableRow,
+            },
+          ]}
+        />
+      </DraggableRowsContext.Provider>
     </Ordered>
   );
 }

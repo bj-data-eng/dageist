@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import { itemSegment, keySegment, parameterSegment } from './doc';
-import { fieldsInOrder, landing, reorderingOf, tickedMove } from './ordering';
+import {
+  dragInBlock,
+  draggableRows,
+  fieldsInOrder,
+  landing,
+  openingLayout,
+  reorderingOf,
+  shownRows,
+} from './ordering';
 
 const BY = [parameterSegment('by')];
 const MAPPING = [parameterSegment('mapping')];
@@ -71,27 +79,71 @@ describe('the fields of a list that picks fields', () => {
   });
 });
 
-describe('what dropping a ticked row moves in the document', () => {
-  const held = ['a', 'b', 'c', 'd'];
+describe('the rows of a list of fields while it is open', () => {
+  const all = ['a', 'b', 'c', 'd', 'e'];
 
-  it('moves the field of the row to where the field of the row it was put on stands', () => {
-    expect(tickedMove(held, held, 0, 2)).toEqual({ from: 0, to: 2 });
-    expect(tickedMove(held, held, 3, 1)).toEqual({ from: 3, to: 1 });
+  it('start with the fields held, in the order the document holds them, as a block', () => {
+    expect(openingLayout(all, ['d', 'b'])).toEqual({ order: ['d', 'b', 'a', 'c', 'e'], block: 2 });
+  });
+
+  it('keep every place when a row is ticked or unticked', () => {
+    const layout = openingLayout(all, ['d', 'b']);
+    // `e` is ticked: it stays last, and the block does not take it in.
+    expect(shownRows(layout, all, ['d', 'b', 'e'], anything)).toEqual(['d', 'b', 'a', 'c', 'e']);
+    expect(draggableRows(layout, ['d', 'b', 'e'])).toEqual(new Set(['d', 'b']));
+    // `d` is unticked: it stays first, and cannot be dragged.
+    expect(shownRows(layout, all, ['b'], anything)).toEqual(['d', 'b', 'a', 'c', 'e']);
+    expect(draggableRows(layout, ['b'])).toEqual(new Set(['b']));
+  });
+
+  it('join the block the next time the list opens', () => {
+    expect(openingLayout(all, ['d', 'b', 'e']).order).toEqual(['d', 'b', 'e', 'a', 'c']);
+  });
+
+  it('keep the order of the block while what is typed narrows them', () => {
+    const layout = openingLayout(all, ['d', 'b']);
+    expect(shownRows(layout, all, ['d', 'b'], (name) => name !== 'a')).toEqual([
+      'd',
+      'b',
+      'c',
+      'e',
+    ]);
+  });
+
+  it('show a field held that the layout does not know, and no field that is gone', () => {
+    const layout = openingLayout(all, ['b']);
+    expect(shownRows(layout, ['a', 'b'], ['b', 'x'], anything)).toEqual(['b', 'a', 'x']);
+    expect(shownRows(layout, ['a', 'b'], ['b'], anything)).toEqual(['b', 'a']);
+  });
+});
+
+describe('dropping a row of the block', () => {
+  const all = ['a', 'b', 'c', 'd', 'e'];
+  const held = ['c', 'a', 'd'];
+  const layout = openingLayout(all, held);
+  const shown = shownRows(layout, all, held, anything);
+
+  it('moves the field in the document and the row in the layout at once', () => {
+    // The rows are c, a, d, b, e. Dropping `c` on `d` puts it where `d` stands.
+    expect(dragInBlock(layout, held, shown, 0, 2)).toEqual({
+      move: { from: 0, to: 2 },
+      layout: { order: ['a', 'd', 'c', 'b', 'e'], block: 3 },
+    });
+    expect(dragInBlock(layout, held, shown, 2, 0)).toEqual({
+      move: { from: 2, to: 0 },
+      layout: { order: ['d', 'c', 'a', 'b', 'e'], block: 3 },
+    });
   });
 
   it('counts places among the rows shown when what was typed narrows the list', () => {
-    // Only `b` and `d` are shown: dropping `d` on `b` puts it where `b` stands in the document.
-    expect(tickedMove(held, ['b', 'd'], 1, 0)).toEqual({ from: 3, to: 1 });
-    expect(tickedMove(held, ['b', 'd'], 0, 1)).toEqual({ from: 1, to: 3 });
+    const narrowed = shownRows(layout, all, held, (name) => name !== 'a');
+    expect(dragInBlock(layout, held, narrowed, 0, 1)?.move).toEqual({ from: 0, to: 2 });
   });
 
-  it('moves nothing when the row is put back or on nothing', () => {
-    expect(tickedMove(held, held, 1, 1)).toBeNull();
-    expect(tickedMove(held, held, 0, 4)).toBeNull();
-    expect(tickedMove(held, ['b', 'd'], 0, 2)).toBeNull();
-  });
-
-  it('moves nothing for a row whose field the document does not hold', () => {
-    expect(tickedMove(held, ['b', 'x'], 0, 1)).toBeNull();
+  it('moves nothing for a row put back, a row outside the block or an unticked one', () => {
+    expect(dragInBlock(layout, held, shown, 1, 1)).toBeNull();
+    expect(dragInBlock(layout, held, shown, 0, 3)).toBeNull();
+    expect(dragInBlock(layout, held, shown, 3, 0)).toBeNull();
+    expect(dragInBlock(layout, ['c', 'd'], shown, 0, 1)).toBeNull();
   });
 });

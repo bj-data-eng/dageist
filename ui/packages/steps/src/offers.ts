@@ -53,6 +53,11 @@ export interface FieldOffering {
   readonly reasonFor: (dtype: Dtype) => string | null;
   /** The fields that are ticked, in a list that takes several. `null` in one that takes one. */
   readonly chosen: readonly string[] | null;
+  /**
+   * The fields to list, in the order to list them, for a list that takes several and keeps its
+   * rows where they are while it is open. Without it the ticked fields come first.
+   */
+  readonly rows?: readonly string[];
   /** Returns the control a ticked field has at the end of its row, or `null`. */
   readonly renderExtra: (name: string) => React.ReactNode;
   readonly onPick: (name: string) => void;
@@ -88,6 +93,10 @@ export function fieldOffers(frame: Frame, typed: string, offering: FieldOffering
   const wanted = (name: string): boolean => matches(typed, name);
   if (chosen === null) {
     return frame.filter((column) => wanted(column.name)).map((column) => rowOf(column.name, null));
+  }
+  const held = new Set(chosen);
+  if (offering.rows !== undefined) {
+    return offering.rows.map((name) => rowOf(name, held.has(name)));
   }
   const { ticked, others } = fieldsInOrder(
     frame.map((column) => column.name),

@@ -51,6 +51,9 @@ const BY_FIRST_WORD = pickedUpBy('.dg-block');
 /** A row of a list is picked up by its button. */
 const BY_ROW_BUTTON = pickedUpBy('.dg-offer-pick');
 
+/** The rows of a list of fields that can be dragged, by field. */
+export const DraggableRowsContext = createContext<ReadonlySet<string>>(new Set());
+
 /** Which list the things being dragged belong to, so that none leaves its list. */
 const ListContext = createContext('');
 
@@ -160,7 +163,7 @@ export function DraggableField({ id, index, children }: EntryWrapProps): React.J
 /** Wraps a row of a list of fields, so that a ticked row can be dragged. */
 export function DraggableRow({ offer, index, children }: RowWrapProps): React.JSX.Element {
   // The rows that are not ticked stay where they are.
-  const ticked = offer.ticked === true;
+  const ticked = useContext(DraggableRowsContext).has(offer.label);
   const { ref, dragged } = useDraggable(offer.id, index, 'row', BY_ROW_BUTTON, !ticked);
   if (!ticked) return <>{children}</>;
   return (

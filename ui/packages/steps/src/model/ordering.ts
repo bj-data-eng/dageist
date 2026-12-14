@@ -55,25 +55,79 @@ export function fieldsInOrder(
 }
 
 /**
- * Returns the move in the document that dropping a ticked row stands for. `shown` is the ticked
- * rows as the list shows them, which is fewer than the fields `held` when what was typed narrows
- * the list, and `from` and `to` are places among them. The field of the row picked up goes to
- * where the field of the row it was put down on stands in the document, or `null` when nothing
- * moves.
+ * How the rows of a list that picks fields stand while it is open. It is worked out when the list
+ * opens and kept, so that ticking or unticking a row never moves any row: `order` is every row,
+ * and the first `block` of them are the fields held at that moment, in the order the document
+ * held them, which can be dragged.
  */
-export function tickedMove(
+export interface Layout {
+  readonly order: readonly string[];
+  readonly block: number;
+}
+
+/** Returns the layout of the list of `fields` when it opens, with the fields `held` ticked. */
+export function openingLayout(fields: readonly string[], held: readonly string[]): Layout {
+  const { ticked, others } = fieldsInOrder(fields, held, () => true);
+  return { order: [...ticked, ...others], block: ticked.length };
+}
+
+/**
+ * Returns the rows of the list in the order they are shown: those of `layout` that `wanted` says
+ * are listed, then any field held that the layout does not know. A row of a field that is neither
+ * among the rows nor held is not shown.
+ */
+export function shownRows(
+  layout: Layout,
+  fields: readonly string[],
+  held: readonly string[],
+  wanted: (name: string) => boolean,
+): readonly string[] {
+  const known = new Set(layout.order);
+  const exists = new Set([...fields, ...held]);
+  const kept = layout.order.filter((name) => exists.has(name) && wanted(name));
+  return [...kept, ...[...new Set(held)].filter((name) => !known.has(name) && wanted(name))];
+}
+
+/** Returns the rows that can be dragged: those of the block that are still ticked. */
+export function draggableRows(layout: Layout, held: readonly string[]): ReadonlySet<string> {
+  const ticked = new Set(held);
+  return new Set(layout.order.slice(0, layout.block).filter((name) => ticked.has(name)));
+}
+
+/** What dropping a row in the block does: the move in the document and the layout it leaves. */
+export interface Dragged {
+  readonly move: { readonly from: number; readonly to: number };
+  readonly layout: Layout;
+}
+
+/**
+ * Returns what dropping the row at `from` on the row at `to` does, where `shown` is the rows as
+ * they are shown. Both must be rows that can be dragged. The field of the first goes to where the
+ * field of the second stands in the document, and to where the second stands in the layout, which
+ * moves at once. Nothing moves when either is not a draggable row.
+ */
+export function dragInBlock(
+  layout: Layout,
   held: readonly string[],
   shown: readonly string[],
   from: number,
   to: number,
-): { readonly from: number; readonly to: number } | null {
+): Dragged | null {
   const target = landing(from, to, shown.length);
   if (target === null) return null;
   const picked = shown[from];
   const onto = shown[target];
   if (picked === undefined || onto === undefined) return null;
+  const draggable = draggableRows(layout, held);
+  if (!draggable.has(picked) || !draggable.has(onto)) return null;
   const start = held.indexOf(picked);
   const end = held.indexOf(onto);
   if (start < 0 || end < 0 || start === end) return null;
-  return { from: start, to: end };
+  const order = layout.order.filter((name) => name !== picked);
+  order.splice(
+    order.indexOf(onto) + (layout.order.indexOf(picked) < layout.order.indexOf(onto) ? 1 : 0),
+    0,
+    picked,
+  );
+  return { move: { from: start, to: end }, layout: { ...layout, order } };
 }
