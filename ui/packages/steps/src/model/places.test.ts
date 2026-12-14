@@ -263,10 +263,15 @@ function parameterOf(id: string, name: string): ParameterView {
 
 describe('whether a parameter has a drawing', () => {
   it('is not so where a pair holds pairs, by the control of either side', () => {
-    const inner = { kind: 'pairs', key: { kind: 'column' }, value: { kind: 'flag' } } as const;
+    const inner = {
+      kind: 'pairs',
+      key: { kind: 'column' },
+      value: { kind: 'flag' },
+      orOne: null,
+    } as const;
     const nested: ParameterView = {
       ...parameterOf('Expr.filter', 'constraints'),
-      kind: { kind: 'pairs', key: { kind: 'column' }, value: inner },
+      kind: { kind: 'pairs', key: { kind: 'column' }, value: inner, orOne: null },
     };
 
     expect(isDrawn(controlOf(nested))).toBe(false);
@@ -279,7 +284,17 @@ describe('whether a parameter has a drawing', () => {
     expect(isDrawn({ shape: 'one', one: { control: 'flag' } })).toBe(true);
     expect(isDrawn({ shape: 'one', one: none })).toBe(false);
     expect(isDrawn({ shape: 'many', each: none })).toBe(false);
-    expect(isDrawn({ shape: 'pairs', key: { control: 'column' }, value: none })).toBe(false);
+    expect(isDrawn({ shape: 'pairs', key: { control: 'column' }, value: none, orOne: null })).toBe(
+      false,
+    );
+    expect(
+      isDrawn({
+        shape: 'pairs',
+        key: { control: 'column' },
+        value: { control: 'dtype' },
+        orOne: none,
+      }),
+    ).toBe(false);
     expect(isDrawn({ shape: 'perItem', each: 'choose' })).toBe(true);
     expect(isDrawn({ shape: 'perItem', each: 'none', why: 'no' })).toBe(false);
   });

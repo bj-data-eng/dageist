@@ -87,8 +87,16 @@ export type ParameterControl =
   | { readonly shape: 'columns' }
   /** Several arguments of one kind, in order, each of which can be taken away. */
   | { readonly shape: 'many'; readonly each: OneControl }
-  /** The entries of pairs: a key of one kind beside a value of another. */
-  | { readonly shape: 'pairs'; readonly key: OneControl; readonly value: OneControl }
+  /**
+   * The entries of pairs: a key of one kind beside a value of another. Where the parameter also
+   * takes one argument for every entry, `orOne` draws it.
+   */
+  | {
+      readonly shape: 'pairs';
+      readonly key: OneControl;
+      readonly value: OneControl;
+      readonly orOne: OneControl | null;
+    }
   /** One value for each item of another parameter, chosen from a short list. */
   | { readonly shape: 'perItem'; readonly each: 'choose' }
   /** One value for each item of another parameter, of a kind that is not chosen from a short list. */
@@ -109,7 +117,12 @@ export function controlOf(parameter: ParameterView): ParameterControl {
       : { shape: 'perItem', each: 'none', why: `${parameter.shown} is not drawn here` };
   }
   if (kind.kind === 'pairs') {
-    return { shape: 'pairs', key: oneControlOf(kind.key), value: oneControlOf(kind.value) };
+    return {
+      shape: 'pairs',
+      key: oneControlOf(kind.key),
+      value: oneControlOf(kind.value),
+      orOne: kind.orOne === null ? null : oneControlOf(kind.orOne),
+    };
   }
   if (shape.shape === 'many') {
     return kind.kind === 'column'

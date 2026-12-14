@@ -116,7 +116,13 @@ export type KindView =
   | { readonly kind: 'timeZone'; readonly none: NoneView | null }
   | { readonly kind: 'table' }
   | { readonly kind: 'path' }
-  | { readonly kind: 'pairs'; readonly key: KindView; readonly value: KindView };
+  | {
+      readonly kind: 'pairs';
+      readonly key: KindView;
+      readonly value: KindView;
+      /** The kind of the one argument that may stand for every entry, where the parameter takes one. */
+      readonly orOne: KindView | null;
+    };
 
 /** The types of literal a parameter takes, mirroring `ValueType` in the engine's catalogue. */
 export const VALUE_TYPES = ['integer', 'float', 'string', 'date', 'any', 'anyorlist'] as const;

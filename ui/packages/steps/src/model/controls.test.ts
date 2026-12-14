@@ -70,7 +70,12 @@ describe('how an argument of one kind is drawn', () => {
 
   it('is none for pairs, which an entry of pairs does not hold', () => {
     expect(
-      oneControlOf({ kind: 'pairs', key: { kind: 'column' }, value: { kind: 'flag' } }),
+      oneControlOf({
+        kind: 'pairs',
+        key: { kind: 'column' },
+        value: { kind: 'flag' },
+        orOne: null,
+      }),
     ).toEqual({ control: 'none', why: 'pairs inside pairs are not drawn' });
   });
 });
@@ -100,6 +105,16 @@ describe('how a parameter is drawn', () => {
       shape: 'pairs',
       key: { control: 'column' },
       value: { control: 'expression' },
+      orOne: null,
+    });
+  });
+
+  it('is entries of pairs and the one dtype for every column for the dtypes of a cast', () => {
+    expect(controlOf(parameterOf('LazyFrame.cast', 'dtypes'))).toEqual({
+      shape: 'pairs',
+      key: { control: 'column' },
+      value: { control: 'dtype' },
+      orOne: { control: 'dtype' },
     });
   });
 
