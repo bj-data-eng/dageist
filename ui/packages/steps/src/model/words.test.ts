@@ -1,16 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ArgumentView, CallView } from '@dageist/host';
+
 import { decodeCatalogue } from '@dageist/host';
 
 import catalogueFixture from '../../../host/fixtures/catalogue.json';
 import { HOLE_START, bare, calls, chain, col, input, lit } from '../../test-support/expressions';
 import { indexCatalogue } from './catalogue';
+import type { ExpressionView, TestView } from './doc';
 import type { Group, ListedWord, PieceKind } from './words';
 import {
   GROUPS_OF_WORD,
   actionsOf,
   chainBodyOf,
+  fieldInsertion,
   lineDrawing,
   listsChainRow,
   listsOf,
@@ -361,6 +364,41 @@ describe('how a line of a condition is drawn', () => {
     expect(
       lineDrawing(chain(calls(col('document_id')), [bare('Expr.abs')]), catalogue.comparisons),
     ).toEqual({ drawn: 'chain' });
+  });
+});
+
+describe('adding a method after the field of a comparison line', () => {
+  const comparisons = catalogue.comparisons;
+
+  /** The comparison `line` is drawn as, which the line must be. */
+  const testOf = (line: ExpressionView): TestView => {
+    const drawing = lineDrawing(line, comparisons);
+    if (drawing.drawn !== 'condition') throw new Error('the line is not drawn as a comparison');
+    return drawing.test;
+  };
+
+  it('is offered after the field, at the first link, worded as the start of a chain words it', () => {
+    expect(fieldInsertion(testOf(chain(calls(col('document_id')), [bare('Expr.eq')])))).toEqual({
+      label: 'Add a method after document_id',
+      at: 0,
+    });
+  });
+
+  it('is offered where the field is not picked yet, saying so', () => {
+    expect(fieldInsertion(testOf(chain(HOLE_START, [bare('Expr.eq')])))).toEqual({
+      label: 'Add a method after the field',
+      at: 0,
+    });
+  });
+
+  it('makes the line a chain once the method is in, and three words again once it is taken out', () => {
+    const added = chain(calls(col('document_id')), [bare('Expr.abs'), bare('Expr.eq')]);
+    expect(lineDrawing(added, comparisons)).toEqual({ drawn: 'chain' });
+    const removed = chain(calls(col('document_id')), [bare('Expr.eq')]);
+    expect(lineDrawing(removed, comparisons)).toMatchObject({
+      drawn: 'condition',
+      test: { column: 'document_id' },
+    });
   });
 });
 
