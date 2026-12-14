@@ -255,31 +255,65 @@ export function startCall(start: StartView): CallView | null {
   return start.kind === 'call' ? start.call : null;
 }
 
-/** The links of a condition that the editor draws as `then` and `otherwise`. */
+/** The link of a condition that gives the value of the first case. */
 export const THEN = 'When.then';
-export const OTHERWISE = 'Then.otherwise';
 
-/** An expression that starts from `when`, with its one case drawn as `then` and `otherwise`. */
+/** The link that gives the value of a case after the first. */
+export const FURTHER_THEN = 'ChainedWhen.then';
+
+/** The links that start a case after the first, by what comes before them. */
+export const FURTHER_WHENS: ReadonlySet<string> = new Set(['Then.when', 'ChainedThen.when']);
+
+/** The links that end a condition with the value of every case that did not hold. */
+export const OTHERWISES: ReadonlySet<string> = new Set(['Then.otherwise', 'ChainedThen.otherwise']);
+
+/** One case of a condition: the links that hold its test and its value. */
+export interface WhenCase {
+  /** The place among the links of the one that holds the test, or `null` for the first case, whose test the `when` call holds. */
+  readonly test: number | null;
+  /** The place among the links of the one that holds the value. */
+  readonly value: number;
+}
+
+/** An expression that starts from `when`, drawn as its cases and its `otherwise`. */
 export interface WhenLayout {
   /** The `when` call. */
   readonly call: CallView;
-  /** The conditions, which must all hold: the list `predicates` of the call, or `null` where it is not a list. */
+  /** The first case's conditions, which must all hold: the list `predicates` of the call, or `undefined` where it is not given. */
   readonly predicates: ArgumentView | undefined;
-  /** How many links come before the methods: the `then` and the `otherwise`. */
+  /** The cases in order, the first by the `when` call itself. */
+  readonly cases: readonly WhenCase[];
+  /** The place among the links of the `otherwise`. */
+  readonly otherwise: number;
+  /** How many links come before the methods: the cases' and the `otherwise`. */
   readonly before: number;
 }
 
 /**
- * Returns the layout of an expression that starts from `when`, then, otherwise, and perhaps
- * methods, which is the one case the editor draws; `null` for any other expression. A further
- * case is not drawn as one, and is drawn as the methods it is made of.
+ * Returns the layout of an expression that starts from `when`, with its `then`, any further
+ * cases, an `otherwise`, and perhaps methods; `null` for any other expression, or one that lacks
+ * its `otherwise`, which is drawn as the methods it is made of.
  */
 export function whenOf(expression: ExpressionView): WhenLayout | null {
   const call = startCall(expression.start);
   if (call?.entry !== 'polars.when') return null;
-  const [then, otherwise] = expression.links;
-  if (then?.entry !== THEN || otherwise?.entry !== OTHERWISE) return null;
-  return { call, predicates: givenOf(call, CONDITION_TESTS), before: 2 };
+  const { links } = expression;
+  if (links[0]?.entry !== THEN) return null;
+  const cases: WhenCase[] = [{ test: null, value: 0 }];
+  let at = 1;
+  while (FURTHER_WHENS.has(links[at]?.entry ?? '')) {
+    if (links[at + 1]?.entry !== FURTHER_THEN) return null;
+    cases.push({ test: at, value: at + 1 });
+    at += 2;
+  }
+  if (!OTHERWISES.has(links[at]?.entry ?? '')) return null;
+  return {
+    call,
+    predicates: givenOf(call, CONDITION_TESTS),
+    cases,
+    otherwise: at,
+    before: at + 1,
+  };
 }
 
 /** Returns whether `call` is the start `polars.element`. */

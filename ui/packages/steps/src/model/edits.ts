@@ -30,6 +30,8 @@ export function handlingOf(problem: ProblemView): Handling {
     case 'unknownEntry':
     case 'noStart':
     case 'takesNoChain':
+    case 'notAGroup':
+    case 'notACondition':
     case 'cannotAdd':
     case 'refused':
       return 'tell';

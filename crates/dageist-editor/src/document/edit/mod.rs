@@ -3,6 +3,7 @@
 
 mod arguments;
 mod chains;
+mod conditions;
 mod error;
 mod groups;
 mod path;

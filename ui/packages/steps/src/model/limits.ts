@@ -114,9 +114,6 @@ export function coverKey(cover: Cover): string {
   }
 }
 
-/** Why a further case of a condition is not drawn. */
-const FURTHER_CASE = 'the editor draws one case of a when; a further case follows otherwise';
-
 /** Why no flag can be typed in. */
 const NO_TYPED_FLAG =
   'a document may hold a flag typed in as the value of lit, which the engine allows, but the host reads typed text as a number or as text and never as a flag, so the editor has no way to type one (#177)';
@@ -141,11 +138,6 @@ const SEVERAL_NOT_SHOWN =
 const FIELDS_LOST =
   'the editor offers the names of the fields the walk reports for the struct the method follows; where the walk lost them, as after a condition of structs or in the values of a pivot, none is offered and the engine refuses a name that is no field (#185)';
 
-/** Declares the entry `entry`, which the editor cannot pick or make, for `reason`. */
-function entryGap(entry: string, reason: string): Gap {
-  return { cover: { kind: 'entry', entry }, reason };
-}
-
 /** Declares the parameter `parameter` of `entry`, which its drawing does not set, for `reason`. */
 function parameterGap(entry: string, parameter: string, reason: string): Gap {
   return { cover: { kind: 'parameter', entry, parameter }, reason };
@@ -153,11 +145,6 @@ function parameterGap(entry: string, parameter: string, reason: string): Gap {
 
 /** Every gap the editor has, declared. */
 export const GAPS: readonly Gap[] = [
-  // The one case of a condition the editor draws ends with otherwise; a further case is not drawn.
-  entryGap('ChainedThen.otherwise', FURTHER_CASE),
-  entryGap('ChainedThen.when', FURTHER_CASE),
-  entryGap('ChainedWhen.then', FURTHER_CASE),
-  entryGap('Then.when', FURTHER_CASE),
   // The names of a struct's fields, which are offered where the walk reports them.
   parameterGap('Expr.struct.drop', 'names', FIELDS_LOST),
   parameterGap('Expr.struct.field', 'name', FIELDS_LOST),
@@ -203,6 +190,16 @@ export const GAPS: readonly Gap[] = [
     'polars.when',
     'constraints',
     'a condition is its predicates; keyword constraints are not drawn',
+  ),
+  parameterGap(
+    'Then.when',
+    'constraints',
+    'the test of a further case is its predicates; keyword constraints are not drawn',
+  ),
+  parameterGap(
+    'ChainedThen.when',
+    'constraints',
+    'the test of a further case is its predicates; keyword constraints are not drawn',
   ),
   { cover: { kind: 'typed', literal: 'flag' }, reason: NO_TYPED_FLAG },
   { cover: { kind: 'shown', what: 'literal flag' }, reason: FLAG_NOT_SHOWN },

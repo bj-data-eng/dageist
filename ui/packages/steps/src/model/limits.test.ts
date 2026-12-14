@@ -12,19 +12,17 @@ import { GAPS, coverKey, editorLimit } from './limits';
 const catalogue = indexCatalogue(decodeCatalogue(catalogueFixture));
 
 describe('the declared gaps', () => {
-  it('are a further case of a condition, what a field, a typed value and a condition leave unset, what cannot follow a word, the parameters of a step that are not offered, a flag that cannot be typed and a flag and several dtypes that are not shown', () => {
+  it('are what a field, a typed value and a condition leave unset, what cannot follow a word, the parameters of a step that are not offered, a flag that cannot be typed and a flag and several dtypes that are not shown', () => {
     expect(sorted(GAPS.map((gap) => coverKey(gap.cover)))).toEqual(
       sorted([
-        'entry ChainedThen.otherwise',
-        'entry ChainedThen.when',
-        'entry ChainedWhen.then',
-        'entry Then.when',
+        'parameter ChainedThen.when constraints',
         'parameter Expr.struct.drop names',
         'parameter Expr.struct.field name',
         'parameter polars.col more_names',
         'parameter polars.lit allow_object',
         'parameter polars.lit dtype',
         'parameter polars.when constraints',
+        'parameter Then.when constraints',
         'shown literal flag',
         'shown literal list',
         'shown resolution several',
@@ -91,27 +89,21 @@ function entry(id: string) {
 }
 
 describe('what a list says of an entry the editor cannot pick', () => {
-  it('is why a further case of a condition is not drawn', () => {
-    const reason = 'the editor draws one case of a when; a further case follows otherwise';
-    for (const id of [
-      'ChainedThen.otherwise',
-      'ChainedThen.when',
-      'ChainedWhen.then',
-      'Then.when',
-    ]) {
-      expect(editorLimit(entry(id)), id).toBe(reason);
-    }
-  });
-
-  it('is nothing for an entry the editor draws: a method, a field, a typed value, when, then and otherwise', () => {
+  it('is nothing for an entry the editor draws: a method, a field, a typed value, and every link of a condition with its further cases', () => {
     for (const id of [
       'Expr.abs',
       'polars.col',
       'polars.lit',
       'polars.when',
       'polars.element',
+      'polars.any_horizontal',
+      'polars.all_horizontal',
       'When.then',
       'Then.otherwise',
+      'Then.when',
+      'ChainedWhen.then',
+      'ChainedThen.when',
+      'ChainedThen.otherwise',
     ]) {
       expect(editorLimit(entry(id)), id).toBeNull();
     }

@@ -166,9 +166,15 @@ describe('how an entry is picked', () => {
     expect(routeOf(entryOf('LazyFrame.head'))).toEqual({ route: 'group', group: 'steps' });
   });
 
-  it('is none for a further case of a condition', () => {
-    expect(routeOf(entryOf('Then.when'))).toEqual({ route: 'none' });
-    expect(routeOf(entryOf('ChainedThen.otherwise'))).toEqual({ route: 'none' });
+  it('is with `when` for each link of a further case of a condition', () => {
+    for (const id of [
+      'Then.when',
+      'ChainedWhen.then',
+      'ChainedThen.when',
+      'ChainedThen.otherwise',
+    ]) {
+      expect(routeOf(entryOf(id)), id).toEqual({ route: 'with', via: 'polars.when' });
+    }
   });
 });
 
@@ -185,10 +191,11 @@ describe('whether an entry can be picked at a place', () => {
     expect(canPick(catalogue, entryOf('polars.col'), VALUE)).toBe(false);
   });
 
-  it('is so for `then` after `when`, which comes with it, and for nothing else inside a condition', () => {
+  it('is so for the links of a condition, which come with `when`, inside a condition and nowhere else', () => {
     expect(canPick(catalogue, entryOf('When.then'), CONDITION)).toBe(true);
     expect(canPick(catalogue, entryOf('When.then'), START)).toBe(false);
-    expect(canPick(catalogue, entryOf('Then.when'), CONDITION)).toBe(false);
+    expect(canPick(catalogue, entryOf('Then.when'), CONDITION)).toBe(true);
+    expect(canPick(catalogue, entryOf('Then.when'), START)).toBe(false);
     // A function that starts a chain is picked where an expression starts, and nowhere after a value.
     expect(canPick(catalogue, entryOf('polars.int_range'), START)).toBe(true);
     expect(canPick(catalogue, entryOf('polars.int_range'), VALUE)).toBe(false);

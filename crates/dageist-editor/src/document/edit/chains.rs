@@ -247,7 +247,7 @@ impl Document {
 
     /// The document with the expression made again by `change`, which is at
     /// the first `walk` segments of `place`; an error is for `place`.
-    fn with_expression(
+    pub(super) fn with_expression(
         &self,
         place: &Place,
         walk: usize,

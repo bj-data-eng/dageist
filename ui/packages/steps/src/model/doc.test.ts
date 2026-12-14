@@ -134,12 +134,19 @@ describe('the field a call reads', () => {
   });
 });
 
+/** A call of `entry` with no arguments. */
+function link(entry: string): CallView {
+  return { entry, arguments: [] };
+}
+
 describe('a condition drawn as when, then and otherwise', () => {
   it('is the layout of a when with its then and otherwise', () => {
     const layout = whenOf(columnOf('a_days'));
 
     expect(layout?.call.entry).toBe('polars.when');
     expect(layout?.before).toBe(2);
+    expect(layout?.cases).toEqual([{ test: null, value: 0 }]);
+    expect(layout?.otherwise).toBe(1);
     expect(layout?.predicates?.kind).toBe('many');
   });
 
@@ -147,11 +154,40 @@ describe('a condition drawn as when, then and otherwise', () => {
     expect(whenOf(columnOf('step_index'))).toBeNull();
     const when = columnOf('a_days');
     expect(whenOf({ ...when, links: when.links.slice(0, 1) })).toBeNull();
-    // A further case: `then` followed by another `when`-like link is not the one case drawn.
-    const [then] = when.links;
-    if (then === undefined) throw new Error('no then');
+    expect(whenOf({ ...when, links: [] })).toBeNull();
+  });
+
+  it('holds each further case after the first, each a test and a value, and the otherwise last', () => {
+    const when = columnOf('a_days');
+    const methods = when.links.slice(2);
+    const layout = whenOf({
+      ...when,
+      links: [
+        link('When.then'),
+        link('Then.when'),
+        link('ChainedWhen.then'),
+        link('ChainedThen.when'),
+        link('ChainedWhen.then'),
+        link('ChainedThen.otherwise'),
+        ...methods,
+      ],
+    });
+
+    expect(layout?.cases).toEqual([
+      { test: null, value: 0 },
+      { test: 1, value: 2 },
+      { test: 3, value: 4 },
+    ]);
+    expect(layout?.otherwise).toBe(5);
+    expect(layout?.before).toBe(6);
+  });
+
+  it('is none for a further case that has no value or that no otherwise ends', () => {
+    const when = columnOf('a_days');
+    const base = [link('When.then'), link('Then.when')];
+    expect(whenOf({ ...when, links: [...base, link('Then.otherwise')] })).toBeNull();
     expect(
-      whenOf({ ...when, links: [then, { entry: 'Then.when', arguments: [] }, ...when.links] }),
+      whenOf({ ...when, links: [...base, link('ChainedWhen.then'), link('Expr.abs')] }),
     ).toBeNull();
   });
 });

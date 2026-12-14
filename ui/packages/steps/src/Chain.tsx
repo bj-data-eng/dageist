@@ -1,8 +1,9 @@
 /**
  * @file A chain: what it starts from, then its methods, each behind a caret, written out as a line
  * of code. A chain starts from a field, a connected input, or a function such as `when`, which is
- * set out on lines of its own: its condition, then the values it gives after the words `then` and
- * `otherwise`, and the chain's methods carrying on from it on a last line. The word that names a
+ * set out on lines of its own: each case's condition and the value it gives after the word `then`,
+ * a faint word that adds a case, the value after `otherwise`, and the chain's methods carrying on
+ * from it on a last line. The word that names a
  * thing, a method's name or the chain's start, opens the list it is swapped from and ends that
  * list with adding a method after it and taking it away. A method's name also drags it to another
  * place in the chain. Taking away what a chain starts from takes the whole chain away.
@@ -15,7 +16,7 @@ import type { Plugins } from '@dnd-kit/abstract';
 import { PointerActivationConstraints, PointerSensor, StyleInjector } from '@dnd-kit/dom';
 import { DragDropProvider } from '@dnd-kit/react';
 import { isSortable, useSortable } from '@dnd-kit/react/sortable';
-import { createContext, useCallback, useContext, useState } from 'react';
+import { Fragment, createContext, useCallback, useContext, useState } from 'react';
 
 import type { Look, OfferGroup, Tone } from '@dageist/design';
 import type {
@@ -25,7 +26,7 @@ import type {
   OfferPlaceView,
   ValueRequest,
 } from '@dageist/host';
-import { Hint, OfferList, Piece, Popover, Seam, Slot, Word } from '@dageist/design';
+import { Block, Hint, OfferList, Piece, Popover, Seam, Slot, Word } from '@dageist/design';
 
 import { useCandidateFits, useOffers, useOptions, useReadTyped, useWraps } from './ask';
 import type { FitSlot } from './ask';
@@ -59,6 +60,7 @@ import {
   methodNameOf,
   positionOfParameter,
 } from './model/catalogue';
+import { addedCase, casesOf, testsPathOf } from './model/cases';
 import { methodOptionParameters } from './model/controls';
 import type { ExpressionView } from './model/doc';
 import {
@@ -128,6 +130,9 @@ const PART_SENSORS = [
     preventActivation: () => false,
   }),
 ];
+
+/** Takes the word of a button that nothing places a list against. */
+function keepNothing(): void {}
 
 /** Returns the place a call would stand at as the engine's request for it, or `null` where it is not known. */
 function standingOf(
@@ -694,7 +699,7 @@ export function ChainBlocks({
   );
   // What a condition holds stands in a position inside the expression: its predicates in one, its
   // values in another.
-  const given = (link: number, label: string, which: 'then' | 'otherwise'): React.JSX.Element => {
+  const given = (link: number, label: string): React.JSX.Element => {
     const call = links[link];
     const valuePath = under(path, linkSegment(link), parameterSegment('statement'));
     return (
@@ -705,7 +710,10 @@ export function ChainBlocks({
         label={label}
         positions={within(
           positions,
-          positionOfParameter(conditionEntry(catalogue, which), 'statement'),
+          positionOfParameter(
+            call === undefined ? null : (catalogue.entries.get(call.entry) ?? null),
+            'statement',
+          ),
         )}
         argument={null}
         onSet={(request) => {
@@ -758,49 +766,106 @@ export function ChainBlocks({
 
   let body: React.JSX.Element;
   if (when !== null) {
-    // A when is set out on lines: its condition, what it gives, and the chain carrying on.
+    // A when is set out on lines: each case's condition and value, the word that adds a case, what
+    // it gives otherwise, and the chain carrying on.
+    const added = addedCase(when);
     body = (
       <Lines>
+        {casesOf(when).map((held) => {
+          const whenCall = held.whenLink === null ? when.call : links[held.whenLink];
+          const entry =
+            whenCall === undefined ? null : (catalogue.entries.get(whenCall.entry) ?? null);
+          const text = entry?.name ?? whenWord.text;
+          const hint = entry?.hint ?? whenWord.hint;
+          const first = held.further === null;
+          const caseAt = held.further;
+          const testsPath = testsPathOf(path, held);
+          return (
+            <Fragment key={held.thenLink}>
+              <Line>
+                <Piece
+                  remove={
+                    first
+                      ? removeChain
+                      : caseAt === null
+                        ? null
+                        : {
+                            label: 'Remove this case',
+                            onPress: () => {
+                              void edits.removeCase(path, caseAt);
+                            },
+                          }
+                  }
+                  add={first ? addAfter(`Add a method after ${whenWord.text}`, before) : null}
+                >
+                  <Hint lines={[`${text} · ${hint}`]} code={false}>
+                    <Slot
+                      label={text}
+                      tone="function"
+                      look="plain"
+                      names
+                      buttonRef={first ? setStartWord : keepNothing}
+                      describedAs={
+                        first ? 'The function the chain starts from' : 'The test of a further case'
+                      }
+                      placeholder="Search the functions"
+                      offers={(typed) => [
+                        titled(
+                          'Functions',
+                          matches(typed, text, hint)
+                            ? [offer(text, 'function', hint, () => undefined)]
+                            : [],
+                        ),
+                      ]}
+                    />
+                  </Hint>
+                </Piece>
+                <ConditionBlocks
+                  path={testsPath}
+                  argument={
+                    first
+                      ? when.predicates
+                      : whenCall === undefined
+                        ? undefined
+                        : givenOf(whenCall, CONDITION_TESTS)
+                  }
+                  frame={frame}
+                  positions={within(positions, positionOfParameter(entry, CONDITION_TESTS))}
+                  tone="function"
+                />
+              </Line>
+              <Line>
+                <Word title={thenWord.hint}>{thenWord.text}</Word>
+                {given(held.thenLink, 'The value where the condition holds')}
+              </Line>
+            </Fragment>
+          );
+        })}
         <Line>
-          <Piece remove={removeChain} add={addAfter(`Add a method after ${whenWord.text}`, before)}>
-            <Hint lines={[`${whenWord.text} · ${whenWord.hint}`]} code={false}>
-              <Slot
-                label={whenWord.text}
-                tone="function"
-                look="plain"
-                names
-                buttonRef={setStartWord}
-                describedAs="The function the chain starts from"
-                placeholder="Search the functions"
-                offers={(typed) => [
-                  titled(
-                    'Functions',
-                    matches(typed, whenWord.text, whenWord.hint)
-                      ? [offer(whenWord.text, 'function', whenWord.hint, () => undefined)]
-                      : [],
+          <Block
+            label={`+ ${whenWord.text}`}
+            tone="ink"
+            look="plain"
+            waits
+            describedAs="Add a case before otherwise"
+            onPress={() => {
+              fresh.mark(
+                `${step.id}:${pathKey(
+                  under(
+                    path,
+                    linkSegment(added.whenLink),
+                    parameterSegment(CONDITION_TESTS),
+                    itemSegment(0),
                   ),
-                ]}
-              />
-            </Hint>
-          </Piece>
-          <ConditionBlocks
-            path={under(startPath, parameterSegment(CONDITION_TESTS))}
-            argument={when.predicates}
-            frame={frame}
-            positions={within(
-              positions,
-              positionOfParameter(conditionEntry(catalogue, 'when'), CONDITION_TESTS),
-            )}
-            tone="function"
+                )}`,
+              );
+              void edits.insertCase(path, added.at);
+            }}
           />
         </Line>
         <Line>
-          <Word title={thenWord.hint}>{thenWord.text}</Word>
-          {given(0, 'The value where the condition holds', 'then')}
-        </Line>
-        <Line>
           <Word title={otherwiseWord.hint}>{otherwiseWord.text}</Word>
-          {given(1, 'The value where the condition does not hold', 'otherwise')}
+          {given(when.otherwise, 'The value where no condition holds')}
         </Line>
         {lacking.length > 0 && (
           <Line>

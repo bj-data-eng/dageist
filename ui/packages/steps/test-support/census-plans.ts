@@ -740,6 +740,9 @@ function problemOf(kind: string, found: unknown, needs: string): unknown {
     case 'noStart':
     case 'takesNoChain':
       return { kind, entry: 'Expr.a' };
+    case 'notAGroup':
+    case 'notACondition':
+      return { kind, entry: null };
     case 'cannotAdd':
     case 'refused':
       return { kind, reason: 'the reason' };

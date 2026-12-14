@@ -429,7 +429,7 @@ fn set_for_item(call: &Call, parameter: &str, item: usize, value: &Value) -> Res
 }
 
 /// The place without its last segment, and the last segment.
-fn split(place: &Place) -> Result<(Place, Segment), EditError> {
+pub(super) fn split(place: &Place) -> Result<(Place, Segment), EditError> {
     let Some((last, before)) = place.path().split_last() else {
         return Err(wrong_place(place, Wanted::PartOfStep, Thing::Step));
     };
@@ -443,7 +443,7 @@ fn split(place: &Place) -> Result<(Place, Segment), EditError> {
     Ok((parent, last.clone()))
 }
 
-fn wrong_place(place: &Place, needs: Wanted, found: Thing) -> EditError {
+pub(super) fn wrong_place(place: &Place, needs: Wanted, found: Thing) -> EditError {
     EditError::new(place.clone(), EditProblem::WrongPlace { needs, found })
 }
 

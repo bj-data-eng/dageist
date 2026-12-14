@@ -381,6 +381,10 @@ pub dageist_editor::document::EditProblem::NoStart
 pub dageist_editor::document::EditProblem::NoStart::entry: &'static str
 pub dageist_editor::document::EditProblem::NoStep
 pub dageist_editor::document::EditProblem::NoStep::steps: usize
+pub dageist_editor::document::EditProblem::NotACondition
+pub dageist_editor::document::EditProblem::NotACondition::entry: core::option::Option<&'static str>
+pub dageist_editor::document::EditProblem::NotAGroup
+pub dageist_editor::document::EditProblem::NotAGroup::entry: core::option::Option<&'static str>
 pub dageist_editor::document::EditProblem::NotPerItem
 pub dageist_editor::document::EditProblem::Nothing
 pub dageist_editor::document::EditProblem::OutOfRange
@@ -514,6 +518,13 @@ pub fn dageist_editor::document::Document::add_step(&self, at: usize, entry: &st
 pub fn dageist_editor::document::Document::move_step(&self, step: &dageist_engine_contract::location::Place, to: usize) -> core::result::Result<Self, dageist_editor::document::EditError>
 pub fn dageist_editor::document::Document::remove_step(&self, step: &dageist_engine_contract::location::Place) -> core::result::Result<Self, dageist_editor::document::EditError>
 pub fn dageist_editor::document::Document::swap_step(&self, step: &dageist_engine_contract::location::Place, entry: &str, frame: &dageist_editor::catalog::StepFrame<'_>) -> core::result::Result<Self, dageist_editor::document::EditError>
+impl dageist_editor::document::Document
+pub fn dageist_editor::document::Document::group_items(&self, list: &dageist_engine_contract::location::Place, entry: &str) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::insert_case(&self, condition: &dageist_engine_contract::location::Place, at: usize) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::insert_group(&self, list: &dageist_engine_contract::location::Place, at: usize, entry: &str) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::remove_case(&self, condition: &dageist_engine_contract::location::Place, at: usize) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::swap_group(&self, group: &dageist_engine_contract::location::Place, entry: &str) -> core::result::Result<Self, dageist_editor::document::EditError>
+pub fn dageist_editor::document::Document::ungroup_item(&self, item: &dageist_engine_contract::location::Place) -> core::result::Result<Self, dageist_editor::document::EditError>
 impl dageist_editor::document::Document
 pub fn dageist_editor::document::Document::insert_group_call(&self, step: &dageist_engine_contract::location::Place, at: usize, entry: &str) -> core::result::Result<Self, dageist_editor::document::EditError>
 pub fn dageist_editor::document::Document::remove_group_call(&self, call: &dageist_engine_contract::location::Place) -> core::result::Result<Self, dageist_editor::document::EditError>

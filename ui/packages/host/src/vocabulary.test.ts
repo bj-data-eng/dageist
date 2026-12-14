@@ -225,6 +225,8 @@ function problemOfKind(kind: string): unknown {
     unknownEntry: { kind: 'unknownEntry', entry: 'Expr.nope' },
     noStart: { kind: 'noStart', entry: 'Expr.abs' },
     takesNoChain: { kind: 'takesNoChain', entry: 'polars.col' },
+    notAGroup: { kind: 'notAGroup', entry: null },
+    notACondition: { kind: 'notACondition', entry: 'polars.col' },
     cannotAdd: { kind: 'cannotAdd', reason: 'because' },
     needsValue: { kind: 'needsValue', parameter: 'name' },
     refused: { kind: 'refused', reason: 'because' },

@@ -8,6 +8,8 @@
  * the package's test support.
  */
 
+import type { ConditionGroup } from './conditions';
+import { groupOf } from './conditions';
 import type { ExpressionView, Shape, TestView, WhenLayout } from './doc';
 import type { Typed } from './doc';
 import { fieldNameOf, isElement, shapeOf, startCall, testOf, typedOf, whenOf } from './doc';
@@ -184,6 +186,8 @@ export function startWordOf(
 export type LineDrawing =
   /** A field, a comparison and a value, as three words. */
   | { readonly drawn: 'condition'; readonly test: TestView }
+  /** A group of lines of its own, any of them or all of them. */
+  | { readonly drawn: 'group'; readonly group: ConditionGroup }
   /** A chain of its own, which ends in a comparison. */
   | { readonly drawn: 'chain' };
 
@@ -192,6 +196,8 @@ export function lineDrawing(
   expression: ExpressionView,
   comparisons: ReadonlySet<string>,
 ): LineDrawing {
+  const group = groupOf(expression);
+  if (group !== null) return { drawn: 'group', group };
   const test = testOf(expression, comparisons);
   return test === null ? { drawn: 'chain' } : { drawn: 'condition', test };
 }
@@ -208,7 +214,7 @@ export type PieceKind =
   | 'startWord'
   /** The name of a step. */
   | 'step'
-  /** The word `all of`, which heads a condition. */
+  /** The word `all of` or `any of`, which heads a condition or a group of lines. */
   | 'conditionHead'
   /** A line of a condition. */
   | 'conditionLine'

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import type { ArgumentView, CallView } from '@dageist/host';
 import { decodeCatalogue } from '@dageist/host';
 
 import catalogueFixture from '../../../host/fixtures/catalogue.json';
@@ -321,6 +322,36 @@ describe('how a line of a condition is drawn', () => {
       drawn: 'condition',
       test: { column: 'document_id' },
     });
+  });
+
+  it('is as a group for a call of any_horizontal or all_horizontal alone, with the lines it holds', () => {
+    const lines: ArgumentView = {
+      kind: 'many',
+      items: [chain(calls(col('document_id')), [bare('Expr.eq')])],
+    };
+    const call = (entry: string): CallView => ({
+      entry,
+      arguments: [{ parameter: 'exprs', value: lines }],
+    });
+    expect(
+      lineDrawing(chain(calls(call('polars.any_horizontal'))), catalogue.comparisons),
+    ).toMatchObject({
+      drawn: 'group',
+      group: { word: 'any', lines },
+    });
+    expect(
+      lineDrawing(chain(calls(call('polars.all_horizontal'))), catalogue.comparisons),
+    ).toMatchObject({
+      drawn: 'group',
+      group: { word: 'all' },
+    });
+    // With a method after it, it is a chain.
+    expect(
+      lineDrawing(
+        chain(calls(call('polars.any_horizontal')), [bare('Expr.not_')]),
+        catalogue.comparisons,
+      ),
+    ).toEqual({ drawn: 'chain' });
   });
 
   it('is as a chain for anything else', () => {
