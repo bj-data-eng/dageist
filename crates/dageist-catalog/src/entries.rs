@@ -1650,6 +1650,17 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.explode"),
+        family: Family::Rows,
+        accepts: ANY,
+        parameters: &[
+            flag("empty_as_null", "False").keyword_only(),
+            flag("keep_nulls", "True").keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.extend_constant"),
         family: Family::Rows,
         accepts: ANY,
@@ -3098,10 +3109,34 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.set_sorted"),
+        family: Family::Order,
+        accepts: ANY,
+        parameters: &[
+            flag("descending", "False").keyword_only(),
+            flag("nulls_last", "False").keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.shift"),
         family: Family::Rows,
         accepts: ANY,
         parameters: &[SHIFT_COUNT, SHIFT_FILL],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.shuffle"),
+        family: Family::Order,
+        accepts: ANY,
+        parameters: &[optional(
+            "seed",
+            Kind::Value(ValueType::Integer),
+            Shape::One,
+            "None",
+        )],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },

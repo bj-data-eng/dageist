@@ -1385,7 +1385,6 @@ pub dageist_engine_contract::Rule::GatherIndicesAreWholeNumbers
 pub dageist_engine_contract::Rule::GroupKeysDependOnTheTable
 pub dageist_engine_contract::Rule::GroupWindowReadsTheTable
 pub dageist_engine_contract::Rule::GroupedNamesAreDistinct
-pub dageist_engine_contract::Rule::HashSeedIsUnsigned
 pub dageist_engine_contract::Rule::HavingCastsToBoolean
 pub dageist_engine_contract::Rule::HavingGivesOneValue
 pub dageist_engine_contract::Rule::HolidaysAreAListOfDates
@@ -1419,6 +1418,7 @@ pub dageist_engine_contract::Rule::ReplacementValuesMatchInNumber
 pub dageist_engine_contract::Rule::RollingKeyMatchesTheValues
 pub dageist_engine_contract::Rule::RollingMinSamplesFitsTheWindow
 pub dageist_engine_contract::Rule::RollingValuesAreNotAStruct
+pub dageist_engine_contract::Rule::SeedIsUnsigned
 pub dageist_engine_contract::Rule::ShiftFillMeetsTheShiftedDtype
 pub dageist_engine_contract::Rule::StrptimeDtypeIsATime
 pub dageist_engine_contract::Rule::StructArithmeticNeedsNumbers

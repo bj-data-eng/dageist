@@ -34,7 +34,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 30302 combinations: 11784 allowed; 10988 refused when Polars resolved the schema, 7530 when it ran the rows, 0 when it ran the empty table.
+# 30674 combinations: 12156 allowed; 10988 refused when Polars resolved the schema, 7530 when it ran the rows, 0 when it ran the empty table.
 #
 Expr.all | Array(Int64, 2) | ignore_nulls=false | refused schema: expected boolean input for 'all()' (got array[i64, 2])
 Expr.all | Array(Int64, 2) | ignore_nulls=true | refused schema: expected boolean input for 'all_ignore_nulls()' (got array[i64, 2])
@@ -6807,6 +6807,274 @@ Expr.ewm_var | UInt8 | bias=false, ignore_nulls=false | allowed Float64 many
 Expr.ewm_var | UInt8 | bias=false, ignore_nulls=true | allowed Float64 many
 Expr.ewm_var | UInt8 | bias=true, ignore_nulls=false | allowed Float64 many
 Expr.ewm_var | UInt8 | bias=true, ignore_nulls=true | allowed Float64 many
+Expr.explode | Array(Boolean, 2) | empty_as_null=false, keep_nulls=false | allowed Boolean counted
+Expr.explode | Array(Boolean, 2) | empty_as_null=false, keep_nulls=true | allowed Boolean counted
+Expr.explode | Array(Boolean, 2) | empty_as_null=true, keep_nulls=false | allowed Boolean counted
+Expr.explode | Array(Boolean, 2) | empty_as_null=true, keep_nulls=true | allowed Boolean counted
+Expr.explode | Array(Date, 2) | empty_as_null=false, keep_nulls=false | allowed Date counted
+Expr.explode | Array(Date, 2) | empty_as_null=false, keep_nulls=true | allowed Date counted
+Expr.explode | Array(Date, 2) | empty_as_null=true, keep_nulls=false | allowed Date counted
+Expr.explode | Array(Date, 2) | empty_as_null=true, keep_nulls=true | allowed Date counted
+Expr.explode | Array(Datetime(us), 2) | empty_as_null=false, keep_nulls=false | allowed Datetime(us) counted
+Expr.explode | Array(Datetime(us), 2) | empty_as_null=false, keep_nulls=true | allowed Datetime(us) counted
+Expr.explode | Array(Datetime(us), 2) | empty_as_null=true, keep_nulls=false | allowed Datetime(us) counted
+Expr.explode | Array(Datetime(us), 2) | empty_as_null=true, keep_nulls=true | allowed Datetime(us) counted
+Expr.explode | Array(Datetime(us, UTC), 2) | empty_as_null=false, keep_nulls=false | allowed Datetime(us, UTC) counted
+Expr.explode | Array(Datetime(us, UTC), 2) | empty_as_null=false, keep_nulls=true | allowed Datetime(us, UTC) counted
+Expr.explode | Array(Datetime(us, UTC), 2) | empty_as_null=true, keep_nulls=false | allowed Datetime(us, UTC) counted
+Expr.explode | Array(Datetime(us, UTC), 2) | empty_as_null=true, keep_nulls=true | allowed Datetime(us, UTC) counted
+Expr.explode | Array(Decimal(10, 2), 2) | empty_as_null=false, keep_nulls=false | allowed Decimal(10, 2) counted
+Expr.explode | Array(Decimal(10, 2), 2) | empty_as_null=false, keep_nulls=true | allowed Decimal(10, 2) counted
+Expr.explode | Array(Decimal(10, 2), 2) | empty_as_null=true, keep_nulls=false | allowed Decimal(10, 2) counted
+Expr.explode | Array(Decimal(10, 2), 2) | empty_as_null=true, keep_nulls=true | allowed Decimal(10, 2) counted
+Expr.explode | Array(Duration(us), 2) | empty_as_null=false, keep_nulls=false | allowed Duration(us) counted
+Expr.explode | Array(Duration(us), 2) | empty_as_null=false, keep_nulls=true | allowed Duration(us) counted
+Expr.explode | Array(Duration(us), 2) | empty_as_null=true, keep_nulls=false | allowed Duration(us) counted
+Expr.explode | Array(Duration(us), 2) | empty_as_null=true, keep_nulls=true | allowed Duration(us) counted
+Expr.explode | Array(Float16, 2) | empty_as_null=false, keep_nulls=false | allowed Float16 counted
+Expr.explode | Array(Float16, 2) | empty_as_null=false, keep_nulls=true | allowed Float16 counted
+Expr.explode | Array(Float16, 2) | empty_as_null=true, keep_nulls=false | allowed Float16 counted
+Expr.explode | Array(Float16, 2) | empty_as_null=true, keep_nulls=true | allowed Float16 counted
+Expr.explode | Array(Float32, 2) | empty_as_null=false, keep_nulls=false | allowed Float32 counted
+Expr.explode | Array(Float32, 2) | empty_as_null=false, keep_nulls=true | allowed Float32 counted
+Expr.explode | Array(Float32, 2) | empty_as_null=true, keep_nulls=false | allowed Float32 counted
+Expr.explode | Array(Float32, 2) | empty_as_null=true, keep_nulls=true | allowed Float32 counted
+Expr.explode | Array(Float64, 2) | empty_as_null=false, keep_nulls=false | allowed Float64 counted
+Expr.explode | Array(Float64, 2) | empty_as_null=false, keep_nulls=true | allowed Float64 counted
+Expr.explode | Array(Float64, 2) | empty_as_null=true, keep_nulls=false | allowed Float64 counted
+Expr.explode | Array(Float64, 2) | empty_as_null=true, keep_nulls=true | allowed Float64 counted
+Expr.explode | Array(Int128, 2) | empty_as_null=false, keep_nulls=false | allowed Int128 counted
+Expr.explode | Array(Int128, 2) | empty_as_null=false, keep_nulls=true | allowed Int128 counted
+Expr.explode | Array(Int128, 2) | empty_as_null=true, keep_nulls=false | allowed Int128 counted
+Expr.explode | Array(Int128, 2) | empty_as_null=true, keep_nulls=true | allowed Int128 counted
+Expr.explode | Array(Int16, 2) | empty_as_null=false, keep_nulls=false | allowed Int16 counted
+Expr.explode | Array(Int16, 2) | empty_as_null=false, keep_nulls=true | allowed Int16 counted
+Expr.explode | Array(Int16, 2) | empty_as_null=true, keep_nulls=false | allowed Int16 counted
+Expr.explode | Array(Int16, 2) | empty_as_null=true, keep_nulls=true | allowed Int16 counted
+Expr.explode | Array(Int32, 2) | empty_as_null=false, keep_nulls=false | allowed Int32 counted
+Expr.explode | Array(Int32, 2) | empty_as_null=false, keep_nulls=true | allowed Int32 counted
+Expr.explode | Array(Int32, 2) | empty_as_null=true, keep_nulls=false | allowed Int32 counted
+Expr.explode | Array(Int32, 2) | empty_as_null=true, keep_nulls=true | allowed Int32 counted
+Expr.explode | Array(Int64, 2) | empty_as_null=false, keep_nulls=false | allowed Int64 counted
+Expr.explode | Array(Int64, 2) | empty_as_null=false, keep_nulls=true | allowed Int64 counted
+Expr.explode | Array(Int64, 2) | empty_as_null=true, keep_nulls=false | allowed Int64 counted
+Expr.explode | Array(Int64, 2) | empty_as_null=true, keep_nulls=true | allowed Int64 counted
+Expr.explode | Array(Int8, 2) | empty_as_null=false, keep_nulls=false | allowed Int8 counted
+Expr.explode | Array(Int8, 2) | empty_as_null=false, keep_nulls=true | allowed Int8 counted
+Expr.explode | Array(Int8, 2) | empty_as_null=true, keep_nulls=false | allowed Int8 counted
+Expr.explode | Array(Int8, 2) | empty_as_null=true, keep_nulls=true | allowed Int8 counted
+Expr.explode | Array(Null, 2) | empty_as_null=false, keep_nulls=false | allowed Null counted
+Expr.explode | Array(Null, 2) | empty_as_null=false, keep_nulls=true | allowed Null counted
+Expr.explode | Array(Null, 2) | empty_as_null=true, keep_nulls=false | allowed Null counted
+Expr.explode | Array(Null, 2) | empty_as_null=true, keep_nulls=true | allowed Null counted
+Expr.explode | Array(String, 2) | empty_as_null=false, keep_nulls=false | allowed String counted
+Expr.explode | Array(String, 2) | empty_as_null=false, keep_nulls=true | allowed String counted
+Expr.explode | Array(String, 2) | empty_as_null=true, keep_nulls=false | allowed String counted
+Expr.explode | Array(String, 2) | empty_as_null=true, keep_nulls=true | allowed String counted
+Expr.explode | Array(Time, 2) | empty_as_null=false, keep_nulls=false | allowed Time counted
+Expr.explode | Array(Time, 2) | empty_as_null=false, keep_nulls=true | allowed Time counted
+Expr.explode | Array(Time, 2) | empty_as_null=true, keep_nulls=false | allowed Time counted
+Expr.explode | Array(Time, 2) | empty_as_null=true, keep_nulls=true | allowed Time counted
+Expr.explode | Array(UInt128, 2) | empty_as_null=false, keep_nulls=false | allowed UInt128 counted
+Expr.explode | Array(UInt128, 2) | empty_as_null=false, keep_nulls=true | allowed UInt128 counted
+Expr.explode | Array(UInt128, 2) | empty_as_null=true, keep_nulls=false | allowed UInt128 counted
+Expr.explode | Array(UInt128, 2) | empty_as_null=true, keep_nulls=true | allowed UInt128 counted
+Expr.explode | Array(UInt16, 2) | empty_as_null=false, keep_nulls=false | allowed UInt16 counted
+Expr.explode | Array(UInt16, 2) | empty_as_null=false, keep_nulls=true | allowed UInt16 counted
+Expr.explode | Array(UInt16, 2) | empty_as_null=true, keep_nulls=false | allowed UInt16 counted
+Expr.explode | Array(UInt16, 2) | empty_as_null=true, keep_nulls=true | allowed UInt16 counted
+Expr.explode | Array(UInt32, 2) | empty_as_null=false, keep_nulls=false | allowed UInt32 counted
+Expr.explode | Array(UInt32, 2) | empty_as_null=false, keep_nulls=true | allowed UInt32 counted
+Expr.explode | Array(UInt32, 2) | empty_as_null=true, keep_nulls=false | allowed UInt32 counted
+Expr.explode | Array(UInt32, 2) | empty_as_null=true, keep_nulls=true | allowed UInt32 counted
+Expr.explode | Array(UInt64, 2) | empty_as_null=false, keep_nulls=false | allowed UInt64 counted
+Expr.explode | Array(UInt64, 2) | empty_as_null=false, keep_nulls=true | allowed UInt64 counted
+Expr.explode | Array(UInt64, 2) | empty_as_null=true, keep_nulls=false | allowed UInt64 counted
+Expr.explode | Array(UInt64, 2) | empty_as_null=true, keep_nulls=true | allowed UInt64 counted
+Expr.explode | Array(UInt8, 2) | empty_as_null=false, keep_nulls=false | allowed UInt8 counted
+Expr.explode | Array(UInt8, 2) | empty_as_null=false, keep_nulls=true | allowed UInt8 counted
+Expr.explode | Array(UInt8, 2) | empty_as_null=true, keep_nulls=false | allowed UInt8 counted
+Expr.explode | Array(UInt8, 2) | empty_as_null=true, keep_nulls=true | allowed UInt8 counted
+Expr.explode | Boolean | empty_as_null=false, keep_nulls=false | allowed Boolean counted
+Expr.explode | Boolean | empty_as_null=false, keep_nulls=true | allowed Boolean counted
+Expr.explode | Boolean | empty_as_null=true, keep_nulls=false | allowed Boolean counted
+Expr.explode | Boolean | empty_as_null=true, keep_nulls=true | allowed Boolean counted
+Expr.explode | Date | empty_as_null=false, keep_nulls=false | allowed Date counted
+Expr.explode | Date | empty_as_null=false, keep_nulls=true | allowed Date counted
+Expr.explode | Date | empty_as_null=true, keep_nulls=false | allowed Date counted
+Expr.explode | Date | empty_as_null=true, keep_nulls=true | allowed Date counted
+Expr.explode | Datetime(us) | empty_as_null=false, keep_nulls=false | allowed Datetime(us) counted
+Expr.explode | Datetime(us) | empty_as_null=false, keep_nulls=true | allowed Datetime(us) counted
+Expr.explode | Datetime(us) | empty_as_null=true, keep_nulls=false | allowed Datetime(us) counted
+Expr.explode | Datetime(us) | empty_as_null=true, keep_nulls=true | allowed Datetime(us) counted
+Expr.explode | Datetime(us, UTC) | empty_as_null=false, keep_nulls=false | allowed Datetime(us, UTC) counted
+Expr.explode | Datetime(us, UTC) | empty_as_null=false, keep_nulls=true | allowed Datetime(us, UTC) counted
+Expr.explode | Datetime(us, UTC) | empty_as_null=true, keep_nulls=false | allowed Datetime(us, UTC) counted
+Expr.explode | Datetime(us, UTC) | empty_as_null=true, keep_nulls=true | allowed Datetime(us, UTC) counted
+Expr.explode | Decimal(10, 2) | empty_as_null=false, keep_nulls=false | allowed Decimal(10, 2) counted
+Expr.explode | Decimal(10, 2) | empty_as_null=false, keep_nulls=true | allowed Decimal(10, 2) counted
+Expr.explode | Decimal(10, 2) | empty_as_null=true, keep_nulls=false | allowed Decimal(10, 2) counted
+Expr.explode | Decimal(10, 2) | empty_as_null=true, keep_nulls=true | allowed Decimal(10, 2) counted
+Expr.explode | Duration(us) | empty_as_null=false, keep_nulls=false | allowed Duration(us) counted
+Expr.explode | Duration(us) | empty_as_null=false, keep_nulls=true | allowed Duration(us) counted
+Expr.explode | Duration(us) | empty_as_null=true, keep_nulls=false | allowed Duration(us) counted
+Expr.explode | Duration(us) | empty_as_null=true, keep_nulls=true | allowed Duration(us) counted
+Expr.explode | Float16 | empty_as_null=false, keep_nulls=false | allowed Float16 counted
+Expr.explode | Float16 | empty_as_null=false, keep_nulls=true | allowed Float16 counted
+Expr.explode | Float16 | empty_as_null=true, keep_nulls=false | allowed Float16 counted
+Expr.explode | Float16 | empty_as_null=true, keep_nulls=true | allowed Float16 counted
+Expr.explode | Float32 | empty_as_null=false, keep_nulls=false | allowed Float32 counted
+Expr.explode | Float32 | empty_as_null=false, keep_nulls=true | allowed Float32 counted
+Expr.explode | Float32 | empty_as_null=true, keep_nulls=false | allowed Float32 counted
+Expr.explode | Float32 | empty_as_null=true, keep_nulls=true | allowed Float32 counted
+Expr.explode | Float64 | empty_as_null=false, keep_nulls=false | allowed Float64 counted
+Expr.explode | Float64 | empty_as_null=false, keep_nulls=true | allowed Float64 counted
+Expr.explode | Float64 | empty_as_null=true, keep_nulls=false | allowed Float64 counted
+Expr.explode | Float64 | empty_as_null=true, keep_nulls=true | allowed Float64 counted
+Expr.explode | Int128 | empty_as_null=false, keep_nulls=false | allowed Int128 counted
+Expr.explode | Int128 | empty_as_null=false, keep_nulls=true | allowed Int128 counted
+Expr.explode | Int128 | empty_as_null=true, keep_nulls=false | allowed Int128 counted
+Expr.explode | Int128 | empty_as_null=true, keep_nulls=true | allowed Int128 counted
+Expr.explode | Int16 | empty_as_null=false, keep_nulls=false | allowed Int16 counted
+Expr.explode | Int16 | empty_as_null=false, keep_nulls=true | allowed Int16 counted
+Expr.explode | Int16 | empty_as_null=true, keep_nulls=false | allowed Int16 counted
+Expr.explode | Int16 | empty_as_null=true, keep_nulls=true | allowed Int16 counted
+Expr.explode | Int32 | empty_as_null=false, keep_nulls=false | allowed Int32 counted
+Expr.explode | Int32 | empty_as_null=false, keep_nulls=true | allowed Int32 counted
+Expr.explode | Int32 | empty_as_null=true, keep_nulls=false | allowed Int32 counted
+Expr.explode | Int32 | empty_as_null=true, keep_nulls=true | allowed Int32 counted
+Expr.explode | Int64 | empty_as_null=false, keep_nulls=false | allowed Int64 counted
+Expr.explode | Int64 | empty_as_null=false, keep_nulls=true | allowed Int64 counted
+Expr.explode | Int64 | empty_as_null=true, keep_nulls=false | allowed Int64 counted
+Expr.explode | Int64 | empty_as_null=true, keep_nulls=true | allowed Int64 counted
+Expr.explode | Int8 | empty_as_null=false, keep_nulls=false | allowed Int8 counted
+Expr.explode | Int8 | empty_as_null=false, keep_nulls=true | allowed Int8 counted
+Expr.explode | Int8 | empty_as_null=true, keep_nulls=false | allowed Int8 counted
+Expr.explode | Int8 | empty_as_null=true, keep_nulls=true | allowed Int8 counted
+Expr.explode | List(Boolean) | empty_as_null=false, keep_nulls=false | allowed Boolean counted
+Expr.explode | List(Boolean) | empty_as_null=false, keep_nulls=true | allowed Boolean counted
+Expr.explode | List(Boolean) | empty_as_null=true, keep_nulls=false | allowed Boolean counted
+Expr.explode | List(Boolean) | empty_as_null=true, keep_nulls=true | allowed Boolean counted
+Expr.explode | List(Date) | empty_as_null=false, keep_nulls=false | allowed Date counted
+Expr.explode | List(Date) | empty_as_null=false, keep_nulls=true | allowed Date counted
+Expr.explode | List(Date) | empty_as_null=true, keep_nulls=false | allowed Date counted
+Expr.explode | List(Date) | empty_as_null=true, keep_nulls=true | allowed Date counted
+Expr.explode | List(Datetime(us)) | empty_as_null=false, keep_nulls=false | allowed Datetime(us) counted
+Expr.explode | List(Datetime(us)) | empty_as_null=false, keep_nulls=true | allowed Datetime(us) counted
+Expr.explode | List(Datetime(us)) | empty_as_null=true, keep_nulls=false | allowed Datetime(us) counted
+Expr.explode | List(Datetime(us)) | empty_as_null=true, keep_nulls=true | allowed Datetime(us) counted
+Expr.explode | List(Datetime(us, UTC)) | empty_as_null=false, keep_nulls=false | allowed Datetime(us, UTC) counted
+Expr.explode | List(Datetime(us, UTC)) | empty_as_null=false, keep_nulls=true | allowed Datetime(us, UTC) counted
+Expr.explode | List(Datetime(us, UTC)) | empty_as_null=true, keep_nulls=false | allowed Datetime(us, UTC) counted
+Expr.explode | List(Datetime(us, UTC)) | empty_as_null=true, keep_nulls=true | allowed Datetime(us, UTC) counted
+Expr.explode | List(Decimal(10, 2)) | empty_as_null=false, keep_nulls=false | allowed Decimal(10, 2) counted
+Expr.explode | List(Decimal(10, 2)) | empty_as_null=false, keep_nulls=true | allowed Decimal(10, 2) counted
+Expr.explode | List(Decimal(10, 2)) | empty_as_null=true, keep_nulls=false | allowed Decimal(10, 2) counted
+Expr.explode | List(Decimal(10, 2)) | empty_as_null=true, keep_nulls=true | allowed Decimal(10, 2) counted
+Expr.explode | List(Duration(us)) | empty_as_null=false, keep_nulls=false | allowed Duration(us) counted
+Expr.explode | List(Duration(us)) | empty_as_null=false, keep_nulls=true | allowed Duration(us) counted
+Expr.explode | List(Duration(us)) | empty_as_null=true, keep_nulls=false | allowed Duration(us) counted
+Expr.explode | List(Duration(us)) | empty_as_null=true, keep_nulls=true | allowed Duration(us) counted
+Expr.explode | List(Float16) | empty_as_null=false, keep_nulls=false | allowed Float16 counted
+Expr.explode | List(Float16) | empty_as_null=false, keep_nulls=true | allowed Float16 counted
+Expr.explode | List(Float16) | empty_as_null=true, keep_nulls=false | allowed Float16 counted
+Expr.explode | List(Float16) | empty_as_null=true, keep_nulls=true | allowed Float16 counted
+Expr.explode | List(Float32) | empty_as_null=false, keep_nulls=false | allowed Float32 counted
+Expr.explode | List(Float32) | empty_as_null=false, keep_nulls=true | allowed Float32 counted
+Expr.explode | List(Float32) | empty_as_null=true, keep_nulls=false | allowed Float32 counted
+Expr.explode | List(Float32) | empty_as_null=true, keep_nulls=true | allowed Float32 counted
+Expr.explode | List(Float64) | empty_as_null=false, keep_nulls=false | allowed Float64 counted
+Expr.explode | List(Float64) | empty_as_null=false, keep_nulls=true | allowed Float64 counted
+Expr.explode | List(Float64) | empty_as_null=true, keep_nulls=false | allowed Float64 counted
+Expr.explode | List(Float64) | empty_as_null=true, keep_nulls=true | allowed Float64 counted
+Expr.explode | List(Int128) | empty_as_null=false, keep_nulls=false | allowed Int128 counted
+Expr.explode | List(Int128) | empty_as_null=false, keep_nulls=true | allowed Int128 counted
+Expr.explode | List(Int128) | empty_as_null=true, keep_nulls=false | allowed Int128 counted
+Expr.explode | List(Int128) | empty_as_null=true, keep_nulls=true | allowed Int128 counted
+Expr.explode | List(Int16) | empty_as_null=false, keep_nulls=false | allowed Int16 counted
+Expr.explode | List(Int16) | empty_as_null=false, keep_nulls=true | allowed Int16 counted
+Expr.explode | List(Int16) | empty_as_null=true, keep_nulls=false | allowed Int16 counted
+Expr.explode | List(Int16) | empty_as_null=true, keep_nulls=true | allowed Int16 counted
+Expr.explode | List(Int32) | empty_as_null=false, keep_nulls=false | allowed Int32 counted
+Expr.explode | List(Int32) | empty_as_null=false, keep_nulls=true | allowed Int32 counted
+Expr.explode | List(Int32) | empty_as_null=true, keep_nulls=false | allowed Int32 counted
+Expr.explode | List(Int32) | empty_as_null=true, keep_nulls=true | allowed Int32 counted
+Expr.explode | List(Int64) | empty_as_null=false, keep_nulls=false | allowed Int64 counted
+Expr.explode | List(Int64) | empty_as_null=false, keep_nulls=true | allowed Int64 counted
+Expr.explode | List(Int64) | empty_as_null=true, keep_nulls=false | allowed Int64 counted
+Expr.explode | List(Int64) | empty_as_null=true, keep_nulls=true | allowed Int64 counted
+Expr.explode | List(Int8) | empty_as_null=false, keep_nulls=false | allowed Int8 counted
+Expr.explode | List(Int8) | empty_as_null=false, keep_nulls=true | allowed Int8 counted
+Expr.explode | List(Int8) | empty_as_null=true, keep_nulls=false | allowed Int8 counted
+Expr.explode | List(Int8) | empty_as_null=true, keep_nulls=true | allowed Int8 counted
+Expr.explode | List(Null) | empty_as_null=false, keep_nulls=false | allowed Null counted
+Expr.explode | List(Null) | empty_as_null=false, keep_nulls=true | allowed Null counted
+Expr.explode | List(Null) | empty_as_null=true, keep_nulls=false | allowed Null counted
+Expr.explode | List(Null) | empty_as_null=true, keep_nulls=true | allowed Null counted
+Expr.explode | List(String) | empty_as_null=false, keep_nulls=false | allowed String counted
+Expr.explode | List(String) | empty_as_null=false, keep_nulls=true | allowed String counted
+Expr.explode | List(String) | empty_as_null=true, keep_nulls=false | allowed String counted
+Expr.explode | List(String) | empty_as_null=true, keep_nulls=true | allowed String counted
+Expr.explode | List(Time) | empty_as_null=false, keep_nulls=false | allowed Time counted
+Expr.explode | List(Time) | empty_as_null=false, keep_nulls=true | allowed Time counted
+Expr.explode | List(Time) | empty_as_null=true, keep_nulls=false | allowed Time counted
+Expr.explode | List(Time) | empty_as_null=true, keep_nulls=true | allowed Time counted
+Expr.explode | List(UInt128) | empty_as_null=false, keep_nulls=false | allowed UInt128 counted
+Expr.explode | List(UInt128) | empty_as_null=false, keep_nulls=true | allowed UInt128 counted
+Expr.explode | List(UInt128) | empty_as_null=true, keep_nulls=false | allowed UInt128 counted
+Expr.explode | List(UInt128) | empty_as_null=true, keep_nulls=true | allowed UInt128 counted
+Expr.explode | List(UInt16) | empty_as_null=false, keep_nulls=false | allowed UInt16 counted
+Expr.explode | List(UInt16) | empty_as_null=false, keep_nulls=true | allowed UInt16 counted
+Expr.explode | List(UInt16) | empty_as_null=true, keep_nulls=false | allowed UInt16 counted
+Expr.explode | List(UInt16) | empty_as_null=true, keep_nulls=true | allowed UInt16 counted
+Expr.explode | List(UInt32) | empty_as_null=false, keep_nulls=false | allowed UInt32 counted
+Expr.explode | List(UInt32) | empty_as_null=false, keep_nulls=true | allowed UInt32 counted
+Expr.explode | List(UInt32) | empty_as_null=true, keep_nulls=false | allowed UInt32 counted
+Expr.explode | List(UInt32) | empty_as_null=true, keep_nulls=true | allowed UInt32 counted
+Expr.explode | List(UInt64) | empty_as_null=false, keep_nulls=false | allowed UInt64 counted
+Expr.explode | List(UInt64) | empty_as_null=false, keep_nulls=true | allowed UInt64 counted
+Expr.explode | List(UInt64) | empty_as_null=true, keep_nulls=false | allowed UInt64 counted
+Expr.explode | List(UInt64) | empty_as_null=true, keep_nulls=true | allowed UInt64 counted
+Expr.explode | List(UInt8) | empty_as_null=false, keep_nulls=false | allowed UInt8 counted
+Expr.explode | List(UInt8) | empty_as_null=false, keep_nulls=true | allowed UInt8 counted
+Expr.explode | List(UInt8) | empty_as_null=true, keep_nulls=false | allowed UInt8 counted
+Expr.explode | List(UInt8) | empty_as_null=true, keep_nulls=true | allowed UInt8 counted
+Expr.explode | Null | empty_as_null=false, keep_nulls=false | allowed Null counted
+Expr.explode | Null | empty_as_null=false, keep_nulls=true | allowed Null counted
+Expr.explode | Null | empty_as_null=true, keep_nulls=false | allowed Null counted
+Expr.explode | Null | empty_as_null=true, keep_nulls=true | allowed Null counted
+Expr.explode | String | empty_as_null=false, keep_nulls=false | allowed String counted
+Expr.explode | String | empty_as_null=false, keep_nulls=true | allowed String counted
+Expr.explode | String | empty_as_null=true, keep_nulls=false | allowed String counted
+Expr.explode | String | empty_as_null=true, keep_nulls=true | allowed String counted
+Expr.explode | Struct(x: Int64, y: String) | empty_as_null=false, keep_nulls=false | allowed Struct(x: Int64, y: String) counted
+Expr.explode | Struct(x: Int64, y: String) | empty_as_null=false, keep_nulls=true | allowed Struct(x: Int64, y: String) counted
+Expr.explode | Struct(x: Int64, y: String) | empty_as_null=true, keep_nulls=false | allowed Struct(x: Int64, y: String) counted
+Expr.explode | Struct(x: Int64, y: String) | empty_as_null=true, keep_nulls=true | allowed Struct(x: Int64, y: String) counted
+Expr.explode | Time | empty_as_null=false, keep_nulls=false | allowed Time counted
+Expr.explode | Time | empty_as_null=false, keep_nulls=true | allowed Time counted
+Expr.explode | Time | empty_as_null=true, keep_nulls=false | allowed Time counted
+Expr.explode | Time | empty_as_null=true, keep_nulls=true | allowed Time counted
+Expr.explode | UInt128 | empty_as_null=false, keep_nulls=false | allowed UInt128 counted
+Expr.explode | UInt128 | empty_as_null=false, keep_nulls=true | allowed UInt128 counted
+Expr.explode | UInt128 | empty_as_null=true, keep_nulls=false | allowed UInt128 counted
+Expr.explode | UInt128 | empty_as_null=true, keep_nulls=true | allowed UInt128 counted
+Expr.explode | UInt16 | empty_as_null=false, keep_nulls=false | allowed UInt16 counted
+Expr.explode | UInt16 | empty_as_null=false, keep_nulls=true | allowed UInt16 counted
+Expr.explode | UInt16 | empty_as_null=true, keep_nulls=false | allowed UInt16 counted
+Expr.explode | UInt16 | empty_as_null=true, keep_nulls=true | allowed UInt16 counted
+Expr.explode | UInt32 | empty_as_null=false, keep_nulls=false | allowed UInt32 counted
+Expr.explode | UInt32 | empty_as_null=false, keep_nulls=true | allowed UInt32 counted
+Expr.explode | UInt32 | empty_as_null=true, keep_nulls=false | allowed UInt32 counted
+Expr.explode | UInt32 | empty_as_null=true, keep_nulls=true | allowed UInt32 counted
+Expr.explode | UInt64 | empty_as_null=false, keep_nulls=false | allowed UInt64 counted
+Expr.explode | UInt64 | empty_as_null=false, keep_nulls=true | allowed UInt64 counted
+Expr.explode | UInt64 | empty_as_null=true, keep_nulls=false | allowed UInt64 counted
+Expr.explode | UInt64 | empty_as_null=true, keep_nulls=true | allowed UInt64 counted
+Expr.explode | UInt8 | empty_as_null=false, keep_nulls=false | allowed UInt8 counted
+Expr.explode | UInt8 | empty_as_null=false, keep_nulls=true | allowed UInt8 counted
+Expr.explode | UInt8 | empty_as_null=true, keep_nulls=false | allowed UInt8 counted
+Expr.explode | UInt8 | empty_as_null=true, keep_nulls=true | allowed UInt8 counted
 Expr.fill_null | Array(Boolean, 2) | strategy=backward | allowed Array(Boolean, 2) many
 Expr.fill_null | Array(Boolean, 2) | strategy=forward | allowed Array(Boolean, 2) many
 Expr.fill_null | Array(Boolean, 2) | strategy=max | refused rows: fill null strategy not yet supported for dtype: array[bool, 2]
@@ -13698,6 +13966,110 @@ Expr.search_sorted | UInt8 | side=left, descending=false | allowed UInt32 many
 Expr.search_sorted | UInt8 | side=left, descending=true | allowed UInt32 many
 Expr.search_sorted | UInt8 | side=right, descending=false | allowed UInt32 many
 Expr.search_sorted | UInt8 | side=right, descending=true | allowed UInt32 many
+Expr.set_sorted | Array(Int64, 2) | descending=false, nulls_last=false | allowed Array(Int64, 2) many
+Expr.set_sorted | Array(Int64, 2) | descending=false, nulls_last=true | allowed Array(Int64, 2) many
+Expr.set_sorted | Array(Int64, 2) | descending=true, nulls_last=false | allowed Array(Int64, 2) many
+Expr.set_sorted | Array(Int64, 2) | descending=true, nulls_last=true | allowed Array(Int64, 2) many
+Expr.set_sorted | Boolean | descending=false, nulls_last=false | allowed Boolean many
+Expr.set_sorted | Boolean | descending=false, nulls_last=true | allowed Boolean many
+Expr.set_sorted | Boolean | descending=true, nulls_last=false | allowed Boolean many
+Expr.set_sorted | Boolean | descending=true, nulls_last=true | allowed Boolean many
+Expr.set_sorted | Date | descending=false, nulls_last=false | allowed Date many
+Expr.set_sorted | Date | descending=false, nulls_last=true | allowed Date many
+Expr.set_sorted | Date | descending=true, nulls_last=false | allowed Date many
+Expr.set_sorted | Date | descending=true, nulls_last=true | allowed Date many
+Expr.set_sorted | Datetime(us) | descending=false, nulls_last=false | allowed Datetime(us) many
+Expr.set_sorted | Datetime(us) | descending=false, nulls_last=true | allowed Datetime(us) many
+Expr.set_sorted | Datetime(us) | descending=true, nulls_last=false | allowed Datetime(us) many
+Expr.set_sorted | Datetime(us) | descending=true, nulls_last=true | allowed Datetime(us) many
+Expr.set_sorted | Datetime(us, UTC) | descending=false, nulls_last=false | allowed Datetime(us, UTC) many
+Expr.set_sorted | Datetime(us, UTC) | descending=false, nulls_last=true | allowed Datetime(us, UTC) many
+Expr.set_sorted | Datetime(us, UTC) | descending=true, nulls_last=false | allowed Datetime(us, UTC) many
+Expr.set_sorted | Datetime(us, UTC) | descending=true, nulls_last=true | allowed Datetime(us, UTC) many
+Expr.set_sorted | Decimal(10, 2) | descending=false, nulls_last=false | allowed Decimal(10, 2) many
+Expr.set_sorted | Decimal(10, 2) | descending=false, nulls_last=true | allowed Decimal(10, 2) many
+Expr.set_sorted | Decimal(10, 2) | descending=true, nulls_last=false | allowed Decimal(10, 2) many
+Expr.set_sorted | Decimal(10, 2) | descending=true, nulls_last=true | allowed Decimal(10, 2) many
+Expr.set_sorted | Duration(us) | descending=false, nulls_last=false | allowed Duration(us) many
+Expr.set_sorted | Duration(us) | descending=false, nulls_last=true | allowed Duration(us) many
+Expr.set_sorted | Duration(us) | descending=true, nulls_last=false | allowed Duration(us) many
+Expr.set_sorted | Duration(us) | descending=true, nulls_last=true | allowed Duration(us) many
+Expr.set_sorted | Float16 | descending=false, nulls_last=false | allowed Float16 many
+Expr.set_sorted | Float16 | descending=false, nulls_last=true | allowed Float16 many
+Expr.set_sorted | Float16 | descending=true, nulls_last=false | allowed Float16 many
+Expr.set_sorted | Float16 | descending=true, nulls_last=true | allowed Float16 many
+Expr.set_sorted | Float32 | descending=false, nulls_last=false | allowed Float32 many
+Expr.set_sorted | Float32 | descending=false, nulls_last=true | allowed Float32 many
+Expr.set_sorted | Float32 | descending=true, nulls_last=false | allowed Float32 many
+Expr.set_sorted | Float32 | descending=true, nulls_last=true | allowed Float32 many
+Expr.set_sorted | Float64 | descending=false, nulls_last=false | allowed Float64 many
+Expr.set_sorted | Float64 | descending=false, nulls_last=true | allowed Float64 many
+Expr.set_sorted | Float64 | descending=true, nulls_last=false | allowed Float64 many
+Expr.set_sorted | Float64 | descending=true, nulls_last=true | allowed Float64 many
+Expr.set_sorted | Int128 | descending=false, nulls_last=false | allowed Int128 many
+Expr.set_sorted | Int128 | descending=false, nulls_last=true | allowed Int128 many
+Expr.set_sorted | Int128 | descending=true, nulls_last=false | allowed Int128 many
+Expr.set_sorted | Int128 | descending=true, nulls_last=true | allowed Int128 many
+Expr.set_sorted | Int16 | descending=false, nulls_last=false | allowed Int16 many
+Expr.set_sorted | Int16 | descending=false, nulls_last=true | allowed Int16 many
+Expr.set_sorted | Int16 | descending=true, nulls_last=false | allowed Int16 many
+Expr.set_sorted | Int16 | descending=true, nulls_last=true | allowed Int16 many
+Expr.set_sorted | Int32 | descending=false, nulls_last=false | allowed Int32 many
+Expr.set_sorted | Int32 | descending=false, nulls_last=true | allowed Int32 many
+Expr.set_sorted | Int32 | descending=true, nulls_last=false | allowed Int32 many
+Expr.set_sorted | Int32 | descending=true, nulls_last=true | allowed Int32 many
+Expr.set_sorted | Int64 | descending=false, nulls_last=false | allowed Int64 many
+Expr.set_sorted | Int64 | descending=false, nulls_last=true | allowed Int64 many
+Expr.set_sorted | Int64 | descending=true, nulls_last=false | allowed Int64 many
+Expr.set_sorted | Int64 | descending=true, nulls_last=true | allowed Int64 many
+Expr.set_sorted | Int8 | descending=false, nulls_last=false | allowed Int8 many
+Expr.set_sorted | Int8 | descending=false, nulls_last=true | allowed Int8 many
+Expr.set_sorted | Int8 | descending=true, nulls_last=false | allowed Int8 many
+Expr.set_sorted | Int8 | descending=true, nulls_last=true | allowed Int8 many
+Expr.set_sorted | List(Int64) | descending=false, nulls_last=false | allowed List(Int64) many
+Expr.set_sorted | List(Int64) | descending=false, nulls_last=true | allowed List(Int64) many
+Expr.set_sorted | List(Int64) | descending=true, nulls_last=false | allowed List(Int64) many
+Expr.set_sorted | List(Int64) | descending=true, nulls_last=true | allowed List(Int64) many
+Expr.set_sorted | List(String) | descending=false, nulls_last=false | allowed List(String) many
+Expr.set_sorted | List(String) | descending=false, nulls_last=true | allowed List(String) many
+Expr.set_sorted | List(String) | descending=true, nulls_last=false | allowed List(String) many
+Expr.set_sorted | List(String) | descending=true, nulls_last=true | allowed List(String) many
+Expr.set_sorted | Null | descending=false, nulls_last=false | allowed Null many
+Expr.set_sorted | Null | descending=false, nulls_last=true | allowed Null many
+Expr.set_sorted | Null | descending=true, nulls_last=false | allowed Null many
+Expr.set_sorted | Null | descending=true, nulls_last=true | allowed Null many
+Expr.set_sorted | String | descending=false, nulls_last=false | allowed String many
+Expr.set_sorted | String | descending=false, nulls_last=true | allowed String many
+Expr.set_sorted | String | descending=true, nulls_last=false | allowed String many
+Expr.set_sorted | String | descending=true, nulls_last=true | allowed String many
+Expr.set_sorted | Struct(x: Int64, y: String) | descending=false, nulls_last=false | allowed Struct(x: Int64, y: String) many
+Expr.set_sorted | Struct(x: Int64, y: String) | descending=false, nulls_last=true | allowed Struct(x: Int64, y: String) many
+Expr.set_sorted | Struct(x: Int64, y: String) | descending=true, nulls_last=false | allowed Struct(x: Int64, y: String) many
+Expr.set_sorted | Struct(x: Int64, y: String) | descending=true, nulls_last=true | allowed Struct(x: Int64, y: String) many
+Expr.set_sorted | Time | descending=false, nulls_last=false | allowed Time many
+Expr.set_sorted | Time | descending=false, nulls_last=true | allowed Time many
+Expr.set_sorted | Time | descending=true, nulls_last=false | allowed Time many
+Expr.set_sorted | Time | descending=true, nulls_last=true | allowed Time many
+Expr.set_sorted | UInt128 | descending=false, nulls_last=false | allowed UInt128 many
+Expr.set_sorted | UInt128 | descending=false, nulls_last=true | allowed UInt128 many
+Expr.set_sorted | UInt128 | descending=true, nulls_last=false | allowed UInt128 many
+Expr.set_sorted | UInt128 | descending=true, nulls_last=true | allowed UInt128 many
+Expr.set_sorted | UInt16 | descending=false, nulls_last=false | allowed UInt16 many
+Expr.set_sorted | UInt16 | descending=false, nulls_last=true | allowed UInt16 many
+Expr.set_sorted | UInt16 | descending=true, nulls_last=false | allowed UInt16 many
+Expr.set_sorted | UInt16 | descending=true, nulls_last=true | allowed UInt16 many
+Expr.set_sorted | UInt32 | descending=false, nulls_last=false | allowed UInt32 many
+Expr.set_sorted | UInt32 | descending=false, nulls_last=true | allowed UInt32 many
+Expr.set_sorted | UInt32 | descending=true, nulls_last=false | allowed UInt32 many
+Expr.set_sorted | UInt32 | descending=true, nulls_last=true | allowed UInt32 many
+Expr.set_sorted | UInt64 | descending=false, nulls_last=false | allowed UInt64 many
+Expr.set_sorted | UInt64 | descending=false, nulls_last=true | allowed UInt64 many
+Expr.set_sorted | UInt64 | descending=true, nulls_last=false | allowed UInt64 many
+Expr.set_sorted | UInt64 | descending=true, nulls_last=true | allowed UInt64 many
+Expr.set_sorted | UInt8 | descending=false, nulls_last=false | allowed UInt8 many
+Expr.set_sorted | UInt8 | descending=false, nulls_last=true | allowed UInt8 many
+Expr.set_sorted | UInt8 | descending=true, nulls_last=false | allowed UInt8 many
+Expr.set_sorted | UInt8 | descending=true, nulls_last=true | allowed UInt8 many
 Expr.skew | Array(Int64, 2) | bias=false | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
 Expr.skew | Array(Int64, 2) | bias=true | refused rows: cannot cast Array type (inner: 'Int64', to: 'Float64')
 Expr.skew | Boolean | bias=false | allowed Float64 one

@@ -1,6 +1,7 @@
-//! `Expr.list.explode` and `Expr.arr.explode`, built through the catalogue and run on small
-//! tables. The expected values are written here by hand, each as Python Polars 2.2.0 gives it of
-//! `pl.col("a").list.explode(...)` and `pl.col("a").arr.explode(...)`.
+//! `Expr.explode`, `Expr.list.explode` and `Expr.arr.explode`, built through the catalogue and run on
+//! small tables. The expected values are written here by hand, each as Python Polars 2.2.0 gives it
+//! of `pl.col("a").explode(...)`, `pl.col("a").list.explode(...)` and
+//! `pl.col("a").arr.explode(...)`, the first two of which are one native call.
 
 use polars::prelude::{
     DataFrame, DataType, Expr, IntoLazy, IntoSeries, ListChunked, NamedFrom, Series, TimeUnit,
@@ -10,6 +11,10 @@ use polars::prelude::{
 use crate::catalog::{Argument, Arguments};
 
 use super::build::{flag, method, none, run};
+
+/// The two methods that are the native explode of the expression, which Polars reads of a list, of
+/// an array and of a column that is neither alike.
+const COLUMN_EXPLODES: [&str; 2] = ["Expr.explode", "Expr.list.explode"];
 
 /// The frame `frame` selected through `expression`, as the column `out`.
 fn selected(frame: &DataFrame, expression: Expr) -> Series {
@@ -73,8 +78,7 @@ fn lists_of_each_kind() -> DataFrame {
 /// | true | absent | `1, 2, null, null, null, 3` |
 /// | absent | false | `1, 2, 3` |
 /// | true | false | `1, 2, null, null, 3` |
-#[test]
-fn list_explode_gives_each_element_and_reads_each_flag() {
+fn list_explode_gives_each_element_and_reads_each_flag(id: &str) {
     let frame = lists_of_each_kind();
     let expected: [Vec<Option<i64>>; 4] = [
         vec![Some(1), Some(2), None, Some(3)],
@@ -85,17 +89,12 @@ fn list_explode_gives_each_element_and_reads_each_flag() {
     for ((empty_as_null, keep_nulls), expected) in SETTINGS.into_iter().zip(expected) {
         let exploded = selected(
             &frame,
-            method(
-                "Expr.list.explode",
-                col("a"),
-                &flags(empty_as_null, keep_nulls),
-            )
-            .expect("the method builds"),
+            method(id, col("a"), &flags(empty_as_null, keep_nulls)).expect("the method builds"),
         );
         assert_eq!(
             whole_numbers(&exploded),
             expected,
-            "empty_as_null {empty_as_null:?}, keep_nulls {keep_nulls:?}"
+            "{id}: empty_as_null {empty_as_null:?}, keep_nulls {keep_nulls:?}"
         );
         assert_eq!(exploded.dtype(), &DataType::Int64);
     }
@@ -103,10 +102,8 @@ fn list_explode_gives_each_element_and_reads_each_flag() {
 
 /// The two flags written as their defaults, `empty_as_null` false and `keep_nulls` true, are the
 /// defaults, and the one written as the other is not.
-#[test]
-fn a_flag_written_as_its_default_is_the_default() {
+fn a_flag_written_as_its_default_is_the_default(id: &str) {
     let frame = lists_of_each_kind();
-    let id = "Expr.list.explode";
     let by_default = selected(
         &frame,
         method(id, col("a"), &none()).expect("the method builds"),
@@ -123,6 +120,41 @@ fn a_flag_written_as_its_default_is_the_default() {
     assert_ne!(whole_numbers(&swapped), whole_numbers(&by_default));
 }
 
+#[test]
+fn explode_and_list_explode_give_each_element_and_read_each_flag() {
+    for id in COLUMN_EXPLODES {
+        list_explode_gives_each_element_and_reads_each_flag(id);
+    }
+}
+
+#[test]
+fn explode_and_list_explode_read_a_flag_written_as_its_default_as_the_default() {
+    for id in COLUMN_EXPLODES {
+        a_flag_written_as_its_default_is_the_default(id);
+    }
+}
+
+#[test]
+fn explode_and_list_explode_give_the_dtype_of_the_elements_one_level_down() {
+    for id in COLUMN_EXPLODES {
+        list_explode_gives_the_dtype_of_the_elements_one_level_down(id);
+    }
+}
+
+#[test]
+fn explode_and_list_explode_keep_the_unit_and_the_zone_of_the_elements() {
+    for id in COLUMN_EXPLODES {
+        list_explode_keeps_the_unit_and_the_zone_of_the_elements(id);
+    }
+}
+
+#[test]
+fn explode_and_list_explode_give_a_flat_column_as_it_is_and_an_array_as_its_elements() {
+    for id in COLUMN_EXPLODES {
+        list_explode_gives_a_flat_column_as_it_is_and_an_array_as_its_elements(id);
+    }
+}
+
 /// The defaults the catalogue declares for the two flags are Python's, `False` and `True`, and the
 /// builders read them as the catalogue declares them: the flags written as the entry declares them
 /// give what leaving them out gives, of each method, on rows whose four settings give four numbers
@@ -131,7 +163,11 @@ fn a_flag_written_as_its_default_is_the_default() {
 fn the_defaults_the_catalogue_declares_are_the_defaults_the_builders_read() {
     let lists = lists_of_each_kind();
     let arrays = arrays_of_width(0, &[Some(&[]), None, Some(&[]), Some(&[]), None]);
-    for (id, frame) in [("Expr.list.explode", &lists), ("Expr.arr.explode", &arrays)] {
+    for (id, frame) in [
+        ("Expr.explode", &lists),
+        ("Expr.list.explode", &lists),
+        ("Expr.arr.explode", &arrays),
+    ] {
         let entry = dageist_catalog::entry(id).expect("an entry of the catalogue");
         let declared: Vec<(&str, dageist_catalog::ParameterDefault)> = entry
             .parameters()
@@ -174,8 +210,7 @@ fn the_defaults_the_catalogue_declares_are_the_defaults_the_builders_read() {
 /// A list of lists gives its lists, one level and no more, and a list of text gives text: Python
 /// Polars 2.2.0 gives `List(Int64)` of `[[[1], [2, 3]], [], null]`, as `[1]`, `[2, 3]` and a null,
 /// and `String` of `[["x", "y"], null, ["z"]]`, as `x`, `y`, a null and `z`.
-#[test]
-fn list_explode_gives_the_dtype_of_the_elements_one_level_down() {
+fn list_explode_gives_the_dtype_of_the_elements_one_level_down(id: &str) {
     let inner = |values: &[i64]| Series::new("".into(), values);
     let lists_of_lists = ListChunked::from_iter([
         Some(ListChunked::from_iter([Some(inner(&[1])), Some(inner(&[2, 3]))]).into_series()),
@@ -194,7 +229,7 @@ fn list_explode_gives_the_dtype_of_the_elements_one_level_down() {
     let frame = DataFrame::new(3, vec![lists_of_lists.into()]).unwrap();
     let exploded = selected(
         &frame,
-        method("Expr.list.explode", col("a"), &none()).expect("the method builds"),
+        method(id, col("a"), &none()).expect("the method builds"),
     );
     assert_eq!(exploded.dtype(), &DataType::List(Box::new(DataType::Int64)));
     let rows = exploded.list().unwrap();
@@ -219,7 +254,7 @@ fn list_explode_gives_the_dtype_of_the_elements_one_level_down() {
     let frame = DataFrame::new(3, vec![words.into()]).unwrap();
     let exploded = selected(
         &frame,
-        method("Expr.list.explode", col("a"), &none()).expect("the method builds"),
+        method(id, col("a"), &none()).expect("the method builds"),
     );
     assert_eq!(exploded.dtype(), &DataType::String);
     assert_eq!(
@@ -230,8 +265,7 @@ fn list_explode_gives_the_dtype_of_the_elements_one_level_down() {
 
 /// The unit and the zone of the elements are kept: Python Polars 2.2.0 plans
 /// `Datetime(time_unit='ms', time_zone='UTC')` of a list of them.
-#[test]
-fn list_explode_keeps_the_unit_and_the_zone_of_the_elements() {
+fn list_explode_keeps_the_unit_and_the_zone_of_the_elements(id: &str) {
     let moments = DataType::Datetime(TimeUnit::Milliseconds, Some(TimeZone::UTC));
     let lists = ListChunked::from_iter([Some(Series::new("".into(), [1_i64, 2])), None])
         .into_series()
@@ -241,7 +275,7 @@ fn list_explode_keeps_the_unit_and_the_zone_of_the_elements() {
     let frame = DataFrame::new(2, vec![lists.into()]).unwrap();
     let exploded = selected(
         &frame,
-        method("Expr.list.explode", col("a"), &none()).expect("the method builds"),
+        method(id, col("a"), &none()).expect("the method builds"),
     );
     assert_eq!(exploded.dtype(), &moments);
     assert_eq!(exploded.len(), 3);
@@ -250,8 +284,7 @@ fn list_explode_keeps_the_unit_and_the_zone_of_the_elements() {
 /// `list.explode` is the native explode of the expression: a column that is no list is given as
 /// it is, and an array gives its elements as `arr.explode` does. Python Polars 2.2.0 gives
 /// `[1, null, 3]` of that column, and `[1, 2, null, 3, 4]` of `[[1, 2], null, [3, 4]]`.
-#[test]
-fn list_explode_gives_a_flat_column_as_it_is_and_an_array_as_its_elements() {
+fn list_explode_gives_a_flat_column_as_it_is_and_an_array_as_its_elements(id: &str) {
     let flat = DataFrame::new(
         3,
         vec![Series::new("a".into(), [Some(1_i64), None, Some(3)]).into()],
@@ -259,14 +292,14 @@ fn list_explode_gives_a_flat_column_as_it_is_and_an_array_as_its_elements() {
     .unwrap();
     let exploded = selected(
         &flat,
-        method("Expr.list.explode", col("a"), &none()).expect("the method builds"),
+        method(id, col("a"), &none()).expect("the method builds"),
     );
     assert_eq!(whole_numbers(&exploded), [Some(1), None, Some(3)]);
 
     let arrays = arrays_of_width(2, &[Some(&[1, 2]), None, Some(&[3, 4])]);
     let exploded = selected(
         &arrays,
-        method("Expr.list.explode", col("a"), &none()).expect("the method builds"),
+        method(id, col("a"), &none()).expect("the method builds"),
     );
     assert_eq!(exploded.dtype(), &DataType::Int64);
     assert_eq!(
@@ -392,14 +425,16 @@ fn arr_explode_is_refused_of_a_list_and_of_a_flat_column_where_list_explode_take
                 .contains("expected Array datatype for array operation"),
             "{refused}"
         );
-        planned("Expr.list.explode").expect("Polars takes the native explode");
+        for id in COLUMN_EXPLODES {
+            planned(id).expect("Polars takes the native explode");
+        }
     }
 }
 
 /// An argument that is no flag is refused by the builder, as every flag is.
 #[test]
 fn a_flag_that_is_no_flag_is_refused() {
-    for id in ["Expr.list.explode", "Expr.arr.explode"] {
+    for id in ["Expr.explode", "Expr.list.explode", "Expr.arr.explode"] {
         let refused = method(
             id,
             col("a"),

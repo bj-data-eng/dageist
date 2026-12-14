@@ -376,6 +376,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ("Expr.ewm_sum_by", Build::Expression(ewm::ewm_sum_by)),
     ("Expr.ewm_var", Build::Expression(ewm::ewm_var)),
     ("Expr.exp", Build::Expression(unary::exp)),
+    ("Expr.explode", Build::Expression(nested::explode)),
     (
         "Expr.extend_constant",
         Build::Expression(statistics::extend_constant),
@@ -456,7 +457,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         "Expr.list.drop_nulls",
         Build::Expression(nested::list_drop_nulls),
     ),
-    ("Expr.list.explode", Build::Expression(nested::list_explode)),
+    ("Expr.list.explode", Build::Expression(nested::explode)),
     ("Expr.list.first", Build::Expression(nested::list_first)),
     (
         "Expr.list.gather",
@@ -669,7 +670,9 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         "Expr.search_sorted",
         Build::Expression(ordering::search_sorted),
     ),
+    ("Expr.set_sorted", Build::Expression(ordering::set_sorted)),
     ("Expr.shift", Build::Expression(ordering::shift)),
+    ("Expr.shuffle", Build::Expression(ordering::shuffle)),
     ("Expr.sign", Build::Expression(unary::sign)),
     ("Expr.sin", Build::Expression(unary::sin)),
     ("Expr.sinh", Build::Expression(unary::sinh)),

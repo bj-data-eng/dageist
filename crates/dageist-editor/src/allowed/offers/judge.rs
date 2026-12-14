@@ -421,7 +421,7 @@ pub(super) fn judge(
                 shape = produces.shape;
             }
         }
-        // Polars gives a column that is no list or array as it is by `list.explode`, whatever the
+        // Polars gives a column that is no list or array as it is by `explode` and `list.explode`, whatever the
         // flags, which the tables measured as the elements it gives of a list: as many values, or
         // one, in the shape of what it follows. The elements of a list or an array are a count.
         if dageist_catalog::Counting::of(entry, chosen.options)

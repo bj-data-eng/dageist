@@ -126,9 +126,9 @@ fn explode_options(arguments: &Arguments) -> Result<ExplodeOptions, BuildError> 
     })
 }
 
-/// Python's `Expr.list.explode` is `Expr.explode`: the native explode of the expression, which
-/// Polars reads of a list, of an array and of a column that is neither alike.
-pub(super) fn list_explode(expr: Expr, arguments: &Arguments) -> Built {
+/// Python's `Expr.explode` and `Expr.list.explode` are one native call: the explode of the
+/// expression, which Polars reads of a list, of an array and of a column that is neither alike.
+pub(super) fn explode(expr: Expr, arguments: &Arguments) -> Built {
     Ok(expr.explode(explode_options(arguments)?))
 }
 

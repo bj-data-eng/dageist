@@ -9,6 +9,7 @@ use polars::prelude::{
     SortOptions, WindowMapping, all_horizontal, lit,
 };
 use polars::series::ops::NullBehavior;
+use polars_plan::plans::AExprSorted;
 
 pub(super) fn shift(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let n = arguments.expression("n")?.unwrap_or_else(|| lit(1));
@@ -16,6 +17,37 @@ pub(super) fn shift(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildErro
         Some(fill_value) => expr.shift_and_fill(n, fill_value),
         None => expr.shift(n),
     })
+}
+
+/// The seed a method is given, as Python passes it on: an unsigned whole number of 64 bits, or none
+/// where it is not given.
+fn optional_seed(arguments: &Arguments) -> Result<Option<u64>, BuildError> {
+    match arguments.get("seed") {
+        None | Some(Argument::Flag(None)) => Ok(None),
+        Some(Argument::Integer(value)) => Ok(Some(u64::try_from(*value).map_err(|_| {
+            BuildError::OutOfRange {
+                parameter: "seed".into(),
+                expected: "a whole number from 0".into(),
+            }
+        })?)),
+        Some(other) => Err(Arguments::wrong("seed", "a whole number", other)),
+    }
+}
+
+/// Python's `Expr.set_sorted`, which passes both flags to Polars as the bools it is given and sets
+/// no more than a claim that Polars does not check: the values, their dtype and their count are
+/// those of what it follows.
+pub(super) fn set_sorted(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    let claim = AExprSorted::default()
+        .with_desc(Some(arguments.flag("descending", false)?))
+        .with_nulls_last(Some(arguments.flag("nulls_last", false)?));
+    Ok(expr.set_sorted_flag(claim))
+}
+
+/// Python's `Expr.shuffle`, which passes its seed on as an unsigned whole number of 64 bits, or none:
+/// the values of what it follows in another order, which a seed fixes.
+pub(super) fn shuffle(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    Ok(expr.shuffle(optional_seed(arguments)?))
 }
 
 pub(super) fn sort_values(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
@@ -76,16 +108,7 @@ pub(super) fn rank(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError
         "random" => RankMethod::Random,
         _ => RankMethod::Average,
     };
-    let seed = match arguments.get("seed") {
-        None | Some(Argument::Flag(None)) => None,
-        Some(Argument::Integer(value)) => {
-            Some(u64::try_from(*value).map_err(|_| BuildError::OutOfRange {
-                parameter: "seed".into(),
-                expected: "a whole number from 0".into(),
-            })?)
-        }
-        Some(other) => return Err(Arguments::wrong("seed", "a whole number", other)),
-    };
+    let seed = optional_seed(arguments)?;
     let options = RankOptions {
         method,
         descending: arguments.flag("descending", false)?,

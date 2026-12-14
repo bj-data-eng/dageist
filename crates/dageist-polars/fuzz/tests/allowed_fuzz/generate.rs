@@ -13,6 +13,7 @@
 //! The generator asks [`allowed::offer`] only to steer; the verdict on a case
 //! is [`super::predict`]'s, and Polars' is [`super::observe`]'s.
 
+use dageist_catalog::allowed::table::is_of_nested_dtypes;
 use dageist_catalog::allowed::{Context, Inner, Position as Slot, Representative, Shape};
 use dageist_catalog::{
     Applies, Counting, Decay, Entry, Kind, ParameterDefault, Shape as ParamShape, ValueType,
@@ -539,11 +540,18 @@ fn methods() -> Vec<&'static Entry> {
 /// that the catalogue gains, and the campaigns that check them are not a gate of the engine's tests
 /// until every shape exists. [`Counting`](dageist_catalog::Counting) says which methods, and `is_in`, whose
 /// count follows the dtype of the values it is given, is one too, and so is `implode`, which gives
-/// a list of the values that a campaign not focused on lists does not follow.
+/// a list of the values that a campaign not focused on lists does not follow. `set_sorted` is one
+/// too: Polars checks no claim of an order, and what a call after it does of rows that the claim is
+/// false of is the data's, which a campaign's random rows make false, so that some calls panic
+/// where a build asserts the claim and a key of a rolling method slices past its window; the grids
+/// of `set_sorted` cross each such call on rows the claim is true of and false of.
 fn is_held_back(entry: &Entry) -> bool {
     dageist_catalog::Counting::of(entry, &[]).is_some()
-        || matches!(entry.id().as_str(), "Expr.is_in" | "Expr.implode")
-        || is_of_nested_dtypes(entry)
+        || matches!(
+            entry.id().as_str(),
+            "Expr.is_in" | "Expr.implode" | "Expr.set_sorted"
+        )
+        || is_of_nested_dtypes(entry.id().as_str())
         || makes_or_reads_structs(entry)
 }
 
@@ -568,23 +576,17 @@ fn makes_or_reads_structs(entry: &Entry) -> bool {
         )
 }
 
-/// Whether a method is one of the `list` or the `arr` namespace, which a campaign draws only where a
-/// focus names it, and then on a column of lists or arrays of any element dtype: the tables measure
-/// such a method on every one of them, and the classes the others judge by a sibling are drawn by
-/// the campaigns that focus on these.
-fn is_of_nested_dtypes(entry: &Entry) -> bool {
-    let id = entry.id().as_str();
-    id.starts_with("Expr.list.") || id.starts_with("Expr.arr.")
-}
-
 /// The classes a column under test may have: the measured ones, and where the focus holds a method of
 /// lists or arrays, the lists and arrays of every element dtype too. Where it holds a method that reads,
 /// names or makes a struct, the struct is among them often: twice as often as every other class
 /// together where the method reads one, and twice as often as another class where it does not.
 fn receivers(focus: Option<&Focus>) -> Vec<Representative> {
-    let mut classes = if focus
-        .is_some_and(|focus| focus.methods.iter().any(|entry| is_of_nested_dtypes(entry)))
-    {
+    let mut classes = if focus.is_some_and(|focus| {
+        focus
+            .methods
+            .iter()
+            .any(|entry| is_of_nested_dtypes(entry.id().as_str()))
+    }) {
         Representative::ALL
             .into_iter()
             .filter(|class| class.is_nested())
@@ -2601,7 +2603,8 @@ impl Gen<'_> {
         let methods: Vec<&Entry> = methods()
             .into_iter()
             .filter(|entry| {
-                !is_of_nested_dtypes(entry) || self.focus.is_some_and(|focus| focus.holds(entry))
+                !is_of_nested_dtypes(entry.id().as_str())
+                    || self.focus.is_some_and(|focus| focus.holds(entry))
             })
             .collect();
         for attempt in 0..6 {

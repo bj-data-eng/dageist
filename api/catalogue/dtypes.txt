@@ -34,7 +34,7 @@
 # value for the three rows together, `many` any other number. A reason is Polars' message
 # up to its first blank line, on one line.
 #
-# 250393 combinations: 53281 allowed; 129620 refused when Polars resolved the schema, 67492 when it ran the rows, 0 when it ran the empty table.
+# 250512 combinations: 53400 allowed; 129620 refused when Polars resolved the schema, 67492 when it ran the rows, 0 when it ran the empty table.
 #
 Expr.abs | - | Array(Int64, 2) | - | refused rows: `abs` operation not supported for dtype `array[i64, 2]`
 Expr.abs | - | Boolean | - | refused rows: `abs` operation not supported for dtype `bool`
@@ -74039,6 +74039,73 @@ Expr.exp | - | UInt16 | - | allowed Float64 many
 Expr.exp | - | UInt32 | - | allowed Float64 many
 Expr.exp | - | UInt64 | - | allowed Float64 many
 Expr.exp | - | UInt8 | - | allowed Float64 many
+Expr.explode | - | Array(Boolean, 2) | - | allowed Boolean counted
+Expr.explode | - | Array(Date, 2) | - | allowed Date counted
+Expr.explode | - | Array(Datetime(us), 2) | - | allowed Datetime(us) counted
+Expr.explode | - | Array(Datetime(us, UTC), 2) | - | allowed Datetime(us, UTC) counted
+Expr.explode | - | Array(Decimal(10, 2), 2) | - | allowed Decimal(10, 2) counted
+Expr.explode | - | Array(Duration(us), 2) | - | allowed Duration(us) counted
+Expr.explode | - | Array(Float16, 2) | - | allowed Float16 counted
+Expr.explode | - | Array(Float32, 2) | - | allowed Float32 counted
+Expr.explode | - | Array(Float64, 2) | - | allowed Float64 counted
+Expr.explode | - | Array(Int128, 2) | - | allowed Int128 counted
+Expr.explode | - | Array(Int16, 2) | - | allowed Int16 counted
+Expr.explode | - | Array(Int32, 2) | - | allowed Int32 counted
+Expr.explode | - | Array(Int64, 2) | - | allowed Int64 counted
+Expr.explode | - | Array(Int8, 2) | - | allowed Int8 counted
+Expr.explode | - | Array(Null, 2) | - | allowed Null counted
+Expr.explode | - | Array(String, 2) | - | allowed String counted
+Expr.explode | - | Array(Time, 2) | - | allowed Time counted
+Expr.explode | - | Array(UInt128, 2) | - | allowed UInt128 counted
+Expr.explode | - | Array(UInt16, 2) | - | allowed UInt16 counted
+Expr.explode | - | Array(UInt32, 2) | - | allowed UInt32 counted
+Expr.explode | - | Array(UInt64, 2) | - | allowed UInt64 counted
+Expr.explode | - | Array(UInt8, 2) | - | allowed UInt8 counted
+Expr.explode | - | Boolean | - | allowed Boolean counted
+Expr.explode | - | Date | - | allowed Date counted
+Expr.explode | - | Datetime(us) | - | allowed Datetime(us) counted
+Expr.explode | - | Datetime(us, UTC) | - | allowed Datetime(us, UTC) counted
+Expr.explode | - | Decimal(10, 2) | - | allowed Decimal(10, 2) counted
+Expr.explode | - | Duration(us) | - | allowed Duration(us) counted
+Expr.explode | - | Float16 | - | allowed Float16 counted
+Expr.explode | - | Float32 | - | allowed Float32 counted
+Expr.explode | - | Float64 | - | allowed Float64 counted
+Expr.explode | - | Int128 | - | allowed Int128 counted
+Expr.explode | - | Int16 | - | allowed Int16 counted
+Expr.explode | - | Int32 | - | allowed Int32 counted
+Expr.explode | - | Int64 | - | allowed Int64 counted
+Expr.explode | - | Int8 | - | allowed Int8 counted
+Expr.explode | - | List(Boolean) | - | allowed Boolean counted
+Expr.explode | - | List(Date) | - | allowed Date counted
+Expr.explode | - | List(Datetime(us)) | - | allowed Datetime(us) counted
+Expr.explode | - | List(Datetime(us, UTC)) | - | allowed Datetime(us, UTC) counted
+Expr.explode | - | List(Decimal(10, 2)) | - | allowed Decimal(10, 2) counted
+Expr.explode | - | List(Duration(us)) | - | allowed Duration(us) counted
+Expr.explode | - | List(Float16) | - | allowed Float16 counted
+Expr.explode | - | List(Float32) | - | allowed Float32 counted
+Expr.explode | - | List(Float64) | - | allowed Float64 counted
+Expr.explode | - | List(Int128) | - | allowed Int128 counted
+Expr.explode | - | List(Int16) | - | allowed Int16 counted
+Expr.explode | - | List(Int32) | - | allowed Int32 counted
+Expr.explode | - | List(Int64) | - | allowed Int64 counted
+Expr.explode | - | List(Int8) | - | allowed Int8 counted
+Expr.explode | - | List(Null) | - | allowed Null counted
+Expr.explode | - | List(String) | - | allowed String counted
+Expr.explode | - | List(Time) | - | allowed Time counted
+Expr.explode | - | List(UInt128) | - | allowed UInt128 counted
+Expr.explode | - | List(UInt16) | - | allowed UInt16 counted
+Expr.explode | - | List(UInt32) | - | allowed UInt32 counted
+Expr.explode | - | List(UInt64) | - | allowed UInt64 counted
+Expr.explode | - | List(UInt8) | - | allowed UInt8 counted
+Expr.explode | - | Null | - | allowed Null counted
+Expr.explode | - | String | - | allowed String counted
+Expr.explode | - | Struct(x: Int64, y: String) | - | allowed Struct(x: Int64, y: String) counted
+Expr.explode | - | Time | - | allowed Time counted
+Expr.explode | - | UInt128 | - | allowed UInt128 counted
+Expr.explode | - | UInt16 | - | allowed UInt16 counted
+Expr.explode | - | UInt32 | - | allowed UInt32 counted
+Expr.explode | - | UInt64 | - | allowed UInt64 counted
+Expr.explode | - | UInt8 | - | allowed UInt8 counted
 Expr.extend_constant | n | Array(Boolean, 2) | Array(Boolean, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Boolean, is_nullable: true, metadata: None }, 2) not supported
 Expr.extend_constant | n | Array(Boolean, 2) | Array(Date, 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int32, is_nullable: true, metadata: None }, 2) not supported
 Expr.extend_constant | n | Array(Boolean, 2) | Array(Datetime(us), 2) | refused schema: casting from Int64 to FixedSizeList(Field { name: "item", dtype: Int64, is_nullable: true, metadata: None }, 2) not supported
@@ -201234,6 +201301,32 @@ Expr.search_sorted | element | UInt8 | UInt16 | allowed UInt32 many
 Expr.search_sorted | element | UInt8 | UInt32 | allowed UInt32 many
 Expr.search_sorted | element | UInt8 | UInt64 | allowed UInt32 many
 Expr.search_sorted | element | UInt8 | UInt8 | allowed UInt32 many
+Expr.set_sorted | - | Array(Int64, 2) | - | allowed Array(Int64, 2) many
+Expr.set_sorted | - | Boolean | - | allowed Boolean many
+Expr.set_sorted | - | Date | - | allowed Date many
+Expr.set_sorted | - | Datetime(us) | - | allowed Datetime(us) many
+Expr.set_sorted | - | Datetime(us, UTC) | - | allowed Datetime(us, UTC) many
+Expr.set_sorted | - | Decimal(10, 2) | - | allowed Decimal(10, 2) many
+Expr.set_sorted | - | Duration(us) | - | allowed Duration(us) many
+Expr.set_sorted | - | Float16 | - | allowed Float16 many
+Expr.set_sorted | - | Float32 | - | allowed Float32 many
+Expr.set_sorted | - | Float64 | - | allowed Float64 many
+Expr.set_sorted | - | Int128 | - | allowed Int128 many
+Expr.set_sorted | - | Int16 | - | allowed Int16 many
+Expr.set_sorted | - | Int32 | - | allowed Int32 many
+Expr.set_sorted | - | Int64 | - | allowed Int64 many
+Expr.set_sorted | - | Int8 | - | allowed Int8 many
+Expr.set_sorted | - | List(Int64) | - | allowed List(Int64) many
+Expr.set_sorted | - | List(String) | - | allowed List(String) many
+Expr.set_sorted | - | Null | - | allowed Null many
+Expr.set_sorted | - | String | - | allowed String many
+Expr.set_sorted | - | Struct(x: Int64, y: String) | - | allowed Struct(x: Int64, y: String) many
+Expr.set_sorted | - | Time | - | allowed Time many
+Expr.set_sorted | - | UInt128 | - | allowed UInt128 many
+Expr.set_sorted | - | UInt16 | - | allowed UInt16 many
+Expr.set_sorted | - | UInt32 | - | allowed UInt32 many
+Expr.set_sorted | - | UInt64 | - | allowed UInt64 many
+Expr.set_sorted | - | UInt8 | - | allowed UInt8 many
 Expr.shift | - | Array(Int64, 2) | - | allowed Array(Int64, 2) many
 Expr.shift | - | Boolean | - | allowed Boolean many
 Expr.shift | - | Date | - | allowed Date many
@@ -202612,6 +202705,32 @@ Expr.shift | n | UInt8 | UInt16 | allowed UInt8 many
 Expr.shift | n | UInt8 | UInt32 | allowed UInt8 many
 Expr.shift | n | UInt8 | UInt64 | allowed UInt8 many
 Expr.shift | n | UInt8 | UInt8 | allowed UInt8 many
+Expr.shuffle | - | Array(Int64, 2) | - | allowed Array(Int64, 2) many
+Expr.shuffle | - | Boolean | - | allowed Boolean many
+Expr.shuffle | - | Date | - | allowed Date many
+Expr.shuffle | - | Datetime(us) | - | allowed Datetime(us) many
+Expr.shuffle | - | Datetime(us, UTC) | - | allowed Datetime(us, UTC) many
+Expr.shuffle | - | Decimal(10, 2) | - | allowed Decimal(10, 2) many
+Expr.shuffle | - | Duration(us) | - | allowed Duration(us) many
+Expr.shuffle | - | Float16 | - | allowed Float16 many
+Expr.shuffle | - | Float32 | - | allowed Float32 many
+Expr.shuffle | - | Float64 | - | allowed Float64 many
+Expr.shuffle | - | Int128 | - | allowed Int128 many
+Expr.shuffle | - | Int16 | - | allowed Int16 many
+Expr.shuffle | - | Int32 | - | allowed Int32 many
+Expr.shuffle | - | Int64 | - | allowed Int64 many
+Expr.shuffle | - | Int8 | - | allowed Int8 many
+Expr.shuffle | - | List(Int64) | - | allowed List(Int64) many
+Expr.shuffle | - | List(String) | - | allowed List(String) many
+Expr.shuffle | - | Null | - | allowed Null many
+Expr.shuffle | - | String | - | allowed String many
+Expr.shuffle | - | Struct(x: Int64, y: String) | - | allowed Struct(x: Int64, y: String) many
+Expr.shuffle | - | Time | - | allowed Time many
+Expr.shuffle | - | UInt128 | - | allowed UInt128 many
+Expr.shuffle | - | UInt16 | - | allowed UInt16 many
+Expr.shuffle | - | UInt32 | - | allowed UInt32 many
+Expr.shuffle | - | UInt64 | - | allowed UInt64 many
+Expr.shuffle | - | UInt8 | - | allowed UInt8 many
 Expr.sign | - | Array(Int64, 2) | - | refused schema: `sign` operation not supported for dtype `array[i64, 2]` as argument 0
 Expr.sign | - | Boolean | - | refused schema: `sign` operation not supported for dtype `bool` as argument 0
 Expr.sign | - | Date | - | refused schema: `sign` operation not supported for dtype `date` as argument 0

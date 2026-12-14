@@ -25,6 +25,7 @@ mod names;
 mod nulls;
 mod parsing;
 mod registry;
+mod sorted_and_shuffled;
 mod starts;
 mod statistics;
 mod text;
