@@ -36,6 +36,7 @@ import {
   prepareOffers,
   prepareOptions,
   prepareReadings,
+  startOffers,
 } from './offers';
 import { NO_POSITIONS, placeRequest, positionsOf, startRequest, within } from './place';
 
@@ -219,6 +220,51 @@ describe('the calls the engine offers at the start of an expression', () => {
     expect(element?.stoppedBy).toBe('engine');
     expect(element?.reason).toBe("`polars.element` stands only in a pivot's aggregate");
     expect(start.find((offer) => offer.name === 'col')).toMatchObject({ reason: null });
+  });
+
+  it('are every function that starts a chain, `when` first and the others by the words the catalogue gives them', () => {
+    const rows = startOffers(catalogue, atStart);
+    const names = rows.map((row) => row.name);
+    // `when` begins most chains that are more than a value, and the rest follow in the catalogue's words.
+    expect(names[0]).toBe('when');
+    const others = names.slice(1);
+    const ordered = others.slice();
+    ordered.sort();
+    expect(others).toEqual(ordered);
+    // The 40 functions that start an expression besides a field and a typed value, and `when`.
+    expect(rows).toHaveLength(41);
+    for (const name of [
+      'all_horizontal',
+      'coalesce',
+      'concat_str',
+      'date',
+      'datetime',
+      'duration',
+      'element',
+      'int_range',
+      'len',
+      'struct',
+      'zeros',
+    ]) {
+      expect(names, name).toContain(name);
+    }
+    // A field and a typed value have lists of their own, and the links of a condition follow `when`.
+    for (const name of ['col', 'lit', 'then', 'otherwise']) {
+      expect(names, name).not.toContain(name);
+    }
+  });
+
+  it('carry the engine’s reason for a function it refuses, and none for one it allows', () => {
+    const rows = startOffers(catalogue, atStart);
+    const named = (name: string) => rows.find((row) => row.name === name);
+    expect(named('element')).toMatchObject({
+      stoppedBy: 'engine',
+      reason: "`polars.element` stands only in a pivot's aggregate",
+    });
+    expect(named('coalesce')).toMatchObject({ stoppedBy: null, reason: null });
+    expect(named('when')).toMatchObject({ stoppedBy: null, reason: null });
+    // No function is stopped by the editor: it draws every one the engine allows.
+    expect(rows.filter((row) => row.stoppedBy === 'editor')).toEqual([]);
   });
 
   it('cannot be a further case of a condition, which the editor does not draw', () => {

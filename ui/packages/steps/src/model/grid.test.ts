@@ -190,8 +190,8 @@ describe('the grid, run through the functions the components call', () => {
   });
 
   it('finds the entries the engine allows that no list offers, and no others', () => {
-    // A further case of a condition follows `otherwise`, which the editor draws as one case; and
-    // the editor starts a chain only from `when` and `element` besides a field and a typed value.
+    // A further case of a condition follows `otherwise`, which the editor draws as one case. Every
+    // function that starts a chain is offered where an expression starts.
     expect(
       sorted(
         [...found.gaps.values()].flatMap((gap) =>
@@ -199,51 +199,7 @@ describe('the grid, run through the functions the components call', () => {
         ),
       ),
     ).toEqual(
-      sorted([
-        'ChainedThen.otherwise',
-        'ChainedThen.when',
-        'ChainedWhen.then',
-        'Then.when',
-        'polars.all_horizontal',
-        'polars.any_horizontal',
-        'polars.arctan2',
-        'polars.arg_sort_by',
-        'polars.arg_where',
-        'polars.business_day_count',
-        'polars.coalesce',
-        'polars.concat_arr',
-        'polars.concat_list',
-        'polars.concat_str',
-        'polars.corr',
-        'polars.cov',
-        'polars.cum_sum_horizontal',
-        'polars.date',
-        'polars.date_range',
-        'polars.datetime',
-        'polars.datetime_range',
-        'polars.duration',
-        'polars.first',
-        'polars.format',
-        'polars.from_epoch',
-        'polars.int_range',
-        'polars.last',
-        'polars.len',
-        'polars.linear_space',
-        'polars.max_horizontal',
-        'polars.mean_horizontal',
-        'polars.min_horizontal',
-        'polars.nth',
-        'polars.ones',
-        'polars.repeat',
-        'polars.rolling_corr',
-        'polars.rolling_cov',
-        'polars.row_index',
-        'polars.struct',
-        'polars.sum_horizontal',
-        'polars.time',
-        'polars.time_range',
-        'polars.zeros',
-      ]),
+      sorted(['ChainedThen.otherwise', 'ChainedThen.when', 'ChainedWhen.then', 'Then.when']),
     );
   });
 
@@ -314,6 +270,18 @@ describe('a gap that is found and not declared, or declared and not found', () =
     const extra: Gap = { cover: { kind: 'entry', entry: 'Expr.abs' }, reason: 'wrongly declared' };
 
     expect(compare(found, [...GAPS, extra])).toEqual({ undeclared: [], stale: ['entry Expr.abs'] });
+  });
+
+  it('fails the check where a gap is declared for a function the editor starts a chain from, such as `polars.date`', () => {
+    const extra: Gap = {
+      cover: { kind: 'entry', entry: 'polars.date' },
+      reason: 'wrongly declared as a function no list offers',
+    };
+
+    expect(compare(found, [...GAPS, extra])).toEqual({
+      undeclared: [],
+      stale: ['entry polars.date'],
+    });
   });
 
   it('fails the check where a gap is declared for a parameter the editor sets, such as the field of `col`', () => {

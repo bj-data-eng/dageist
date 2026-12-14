@@ -299,8 +299,10 @@ export function findGaps(
           .flatMap((family) => family.offers)
           .flatMap((row) => (row.stoppedBy !== 'engine' ? [row.id] : [])),
       );
+      // A function the editor declares it cannot start a chain from has a row that is disabled
+      // with the editor's reason, which is no way to pick it.
       const functions = new Set(
-        startOffers(using, view).flatMap((row) => (row.stoppedBy !== 'engine' ? [row.id] : [])),
+        startOffers(using, view).flatMap((row) => (row.stoppedBy === null ? [row.id] : [])),
       );
 
       // Every start that leads here must have a way to add what the engine allows after it.
