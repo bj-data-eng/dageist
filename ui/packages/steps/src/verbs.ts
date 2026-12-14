@@ -32,8 +32,8 @@ const VERB_COLOURS: Readonly<Record<Verb, string>> = {
   pivot: '[--verb:var(--color-verb-pivot)]',
 };
 
-/** Returns the colour of the step of `entry`: its verb's, or the plain one for a step with no verb. */
+/** Returns the colour of the step of `entry`: its verb's, or the one every step with no verb shares. */
 export function stepColour(entry: string): string {
   const verb = verbOf(entry);
-  return verb === null ? '[--verb:var(--color-ink)]' : VERB_COLOURS[verb];
+  return verb === null ? '[--verb:var(--color-verb-step)]' : VERB_COLOURS[verb];
 }

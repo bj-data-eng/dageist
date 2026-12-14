@@ -131,7 +131,8 @@ export function stepOffers(
           () => {
             if (starts.state === 'ready' && starts.answer.has(entry)) onPick(entry);
           },
-          { look: 'verb', reason: startReason(catalogue, entry, starts) },
+          // Two steps can share their words, so each row is known by its step's identifier.
+          { id: `step:${entry}`, look: 'verb', reason: startReason(catalogue, entry, starts) },
         ),
       );
   // The steps with a head written for them come first; the rest of the catalogue's steps follow.
