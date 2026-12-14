@@ -13,7 +13,7 @@
  * text typed in, is held as a draft until it has one.
  */
 
-import { useContext } from 'react';
+import { useContext, useEffect } from 'react';
 
 import type {
   ArgumentRequest,
@@ -75,7 +75,15 @@ import {
   wordArgument,
 } from './model/requests';
 import type { ReadyEntry, Side, WaitingEntry } from './model/waiting';
-import { beginEntry, dropEntry, pickSide, waitingArgument } from './model/waiting';
+import {
+  beginEntry,
+  dropEntry,
+  markSending,
+  nextToSend,
+  pickSide,
+  settleEntry,
+  waitingArgument,
+} from './model/waiting';
 
 /** Returns what a parameter is for, for assistive technology: its name, and its label when that adds to it. */
 function describe(parameter: ParameterView): string {
@@ -886,19 +894,13 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
   const step = useStepAt();
   const drafts = useDrafts();
   const { kind } = parameter;
-  if (kind.kind !== 'pairs') return <></>;
   const entries = argument?.kind === 'pairs' ? argument.entries : [];
   const draftAt = draftKey('entry', step.id, pathKey(path));
   const draft = drafts.get(draftAt);
   // The entries begun and not finished, which the document does not hold yet.
   const waiting = draft?.kind === 'entry' ? draft.waiting : [];
   // An expression may go into the document as a hole; any other value is picked first.
-  const hole = canBeLeftUnpicked(kind.value) ? HOLE : null;
-  // Keyword arguments are named; a dictionary maps one thing to another.
-  const between = pairsJoiner(parameter);
-  const described = describe(parameter);
-  // An entry of pairs is taken away; nothing is added after it, a faint word adds one at the end.
-  const entryActions = actionsOf('entry');
+  const hole = kind.kind === 'pairs' && canBeLeftUnpicked(kind.value) ? HOLE : null;
   /**
    * Changes the entries that wait by `alter`, applied to those held when the change is made, so
    * that picks made one after another before a draw all hold. The draft goes once none waits.
@@ -919,18 +921,31 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
           entries: [{ key: entry.key, value: entry.value }],
         })
       : edits.insertEntry(path, entries.length, entry.key, entry.value);
-  /**
-   * Picks `request` for `side` of the entry numbered `id`, and sends the entry once it is whole. It
-   * waits, showing what it picked, until the document has taken it: an edit the engine refuses,
-   * such as one made against a document another edit has since changed, loses nothing.
-   */
+  // An entry whose sides are both known is sent once it is drawn so, one at a time: it waits,
+  // showing what it picked, until the engine answers, and an edit the engine refuses loses nothing.
+  const next = nextToSend(waiting, hole);
+  useEffect(() => {
+    if (next === null) return;
+    const { id } = next;
+    change((before) => markSending(before, id));
+    void insert(next).then(
+      (sent) => {
+        change((before) => settleEntry(before, id, sent.status === 'edited'));
+      },
+      () => {
+        change((before) => settleEntry(before, id, false));
+      },
+    );
+  });
+  if (kind.kind !== 'pairs') return <></>;
+  // Keyword arguments are named; a dictionary maps one thing to another.
+  const between = pairsJoiner(parameter);
+  const described = describe(parameter);
+  // An entry of pairs is taken away; nothing is added after it, a faint word adds one at the end.
+  const entryActions = actionsOf('entry');
+  /** Picks `request` for `side` of the entry numbered `id`. */
   const pick = (id: number, side: Side, request: ValueRequest): void => {
-    const { ready } = pickSide(waiting, id, side, request, hole);
-    change((before) => pickSide(before, id, side, request, hole).waiting);
-    if (ready === null) return;
-    void insert(ready).then((sent) => {
-      if (sent.status === 'edited') change((before) => dropEntry(before, id));
-    });
+    change((before) => pickSide(before, id, side, request));
   };
   return (
     <>
@@ -986,7 +1001,8 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
         <Piece
           key={`waiting-${entry.id}`}
           remove={
-            entryActions.remove
+            // One sent stays until the engine answers, since the document may yet take it.
+            entryActions.remove && entry.state !== 'sending'
               ? {
                   label: 'Remove this entry',
                   onPress: () => {

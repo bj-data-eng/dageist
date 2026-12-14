@@ -3,116 +3,154 @@ import { describe, expect, it } from 'vitest';
 import type { ValueRequest } from '@dageist/host';
 
 import { HOLE } from './requests';
-import type { WaitingEntry } from './waiting';
-import { beginEntry, dropEntry, pickSide, waitingArgument } from './waiting';
+import type { EntryState, WaitingEntry } from './waiting';
+import {
+  beginEntry,
+  dropEntry,
+  markSending,
+  nextToSend,
+  pickSide,
+  settleEntry,
+  waitingArgument,
+} from './waiting';
 
 const column = (name: string): ValueRequest => ({ kind: 'columns', names: [name] });
 const text = (value: string): ValueRequest => ({ kind: 'string', value });
 const dtype = (name: string): ValueRequest => ({ kind: 'dtype', name });
 
-/** An entry numbered `id` that waits with nothing picked. */
-const empty = (id: number): WaitingEntry => ({ id, key: null, value: null });
+/** An entry numbered `id` that waits with the picks given, open unless `state` says otherwise. */
+function entry(
+  id: number,
+  key: ValueRequest | null = null,
+  value: ValueRequest | null = null,
+  state: EntryState = 'open',
+): WaitingEntry {
+  return { id, key, value, state };
+}
 
 describe('an entry of pairs begun and not finished', () => {
-  it('is begun after those that already wait, with nothing picked and a number of its own', () => {
-    expect(beginEntry([])).toEqual([empty(0)]);
+  it('is begun open after those that already wait, with nothing picked and a number of its own', () => {
+    expect(beginEntry([])).toEqual([entry(0)]);
 
-    const waiting: readonly WaitingEntry[] = [{ id: 0, key: column('a'), value: null }, empty(4)];
-    expect(beginEntry(waiting)).toEqual([...waiting, empty(5)]);
+    const waiting = [entry(0, column('a')), entry(4)];
+    expect(beginEntry(waiting)).toEqual([...waiting, entry(5)]);
   });
 
-  it('keeps its number when one begun before it is taken away, so no two that wait share one', () => {
+  it('gets a number no other that waits has after one begun before it is taken away', () => {
     const begun = beginEntry(beginEntry([]));
-    const left = dropEntry(begun, 0);
 
-    expect(beginEntry(left)).toEqual([empty(1), empty(2)]);
+    expect(beginEntry(dropEntry(begun, 0))).toEqual([entry(1), entry(2)]);
   });
 
   it('keeps a key picked first while its value is still to be picked', () => {
-    const picked = pickSide([empty(0)], 0, 'key', column('a'), null);
-
-    expect(picked.ready).toBeNull();
-    expect(picked.waiting).toEqual([{ id: 0, key: column('a'), value: null }]);
+    expect(pickSide([entry(0)], 0, 'key', column('a'))).toEqual([entry(0, column('a'))]);
   });
 
   it('keeps a value picked first while its key is still to be picked', () => {
-    const picked = pickSide([empty(0)], 0, 'value', dtype('Int64'), null);
-
-    expect(picked.ready).toBeNull();
-    expect(picked.waiting).toEqual([{ id: 0, key: null, value: dtype('Int64') }]);
-  });
-
-  it('is ready to go into the document once both sides are known, and still shows both until it has', () => {
-    const waiting: readonly WaitingEntry[] = [{ id: 3, key: column('a'), value: null }];
-    const picked = pickSide(waiting, 3, 'value', text('b'), null);
-
-    expect(picked.ready).toEqual({ id: 3, key: column('a'), value: text('b') });
-    expect(picked.waiting).toEqual([{ id: 3, key: column('a'), value: text('b') }]);
-  });
-
-  it('is ready with its key alone where the value can stand as an expression with nothing picked', () => {
-    const picked = pickSide([empty(0)], 0, 'key', column('a'), HOLE);
-
-    expect(picked.ready).toEqual({ id: 0, key: column('a'), value: HOLE });
-    expect(picked.waiting).toEqual([{ id: 0, key: column('a'), value: null }]);
-  });
-
-  it('leaves the others that wait as they were when one of them is picked on', () => {
-    const waiting: readonly WaitingEntry[] = [
-      { id: 0, key: column('a'), value: null },
-      empty(1),
-      { id: 2, key: null, value: text('z') },
-    ];
-
-    const middle = pickSide(waiting, 1, 'key', column('b'), null);
-    expect(middle.ready).toBeNull();
-    expect(middle.waiting).toEqual([
-      { id: 0, key: column('a'), value: null },
-      { id: 1, key: column('b'), value: null },
-      { id: 2, key: null, value: text('z') },
+    expect(pickSide([entry(0)], 0, 'value', dtype('Int64'))).toEqual([
+      entry(0, null, dtype('Int64')),
     ]);
+  });
 
-    const last = pickSide(waiting, 2, 'key', column('c'), null);
-    expect(last.ready).toEqual({ id: 2, key: column('c'), value: text('z') });
-    expect(last.waiting).toEqual([
-      { id: 0, key: column('a'), value: null },
-      empty(1),
-      { id: 2, key: column('c'), value: text('z') },
+  it('keeps the picks of the others that wait, and their order, when one of them is picked on', () => {
+    const waiting = [entry(0, column('a')), entry(1), entry(2, null, text('z'))];
+
+    expect(pickSide(waiting, 1, 'key', column('b'))).toEqual([
+      entry(0, column('a')),
+      entry(1, column('b')),
+      entry(2, null, text('z')),
     ]);
   });
 
   it('keeps both picks when two entries are picked on one after the other', () => {
-    const waiting: readonly WaitingEntry[] = [empty(0), empty(1)];
-    const first = pickSide(waiting, 0, 'key', column('a'), null);
-    const second = pickSide(first.waiting, 1, 'key', column('b'), null);
+    const first = pickSide([entry(0), entry(1)], 0, 'key', column('a'));
 
-    expect(second.waiting).toEqual([
-      { id: 0, key: column('a'), value: null },
-      { id: 1, key: column('b'), value: null },
+    expect(pickSide(first, 1, 'key', column('b'))).toEqual([
+      entry(0, column('a')),
+      entry(1, column('b')),
     ]);
+  });
+
+  it('keeps both sides when its key and its value are picked one after the other', () => {
+    const keyed = pickSide([entry(0)], 0, 'key', column('a'));
+
+    expect(pickSide(keyed, 0, 'value', text('b'))).toEqual([entry(0, column('a'), text('b'))]);
   });
 
   it('changes nothing where no entry waits with the number picked on', () => {
-    const waiting: readonly WaitingEntry[] = [{ id: 0, key: column('a'), value: null }];
-    const picked = pickSide(waiting, 3, 'value', text('b'), null);
+    const waiting = [entry(0, column('a'))];
 
-    expect(picked.ready).toBeNull();
-    expect(picked.waiting).toEqual(waiting);
+    expect(pickSide(waiting, 3, 'value', text('b'))).toEqual(waiting);
   });
 
   it('is taken away alone, the others keeping their order', () => {
-    const waiting: readonly WaitingEntry[] = [
-      { id: 0, key: column('a'), value: null },
-      empty(1),
-      { id: 2, key: column('c'), value: null },
+    const waiting = [entry(0, column('a')), entry(1), entry(2, column('c'))];
+
+    expect(dropEntry(waiting, 1)).toEqual([entry(0, column('a')), entry(2, column('c'))]);
+    expect(dropEntry(waiting, 0)).toEqual([entry(1), entry(2, column('c'))]);
+    expect(dropEntry(waiting, 7)).toEqual(waiting);
+  });
+});
+
+describe('an entry of pairs sent to the document', () => {
+  it('is the first open one whose sides are both known', () => {
+    const waiting = [
+      entry(0, column('a')),
+      entry(1, column('b'), text('x')),
+      entry(2, column('c'), text('y')),
     ];
 
-    expect(dropEntry(waiting, 1)).toEqual([
-      { id: 0, key: column('a'), value: null },
-      { id: 2, key: column('c'), value: null },
-    ]);
-    expect(dropEntry(waiting, 0)).toEqual([empty(1), { id: 2, key: column('c'), value: null }]);
-    expect(dropEntry(waiting, 7)).toEqual(waiting);
+    expect(nextToSend(waiting, null)).toEqual({ id: 1, key: column('b'), value: text('x') });
+  });
+
+  it('is sent with its key alone where the value can stand as an expression with nothing picked', () => {
+    expect(nextToSend([entry(0, column('a'))], HOLE)).toEqual({
+      id: 0,
+      key: column('a'),
+      value: HOLE,
+    });
+    expect(nextToSend([entry(0, column('a'))], null)).toBeNull();
+    expect(nextToSend([entry(0, null, text('x'))], HOLE)).toBeNull();
+  });
+
+  it('is one at a time: none is sent while one sent waits for its answer', () => {
+    const waiting = [entry(0, column('a'), text('x'), 'sending'), entry(1, column('b'), text('y'))];
+
+    expect(nextToSend(waiting, null)).toBeNull();
+  });
+
+  it('waits with its picks while it is sent, and takes no pick and is not taken away until answered', () => {
+    const sent = markSending([entry(0, column('a'), text('x')), entry(1)], 0);
+    expect(sent).toEqual([entry(0, column('a'), text('x'), 'sending'), entry(1)]);
+
+    expect(pickSide(sent, 0, 'key', column('z'))).toEqual(sent);
+    expect(dropEntry(sent, 0)).toEqual(sent);
+  });
+
+  it('waits no longer once the document has taken it, the others staying as they were', () => {
+    const waiting = [entry(0, column('a'), text('x'), 'sending'), entry(1, column('b'))];
+
+    expect(settleEntry(waiting, 0, true)).toEqual([entry(1, column('b'))]);
+  });
+
+  it('stays with its picks, refused and not sent again, when the engine refuses it', () => {
+    const waiting = [entry(0, column('a'), text('x'), 'sending')];
+    const refused = settleEntry(waiting, 0, false);
+
+    expect(refused).toEqual([entry(0, column('a'), text('x'), 'refused')]);
+    expect(nextToSend(refused, null)).toBeNull();
+  });
+
+  it('is open to be sent again once a side of a refused one is picked anew', () => {
+    const refused = [entry(0, column('a'), text('x'), 'refused')];
+    const picked = pickSide(refused, 0, 'value', text('y'));
+
+    expect(picked).toEqual([entry(0, column('a'), text('y'))]);
+    expect(nextToSend(picked, null)).toEqual({ id: 0, key: column('a'), value: text('y') });
+  });
+
+  it('can be taken away once refused', () => {
+    expect(dropEntry([entry(0, column('a'), text('x'), 'refused')], 0)).toEqual([]);
   });
 });
 
