@@ -107,9 +107,12 @@ impl Document {
             let chain = checked_expression(held.start().clone(), held.links()[..kept].to_vec())
                 .map_err(Fault::refused)?;
             let Some((start, mut links)) = wrapping_calls(entry, chain)? else {
-                return Err(Fault::here(EditProblem::TakesNoChain {
-                    entry: entry.id().as_str(),
-                }));
+                return Err(Fault::beyond(
+                    1,
+                    EditProblem::TakesNoChain {
+                        entry: entry.id().as_str(),
+                    },
+                ));
             };
             links.extend(held.links()[kept..].iter().cloned());
             checked_expression(Start::Call(start), links).map_err(Fault::refused)

@@ -367,6 +367,95 @@ fn a_typed_value_that_starts_an_expression_with_methods_is_retyped_with_its_meth
 }
 
 #[test]
+fn a_chain_wrapped_in_a_function_is_its_first_value_and_the_methods_after_it_follow() {
+    let documents = documents_of(&small_text());
+    // `abs` is added after the shift, so that something follows what is wrapped.
+    let wrapped = documents_of(&small_text());
+    let make = |revision: u64, edit: Value| {
+        edit_view(
+            &wrapped,
+            NODE,
+            revision,
+            &serde_json::from_value::<EditRequest>(edit).expect("a request"),
+        )
+        .expect("an answer")
+    };
+    make(
+        1,
+        json!({
+            "kind": "insertLink",
+            "expression": place(1, "earlier", json!([
+                { "kind": "parameter", "name": "named_exprs" },
+                { "kind": "value", "index": 0 }
+            ])),
+            "at": 1,
+            "entry": "Expr.abs",
+            "standing": null
+        }),
+    );
+    // The chain up to and including the shift goes inside `coalesce`; the `abs` stays after it.
+    make(
+        2,
+        json!({
+            "kind": "wrapChain",
+            "place": place(1, "earlier", json!([
+                { "kind": "parameter", "name": "named_exprs" },
+                { "kind": "value", "index": 0 },
+                { "kind": "link", "index": 0 }
+            ])),
+            "entry": "polars.coalesce"
+        }),
+    );
+    let sent = state(&wrapped);
+    assert_eq!(sent["revision"], 3);
+    let held =
+        &sent["document"]["steps"][1]["call"]["arguments"][0]["value"]["entries"][0]["value"];
+    assert_eq!(held["start"]["call"]["entry"], "polars.coalesce");
+    let first = &held["start"]["call"]["arguments"][0];
+    assert_eq!(first["parameter"], "exprs");
+    assert_eq!(first["value"]["start"]["call"]["entry"], "polars.col");
+    assert_eq!(first["value"]["links"][0]["entry"], "Expr.shift");
+    assert_eq!(
+        held["links"],
+        json!([{ "entry": "Expr.abs", "arguments": [] }])
+    );
+}
+
+#[test]
+fn a_function_that_takes_no_expression_is_refused_as_a_function_that_holds_no_chain() {
+    let documents = documents_of(&small_text());
+    let at = place(
+        1,
+        "earlier",
+        json!([
+            { "kind": "parameter", "name": "named_exprs" },
+            { "kind": "value", "index": 0 },
+            { "kind": "link", "index": 0 }
+        ]),
+    );
+    let answer = edit(
+        documents_clone(&documents),
+        1,
+        json!({ "kind": "wrapChain", "place": at, "entry": "polars.col" }),
+    )
+    .expect("an answer");
+    assert_eq!(answer["status"], "refused");
+    assert_eq!(answer["place"], at);
+    assert_eq!(
+        answer["problem"],
+        json!({ "kind": "takesNoChain", "entry": "polars.col" })
+    );
+    assert_eq!(
+        answer["message"]
+            .as_str()
+            .map(|text| text.ends_with("polars.col takes no expression to hold a chain")),
+        Some(true),
+        "{answer}"
+    );
+    assert_eq!(state(&documents)["revision"], 1);
+}
+
+#[test]
 fn an_edit_made_against_an_older_revision_is_refused_and_changes_nothing() {
     let documents = documents_of(&small_text());
     // The edit at the right revision is made; the host now holds revision 2.
@@ -590,6 +679,7 @@ fn every_edit_the_engine_makes_is_a_request_the_host_reads() {
         json!({ "kind": "removeEntry", "entry": step_place(0, "sort") }),
         json!({ "kind": "setStart", "expression": step_place(0, "sort"), "start": { "kind": "field", "name": "a" } }),
         json!({ "kind": "startWith", "expression": step_place(0, "sort"), "entry": "polars.when" }),
+        json!({ "kind": "wrapChain", "place": step_place(0, "sort"), "entry": "polars.coalesce" }),
         json!({ "kind": "insertLink", "expression": step_place(0, "sort"), "at": 0, "entry": "Expr.abs", "standing": null }),
         json!({ "kind": "swapLink", "link": step_place(0, "sort"), "entry": "Expr.abs", "standing": null }),
         json!({ "kind": "removeLink", "link": step_place(0, "sort") }),

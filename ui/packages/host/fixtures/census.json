@@ -1203,6 +1203,7 @@
     "outOfRange",
     "unknownEntry",
     "noStart",
+    "takesNoChain",
     "cannotAdd",
     "needsValue",
     "refused"

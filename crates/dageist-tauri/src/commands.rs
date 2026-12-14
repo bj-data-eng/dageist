@@ -35,6 +35,7 @@ registered! {
     node::edit_document,
     node::rows_after_step,
     offers::offers_at,
+    offers::wraps_at,
     offers::candidate_fits,
     offers::read_typed,
     offers::option_offers,

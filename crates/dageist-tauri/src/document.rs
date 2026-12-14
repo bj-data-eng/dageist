@@ -447,6 +447,9 @@ pub(crate) enum EditRequest {
         expression: EditPlace,
         entry: String,
     },
+    /// The chain up to a link or the start made the first value of a function that starts the
+    /// expression instead.
+    WrapChain { place: EditPlace, entry: String },
     /// A method put into an expression.
     InsertLink {
         expression: EditPlace,
@@ -550,6 +553,7 @@ impl EditRequest {
             Self::StartWith { expression, entry } => {
                 document.start_with(&place(expression)?, entry)
             }
+            Self::WrapChain { place: at, entry } => document.wrap_chain(&place(at)?, entry),
             Self::InsertLink {
                 expression,
                 at,
@@ -780,6 +784,8 @@ pub(crate) enum ProblemView {
     UnknownEntry { entry: String },
     /// An entry that starts no step.
     NoStart { entry: &'static str },
+    /// A function that takes no expression a chain could be the first value of.
+    TakesNoChain { entry: &'static str },
     /// An option Polars refuses every other word of.
     CannotAdd { reason: String },
     /// An option that starts with nothing a document holds: it needs its value.
@@ -791,7 +797,7 @@ pub(crate) enum ProblemView {
 #[cfg(test)]
 impl ProblemView {
     /// Every kind, in the order the contract lists them, for the vocabulary snapshot.
-    pub(crate) const KINDS: [&'static str; 13] = [
+    pub(crate) const KINDS: [&'static str; 14] = [
         "noStep",
         "stepChanged",
         "nothing",
@@ -802,6 +808,7 @@ impl ProblemView {
         "outOfRange",
         "unknownEntry",
         "noStart",
+        "takesNoChain",
         "cannotAdd",
         "needsValue",
         "refused",
@@ -833,6 +840,7 @@ fn problem_view(problem: &EditProblem) -> Result<ProblemView, ErrorView> {
             entry: entry.clone(),
         },
         EditProblem::NoStart { entry } => ProblemView::NoStart { entry },
+        EditProblem::TakesNoChain { entry } => ProblemView::TakesNoChain { entry },
         EditProblem::CannotAdd(refusal) => ProblemView::CannotAdd {
             reason: refusal.reason().to_owned(),
         },

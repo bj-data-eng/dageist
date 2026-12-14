@@ -329,6 +329,22 @@ pub(crate) struct OffersView {
     entries: Vec<EntryOfferView>,
 }
 
+/// A function and whether it may hold the chain that has come to a place as its first value.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+struct WrapOfferView {
+    entry: &'static str,
+    verdict: VerdictView,
+}
+
+/// Every function that starts an expression, offered or refused as the one that holds a chain.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub(crate) struct WrapsView {
+    /// The place of the chain so far, as the engine took it.
+    place: OfferPlaceView,
+    /// One for each function that starts an expression, ordered by identifier.
+    entries: Vec<WrapOfferView>,
+}
+
 /// What the tables say of a candidate in a slot.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -466,6 +482,28 @@ pub fn offers_view(
         })
         .collect::<Result<_, EngineError>>()?;
     Ok(OffersView {
+        place: offer_place_view(&place),
+        entries,
+    })
+}
+
+/// Every function that starts an expression, offered or refused as the one that holds, as its
+/// first value, the chain an expression found by following `positions` has come to: `after` is
+/// what the chain has so far.
+pub fn wraps_view(
+    positions: &[PositionRequest],
+    after: AfterRequest,
+    questions: QuestionContext<'_>,
+) -> Result<WrapsView, ErrorView> {
+    let place = OfferPlace::new(context_of(positions)?, after.into());
+    let entries = allowed::wraps(&place, questions)?
+        .into_iter()
+        .map(|offer| WrapOfferView {
+            entry: offer.entry().id().as_str(),
+            verdict: verdict_view(offer.verdict()),
+        })
+        .collect();
+    Ok(WrapsView {
         place: offer_place_view(&place),
         entries,
     })
@@ -667,6 +705,21 @@ pub fn offers_answer(
     )
 }
 
+/// Answers which functions may hold the chain that has come to the place `positions` and `after`
+/// name, asking the engine of `workspace`. Both transports answer through it.
+pub fn wraps_answer(
+    workspace: &Workspace,
+    positions: &[PositionRequest],
+    after: AfterRequest,
+) -> Result<WrapsView, ErrorView> {
+    let request = Work::Question.request();
+    wraps_view(
+        positions,
+        after,
+        QuestionContext::new(workspace.engine(), &request),
+    )
+}
+
 /// Answers which of `candidates` fit a slot, asking the engine of `workspace`. Both transports
 /// answer through it.
 pub fn fits_answer(
@@ -712,6 +765,18 @@ pub async fn offers_at<R: Runtime>(
     after: AfterRequest,
 ) -> Result<OffersView, ErrorView> {
     crate::native_ipc::blocking(move || offers_answer(&app.state::<Workspace>(), &positions, after))
+        .await
+}
+
+/// Answers which functions may hold, as their first value, the chain an expression found by
+/// following `positions`, outermost first, has come to, where it has `after`.
+#[tauri::command]
+pub async fn wraps_at<R: Runtime>(
+    app: AppHandle<R>,
+    positions: Vec<PositionRequest>,
+    after: AfterRequest,
+) -> Result<WrapsView, ErrorView> {
+    crate::native_ipc::blocking(move || wraps_answer(&app.state::<Workspace>(), &positions, after))
         .await
 }
 

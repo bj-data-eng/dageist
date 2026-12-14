@@ -1,0 +1,504 @@
+{
+  "place": {
+    "context": {
+      "outer": "select",
+      "nested": null
+    },
+    "after": {
+      "kind": "value",
+      "dtype": "Int64",
+      "shape": "many"
+    }
+  },
+  "entries": [
+    {
+      "entry": "polars.all_horizontal",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Boolean",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
+      "entry": "polars.any_horizontal",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Boolean",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
+      "entry": "polars.arctan2",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Float64",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
+      "entry": "polars.arg_sort_by",
+      "verdict": {
+        "kind": "allowed",
+        "result": "UInt32",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
+      "entry": "polars.arg_where",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "rows"
+          },
+          "reason": "filter predicate must be of type `Boolean`, got `i64`"
+        }
+      }
+    },
+    {
+      "entry": "polars.business_day_count",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "rows"
+          },
+          "reason": "invalid series dtype: expected `Date`, got `i64` for series with name `b`"
+        }
+      }
+    },
+    {
+      "entry": "polars.coalesce",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Int64",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
+      "entry": "polars.col",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "polars.col takes no expression to put a chain in"
+        }
+      }
+    },
+    {
+      "entry": "polars.concat_arr",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Array(Int64, 1)",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
+      "entry": "polars.concat_list",
+      "verdict": {
+        "kind": "allowed",
+        "result": "List(Int64)",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
+      "entry": "polars.concat_str",
+      "verdict": {
+        "kind": "allowed",
+        "result": "String",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
+      "entry": "polars.corr",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Float64",
+        "shape": "one",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
+      "entry": "polars.cov",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Float64",
+        "shape": "one",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
+      "entry": "polars.cum_sum_horizontal",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Struct()",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
+      "entry": "polars.date",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Date",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
+      "entry": "polars.date_range",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "schema"
+          },
+          "reason": "'start' must be Date or Datetime, got Int64"
+        }
+      }
+    },
+    {
+      "entry": "polars.datetime",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Datetime(us)",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
+      "entry": "polars.datetime_range",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "schema"
+          },
+          "reason": "'start' must be Date or Datetime, got Int64"
+        }
+      }
+    },
+    {
+      "entry": "polars.duration",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Duration(us)",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
+      "entry": "polars.element",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "polars.element takes no expression to put a chain in"
+        }
+      }
+    },
+    {
+      "entry": "polars.first",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "polars.first takes no expression to put a chain in"
+        }
+      }
+    },
+    {
+      "entry": "polars.format",
+      "verdict": {
+        "kind": "allowed",
+        "result": "String",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
+      "entry": "polars.from_epoch",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Datetime(us)",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
+      "entry": "polars.int_range",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Int64",
+        "shape": "counted",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
+      "entry": "polars.last",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "polars.last takes no expression to put a chain in"
+        }
+      }
+    },
+    {
+      "entry": "polars.len",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "polars.len takes no expression to put a chain in"
+        }
+      }
+    },
+    {
+      "entry": "polars.linear_space",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Float64",
+        "shape": "counted",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
+      "entry": "polars.lit",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "polars.lit takes no expression to put a chain in"
+        }
+      }
+    },
+    {
+      "entry": "polars.max_horizontal",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Int64",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
+      "entry": "polars.mean_horizontal",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Float64",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
+      "entry": "polars.min_horizontal",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Int64",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
+      "entry": "polars.nth",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "polars.nth takes no expression to put a chain in"
+        }
+      }
+    },
+    {
+      "entry": "polars.ones",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Float64",
+        "shape": "counted",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
+      "entry": "polars.repeat",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Int64",
+        "shape": "counted",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
+      "entry": "polars.rolling_corr",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Float64",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
+      "entry": "polars.rolling_cov",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Float64",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
+      "entry": "polars.row_index",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "structure"
+          },
+          "reason": "polars.row_index takes no expression to put a chain in"
+        }
+      }
+    },
+    {
+      "entry": "polars.struct",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Struct()",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
+      "entry": "polars.sum_horizontal",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Int64",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
+      "entry": "polars.time",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Time",
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
+      "entry": "polars.time_range",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Time",
+        "shape": "counted",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
+      "entry": "polars.when",
+      "verdict": {
+        "kind": "allowed",
+        "result": null,
+        "shape": "many",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    },
+    {
+      "entry": "polars.zeros",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Float64",
+        "shape": "counted",
+        "ending": {
+          "kind": "allowed"
+        }
+      }
+    }
+  ]
+}
