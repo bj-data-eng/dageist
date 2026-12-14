@@ -14,7 +14,7 @@
  */
 
 import { autoUpdate, flip, hide, offset, shift, size, useFloating } from '@floating-ui/react-dom';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { belongsTo, returnTarget, tabLeaves } from './popoverTree';
@@ -95,6 +95,24 @@ export interface PopoverProps {
 /** Shows `children` in a floating panel against `anchor`. */
 export function Popover({ anchor, onDismiss, children }: PopoverProps): React.JSX.Element {
   const [panel, setPanel] = useState<HTMLDivElement | null>(null);
+  const registered = useRef<Floating<Node> | null>(null);
+  // The popover is known to the others as soon as its panel is on the page, in the same commit,
+  // before an effect of anything inside it can take the focus. A list opened from this one would
+  // otherwise be outside it for the moment, and focus moving into it would close this one.
+  const keepPanel = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (registered.current !== null) {
+        OPEN.splice(OPEN.indexOf(registered.current), 1);
+        registered.current = null;
+      }
+      if (node !== null) {
+        registered.current = { panel: node, anchor, anchorAt: anchor };
+        OPEN.push(registered.current);
+      }
+      setPanel(node);
+    },
+    [anchor],
+  );
   // What had focus as the popover opened, which is read while it is drawn, before anything in it
   // takes the focus.
   const [opener] = useState(focusedElement);
@@ -106,15 +124,6 @@ export function Popover({ anchor, onDismiss, children }: PopoverProps): React.JS
     // The anchor moves when the page scrolls or changes size, and the panel goes with it.
     whileElementsMounted: autoUpdate,
   });
-
-  useEffect(() => {
-    if (panel === null) return undefined;
-    const self: Floating<Node> = { panel, anchor, anchorAt: anchor };
-    OPEN.push(self);
-    return () => {
-      OPEN.splice(OPEN.indexOf(self), 1);
-    };
-  }, [anchor, panel]);
 
   // Focus goes back to where it came from when the popover goes, by Escape, a pick or a press
   // outside, unless it is already somewhere on purpose. A press on something that takes focus
@@ -197,7 +206,7 @@ export function Popover({ anchor, onDismiss, children }: PopoverProps): React.JS
   const shown = isPositioned && middlewareData.hide?.referenceHidden !== true;
   return createPortal(
     <div
-      ref={setPanel}
+      ref={keepPanel}
       className="dg-ground z-50 overflow-hidden rounded border border-line-strong bg-panel text-ink shadow-[0_8px_22px_rgb(0_0_0/55%)]"
       style={{
         ...floatingStyles,
