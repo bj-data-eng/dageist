@@ -2586,6 +2586,16 @@ starts it. What the engine says the document is arrives as a tree of calls whose
 numbers are the words the engine shows them as, which `ui/packages/host` decodes
 and refuses where it has the wrong shape.
 
+What the steps run on is what the graph binds to them, so the state of the document, as
+loaded and as answered to an edit, carries the revision of the graph its report was made
+at. An edit is made and reported on a snapshot of the session, so the canvas may change the
+transform's inputs while it is in flight. The editor keeps the newest graph revision it has
+seen, from the graph it is given and from the reports it has drawn, and an answer made at an
+older one is not drawn over a newer report: the edit stands, the other windows are told,
+and the editor asks for the document again. The view fetches the operation catalogue once
+for a host, since it never changes while the host runs, and the transform's inputs again at
+each revision of the graph.
+
 An edit is made against the revision of the document the person saw when they did it,
 not the newest one the window holds, because the places in it are built from what was
 drawn: against a newer document they would land on a step the person never saw, and the
