@@ -223,6 +223,8 @@ export interface StepRequests {
   ) => EditRequest;
   readonly insertItem: (path: Path, at: number, item: ValueRequest) => EditRequest;
   readonly removeItem: (path: Path) => EditRequest;
+  /** Moves the item at `path` to the position `to` among the items of its list. */
+  readonly moveItem: (path: Path, to: number) => EditRequest;
   /** Puts a new test, which the engine starts, into the list at `path`. */
   readonly insertTest: (path: Path, at: number) => EditRequest;
   /** Puts a new group of the function `entry`, holding one test, into the list of conditions at `path`. */
@@ -244,6 +246,8 @@ export interface StepRequests {
     value: ValueRequest,
   ) => EditRequest;
   readonly removeEntry: (path: Path) => EditRequest;
+  /** Moves the entry whose key or value is at `path` to the position `to` among the entries. */
+  readonly moveEntry: (path: Path, to: number) => EditRequest;
   readonly setStart: (path: Path, start: StartRequest) => EditRequest;
   readonly startWith: (path: Path, entry: string) => EditRequest;
   /**
@@ -288,6 +292,7 @@ function requestsOf(at: StepAt): StepRequests {
       item,
     }),
     removeItem: (path) => ({ kind: 'removeItem', item: placeOf(at, path) }),
+    moveItem: (path, to) => ({ kind: 'moveItem', item: placeOf(at, path), to }),
     insertTest: (path, index) => ({ kind: 'insertTest', list: placeOf(at, path), at: index }),
     insertGroup: (path, index, entry) => ({
       kind: 'insertGroup',
@@ -308,6 +313,7 @@ function requestsOf(at: StepAt): StepRequests {
       value,
     }),
     removeEntry: (path) => ({ kind: 'removeEntry', entry: placeOf(at, path) }),
+    moveEntry: (path, to) => ({ kind: 'moveEntry', entry: placeOf(at, path), to }),
     setStart: (path, start) => ({ kind: 'setStart', expression: placeOf(at, path), start }),
     startWith: (path, entry) => ({ kind: 'startWith', expression: placeOf(at, path), entry }),
     wrapChain: (path, entry) => ({ kind: 'wrapChain', place: placeOf(at, path), entry }),
@@ -370,6 +376,7 @@ export function useStepEdits(): StepEdits {
         act(drawn, [make.setForItem(path, parameter, item, value)]),
       insertItem: async (path, index, item) => act(drawn, [make.insertItem(path, index, item)]),
       removeItem: async (path) => act(drawn, [make.removeItem(path)]),
+      moveItem: async (path, to) => act(drawn, [make.moveItem(path, to)]),
       insertTest: async (path, index) => act(drawn, [make.insertTest(path, index)]),
       insertGroup: async (path, index, entry) => act(drawn, [make.insertGroup(path, index, entry)]),
       groupItems: async (path, entry) => act(drawn, [make.groupItems(path, entry)]),
@@ -380,6 +387,7 @@ export function useStepEdits(): StepEdits {
       insertEntry: async (path, index, key, value) =>
         act(drawn, [make.insertEntry(path, index, key, value)]),
       removeEntry: async (path) => act(drawn, [make.removeEntry(path)]),
+      moveEntry: async (path, to) => act(drawn, [make.moveEntry(path, to)]),
       setStart: async (path, start) => act(drawn, [make.setStart(path, start)]),
       startWith: async (path, entry) => act(drawn, [make.startWith(path, entry)]),
       wrapChain: async (path, entry) => act(drawn, [make.wrapChain(path, entry)]),

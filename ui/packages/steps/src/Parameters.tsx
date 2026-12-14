@@ -13,7 +13,7 @@
  * text typed in, is held as a draft until it has one.
  */
 
-import { useContext, useEffect } from 'react';
+import { useContext, useEffect, useState } from 'react';
 
 import type {
   ArgumentRequest,
@@ -39,6 +39,14 @@ import { useDrafts, draftKey } from './drafts';
 import { useStepAt, useStepEdits } from './editor';
 import type { Sent } from './editSession';
 import { FreshContext, Line, Lines } from './Lists';
+import {
+  DraggableField,
+  DraggableRow,
+  DraggableThing,
+  Ordered,
+  fieldsInView,
+  sendReordering,
+} from './Ordered';
 import { useCatalogue, useNode } from './EngineProvider';
 import { ValueSlot } from './Values';
 import { readingRows } from './engineLists';
@@ -69,6 +77,7 @@ import { handlingOf } from './model/edits';
 import { findColumn } from './model/frame';
 import type { Dtype, Frame } from './model/frame';
 import { findInput } from './model/inputs';
+import { fieldsInOrder, landing, reorderingOf, tickedMove } from './model/ordering';
 import type { PreparedOption, PreparedReading } from './model/offers';
 import { placeRequest, within } from './model/place';
 import type { Shown } from './model/values';
@@ -331,6 +340,10 @@ interface ColumnsDrawingProps {
   readonly reasonFor?: (dtype: Dtype) => string | null;
   /** Picks the field `name`, which the list has not, or takes it away, which it has. */
   readonly onToggle: (name: string, held: boolean) => void;
+  /** Moves the field at `from` among those held to the position `to`. */
+  readonly onMove: (from: number, to: number) => void;
+  /** Tells the list from every other, for the fields that are dragged within it. */
+  readonly list: string;
 }
 
 function noReason(): null {
@@ -350,34 +363,67 @@ function ColumnsDrawing({
   openId,
   reasonFor = noReason,
   onToggle,
+  onMove,
+  list,
 }: ColumnsDrawingProps): React.JSX.Element {
   const entries: Entry[] = names.map((name) => ({
     id: name,
     wrong: findColumn(frame, name) === null,
     blocks: [{ label: name, tone: 'column', look: 'plain' }],
   }));
+  // What is typed into the list narrows the rows it shows, which a drop among them is counted in.
+  const [narrowed, setNarrowed] = useState('');
+  const listed = (): readonly string[] =>
+    fieldsInOrder(
+      frame.map((column) => column.name),
+      names,
+      (name) => matches(narrowed, name),
+    ).ticked;
   return (
-    <ManySlot
-      entries={entries}
-      empty={empty}
-      describedAs={describedAs}
-      placeholder="Search the fields"
-      wide={wide}
-      openNow={useIsFresh(openId)}
-      offers={(typed) => [
-        counted(
-          'Fields',
-          fieldOffers(frame, typed, {
-            reasonFor,
-            chosen: names,
-            renderExtra: () => null,
-            onPick: (name) => {
-              onToggle(name, names.includes(name));
-            },
-          }),
-        ),
-      ]}
-    />
+    <Ordered
+      list={list}
+      onDrop={(dropped) => {
+        if (dropped.part === 'line') {
+          // The fields folded away behind a count are not among those a field is dropped among.
+          const shown = fieldsInView(dropped.element) ?? names.length;
+          const to = landing(dropped.from, dropped.to, shown);
+          if (to !== null) onMove(dropped.from, to);
+        } else if (dropped.part === 'row') {
+          const move = tickedMove(names, listed(), dropped.from, dropped.to);
+          if (move !== null) onMove(move.from, move.to);
+        }
+      }}
+    >
+      <ManySlot
+        entries={entries}
+        entryWrap={DraggableField}
+        empty={empty}
+        describedAs={describedAs}
+        placeholder="Search the fields"
+        wide={wide}
+        openNow={useIsFresh(openId)}
+        onOpenChange={(open) => {
+          if (!open) setNarrowed('');
+        }}
+        onType={setNarrowed}
+        offers={(typed) => [
+          {
+            ...counted(
+              'Fields',
+              fieldOffers(frame, typed, {
+                reasonFor,
+                chosen: names,
+                renderExtra: () => null,
+                onPick: (name) => {
+                  onToggle(name, names.includes(name));
+                },
+              }),
+            ),
+            rowWrap: DraggableRow,
+          },
+        ]}
+      />
+    </Ordered>
   );
 }
 
@@ -814,6 +860,10 @@ function ManyDrawing({ parameter, argument, path, around }: ListProps): React.JS
         empty="field"
         describedAs={describe(parameter)}
         openId={freshKey(step.id, path)}
+        list={`fields:${step.id}:${pathKey(path)}`}
+        onMove={(from, to) => {
+          sendReordering(edits, reorderingOf('items', path, from, to));
+        }}
         onToggle={(name, held) => {
           if (held) {
             void edits.removeItem(under(path, itemSegment(names.indexOf(name))));
@@ -828,10 +878,16 @@ function ManyDrawing({ parameter, argument, path, around }: ListProps): React.JS
   }
   const open = (at: number): string => freshKey(step.id, under(path, itemSegment(at)));
   return (
-    <>
+    <Ordered
+      list={`items:${step.id}:${pathKey(path)}`}
+      onDrop={(dropped) => {
+        const to = landing(dropped.from, dropped.to, items.length);
+        if (to !== null) sendReordering(edits, reorderingOf('items', path, dropped.from, to));
+      }}
+    >
       {items.map((item, at) => (
         // The entries keep their places: only the last can be added and any can be taken away.
-        <span key={at}>
+        <DraggableThing key={at} index={at}>
           {at > 0 && <Word>,</Word>}
           <OneDrawing
             kind={kind}
@@ -849,7 +905,7 @@ function ManyDrawing({ parameter, argument, path, around }: ListProps): React.JS
               void edits.setArgument(under(path, itemSegment(at)), request);
             }}
           />
-        </span>
+        </DraggableThing>
       ))}
       {drafting && (
         // An item that has no value yet is not in the document: it waits here until it has one.
@@ -892,7 +948,7 @@ function ManyDrawing({ parameter, argument, path, around }: ListProps): React.JS
           }
         }}
       />
-    </>
+    </Ordered>
   );
 }
 
@@ -957,51 +1013,58 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
     change((before) => pickSide(before, id, side, request));
   };
   return (
-    <>
+    <Ordered
+      list={`entries:${step.id}:${pathKey(path)}`}
+      onDrop={(dropped) => {
+        const to = landing(dropped.from, dropped.to, entries.length);
+        if (to !== null) sendReordering(edits, reorderingOf('entries', path, dropped.from, to));
+      }}
+    >
       {entries.map((entry, at) => {
         const keyPath = under(path, keySegment(at));
         const valuePath = under(path, valueSegment(at));
         return (
-          <Piece
-            key={at}
-            remove={
-              entryActions.remove
-                ? {
-                    label: 'Remove this entry',
-                    onPress: () => {
-                      void edits.removeEntry(keyPath);
-                    },
-                  }
-                : null
-            }
-            add={noAddition(entryActions)}
-          >
-            <OneDrawing
-              kind={kind.key}
-              parameter={parameter}
-              argument={entry.key}
-              path={keyPath}
-              describedAs={`${described}, the name`}
-              around={around}
-              names
-              openId={freshKey(step.id, keyPath)}
-              onSet={(request) => {
-                void edits.setArgument(keyPath, request);
-              }}
-            />
-            <Word>{between}</Word>
-            <OneDrawing
-              kind={kind.value}
-              parameter={parameter}
-              argument={entry.value}
-              path={valuePath}
-              describedAs={`${described}, what it holds`}
-              around={around}
-              onSet={(request) => {
-                void edits.setArgument(valuePath, request);
-              }}
-            />
-          </Piece>
+          <DraggableThing key={at} index={at}>
+            <Piece
+              remove={
+                entryActions.remove
+                  ? {
+                      label: 'Remove this entry',
+                      onPress: () => {
+                        void edits.removeEntry(keyPath);
+                      },
+                    }
+                  : null
+              }
+              add={noAddition(entryActions)}
+            >
+              <OneDrawing
+                kind={kind.key}
+                parameter={parameter}
+                argument={entry.key}
+                path={keyPath}
+                describedAs={`${described}, the name`}
+                around={around}
+                names
+                openId={freshKey(step.id, keyPath)}
+                onSet={(request) => {
+                  void edits.setArgument(keyPath, request);
+                }}
+              />
+              <Word>{between}</Word>
+              <OneDrawing
+                kind={kind.value}
+                parameter={parameter}
+                argument={entry.value}
+                path={valuePath}
+                describedAs={`${described}, what it holds`}
+                around={around}
+                onSet={(request) => {
+                  void edits.setArgument(valuePath, request);
+                }}
+              />
+            </Piece>
+          </DraggableThing>
         );
       })}
       {waiting.map((entry, at) => (
@@ -1060,7 +1123,7 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
           change(beginEntry);
         }}
       />
-    </>
+    </Ordered>
   );
 }
 

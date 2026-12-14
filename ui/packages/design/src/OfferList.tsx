@@ -34,6 +34,15 @@ export interface Offer {
   readonly onPick: () => void;
 }
 
+/** What a row is wrapped in, where its group lets rows be dragged to another place. */
+export interface RowWrapProps {
+  /** The row's offer. */
+  readonly offer: Offer;
+  /** Where the row stands among the rows of its group. */
+  readonly index: number;
+  readonly children: React.ReactNode;
+}
+
 /** Rows that belong together, under one heading. */
 export interface OfferGroup {
   /** The heading, or `null` for rows that need none. */
@@ -41,6 +50,12 @@ export interface OfferGroup {
   /** Whether the heading says how many rows there are. */
   readonly counted: boolean;
   readonly offers: readonly Offer[];
+  /**
+   * Wraps each row of the group, for a caller that lets rows be dragged to another place. The
+   * rows are then shown in the order they are given, not where they stood when the list opened,
+   * so a row put in another place stays there.
+   */
+  readonly rowWrap?: React.ComponentType<RowWrapProps> | undefined;
 }
 
 /** Something done to the thing a word names, offered at the foot of its list. */
@@ -127,7 +142,9 @@ export function OfferList({
       const offers = [...group.offers];
       const placeOf = (offer: Offer): number =>
         places.get(keyOf(group, offer)) ?? Number.MAX_SAFE_INTEGER;
-      if (keepOpen) offers.sort((left, right) => placeOf(left) - placeOf(right));
+      if (keepOpen && group.rowWrap === undefined) {
+        offers.sort((left, right) => placeOf(left) - placeOf(right));
+      }
       return { ...group, offers };
     });
   const pickable = shown.flatMap((group) => group.offers).filter((offer) => offer.reason === null);
@@ -203,33 +220,43 @@ export function OfferList({
                   {group.counted && <span>{group.offers.length}</span>}
                 </div>
               )}
-              {group.offers.map((offer) => (
-                <div key={offer.id} className={cx('dg-offer', offer === chosen && 'dg-chosen')}>
-                  <button
-                    type="button"
-                    tabIndex={-1}
-                    disabled={offer.reason !== null}
-                    title={offer.reason ?? undefined}
-                    aria-pressed={offer.ticked ?? undefined}
-                    className="dg-offer-pick"
-                    onPointerDown={(event) => {
-                      // A press on a row must not take the search box's focus.
-                      event.preventDefault();
-                    }}
-                    onClick={() => {
-                      pick(offer);
-                    }}
-                  >
-                    {offer.ticked !== null && <span aria-hidden="true" className="dg-tick" />}
-                    <span data-tone={offer.tone} data-look={offer.look} className="dg-block">
-                      {offer.label}
-                    </span>
-                    {/* The note stays beside a control at the end of the row, so a row always says what it is. */}
-                    <span className="dg-offer-note">{offer.reason ?? offer.note}</span>
-                  </button>
-                  {offer.extra}
-                </div>
-              ))}
+              {group.offers.map((offer, index) => {
+                const row = (
+                  <div key={offer.id} className={cx('dg-offer', offer === chosen && 'dg-chosen')}>
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      disabled={offer.reason !== null}
+                      title={offer.reason ?? undefined}
+                      aria-pressed={offer.ticked ?? undefined}
+                      className="dg-offer-pick"
+                      onPointerDown={(event) => {
+                        // A press on a row must not take the search box's focus.
+                        event.preventDefault();
+                      }}
+                      onClick={() => {
+                        pick(offer);
+                      }}
+                    >
+                      {offer.ticked !== null && <span aria-hidden="true" className="dg-tick" />}
+                      <span data-tone={offer.tone} data-look={offer.look} className="dg-block">
+                        {offer.label}
+                      </span>
+                      {/* The note stays beside a control at the end of the row, so a row always says what it is. */}
+                      <span className="dg-offer-note">{offer.reason ?? offer.note}</span>
+                    </button>
+                    {offer.extra}
+                  </div>
+                );
+                const Wrap = group.rowWrap;
+                return Wrap === undefined ? (
+                  row
+                ) : (
+                  <Wrap key={offer.id} offer={offer} index={index}>
+                    {row}
+                  </Wrap>
+                );
+              })}
             </section>
           ))}
           {shown.length === 0 && <div className="dg-nothing">Nothing by that name.</div>}
