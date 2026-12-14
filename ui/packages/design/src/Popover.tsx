@@ -6,12 +6,19 @@
  * than the room it has. It stays against its anchor while the page scrolls
  * or changes size, and is not drawn while the anchor is scrolled out of view.
  * A wheel turned over it scrolls only what is in it. It goes away when the
- * pointer is pressed elsewhere or Escape is pressed.
+ * pointer is pressed elsewhere, when Escape is pressed, or when focus moves
+ * out of it. Lists opened from inside it, however many deep, count as part of
+ * it, so pressing in one or moving focus into one does not close the first.
+ * When it closes, focus goes back to what had it when it opened, unless
+ * something else has taken it on purpose.
  */
 
 import { autoUpdate, flip, hide, offset, shift, size, useFloating } from '@floating-ui/react-dom';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+
+import { belongsTo, returnTarget } from './popoverTree';
+import type { Floating } from './popoverTree';
 
 /** The space kept between the panel and its anchor, in pixels. */
 const GAP = 4;
@@ -57,6 +64,15 @@ function scrollsWithin(panel: HTMLElement, target: EventTarget | null, delta: nu
   return false;
 }
 
+/** The popovers that are open now, outermost first, for telling which list a press or a focus belongs to. */
+const OPEN: Array<Floating<Node>> = [];
+
+/** Returns the element that has focus, or `null` when nothing but the page does. */
+function focusedElement(): HTMLElement | null {
+  const active = document.activeElement;
+  return active instanceof HTMLElement && active !== document.body ? active : null;
+}
+
 /** What a popover is placed against and holds. */
 export interface PopoverProps {
   /** The element the panel opens beneath, or above when there is more room there. */
@@ -68,6 +84,9 @@ export interface PopoverProps {
 /** Shows `children` in a floating panel against `anchor`. */
 export function Popover({ anchor, onDismiss, children }: PopoverProps): React.JSX.Element {
   const [panel, setPanel] = useState<HTMLDivElement | null>(null);
+  // What had focus as the popover opened, which is read while it is drawn, before anything in it
+  // takes the focus.
+  const [opener] = useState(focusedElement);
   const { floatingStyles, isPositioned, middlewareData } = useFloating({
     placement: 'bottom-start',
     strategy: 'fixed',
@@ -78,9 +97,42 @@ export function Popover({ anchor, onDismiss, children }: PopoverProps): React.JS
   });
 
   useEffect(() => {
+    if (panel === null) return undefined;
+    const self: Floating<Node> = { panel, anchor, anchorAt: anchor };
+    OPEN.push(self);
+    return () => {
+      OPEN.splice(OPEN.indexOf(self), 1);
+    };
+  }, [anchor, panel]);
+
+  // Focus goes back to where it came from when the popover goes, by Escape, a pick or a press
+  // outside, unless it is already somewhere on purpose. A press on something that takes focus
+  // lands there after this, so it is not taken from it.
+  useEffect(
+    () => () => {
+      const target = returnTarget<HTMLElement>(
+        focusedElement(),
+        (place) => place === null || !place.isConnected,
+        opener,
+        anchor,
+        (place) => place.isConnected,
+      );
+      target?.focus();
+    },
+    [anchor, opener],
+  );
+
+  useEffect(() => {
     const isInside = (target: EventTarget | null): boolean =>
-      target instanceof Node && (panel?.contains(target) === true || anchor.contains(target));
+      panel !== null &&
+      target instanceof Node &&
+      belongsTo(target, { panel, anchor, anchorAt: anchor }, OPEN);
     const onPointerDown = (event: PointerEvent): void => {
+      if (!isInside(event.target)) onDismiss();
+    };
+    // Focus moving out of the popover, by Tab or by anything else, closes it. Focus leaving the
+    // window, or going to nothing, is not a move to somewhere else.
+    const onFocusIn = (event: FocusEvent): void => {
       if (!isInside(event.target)) onDismiss();
     };
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -98,7 +150,9 @@ export function Popover({ anchor, onDismiss, children }: PopoverProps): React.JS
     panel?.addEventListener('wheel', onWheel, { passive: false });
     document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('focusin', onFocusIn);
     return () => {
+      document.removeEventListener('focusin', onFocusIn);
       panel?.removeEventListener('wheel', onWheel);
       document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
