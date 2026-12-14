@@ -6,10 +6,11 @@
 
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 
-import type { DocumentView, ValueRequest } from '@dageist/host';
+import type { DocumentView } from '@dageist/host';
 
 import type { Path } from './model/doc';
 import { callInStep, givenOf, stepNamed } from './model/doc';
+import type { WaitingEntry } from './model/waiting';
 
 /** The parameter a draft would give a value to: in the step called `step`, at the way `path`. */
 export interface DraftPlace {
@@ -25,18 +26,19 @@ export type Draft = { readonly place: DraftPlace } &
     | { readonly kind: 'option' }
     /** An item of a list, which waits for its value. */
     | { readonly kind: 'item' }
-    /** An entry of pairs, with the key and the value picked so far. */
-    | {
-        readonly kind: 'entry';
-        readonly key: ValueRequest | null;
-        readonly value: ValueRequest | null;
-      }
+    /** The entries of pairs that wait, in the order they were begun, with what each has picked. */
+    | { readonly kind: 'entry'; readonly waiting: readonly WaitingEntry[] }
   );
 
 /** The drafts of the editor, by where they would go. */
 export interface Drafts {
   readonly get: (key: string) => Draft | undefined;
   readonly set: (key: string, draft: Draft) => void;
+  /**
+   * Changes the draft at `key` from the one held when the change is made, not the one last drawn,
+   * so that changes made one after another before a draw all hold; `undefined` forgets it.
+   */
+  readonly update: (key: string, change: (draft: Draft | undefined) => Draft | undefined) => void;
   readonly clear: (key: string) => void;
   /** Forgets the drafts for which `keep` says no. */
   readonly retain: (keep: (draft: Draft) => boolean) => void;
@@ -52,6 +54,20 @@ export function useDraftStore(): Drafts {
   const set = useCallback((key: string, draft: Draft) => {
     setHeld((before) => new Map(before).set(key, draft));
   }, []);
+  const update = useCallback(
+    (key: string, change: (draft: Draft | undefined) => Draft | undefined) => {
+      setHeld((before) => {
+        const draft = before.get(key);
+        const changed = change(draft);
+        if (changed === draft) return before;
+        const after = new Map(before);
+        if (changed === undefined) after.delete(key);
+        else after.set(key, changed);
+        return after;
+      });
+    },
+    [],
+  );
   const clear = useCallback((key: string) => {
     setHeld((before) => {
       if (!before.has(key)) return before;
@@ -67,8 +83,8 @@ export function useDraftStore(): Drafts {
     });
   }, []);
   return useMemo(
-    () => ({ get: (key) => held.get(key), set, clear, retain }),
-    [held, set, clear, retain],
+    () => ({ get: (key) => held.get(key), set, update, clear, retain }),
+    [held, set, update, clear, retain],
   );
 }
 

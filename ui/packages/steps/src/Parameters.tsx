@@ -13,7 +13,7 @@
  * text typed in, is held as a draft until it has one.
  */
 
-import { useContext } from 'react';
+import { useContext, useEffect } from 'react';
 
 import type {
   ArgumentRequest,
@@ -37,6 +37,7 @@ import type { Asked } from './ask';
 import { useReadTyped } from './ask';
 import { useDrafts, draftKey } from './drafts';
 import { useStepAt, useStepEdits } from './editor';
+import type { Sent } from './editSession';
 import { FreshContext, Line, Lines } from './Lists';
 import { useCatalogue, useNode } from './EngineProvider';
 import { ValueSlot } from './Values';
@@ -73,6 +74,16 @@ import {
   literalArgument,
   wordArgument,
 } from './model/requests';
+import type { ReadyEntry, Side, WaitingEntry } from './model/waiting';
+import {
+  beginEntry,
+  dropEntry,
+  markSending,
+  nextToSend,
+  pickSide,
+  settleEntry,
+  waitingArgument,
+} from './model/waiting';
 
 /** Returns what a parameter is for, for assistive technology: its name, and its label when that adds to it. */
 function describe(parameter: ParameterView): string {
@@ -883,28 +894,58 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
   const step = useStepAt();
   const drafts = useDrafts();
   const { kind } = parameter;
-  if (kind.kind !== 'pairs') return <></>;
   const entries = argument?.kind === 'pairs' ? argument.entries : [];
   const draftAt = draftKey('entry', step.id, pathKey(path));
   const draft = drafts.get(draftAt);
+  // The entries begun and not finished, which the document does not hold yet.
+  const waiting = draft?.kind === 'entry' ? draft.waiting : [];
+  // An expression may go into the document as a hole; any other value is picked first.
+  const hole = kind.kind === 'pairs' && canBeLeftUnpicked(kind.value) ? HOLE : null;
+  /**
+   * Changes the entries that wait by `alter`, applied to those held when the change is made, so
+   * that picks made one after another before a draw all hold. The draft goes once none waits.
+   */
+  const change = (alter: (before: readonly WaitingEntry[]) => readonly WaitingEntry[]): void => {
+    drafts.update(draftAt, (held) => {
+      const after = alter(held?.kind === 'entry' ? held.waiting : []);
+      return after.length === 0
+        ? undefined
+        : { kind: 'entry', waiting: after, place: { step: step.id, path } };
+    });
+  };
+  /** Puts an entry whose sides are both known in the document, after the entries it holds. */
+  const insert = async (entry: ReadyEntry): Promise<Sent> =>
+    argument === undefined
+      ? edits.setArgument(path, {
+          kind: 'pairs',
+          entries: [{ key: entry.key, value: entry.value }],
+        })
+      : edits.insertEntry(path, entries.length, entry.key, entry.value);
+  // An entry whose sides are both known is sent once it is drawn so, one at a time: it waits,
+  // showing what it picked, until the engine answers, and an edit the engine refuses loses nothing.
+  const next = nextToSend(waiting, hole);
+  useEffect(() => {
+    if (next === null) return;
+    const { id } = next;
+    change((before) => markSending(before, id));
+    void insert(next).then(
+      (sent) => {
+        change((before) => settleEntry(before, id, sent.status === 'edited'));
+      },
+      () => {
+        change((before) => settleEntry(before, id, false));
+      },
+    );
+  });
+  if (kind.kind !== 'pairs') return <></>;
   // Keyword arguments are named; a dictionary maps one thing to another.
   const between = pairsJoiner(parameter);
   const described = describe(parameter);
   // An entry of pairs is taken away; nothing is added after it, a faint word adds one at the end.
   const entryActions = actionsOf('entry');
-  /** Puts a new entry in the document once both sides are known: an expression may wait as a hole. */
-  const send = (key: ValueRequest | null, value: ValueRequest | null): void => {
-    const held = value ?? (canBeLeftUnpicked(kind.value) ? HOLE : null);
-    if (key === null || held === null) {
-      drafts.set(draftAt, { kind: 'entry', key, value, place: { step: step.id, path } });
-      return;
-    }
-    drafts.clear(draftAt);
-    if (argument === undefined) {
-      void edits.setArgument(path, { kind: 'pairs', entries: [{ key, value: held }] });
-    } else {
-      void edits.insertEntry(path, entries.length, key, held);
-    }
+  /** Picks `request` for `side` of the entry numbered `id`. */
+  const pick = (id: number, side: Side, request: ValueRequest): void => {
+    change((before) => pickSide(before, id, side, request));
   };
   return (
     <>
@@ -954,15 +995,18 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
           </Piece>
         );
       })}
-      {draft?.kind === 'entry' && (
-        // An entry with a side still to be picked is not in the document: it waits here.
+      {waiting.map((entry, at) => (
+        // An entry with a side still to be picked is not in the document: it waits here, and
+        // shows what has been picked on it.
         <Piece
+          key={`waiting-${entry.id}`}
           remove={
-            entryActions.remove
+            // One sent stays until the engine answers, since the document may yet take it.
+            entryActions.remove && entry.state !== 'sending'
               ? {
                   label: 'Remove this entry',
                   onPress: () => {
-                    drafts.clear(draftAt);
+                    change((before) => dropEntry(before, entry.id));
                   },
                 }
               : null
@@ -972,30 +1016,30 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
           <OneDrawing
             kind={kind.key}
             parameter={parameter}
-            argument={undefined}
+            argument={waitingArgument(entry.key)}
             path={null}
             describedAs={`${described}, the name`}
             around={around}
             names
-            openId={freshKey(step.id, under(path, keySegment(entries.length)))}
+            openId={freshKey(step.id, under(path, keySegment(entries.length + at)))}
             onSet={(request) => {
-              send(request, draft.value);
+              pick(entry.id, 'key', request);
             }}
           />
           <Word>{between}</Word>
           <OneDrawing
             kind={kind.value}
             parameter={parameter}
-            argument={undefined}
+            argument={waitingArgument(entry.value)}
             path={null}
             describedAs={`${described}, what it holds`}
             around={around}
             onSet={(request) => {
-              send(draft.key, request);
+              pick(entry.id, 'value', request);
             }}
           />
         </Piece>
-      )}
+      ))}
       <Block
         label="+"
         tone="ink"
@@ -1003,13 +1047,8 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
         waits
         describedAs={`Add one to ${parameter.shown}`}
         onPress={() => {
-          fresh.mark(freshKey(step.id, under(path, keySegment(entries.length))));
-          drafts.set(draftAt, {
-            kind: 'entry',
-            key: null,
-            value: null,
-            place: { step: step.id, path },
-          });
+          fresh.mark(freshKey(step.id, under(path, keySegment(entries.length + waiting.length))));
+          change(beginEntry);
         }}
       />
     </>
