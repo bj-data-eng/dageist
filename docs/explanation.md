@@ -704,8 +704,9 @@ The catalogue is checked against the
 Every item there is either an entry or on a list of items left out, with the
 reason: deprecated, taking a Python function, meaningful only with a Python
 object, never offered because it is not an operation a step could use (such
-as running a query or printing a plan), or not yet catalogued. When Polars
-moves, refreshing the audit makes that test name every item that changed.
+as running a query, printing a plan or saying what an expression is), or not
+yet catalogued. When Polars moves, refreshing the audit makes that test name
+every item that changed.
 
 ### The Omitted Forms
 

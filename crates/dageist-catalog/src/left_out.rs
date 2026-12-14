@@ -16,8 +16,9 @@ pub enum Reason {
     PythonObject,
     /// It is not an operation a step could use, and never will be: it only
     /// raises, is Python's own syntax for an operation that has its own entry,
-    /// returns what it is given, or runs, reads or shows a query, which the
-    /// host does itself. Each such item is justified where `LEFT_OUT` lists it.
+    /// returns what it is given, or runs, reads or shows a query or an
+    /// expression, which the host does itself. Each such item is justified
+    /// where `LEFT_OUT` lists it.
     NeverOffered,
     /// It could be offered but is not yet. The list of these shrinks as the
     /// catalogue grows, so its length measures how far the catalogue is from
@@ -62,8 +63,8 @@ pub fn left_out() -> &'static [LeftOut] {
 //   a `TypeError`: a lazy frame has no value to compare until it is collected.
 // - `LazyFrame.__contains__` is Python's `in`: it asks whether a column name is in the
 //   schema and gives a bool, not a table or an expression.
-// - `LazyFrame.__getitem__` is Python's subscript syntax for `LazyFrame.slice`, which
-//   is the item to catalogue for that operation; it supports no other subscript.
+// - `LazyFrame.__getitem__` is Python's subscript syntax for `LazyFrame.slice`, which has its
+//   own entry; it supports no other subscript.
 // - `LazyFrame.clone` and `LazyFrame.lazy` return the frame they are given, unchanged.
 // - `LazyFrame.collect`, `collect_async`, `collect_batches`, `execute`, and
 //   `polars.collect_all` and `collect_all_async` run a query and hand the rows to
@@ -72,6 +73,25 @@ pub fn left_out() -> &'static [LeftOut] {
 //   schema, which the host reads itself to know what each step gives.
 // - `LazyFrame.explain`, `show`, `show_graph`, `inspect` and `polars.explain_all` print,
 //   draw or describe a plan or its rows and leave the table as it was.
+// - `LazyFrame.describe` runs a query and hands Python a table of statistics of its rows, and
+//   `LazyFrame.remote` hands a query to a client that exists in Python alone, which runs it on a
+//   cluster.
+// - `LazyFrame.serialize` and `Expr.meta.serialize` give a plan or an expression as bytes or text
+//   for Python to keep, or write it to a file. A workspace keeps a step document itself.
+// - The readers of `Expr.meta` give Python a value that says what an expression is, and not an
+//   expression: `eq` and `ne`, with `__eq__` and `__ne__`, Python's `==` and `!=` for them, say
+//   whether two expressions are the same; `has_multiple_outputs`, `is_column`,
+//   `is_column_selection`, `is_known_length`, `is_length_preserving`, `is_literal`,
+//   `is_regex_projection`, `is_row_separable` and `is_scalar` give a bool; `output_name` gives a
+//   name, and where the schema decides it raises or, if asked not to, gives none, `root_names` the
+//   names of the columns an expression reads and `pop` the inputs of its last call, the expression
+//   the call follows and those it is given. Python works each out when it is called, so a step
+//   would see only the value. The walk reads an expression itself to know what each step gives.
+// - `Expr.meta.tree_format` and `show_graph` print or draw an expression, or give its text, as
+//   `LazyFrame.explain` and `show_graph` do a plan.
+// - `Expr.meta.as_expression` returns the expression it is given, unchanged.
+// - `Expr.inspect` prints the values of an expression and gives them back as they were, as
+//   `LazyFrame.inspect` does the rows of a table. Python builds it from a Python function.
 // - The dunder methods of `Expr` are Python's operator syntax, `+`, `~`, `<` and the rest. Each
 //   spells an operation that has its own entry, and offering both would show one operation
 //   twice:
@@ -231,7 +251,7 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.ext.storage", Reason::NotYetCatalogued),
     LeftOut::new("Expr.ext.to", Reason::NotYetCatalogued),
     LeftOut::new("Expr.hist", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.inspect", Reason::NotYetCatalogued),
+    LeftOut::new("Expr.inspect", Reason::NeverOffered),
     LeftOut::new("Expr.interpolate", Reason::NotYetCatalogued),
     LeftOut::new("Expr.interpolate_by", Reason::NotYetCatalogued),
     LeftOut::new("Expr.item", Reason::NotYetCatalogued),
@@ -250,27 +270,27 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.map.values", Reason::NotYetCatalogued),
     LeftOut::new("Expr.map_batches", Reason::TakesPythonFunction),
     LeftOut::new("Expr.map_elements", Reason::TakesPythonFunction),
-    LeftOut::new("Expr.meta.__eq__", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.meta.__ne__", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.meta.as_expression", Reason::NotYetCatalogued),
+    LeftOut::new("Expr.meta.__eq__", Reason::NeverOffered),
+    LeftOut::new("Expr.meta.__ne__", Reason::NeverOffered),
+    LeftOut::new("Expr.meta.as_expression", Reason::NeverOffered),
     LeftOut::new("Expr.meta.as_selector", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.meta.eq", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.meta.has_multiple_outputs", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.meta.is_column", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.meta.is_column_selection", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.meta.is_known_length", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.meta.is_length_preserving", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.meta.is_literal", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.meta.is_regex_projection", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.meta.is_row_separable", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.meta.is_scalar", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.meta.ne", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.meta.output_name", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.meta.pop", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.meta.root_names", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.meta.serialize", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.meta.show_graph", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.meta.tree_format", Reason::NotYetCatalogued),
+    LeftOut::new("Expr.meta.eq", Reason::NeverOffered),
+    LeftOut::new("Expr.meta.has_multiple_outputs", Reason::NeverOffered),
+    LeftOut::new("Expr.meta.is_column", Reason::NeverOffered),
+    LeftOut::new("Expr.meta.is_column_selection", Reason::NeverOffered),
+    LeftOut::new("Expr.meta.is_known_length", Reason::NeverOffered),
+    LeftOut::new("Expr.meta.is_length_preserving", Reason::NeverOffered),
+    LeftOut::new("Expr.meta.is_literal", Reason::NeverOffered),
+    LeftOut::new("Expr.meta.is_regex_projection", Reason::NeverOffered),
+    LeftOut::new("Expr.meta.is_row_separable", Reason::NeverOffered),
+    LeftOut::new("Expr.meta.is_scalar", Reason::NeverOffered),
+    LeftOut::new("Expr.meta.ne", Reason::NeverOffered),
+    LeftOut::new("Expr.meta.output_name", Reason::NeverOffered),
+    LeftOut::new("Expr.meta.pop", Reason::NeverOffered),
+    LeftOut::new("Expr.meta.root_names", Reason::NeverOffered),
+    LeftOut::new("Expr.meta.serialize", Reason::NeverOffered),
+    LeftOut::new("Expr.meta.show_graph", Reason::NeverOffered),
+    LeftOut::new("Expr.meta.tree_format", Reason::NeverOffered),
     LeftOut::new("Expr.meta.undo_aliases", Reason::NotYetCatalogued),
     LeftOut::new("Expr.name.map", Reason::TakesPythonFunction),
     LeftOut::new("Expr.name.map_fields", Reason::TakesPythonFunction),
@@ -303,7 +323,7 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("LazyFrame.collect_batches", Reason::NeverOffered),
     LeftOut::new("LazyFrame.collect_schema", Reason::NeverOffered),
     LeftOut::new("LazyFrame.columns", Reason::NeverOffered),
-    LeftOut::new("LazyFrame.describe", Reason::NotYetCatalogued),
+    LeftOut::new("LazyFrame.describe", Reason::NeverOffered),
     LeftOut::new("LazyFrame.deserialize", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.dtypes", Reason::NeverOffered),
     LeftOut::new("LazyFrame.execute", Reason::NeverOffered),
@@ -320,10 +340,10 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("LazyFrame.merge_sorted", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.pipe", Reason::TakesPythonFunction),
     LeftOut::new("LazyFrame.pipe_with_schema", Reason::TakesPythonFunction),
-    LeftOut::new("LazyFrame.remote", Reason::NotYetCatalogued),
+    LeftOut::new("LazyFrame.remote", Reason::NeverOffered),
     LeftOut::new("LazyFrame.rolling", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.schema", Reason::NeverOffered),
-    LeftOut::new("LazyFrame.serialize", Reason::NotYetCatalogued),
+    LeftOut::new("LazyFrame.serialize", Reason::NeverOffered),
     LeftOut::new("LazyFrame.set_sorted", Reason::NotYetCatalogued),
     LeftOut::new("LazyFrame.show", Reason::NeverOffered),
     LeftOut::new("LazyFrame.show_graph", Reason::NeverOffered),

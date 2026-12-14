@@ -41,8 +41,10 @@
 //!
 //! What the axes leave out, and why:
 //!
-//! - `LazyFrame.describe`, `fill_null`, `shift`, `cast`, `top_k`, `bottom_k` and `unique`, which the
-//!   issue leaves for their own batches;
+//! - `fill_null`, `shift`, `cast`, `top_k`, `bottom_k` and `unique`, which the issue leaves for
+//!   their own batches;
+//! - `LazyFrame.describe`, which is never offered, as it runs the query and hands Python a table
+//!   of statistics of its rows;
 //! - a table of no column, from the grids of the columns, which have none to cross: its own grid
 //!   holds that each aggregate gives one row of no column, and the other grids hold every dtype;
 //! - Python's `ddof` outside a byte, which Python refuses as it turns the number into one: the
