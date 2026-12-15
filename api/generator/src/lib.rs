@@ -1596,7 +1596,7 @@ mod tests {
 
     /// Lays out a workspace whose release package depends on `dep`, a crate
     /// outside the workspace, as a registry crate is. The release turns on
-    /// `wanted`; `dep` turns on `base` by default; nothing turns on `unwanted`.
+    /// `wanted`; `dep` turns on `base` by default; no package turns on `unwanted`.
     /// `extra_member` adds a second member that turns on what it names.
     fn dependency_fixture(name: &str, extra_member: Option<&str>) -> TempFixture {
         let fixture = TempFixture::new(name);
@@ -1891,7 +1891,7 @@ mod tests {
 
     #[test]
     fn a_package_compiled_twice_with_different_features_is_two_units() {
-        // The program's digest uses nothing; the build-time copy of it uses block-buffer.
+        // The program's digest uses no other package; the build-time copy of it uses block-buffer.
         let graph = parse_graph(concat!(
             "0app v0.1.0|\n",
             "1digest v0.10.7|alloc\n",
@@ -3020,7 +3020,7 @@ mod tests {
     }
 
     #[test]
-    fn the_python_reader_leaves_out_only_branches_an_unset_flag_cannot_take() {
+    fn the_python_reader_leaves_out_only_branches_an_unset_parameter_cannot_take() {
         let fixture = python_fixture();
         fixture.file(
             "functions/__init__.py",

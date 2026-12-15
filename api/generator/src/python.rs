@@ -558,7 +558,7 @@ fn trace_items(
     }
 }
 
-/// Reads binding source files, given as their text. A binding type's methods
+/// Reads binding source files, given as their contents. A binding type's methods
 /// may be spread over several files, and each can call the others on `self`.
 pub fn read_binding_sources(sources: &[String], api: &RustApi) -> Result<Binding, String> {
     let files = sources
