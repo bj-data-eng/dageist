@@ -82,7 +82,7 @@ fn every_dtype() -> Vec<DataType> {
 }
 
 #[test]
-fn shift_moves_every_column_one_row_down_and_leaves_the_places_it_left_null() {
+fn shift_moves_every_column_one_row_down_and_leaves_the_rows_it_left_null() {
     let frame = stepped("LazyFrame.shift", &none());
     assert_eq!(dtypes(&frame), every_dtype());
     assert_eq!(integers(&frame, "i"), [None, Some(1), None, Some(3)]);
@@ -96,7 +96,7 @@ fn shift_moves_every_column_one_row_down_and_leaves_the_places_it_left_null() {
 }
 
 #[test]
-fn shift_by_a_negative_count_moves_up_and_by_more_than_the_rows_leaves_nothing() {
+fn shift_by_a_negative_count_moves_up_and_by_more_than_the_rows_leaves_only_nulls() {
     let up = stepped("LazyFrame.shift", &Arguments::new().with("n", number(-1)));
     assert_eq!(integers(&up, "i"), [None, Some(3), None, None]);
     assert_eq!(floats(&up, "f"), [None, None, Some(2.5), None]);
@@ -110,7 +110,7 @@ fn shift_by_a_negative_count_moves_up_and_by_more_than_the_rows_leaves_nothing()
 /// Python's `shift(2, fill_value=0)` of the numbers: the vacated rows are filled with a zero
 /// of the column's own dtype.
 #[test]
-fn shift_fills_the_places_with_the_value_in_the_dtype_of_each_column() {
+fn shift_fills_the_vacated_rows_with_the_value_in_the_dtype_of_each_column() {
     let numbers = table().select([col("i"), col("f"), col("u")]);
     let given = Arguments::new()
         .with("n", number(2))
@@ -185,7 +185,7 @@ fn a_number_fills_only_the_columns_of_its_own_dtype_where_the_supertype_is_unset
 
 /// A float fills a column of integers by making it a column of floats, as Python's does.
 #[test]
-fn a_number_with_a_fraction_makes_a_column_of_whole_numbers_one_of_floats() {
+fn a_float_makes_a_column_of_integers_one_of_floats() {
     let given = Arguments::new()
         .with("value", expression_arg(lit(0.5_f64)))
         .with_bare("value", [Some(Scalar::Fraction)]);
@@ -211,7 +211,7 @@ fn a_number_with_a_fraction_makes_a_column_of_whole_numbers_one_of_floats() {
 }
 
 #[test]
-fn a_flag_fills_only_the_columns_of_flags() {
+fn a_boolean_fills_only_the_columns_of_booleans() {
     let given = Arguments::new()
         .with("value", expression_arg(lit(true)))
         .with_bare("value", [Some(Scalar::Flag)]);
@@ -376,7 +376,7 @@ fn clear_refuses_a_count_below_zero_before_it_builds_a_table() {
 /// bare, so it fills every column, each in the supertype of its dtype and a Boolean, where the bare
 /// `True` fills the columns of Booleans alone.
 #[test]
-fn a_flag_given_a_dtype_fills_every_column_as_an_expression_does() {
+fn a_boolean_given_a_dtype_fills_every_column_as_an_expression_does() {
     let typed = function(
         "polars.lit",
         &Arguments::new()
@@ -606,7 +606,7 @@ fn unique_gives_its_table_the_schema_it_was_given() {
 /// number or a Boolean written bare with `cannot turn 'int' into selector`, where a literal given a
 /// dtype is an expression it takes.
 #[test]
-fn unique_refuses_a_key_that_is_a_number_or_a_flag_written_bare() {
+fn unique_refuses_a_key_that_is_a_number_or_a_boolean_written_bare() {
     for (key, scalar, python) in [
         (lit(1), Scalar::Whole, "int"),
         (lit(1.5_f64), Scalar::Fraction, "float"),

@@ -150,7 +150,7 @@ fn max_and_min_are_the_largest_and_smallest_of_every_column_in_its_dtype() {
 /// The mean of an integer, a Boolean and a date is a float, a Boolean's share of true and a date's
 /// `Datetime`, and the mean of a string is a null `String`.
 #[test]
-fn mean_and_median_are_floats_and_moments_and_a_null_of_text() {
+fn mean_and_median_are_floats_and_datetimes_and_a_null_string() {
     assert_answers(
         "LazyFrame.mean",
         &none(),
@@ -180,7 +180,7 @@ fn mean_and_median_are_floats_and_moments_and_a_null_of_text() {
 /// The sum of a Boolean counts the true ones into a `UInt32`, that of a date is a null of the date,
 /// and that of a `Duration` is a `Duration`.
 #[test]
-fn sum_counts_the_true_flags_and_leaves_a_date_and_a_text_null() {
+fn sum_counts_the_true_booleans_and_leaves_a_date_and_a_string_null() {
     assert_answers(
         "LazyFrame.sum",
         &none(),
@@ -216,7 +216,7 @@ fn ddof(number: i64) -> Arguments {
 /// `ddof` is the count the divisor is less than: the variance of `i` is 7 where it is 1, 5.25 where
 /// it is 0 and 21 where it is 3, and `std` is its square root. A date and a `Duration` have none.
 #[test]
-fn std_and_var_divide_by_the_count_less_ddof_and_leave_a_date_and_a_text_null() {
+fn std_and_var_divide_by_the_count_less_ddof_and_leave_a_date_and_a_string_null() {
     let answers = |i: f64, f: f64, b: f64| {
         [
             (DataType::Float64, Some(i)),
@@ -491,7 +491,7 @@ fn every_step_over_a_table_of_no_column_gives_the_one_row_python_gives() {
 /// itself from 32 bits up, as Python 2.2.0 gives for a column of `1, 0, 1` of each width: `Int8`,
 /// `Int16`, `UInt8` and `UInt16` give `Int64`, and `Int32`, `Int64`, `UInt32` and `UInt64` stay.
 #[test]
-fn sum_widens_the_whole_numbers_below_32_bits_and_keeps_the_wider_ones() {
+fn sum_widens_the_integers_below_32_bits_and_keeps_the_wider_ones() {
     let widths = [
         ("i8", DataType::Int8, DataType::Int64),
         ("i16", DataType::Int16, DataType::Int64),

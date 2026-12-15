@@ -50,7 +50,7 @@ fn some_text(text: &str) -> Option<String> {
 /// values -1, a null, 5 and the lowest, `UInt64` 18446744073709551615, a null, 5 and
 /// 9223372036854775808, by `signed=False` and by `dtype=pl.UInt64` alike, and keeps the null.
 #[test]
-fn the_bits_of_a_negative_whole_number_are_an_unsigned_one() {
+fn the_bits_of_a_negative_integer_are_an_unsigned_one() {
     let values = || Series::new("a".into(), [Some(-1_i64), None, Some(5), Some(i64::MIN)]);
     let expected = [
         Some(u64::MAX),
@@ -73,7 +73,7 @@ fn the_bits_of_a_negative_whole_number_are_an_unsigned_one() {
 /// `signed=True` and by `dtype=pl.Int8`, and, of the `UInt64` values 2^64 - 1, 2^63 and a null,
 /// `Int64` -1, the lowest and a null.
 #[test]
-fn the_bits_of_an_unsigned_whole_number_are_a_signed_one() {
+fn the_bits_of_an_unsigned_integer_are_a_signed_one() {
     let small = || Series::new("a".into(), [Some(255_u8), Some(128), Some(127), None]);
     for arguments in [signed(true), dtype(DataType::Int8)] {
         let result = reinterpreted(small(), &arguments);
@@ -99,7 +99,7 @@ fn the_bits_of_an_unsigned_whole_number_are_a_signed_one() {
 /// the `Float32` values 1.5, -2.5 and a null, `Int32` 1069547520, -1071644672 and a null, and
 /// `UInt32` 1069547520, 3223322624 and a null.
 #[test]
-fn the_bits_of_a_float_are_a_whole_number_of_its_width_and_back() {
+fn the_bits_of_a_float_are_an_integer_of_its_width_and_back() {
     let floats = || Series::new("a".into(), [Some(1.5_f64), Some(-1.5), Some(0.0), None]);
     let result = reinterpreted(floats(), &dtype(DataType::Int64));
     assert_eq!(result.dtype(), &DataType::Int64);
@@ -178,7 +178,7 @@ fn signed_leaves_a_float_as_it_is() {
 /// `UInt128` 340282366920938463463374607431768211455, 1 and a null by `signed=False`, and, of the
 /// `UInt128` values 2^128 - 1 and a null, `Int128` -1 and a null by `dtype=pl.Int128`.
 #[test]
-fn the_widest_whole_numbers_are_each_the_bits_of_the_other() {
+fn the_widest_integers_are_each_the_bits_of_the_other() {
     let signed_values = Series::new("a".into(), [Some(-1_i64), Some(1), None])
         .cast(&DataType::Int128)
         .expect("a cast");
@@ -209,7 +209,7 @@ fn the_widest_whole_numbers_are_each_the_bits_of_the_other() {
 /// -300 by `dtype=pl.Int128`, and the same `Decimal(10, 2)` values by `signed=False` and by
 /// `signed=True`.
 #[test]
-fn a_decimal_is_its_unscaled_value_as_a_whole_number() {
+fn a_decimal_is_its_unscaled_value_as_an_integer() {
     let decimals = || {
         Series::new("a".into(), [Some(1_i64), None, Some(-3)])
             .cast(&DataType::Decimal(10, 2))

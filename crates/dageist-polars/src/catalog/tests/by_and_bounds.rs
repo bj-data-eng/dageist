@@ -187,7 +187,7 @@ fn top_k_by_and_bottom_k_by_give_five_rows_where_no_count_is_given() {
 /// `[false, false]` gives 50 and `[true, false]` 10, `[false, true]` 60 and `[true, true]` 20, and
 /// the lowest are 20, 60, 10 and 50. One Boolean is the Boolean of every key.
 #[test]
-fn top_k_by_and_bottom_k_by_rank_by_a_list_of_keys_each_with_its_flag() {
+fn top_k_by_and_bottom_k_by_rank_by_a_list_of_keys_each_with_its_boolean() {
     let frame = df!(
         "x" => [10_i64, 20, 30, 40, 50, 60],
         "b1" => [1_i64, 1, 2, 2, 3, 3],
@@ -243,7 +243,7 @@ fn top_k_by_and_bottom_k_by_rank_by_a_list_of_keys_each_with_its_flag() {
 /// Boolean that is not set: Python refuses them, so the builder does too. A list of no key is a
 /// call, which Python passes on to Polars as it is.
 #[test]
-fn top_k_by_and_bottom_k_by_refuse_keys_and_flags_that_do_not_pair() {
+fn top_k_by_and_bottom_k_by_refuse_keys_and_booleans_that_do_not_pair() {
     let one = Arguments::new()
         .with("by", expression_arg(col("by")))
         .with("k", expression_arg(lit(1)));
@@ -481,7 +481,7 @@ fn dot_adds_up_the_products_of_the_values() {
 /// not there has none, and a null is looked for as a value, so the first null of 1, null, 3, null
 /// is at 1.
 #[test]
-fn index_of_gives_the_place_of_the_first_row_that_holds_the_value() {
+fn index_of_gives_the_index_of_the_first_row_that_holds_the_value() {
     let frame = df!(
         "x" => [10_i64, 20, 30, 20],
         "n" => [Some(1_i64), None, Some(3), None],

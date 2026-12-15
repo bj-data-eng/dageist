@@ -39,14 +39,14 @@ fn nothing() -> Argument {
 }
 
 #[test]
-fn a_list_of_whole_numbers_is_a_list_of_whole_numbers_of_64_bits() {
+fn a_list_of_integers_is_a_list_of_integers_of_64_bits() {
     let (dtype, value) = selected(&listed(vec![whole(1), whole(2), whole(3)], None));
     assert_eq!(dtype, DataType::List(Box::new(DataType::Int64)));
     assert_eq!(value, "[1, 2, 3]");
 }
 
 #[test]
-fn a_list_of_numbers_with_a_fraction_is_a_list_of_floats_of_64_bits() {
+fn a_list_of_floats_is_a_list_of_floats_of_64_bits() {
     let (dtype, value) = selected(&listed(
         vec![Argument::Float(1.5), Argument::Float(2.0)],
         None,
@@ -69,7 +69,7 @@ fn the_first_element_that_is_no_null_types_the_list_and_a_null_is_kept() {
 }
 
 #[test]
-fn a_list_of_nothing_is_a_list_of_nulls() {
+fn an_empty_list_is_a_list_of_the_dtype_null() {
     let (dtype, value) = selected(&listed(vec![], None));
     assert_eq!(dtype, DataType::List(Box::new(DataType::Null)));
     assert_eq!(value, "[]");
@@ -123,7 +123,7 @@ fn a_dtype_that_is_not_of_a_list_is_refused_and_so_is_a_value_it_cannot_hold() {
 }
 
 #[test]
-fn a_list_typed_in_stays_one_value_beside_the_rows() {
+fn a_list_literal_stays_one_value_beside_the_rows() {
     let frame = df!("x" => [10_i64, 20, 30]).expect("a table").lazy();
     let built = function("polars.lit", &listed(vec![whole(1), whole(2)], None)).expect("builds");
     let out = run(frame.select([built.alias("out")]));
@@ -165,7 +165,7 @@ fn flag(value: bool) -> Argument {
 }
 
 #[test]
-fn a_flag_is_read_as_the_whole_number_it_counts_where_the_dtype_is_a_whole_number() {
+fn a_boolean_is_read_as_the_integer_it_counts_where_the_dtype_is_an_integer() {
     let series = elements(vec![flag(true), whole(2), flag(false)], DataType::Int8);
     assert_eq!(
         series.i8().expect("8-bit").iter().collect::<Vec<_>>(),
@@ -174,7 +174,7 @@ fn a_flag_is_read_as_the_whole_number_it_counts_where_the_dtype_is_a_whole_numbe
 }
 
 #[test]
-fn a_whole_number_a_dtype_cannot_hold_is_refused_and_one_it_holds_at_its_edge_is_not() {
+fn an_integer_a_dtype_cannot_hold_is_refused_and_one_it_holds_at_its_edge_is_not() {
     let int8 = |value| refused(vec![whole(value)], DataType::Int8);
     assert!(!int8(127) && !int8(-128));
     assert!(int8(128) && int8(-129));
@@ -187,7 +187,7 @@ fn a_whole_number_a_dtype_cannot_hold_is_refused_and_one_it_holds_at_its_edge_is
 }
 
 #[test]
-fn a_whole_number_or_a_flag_is_read_as_a_number_with_a_fraction_that_rounds_to_its_dtype() {
+fn an_integer_or_a_boolean_is_read_as_a_float_that_rounds_to_its_dtype() {
     let wide = elements(
         vec![whole(16_777_217), Argument::Float(0.5), flag(true)],
         DataType::Float32,
@@ -203,7 +203,7 @@ fn a_whole_number_or_a_flag_is_read_as_a_number_with_a_fraction_that_rounds_to_i
 }
 
 #[test]
-fn a_date_a_moment_and_a_time_are_whole_numbers_or_the_texts_they_are_read_from_and_never_both() {
+fn a_date_a_datetime_and_a_time_are_integers_or_the_strings_they_are_parsed_from_and_never_both() {
     let days = elements(vec![whole(1), flag(true)], DataType::Date);
     assert_eq!(format!("{}", days.get(0).expect("a day")), "1970-01-02");
     assert_eq!(format!("{}", days.get(1).expect("a day")), "1970-01-02");
@@ -262,7 +262,7 @@ fn a_date_a_moment_and_a_time_are_whole_numbers_or_the_texts_they_are_read_from_
 /// order, "01:02:03" beside "01:02" raises, and "2020-01-06" beside "2020-01-06T01:02:03" is
 /// parsed by a naive or a zoned `Datetime`.
 #[test]
-fn a_text_that_follows_another_pattern_than_the_first_is_refused_not_made_a_null() {
+fn a_string_that_follows_another_pattern_than_the_first_is_refused_not_made_a_null() {
     let berlin = DataType::Datetime(
         TimeUnit::Microseconds,
         TimeZone::opt_try_new(Some("Europe/Berlin")).expect("a zone"),
@@ -329,7 +329,7 @@ fn a_text_that_follows_another_pattern_than_the_first_is_refused_not_made_a_null
 }
 
 #[test]
-fn a_length_of_time_is_whole_numbers_of_its_unit_and_no_text_is_read_as_one() {
+fn a_duration_is_integers_of_its_time_unit_and_no_string_is_parsed_as_one() {
     let micro = elements(vec![whole(1)], DataType::Duration(TimeUnit::Microseconds));
     assert_eq!(format!("{}", micro.get(0).expect("a length")), "1µs");
     let nano = elements(vec![whole(1)], DataType::Duration(TimeUnit::Nanoseconds));
@@ -341,7 +341,7 @@ fn a_length_of_time_is_whole_numbers_of_its_unit_and_no_text_is_read_as_one() {
 }
 
 #[test]
-fn flags_and_texts_are_held_only_by_their_own_dtype() {
+fn booleans_and_strings_are_held_only_by_their_own_dtype() {
     let flags = elements(vec![flag(true), nothing()], DataType::Boolean);
     assert_eq!(
         flags.get(1).expect("a null"),
@@ -355,7 +355,7 @@ fn flags_and_texts_are_held_only_by_their_own_dtype() {
 }
 
 #[test]
-fn a_whole_number_or_a_flag_after_a_number_with_a_fraction_is_read_as_one_with_a_fraction() {
+fn an_integer_or_a_boolean_after_a_float_is_read_as_a_float() {
     let (dtype, value) = selected(&listed(
         vec![Argument::Float(1.5), whole(2), flag(true)],
         None,
@@ -373,7 +373,7 @@ fn a_whole_number_or_a_flag_after_a_number_with_a_fraction_is_read_as_one_with_a
 }
 
 #[test]
-fn a_flag_that_is_off_is_zero_beside_numbers_with_a_fraction() {
+fn a_boolean_that_is_off_is_zero_beside_floats() {
     let (dtype, value) = selected(&listed(
         vec![Argument::Float(1.5), flag(false), whole(2)],
         None,
@@ -383,7 +383,7 @@ fn a_flag_that_is_off_is_zero_beside_numbers_with_a_fraction() {
 }
 
 #[test]
-fn an_element_python_cannot_read_is_named_by_the_kind_found() {
+fn an_element_python_cannot_read_is_named_by_the_type_found() {
     for (items, said) in [
         (vec![whole(1), text("a")], "found value of type String"),
         (
@@ -406,7 +406,7 @@ fn an_element_python_cannot_read_is_named_by_the_kind_found() {
 }
 
 #[test]
-fn a_null_beside_elements_of_more_than_one_kind_is_refused_whatever_their_order() {
+fn a_null_beside_elements_of_more_than_one_type_is_refused_whatever_their_order() {
     for items in [
         vec![Argument::Flag(Some(true)), whole(1), nothing()],
         vec![nothing(), whole(1), Argument::Float(1.5)],

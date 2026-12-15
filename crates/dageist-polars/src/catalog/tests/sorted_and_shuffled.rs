@@ -62,7 +62,7 @@ fn marked(expression: &Expr) -> (Option<bool>, Option<bool>) {
 /// ways of giving two Booleans that are not `None` give four claims, each different from the
 /// others.
 #[test]
-fn set_sorted_marks_the_values_with_both_flags_as_python_passes_them() {
+fn set_sorted_marks_the_values_with_both_booleans_as_python_passes_them() {
     let words = [None, Some(false), Some(true)];
     for descending in words {
         for nulls_last in words {
@@ -130,7 +130,7 @@ fn set_sorted_gives_the_values_as_they_are() {
 
 /// An argument that is not a Boolean is refused by the builder, as for every Boolean.
 #[test]
-fn set_sorted_refuses_a_flag_that_is_no_flag() {
+fn set_sorted_refuses_an_argument_that_is_no_boolean() {
     for name in ["descending", "nulls_last"] {
         let refused = method(
             "Expr.set_sorted",
@@ -213,7 +213,7 @@ fn shuffle_builds_no_seed_where_none_is_given_and_the_seed_where_one_is() {
 /// which the walk refuses before it, and the largest integer a document holds is taken. A seed that
 /// is no integer is refused too.
 #[test]
-fn shuffle_refuses_a_seed_that_is_no_unsigned_whole_number() {
+fn shuffle_refuses_a_seed_that_is_no_unsigned_integer() {
     let seeded = |seed: Argument| Arguments::new().with("seed", seed);
     let refused = method("Expr.shuffle", col("a"), &seeded(Argument::Integer(-1)));
     assert!(matches!(

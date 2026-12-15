@@ -308,7 +308,7 @@ fn counted(frame: &DataFrame, name: &str) -> Vec<Option<i64>> {
 /// given, and a date counts its days in it, at 86400000 of a millisecond, a thousand million times
 /// as many nanoseconds and a time zone it is given as well.
 #[test]
-fn cast_gives_a_moment_and_a_length_of_time_the_unit_and_the_zone_it_is_given() {
+fn cast_gives_a_datetime_and_a_duration_the_unit_and_the_zone_it_is_given() {
     use polars::prelude::{TimeUnit, TimeZone};
     let table = || {
         DataFrame::new(
@@ -368,7 +368,7 @@ fn cast_gives_a_moment_and_a_length_of_time_the_unit_and_the_zone_it_is_given() 
 /// pl.List(pl.Int64)})` of the lists of strings `["a", "b"]`, none, `[]` and `["c"]` is refused
 /// where it is strict and gives lists of as many nulls where it is not.
 #[test]
-fn cast_gives_a_list_the_element_dtype_it_is_given_and_refuses_the_text_that_is_no_number() {
+fn cast_gives_a_list_the_inner_dtype_it_is_given_and_refuses_the_string_that_is_no_number() {
     let list_of = |element: DataType| DataType::List(Box::new(element));
     let text_of = |values: &[&str]| Series::new("".into(), values.to_vec());
     let frame = run(cast(
@@ -520,7 +520,7 @@ fn explode_gives_a_null_list_no_row_where_keep_nulls_is_false() {
 /// Python's `explode("l", empty_as_null=True, keep_nulls=False)`: the empty list keeps its row as a
 /// null, and the null list has none.
 #[test]
-fn explode_reads_the_two_flags_together() {
+fn explode_reads_the_two_booleans_together() {
     let frame = run(exploded(
         &Arguments::new()
             .with("columns", columns(&["l"]))
@@ -614,7 +614,7 @@ fn explode_takes_an_array_as_a_list_of_its_width() {
 /// Python's `explode("k")` of integers: Polars refuses a column that is no list or array at
 /// execution, and takes it where the table is empty.
 #[test]
-fn explode_refuses_a_column_that_is_no_list_where_a_row_runs_it_and_takes_it_where_none_does() {
+fn explode_refuses_a_column_that_is_no_list_at_execution_and_takes_it_where_the_table_is_empty() {
     let given = Arguments::new().with("columns", columns(&["k"]));
     let refused = refusal(exploded(&given));
     assert!(refused.contains("`explode` operation not supported for dtype `i64`"));
@@ -763,7 +763,7 @@ fn unpivot_keeps_the_index_and_names_the_two_columns_it_adds_as_given() {
 /// Python's `unpivot(index="k")`: every column that is not an index is on, and a string among
 /// them makes the values strings.
 #[test]
-fn unpivot_with_no_on_takes_every_column_that_is_no_index_and_a_text_makes_the_values_text() {
+fn unpivot_with_no_on_takes_every_column_that_is_no_index_and_a_string_makes_the_values_strings() {
     let frame = unpivoted(wide(), &Arguments::new().with("index", columns(&["k"])));
     assert_eq!(
         dtypes(&frame),

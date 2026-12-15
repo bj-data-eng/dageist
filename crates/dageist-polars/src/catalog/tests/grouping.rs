@@ -85,7 +85,7 @@ fn whole(frame: &DataFrame, name: &str) -> Vec<Option<i64>> {
 }
 
 #[test]
-fn agg_gives_the_keys_then_each_aggregate_named_as_its_chain_or_its_key() {
+fn agg_gives_the_keys_then_each_aggregate_named_as_its_expression_or_its_key() {
     let given = arguments(
         "LazyGroupBy.agg",
         vec![

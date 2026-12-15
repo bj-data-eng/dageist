@@ -53,7 +53,7 @@ fn a_duration_string_is_whole_amounts_of_units_and_is_refused_in_the_words_polar
 }
 
 #[test]
-fn a_duration_that_is_read_is_still_refused_where_the_method_cannot_cut_or_round_by_it() {
+fn a_duration_that_is_parsed_is_still_refused_where_the_method_cannot_truncate_or_round_by_it() {
     // A period is no negative length, which Polars says of the method it is given to; a move is
     // by a length that may be negative.
     assert_eq!(
@@ -98,7 +98,7 @@ fn what_a_method_refuses_of_a_duration_depends_on_the_dtype_of_what_it_is_given_
 }
 
 #[test]
-fn a_length_of_nanoseconds_is_read_of_a_moment_counted_in_them_and_refused_in_polars_words_of_others()
+fn a_duration_of_nanoseconds_is_parsed_for_a_datetime_counted_in_them_and_refused_in_polars_words_of_others()
  {
     use polars::prelude::TimeUnit;
     let counted = |unit| DataType::Datetime(unit, None);
@@ -126,7 +126,7 @@ fn a_length_of_nanoseconds_is_read_of_a_moment_counted_in_them_and_refused_in_po
 }
 
 #[test]
-fn a_round_by_a_length_of_nothing_is_refused_where_polars_divides_by_it_and_nowhere_else() {
+fn a_round_by_a_duration_of_zero_is_refused_where_polars_divides_by_it_and_nowhere_else() {
     use polars::prelude::{TimeUnit, TimeZone};
     let utc = DataType::Datetime(TimeUnit::Milliseconds, Some(TimeZone::UTC));
     let berlin = DataType::Datetime(
@@ -164,7 +164,7 @@ fn a_round_by_a_length_of_nothing_is_refused_where_polars_divides_by_it_and_nowh
 }
 
 #[test]
-fn a_moment_of_constants_that_nanoseconds_cannot_hold_is_refused_at_the_build_and_the_rest_is_built()
+fn a_datetime_of_constants_that_nanoseconds_cannot_hold_is_refused_at_the_build_and_the_rest_is_built()
  {
     use polars::prelude::lit;
 

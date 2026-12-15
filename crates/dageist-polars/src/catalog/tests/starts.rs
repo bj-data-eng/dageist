@@ -89,7 +89,7 @@ fn texts(series: &Series) -> Vec<Option<String>> {
 /// Python gives `index` as `[0, 1, 2]` of `u32` for `pl.row_index()` of three rows, and `i` for
 /// `pl.row_index("i")`.
 #[test]
-fn row_index_counts_the_rows_from_nothing_as_the_index_dtype_under_the_name() {
+fn row_index_counts_the_rows_from_zero_as_the_index_dtype_under_the_name() {
     let none = Arguments::new();
     let out = selected("polars.row_index", &none, table());
     assert_eq!(names(&out), ["index"]);
@@ -136,7 +136,7 @@ fn ones_and_zeros_are_floats_named_for_what_they_are_where_no_dtype_is_given() {
 /// Python's integers, floats and decimals are the number, a `Boolean` is whether it is not
 /// zero, and a `String` is its digit.
 #[test]
-fn the_one_and_the_zero_of_a_dtype_are_the_number_the_flag_and_the_digit() {
+fn the_one_and_the_zero_of_a_dtype_are_the_number_the_boolean_and_the_digit() {
     for (dtype, expected) in [
         (DataType::Int8, 1.0),
         (DataType::UInt64, 1.0),
@@ -415,7 +415,7 @@ fn given_names_first_and_last_are_the_first_and_the_last_value_of_the_columns() 
 /// Python gives `b` for `nth(1)`, `c` and `a` for `nth(-1, 0)` in that order, `a` and `c` for
 /// `nth(-3, 2)`, and no column for `nth()`.
 #[test]
-fn nth_gives_the_columns_at_the_places_in_the_order_written_counted_from_the_end() {
+fn nth_gives_the_columns_at_the_indices_in_the_order_written_counted_from_the_end() {
     let one = given("indices", places(&[1]));
     assert_eq!(names(&selected("polars.nth", &one, table())), ["b"]);
     let back = given("indices", places(&[-1, 0]));
@@ -437,7 +437,7 @@ fn nth_gives_the_columns_at_the_places_in_the_order_written_counted_from_the_end
 /// columns`, where `strict` is set, which it is unless it is said not to be, and leaves it out where it
 /// is not, down to no column: `nth(5, 0, strict=False)` is `a`.
 #[test]
-fn a_place_the_table_lacks_is_refused_where_strict_and_left_out_where_it_is_not() {
+fn an_index_out_of_bounds_is_refused_where_strict_and_left_out_where_it_is_not() {
     for strict in [Argument::Flag(None), flag(true)] {
         for outside in [3, 5, -4, i64::MAX, i64::MIN] {
             let arguments = given("indices", places(&[0, outside])).with("strict", strict.clone());
@@ -463,7 +463,7 @@ fn a_place_the_table_lacks_is_refused_where_strict_and_left_out_where_it_is_not(
 /// Python refuses two indices of one column, `duplicate column name b`, wherever the columns are
 /// read, `-1` and `2` of three among them.
 #[test]
-fn two_places_that_are_one_column_are_refused() {
+fn two_indices_that_are_one_column_are_refused() {
     for list in [[1, 1], [-1, 2], [0, -3]] {
         let error =
             planned("polars.nth", &given("indices", places(&list))).expect_err("one column twice");
@@ -474,7 +474,7 @@ fn two_places_that_are_one_column_are_refused() {
 /// A table of no column holds no column for `first` to give, which Python refuses, and `nth` of no
 /// index gives no column.
 #[test]
-fn the_first_column_of_a_table_of_none_is_refused() {
+fn the_first_column_of_a_table_of_no_columns_is_refused() {
     let mut frame = DataFrame::empty()
         .lazy()
         .select([function("polars.first", &Arguments::new()).unwrap()]);

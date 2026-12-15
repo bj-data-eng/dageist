@@ -140,7 +140,7 @@ fn the_first_condition_that_holds_picks_its_value() {
 }
 
 #[test]
-fn a_chain_ends_in_otherwise_with_the_documented_values() {
+fn an_expression_ends_in_otherwise_with_the_documented_values() {
     // `when(foo > 2).then(1).when(bar > 2).then(4).otherwise(-1)`: [4, 1, 1].
     let expr = finish(
         "ChainedThen.otherwise",
@@ -307,7 +307,7 @@ fn a_then_without_a_value_names_the_parameter() {
 }
 
 #[test]
-fn a_link_after_a_state_it_cannot_follow_is_refused_with_the_state_it_needs() {
+fn a_method_after_a_state_it_cannot_follow_is_refused_with_the_state_it_needs() {
     let when = start(conditions(vec![col("foo").gt(lit(2))])).unwrap();
     let first = link("When.then", when.clone(), statement(lit(1))).unwrap();
     let chained = then_when(first.clone(), vec![col("bar").gt(lit(2))]);
@@ -368,7 +368,7 @@ fn a_link_after_a_state_it_cannot_follow_is_refused_with_the_state_it_needs() {
 }
 
 #[test]
-fn text_for_a_value_is_refused_before_it_is_built() {
+fn a_string_for_a_value_is_refused_before_it_is_built() {
     // A statement is an expression: Python parses a string as a column name, which a step
     // writes as `col`, so a string is not an argument of it.
     let entry = entry("When.then").expect("an entry");

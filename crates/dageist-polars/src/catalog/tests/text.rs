@@ -40,7 +40,7 @@ fn given(name: &'static str, argument: Argument) -> Arguments {
 }
 
 #[test]
-fn the_case_of_text_changes_as_the_documentation_shows() {
+fn the_case_of_a_string_changes_as_the_documentation_shows() {
     let quotes = df!("t" => [
         Some("'e.t. phone home'"),
         Some("you talkin' to me?"),
@@ -69,7 +69,7 @@ fn the_case_of_text_changes_as_the_documentation_shows() {
 }
 
 #[test]
-fn text_is_reversed_by_characters_and_not_by_bytes() {
+fn a_string_is_reversed_by_characters_and_not_by_bytes() {
     let words = df!("t" => [Some("héllo"), Some(""), None]).unwrap();
     assert_eq!(
         texts(&words, "Expr.str.reverse", &none()),
@@ -194,7 +194,7 @@ fn a_test_for_a_start_or_an_end_is_a_boolean_with_a_null_for_a_null() {
 }
 
 #[test]
-fn a_piece_is_taken_from_a_place_the_head_or_the_tail_as_the_documentation_shows() {
+fn a_substring_is_taken_from_an_offset_the_head_or_the_tail_as_the_documentation_shows() {
     let fruit = df!("t" => [Some("pear"), None, Some("papaya"), Some("dragonfruit")]).unwrap();
     // A negative offset counts from the end.
     assert_eq!(
@@ -324,7 +324,7 @@ fn a_fill_character_is_one_character_as_python_takes_it() {
 }
 
 #[test]
-fn a_split_gives_a_list_of_text_and_keeps_the_separator_only_when_asked() {
+fn a_split_gives_a_list_of_strings_and_keeps_the_separator_only_when_asked() {
     let words = df!("t" => [Some("foo bar"), Some("foo_bar"), Some("foo_bar_baz"), None]).unwrap();
     let split = |arguments: &Arguments| pieces(&words, arguments);
     let by = || given("by", expression_arg(lit("_")));
@@ -409,7 +409,7 @@ fn a_split_by_a_pattern_splits_where_the_pattern_matches_as_the_documentation_sh
 }
 
 #[test]
-fn a_split_treats_its_separator_as_plain_text_when_literal_and_ignores_strict_then() {
+fn a_split_treats_its_separator_as_a_literal_string_when_literal_and_ignores_strict_then() {
     // The same separator is a pattern or a literal string by the Boolean: `.` is any
     // character as a pattern and only a dot as a literal string.
     let words = df!("t" => ["a.b"]).unwrap();
@@ -450,7 +450,7 @@ fn a_split_by_a_pattern_that_is_not_one_is_refused_when_strict_and_gives_null_wh
 }
 
 #[test]
-fn a_join_gives_one_text_and_skips_nulls_unless_it_is_asked_to_keep_them() {
+fn a_join_gives_one_string_and_skips_nulls_unless_it_is_asked_to_keep_them() {
     // The values are one integer and a null and another, joined by a dash.
     let numbers = df!("t" => [Some(1_i64), None, Some(3)]).unwrap();
     let joined = |arguments: &Arguments| -> Vec<Option<String>> {
@@ -473,7 +473,7 @@ fn a_join_gives_one_text_and_skips_nulls_unless_it_is_asked_to_keep_them() {
 }
 
 #[test]
-fn a_method_of_text_refuses_whole_numbers() {
+fn a_str_method_refuses_integers() {
     for id in [
         "Expr.str.to_uppercase",
         "Expr.str.len_chars",
@@ -533,7 +533,7 @@ fn a_pattern_is_asked_of_polars_and_refused_in_its_words_where_it_is_no_regular_
 }
 
 #[test]
-fn a_pattern_that_a_flag_makes_plain_text_is_never_refused_for_being_no_regular_expression() {
+fn a_pattern_a_boolean_makes_a_literal_string_is_never_refused_as_no_regular_expression() {
     // `(` is no regular expression, and as a literal string it is found where the string holds it.
     let words = df!("t" => [Some("f(x)"), Some("fx"), None]).unwrap();
     let contains = |literal: bool| {
@@ -633,7 +633,7 @@ fn counts(frame: &DataFrame, id: &str, arguments: &Arguments) -> Vec<Option<u32>
 }
 
 #[test]
-fn a_test_for_a_pattern_finds_a_regular_expression_or_plain_text_as_the_flag_says() {
+fn a_test_for_a_pattern_finds_a_regular_expression_or_a_literal_string_as_the_boolean_says() {
     let rows = dated();
     let given = |text: &str| given("pattern", pattern(text));
     assert_eq!(
@@ -666,7 +666,7 @@ fn a_test_for_a_pattern_finds_a_regular_expression_or_plain_text_as_the_flag_say
 }
 
 #[test]
-fn matches_are_counted_and_found_by_their_place_in_characters() {
+fn matches_are_counted_and_found_by_their_offset_in_characters() {
     let rows = dated();
     let digits = || given("pattern", pattern(r"\d"));
     assert_eq!(
@@ -713,7 +713,7 @@ fn matches_are_counted_and_found_by_their_place_in_characters() {
 }
 
 #[test]
-fn a_replacement_puts_text_for_the_first_match_or_for_each_and_refers_to_groups_as_the_regex_crate_does()
+fn a_replacement_puts_a_string_for_the_first_match_or_for_each_and_refers_to_groups_as_the_regex_crate_does()
  {
     let rows = dated();
     let replacing = |text: &str, with: &str| {

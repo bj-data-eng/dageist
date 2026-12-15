@@ -131,7 +131,7 @@ fn a_seeded_fraction_gives_the_values_python_gives() {
 }
 
 #[test]
-fn the_seeded_sample_of_a_list_draws_the_same_places_from_each_list() {
+fn the_seeded_sample_of_a_list_draws_the_same_indices_from_each_list() {
     let values = |arguments: Arguments| lists_of(&drawn(LIST_SAMPLE, &lists(), &seeded(arguments)));
     assert_eq!(values(Arguments::new()), [[5], [10]]);
     assert_eq!(values(count(1)), [[5], [10]]);
@@ -264,7 +264,7 @@ fn a_call_that_gives_both_n_and_a_fraction_is_refused_in_pythons_words_whatever_
 }
 
 #[test]
-fn a_seed_below_nothing_and_one_that_is_no_whole_number_are_refused() {
+fn a_negative_seed_and_one_that_is_no_integer_are_refused() {
     for entry in [SAMPLE, LIST_SAMPLE] {
         let below = method(
             entry,

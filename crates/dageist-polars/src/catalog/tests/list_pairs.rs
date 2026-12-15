@@ -145,7 +145,7 @@ fn a_set_of_two_lists_is_a_list_of_the_receivers_dtype() {
 
 // pl.col("l").list.set_union(pl.lit([2, 9])) gives [[1, 2, 9], [3, 2, 9], None, [2, 9]]
 #[test]
-fn a_set_meets_a_list_typed_in_beside_every_row() {
+fn a_set_meets_a_list_literal_beside_every_row() {
     let typed = function(
         "polars.lit",
         &Arguments::new().with(
@@ -201,14 +201,14 @@ fn concat_joins_several_lists_in_the_order_given() {
 }
 
 #[test]
-fn concat_refuses_to_be_given_nothing_to_join() {
+fn concat_refuses_to_be_given_no_other_list() {
     let refused = expression("Expr.list.concat", "l", &Arguments::new());
     assert!(refused.is_err(), "{refused:?}");
 }
 
 // pl.col("m").list.gather(pl.col("i")) gives [[2], [4, 3], [5], None]
 #[test]
-fn gather_takes_the_places_each_row_names() {
+fn gather_takes_the_indices_each_row_names() {
     let arguments = Arguments::new().with("indices", expression_arg(col("i")));
     assert_eq!(
         ask("Expr.list.gather", "m", &arguments),
@@ -218,7 +218,7 @@ fn gather_takes_the_places_each_row_names() {
 
 // pl.col("m").list.gather(pl.lit([0])) gives [[2], [3], [5], None]
 #[test]
-fn gather_takes_the_same_places_of_every_row_from_a_list_typed_in() {
+fn gather_takes_the_same_places_of_every_row_from_a_list_literal() {
     let typed = function(
         "polars.lit",
         &Arguments::new().with("value", many(vec![Argument::Integer(0)])),
@@ -234,7 +234,7 @@ fn gather_takes_the_same_places_of_every_row_from_a_list_typed_in() {
 // pl.col("l").list.gather(pl.col("i")) is refused at execution: "gather indices are out of
 // bounds"
 #[test]
-fn gather_refuses_a_place_past_the_end_of_a_list_where_it_is_not_told_otherwise() {
+fn gather_refuses_an_index_out_of_bounds_of_a_list_where_it_is_not_told_otherwise() {
     let arguments = Arguments::new().with("indices", expression_arg(col("i")));
     let built = expression("Expr.list.gather", "l", &arguments).expect("builds");
     crate::startup::ensure();
@@ -248,7 +248,7 @@ fn gather_refuses_a_place_past_the_end_of_a_list_where_it_is_not_told_otherwise(
 
 // pl.col("l").list.gather(pl.col("i"), null_on_oob=True) gives [[1], [None, 3], None, [None]]
 #[test]
-fn gather_gives_a_null_for_a_place_past_the_end_where_it_is_told_to() {
+fn gather_gives_a_null_for_an_index_out_of_bounds_where_it_is_told_to() {
     let arguments = Arguments::new()
         .with("indices", expression_arg(col("i")))
         .with("null_on_oob", flag(true));
@@ -265,7 +265,7 @@ fn gather_gives_a_null_for_a_place_past_the_end_where_it_is_told_to() {
 
 // pl.col("x").arr.dot(pl.col("y")) gives [3, 14, 33, 40] as Int64
 #[test]
-fn dot_multiplies_two_arrays_by_their_places_and_sums() {
+fn dot_multiplies_two_arrays_by_their_indices_and_sums() {
     let built = expression("Expr.arr.dot", "x", &other("y")).expect("builds");
     assert_eq!(dtype(built.clone()), DataType::Int64);
     let out = selected(built);

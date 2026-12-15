@@ -152,7 +152,7 @@ fn min_and_max_skip_a_null() {
 /// An integer beside a float is a float: the least of `a` and `f` is 0.5 where `f` is below
 /// `a`, and a null where both are, as the second row has.
 #[test]
-fn min_of_a_whole_number_and_a_float_is_a_float() {
+fn min_of_an_integer_and_a_float_is_a_float() {
     let arguments = starred(&["a", "f"]);
     assert_eq!(
         floats(&arguments, "polars.min_horizontal"),
@@ -184,7 +184,7 @@ fn sum_skips_a_null_unless_it_is_told_not_to() {
 /// An integer and a float sum to a float, 1 + 0.5 in the first row, and 3 where only one value is
 /// not null.
 #[test]
-fn sum_of_a_whole_number_and_a_float_is_a_float() {
+fn sum_of_an_integer_and_a_float_is_a_float() {
     let arguments = starred(&["a", "f"]);
     assert_eq!(
         floats(&arguments, "polars.sum_horizontal"),
@@ -255,7 +255,7 @@ fn coalesce_meets_its_values_in_one_dtype_and_ends_on_a_literal() {
 /// The strings are joined with the separator, which is empty by default, and a row is null where
 /// a string is: `s` and `t` of the first row are "x" and "1".
 #[test]
-fn concat_str_joins_the_texts_and_gives_null_where_one_is() {
+fn concat_str_joins_the_strings_and_gives_null_where_one_is() {
     let arguments = first_and_more(col("s"), vec![col("t")]);
     assert_eq!(
         texts(&arguments, "polars.concat_str"),
@@ -288,7 +288,7 @@ fn concat_str_can_leave_a_null_out() {
 
 /// An integer is cast to the string it writes, as Python's `concat_str("a", "s")` does: "1x".
 #[test]
-fn concat_str_casts_a_number_to_text() {
+fn concat_str_casts_a_number_to_a_string() {
     let arguments = first_and_more(col("a"), vec![col("s")]);
     assert_eq!(
         texts(&arguments, "polars.concat_str"),

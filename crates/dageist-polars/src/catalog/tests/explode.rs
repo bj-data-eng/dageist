@@ -121,14 +121,14 @@ fn a_flag_written_as_its_default_is_the_default(id: &str) {
 }
 
 #[test]
-fn explode_and_list_explode_give_each_element_and_read_each_flag() {
+fn explode_and_list_explode_give_each_element_and_read_each_boolean() {
     for id in COLUMN_EXPLODES {
         list_explode_gives_each_element_and_reads_each_flag(id);
     }
 }
 
 #[test]
-fn explode_and_list_explode_read_a_flag_written_as_its_default_as_the_default() {
+fn explode_and_list_explode_read_a_boolean_written_as_its_default_as_the_default() {
     for id in COLUMN_EXPLODES {
         a_flag_written_as_its_default_is_the_default(id);
     }
@@ -341,7 +341,7 @@ fn arrays_of_width(width: usize, rows: &[Option<&[i64]>]) -> DataFrame {
 /// | absent | false | none |
 /// | true | false | `null, null` |
 #[test]
-fn arr_explode_gives_each_element_and_reads_each_flag() {
+fn arr_explode_gives_each_element_and_reads_each_boolean() {
     let wide = arrays_of_width(2, &[Some(&[1, 2]), None, Some(&[3, 4])]);
     let wide_expected: [Vec<Option<i64>>; 4] = [
         vec![Some(1), Some(2), None, Some(3), Some(4)],
@@ -433,7 +433,7 @@ fn arr_explode_is_refused_of_a_list_and_of_a_flat_column_where_list_explode_take
 
 /// An argument that is not a Boolean is refused by the builder, as for every Boolean.
 #[test]
-fn a_flag_that_is_no_flag_is_refused() {
+fn an_argument_that_is_no_boolean_is_refused() {
     for id in ["Expr.explode", "Expr.list.explode", "Expr.arr.explode"] {
         let refused = method(
             id,

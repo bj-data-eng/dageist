@@ -43,7 +43,7 @@ fn whole_numbers(id: &str, column: &str, arguments: &Arguments) -> (DataType, Ve
 }
 
 #[test]
-fn a_moment_is_split_into_the_parts_of_the_calendar_with_the_dtypes_polars_documents() {
+fn a_datetime_is_split_into_its_calendar_components_with_the_dtypes_polars_documents() {
     // Each part of 2024-02-29 13:45:30.123456 and its dtype; the null stays a null.
     let parts: [(&str, DataType, i64); 14] = [
         ("Expr.dt.year", DataType::Int32, 2024),
@@ -148,7 +148,7 @@ fn a_length_of_time() -> DataFrame {
 }
 
 #[test]
-fn a_length_of_time_is_counted_in_whole_units_and_in_units_with_a_fraction() {
+fn a_duration_is_counted_in_integer_and_in_fractional_units() {
     let totals: [(&str, i64); 7] = [
         ("Expr.dt.total_days", 1),
         ("Expr.dt.total_hours", 26),
@@ -188,7 +188,7 @@ fn a_length_of_time_is_counted_in_whole_units_and_in_units_with_a_fraction() {
 }
 
 #[test]
-fn a_moment_is_counted_since_the_start_of_1970_in_the_unit_asked_for() {
+fn a_datetime_is_counted_since_the_unix_epoch_in_the_unit_asked_for() {
     // 2024-02-29 13:45:30.123456.
     let counts: [(&str, &str, i64); 7] = [
         ("Expr.dt.timestamp", "us", 1_709_214_330_123_456),
@@ -245,7 +245,7 @@ fn a_time_unit_is_one_of_the_words_polars_takes_and_epoch_also_counts_seconds_an
 }
 
 #[test]
-fn a_moment_is_cast_to_another_time_unit_and_keeps_its_value() {
+fn a_datetime_is_cast_to_another_time_unit_and_keeps_its_value() {
     for (unit, wanted, expected) in [
         ("ms", TimeUnit::Milliseconds, 1_709_214_330_123_i64),
         ("ns", TimeUnit::Nanoseconds, 1_709_214_330_123_456_000_i64),
@@ -267,7 +267,7 @@ fn a_moment_is_cast_to_another_time_unit_and_keeps_its_value() {
 }
 
 #[test]
-fn a_moment_is_cut_to_the_start_of_its_period_and_rounded_to_the_nearest_one() {
+fn a_datetime_is_truncated_to_the_start_of_its_period_and_rounded_to_the_nearest_one() {
     // 2024-02-29 13:45:30.123456 and the date 2023-02-10, truncated and rounded by a
     // duration string.
     let cut = |id: &str, column: &str, every: &str| {
@@ -327,7 +327,7 @@ fn dates_and_times() -> DataFrame {
 }
 
 #[test]
-fn a_date_or_a_moment_is_given_the_time_of_day_it_is_combined_with() {
+fn a_date_or_a_datetime_is_given_the_time_it_is_combined_with() {
     let combined = |column: &str, time_unit: Option<&str>| {
         let mut given = Arguments::new().with("time", expression_arg(col("tm")));
         if let Some(unit) = time_unit {
@@ -391,7 +391,7 @@ fn a_date_or_a_moment_is_given_the_time_of_day_it_is_combined_with() {
 }
 
 #[test]
-fn a_moment_is_written_by_a_format_and_by_iso_where_none_is_given() {
+fn a_datetime_is_written_by_a_format_and_by_iso_where_none_is_given() {
     let written = |id: &str, column: &str, format: Option<&str>| {
         let given = match format {
             Some(format) => Arguments::new().with("format", text(format)),
@@ -438,7 +438,7 @@ fn a_moment_is_written_by_a_format_and_by_iso_where_none_is_given() {
 }
 
 #[test]
-fn the_parts_of_a_moment_are_replaced_by_the_ones_given_and_the_rest_is_kept() {
+fn the_components_of_a_datetime_are_replaced_by_the_ones_given_and_the_rest_is_kept() {
     let replaced = |column: &str, parts: Vec<(&'static str, i32)>| {
         let mut given = Arguments::new();
         for (name, value) in parts {

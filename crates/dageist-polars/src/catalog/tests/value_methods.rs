@@ -92,7 +92,7 @@ fn a_peak_is_a_value_above_its_neighbours_and_a_trough_one_below_them() {
 /// The bytes of "é" are `c3 a9` and of "hello" are `68 65 6c 6c 6f`, which hexadecimal writes with
 /// two digits for a byte and base64 writes as `w6k=` and `aGVsbG8=`.
 #[test]
-fn encode_writes_the_bytes_of_a_text_in_hexadecimal_or_in_base64() {
+fn encode_writes_the_bytes_of_a_string_in_hexadecimal_or_in_base64() {
     let frame = df!("t" => ["hello", "", "\u{e9}", "a"]).unwrap();
     let hex = given("encoding", choice("hex"));
     assert_eq!(
@@ -116,7 +116,7 @@ fn encode_writes_the_bytes_of_a_text_in_hexadecimal_or_in_base64() {
 /// as the two by the two decomposing forms. These are the values the Unicode standard gives each
 /// form, and the form of no word is `NFC`.
 #[test]
-fn normalize_writes_a_text_in_the_form_it_is_given() {
+fn normalize_writes_a_string_in_the_form_it_is_given() {
     let ligature = "\u{fb01}";
     let composed = "\u{e9}";
     let decomposed = "e\u{301}";

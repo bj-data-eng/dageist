@@ -144,7 +144,7 @@ fn keep_gives_the_name_of_the_first_column_the_expression_reads() {
 }
 
 #[test]
-fn replace_replaces_every_match_of_a_pattern_or_of_a_text() {
+fn replace_replaces_every_match_of_a_pattern_or_of_a_string() {
     let replace = |pattern: &str, value: &str, literal: Option<bool>| {
         let mut arguments = Arguments::new()
             .with("pattern", Argument::Pattern(pattern.to_owned()))
@@ -184,7 +184,7 @@ fn a_pattern_that_is_no_regular_expression_is_refused_where_the_call_is_built() 
 }
 
 #[test]
-fn a_call_that_is_not_given_its_text_does_not_build() {
+fn a_call_that_is_not_given_its_string_does_not_build() {
     for (id, parameter) in [
         ("Expr.alias", "name"),
         ("Expr.name.prefix", "prefix"),

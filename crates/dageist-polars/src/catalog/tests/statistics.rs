@@ -463,7 +463,7 @@ fn extend_constant_adds_a_value_as_many_times_as_it_is_told() {
 /// `pl.col("p").arg_true()` is the indices of the true values, as `UInt32`: 0, 3 and 4. A null is
 /// no true value, and the column keeps the name of what it reads.
 #[test]
-fn arg_true_gives_the_places_of_the_true_values() {
+fn arg_true_gives_the_indices_of_the_true_values() {
     let built = method("Expr.arg_true", col("p"), &Arguments::new()).unwrap();
     let found = selected(table(), built);
     assert_eq!(found.column("out").unwrap().dtype(), &DataType::UInt32);

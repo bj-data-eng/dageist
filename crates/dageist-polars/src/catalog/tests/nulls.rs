@@ -239,7 +239,7 @@ fn the_tests_of_repetition_look_at_the_whole_column_and_count_a_null_as_a_value(
 }
 
 #[test]
-fn the_nulls_of_a_column_are_counted_and_told_apart_from_none() {
+fn the_nulls_of_a_column_are_counted_and_a_column_without_nulls_counts_zero() {
     let with = df!("x" => [Some(1_i64), None, Some(3), None]).unwrap();
     let without = df!("x" => [1_i64, 2]).unwrap();
     let count = run_on(&with, "Expr.null_count", &none());

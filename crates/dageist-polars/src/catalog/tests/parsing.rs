@@ -101,7 +101,7 @@ fn strptime_of_a_dtype_that_is_none_of_the_three_is_refused_in_python_words() {
 }
 
 #[test]
-fn a_moment_is_in_the_unit_its_fraction_sets_and_in_utc_where_its_format_holds_an_offset() {
+fn a_datetime_is_in_the_unit_its_fraction_sets_and_in_utc_where_its_format_holds_an_offset() {
     let of = |format: &str| {
         let expr = method(
             "Expr.str.to_datetime",
@@ -131,7 +131,7 @@ fn a_moment_is_in_the_unit_its_fraction_sets_and_in_utc_where_its_format_holds_a
 }
 
 #[test]
-fn a_decimal_has_38_digits_and_the_scale_given_and_a_scale_below_nothing_is_refused() {
+fn a_decimal_has_38_digits_and_the_scale_given_and_a_negative_scale_is_refused() {
     let scaled = |scale: i64| {
         method(
             "Expr.str.to_decimal",
@@ -152,7 +152,7 @@ fn a_decimal_has_38_digits_and_the_scale_given_and_a_scale_below_nothing_is_refu
 }
 
 #[test]
-fn a_whole_number_is_read_in_the_base_given_as_the_dtype_given() {
+fn an_integer_is_read_in_the_base_given_as_the_dtype_given() {
     let numbers = df!("t" => ["ff", "10", "z"]).expect("a table");
     let read = |arguments: Arguments| {
         let expr = method("Expr.str.to_integer", col("t"), &arguments).unwrap();

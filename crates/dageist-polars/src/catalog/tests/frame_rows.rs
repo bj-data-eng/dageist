@@ -214,7 +214,7 @@ fn a_remove_takes_a_comparison_of_a_number_as_a_predicate() {
 /// Python's `gather([0, 2])`: the rows at the indices, in the order given, each column keeping its
 /// dtype.
 #[test]
-fn gather_takes_the_rows_at_the_places_of_a_list_in_its_order() {
+fn gather_takes_the_rows_at_the_indices_of_a_list_in_its_order() {
     let frame = stepped(
         "LazyFrame.gather",
         &Arguments::new().with("indices", places(&[0, 2])),
@@ -236,7 +236,7 @@ fn gather_takes_the_rows_at_the_places_of_a_list_in_its_order() {
 
 /// Python's `gather([-1])` and `gather([-4])`: a negative index counts from the last row.
 #[test]
-fn gather_counts_a_negative_place_from_the_last_row() {
+fn gather_counts_a_negative_index_from_the_last_row() {
     let last = stepped(
         "LazyFrame.gather",
         &Arguments::new().with("indices", places(&[-1])),
@@ -251,7 +251,7 @@ fn gather_counts_a_negative_place_from_the_last_row() {
 
 /// Python's `gather([])`: no index gives no row, and the table's columns and dtypes stay.
 #[test]
-fn gather_of_no_place_gives_no_row_and_the_columns() {
+fn gather_of_no_index_gives_no_row_and_the_columns() {
     let frame = stepped(
         "LazyFrame.gather",
         &Arguments::new().with("indices", places(&[])),
@@ -265,7 +265,7 @@ fn gather_of_no_place_gives_no_row_and_the_columns() {
 /// without the option it is an error, `gather indices are out of bounds`. A negative index before
 /// the first row, `-9`, is out of bounds too.
 #[test]
-fn gather_gives_a_row_of_nulls_for_a_place_past_the_rows_only_where_asked() {
+fn gather_gives_a_row_of_nulls_for_an_index_out_of_bounds_only_where_asked() {
     let asked = Arguments::new()
         .with("indices", places(&[1, 7]))
         .with("null_on_oob", flag(true));
@@ -307,7 +307,7 @@ fn gather_gives_a_row_of_nulls_for_a_place_past_the_rows_only_where_asked() {
 /// selected from the table, and its values are the indices, whatever integer dtype it has: the
 /// `UInt8` column less one is `[0, 1, 2, 3]`, every row; an integer is the row at it.
 #[test]
-fn gather_takes_the_places_an_expression_gives_of_any_whole_number_dtype() {
+fn gather_takes_the_places_an_expression_gives_of_any_integer_dtype() {
     let by_column = Arguments::new().with("indices", expression_arg(col("u") - lit(1_u8)));
     let frame = stepped("LazyFrame.gather", &by_column);
     assert_eq!(dtypes(&frame), own_dtypes());
@@ -334,7 +334,7 @@ fn gather_takes_the_places_an_expression_gives_of_any_whole_number_dtype() {
 /// Python's `gather(pl.col("i") - 1)`, where `i - 1` is `[0, null, 2, 3]`: a null index gives a row
 /// of nulls, whether or not `null_on_oob` is asked.
 #[test]
-fn gather_gives_a_row_of_nulls_for_a_null_place() {
+fn gather_gives_a_row_of_nulls_for_a_null_index() {
     let by_column = Arguments::new().with("indices", expression_arg(col("i") - lit(1)));
     let frame = stepped("LazyFrame.gather", &by_column);
     assert_eq!(integers(&frame, "i"), [Some(1), None, Some(3), Some(4)]);
@@ -345,7 +345,7 @@ fn gather_gives_a_row_of_nulls_for_a_null_place() {
 /// Indices given as a list are 64-bit integers, and a list that holds anything else is no list of
 /// indices.
 #[test]
-fn gather_refuses_a_list_that_holds_a_value_that_is_no_whole_number() {
+fn gather_refuses_a_list_that_holds_a_value_that_is_no_integer() {
     let given = Arguments::new().with("indices", many(vec![text("a")]));
     assert!(step("LazyFrame.gather", table(), &given).is_err());
 }
@@ -391,7 +391,7 @@ fn select_seq_repeats_the_one_value_beside_a_column() {
 
 /// Python's `select_seq()`: no expression gives a table of no columns.
 #[test]
-fn select_seq_of_nothing_is_a_table_of_no_columns() {
+fn select_seq_of_no_expressions_is_a_table_of_no_columns() {
     let frame = stepped("LazyFrame.select_seq", &none());
     assert_eq!(frame.width(), 0);
 }
@@ -428,7 +428,7 @@ fn with_columns_seq_replaces_a_column_of_the_same_name_and_adds_the_others_after
 /// Python's `with_columns_seq(t=pl.col("i").sum())`: the one value fills the rows of the new column;
 /// and `with_columns_seq()` keeps the table as it is.
 #[test]
-fn with_columns_seq_repeats_the_one_value_and_of_nothing_keeps_the_table() {
+fn with_columns_seq_repeats_the_one_value_and_of_no_expressions_keeps_the_table() {
     let given = Arguments::new().with(
         "named_exprs",
         pairs(vec![(columns(&["t"]), expression_arg(col("i").sum()))]),

@@ -56,7 +56,7 @@ fn unset() -> Argument {
 /// | true | false | true |
 /// | none | true | true |
 #[test]
-fn is_sorted_reads_each_flag_as_absent_true_false_and_none() {
+fn is_sorted_reads_each_boolean_as_absent_true_false_and_none() {
     let falling = df!("x" => [3_i64, 2, 1]).unwrap();
     let rising = df!("x" => [1_i64, 2, 3]).unwrap();
     let nulls_first = df!("x" => [None, Some(1_i64), Some(2)]).unwrap();
@@ -123,7 +123,7 @@ fn value_at(frame: &DataFrame, index: Expr, null_on_oob: Option<bool>) -> Series
 /// where `null_on_oob` is set, at 4 and at -5. A null typed as an integer gives a null. As Python
 /// Polars 2.2.0 gives.
 #[test]
-fn get_gives_the_value_at_a_place_and_counts_a_negative_one_from_the_end() {
+fn get_gives_the_value_at_an_index_and_counts_a_negative_one_from_the_end() {
     let frame = df!("x" => [10_i64, 20, 30, 40]).unwrap();
     let at = |place: i64, set: Option<bool>| {
         value_at(&frame, lit(place), set)
@@ -145,7 +145,7 @@ fn get_gives_the_value_at_a_place_and_counts_a_negative_one_from_the_end() {
 /// Python Polars 2.2.0 gives, "gather indices are out of bounds", and a table of no rows has none
 /// within it.
 #[test]
-fn get_refuses_a_place_past_the_values_unless_it_is_told_to_give_a_null() {
+fn get_refuses_an_index_out_of_bounds_unless_it_is_told_to_give_a_null() {
     crate::startup::ensure();
     let frame = df!("x" => [10_i64, 20, 30, 40]).unwrap();
     let nothing = frame.head(Some(0));
@@ -176,7 +176,7 @@ fn get_refuses_a_place_past_the_values_unless_it_is_told_to_give_a_null() {
 /// The dtype of what `get` gives is the dtype of what it follows, whatever it is, and a null typed
 /// as an integer is a null index, which gives a null.
 #[test]
-fn get_keeps_the_dtype_and_gives_a_null_for_a_null_place() {
+fn get_keeps_the_dtype_and_gives_a_null_for_a_null_index() {
     let frame = df!(
         "x" => [10_i64, 20, 30],
         "s" => ["a", "b", "c"],
@@ -216,7 +216,7 @@ fn get_keeps_the_dtype_and_gives_a_null_for_a_null_place() {
 }
 
 #[test]
-fn get_is_given_a_place() {
+fn get_is_given_an_index() {
     assert!(matches!(
         method("Expr.get", col("x"), &none()),
         Err(BuildError::Missing { parameter }) if parameter == "index"

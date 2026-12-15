@@ -176,7 +176,7 @@ fn concat_arr_refuses_elements_of_two_dtypes() {
 /// Python gives `['x-1', None, None, 'z-4']` for `pl.format("{}-{}", "s", "t")`: a null argument
 /// makes a null string, not a gap in it.
 #[test]
-fn format_fills_each_place_with_its_expression_and_a_null_makes_a_null() {
+fn format_fills_each_placeholder_with_its_expression_and_a_null_makes_a_null() {
     let arguments = Arguments::new().with("f_string", text("{}-{}")).with(
         "args",
         many(vec![expression_arg(col("s")), expression_arg(col("t"))]),
@@ -220,7 +220,7 @@ fn format_writes_numbers_as_digits_and_a_doubled_brace_as_one() {
 /// Python refuses `pl.format("{}{}", "s")` with "too few arguments given for format string": the
 /// call is refused as it is built, before any table is asked.
 #[test]
-fn format_refuses_a_count_of_places_that_is_not_the_count_of_expressions() {
+fn format_refuses_a_count_of_placeholders_that_is_not_the_count_of_expressions() {
     let too_few = Arguments::new()
         .with("f_string", text("{}{}"))
         .with("args", many(vec![expression_arg(col("s"))]));
@@ -238,7 +238,7 @@ fn format_refuses_a_count_of_places_that_is_not_the_count_of_expressions() {
 /// Python gives `[0, 3]` for `pl.arg_where(pl.col("p"))` and `[2, 3]` for the rows where `a > 1`: a
 /// null condition is not true.
 #[test]
-fn arg_where_gives_the_places_where_the_condition_is_true() {
+fn arg_where_gives_the_indices_where_the_condition_is_true() {
     let flags = Arguments::new().with("condition", expression_arg(col("p")));
     assert_eq!(positions("polars.arg_where", &flags), [Some(0), Some(3)]);
     let greater = Arguments::new().with("condition", expression_arg(col("a").gt(lit(1))));
@@ -271,7 +271,7 @@ fn sorted(names: &[&str], flags: &[(&'static str, bool)]) -> Vec<Option<u32>> {
 /// value. The Booleans move the null and reverse the order: `[1, 3, 2, 0]` descending, `[0, 2, 3,
 /// 1]` with nulls last and `[3, 2, 0, 1]` with both.
 #[test]
-fn arg_sort_by_gives_the_place_each_row_takes() {
+fn arg_sort_by_gives_the_index_each_row_takes() {
     assert_eq!(sorted(&["a"], &[]), [Some(1), Some(0), Some(2), Some(3)]);
     assert_eq!(
         sorted(&["a"], &[("descending", true)]),
@@ -291,7 +291,7 @@ fn arg_sort_by_gives_the_place_each_row_takes() {
 /// expression: Python gives `[3, 2, 0, 1]` for `pl.arg_sort_by("q", "b")` and `[3, 1, 0, 2]`
 /// descending.
 #[test]
-fn arg_sort_by_breaks_a_tie_with_the_next_expression_under_the_same_flag() {
+fn arg_sort_by_breaks_a_tie_with_the_next_expression_under_the_same_boolean() {
     assert_eq!(
         sorted(&["q", "b"], &[]),
         [Some(3), Some(2), Some(0), Some(1)]
@@ -308,7 +308,7 @@ fn arg_sort_by_breaks_a_tie_with_the_next_expression_under_the_same_flag() {
 /// true]` is `[3, 2, 1, 0]`, where `[false, false]` is `[3, 2, 0, 1]`. A list with one Boolean for
 /// each is what one Boolean is, which is the Boolean of every expression.
 #[test]
-fn arg_sort_by_gives_each_expression_its_own_descending_flag() {
+fn arg_sort_by_gives_each_expression_its_own_descending_boolean() {
     let with = |name: &'static str, flags: Argument| {
         positions(
             "polars.arg_sort_by",
@@ -343,7 +343,7 @@ fn arg_sort_by_gives_each_expression_its_own_descending_flag() {
 /// first, `[0, 2, 1, 3]`, as Python gives; and the Boolean of the first key moves its null, `[2, 0,
 /// 1, 3]` of `[true, false]` on the table.
 #[test]
-fn arg_sort_by_gives_each_expression_its_own_nulls_last_flag() {
+fn arg_sort_by_gives_each_expression_its_own_nulls_last_boolean() {
     let frame =
         df!("k1" => [1_i64, 1, 1, 2], "k2" => [None, Some(5_i64), Some(3), Some(0)]).unwrap();
     let ranked = |flags: Argument| {
@@ -384,7 +384,7 @@ fn arg_sort_by_gives_each_expression_its_own_nulls_last_flag() {
 /// A list of Booleans of another length, or with a Boolean that is not set, is no call, as in
 /// Python.
 #[test]
-fn arg_sort_by_refuses_flags_that_do_not_pair_with_its_expressions() {
+fn arg_sort_by_refuses_booleans_that_do_not_pair_with_its_expressions() {
     for name in ["descending", "nulls_last"] {
         let short = first_and_more(&["q", "b"]).with(name, many(vec![flag(true)]));
         assert!(
