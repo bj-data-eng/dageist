@@ -36,8 +36,8 @@ fn stage_of(condition: &Conditional) -> Stage {
     }
 }
 
-/// Complete arguments for a link: a value for a `then` and an `otherwise`, a
-/// condition for a `when`.
+/// Complete arguments for a method: a value for a `then` and an `otherwise`,
+/// a condition for a `when`.
 fn arguments_for(entry: &dageist_catalog::Entry) -> Arguments {
     let argument = |name: &str| match name {
         "statement" => Argument::Expression(lit(1)),

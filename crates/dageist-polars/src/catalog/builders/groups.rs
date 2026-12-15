@@ -162,8 +162,8 @@ pub(super) fn group_quantile(
     group_every_column(grouped, |every| every.quantile(lit(quantile), method))
 }
 
-/// Python's binding takes the number of rows of `head` and `tail` as a whole number of the
-/// platform, so a negative one is refused.
+/// Python's binding takes the number of rows of `head` and `tail` as an integer of the
+/// platform's width, so a negative one is refused.
 pub(super) fn group_head(
     grouped: LazyGroupBy,
     arguments: &Arguments,

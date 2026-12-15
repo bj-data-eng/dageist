@@ -49,9 +49,9 @@ pub(super) fn remove(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFram
     }
 }
 
-/// The rows at `indices`, as Python builds `gather`: a list of whole numbers is a series of 64-bit
-/// whole numbers, any other indices an expression, which is selected from the table, and Polars
-/// takes the rows at the one column that gives.
+/// The rows at `indices`, as Python builds `gather`: a list of integers is a `Series` of `Int64`,
+/// any other indices an expression, which is selected from the table, and Polars takes the rows at
+/// the one column that gives.
 pub(super) fn gather(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame, BuildError> {
     let indices = match arguments.get("indices") {
         None => {
@@ -93,9 +93,9 @@ pub(super) fn sort(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame,
     Ok(frame.sort_by_exprs(by, options))
 }
 
-/// The rows of the highest keys, as Python builds the step: the number of rows is an unsigned 32-bit
-/// number in the binding, the keys are a list and each is ranked the other way by its own flag, one
-/// flag being the flag of every key.
+/// The rows of the highest keys, as Python builds the step: the number of rows is a `UInt32` in the
+/// binding, the keys are a list and each is ranked the other way by its own Boolean, one Boolean
+/// being the Boolean of every key.
 pub(super) fn frame_top_k(
     frame: LazyFrame,
     arguments: &Arguments,
@@ -123,7 +123,7 @@ pub(super) fn frame_bottom_k(
     ))
 }
 
-/// The number of rows a step must be given, as an unsigned 32-bit number.
+/// The number of rows a step must be given, as a `UInt32`.
 fn required_rows(arguments: &Arguments, parameter: &'static str) -> Result<u32, BuildError> {
     if arguments.get(parameter).is_none() {
         return Err(BuildError::Missing {
@@ -133,15 +133,15 @@ fn required_rows(arguments: &Arguments, parameter: &'static str) -> Result<u32, 
     unsigned(arguments, parameter, 0)
 }
 
-/// The number of rows `tail` takes: Python's binding passes it on as an index, an unsigned 32-bit
-/// number in the Polars the engine builds, so a negative one and one that is too large are refused.
+/// The number of rows `tail` takes: Python's binding passes it on as an index, a `UInt32` in the
+/// Polars the engine builds, so a negative one and one that is too large are refused.
 fn row_count(arguments: &Arguments) -> Result<u32, BuildError> {
     unsigned(arguments, "n", 5)
 }
 
 /// `head` and `limit` are a slice of the first rows, which Python gives the number of rows as the
-/// length of a slice, a whole number of the platform: a negative one is refused, and one above 32 bits
-/// is not.
+/// length of a slice, an integer of the platform's width: a negative one is refused, and one above
+/// 32 bits is not.
 pub(super) fn frame_head(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame, BuildError> {
     Ok(frame.slice(Slice::head(index(arguments, "n", 5)?)))
 }
@@ -163,8 +163,8 @@ pub(super) fn frame_slice(
         Some(Argument::Integer(offset)) => *offset,
         Some(other) => return Err(Arguments::wrong("offset", KindName::Integer.name(), other)),
     };
-    // Python runs a slice that is given no length to the end of the table, and refuses a length
-    // below nothing; a slice of nothing is the table.
+    // Python executes a slice that is given no length to the end of the table, and refuses a
+    // negative length; a slice of length zero is the table.
     let length = match arguments.get("length") {
         None => None,
         Some(_) => Some(index(arguments, "length", 0)?),
@@ -204,7 +204,7 @@ fn height_preserving(
 }
 
 /// Python gathers every `n`th row of every column, from the `offset`th, and takes both as unsigned
-/// numbers. Polars refuses an `n` of zero when it runs the rows.
+/// integers. Polars refuses an `n` of zero at execution.
 pub(super) fn frame_gather_every(
     frame: LazyFrame,
     arguments: &Arguments,
@@ -235,8 +235,8 @@ fn height_preserving_select(
     }))
 }
 
-/// `shift` runs the method of an expression over every column, with the count and the fill it is
-/// given.
+/// `shift` executes the method of an expression over every column, with the count and the fill
+/// it is given.
 pub(super) fn frame_shift(
     frame: LazyFrame,
     arguments: &Arguments,
@@ -267,10 +267,10 @@ fn picked_dtypes(scalar: fill::Scalar, supertype: bool) -> Result<DataTypeSelect
     })
 }
 
-/// As Python's `fill_null` fills a table: where its value is a number or a flag written with no dtype,
-/// the columns of the dtypes that Python type lists and the dtype Null, and the rest as they are;
-/// where it is any other expression, a literal given a dtype among them, or a strategy, every column,
-/// on the table with its column of height.
+/// As Python's `fill_null` fills a table: where its value is a numeric or a Boolean literal without
+/// an explicit dtype, the columns of the dtypes that Python type lists and the dtype Null, and the
+/// rest as they are; where it is any other expression, a literal given a dtype among them, or a
+/// strategy, every column, on the table with its column of height.
 pub(super) fn frame_fill_null(
     frame: LazyFrame,
     arguments: &Arguments,
@@ -288,8 +288,8 @@ pub(super) fn frame_fill_null(
 
 /// As Python's `clear` makes a table of the schema of the one it is given: with no row where `n` is
 /// zero, which it takes as `limit(0)`, and otherwise with `n` rows of nulls, each column an empty
-/// one of its dtype extended by `n` nulls, and with none where the table has no column, which the
-/// frame it makes of the schema has no height for. Python refuses an `n` below zero.
+/// one of its dtype extended by `n` nulls, and with no row where the table has no column, which the
+/// frame it makes of the schema has no height for. Python refuses a negative `n`.
 pub(super) fn frame_clear(
     mut frame: LazyFrame,
     arguments: &Arguments,
@@ -314,8 +314,8 @@ pub(super) fn frame_clear(
     Ok(table.lazy())
 }
 
-/// As Python's `unique` takes its keys: a list of expressions, or none for every column, and one of
-/// its four words for which of the rows that repeat it keeps.
+/// As Python's `unique` takes its keys: a list of expressions, or `None` for every column, and one
+/// of its four words for which of the duplicate rows it keeps.
 pub(super) fn frame_unique(
     frame: LazyFrame,
     arguments: &Arguments,
@@ -324,8 +324,8 @@ pub(super) fn frame_unique(
         None => None,
         Some(_) => Some(arguments.expressions("subset")?),
     };
-    // Python reads each key as a column name, a selector or an expression, and refuses a number or a
-    // flag written bare before it asks Polars.
+    // Python reads each key as a column name, a selector or an expression, and refuses a numeric or
+    // a Boolean literal written bare before it asks Polars.
     if let Some(scalar) = arguments.bare_items("subset").iter().flatten().next() {
         return Err(backend_error(PolarsError::InvalidOperation(
             format!("cannot turn '{}' into selector", scalar.python_type()).into(),
@@ -407,8 +407,9 @@ pub(super) fn frame_explode(
     ))
 }
 
-/// As Python's `unnest` takes its columns: those it is given by name, and every struct column where
-/// it is given none, with the separator that joins the name of a column to the name of its field.
+/// As Python's `unnest` takes its columns: those it is given by name, and every `Struct` column
+/// where it is given `None`, with the separator that joins the name of a column to the name of its
+/// field.
 pub(super) fn frame_unnest(
     frame: LazyFrame,
     arguments: &Arguments,
@@ -424,7 +425,8 @@ pub(super) fn frame_unnest(
 }
 
 /// As Python's `unpivot` takes its columns and names: `on` by name, or every column that is not an
-/// index where it is given none, `index` by name or none, and the names of the two columns it adds.
+/// index where it is given `None`, `index` by name or `None`, and the names of the two columns it
+/// adds.
 pub(super) fn frame_unpivot(
     frame: LazyFrame,
     arguments: &Arguments,
@@ -515,12 +517,12 @@ pub(super) fn with_columns(
     Ok(frame.with_columns(positional_and_named(arguments)?))
 }
 
-/// `select`, with its expressions run one after another and not in parallel.
+/// `select`, with its expressions executed one after another and not in parallel.
 pub(super) fn select_seq(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame, BuildError> {
     Ok(frame.select_seq(positional_and_named(arguments)?))
 }
 
-/// `with_columns`, with its expressions run one after another and not in parallel.
+/// `with_columns`, with its expressions executed one after another and not in parallel.
 pub(super) fn with_columns_seq(
     frame: LazyFrame,
     arguments: &Arguments,
@@ -679,10 +681,11 @@ pub(super) fn pivot(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame
     ))
 }
 
-/// The largest value of each column, which Polars plans as a null of the dtype for a column it takes
-/// no largest of. Each of the ten aggregates is built as Python's `LazyFrame` method builds it, on
-/// the table with its column of height (`_height_preserving`), so that a table of no columns gives
-/// the one row Python gives it, where the native method gives it as many rows as it had, or none.
+/// The largest value of each column, which Polars resolves as a null of the dtype for a column it
+/// takes no largest of. Each of the ten aggregates is built as Python's `LazyFrame` method builds
+/// it, on the table with its column of height (`_height_preserving`), so that a table of no columns
+/// gives the one row Python gives it, where the native method gives it as many rows as it had, or
+/// none.
 pub(super) fn frame_max(frame: LazyFrame, _: &Arguments) -> Result<LazyFrame, BuildError> {
     Ok(height_preserving(frame, LazyFrame::max))
 }
@@ -721,8 +724,8 @@ pub(super) fn frame_var(frame: LazyFrame, arguments: &Arguments) -> Result<LazyF
     Ok(height_preserving(frame, |frame| frame.var(ddof)))
 }
 
-/// The quantile of each column, whose share is one expression, as Python's `quantile` takes a number or an
-/// expression.
+/// The quantile of each column, whose share is one expression, as Python's `quantile` takes a float
+/// or an expression.
 pub(super) fn frame_quantile(
     frame: LazyFrame,
     arguments: &Arguments,

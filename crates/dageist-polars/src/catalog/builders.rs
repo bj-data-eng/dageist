@@ -36,8 +36,8 @@ pub enum Build {
     Expression(fn(Expr, &Arguments) -> Result<Expr, BuildError>),
     /// Applies a step to the frame it follows.
     Frame(fn(LazyFrame, &Arguments) -> Result<LazyFrame, BuildError>),
-    /// Starts a chain of calls on a group by from the frame it follows: `group_by`. The chain is
-    /// finished by one call of [`Build::GroupedEnd`], which gives a lazy frame.
+    /// Begins a group by from the frame it follows: `group_by`. The calls on it are finished by
+    /// one call of [`Build::GroupedEnd`], which gives a lazy frame.
     Grouping(fn(LazyFrame, &Arguments) -> Result<LazyGroupBy, BuildError>),
     /// Continues the group by it follows: `having`.
     GroupedStep(fn(LazyGroupBy, &Arguments) -> Result<LazyGroupBy, BuildError>),
@@ -48,10 +48,10 @@ pub enum Build {
     /// Starts a condition from its arguments alone: `when`.
     Condition(fn(&Arguments) -> Result<Conditional, BuildError>),
     /// Continues the condition it follows: `then`, or a further `when`. The
-    /// link that cannot follow the condition's state is refused.
+    /// method that cannot follow the condition's state is refused.
     ConditionStep(fn(Conditional, &Arguments) -> Result<Conditional, BuildError>),
-    /// Ends the condition it follows in an expression: `otherwise`. The link
-    /// that cannot follow the condition's state is refused.
+    /// Ends the condition it follows in an expression: `otherwise`. The
+    /// method that cannot follow the condition's state is refused.
     ConditionEnd(fn(Conditional, &Arguments) -> Result<Expr, BuildError>),
 }
 

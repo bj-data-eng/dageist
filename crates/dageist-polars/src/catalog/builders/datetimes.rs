@@ -104,8 +104,8 @@ pub(super) fn dt_nanosecond(expr: Expr, _: &Arguments) -> Result<Expr, BuildErro
     Ok(expr.dt().nanosecond())
 }
 
-/// The second of the minute, with the fraction of it as Python writes it: the whole second and
-/// the nanoseconds of it over a billion.
+/// The second of the minute, with its fractional seconds as Python writes it: the integer
+/// second and its nanoseconds over a billion.
 pub(super) fn dt_second(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(if arguments.flag("fractional", false)? {
         expr.clone().dt().second() + expr.dt().nanosecond() / lit(1_000_000_000.0)
@@ -178,8 +178,8 @@ pub(super) fn dt_dst_offset(expr: Expr, _: &Arguments) -> Result<Expr, BuildErro
     Ok(expr.dt().dst_offset())
 }
 
-/// A moment in the zone, which keeps its instant and changes the clock it is read by. Python takes
-/// a zone only, so none is refused.
+/// A `Datetime` converted to the time zone, which keeps its instant and changes its local time.
+/// Python takes a zone only, so `None` is refused.
 pub(super) fn dt_convert_time_zone(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let zone = arguments
         .time_zone("time_zone", false)?
@@ -187,8 +187,9 @@ pub(super) fn dt_convert_time_zone(expr: Expr, arguments: &Arguments) -> Result<
     Ok(expr.dt().convert_time_zone(zone))
 }
 
-/// A moment in the zone that keeps its clock and changes its instant, or in none where the zone is
-/// none. A clock that is read twice or never is resolved by the words given.
+/// A `Datetime` replaced in the time zone, which keeps its local time and changes its instant, or
+/// made naive where the zone is `None`. An ambiguous or a nonexistent local time is resolved by
+/// the words given.
 pub(super) fn dt_replace_time_zone(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let zone = arguments.time_zone("time_zone", true)?;
     let ambiguous = arguments.choice("ambiguous", AMBIGUOUS, "raise")?;
@@ -208,7 +209,8 @@ pub(super) fn dt_combine(expr: Expr, arguments: &Arguments) -> Result<Expr, Buil
     ))
 }
 
-/// A part of a moment that is left as it is where it is not given: Python gives each a null.
+/// A component of a `Datetime` that is left as it is where it is not given: Python gives each a
+/// null.
 pub(super) fn dt_replace(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let part = |name: &'static str| -> Result<Expr, BuildError> {
         Ok(arguments.expression(name)?.unwrap_or_else(|| lit(NULL)))
@@ -233,7 +235,7 @@ pub(super) fn dt_strftime(expr: Expr, arguments: &Arguments) -> Result<Expr, Bui
     Ok(expr.dt().strftime(&format))
 }
 
-/// A moment as text, in ISO form where Python's `to_string` is given no format.
+/// A temporal value as a string, in ISO form where Python's `to_string` is given no format.
 pub(super) fn dt_to_string(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let format = arguments
         .string("format")?
@@ -253,9 +255,9 @@ pub(super) fn dt_timestamp(expr: Expr, arguments: &Arguments) -> Result<Expr, Bu
         .timestamp(time_unit(arguments, "time_unit", TIME_UNIT, Some("us"))?))
 }
 
-/// The time since the start of 1970 in the unit asked for, as Python works it out: a time stamp
-/// in the three units of a time unit, a whole number of seconds from one in milliseconds, and a
-/// whole number of days from the date.
+/// The time since the Unix epoch in the unit asked for, as Python computes it: a timestamp in
+/// the three units of a time unit, an integer number of seconds from one in milliseconds, and
+/// an integer number of days from the date.
 pub(super) fn dt_epoch(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(match arguments.choice("time_unit", EPOCH_UNIT, "us")? {
         "s" => expr

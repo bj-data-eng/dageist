@@ -1,18 +1,18 @@
 //! The calls Polars panics on because of a size or a count, refused where the call is built.
 //!
-//! A width typed in is refused where the call is built, with a typed [`BuildError`]. A width or a
-//! count the rows decide is wrapped in a check that Polars runs on it before the call it is an
-//! argument of. The check reads the widths, or the count, and ends the run with an error where a
-//! width is more than Polars writes or a count is one it panics on. Otherwise it gives them on
-//! unchanged.
+//! A width given as a literal is refused where the call is built, with a typed [`BuildError`]. A
+//! width or a count that is not a literal is wrapped in a check that Polars executes on it before
+//! the call it is an argument of. The check reads the widths, or the count, and ends the
+//! execution with an error where a width is more than Polars writes or a count is one it panics
+//! on. Otherwise it gives them on unchanged.
 //!
-//! The check is a function of the call's arguments only, so it runs as they are evaluated, in
-//! every mode and engine of Polars, and before the call pads a value. It gives each value on as one
-//! value, so that what Polars gives of an empty table, of no group and of a group by is what it
+//! The check is a function of the call's arguments only, so it is executed as they are evaluated,
+//! in every mode and engine of Polars, and before the call pads a value. It gives each value on as
+//! one value, so that what Polars gives of an empty table, of no group and of a group by is what it
 //! gives of the call without the check, which the grids of the width and the count hold.
 //!
 //! The error of a check of a width is a Polars error whose words begin with a marker and name what
-//! the call asked for, which [`engine_error`] reads back where a run is collected, so that the
+//! the call asked for, which [`engine_error`] reads back where a result is collected, so that the
 //! engine answers with the typed limit. The error of a check of a count is in the words of Polars'
 //! own in-memory engine, which refuses the count with an error where the streaming engine unwraps
 //! it.
@@ -29,15 +29,16 @@ use polars::prelude::{
 /// The words every error of a check begins with.
 const MARKER: &str = "str.zfill width";
 
-/// Wraps `length`, the width `str.zfill` pads to, in a check that ends the run where a width of it
-/// is more than Polars writes, or refuses it where it is typed in.
+/// Wraps `length`, the width `str.zfill` pads to, in a check that ends the execution where a width
+/// of it is more than Polars writes, or refuses it where it is a literal.
 ///
 /// # Errors
 ///
-/// A [`BuildError::OverLimit`] that names `length`, for a width typed in that Polars cannot write.
+/// A [`BuildError::OverLimit`] that names `length`, for a width given as a literal that Polars
+/// cannot write.
 pub(super) fn zfill_width(length: Expr) -> Result<Expr, BuildError> {
     if let Some(number) = typed_whole(&length) {
-        // A width below nothing is Polars' to refuse.
+        // A negative width is Polars' to refuse.
         if let Ok(width) = u64::try_from(number) {
             Limit::ZfillCharacters
                 .within(width)
@@ -72,21 +73,21 @@ const MOST_SAMPLED_COUNT: f64 = 1_000.0;
 const MOST_SAMPLED_FRACTION: f64 = 3.0;
 
 /// The last backstop of the tests, which only a build with the `test-util` feature has: refuses a
-/// sample with replacement whose `n` writes a number above 1,000 or whose `fraction` writes one
-/// above 3.0, or one that is not a number or is no finite number, before the sample is built.
-/// `with_replacement` is whether the flag is set, where one it cannot read is taken as set.
+/// sample with replacement whose `n` writes a value above 1,000 or whose `fraction` writes one
+/// above 3.0, or one that is not numeric or is not finite, before the sample is built.
+/// `with_replacement` is whether the Boolean is set, where one it cannot read is taken as set.
 ///
 /// Polars draws every value of a sample with replacement at once and refuses no size first, so a
 /// path to it that the harness's guards do not read fails here, where the document writes the size.
-/// It sees what an expression writes: a number literal, anywhere inside it, with a column, the
-/// length of the table and the first, last, least and greatest value of one passed. Any other node
-/// holds the call: a cast, because a cast can change a number's unit (a literal cast to
+/// It sees what an expression writes: a numeric literal, anywhere inside it, with a column, the
+/// length of the table and the first, last, minimum and maximum value of one passed. Any other node
+/// holds the call: a cast, because a cast can change a value's time unit (a literal cast to
 /// `Datetime("ms")` and then to `Datetime("ns")` is read by Polars as a thousand times as much),
-/// arithmetic, a sum, a cut, a closure, and a literal that is a series or no number reads. A literal
-/// with a dtype is built as a literal and has no cast node. The values of a column are the harness's
-/// guard to read; the guard holds every size this check holds, and more. A null literal is no
-/// number and is passed: Polars draws nothing for it. The product, built without the feature, has no
-/// such check and refuses no size.
+/// arithmetic, a sum, a slice, a closure, and a literal that is a `Series` or that no numeric value
+/// reads. A literal with a dtype is built as a literal and has no cast node. The values of a column
+/// are the harness's guard to read; the guard holds every size this check holds, and more. A null
+/// literal is not numeric and is passed: Polars draws nothing for it. The product, built without
+/// the feature, has no such check and refuses no size.
 ///
 /// # Errors
 ///
@@ -116,9 +117,9 @@ pub(super) fn sample_with_replacement(
     Ok(())
 }
 
-/// Whether `expression` is more than a size of at most `most`: a node that is no literal, column,
-/// length or end of values, such as a cast, or a literal that is more than `most`, no finite number,
-/// or no number at all.
+/// Whether `expression` is more than a size of at most `most`: a node that is not a literal,
+/// column, length or first or last value, such as a cast, or a literal that is more than `most`,
+/// not finite, or not numeric at all.
 #[cfg(feature = "test-util")]
 fn writes_a_size_past(expression: &Expr, most: f64) -> bool {
     use polars::prelude::AggExpr;
@@ -144,10 +145,11 @@ fn writes_a_size_past(expression: &Expr, most: f64) -> bool {
     })
 }
 
-/// Wraps `count`, the number of times `repeat` repeats its value, in a check that ends the run where
-/// the first value of the count is one that Polars' streaming engine cannot read as a size, which it
-/// unwraps and panics on, and passes the count on unchanged otherwise. A count typed in is left as it
-/// is, for Polars reads and refuses a literal before it plans the repeat.
+/// Wraps `count`, the number of times `repeat` repeats its value, in a check that ends the
+/// execution where the first value of the count is one that Polars' streaming engine cannot cast to
+/// a size, which it unwraps and panics on, and passes the count on unchanged otherwise. A count
+/// given as a literal is left as it is, for Polars reads and refuses a literal before it resolves
+/// the repeat.
 pub(super) fn repeat_count(count: Expr) -> Expr {
     if matches!(count, Expr::Literal(_)) {
         return count;
@@ -161,11 +163,11 @@ pub(super) fn repeat_count(count: Expr) -> Expr {
     )
 }
 
-/// Wraps `count`, the number of values `extend_constant` adds, in a check that ends the run where
-/// the first value of the count is one that Polars reads as no number of values, which its streaming
-/// engine unwraps and panics on and its in-memory engine refuses with an error, and passes the count
-/// on unchanged otherwise. A count typed in is left as it is: the walk refuses the ones Polars
-/// cannot read, whatever the values are.
+/// Wraps `count`, the number of values `extend_constant` adds, in a check that ends the execution
+/// where the first value of the count is one that Polars does not read as a number of values, which
+/// its streaming engine unwraps and panics on and its in-memory engine refuses with an error, and
+/// passes the count on unchanged otherwise. A count given as a literal is left as it is: the walk
+/// refuses the ones Polars cannot read, whatever the values are.
 pub(super) fn extension_count(count: Expr) -> Expr {
     if matches!(count, Expr::Literal(_)) {
         return count;
@@ -179,10 +181,9 @@ pub(super) fn extension_count(count: Expr) -> Expr {
     )
 }
 
-/// Refuses a column of counts whose first value Polars cannot cast to an unsigned whole number of
-/// 64 bits, which is how it reads the number of values to add: a null, a number below minus one, a
-/// number with a fraction cut toward nothing, and a text that is no whole number. A column of no
-/// value is left to Polars.
+/// Refuses a column of counts whose first value Polars cannot cast to a `UInt64`, which is how it
+/// reads the number of values to add: a null, a value below minus one, a float truncated toward
+/// zero, and a string that is not an integer. An empty column is left to Polars.
 fn refuse_unreadable_extension(column: &Column) -> PolarsResult<()> {
     let Ok(first) = column.get(0) else {
         return Ok(());
@@ -196,10 +197,11 @@ fn refuse_unreadable_extension(column: &Column) -> PolarsResult<()> {
     Ok(())
 }
 
-/// Refuses a column of counts whose first value is no size, in the words of the in-memory engine,
-/// which reads the count of a repeat from the first value of a column of integers. A column of no
-/// value, and a first value that reads as a size, are left to Polars, as is a count of a dtype that
-/// no integer is, which the streaming engine reads where it can: nothing it takes is refused.
+/// Refuses a column of counts whose first value is not a size, in the words of the in-memory
+/// engine, which reads the count of a repeat from the first value of a column of integers. An empty
+/// column, and a first value that casts to a size, are left to Polars, as is a count of a dtype
+/// that is not an integer dtype, which the streaming engine reads where it can: nothing it takes is
+/// refused.
 fn refuse_unreadable_size(column: &Column) -> PolarsResult<()> {
     let Ok(first) = column.get(0) else {
         return Ok(());
@@ -221,7 +223,7 @@ fn refuse_unreadable_size(column: &Column) -> PolarsResult<()> {
 }
 
 /// The field of a column that a check passes on, whose dtype Polars needs to know where it is the
-/// dtype of a number typed in that no dtype is chosen for yet.
+/// dtype of a numeric literal that no dtype is chosen for yet.
 fn passed(field: &Field) -> PolarsResult<Field> {
     Ok(Field::new(
         field.name().clone(),
@@ -229,10 +231,10 @@ fn passed(field: &Field) -> PolarsResult<Field> {
     ))
 }
 
-/// The widest a column of widths holds, as the whole number Polars makes of it, where it holds one
-/// above nothing: Polars cuts a width with a fraction to a whole number, so that 65,535.5 is 65,535.
-/// A width that is null, below nothing or no number is Polars' to refuse, and one past what a `u64`
-/// holds is far past the limit.
+/// The widest a column of widths holds, as the integer Polars makes of it, where it holds a
+/// positive one: Polars truncates a width that is a float to an integer, so that 65,535.5 is
+/// 65,535. A width that is null, negative or not numeric is Polars' to refuse, and one past what a
+/// `u64` holds is far past the limit.
 fn widest_of(column: &Column) -> Option<u64> {
     let floats = column.cast(&DataType::Float64).ok()?;
     let widest = floats.as_materialized_series().f64().ok()?.max()?;
@@ -243,17 +245,17 @@ fn widest_of(column: &Column) -> Option<u64> {
     Some(widest.floor() as u64)
 }
 
-/// The key of a group by that counts its groups that Polars' streaming engine panics on the plan of
-/// the groups for, or none where it does not: the first key that is not one value where no key reads
-/// the input, which is Polars' own analysis of the keys.
+/// The key of a group by that counts its groups that Polars' streaming engine panics on the query
+/// plan of the groups for, or `None` where it does not: the first key that is not one value where
+/// no key reads the input, which is Polars' own analysis of the keys.
 ///
 /// Polars plans the groups by sizing them from a column of the table, and where every key is
 /// independent of the input and every aggregate reads none either, as the count of the groups does,
-/// the projection has pruned the table to no column and the plan panics. A key that is one value, as
-/// a literal or the sum of values is, is planned apart, and so is any key that depends on the input.
-/// Whether a key is one value is what its expression says of its height against `schema`, the table
-/// the step reads: `Expr::meta().is_scalar`. Where Polars cannot say it of a key, the key is not one
-/// value, so that the group by is refused and Polars is not asked.
+/// the projection has pruned the table to no column and the query plan panics. A key that is one
+/// value, as a literal or the sum of values is, is planned apart, and so is any key that depends on
+/// the input. Whether a key is one value is what its expression says of its height against
+/// `schema`, the table the step reads: `Expr::meta().is_scalar`. Where Polars cannot say it of a
+/// key, the key is not one value, so that the group by is refused and Polars is not asked.
 pub(crate) fn key_that_panics_a_count_of_groups(keys: &[Expr], schema: &Schema) -> Option<usize> {
     if keys.is_empty() || !keys.iter().all(is_input_independent) {
         return None;
@@ -271,9 +273,9 @@ fn is_input_independent(key: &Expr) -> bool {
     reads_no_column(key, false)
 }
 
-/// Whether `expression` reads no column of the table, as Polars' streaming engine takes it to, where
-/// a window over nothing that is a column counts as reading none where `windows_read_nothing` is
-/// given, and as reading the table's rows where it is not.
+/// Whether `expression` reads no column of the table, as Polars' streaming engine takes it to,
+/// where a window over an expression that is not a column counts as reading none where
+/// `windows_read_nothing` is given, and as reading the table's rows where it is not.
 fn reads_no_column(expression: &Expr, windows_read_nothing: bool) -> bool {
     let stripped = expression.clone().map_expr(|part| match part {
         Expr::Eval { expr, .. } => Arc::unwrap_or_clone(expr),
@@ -311,11 +313,11 @@ fn holds_a_window(expression: &Expr) -> bool {
         .any(|part| matches!(part, Expr::Over { .. }))
 }
 
-/// Whether a window in `key` gives one value of what is not one value: its function is one value, as
-/// the sum, the first or the maximum of values is, of values that make more than one, as a range
-/// does. Polars gives the window of such a key the value once and the memory that held nothing for
-/// the rest of the rows. The window of a value typed in, and of what is made of it value by value,
-/// is sized by its own height and written whole, and so is a window that explodes the groups it
+/// Whether a window in `key` gives one value of what is not one value: its function is one value,
+/// as the sum, the first or the maximum of values is, of values that make more than one, as a range
+/// does. Polars gives the window of such a key the value once and memory that was never written for
+/// the rest of the rows. The window of a literal, and of what is made of it value by value, is
+/// sized by its own height and written whole, and so is a window that explodes the groups it
 /// aggregates, which gives each key the value of its group once.
 fn aggregates_what_is_not_one_value(key: &Expr, schema: &Schema) -> bool {
     key.into_iter().any(|part| {
@@ -338,18 +340,18 @@ pub(crate) enum WindowIn {
 }
 
 /// The window of a group by that Polars' streaming engine plans without a column of the table, or
-/// none where it plans one: where no key, condition or aggregate reads a column, one key is not one
-/// value, and a key holds a window that gives one value of values that are not one value, or a
+/// `None` where it plans one: where no key, condition or aggregate reads a column, one key is not
+/// one value, and a key holds a window that gives one value of values that are not one value, or a
 /// condition or an aggregate holds a window.
 ///
-/// The engine has pruned the table to no column, so the rows of a window are sized from nothing: a
-/// window in an aggregate or a condition reads past what it holds where the keys make more groups
-/// than the table has rows, and ends the process, and a key that is such a window is given the value
-/// of the window once and the memory that held nothing for the rest. A window that reads a column, a
+/// The engine has pruned the table to no column, so the rows of a window are sized from no column:
+/// a window in an aggregate or a condition reads out of bounds where the keys make more groups than
+/// the table has rows, and ends the process, and a key that is such a window is given the value of
+/// the window once and memory that was never written for the rest. A window that reads a column, a
 /// column read by any other key, aggregate or condition, or keys that are all one value, which make
-/// one group, give the plan a table to size the rows from. The rows the table has are not known
-/// where the group by is built, so the group by is refused whatever they are. Where Polars cannot
-/// say that a key is one value, it is not.
+/// one group, give the query plan a table to size the rows from. The rows the table has are not
+/// known where the group by is built, so the group by is refused whatever they are. Where Polars
+/// cannot say that a key is one value, it is not.
 pub(crate) fn window_planned_without_a_column(
     keys: &[Expr],
     conditions: &[Expr],
@@ -379,7 +381,7 @@ fn is_one_value(key: &Expr, schema: &Schema) -> bool {
     key.clone().meta().is_scalar(Some(schema)).unwrap_or(false)
 }
 
-/// The number a literal is, where the expression is one whole number typed in.
+/// The number a literal is, where the expression is one integer literal.
 fn typed_whole(expression: &Expr) -> Option<i128> {
     let Expr::Literal(value) = expression else {
         return None;
@@ -424,8 +426,8 @@ fn exceeded_by(error: &PolarsError) -> Option<LimitExceeded> {
     }
 }
 
-/// The error a run is refused with where `error` is the error of a check, and otherwise the
-/// diagnostic of Polars, under the context of the operation that collected.
+/// The error an execution is refused with where `error` is the error of a check, and
+/// otherwise the diagnostic of Polars, under the context of the operation that collected.
 pub(crate) fn engine_error(context: &'static str, error: PolarsError) -> EngineError {
     match exceeded_by(&error) {
         Some(exceeded) => EngineError::limit_exceeded(exceeded),
@@ -454,7 +456,7 @@ mod tests {
         );
     }
 
-    /// The table of `rows` texts `s` and the width `w` of each, padded by `length`.
+    /// The table of `rows` strings `s` and the width `w` of each, padded by `length`.
     fn padded(rows: usize, width: i64, length: Expr) -> PolarsResult<polars::prelude::DataFrame> {
         df!("s" => vec!["a"; rows], "w" => vec![width; rows])?
             .lazy()
@@ -515,8 +517,9 @@ mod tests {
 
     #[test]
     fn a_check_gives_what_polars_gives_of_a_table_of_no_rows_and_of_no_group() {
-        // The same call with and without the check, over rows and over none, in a select and where
-        // a group by evaluates it for each group, of which a table of no rows makes none.
+        // The same call with and without the check, over rows and over an empty table, in a select
+        // and where a group by evaluates it for each group, of which a table of no rows makes
+        // none.
         let with = |checked: bool, rows: usize, grouped: bool| {
             let length = if checked {
                 zfill_width(lit(2_i64) * lit(3_i64)).expect("a width")
@@ -717,7 +720,7 @@ mod tests {
         assert!(!held(Some(lit(1_000_i64)), None));
         assert!(!held(None, Some(lit(3.0_f64))));
         assert!(!held(Some(lit(1_i64)), Some(lit(0.5_f64))));
-        // The words are fixed and say nothing of the number.
+        // The words are fixed and say nothing of the value.
         let error = sample_with_replacement(true, Some(&lit(1_001_i64)), None)
             .expect_err("a size past what the tests ask");
         assert!(!error.to_string().contains("1001"), "{error}");
@@ -746,7 +749,7 @@ mod tests {
             None
         ));
         assert!(held(Some(lit(1_001_i64) + lit(1_i64)), None));
-        // Each number is within the bound and what they make is not, so a calculation is held.
+        // Each literal is within the bound and what they make is not, so a calculation is held.
         assert!(held(Some(lit(600_i64) + lit(600_i64)), None));
         assert!(held(
             Some(lit(1_000_i64) * lit(1_000_i64) * lit(1_000_i64)),
@@ -831,7 +834,7 @@ mod tests {
     #[test]
     fn a_cast_anywhere_in_a_size_is_held() {
         use polars::prelude::{DataType, TimeUnit};
-        // A cast of a literal, of a cast, which changes the unit of a number, and of a column.
+        // A cast of a literal, of a cast, which changes the time unit of a value, and of a column.
         assert!(held(Some(lit(4_i64).cast(DataType::Int32)), None));
         assert!(held(
             Some(

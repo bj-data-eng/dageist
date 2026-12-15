@@ -1,7 +1,8 @@
-//! The methods of the `list` and the `arr` namespaces that take a value, a place, a count or a
-//! separator, built as Python Polars 2.2.0 builds them: `head` and `tail` are a slice that starts at
-//! the front or as many values before the end as the count is, which Polars' own methods write the
-//! same way, and `arr.slice`, `head` and `tail` give a list unless `as_array` asks for an array.
+//! The methods of the `list` and the `arr` namespaces that take a value, an index, a count or a
+//! separator, built as Python Polars 2.2.0 builds them: `head` and `tail` are a slice that starts
+//! at the front or as many values before the end as the count is, which Polars' own methods write
+//! the same way, and `arr.slice`, `head` and `tail` give a list unless `as_array` asks for an
+//! array.
 
 use polars::lazy::dsl::concat_list;
 use polars::prelude::{DataType, Expr, NULL, Operator, PolarsResult, lit};
@@ -18,15 +19,15 @@ use super::{
 
 type Built = Result<Expr, BuildError>;
 
-/// The count of places `head` and `tail` take, 5 where it is not given.
+/// The count of elements `head` and `tail` take, 5 where it is not given.
 fn count(arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(arguments.expression("n")?.unwrap_or_else(|| lit(5)))
 }
 
-/// Whether Polars can read the whole number the expression is without running it: a number typed
-/// in, a cast of one to a whole number dtype, and the difference of such numbers. Where `as_array` is set Polars reads the
-/// offset and the length this way and panics on any other operator, so the expression is held to
-/// what it reads before it is asked.
+/// Whether Polars can read the integer the expression is without executing it: an integer literal,
+/// a cast of one to an integer dtype, and the difference of such integers. Where `as_array` is set
+/// Polars reads the offset and the length this way and panics on any other operator, so the
+/// expression is held to what it reads before it is asked.
 fn is_a_number_typed_in(expression: &Expr) -> bool {
     match expression {
         Expr::Literal(_) => true,
@@ -42,8 +43,8 @@ fn is_a_number_typed_in(expression: &Expr) -> bool {
     }
 }
 
-/// A cut of an array, as a list or, where `as_array` is set, as an array, which Polars takes the
-/// numbers of from the expressions as they are typed in.
+/// A slice of an array, as a list or, where `as_array` is set, as an array, which Polars takes
+/// the offset and the length of from the expressions as they are written.
 fn cut(
     arguments: &Arguments,
     offset: &Expr,
@@ -82,7 +83,7 @@ pub(super) fn list_concat(expr: Expr, arguments: &Arguments) -> Built {
     concat_list(exprs).map_err(backend_error)
 }
 
-/// `dot`, the sum of the products of the elements of two arrays at the same places.
+/// `dot`, the sum of the products of the elements of two arrays at the same indices.
 pub(super) fn arr_dot(expr: Expr, arguments: &Arguments) -> Built {
     Ok(expr.arr().dot(arguments.required_expression("other")?))
 }
@@ -271,8 +272,8 @@ pub(super) fn arr_shift(expr: Expr, arguments: &Arguments) -> Built {
 
 pub(super) fn arr_slice(expr: Expr, arguments: &Arguments) -> Built {
     let offset = arguments.required_expression("offset")?;
-    // The greatest whole number where the length is not given, as Python's binding writes it: a
-    // length that is no constant is refused as the cut is built where `as_array` is set.
+    // The largest integer where the length is not given, as Python's binding writes it: a
+    // length that is not a constant is refused as the slice is built where `as_array` is set.
     let length = arguments
         .expression("length")?
         .unwrap_or_else(|| lit(i64::MAX));
@@ -289,9 +290,9 @@ pub(super) fn arr_tail(expr: Expr, arguments: &Arguments) -> Built {
     let n = count(arguments)?;
     let start = lit(0_i64) - n.clone().cast(DataType::Int64);
     cut(arguments, &start, &n, ("n", "n"), |as_array| {
-        // Polars takes the count from nothing unchecked to find where the cut starts, which
-        // overflows, and panics in a build that checks, for the least whole number; the cut it
-        // makes where the build does not check is the one from that number as the start.
+        // Polars subtracts the count from zero unchecked to find where the slice starts, which
+        // overflows, and panics in a build that checks, for the smallest integer; the slice it
+        // makes where the build does not check is the one from that integer as the start.
         if as_array && n.extract_i64().is_ok_and(|count| count == i64::MIN) {
             return expr.arr().slice(lit(i64::MIN), n.clone(), true);
         }

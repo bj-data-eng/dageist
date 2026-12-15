@@ -1,6 +1,6 @@
 //! The methods that read, name and make structs, built as Python Polars 2.2.0 builds them: the
-//! methods of the `struct` namespace, `polars.struct`, the calls of text and of lists and arrays
-//! that give a struct, and `value_counts`.
+//! methods of the `struct` namespace, `polars.struct`, the `str` methods and the methods of
+//! lists and arrays that give a `Struct`, and `value_counts`.
 
 use dageist_catalog::KindName;
 use polars::prelude::{Expr, PlSmallStr, PolarsError, as_struct};
@@ -26,7 +26,7 @@ fn one_field(arguments: &Arguments, parameter: &'static str) -> Result<String, B
     }
 }
 
-/// The names given for the required list of texts `parameter`.
+/// The names given for the required list of strings `parameter`.
 fn given_names(
     arguments: &Arguments,
     parameter: &'static str,
@@ -40,7 +40,7 @@ fn given_names(
 }
 
 /// The number of splits given for the required `parameter`, which Python passes on as an unsigned
-/// whole number.
+/// integer.
 fn parts(arguments: &Arguments, parameter: &'static str) -> Result<usize, BuildError> {
     match arguments.get(parameter) {
         None => Err(BuildError::Missing {

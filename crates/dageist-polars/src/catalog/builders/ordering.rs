@@ -1,4 +1,4 @@
-//! Builders of the methods that order, cut, gather and look up the values of an expression.
+//! Builders of the methods that order, slice, gather and look up the values of an expression.
 
 #[cfg(feature = "test-util")]
 use super::super::Argument;
@@ -23,9 +23,9 @@ pub(super) fn shift(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildErro
     })
 }
 
-/// Python's `Expr.set_sorted`, which passes both flags to Polars as the bools it is given and sets
-/// no more than a claim that Polars does not check: the values, their dtype and their count are
-/// those of what it follows.
+/// Python's `Expr.set_sorted`, which passes both Booleans to Polars as the bools it is given and
+/// sets no more than a claim that Polars does not check: the values, their dtype and their count
+/// are those of what it follows.
 pub(super) fn set_sorted(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let claim = AExprSorted::default()
         .with_desc(Some(arguments.flag("descending", false)?))
@@ -33,8 +33,8 @@ pub(super) fn set_sorted(expr: Expr, arguments: &Arguments) -> Result<Expr, Buil
     Ok(expr.set_sorted_flag(claim))
 }
 
-/// Python's `Expr.shuffle`, which passes its seed on as an unsigned whole number of 64 bits, or none:
-/// the values of what it follows in another order, which a seed fixes.
+/// Python's `Expr.shuffle`, which passes its seed on as a `u64`, or `None`: the values of what it
+/// follows in another order, which a seed fixes.
 pub(super) fn shuffle(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(expr.shuffle(optional_seed(arguments)?))
 }
@@ -136,8 +136,8 @@ pub(super) fn rank(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError
     Ok(expr.rank(options, seed))
 }
 
-/// The count of values a method that cuts a column takes, as Python passes it on: an expression
-/// that is a number typed in or another one, and 10 where it is not given.
+/// The count of values a method that slices a column takes, as Python passes it on: an
+/// expression that is an integer literal or another one, and 10 where it is not given.
 fn cut_by(
     arguments: &Arguments,
     parameter: &'static str,
@@ -180,8 +180,9 @@ pub(super) fn bottom_k(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildE
     Ok(expr.bottom_k(cut_by(arguments, "k", 5)?))
 }
 
-/// The keys `top_k_by`, `bottom_k_by` and the steps `top_k` and `bottom_k` rank by, and whether each
-/// ranks the other way: one flag is the flag of every key, as Python's `extend_bool` makes it.
+/// The keys `top_k_by`, `bottom_k_by` and the steps `top_k` and `bottom_k` rank by, and whether
+/// each ranks the other way: one Boolean is the Boolean of every key, as Python's `extend_bool`
+/// makes it.
 pub(super) fn ranked_by(arguments: &Arguments) -> Result<(Vec<Expr>, Vec<bool>), BuildError> {
     if arguments.get("by").is_none() {
         return Err(BuildError::Missing {
@@ -226,8 +227,8 @@ pub(super) fn gather(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildErr
     Ok(expr.gather(indices, arguments.flag("null_on_oob", false)?))
 }
 
-/// The value at one place, as `Expr.get` of Python builds it: its index is read as an expression, a
-/// number written alone as a literal, and `null_on_oob` is passed on as it is.
+/// The value at one index, as `Expr.get` of Python builds it: its index is read as an expression, a
+/// numeric literal written alone as a literal, and `null_on_oob` is passed on as it is.
 pub(super) fn get(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let Some(index) = arguments.expression("index")? else {
         return Err(BuildError::Missing {
@@ -298,7 +299,7 @@ pub(super) fn search_sorted(expr: Expr, arguments: &Arguments) -> Result<Expr, B
 }
 
 pub(super) fn over(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    // As in Python, `*more_exprs` extends `partition_by` and means nothing without it.
+    // As in Python, `*more_exprs` extends `partition_by` and has no effect without it.
     let partition_by = match arguments.get("partition_by") {
         None => None,
         Some(_) => {

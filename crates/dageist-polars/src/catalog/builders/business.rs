@@ -1,14 +1,14 @@
 //! Builders of the business-day calls: the days a week counts, the holidays that do not count, and
-//! what a start that is no business day rolls to.
+//! what a start date that is no business day rolls to.
 
 use super::super::{Argument, Arguments, BuildError, backend_error};
 use dageist_catalog::KindName;
 use dageist_catalog::choices::BUSINESS_ROLL;
 use polars::prelude::{AnyValue, DataType, Expr, PolarsError, Roll, Scalar, Series, lit};
 
-/// The week mask a call is given, as Python reads it: seven booleans, Monday first, or the working
+/// The week mask a call is given, as Python reads it: seven Booleans, Monday first, or the working
 /// week where none is given. A sequence of another length is refused with Python's words, and a
-/// value that is no flag as the constructor of a boolean refuses it.
+/// value that is not a Boolean as the constructor of a `bool` refuses it.
 fn week_mask(arguments: &Arguments) -> Result<[bool; 7], BuildError> {
     let Some(given) = arguments.get("week_mask") else {
         return Ok([true, true, true, true, true, false, false]);
@@ -42,8 +42,8 @@ fn week_mask(arguments: &Arguments) -> Result<[bool; 7], BuildError> {
     Ok(week)
 }
 
-/// The holidays a call is given: the expression, or, where none is given, one list of no date, which
-/// Python makes of an empty collection.
+/// The holidays a call is given: the expression, or, where none is given, one empty list of `Date`,
+/// which Python makes of an empty collection.
 fn holidays(arguments: &Arguments) -> Result<Expr, BuildError> {
     if let Some(held) = arguments.expression("holidays")? {
         return Ok(held);

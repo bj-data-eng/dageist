@@ -51,7 +51,7 @@ pub(super) fn str_ends_with(expr: Expr, arguments: &Arguments) -> Result<Expr, B
 }
 
 /// As Python's `slice` takes its arguments: a length that is not given is the null literal, which
-/// is the rest of the text.
+/// is the rest of the string.
 pub(super) fn str_slice(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(expr.str().slice(
         arguments.required_expression("offset")?,
@@ -87,10 +87,10 @@ pub(super) fn str_zfill(expr: Expr, arguments: &Arguments) -> Result<Expr, Build
         .zfill(zfill_width(arguments.required_expression("length")?)?))
 }
 
-/// As Python's `split` takes its arguments: by plain text where `literal` is true, and otherwise by
-/// a pattern, which Polars splits at each match. `strict` is for a pattern: it decides whether a
-/// pattern that is no regex is refused when rows run or gives a null, so beside plain text it
-/// changes nothing.
+/// As Python's `split` takes its arguments: by a literal string where `literal` is true, and
+/// otherwise by a pattern, which Polars splits at each match. `strict` is for a pattern: it decides
+/// whether an invalid pattern is refused at execution or gives a null, so beside a literal string
+/// it changes nothing.
 pub(super) fn str_split(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let by = arguments.required_expression("by")?;
     let inclusive = arguments.flag("inclusive", false)?;
@@ -110,8 +110,8 @@ pub(super) fn str_split(expr: Expr, arguments: &Arguments) -> Result<Expr, Build
     })
 }
 
-/// One text, as Python's `join` gives it: every value of the column joined by the delimiter, a
-/// null being skipped unless it is asked to make the whole a null.
+/// One string, as Python's `join` gives it: every value of the column joined by the delimiter,
+/// a null being skipped unless it is asked to make the whole a null.
 pub(super) fn str_join(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let delimiter = arguments.string("delimiter")?.unwrap_or_default();
     Ok(expr
@@ -121,7 +121,7 @@ pub(super) fn str_join(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildE
 
 pub(super) fn str_contains(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let (pattern, literal) = pattern_with_literal(arguments)?;
-    // `strict` is for a pattern, as `literal` true takes plain text that is never refused.
+    // `strict` is for a pattern, as `literal` true takes a literal string that is never refused.
     Ok(if literal {
         expr.str().contains_literal(pattern)
     } else {
@@ -137,8 +137,8 @@ pub(super) fn str_contains_any(expr: Expr, arguments: &Arguments) -> Result<Expr
     ))
 }
 
-/// The flags `extract_many` and `find_many` are given, which Python refuses to read where matches
-/// that overlap are asked of the match that starts first, before it asks Polars.
+/// The Booleans `extract_many` and `find_many` are given, which Python refuses to read where
+/// overlapping matches are asked of the match that starts first, before it asks Polars.
 fn match_flags(arguments: &Arguments) -> Result<(bool, bool, bool), BuildError> {
     let ascii_case_insensitive = arguments.flag("ascii_case_insensitive", false)?;
     let overlapping = arguments.flag("overlapping", false)?;
@@ -195,7 +195,7 @@ pub(super) fn str_find(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildE
 }
 
 /// As Python's `replace` takes its arguments: the first `n` matches are replaced, and all of them
-/// where `n` is below zero.
+/// where `n` is negative.
 pub(super) fn str_replace(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let (pattern, literal) = pattern_with_literal(arguments)?;
     Ok(expr.str().replace_n(
@@ -260,7 +260,7 @@ pub(super) fn str_encode(expr: Expr, arguments: &Arguments) -> Result<Expr, Buil
     })
 }
 
-/// The value at the path, a text typed in, as Python's `json_path_match` takes it.
+/// The value at the path, a string literal, as Python's `json_path_match` takes it.
 pub(super) fn str_json_path_match(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let path = arguments
         .string("json_path")?

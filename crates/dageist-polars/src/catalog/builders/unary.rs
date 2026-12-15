@@ -1,5 +1,5 @@
-//! Builders of the methods that take nothing: each is the method of the same name that Polars
-//! has.
+//! Builders of the methods that take no arguments: each is the method of the same name that
+//! Polars has.
 
 use polars::prelude::Expr;
 
@@ -7,7 +7,7 @@ use super::super::{Arguments, BuildError};
 use super::reading::flag_or_none;
 
 /// Each function applies the method of the same name that Polars' `Expr` has, as the binding
-/// does, to the expression it follows: they take nothing else.
+/// does, to the expression it follows: they take no other argument.
 macro_rules! unary {
     ($($name:ident),+ $(,)?) => {
         $(
@@ -84,8 +84,8 @@ unary!(
     bitwise_trailing_zeros,
 );
 
-/// The methods of the `str` namespace that take nothing, each the method of the same name that
-/// Polars' `StringNameSpace` has.
+/// The methods of the `str` namespace that take no arguments, each the method of the same name
+/// that Polars' `StringNameSpace` has.
 macro_rules! unary_str {
     ($($name:ident => $method:ident),+ $(,)?) => {
         $(
@@ -106,14 +106,15 @@ unary_str!(
     str_from_code_point => from_code_point,
 );
 
-/// Python passes `ignore_nulls` on as it is, and a column of no rows or of nulls alone is empty
-/// where it is set.
+/// Python passes `ignore_nulls` on as it is, and a column of zero rows or of nulls only gives
+/// an empty result where it is set.
 pub(super) fn is_empty(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(expr.is_empty(arguments.flag("ignore_nulls", false)?))
 }
 
-/// Python passes `descending` and `nulls_last` on as they are: each a flag or none, `False` where
-/// the call is not given it, and none asks whether the values are in order under either setting.
+/// Python passes `descending` and `nulls_last` on as they are: each a Boolean or `None`, `False`
+/// where the call is not given it, and `None` asks whether the values are sorted under either
+/// setting.
 pub(super) fn is_sorted(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(expr.is_sorted(
         flag_or_none(arguments, "descending", false)?,

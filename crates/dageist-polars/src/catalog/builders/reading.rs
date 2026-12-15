@@ -1,5 +1,5 @@
-//! Reading the arguments of a call the way Python reads them: the flags, the numbers, the
-//! names and the lists that the builders take.
+//! Reading the arguments of a call the way Python reads them: the Booleans, the integers
+//! and floats, the names and the lists that the builders take.
 
 use super::super::{Argument, Arguments, BuildError, PatternMeans, backend_error};
 use dageist_catalog::{Entry, Kind, KindName, Writes};
@@ -10,7 +10,7 @@ pub(super) fn refused(message: &'static str) -> BuildError {
     backend_error(PolarsError::InvalidOperation(message.into()))
 }
 
-/// The flag given for `parameter`, or `None` when it is unset.
+/// The Boolean given for `parameter`, or `None` when it is unset.
 pub(super) fn optional_flag(
     arguments: &Arguments,
     parameter: &'static str,
@@ -22,8 +22,7 @@ pub(super) fn optional_flag(
     }
 }
 
-/// The seed a method is given, as Python passes it on: an unsigned whole number of 64 bits, or none
-/// where it is not given.
+/// The seed a method is given, as Python passes it on: a `u64`, or `None` where it is not given.
 pub(in crate::catalog) fn optional_seed(arguments: &Arguments) -> Result<Option<u64>, BuildError> {
     match arguments.get("seed") {
         None | Some(Argument::Flag(None)) => Ok(None),
@@ -53,7 +52,7 @@ pub(in crate::catalog) enum Size {
 }
 
 /// As Python's `sample` takes its arguments: `n` or a `fraction`, and not both, in Python's words,
-/// before it reads the flags and the seed; a call given neither takes one value.
+/// before it reads the Booleans and the seed; a call given neither takes one value.
 pub(in crate::catalog) fn sampling(arguments: &Arguments) -> Result<Sampling, BuildError> {
     let n = arguments.expression("n")?;
     let fraction = arguments.expression("fraction")?;
@@ -75,8 +74,8 @@ pub(in crate::catalog) fn sampling(arguments: &Arguments) -> Result<Sampling, Bu
     })
 }
 
-/// The flag given for `parameter`: `default` where the call is not given it, and none where it is
-/// given as none, which Python's parameters of the type `bool | None` keep apart.
+/// The Boolean given for `parameter`: `default` where the call is not given it, and `None` where
+/// it is given as `None`, which Python's parameters of the type `bool | None` keep apart.
 pub(super) fn flag_or_none(
     arguments: &Arguments,
     parameter: &'static str,
@@ -89,9 +88,9 @@ pub(super) fn flag_or_none(
     }
 }
 
-/// The flags of a parameter of shape per item: one for each of `count` items.
-/// One flag applies to every item, as Python's `extend_bool` does, and a list is as long as the
-/// items and holds no flag that is unset, which Python's binding refuses.
+/// The Booleans of a parameter of shape per item: one for each of `count` items. One Boolean
+/// applies to every item, as Python's `extend_bool` does, and a list is as long as the items
+/// and holds no Boolean that is unset, which Python's binding refuses.
 pub(super) fn per_item_flags(
     arguments: &Arguments,
     parameter: &'static str,
@@ -126,7 +125,7 @@ pub(super) fn per_item_flags(
     }
 }
 
-/// The whole number given for `parameter` as a `u32`, as Python's binding takes it, or
+/// The integer given for `parameter` as a `u32`, as Python's binding takes it, or
 /// `default` when it was not given.
 pub(super) fn unsigned(
     arguments: &Arguments,
@@ -145,8 +144,8 @@ pub(super) fn unsigned(
     }
 }
 
-/// The whole number given for `parameter` as a `u32`, as Python's binding takes it, or `None`
-/// when it was not given.
+/// The integer given for `parameter` as a `u32`, as Python's binding takes it, or `None` when
+/// it was not given.
 pub(super) fn optional_unsigned(
     arguments: &Arguments,
     parameter: &'static str,
@@ -157,8 +156,8 @@ pub(super) fn optional_unsigned(
     }
 }
 
-/// The number with a fraction given for `parameter`, or `default` when it was not given. A whole
-/// number is the number with a fraction it equals, as Python's `float` takes it.
+/// The float given for `parameter`, or `default` when it was not given. An integer is the float
+/// it equals, as Python's `float` takes it.
 pub(super) fn float(
     arguments: &Arguments,
     parameter: &'static str,
@@ -185,7 +184,7 @@ pub(super) fn optional_dtype(
     }
 }
 
-/// The whole number given for the required `parameter` as an `i32`, as Python's binding takes it.
+/// The integer given for the required `parameter` as an `i32`, as Python's binding takes it.
 pub(super) fn signed(arguments: &Arguments, parameter: &'static str) -> Result<i32, BuildError> {
     match arguments.get(parameter) {
         None => Err(BuildError::Missing {
@@ -201,8 +200,8 @@ pub(super) fn signed(arguments: &Arguments, parameter: &'static str) -> Result<i
     }
 }
 
-/// The whole number given for `parameter`, which Python passes on as it is, or `default` when it
-/// was not given.
+/// The integer given for `parameter`, which Python passes on as it is, or `default` when it was
+/// not given.
 pub(super) fn whole(
     arguments: &Arguments,
     parameter: &'static str,
@@ -215,8 +214,8 @@ pub(super) fn whole(
     }
 }
 
-/// The index of a group that Python passes on as an unsigned whole number, or `default` when it
-/// was not given: a negative number is refused, as Python's binding refuses it.
+/// The index of a group that Python passes on as an unsigned integer, or `default` when it was
+/// not given: a negative integer is refused, as Python's binding refuses it.
 pub(in crate::catalog) fn index(
     arguments: &Arguments,
     parameter: &'static str,
@@ -234,8 +233,8 @@ pub(in crate::catalog) fn index(
     }
 }
 
-/// The pattern `pattern` of a call that takes `literal`, as a literal: plain text where `literal`
-/// is true, and otherwise a regular expression, which Polars is asked is one.
+/// The pattern `pattern` of a call that takes `literal`, as a literal: a literal string where
+/// `literal` is true, and otherwise a regular expression, which Polars is asked is one.
 pub(super) fn pattern_with_literal(arguments: &Arguments) -> Result<(Expr, bool), BuildError> {
     let literal = arguments.flag("literal", false)?;
     let means = if literal {
@@ -247,7 +246,7 @@ pub(super) fn pattern_with_literal(arguments: &Arguments) -> Result<(Expr, bool)
 }
 
 /// The one character given for `parameter`, as Python's binding takes it, or `default` when it
-/// was not given: a text of another length is refused.
+/// was not given: a string of another length is refused.
 pub(super) fn one_character(
     arguments: &Arguments,
     parameter: &'static str,

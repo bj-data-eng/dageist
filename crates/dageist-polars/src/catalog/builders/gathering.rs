@@ -1,5 +1,6 @@
 //! Builders of the functions that count the rows, gather expressions into a list or an array, write
-//! a text from them, and give the places where a condition holds or the order the rows would take.
+//! a string from them, and give the indices where a condition holds or the order the rows would
+//! take.
 
 use super::super::{Arguments, BuildError, backend_error};
 use super::functions::lazily;
@@ -30,9 +31,10 @@ pub(super) fn polars_concat_arr(arguments: &Arguments) -> Result<Expr, BuildErro
     concat_arr(first_and_more(arguments)?).map_err(backend_error)
 }
 
-/// A text written from a template, each `{}` of which is replaced by the next expression, row by
-/// row: Polars reads the template as it builds the call and refuses a brace it cannot read and a
-/// place for which there is no expression, or an expression for which there is no place.
+/// A string written from a template, each `{}` of which is replaced by the next expression, row
+/// by row: Polars parses the template as it builds the call and refuses a brace it cannot parse
+/// and a placeholder for which there is no expression, or an expression for which there is no
+/// placeholder.
 pub(super) fn polars_format(arguments: &Arguments) -> Result<Expr, BuildError> {
     let template = arguments
         .string("f_string")?
@@ -42,16 +44,16 @@ pub(super) fn polars_format(arguments: &Arguments) -> Result<Expr, BuildError> {
     format_str(&template, &arguments.expressions("args")?).map_err(backend_error)
 }
 
-/// The places of the rows of the context where a condition is true. `eager` makes a series, which
-/// a step never does.
+/// The indices of the rows of the context where a condition is true. `eager` makes a `Series`,
+/// which a step never does.
 pub(super) fn polars_arg_where(arguments: &Arguments) -> Result<Expr, BuildError> {
     lazily(arguments)?;
     Ok(arg_where(arguments.required_expression("condition")?))
 }
 
-/// The places the rows of the context would take if they were sorted by the expressions, the first
-/// first and the others where it ties. One flag says how every expression is ordered, or there is one
-/// for each.
+/// The indices the rows of the context would take if they were sorted by the expressions, the first
+/// first and the others where it ties. One Boolean says how every expression is ordered, or there
+/// is one for each.
 pub(super) fn polars_arg_sort_by(arguments: &Arguments) -> Result<Expr, BuildError> {
     let by = first_and_more(arguments)?;
     let options = SortMultipleOptions {

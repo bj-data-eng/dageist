@@ -9,7 +9,7 @@
 use super::super::{Arguments, BuildError, PatternMeans};
 use polars::prelude::{Expr, PlSmallStr, PlanCallback};
 
-/// The text given for the required `parameter`, which Python takes as a `str`.
+/// The string given for the required `parameter`, which Python takes as a `str`.
 fn text(arguments: &Arguments, parameter: &'static str) -> Result<String, BuildError> {
     arguments
         .string(parameter)?

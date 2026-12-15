@@ -1,4 +1,4 @@
-//! Builders of the functions that start an expression.
+//! Builders of the functions that begin an expression.
 
 use super::super::refusals::repeat_count;
 use super::super::{Argument, Arguments, BuildError, backend_error};
@@ -32,9 +32,9 @@ pub(super) fn polars_element(_: &Arguments) -> Result<Expr, BuildError> {
     Ok(element())
 }
 
-/// A literal as Python's `lit` makes one of a value it is given without a dtype: a number typed
-/// without a dtype stays loose, as in Python, and Polars gives it the dtype its other operand
-/// needs, or the narrowest it fits.
+/// A literal as Python's `lit` makes one of a value it is given without a dtype: a numeric
+/// literal without an explicit dtype stays dynamic, as in Python, and Polars gives it the dtype
+/// its other operand needs, or the narrowest it fits.
 pub(super) fn untyped_literal(
     parameter: &'static str,
     value: &Argument,
@@ -72,8 +72,8 @@ pub(super) fn polars_lit(arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(lit(typed_literal(value, dtype)?))
 }
 
-/// The value of a list's element as Polars reads a Python one: a whole number, a number, text, a
-/// flag or a null.
+/// The value of a list's element as Polars reads a Python one: an integer, a float, a string, a
+/// Boolean or a null.
 fn element_value(value: &Argument) -> Result<AnyValue<'static>, BuildError> {
     match value {
         Argument::Integer(value) => Ok(AnyValue::Int64(*value)),
@@ -85,8 +85,8 @@ fn element_value(value: &Argument) -> Result<AnyValue<'static>, BuildError> {
     }
 }
 
-/// What the elements of a list typed in are made of, as Python's constructor of a series reads
-/// them: the kinds of value among those that are not null, and whether one is null.
+/// What the elements of a list literal are made of, as Python's constructor of a `Series`
+/// reads them: the types of value among those that are not null, and whether one is null.
 #[derive(Debug, Clone, Copy, Default)]
 struct Kinds {
     whole: bool,
@@ -111,7 +111,7 @@ impl Kinds {
         kinds
     }
 
-    /// How many kinds of value that are not null the elements hold.
+    /// How many types of value that are not null the elements hold.
     fn count(self) -> usize {
         [self.whole, self.float, self.text, self.flag]
             .into_iter()
@@ -120,11 +120,11 @@ impl Kinds {
     }
 }
 
-/// The dtype of the elements of a list given none: the first element that is not null types it, a
-/// later whole number or flag is read as the number or the whole number it follows, and a null
-/// among the elements leaves each one to be of the kind of the first. What no value of that dtype
-/// is made of is refused by the strict constructor of a series as the list is built, as Python's
-/// is; the one thing it does not refuse is a null beside elements of more than one kind.
+/// The inner dtype of a list given no dtype: the first element that is not null sets it, a later
+/// integer or Boolean is read as the float or the integer it follows, and a null among the
+/// elements leaves each one to be of the type of the first. What no value of that dtype is made
+/// of is refused by the strict constructor of a `Series` as the list is built, as Python's is;
+/// the one thing it does not refuse is a null beside elements of more than one type.
 fn typed_by_elements(values: &[AnyValue<'static>], kinds: Kinds) -> Result<DataType, PolarsError> {
     let Some(first) = values.iter().find_map(|value| match value {
         AnyValue::Int64(_) => Some(DataType::Int64),
@@ -163,12 +163,12 @@ fn typed_by_elements(values: &[AnyValue<'static>], kinds: Kinds) -> Result<DataT
     Ok(first)
 }
 
-/// The scalar that `polars.lit` makes of a list typed in: Python makes a series of one row of it,
-/// as the constructor of a series makes one, strictly, and takes the row as a scalar. Without a
-/// dtype the elements type the list by the first that is not null; given the dtype of a list, they
-/// are read as its elements, a text as the date, the moment or the time of day it names where the
-/// elements are of one; a dtype of one value is refused, as Python's constructor refuses a list
-/// given it.
+/// The scalar that `polars.lit` makes of a list literal: Python makes a `Series` of one row of it,
+/// as the constructor of a `Series` makes one, strictly, and takes the row as a scalar. Without a
+/// dtype the first element that is not null sets the inner dtype; given a `List` dtype, the
+/// elements are read as its inner dtype, a string as the `Date`, the `Datetime` or the `Time` it
+/// names where the inner dtype is one; a dtype that is not nested is refused, as Python's
+/// constructor refuses a list given it.
 pub(crate) fn typed_list(
     items: &[Argument],
     dtype: Option<&DataType>,
@@ -183,7 +183,7 @@ pub(crate) fn typed_list(
         None => typed_by_elements(&values, kinds)
             .and_then(|element| list_elements(name, &values, &element, kinds)),
         Some(DataType::List(element)) => list_elements(name, &values, element, kinds),
-        // A list given nothing is the null of it, as Python makes it.
+        // A list given `None` is the null of it, as Python makes it.
         Some(DataType::Null) => return Ok(Scalar::new(DataType::Null, AnyValue::Null)),
         Some(_) => {
             return Err(refused(
@@ -198,9 +198,10 @@ pub(crate) fn typed_list(
     ))
 }
 
-/// The scalar that `polars.lit` makes of `value` given `dtype`: Python casts a one-value series
-/// of the value to the dtype, strictly, and makes a scalar of it. It is the one place a document's
-/// literal becomes a typed value of Polars, which the walk asks as the step engine does.
+/// The scalar that `polars.lit` makes of `value` given `dtype`: Python casts a one-value `Series`
+/// of the value to the dtype, strictly, and makes a scalar of it. It is the one location where a
+/// document's literal becomes a Polars value with an explicit dtype, which the walk asks as the
+/// step engine does.
 pub(crate) fn typed_literal(value: &Argument, dtype: &DataType) -> Result<Scalar, BuildError> {
     let name = "literal".into();
     let series = match value {
@@ -219,12 +220,13 @@ pub(crate) fn typed_literal(value: &Argument, dtype: &DataType) -> Result<Scalar
     ))
 }
 
-/// A part of a date or a time that is not given, which Python makes the number 0.
+/// A component of a date or a time that is not given, which Python makes the integer 0.
 fn part_or_zero(arguments: &Arguments, parameter: &'static str) -> Result<Expr, BuildError> {
     Ok(arguments.expression(parameter)?.unwrap_or_else(|| lit(0)))
 }
 
-/// `polars.date`: Python makes a moment of the three parts and keeps its date, named `date`.
+/// `polars.date`: Python makes a `Datetime` of the three components and keeps its date, named
+/// `date`.
 pub(super) fn polars_date(arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(datetime(DatetimeArgs::new(
         arguments.required_expression("year")?,
@@ -235,8 +237,8 @@ pub(super) fn polars_date(arguments: &Arguments) -> Result<Expr, BuildError> {
     .alias("date"))
 }
 
-/// `polars.time`: Python makes a moment on the first of January 1970 of the parts and keeps its
-/// time, named `time`.
+/// `polars.time`: Python makes a `Datetime` on the first of January 1970 of the components and
+/// keeps its time, named `time`.
 pub(super) fn polars_time(arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(datetime(DatetimeArgs {
         hour: part_or_zero(arguments, "hour")?,
@@ -249,8 +251,8 @@ pub(super) fn polars_time(arguments: &Arguments) -> Result<Expr, BuildError> {
     .alias("time"))
 }
 
-/// `polars.datetime`: a moment of the parts, in the unit and the zone given, where a clock read
-/// twice is resolved by the word `ambiguous`.
+/// `polars.datetime`: a `Datetime` of the components, in the time unit and the time zone given,
+/// where an ambiguous local time is resolved by the word `ambiguous`.
 pub(super) fn polars_datetime(arguments: &Arguments) -> Result<Expr, BuildError> {
     let time_zone = match arguments.get("time_zone") {
         None => None,
@@ -268,8 +270,9 @@ pub(super) fn polars_datetime(arguments: &Arguments) -> Result<Expr, BuildError>
         time_zone,
         ambiguous: lit(arguments.choice("ambiguous", AMBIGUOUS, "raise")?),
     };
-    // Polars unwraps the conversion of a moment that nanoseconds do not hold and panics on it, in
-    // every build, when it runs the rows: it is refused here, and so is a part the rows decide.
+    // Polars unwraps the conversion of a `Datetime` that is out of range for nanoseconds and
+    // panics on it, in every build, at execution: it is refused here, and so is a component that
+    // is not a literal.
     if parts.time_unit == TimeUnit::Nanoseconds
         && let Some(refusal) = nanosecond_refusal(&moment_parts(&parts))
     {
@@ -278,7 +281,7 @@ pub(super) fn polars_datetime(arguments: &Arguments) -> Result<Expr, BuildError>
     Ok(datetime(parts))
 }
 
-/// The parts of a moment, as they are typed in: a number, or what the rows decide.
+/// The components of a `Datetime`, as they are written: a numeric literal, or an expression.
 fn moment_parts(args: &DatetimeArgs) -> MomentParts {
     MomentParts {
         year: moment_part(&args.year),
@@ -291,7 +294,8 @@ fn moment_parts(args: &DatetimeArgs) -> MomentParts {
     }
 }
 
-/// A part of a moment: a number typed in, whole or with a fraction, or what the rows decide.
+/// A component of a `Datetime`: an integer or a float literal, or an expression whose values the
+/// rows decide.
 fn moment_part(expression: &Expr) -> MomentPart {
     let Expr::Literal(value) = expression else {
         return MomentPart::Rows;
@@ -315,8 +319,9 @@ fn moment_part(expression: &Expr) -> MomentPart {
     }
 }
 
-/// `polars.duration`: a length of time of the parts, in the unit given, or in nanoseconds where
-/// nanoseconds are given and no unit is, as Python infers it, and in microseconds otherwise.
+/// `polars.duration`: a `Duration` of the components, in the time unit given, or in nanoseconds
+/// where nanoseconds are given and no time unit is, as Python infers it, and in microseconds
+/// otherwise.
 pub(super) fn polars_duration(arguments: &Arguments) -> Result<Expr, BuildError> {
     let time_unit = if arguments.get("time_unit").is_some() {
         time_unit(arguments, "time_unit", TIME_UNIT, None)?
@@ -338,9 +343,9 @@ pub(super) fn polars_duration(arguments: &Arguments) -> Result<Expr, BuildError>
     }))
 }
 
-/// `polars.from_epoch`: a count since the start of 1970 as Python reads it: a date for days, a
-/// moment in microseconds for seconds and milliseconds, which it scales by an `Int64`, and a
-/// moment in the unit itself for microseconds and nanoseconds.
+/// `polars.from_epoch`: a count since the Unix epoch as Python reads it: a `Date` for days, a
+/// `Datetime` in microseconds for seconds and milliseconds, which it scales by an `Int64`, and
+/// a `Datetime` in the time unit itself for microseconds and nanoseconds.
 pub(super) fn polars_from_epoch(arguments: &Arguments) -> Result<Expr, BuildError> {
     let count = arguments.required_expression("column")?;
     let scaled = |scale: i64| {
@@ -360,7 +365,7 @@ pub(super) fn polars_from_epoch(arguments: &Arguments) -> Result<Expr, BuildErro
     })
 }
 
-/// `eager` is Python's choice of a series over a plan, which a step never makes.
+/// `eager` is Python's choice of a `Series` over an expression, which a step never makes.
 pub(in crate::catalog) fn lazily(arguments: &Arguments) -> Result<(), BuildError> {
     if arguments.flag("eager", false)? {
         return Err(refused(
@@ -380,7 +385,8 @@ fn closed_window(arguments: &Arguments) -> Result<ClosedWindow, BuildError> {
     })
 }
 
-/// The interval a range steps by, which Polars parses from the text and refuses where it is none.
+/// The interval a range steps by, which Polars parses from the string and refuses where it is not a
+/// duration string.
 fn interval(
     arguments: &Arguments,
     default: &'static str,
@@ -393,7 +399,7 @@ fn interval(
     Ok((text, parsed))
 }
 
-/// `polars.int_range`: whole numbers from `start` up to but not including `end`, stepping by
+/// `polars.int_range`: integers from `start` up to but not including `end`, stepping by
 /// `step`. Python reads one bound as the end, from 0.
 pub(super) fn polars_int_range(arguments: &Arguments) -> Result<Expr, BuildError> {
     lazily(arguments)?;
@@ -420,8 +426,9 @@ pub(super) fn polars_date_range(arguments: &Arguments) -> Result<Expr, BuildErro
     .map_err(backend_error)
 }
 
-/// `polars.datetime_range`: the moments from `start` to `end`, an interval apart, in the unit and
-/// the zone given. Python counts in nanoseconds where the interval says them and no unit is given.
+/// `polars.datetime_range`: the `Datetime` values from `start` to `end`, an interval apart, in the
+/// time unit and the time zone given. Python counts in nanoseconds where the interval says them
+/// and no time unit is given.
 pub(super) fn polars_datetime_range(arguments: &Arguments) -> Result<Expr, BuildError> {
     lazily(arguments)?;
     let (text, interval) = interval(arguments, "1d")?;
@@ -446,14 +453,14 @@ pub(super) fn polars_datetime_range(arguments: &Arguments) -> Result<Expr, Build
     .map_err(backend_error)
 }
 
-/// A time of day, as the nanoseconds since midnight Python's `time` is.
+/// A `Time`, as the nanoseconds since midnight Python's `time` is.
 pub(crate) fn time_of_day(hours: i64, minutes: i64, seconds: i64, microseconds: i64) -> Expr {
     let nanoseconds = (((hours * 60 + minutes) * 60 + seconds) * 1_000_000 + microseconds) * 1_000;
     lit(Scalar::new(DataType::Time, AnyValue::Time(nanoseconds)))
 }
 
-/// `polars.time_range`: the times of day from `start`, midnight, to `end`, the last microsecond of
-/// the day, an interval apart. Python refuses an interval of days, weeks, months and years.
+/// `polars.time_range`: the `Time` values from `start`, midnight, to `end`, the last microsecond
+/// of the day, an interval apart. Python refuses an interval of days, weeks, months and years.
 pub(super) fn polars_time_range(arguments: &Arguments) -> Result<Expr, BuildError> {
     lazily(arguments)?;
     let (text, interval) = interval(arguments, "1h")?;
@@ -473,7 +480,7 @@ pub(super) fn polars_time_range(arguments: &Arguments) -> Result<Expr, BuildErro
     Ok(time_range(start, end, interval, closed_window(arguments)?))
 }
 
-/// `polars.linear_space`: `num_samples` numbers or moments evenly from `start` to `end`.
+/// `polars.linear_space`: `num_samples` numeric or temporal values evenly from `start` to `end`.
 pub(super) fn polars_linear_space(arguments: &Arguments) -> Result<Expr, BuildError> {
     lazily(arguments)?;
     let closed = match arguments.choice("closed", CLOSED, "both")? {
@@ -504,11 +511,11 @@ pub(super) fn polars_repeat(arguments: &Arguments) -> Result<Expr, BuildError> {
     ))
 }
 
-/// The elements of a list typed in, read as `element`, as Python's constructor of a series reads
-/// them. A whole number or a flag is read as a number of any dtype of numbers, a number with a
-/// fraction as a float only, and a text as the date, the moment or the time of day it names, which
-/// no whole number or flag stands beside in one list. The elements that no value of the dtype is
-/// made of are refused by the strict constructor of a series, as Python's is.
+/// The elements of a list literal, read as `element`, as Python's constructor of a `Series` reads
+/// them. An integer or a Boolean is read as a value of any numeric dtype, a float as a float dtype
+/// only, and a string as the `Date`, the `Datetime` or the `Time` it names, which no integer or
+/// Boolean stands beside in one list. The elements that no value of the dtype is made of are
+/// refused by the strict constructor of a `Series`, as Python's is.
 fn list_elements(
     name: PlSmallStr,
     values: &[AnyValue<'static>],
@@ -534,8 +541,8 @@ fn list_elements(
     }
 }
 
-/// A flag as the whole number it counts as, which Python's constructor reads it as where the
-/// elements are of numbers.
+/// A Boolean as the integer it counts as, which Python's constructor reads it as where the
+/// inner dtype is numeric.
 fn as_whole(value: &AnyValue<'static>) -> AnyValue<'static> {
     match value {
         AnyValue::Boolean(flag) => AnyValue::Int64(i64::from(*flag)),
@@ -543,8 +550,7 @@ fn as_whole(value: &AnyValue<'static>) -> AnyValue<'static> {
     }
 }
 
-/// A whole number or a flag as the number with a fraction it counts as, where the elements are read
-/// as numbers with a fraction.
+/// An integer or a Boolean as the float it counts as, where the elements are read as floats.
 fn as_float(value: &AnyValue<'static>) -> AnyValue<'static> {
     match value {
         AnyValue::Boolean(flag) => AnyValue::Float64(f64::from(u8::from(*flag))),
@@ -554,9 +560,9 @@ fn as_float(value: &AnyValue<'static>) -> AnyValue<'static> {
     }
 }
 
-/// The elements of a list read as dates, moments, times of day or lengths of time: a text is the
-/// one it names, and a whole number or a flag is the number of days, of the unit or of nanoseconds
-/// it counts, which Polars casts a whole number to.
+/// The elements of a list read as `Date`, `Datetime`, `Time` or `Duration` values: a string is the
+/// one it names, and an integer or a Boolean is the number of days, of the time unit or of
+/// nanoseconds it counts, which Polars casts an integer to.
 fn moment_elements(
     name: PlSmallStr,
     values: &[AnyValue<'static>],
@@ -576,10 +582,11 @@ fn moment_elements(
         DataType::Datetime(unit, zone) => {
             let ambiguous = StringChunked::new("ambiguous".into(), ["raise"]);
             match zone {
-                // A text with an offset is read as the moment it names in UTC, and a naive
-                // dtype keeps the wall clock of that moment, as Python reads it. The zone is
-                // what lets Polars read the offset; the flag for a text that holds one is read
-                // only where a format is given, and none is, so it stays false.
+                // A string with an offset is parsed as the `Datetime` it names in UTC, and a
+                // naive dtype keeps the local time of that instant, as Python reads it. The
+                // time zone is what lets Polars parse the offset; the Boolean for a string
+                // that holds one is read only where a format is given, and none is, so it
+                // stays false.
                 None => strings
                     .as_datetime(
                         None,
@@ -607,8 +614,8 @@ fn moment_elements(
             ));
         }
     };
-    // Python casts the texts strictly: a text that the dtype does not read, as one that follows
-    // another pattern than the first does, is refused, not made a null.
+    // Python casts the strings strictly: a string that the dtype does not parse, as one that
+    // follows another pattern than the first does, is refused, not made a null.
     if read.null_count() > strings.null_count() {
         return Err(PolarsError::InvalidOperation(
             format!(

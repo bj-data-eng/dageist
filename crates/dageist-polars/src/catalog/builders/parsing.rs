@@ -1,10 +1,10 @@
-//! Builders of the methods that read text as a date, a moment, a time of day, a decimal and a whole
-//! number.
+//! Builders of the methods that parse a string as a `Date`, a `Datetime`, a `Time`, a `Decimal` and
+//! an integer.
 //!
 //! Python's `strptime` is no method of its own: it reads its dtype and calls `to_date`,
-//! `to_datetime` or `to_time` with the format and the flags it was given. The catalogue's
-//! [`Reading`] owns that dispatch, so the four methods are one build here, of what the text is read
-//! as, and the walk and this build choose alike.
+//! `to_datetime` or `to_time` with the format and the Booleans it was given. The catalogue's
+//! [`Reading`] owns that dispatch, so the four methods are one build here, of the dtype the string
+//! is parsed as, and the walk and this build choose alike.
 
 use super::super::timezone::check_time_zone;
 use super::super::{Arguments, BuildError};
@@ -15,8 +15,8 @@ use dageist_catalog::Reading;
 use dageist_catalog::choices::{AMBIGUOUS, TIME_UNIT};
 use polars::prelude::{DataType, Expr, StrptimeOptions, lit};
 
-/// The reading `strptime` is given by its dtype, which Python refuses where it is none of the
-/// three.
+/// The reading `strptime` is given by its dtype, which Python refuses where it is not one of
+/// the three.
 fn reading_of_dtype(dtype: &DataType) -> Result<Reading, BuildError> {
     Reading::of_dtype(&from_polars_dtype(dtype)).map_err(|expected| BuildError::OutOfRange {
         parameter: "dtype".into(),
@@ -24,7 +24,7 @@ fn reading_of_dtype(dtype: &DataType) -> Result<Reading, BuildError> {
     })
 }
 
-/// The options of a read: its format and its flags. A time of day is always exact.
+/// The options of a parse: its format and its Booleans. A `Time` is always exact.
 fn options(arguments: &Arguments, reading: &Reading) -> Result<StrptimeOptions, BuildError> {
     Ok(StrptimeOptions {
         format: arguments.string("format")?.map(Into::into),
@@ -37,13 +37,13 @@ fn options(arguments: &Arguments, reading: &Reading) -> Result<StrptimeOptions, 
     })
 }
 
-/// How a clock that is read twice or never is resolved: Python makes the word an expression.
+/// How an ambiguous or a nonexistent local time is resolved: Python makes the word an expression.
 fn ambiguous(arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(lit(arguments.choice("ambiguous", AMBIGUOUS, "raise")?))
 }
 
-/// The text read as `target`, with the format, the flags and the word for an ambiguous clock that
-/// the call was given.
+/// The string parsed as `target`, with the format, the Booleans and the word for an ambiguous
+/// local time that the call was given.
 fn read(expr: Expr, reading: &Reading, arguments: &Arguments) -> Result<Expr, BuildError> {
     let options = options(arguments, reading)?;
     Ok(match reading {
@@ -82,8 +82,8 @@ pub(super) fn str_to_time(expr: Expr, arguments: &Arguments) -> Result<Expr, Bui
     read(expr, &Reading::Time, arguments)
 }
 
-/// A moment in the unit given, or the one the format sets where none is, and in the zone given,
-/// which is none where it is none or empty.
+/// A `Datetime` in the time unit given, or the one the format sets where none is, and in the
+/// time zone given, which is `None` where it is `None` or empty.
 pub(super) fn str_to_datetime(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let unit = match arguments.get("time_unit") {
         None => None,
@@ -105,8 +105,8 @@ pub(super) fn str_to_datetime(expr: Expr, arguments: &Arguments) -> Result<Expr,
     )
 }
 
-/// A decimal of 38 digits whose scale is the digits after the point: Python passes the scale on as
-/// an unsigned whole number, and Polars refuses one past the 38 where it runs.
+/// A `Decimal` of 38 digits whose scale is the digits after the point: Python passes the scale on
+/// as an unsigned integer, and Polars refuses one past the 38 at execution.
 pub(super) fn str_to_decimal(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     arguments.get("scale").ok_or(BuildError::Missing {
         parameter: "scale".into(),
@@ -114,7 +114,7 @@ pub(super) fn str_to_decimal(expr: Expr, arguments: &Arguments) -> Result<Expr, 
     Ok(expr.str().to_decimal(index(arguments, "scale", 0)?))
 }
 
-/// A whole number read in a base, which is 10 where none is given, as the dtype given, which is an
+/// An integer parsed in a base, which is 10 where none is given, as the dtype given, which is an
 /// `Int64` where none is.
 pub(super) fn str_to_integer(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let base = arguments.expression("base")?.unwrap_or_else(|| lit(10));

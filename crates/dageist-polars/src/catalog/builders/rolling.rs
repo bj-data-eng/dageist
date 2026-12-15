@@ -1,5 +1,5 @@
 //! Builders of the rolling methods: the statistics of a window that slides along a column, whose
-//! length is a count of values or, with a key beside it, a length of time.
+//! length is a count of values or, with a key beside it, a `Duration`.
 
 use super::super::{Argument, Arguments, BuildError, TOO_LARGE, fits_polars};
 use super::reading::{float, refused};
@@ -12,8 +12,8 @@ use polars::prelude::{
 
 use super::aggregates::ddof;
 
-/// A whole number that Python passes on as an unsigned one of the width of a pointer: a negative
-/// number is refused, as Python's binding refuses it.
+/// An integer that Python passes on as an unsigned one of the width of a pointer: a negative
+/// integer is refused, as Python's binding refuses it.
 pub(super) fn count(parameter: &'static str, argument: &Argument) -> Result<usize, BuildError> {
     match argument {
         Argument::Integer(value) => usize::try_from(*value).map_err(|_| BuildError::OutOfRange {
@@ -64,8 +64,8 @@ fn fixed(
     })
 }
 
-/// The options of a window of a length of time. Python reads its text where it is built, and
-/// Polars adds the amounts of it up unchecked, so a text whose amounts it cannot hold is refused
+/// The options of a window of a duration. Python parses its string where it is built, and Polars
+/// adds the amounts of it up unchecked, so a string whose amounts it cannot hold is refused
 /// here, in the words the editor refuses it in.
 fn dynamic(
     arguments: &Arguments,

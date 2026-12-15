@@ -43,7 +43,7 @@ pub(super) fn fill_null(expr: Expr, arguments: &Arguments) -> Result<Expr, Build
 }
 
 /// As Python's `reinterpret` takes its arguments: `signed` or a `dtype`, and not both and not
-/// neither; a `signed` given as none is not given, and the refusal is Python's own.
+/// neither; a `signed` given as `None` is not given, and the refusal is Python's own.
 pub(super) fn reinterpret(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let signed = optional_flag(arguments, "signed")?;
     let dtype = optional_dtype(arguments, "dtype")?;
@@ -76,7 +76,7 @@ pub(super) fn fill_nan(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildE
 }
 
 /// As the binding does: `wrap_numerical` wraps what overflows, and otherwise `strict` says
-/// whether a value that cannot be converted is refused or becomes a null.
+/// whether a value that cannot be cast is refused or becomes a null.
 pub(super) fn cast(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let dtype = optional_dtype(arguments, "dtype")?.ok_or(BuildError::Missing {
         parameter: "dtype".into(),
@@ -109,8 +109,8 @@ pub(super) fn replace_strict(expr: Expr, arguments: &Arguments) -> Result<Expr, 
     ))
 }
 
-/// Python's `hash`, whose `seed` its binding takes as an unsigned 64-bit whole number: a negative
-/// seed is refused as the binding refuses it, and the seed is 0 where none was given.
+/// Python's `hash`, whose `seed` its binding takes as a `u64`: a negative seed is refused as the
+/// binding refuses it, and the seed is 0 where none was given.
 pub(super) fn hash(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let seed = whole(arguments, "seed", 0)?;
     let seed = u64::try_from(seed).map_err(|_| BuildError::OutOfRange {
