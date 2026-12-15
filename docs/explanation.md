@@ -934,17 +934,15 @@ What Polars does with each is what the tables say, and some of it is not what a 
 - `fill_null` takes a value or a strategy, and Python refuses both and neither, so the catalogue
   marks `value` as one of which a step gives at least one and `strategy` as given in place of it.
   The build refuses the two it refuses as Python does, in Python's words, and a `limit` with
-  anything but `forward` or `backward`; `limit` is an integer Python passes on as an
-  unsigned 32-bit integer. The seven words of `strategy` are those of Python's binding.
-  Which dtypes a strategy runs on depends on the word, `mean` refusing `String`, `Boolean`,
-  `List` and `Array`, `one` `String`, `Null`, `List` and `Array`, `zero` `Null`, `List` and
-  `Array` and `min` and `max` `List` and `Array`, so the option table is measured on every
-  dtype, and Polars calls only a fill by `zero` or `one` elementwise, which a join's key
-  must be, so the context table
-  holds the method in the form each word gives it. The sample holds no null `Struct`, so the
-  tables do not say that Polars refuses a strategy for one that does, which a limit covers.
-  `forward_fill` and `backward_fill` are the strategies of those names, with a `limit` of their
-  own.
+  anything but `forward` or `backward`; `limit` is an integer Python passes on as an unsigned
+  32-bit integer. The seven words of `strategy` are those of Python's binding. Which dtypes a
+  strategy runs on depends on the word, `mean` refusing `String`, `Boolean`, `List` and `Array`,
+  `one` `String`, `Null`, `List` and `Array`, `zero` `Null`, `List` and `Array` and `min` and
+  `max` `List` and `Array`, so the option table is measured on every dtype, and Polars calls only
+  a fill by `zero` or `one` elementwise, which a join's key must be, so the context table holds
+  the method in the form each word gives it. The sample holds no null `Struct`, so the tables do
+  not say that Polars refuses a strategy for one that does, which a limit covers. `forward_fill`
+  and `backward_fill` are the strategies of those names, with a `limit` of their own.
 - `fill_nan` is a condition on `is_not_nan`, so it takes numbers and refuses a `String`, a
   `Date` and a `List`, except where its value is the expression it follows, for Polars drops
   the predicate of a condition whose two values are one expression. `is_nan`, `is_not_nan`,
@@ -977,8 +975,8 @@ What Polars does with each is what the tables say, and some of it is not what a 
   parameters, so the option table has a line for every dtype a method takes and every dtype a
   document can hold, alone and with each Boolean parameter that is not at its default; a cast
   that is not given a dtype gives none. A `Decimal`, a `Struct` and an `Array` are dtypes the
-  document cannot hold, and so
-  are no dtype a cast gives; one of them that a cast follows is a column's.
+  document cannot hold, and so are no dtype a cast gives; one of them that a cast follows is a
+  column's.
 - `replace` and `replace_strict` take `old` and `new` as expressions: a literal, a column with no
   value twice, or a connected list. Python's mapping and its sequences are sugar for two such
   expressions, and the editor has no kind that draws a mapping of values to values whose dtypes
@@ -1050,13 +1048,12 @@ What Polars does with each is what the tables say, and some of it is not what a 
   whitespace. The engine says what a method starts with, and a method whose first parameter a
   step need not give and Python leaves to `None` starts without it: the offers name it
   (`leftOut`), the step is complete as it starts, the document does not mention the parameter,
-  and the slot shows the parameter's name, which a literal or a column is picked
-  in. The view follows what the engine names, and reads nothing off the
-  parameter itself. A first
-  parameter that is needed, or that has a value of its own by default, as the rows `shift`
-  counts, is still to be picked or starts with the default. `over` is the one earlier method this
-  holds for: it starts without `partition_by`, and Polars refuses a window that has neither it
-  nor an order, with its reason.
+  and the slot shows the parameter's name, which a literal or a column is picked in. The view
+  follows what the engine names, and reads nothing off the parameter itself. A first parameter
+  that is needed, or that has a value of its own by default, as the rows `shift` counts, is still
+  to be picked or starts with the default. `over` is the one earlier method this holds for: it
+  starts without `partition_by`, and Polars refuses a window that has neither it nor an order,
+  with its reason.
 - Polars meets a receiver of one value with each value of an expression operand of many, so a
   string method on one value (`lit("abc").str.head(col a)`) gives many values. The catalogue holds
   that for each expression parameter, as a fact about the method that is apart from the role of the
@@ -2022,15 +2019,14 @@ refuses each before Polars is asked, so that the refusal names the part the view
 it:
 
 - **`str.zfill` wider than 65,535 characters.** Polars writes the zeros of a padding through a formatting width of 16 bits,
-  and panics where the padding, the width less the characters of the string, is wider than that, in every build. The
-  engine refuses the width and not the padding: the walk cannot tell the strings the rows hold, so a width past 65,535
-  is refused whatever the string is, which is stricter than Polars where every string has the characters to make the
-  padding fit. A literal width is refused by the walk, with the rule `zfill-width-fits`, and again where the builder
-  makes the call, with a typed build error that names `length`. A width the rows decide, and any width made of literals
-  that is not one numeric literal, is wrapped where the builder makes the call in a check that reads the widths before
-  the call pads, and ends the run with the limit `ZfillCharacters` and the width it passed. The check gives each value
-  on unchanged, so that what
-  Polars gives of a table of no rows, of no group and of a group by is what it gives without it. Every collect of a plan the
+  and panics where the padding, the width less the characters of the string, is wider than that, in every build. The engine
+  refuses the width and not the padding: the walk cannot tell the strings the rows hold, so a width past 65,535 is refused
+  whatever the string is, which is stricter than Polars where every string has the characters to make the padding fit. A
+  literal width is refused by the walk, with the rule `zfill-width-fits`, and again where the builder makes the call, with a
+  typed build error that names `length`. A width the rows decide, and any width made of literals that is not one numeric
+  literal, is wrapped where the builder makes the call in a check that reads the widths before the call pads, and ends the
+  run with the limit `ZfillCharacters` and the width it passed. The check gives each value on unchanged, so that what Polars
+  gives of a table of no rows, of no group and of a group by is what it gives without it. Every collect of a plan the
   builders made reads the check's error back as the typed limit, so a preview, the counted rows of a step, the working rows
   and a column another node makes all answer with the limit and not with Polars' words.
 - **A `repeat` count the rows decide that is null or negative.** Polars' streaming engine reads the count as the first
@@ -2112,15 +2108,14 @@ for a probe is in [the how-to](how-to.md#ask-polars-only-a-size-you-have-counted
 ### The Names An Expression Is Written Under
 
 `alias` and the methods of `name` change what an expression is called, and so the name of the column a step writes: `alias`
-gives it the name it is given, `name.prefix` and `name.suffix` add to it, `name.strip_prefix` and `name.strip_suffix`
-remove the prefix or the suffix once where the name has it, `name.to_lowercase` and `name.to_uppercase` change its case,
-`name.replace` replaces every match of a pattern in it, and `name.keep` gives it back the name of the first column the
-expression reads. They are
-built as Python Polars 2.2.0 builds them: the entries of `name` are the native methods of the same names, and
-`strip_prefix` and `strip_suffix` are Python's `name.map` of a function that calls `removeprefix` or `removesuffix` on the name,
-which the builder writes as the same function in Rust, for a document holds no Python function. `name.map` and `name.map_fields`
-stay left out, as they take one. `prefix_fields` and `suffix_fields` do not change the name of the column but the names of
-the fields of the struct it holds, and are in the family of structs.
+gives it the name it is given, `name.prefix` and `name.suffix` add to it, `name.strip_prefix` and `name.strip_suffix` remove the
+prefix or the suffix once where the name has it, `name.to_lowercase` and `name.to_uppercase` change its case, `name.replace`
+replaces every match of a pattern in it, and `name.keep` gives it back the name of the first column the expression reads. They
+are built as Python Polars 2.2.0 builds them: the entries of `name` are the native methods of the same names, and `strip_prefix`
+and `strip_suffix` are Python's `name.map` of a function that calls `removeprefix` or `removesuffix` on the name, which the
+builder writes as the same function in Rust, for a document holds no Python function. `name.map` and `name.map_fields` stay left
+out, as they take one. `prefix_fields` and `suffix_fields` do not change the name of the column but the names of the fields of
+the struct it holds, and are in the family of structs.
 
 What each does to a name, as the walk follows it along an expression, where the method that came last
 decides:
@@ -2265,8 +2260,7 @@ the walk does not look up for any function that takes one, the dtype in full aft
 not read ([#254](https://github.com/bj-data-eng/dageist/issues/254)), a null with an explicit dtype as a count
 ([#228](https://github.com/bj-data-eng/dageist/issues/228)), the indices of the steps that Python resolves on a table
 one column wider, and the streaming engine's panic on a group by whose key is a repeat or on a join whose key a method
-of `name` renames (a Polars bug
-candidate, [#292](https://github.com/bj-data-eng/dageist/issues/292)).
+of `name` renames (a Polars bug candidate, [#292](https://github.com/bj-data-eng/dageist/issues/292)).
 
 ### The Steps That Slice And Number A Table
 
@@ -2676,12 +2670,11 @@ What Polars does with each is what the tables say, and some of it is not what a 
 `str.contains_any(patterns, *, ascii_case_insensitive)`, `str.extract_many(patterns, *, ascii_case_insensitive,
 overlapping, leftmost)`, `str.find_many(...)` with the same parameters and `str.replace_many(patterns, replace_with,
 *, ascii_case_insensitive, leftmost)` are built as Python Polars 2.2.0 builds them. `contains_any` is in Comparison
-with `str.contains`, `extract_many` and `find_many` in Search and `replace_many` in Text. The patterns are
-literal strings: no pattern is parsed as a regular expression, so none is held to the pattern kind.
-`ascii_case_insensitive` makes the letters of the ASCII range match either case, `leftmost` takes the match that
-starts first and not the one
-that ends first (`["ab", "a"]` finds `"a"` in `"abc"`, and `"ab"` where `leftmost` is set), and `overlapping`
-keeps the matches that overlap. Python takes a mapping of patterns to what replaces them as the first argument of
+with `str.contains`, `extract_many` and `find_many` in Search and `replace_many` in Text. The patterns are literal
+strings: no pattern is parsed as a regular expression, so none is held to the pattern kind. `ascii_case_insensitive`
+makes the letters of the ASCII range match either case, `leftmost` takes the match that starts first and not the one
+that ends first (`["ab", "a"]` finds `"a"` in `"abc"`, and `"ab"` where `leftmost` is set), and `overlapping` keeps
+the matches that overlap. Python takes a mapping of patterns to what replaces them as the first argument of
 `replace_many`, as sugar for the two lists; a step holds no mapping, so it gives the two lists and Python's
 `NO_DEFAULT` of `replace_with` is a parameter a call is refused without. `extract_many` and `find_many` are marked
 unstable in Python, which the catalogue does not model. `Expr.bin.find_many` waits for the binary dtype
@@ -2765,24 +2758,21 @@ their per-item `descending`, select's expressions, join's table, keys and
 keep the lines the storyboard settled, which lay out an expression list one item to a line. A pivot takes its
 output columns from a connected table, its `on_columns`.
 
-The host holds the node's step document and its revision, and the editor draws
-it and changes it only by sending the engine's edits through the host, in
-[ui/packages/steps/src/](../ui/packages/steps/src/editor.tsx). A window asks for
-the document, which comes with the report of running it, and says what the
-person did as one or more edits made against the revision it drew. One command takes a
-list of edits, each tagged by its kind, so that the check of the revision, the run of the edited
-document and the answer are written once and not for each of the engine's
-nineteen edits. The host refuses an edit made against another revision, so a
-location taken from an earlier document never lands on a step that has since
-taken its identifier; the window then asks for the document again and the person
-does it again against what is there. An edit the engine refuses is an answer,
-not a failure: the location, a kind of problem from a closed list the editor can
-decide on, and the engine's words. The editor never builds or changes a
-document, and keeps no copy of the rules for one; a new step, method, option or
-test starts as the engine starts it. What the engine says the document is
-arrives as a tree of calls whose numbers are the words the engine shows them as,
-which `ui/packages/host` decodes
-and refuses where it has the wrong shape.
+The host holds the node's step document and its revision, and the editor draws it and changes it
+only by sending the engine's edits through the host, in
+[ui/packages/steps/src/](../ui/packages/steps/src/editor.tsx). A window asks for the document,
+which comes with the report of running it, and says what the person did as one or more edits
+made against the revision it drew. One command takes a list of edits, each tagged by its kind,
+so that the check of the revision, the run of the edited document and the answer are written
+once and not for each of the engine's nineteen edits. The host refuses an edit made against
+another revision, so a location taken from an earlier document never lands on a step that has
+since taken its identifier; the window then asks for the document again and the person does it
+again against what is there. An edit the engine refuses is an answer, not a failure: the
+location, a kind of problem from a closed list the editor can decide on, and the engine's words.
+The editor never builds or changes a document, and keeps no copy of the rules for one; a new
+step, method, option or test starts as the engine starts it. What the engine says the document
+is arrives as a tree of calls whose numbers are the words the engine shows them as, which
+`ui/packages/host` decodes and refuses where it has the wrong shape.
 
 What the steps run on is what the graph binds to them, so the state of the document, as
 loaded and as answered to an edit, carries the revision of the graph its report was made
@@ -2794,27 +2784,26 @@ and the editor asks for the document again. The view fetches the operation catal
 for a host, since it never changes while the host runs, and the transform's inputs again at
 each revision of the graph.
 
-An edit is made against the revision of the document the person saw when they did it,
-not the newest one the window holds, because the locations in it are built from what was
-drawn: against a newer document they would land on a step the person never saw, and the
-host answers it as stale. An action that is several edits, such as a join's table and then
-its right keys, is one request: the list is sent together, and the host makes the edits in
+An edit is made against the revision of the document the person saw when they did it, not
+the newest one the window holds, because the locations in it are built from what was drawn:
+against a newer document they would land on a step the person never saw, and the host
+answers it as stale. An action that is several edits, such as a join's table and then its
+right keys, is one request: the list is sent together, and the host makes the edits in
 order on a copy of the document, each on the document the one before gave, and keeps the
 copy only if every one is made, so the revision moves once. The edit that is refused is
 answered with its location, its problem and its index in the list, and nothing of the list
 is kept, so a document is never left with half of what the person did. The queue, the
-revisions and the loading of the
-document are plain TypeScript in
+revisions and the loading of the document are plain TypeScript in
 [ui/packages/steps/src/editSession.ts](../ui/packages/steps/src/editSession.ts), tested
 with a stand-in for the host. The document the host gives on being asked is the window's
 whatever its revision, since a host that has been restarted is at a lower one; only an
-answer that a later request has overtaken is dropped. Another window learns of an edit
-from a message on the `document` topic that names the revision, and asks for the document
-again; which step is chosen travels on a topic of its own. What is not yet an edit stays in
-the window as a draft: an option, an item of a list or an entry of a pair that has no value
-is not in the document until it has one, and the document never holds a part that is only
-half made. A draft belongs to the parameter it would give a value to, and stays through
-changes elsewhere in the document until that step or call is gone, the document gives the
+answer that a later request has overtaken is dropped. Another window learns of an edit from
+a message on the `document` topic that names the revision, and asks for the document again;
+which step is chosen travels on a topic of its own. What is not yet an edit stays in the
+window as a draft: an option, an item of a list or an entry of a pair that has no value is
+not in the document until it has one, and the document never holds a part that is only half
+made. A draft belongs to the parameter it would give a value to, and stays through changes
+elsewhere in the document until that step or call is gone, the document gives the
 parameter, or the person gives it its value.
 
 A revision belongs to one lifetime of a host. It goes up by one with each edit, and a
@@ -2847,9 +2836,8 @@ their expressions have no lists of methods until the step before is finished. A
 new add-column step holds a hole, so its expression is empty and has no methods
 to list until a column is picked. What the engine cannot hold yet is not
 offered: a comparison with `is_in`, a condition of which any line is enough,
-nested groups of conditions, a
-literal `None` and a `when` of more than one case have no place in the editor
-until the catalogue has them.
+nested groups of conditions, a literal `None` and a `when` of more than one
+case have no place in the editor until the catalogue has them.
 
 The report is the host's of the very document, so a location in it is a location
 in the document the editor draws, and a report is never shown for a document
@@ -2947,8 +2935,7 @@ names up, and nothing of the hint at what was meant, which is not about the stri
   given: a `Datetime` in the time zone, and a naive one where it is given none. The tables, which
   were measured with the time zone `UTC`, say only that a `Datetime` is given, so the walk says the
   rest: the dtype of the call is not known until the zone is, for a method that takes none, and is
-  then a `Datetime` with the
-  zone as Polars reads it, or without one.
+  then a `Datetime` with the zone as Polars reads it, or without one.
 - Polars finds no supertype of a `Datetime` in one time zone and a `Datetime` in another, so it refuses to compare them
   (`eq`, `ne`, `lt`, `le`, `gt`, `ge`, `eq_missing`, `ne_missing`), to subtract them, to fill one with the other
   (`fill_null`), to bound one by the other (`is_between`), to give both as the values of a condition, `then` and
