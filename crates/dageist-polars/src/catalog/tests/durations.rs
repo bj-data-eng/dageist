@@ -41,7 +41,7 @@ fn a_duration_string_is_whole_amounts_of_units_and_is_refused_in_the_words_polar
             // Polars reads it and adds its amounts up unchecked, which a build cannot hold.
             (
                 "99999999999y",
-                "the duration is too large for Polars to hold",
+                "the duration is out of bounds for a `Duration`",
             ),
         ];
         for (text, reason) in refused {
@@ -187,7 +187,7 @@ fn a_moment_of_constants_that_nanoseconds_cannot_hold_is_refused_at_the_build_an
             function("polars.datetime", &parts(year, "ns")).expect_err("beyond nanoseconds");
         assert!(
             error.to_string().contains(&format!(
-                "the moment {year}-01-01 00:00:00.000000000 is outside"
+                "{year}-01-01 00:00:00.000000000 is out of bounds for time unit `ns`"
             )),
             "{year}: {error}"
         );
