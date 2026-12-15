@@ -317,7 +317,7 @@ fn a_column_that_a_name_says_is_the_one_a_free_call_feeds() {
 }
 
 #[test]
-fn a_free_call_in_a_place_that_names_no_column_frees_every_column() {
+fn a_free_call_in_a_context_that_names_no_column_frees_every_column() {
     let case = case_of(
         "LazyFrame.filter",
         json!({ "predicates": many(vec![column_then("a", vec![call("Expr.mode", json!({}))])]) }),

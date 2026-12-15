@@ -344,7 +344,7 @@ mod tests {
     }
 
     #[test]
-    fn the_counts_of_extension_come_inner_first_and_a_number_elsewhere_is_none() {
+    fn the_counts_of_extension_come_inner_first_and_a_number_elsewhere_is_not_a_count() {
         let inner = extended_by(&whole(3));
         let inner_call = json!({ "entry": "Expr.extend_constant", "arguments": { "value": whole(1), "n": whole(3) } });
         let outer = json!({ "entry": "Expr.extend_constant", "arguments": {
@@ -393,7 +393,7 @@ mod tests {
     }
 
     #[test]
-    fn what_a_count_writes_is_read_without_polars_only_where_it_calls_nothing_but_a_literal() {
+    fn what_a_count_writes_is_read_without_polars_only_where_it_calls_a_literal_alone() {
         assert!(calls_only_literals(&whole(5)));
         assert!(calls_only_literals(&integer(5)));
         assert!(calls_only_literals(&fraction(1e19)));
