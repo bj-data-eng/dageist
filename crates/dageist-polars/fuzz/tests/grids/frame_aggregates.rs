@@ -1,43 +1,45 @@
 //! The ten frame aggregates, held to Polars over grids, both ways.
 //!
-//! `LazyFrame.max`, `min`, `mean`, `median`, `sum`, `std`, `var`, `quantile`, `null_count` and `count`
-//! each reduce every column of a table to one value. Python builds each from the native frame
-//! method, with a height column beside, and not from `pl.all().<method>()`: Polars plans a column
-//! of a dtype the method does not compute as a null of that dtype, and the rest as the method of an
-//! expression of that name, so what a column gives is what the native method plans.
+//! `LazyFrame.max`, `min`, `mean`, `median`, `sum`, `std`, `var`, `quantile`, `null_count` and
+//! `count` each reduce every column of a table to one value. Python builds each from the native
+//! frame method, with a height column beside, and not from `pl.all().<method>()`: in its query
+//! plan, Polars makes a column of a dtype the method does not compute a null of that dtype, and the
+//! rest the method of an expression of that name, so what a column gives is what the plan of the
+//! native method gives.
 //!
 //! What the grids cross:
 //!
-//! - every step, with every `ddof` the grids of the whole numbers meet for `std` and `var`, and the
+//! - every step, with every `ddof` the grids of the integers meet for `std` and `var`, and the
 //!   shares and interpolations of `quantile` at their edges, over a column of every class and dtype
-//!   of the world, lists and arrays of every element, unit, zone and precision included;
+//!   of the world, lists and arrays of every inner dtype, time unit, time zone and precision
+//!   included;
 //! - the table each runs on: three rows with a null, no rows, and every column all null;
 //! - the table each runs after: the frame steps that come before it, `drop_nulls` and `head`, and
 //!   each of the ten, which gives the one row of another dtype that the step then reduces;
-//! - `ddof` at every edge of the whole numbers, `quantile`'s share at every edge of the numbers and
-//!   in every form an expression takes (a column, one value, the first row, a literal, a typed
-//!   null and a number without a dtype), crossed with each of the six interpolations and every
-//!   class of column;
+//! - `ddof` at every edge of the integers, `quantile`'s share at every edge of the numbers and in
+//!   every form an expression takes (a column, one value, the first row, a literal, a typed null
+//!   and a numeric literal without an explicit dtype), crossed with each of the six interpolations
+//!   and every class of column;
 //! - the table of the column alone, with the shares that are literals: Polars reads a share once
 //!   for each column it computes a quantile of (numbers, decimals and the temporal dtypes), and for
-//!   none where every column is a flag, text, a null or nested, so the helper columns of the world,
-//!   which are numbers, are in the other grids and absent from this one;
+//!   no column where every column is a Boolean, a string, a null or nested, so the helper columns
+//!   of the world, which are numbers, are in the other grids and absent from this one;
 //! - the whole table of the world at once, as a document gives it;
-//! - the dtype each column is given, in three grids: the schema the step plans and the rows it runs
-//!   are held to what Polars' own aggregate of the table gives, for every column of the world, each
-//!   of the three tables and each step with every `ddof`, share and interpolation of the first
-//!   grid, none of which changes a dtype; a select of a column, and of the column with a call, is judged on
-//!   the table each aggregate gives, with the class the walk gives at every place held to the dtype
-//!   Polars gives there; and a table of no column, whose rows each aggregate keeps as one, as Python
-//!   does, in each of Polars' engines.
+//! - the dtype each column is given, in three grids: the schema the step resolves and the result of
+//!   its execution are held to what Polars' own aggregate of the table gives, for every column of
+//!   the world, each of the three tables and each step with every `ddof`, share and interpolation
+//!   of the first grid, none of which changes a dtype; a select of a column, and of the column with
+//!   a call, is judged on the table each aggregate gives, with the class the walk gives in every
+//!   context held to the dtype Polars gives there; and a table of no column, whose rows each
+//!   aggregate keeps as one, as Python does, in each of Polars' engines.
 //!
 //! Polars is asked as a step, in the rows of the table, and a cell is agreed on where the walk and
-//! Polars both allow the step, or both refuse it. A step with no expression holds no place at which
-//! the walk gives a class, and the walk keeps no schema of the table a step gives: the schema a step
-//! after it is judged on is the one Polars plans for the step, which the engine reports to the
-//! walk. So the grids of the dtypes hold that schema to Polars' own aggregate, and the walk's class
-//! at each place of a step after it to Polars' dtype; the value tests of the builders hold what each
-//! step gives to what Python Polars 2.2.0 gives.
+//! Polars both allow the step, or both refuse it. A step with no expression gives the walk no
+//! expression to give a class of, and the walk keeps no schema of the table a step gives: the
+//! schema a step after it is judged on is the one Polars resolves for the step, which the engine
+//! reports to the walk. So the grids of the dtypes hold that schema to Polars' own aggregate, and
+//! the walk's class in each expression of a step after it to Polars' dtype; the value tests of the
+//! builders hold what each step gives to what Python Polars 2.2.0 gives.
 //!
 //! What the axes leave out, and why:
 //!
@@ -97,7 +99,7 @@ fn plain() -> Choices<Called> {
     axis
 }
 
-/// The expression a share is typed in as: a number without a dtype.
+/// The expression a share is given as: a numeric literal without an explicit dtype.
 fn share(number: &Written) -> Value {
     number.expression(None)
 }
@@ -227,16 +229,17 @@ fn columns() -> Choices<Column> {
     World::get().columns("column")
 }
 
-/// What a quick run keeps of the columns: one of each kind a class stands for, where a step reads no
-/// dtype and the dtype is Polars' own; the grids that cross a setting of a step with a column.
+/// What a quick run keeps of the columns: one of each kind (`Column::kind`) a class stands for,
+/// where a step reads no dtype and the dtype is Polars' own; the grids that cross a setting of a
+/// step with a column.
 fn columns_of_run() -> Choices<Column> {
     World::get().columns_of_run("column")
 }
 
 /// Whether the table holds the helper columns of the world beside the column a cell asks about.
 /// Polars reads a quantile's share once for each column it computes a quantile of, and the helpers
-/// are whole numbers, which it does, so a table that holds them reads the share whatever the
-/// column is; the column alone is the table where it does not.
+/// are integers, which it does, so a table that holds them reads the share whatever the column is;
+/// the column alone is the table where it does not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Beside {
     Helpers,
@@ -265,7 +268,7 @@ struct Point {
     ddof: Option<Written>,
     whole: bool,
     /// The select that follows the step, which a cell asks of instead of the step itself: the call
-    /// it makes of the column, or none for the column alone.
+    /// it makes of the column, or `None` for the column alone.
     then: Option<Option<&'static str>>,
 }
 
@@ -357,9 +360,9 @@ fn known_ddof() -> Vec<Known<Kind>> {
         Known::new(
             Kind::BuildRefusesOnly,
             Pattern::new().one_of("step", ["LazyFrame.std", "LazyFrame.var"]),
-            "the catalogue holds a `ddof` typed in to the range Python's binding takes, the unsigned \
-             number of 8 bits, and refuses one outside it when it builds the step, as Python does; \
-             the walk reads no value typed in (#259)",
+            "the catalogue holds a `ddof` literal to the range Python's binding takes, the \
+             unsigned integer of 8 bits, and refuses one outside it when it builds the step, as \
+             Python does; the walk reads no value of a literal (#259)",
         )
         .saying("takes an integer `"),
     ]
@@ -378,8 +381,8 @@ fn known_shares() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("share", "the literal null"),
-            "the table of the schema refuses a conversion of a whole number to the dtype Null, \
-             which the null given as the share is, where Polars folds it (#228)",
+            "the table of the schema refuses a cast of an integer to the dtype Null, which the \
+             null given as the share is, where Polars folds it (#228)",
         )
         .saying("to `null` failed"),
     ]
@@ -458,8 +461,8 @@ fn every_ddof_is_what_polars_says() {
 // ---------------------------------------------------------------------------
 // The share and the interpolation of quantile
 
-/// Which side of 0 and 1 a number is on, and the kind it is written as: what the checks of a share
-/// tell apart.
+/// Which side of 0 and 1 a number is on, and the dtype of the literal it is written as: what the
+/// checks of a share tell apart.
 fn kind_of_share(written: &Written) -> String {
     let side = |number: f64| {
         if number < 0.0 {
@@ -483,8 +486,8 @@ fn kind_of_share(written: &Written) -> String {
     }
 }
 
-/// Every form a share is typed in as: a literal of each value at an edge, a typed null, a number
-/// given a dtype, and what is no literal, the column, its first row and one value taken of it.
+/// Every form a share is given as: a literal of each value at an edge, a typed null, a number given
+/// a dtype, and what is no literal, the column, its first row and one value taken of it.
 fn shares(with_columns: bool) -> Choices<Value> {
     let mut axis: Choices<(Value, String)> = Choices::new("share");
     for (label, written) in literals::every_value().iter() {
@@ -622,8 +625,8 @@ fn native(entry: &'static str, frame: &DataFrame) -> Result<DataFrame, String> {
     after(frame, Before::Aggregate(entry))
 }
 
-/// Whether the schema a step plans and the rows it runs are the dtypes Polars' own aggregate of the
-/// table gives, column by column, and the same columns.
+/// Whether the schema a step resolves and the result of its execution are the dtypes Polars' own
+/// aggregate of the table gives, column by column, and the same columns.
 fn same_dtypes(point: &Point) -> Result<(), String> {
     let step = point.step.as_ref().ok_or("no step")?;
     let case = case(point)?;
@@ -704,7 +707,7 @@ fn every_step_plans_and_runs_the_dtypes_polars_gives() {
 // ---------------------------------------------------------------------------
 // A select after each step, on the table the step gives
 
-/// The calls a select after a step makes of a column: none, one that every dtype takes, one that
+/// The calls a select after a step makes of a column: no call, one that every dtype takes, one that
 /// reads the value, and one that only numbers take, so that the walk refuses some of the cells and
 /// the dtype of the table it reads is held where it allows others.
 fn selects() -> Choices<Option<&'static str>> {
@@ -792,9 +795,9 @@ fn known_then() -> Vec<Known<Kind>> {
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().one_of("column", NO_CLASS),
-            "a step that plans a null of the dtype leaves a column of Binary, Categorical or Enum that \
-             dtype, and the tables have no class for it, so the walk cannot tell what a call gives of \
-             it or whether it takes it, and does not offer it (#237)",
+            "a step whose plan gives a null of the dtype leaves a column of Binary, Categorical or \
+             Enum that dtype, and the tables have no class for it, so the walk cannot tell what a \
+             call gives of it or whether it takes it, and does not offer it (#237)",
         )
         .saying("is not known"),
     ]
@@ -803,7 +806,7 @@ fn known_then() -> Vec<Known<Kind>> {
 // ---------------------------------------------------------------------------
 // A table of no column
 
-/// The tables of no column: one of three rows, one of none, as a table is that has every column
+/// The tables of no column: one of three rows, one of no rows, as a table is that has every column
 /// dropped.
 fn no_columns() -> Choices<DataFrame> {
     Choices::of(
