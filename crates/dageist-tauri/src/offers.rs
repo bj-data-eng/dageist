@@ -173,7 +173,7 @@ impl PlaceRequest {
     }
 }
 
-/// A value that a list holds, that may be picked for a slot: the dtype of a field
+/// A value that a list holds, that may be picked for a slot: the dtype of a column
 /// or an input by the short name the engine reports.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]

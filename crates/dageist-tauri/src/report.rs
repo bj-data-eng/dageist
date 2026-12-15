@@ -742,7 +742,7 @@ pub struct StepReportView {
     lazy: bool,
     outcome: OutcomeView,
     /// How many rows the step kept of those it received on the working window,
-    /// with the first values of what it changed, where the rows were run.
+    /// with the first values of what it changed, where the step was executed.
     count: CountView,
     /// The dtypes of every expression in the step's arguments, as far as they
     /// could be built.

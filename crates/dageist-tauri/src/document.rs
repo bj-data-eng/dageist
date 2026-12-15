@@ -833,7 +833,8 @@ pub(crate) enum ProblemView {
     NotACondition { entry: Option<&'static str> },
     /// An option Polars refuses every other word of.
     CannotAdd { reason: String },
-    /// An option whose starting value is none a document can hold: it needs its value.
+    /// An option whose starting value no document can hold, such as a string still to be typed:
+    /// it needs its value.
     NeedsValue { parameter: &'static str },
     /// The model refuses the result.
     Refused { reason: String },

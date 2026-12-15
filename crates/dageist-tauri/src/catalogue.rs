@@ -168,7 +168,7 @@ pub(crate) enum SettingView {
     Element {
         method: &'static str,
     },
-    /// A comparison of a field with something else, by the entry that compares.
+    /// A comparison of a column with something else, by the entry that compares.
     Comparison {
         entry: &'static str,
         field: Box<SettingView>,
@@ -328,7 +328,7 @@ struct WordsView {
     title: String,
 }
 
-/// A comparison of a field with a value: the entry that makes it, and its sign.
+/// A comparison of a column with a value: the entry that makes it, and its sign.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 struct ComparisonView {
     entry: &'static str,
@@ -757,7 +757,7 @@ mod tests {
 
     #[test]
     fn the_comparisons_a_test_makes_come_with_the_signs_of_the_language_file() {
-        // Each is an entry of the catalogue that takes what a field is compared with as `other`,
+        // Each is an entry of the catalogue that takes what a column is compared with as `other`,
         // in the order they are offered. The signs are written as on paper: `≠`, `≥` and `≤`
         // each take one character, while Polars' own operators keep `!=`, `>=` and `<=`.
         let view = view();

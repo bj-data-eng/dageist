@@ -49,7 +49,7 @@ pub(super) fn sample(kind: Kind, outer: Outer) -> Value {
 pub(super) fn sample_for(parameter: &Parameter, outer: Outer) -> Value {
     // A head, slice or tail of an `Array` with `as_array` set panics in Polars where a row holds
     // no array, as every row of the tables does: the forms that give an `Array` are held to
-    // Polars by the grids of the lists, and the corpus sets `as_array` to give a `List`.
+    // Polars by the grids of the lists, and the corpus sets `as_array=False`, which gives a `List`.
     if parameter.name() == "as_array" {
         return Value::Flag(Some(false));
     }

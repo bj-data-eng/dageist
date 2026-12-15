@@ -245,7 +245,7 @@ pub(crate) fn variants() -> RunView {
         },
     );
     rows_stage.lazy = false;
-    // Polars refused the step where it plans it, which is a refusal of the step itself.
+    // Polars refused the step at schema resolution, which is a refusal of the step itself.
     let mut at_the_step = refused(
         "at_the_step",
         CauseView::Polars {

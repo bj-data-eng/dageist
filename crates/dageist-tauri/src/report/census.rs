@@ -167,7 +167,8 @@ fn outcomes() -> Vec<OutcomeView> {
 }
 
 /// What the steps before a step reported, as far as it decides what the step reports: the step
-/// before it ran well, or it was refused, was incomplete, failed on the rows, or was itself not run.
+/// before it ran well, or it was refused, was incomplete, failed at execution, or was itself not
+/// run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Before {
     /// There is no step before, or it was accepted and its rows were counted or not read.
@@ -176,7 +177,8 @@ enum Before {
     Refused,
     /// It holds something still to be picked, so what follows is not run.
     Incomplete,
-    /// Polars accepted it and could not run it on the rows, so what follows is not run on them.
+    /// Polars accepted it at schema resolution and it failed at execution, so what follows is not
+    /// executed.
     Failed,
     /// It was not run, because a step before it was refused or incomplete.
     NotRun,
@@ -223,9 +225,9 @@ const fn follows(outcome: &OutcomeView, before: Before) -> bool {
 }
 
 /// Whether a step with `outcome` after `before` can be reported as `count`: only a step Polars
-/// accepts, after steps that ran or were not read, is run on the rows, and counts them or fails on
-/// them; one Polars accepts after a step that failed there is not reached; every other step is not
-/// counted.
+/// accepts, after steps that ran or were not read, is executed, and counts its rows or fails at
+/// execution; one Polars accepts after a step that failed at execution is not reached; every other
+/// step is not counted.
 const fn counts_as(outcome: &OutcomeView, before: Before, count: &CountView) -> bool {
     let accepted = matches!(outcome, OutcomeView::Valid { .. });
     match count {
