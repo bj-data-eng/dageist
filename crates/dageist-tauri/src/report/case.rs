@@ -3,11 +3,11 @@
 //!
 //! The case of a method refused in the middle of an expression is the expression before it and the
 //! dtype that method follows; of an expression that may not end where it does, the whole
-//! expression and its dtype; of a refused start, which nothing precedes, the start as written,
-//! without a dtype. The dtype is the one the step was built with, and for a step that was not
-//! built, the class the walk reports there. A place that holds no expression, such as a step's
-//! list of column names or an option of a method, is named by its parameter. A place at the step
-//! itself, or one the document does not hold, has no case.
+//! expression and its dtype; of a refused function that an expression begins with, which
+//! nothing precedes, that function as written, without a dtype. The dtype is the one the step was
+//! built with, and for a step that was not built, the class the walk reports there. A place that
+//! holds no expression, such as a step's list of column names or an option of a method, is named
+//! by its parameter. A place at the step itself, or one the document does not hold, has no case.
 
 use dageist_catalog::allowed::{Representative, ResultDtype, dtype_name};
 use dageist_editor::allowed::After;
@@ -29,12 +29,12 @@ enum Held<'a> {
     Step(&'a Step),
     Call(&'a Call),
     Value(&'a Value),
-    /// The start of an expression that calls nothing: a hole or an input.
+    /// The beginning of an expression that calls no function: a hole or an input.
     Nothing,
 }
 
 /// Where the way to a place last went into an expression: the expression, its place, and whether
-/// the way went to its start or to one of its links.
+/// the way went to what it begins with or to one of its methods.
 struct Inside<'a> {
     expression: &'a Expression,
     place: Place,
@@ -164,17 +164,17 @@ fn whole(step: &StepReport, expression: &Expression, place: &Place) -> Option<Ca
     })
 }
 
-/// The dtype of the expression at `place` after its start and its first `links` links: the one
-/// the step was built with, and otherwise the class the walk reports there, a struct written with
-/// its fields where the walk knows them.
-fn dtype_after(step: &StepReport, place: &Place, links: usize) -> Option<String> {
+/// The dtype of the expression at `place` after what it begins with and its first `methods`
+/// methods: the one the step was built with, and otherwise the class the walk reports there, a
+/// struct written with its fields where the walk knows them.
+fn dtype_after(step: &StepReport, place: &Place, methods: usize) -> Option<String> {
     let built = step
         .expressions()
         .iter()
         .find(|expression| expression.place() == place)
-        .and_then(|expression| match links {
+        .and_then(|expression| match methods {
             0 => Some(expression.start()),
-            _ => expression.links().get(links - 1),
+            _ => expression.links().get(methods - 1),
         })
         .and_then(|resolution| match resolution {
             Resolution::Dtype(dtype) => Some(dtype_name(dtype)),
@@ -189,14 +189,14 @@ fn dtype_after(step: &StepReport, place: &Place, links: usize) -> Option<String>
             .expressions()
             .iter()
             .find(|expression| expression.place() == place)?;
-        match walked.places().get(links)?.as_ref()?.after() {
+        match walked.places().get(methods)?.as_ref()?.after() {
             After::Value {
                 dtype: Representative::Struct,
                 ..
             } => Some(
                 walked
                     .fields()
-                    .get(links)
+                    .get(methods)
                     .and_then(Option::as_ref)
                     .map_or_else(
                         || ResultDtype::struct_of_unknown_fields().to_string(),
@@ -243,7 +243,7 @@ mod tests {
         } } })
     }
 
-    /// What running `document` reports, on a table of a whole number column `amount` and a text
+    /// What running `document` reports, on a table of an integer column `amount` and a string
     /// column `name`.
     fn report(document: &Document) -> Report {
         let request = RequestContext::within(std::time::Duration::from_secs(60));
@@ -285,7 +285,7 @@ mod tests {
 
     #[test]
     fn a_method_refused_after_others_is_applied_to_the_expression_before_it() {
-        // `sum` of text is refused; what it follows is the column after `str.to_uppercase`.
+        // `sum` of a String is refused; what it follows is the column after `str.to_uppercase`.
         let refused = document(&adds(
             "total",
             &column(
@@ -298,7 +298,7 @@ mod tests {
     }
 
     #[test]
-    fn a_method_refused_first_is_applied_to_the_start() {
+    fn a_method_refused_first_is_applied_to_the_function_it_follows() {
         let refused = document(&adds("total", &column("name", &[method("Expr.sum")])));
         let expected = json!({ "text": "pl.col(\"name\")", "dtype": "String" });
         assert_eq!(cases(&refused), (expected.clone(), expected));
@@ -306,7 +306,7 @@ mod tests {
 
     #[test]
     fn an_expression_that_may_not_end_where_it_does_is_the_case_whole() {
-        // A filter's predicate is Boolean; a whole number column may not end it.
+        // A filter's predicate is Boolean; an integer column may not end it.
         let refused = document(&json!({ "id": "adds", "call": {
             "entry": "LazyFrame.filter",
             "arguments": { "predicates": { "many": [column("amount", &[method("Expr.abs")])] } }
@@ -316,7 +316,7 @@ mod tests {
     }
 
     #[test]
-    fn a_refused_start_is_the_case_as_written_without_a_dtype() {
+    fn a_refused_function_is_the_case_as_written_without_a_dtype() {
         // `pl.element()` stands only in a pivot's aggregate, and nothing comes before it.
         let refused = document(&adds(
             "each",
