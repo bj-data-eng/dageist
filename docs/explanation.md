@@ -1130,7 +1130,7 @@ What Polars does with each is what the tables say, and some of it is not what a 
   `unique`, `head`, `tail`, `slice`, `limit`, `top_k`, `bottom_k`, `gather_every`, `gather`, `arg_unique`, `mode`
   and `unique_counts`, are catalogued with the shape of [a count](#a-count-of-values), and so is `diff` that is told
   to drop the first values, `null_behavior` of `drop`. The steps of a table that share some of their names are
-  [below](#the-steps-that-cut-and-number-a-table). `search_sorted` gives an index for each value of `element`, so its
+  [below](#the-steps-that-slice-and-number-a-table). `search_sorted` gives an index for each value of `element`, so its
   count is the argument's, and so is `gather`'s of its `indices`. `is_in` looks the values it follows up in a list or an
   array, which is met row by row, as the operand of a method is, so it gives as many values as the two meet, and one
   list that holds every value to look in, a collection imploded or a connected list, is one value met by each. A
@@ -2288,24 +2288,24 @@ one column wider, and the streaming engine's panic on a group by whose key is a 
 of `name` renames (a Polars bug
 candidate, [#292](https://github.com/bj-data-eng/dageist/issues/292)).
 
-### The Steps That Cut And Number A Table
+### The Steps That Slice And Number A Table
 
 Thirty-seven more steps of a lazy frame are in the family Steps beside `filter`, `sort` and `rename`, each
 under Polars' own name: `reverse`, `head`, `limit`, `tail`, `slice`, `first`, `last` and `gather_every`
 keep some of the rows, `top_k` and `bottom_k` keep the rows whose keys rank highest or lowest, `unique` keeps each
 different row once, `clear` keeps the schema and holds no row or rows of nulls, `drop` removes columns, `drop_nulls` and `drop_nans` drop the rows that hold a
-null or a NaN, `fill_nan` fills the NaN of the floating-point columns, `fill_null` fills the empty values of the
-columns it picks, `shift` moves every column down or up, `cast` converts columns to other dtypes, `explode` turns
-the elements of a list or an array into rows, `unnest` turns the fields of a struct into columns, `unpivot` turns
-columns into rows of a name and a value, `remove` removes the rows that every predicate is true of, `gather` takes the rows at
-places, `select_seq` and `with_columns_seq` are `select` and `with_columns` that run their expressions one after another,
-and `with_row_index` puts a count of
+null or a NaN, `fill_nan` fills the NaN of the floating-point columns, `fill_null` fills the nulls of the columns it
+picks, `shift` moves every column down or up, `cast` casts columns to other dtypes, `explode` turns the elements of a
+list or an array into rows, `unnest` turns the fields of a struct into columns, `unpivot` turns columns into rows of a
+name and a value, `remove` removes the rows that every predicate is true of, `gather` takes the rows at indices,
+`select_seq` and `with_columns_seq` are `select` and `with_columns` that run their expressions one after another, and
+`with_row_index` puts a count of
 the rows first, and the ten frame aggregates `max`, `min`, `mean`, `median`, `sum`, `std`, `var`, `quantile`,
 `null_count` and `count` reduce every column to one value. They are built as Python Polars 2.2.0 builds them, and
 the hints are where the plain words go.
 
-A step's result is a table, so the number of its rows is not stated before the rows run, as it is
-for the methods of an expression that give as many values as the data decide: the engine reads the
+A step's result is a table, so the number of its rows is not stated before execution, as it is for
+the methods of an expression that give as many values as the data decide: the engine reads the
 schema from Polars and counts the rows a step kept of those it was given when it runs the working
 window, and the next step is given the table that one gave. A `tail` of three rows then a `head` of two
 is two rows, as the report counts them.
@@ -2313,45 +2313,46 @@ is two rows, as the report counts them.
 What Polars does with each is what the document tests say, and some of it is not what a name suggests:
 
 - `head`, `limit` and `tail` take `n`. `head` is the slice of the first `n` rows and Python gives a slice
-  its length as a whole number of the platform, so a count above 32 bits keeps every row and a negative
-  one is refused as `ValueError`; `tail` takes an index, an unsigned 32-bit number, so a build refuses a
-  negative one and one above it, as Python refuses it as `OverflowError`.
-  `limit` is `head` under another name, and both are offered because both are Polars' names. `slice`
-  takes a signed `offset`, counted from the end where it is negative, and a `length` that is a whole number
-  of the platform and is not given is the end of the table, whatever the `offset` is; a negative length is
-  refused. `first` is the slice of the first row
+  its length as an integer of the platform, so a count above 32 bits keeps every row and a negative one is
+  refused as `ValueError`; `tail` takes an index, an unsigned 32-bit integer, so a build refuses a negative
+  one and one above it, as Python refuses it as `OverflowError`. `limit` is `head` under another name, and
+  both are offered because both are Polars' names. `slice` takes a signed `offset`, counted from the end
+  where it is negative, and a `length` that is an integer of the platform and is not given is the end of
+  the table, whatever the `offset` is; a negative length is refused. `first` is the slice of the first row
   and `last` the tail of one, so a table with no rows has none.
-- `gather_every` takes `n` and `offset` as unsigned numbers and gathers the rows `offset`, `offset + n`,
-  and so on, of every column. Polars refuses an `n` of zero when it runs rows. Python runs it, as it runs
-  every step that selects over every column, beside a column of its own that holds an empty struct for each
+- `gather_every` takes `n` and `offset` as unsigned integers and gathers the rows `offset`, `offset + n`,
+  and so on, of every column. Polars refuses an `n` of zero at execution. Python runs it, as it runs every
+  step that selects over every column, beside a column of its own that holds an empty struct for each
   row and is dropped after, so that a table of no columns keeps the height it gathers, and the build does
   the same. It runs `reverse` that way too, so a reverse of no columns keeps its rows.
-- `top_k` and `bottom_k` take `k`, an unsigned 32-bit number in the binding, which Python refuses below zero and
-  above it as `OverflowError`, and `by`, a list of expressions, with `reverse`, one flag, which is the flag of every key,
-  or a list with one flag for each key, as `key-flags-are-one-for-each-key` holds. They keep the `k` rows whose keys rank
-  highest for `top_k` and lowest for `bottom_k`, or every row where the table has fewer, preferring a key that is not
+- `top_k` and `bottom_k` take `k`, an unsigned 32-bit integer in the binding, which Python refuses below zero and above
+  it as `OverflowError`, and `by`, a list of expressions, with `reverse`, one Boolean for every key, or a list with one
+  Boolean for each key, as `key-flags-are-one-for-each-key` holds. They keep the `k` rows whose keys rank highest for
+  `top_k` and lowest for `bottom_k`, or every row where the table has fewer, preferring a key that is not
   null to one that is whatever `reverse` is. The rows kept are the table's, every column in its dtype, so the step keeps
   the schema of the table; which of the rows that tie are kept, and the order of the rows kept, are not promised. An
   empty `by` is accepted: Polars, probed in both engines, keeps the first `k` rows of a table in its order and none of a
   table with no rows, where `top_k_by` and `bottom_k_by` of an expression given no key panic.
-- `drop` takes its columns by name, as Python's `*columns` does, each name read as a pattern where it is
-  one, and refuses a name the table lacks only where `strict` is true. Dropping every column leaves a
+- `drop` takes its columns by name, as Python's `*columns` does, each name taken as a pattern where it
+  is one, and refuses a name the table lacks only where `strict` is true. Dropping every column leaves a
   table with no column and the rows it had.
 - `drop_nulls` looks at every column unless it is given a `subset`, and `drop_nans` at the floating-point
   columns; a name the table lacks is refused. Given a `subset`, `drop_nans` takes a column Polars can test
-  for a NaN, and refuses another when it runs rows, with the words of `is_nan`: a whole number holds no
-  NaN and is no reason to drop a row, text is refused. The walk says so beforehand, by asking the tables
-  of `is_nan` for each column the `subset` names. It and `quantile`, among the frame aggregates below, are
+  for a NaN, and refuses another at execution, with the words of `is_nan`: an integer holds no NaN and
+  is no reason to drop a row, a `String` is refused. The walk says so beforehand, by asking the tables
+  of `is_nan` for each column the `subset` names. It and `quantile`, among the frame aggregates below,
+  are
   the steps the tables judge by the method that Polars makes of them. A `subset` that is empty looks at no
   column.
-- `fill_nan` takes `value` as Python makes it of a number, a text, a flag or none: a literal with no
-  dtype, which Polars fills the NaN of each floating-point column with, and where it is text the column
-  becomes text. A whole number or a text column holds no NaN and keeps its dtype. Python also takes an
-  expression, which the step does not: its place is no position of the tables.
+- `fill_nan` takes `value` as Python makes it of a number, a string, a Boolean or `None`: a literal
+  without an explicit dtype, which Polars fills the NaN of each floating-point column with, and where
+  it is a string the column becomes a `String`. An integer or a `String` column holds no NaN and keeps
+  its dtype. Python also takes an expression, which the step does not: its place is no position of the
+  tables.
 - `with_row_index` gives a `UInt32` column named `name`, which is `index` unless it is told, first, counting
-  from `offset`, which Python's binding passes on as an unsigned 32-bit number, so it refuses one below
-  zero or above it. Polars refuses a name that a column of the table has already, with `duplicate column
-  name`.
+  from `offset`, which Python's binding passes on as an unsigned 32-bit integer, so it refuses a
+  negative one or one above it. Polars refuses a name that a column of the table has already, with
+  `duplicate column name`.
 
 `polars.concat` takes several tables, which no step takes, and is not catalogued yet, with its reason in
 `left_out.rs`.
@@ -2362,21 +2363,21 @@ Python builds each of `LazyFrame.max`, `min`, `mean`, `median`, `sum`, `std`, `v
 and `count` from the native frame method, and not from `pl.all().<method>()`, so the table has one row and the
 columns it had. It runs the native method beside a column of its own, as it does `gather_every` and `reverse`,
 so a table of no column gives the one row of no column, in both of Polars' engines, where the native method
-alone gives it as many rows as it had, or none; the build does the same. Polars plans a column whose dtype the
-method does not compute as a null of that dtype, where the method of an expression of that name refuses the
-dtype: the sum of text, of a date, of a nested column and the mean of text are nulls here and refused by
-`Expr.sum` and `Expr.mean`. So no step refuses a column by its dtype, and the dtype a column gets is the one
-Polars plans, which the engine reports and the walk does not claim, because a step holds no expression for it
-to give a class to. What each gives, as Polars 2.2.0 plans it in both engines, on a table with rows, with none
-and with every value null:
+alone gives it as many rows as it had, or none; the build does the same. Polars resolves a column whose dtype
+the method does not compute to a null of that dtype, where the method of an expression of that name refuses
+the dtype: the sum of a `String`, of a `Date`, of a nested column and the mean of a `String` are nulls here
+and refused by `Expr.sum` and `Expr.mean`. So no step refuses a column by its dtype, and the dtype a column
+gets is the one Polars resolves, which the engine reports and the walk does not claim, because a step holds no
+expression for it to give a class to. What each gives, as Polars 2.2.0 resolves it in the in-memory and the
+streaming engine, on a table with rows, with none and with every value null:
 
 | Step | Gives | In the method of an expression |
 | --- | --- | --- |
 | `max`, `min` | the dtype of the column, whatever it is, a list, an array, a struct and a `Null` included | the same |
-| `mean`, `median` | a `Float64` for whole numbers, a decimal and a flag; a float as itself; a date as a `Datetime` in microseconds; a time, a moment and a length of time as themselves; any other dtype as itself, with a null for its value | the same where it takes the dtype; text, a binary, a categorical, an enum and the nested dtypes are refused |
-| `sum` | what `Expr.sum` gives: an `Int64` for the whole numbers of 8 and 16 bits, signed or not; a `UInt32` for flags; a decimal of 38 digits and the scale it had; the whole numbers of 32 and 64 bits (`Int32`, `Int64`, `UInt32` and `UInt64`), the floats and a length of time as themselves; any other dtype as itself, with a null for its value | the same where it takes the dtype; text, a date, a time, a moment and the nested dtypes are refused |
-| `std`, `var` | a `Float64` for whole numbers, a decimal and a flag; a float as itself; any other dtype as itself, a date, a time, a moment and a length of time included, with a null for its value | the same where it takes the dtype; the rest are refused |
-| `quantile` | a `Float64` for whole numbers and decimals; a float as itself; a date as a `Datetime` in microseconds; a time, a moment and a length of time as themselves; a flag and any other dtype as itself, with a null for its value | the same, but that a flag is a `Float64`; text and the rest are refused |
+| `mean`, `median` | a `Float64` for integers, a decimal and a Boolean; a float as itself; a `Date` as a `Datetime` in microseconds; a `Time`, a `Datetime` and a `Duration` as themselves; any other dtype as itself, with a null for its value | the same where it takes the dtype; a `String`, a binary, a categorical, an enum and the nested dtypes are refused |
+| `sum` | what `Expr.sum` gives: an `Int64` for the integers of 8 and 16 bits, signed or not; a `UInt32` for `Boolean`; a decimal of 38 digits and the scale it had; the integers of 32 and 64 bits (`Int32`, `Int64`, `UInt32` and `UInt64`), the floats and a `Duration` as themselves; any other dtype as itself, with a null for its value | the same where it takes the dtype; a `String`, a `Date`, a `Time`, a `Datetime` and the nested dtypes are refused |
+| `std`, `var` | a `Float64` for integers, a decimal and a Boolean; a float as itself; any other dtype as itself, a `Date`, a `Time`, a `Datetime` and a `Duration` included, with a null for its value | the same where it takes the dtype; the rest are refused |
+| `quantile` | a `Float64` for integers and decimals; a float as itself; a `Date` as a `Datetime` in microseconds; a `Time`, a `Datetime` and a `Duration` as themselves; a Boolean and any other dtype as itself, with a null for its value | the same, but that a Boolean is a `Float64`; a `String` and the rest are refused |
 | `null_count`, `count` | a `UInt32` for every dtype | the same |
 
 `std` and `var` take `ddof` as the methods of an expression do, a byte, which Python refuses outside 0 to
@@ -2386,9 +2387,10 @@ of an expression does, a number or one value of an expression, and one of the si
 
 Polars reads the share once for each column it computes a quantile of, which are numbers, decimals and the
 temporal dtypes, and refuses it with the words of `Expr.quantile`: a share that is no number, or the rows of a
-column where one value is wanted. It reads it for none where the table holds only flags, text, nulls and nested
-columns, and then allows whatever the share is. The walk asks the table of `Expr.quantile` for each column that
-Polars computes, with the share it is given and the interpolation, and asks one value of the share as it does a
+column where one value is wanted. It reads it for none where the table holds only `Boolean`, `String`, null and
+nested columns, and then allows whatever the share is. The walk asks the table of `Expr.quantile` for each
+column that Polars computes, with the share it is given and the interpolation, and asks one value of the share
+as it does a
 parameter of a method that reads one. A share outside 0 to 1 is refused by Polars as the method of an expression
 refuses it, and the walk reads no value of a share (issue [224](https://github.com/bj-data-eng/dageist/issues/224)).
 
@@ -2397,50 +2399,54 @@ refuses it, and the walk reads no value of a share (issue [224](https://github.c
 `shift`, `fill_null`, `clear` and `unique` are built as Python builds them, and no new kind of parameter or role is
 needed: their parameters are the counts, fillers, strategies and keys of the methods of an expression of the same names.
 
-- `shift` takes `n`, one value, `1` unless it is given, and `fill_value`, one value, for the places the rows left. Python
-  builds it as `_height_preserving_select(lambda e: e.shift(n, fill_value=fill_value))`: the method of the expression
-  over every column but a column of its own that holds an empty struct for each row and is dropped after, so a table
-  of no columns keeps its rows, as `gather_every` and the frame aggregates do. Both parameters stand where they stand in
-  a select, so the walk asks the table of `Expr.shift` for each column, with the count and the fill the step is given,
-  through a select of those methods that it walks as a document would: a refusal of a column is the step's. The dtype
-  shifted and the dtype of the fill have none in common where a list, an array, a struct, a binary, a categorical or an
-  enum is shifted with a number written without a dtype; where a binary, a categorical or an enum is shifted with
-  anything but no fill, a text, a null of the dtype Null or a value of its own dtype, that is with a number, a flag, a
-  decimal, a date, a time of day, a moment, a length of time, a list, an array or a struct, written in or given a dtype,
-  or a null of such a dtype; and where a value of a binary, a categorical or an enum fills any column but a text, a
-  column of the dtype Null and one of its own dtype. The rule `shift-fill-meets-the-shifted-dtype` refuses these,
-  whatever the count and the rows. The release that follows Polars 2.2.0 refuses all of them when it plans the shift,
-  except a struct shifted with a number written without a dtype, which it plans as the dtype of the number, an upcast it
-  marks to raise an error in 3.0; Polars 2.2.0 does not refuse any of them when it plans the shift, and when it runs it
-  refuses some, panics on some and gives a column for others. A list, an array or a struct shifted with a value of a
-  class of the tables is left to the tables, which refuse a text as the fill of a list or an array, as Polars does.
-- `fill_null` takes `value`, or `strategy` in its place with the `limit` of how many in a row it fills, and the flag
-  `matches_supertype`, true unless it is given as `False`. Python refuses a value and a strategy given together,
-  neither of them, and a `limit` beside anything but the strategy `forward` or `backward`, before it asks Polars, in the
-  step and in the method of an expression alike; the rules `fill-null-takes-a-value-or-a-strategy` and `fill-null-limit-needs-a-direction` say so,
-  and the catalogue refuses a `limit` below zero or past an index of 32 bits when it builds the step, as it does the other
-  counts the binding bounds (issue [259](https://github.com/bj-data-eng/dageist/issues/259)). Python picks the columns
-  it fills by the Python type of `value`: where it is a number or a flag written alone, as the document writes a
-  `polars.lit` of a number or a flag with no dtype, it fills the columns of the dtypes of that type and the dtype Null and
-  keeps the rest as they are: the whole numbers of 8 to 128 bits, signed and unsigned, the floats and the decimals for a
-  number where `matches_supertype` is true, `Int64` for a whole number and `Float64` for a number with a fraction where it
-  is `False`, and `Boolean` for a flag. Any other `value`, an expression, a literal given a dtype among them, and every strategy
-  fill every column by the method of an expression, in a select with the column of height. The document tells the two
-  apart as Python's source does, by whether the number or the flag has a dtype; once the expression is built it cannot,
-  so the step is given what the document wrote beside it. The walk and the build pick the columns from one place,
-  `dageist_catalog::fill`, and the grids of the dtypes hold the pick to the methods of Polars that Python's source would
-  call, for each way of giving `value` and each setting of `matches_supertype`. Python reads `matches_supertype` only
-  for a number or a flag written alone, and ignores it for an expression, so a value given a dtype is one step under
-  every setting: the grid of the dtypes asks it under each as the control, and the grids that run a select after the step
-  ask it once. The document cannot write a text, a date, a moment, a length of time or a time of day alone as the
-  value of `fill_null`, which Python picks the columns of that dtype by, and its text form reads `pl.lit(n)` of a number
-  or a flag as the bare number, as it does for the key of `unique`, so Python's `lf.fill_null(pl.lit(0))` and
-  `lf.unique(pl.lit(5))` are not written; the grids name what they leave out, which issue
+- `shift` takes `n`, one value, `1` unless it is given, and `fill_value`, one value, for the positions the shift
+  vacates. Python builds it as `_height_preserving_select(lambda e: e.shift(n, fill_value=fill_value))`: the method of
+  the expression over every column but a column of its own that holds an empty struct for each row and is dropped after,
+  so a table of no columns keeps its rows, as `gather_every` and the frame aggregates do. Both parameters stand where
+  they stand in a select, so the walk asks the table of `Expr.shift` for each column, with the count and the fill the
+  step is given, through a select of those methods that it walks as a document would: a refusal of a column is the
+  step's. The dtype shifted and the dtype of the fill have none in common where a list, an array, a struct, a binary, a
+  categorical or an enum is shifted with a numeric literal without an explicit dtype; where a binary, a categorical or
+  an enum is shifted with anything but no fill, a string, a null of the dtype Null or a value of its own dtype, that is
+  with a number, a Boolean, a decimal, a `Date`, a `Time`, a `Datetime`, a `Duration`, a `List`, an `Array` or a
+  `Struct`, as a literal without or with an explicit dtype, or a null of such a dtype; and where a value of a binary, a
+  categorical or an enum fills any column but a `String`, a column of the dtype Null and one of its own dtype. The rule
+  `shift-fill-meets-the-shifted-dtype` refuses these, whatever the count and the rows. The release that follows Polars
+  2.2.0 refuses all of them at schema resolution, except a struct shifted with a numeric literal without an explicit
+  dtype, which it resolves to the dtype of the number, an upcast it marks to raise an error in 3.0; Polars 2.2.0 does
+  not refuse any of them at schema resolution, and at execution it refuses some, panics on some and gives a column for
+  others. A list, an array or a struct shifted with a value of a class of the tables is left to the tables, which refuse
+  a string as the fill of a list or an array, as Polars does.
+- `fill_null` takes `value`, or `strategy` in its place with the `limit` of how many in a row it fills, and the Boolean
+  `matches_supertype`, true unless it is given as `False`. Python refuses a value and a strategy given together, neither
+  of them, and a `limit` beside anything but the strategy `forward` or `backward`, before it asks Polars, in the step
+  and in the method of an expression alike; the rules `fill-null-takes-a-value-or-a-strategy` and
+  `fill-null-limit-needs-a-direction` say so, and the catalogue refuses a negative `limit` or one past an index of 32
+  bits when it builds the step, as it does the other counts the binding bounds (issue
+  [259](https://github.com/bj-data-eng/dageist/issues/259)). Python picks the columns it fills by the Python type of
+  `value`: where it is a number or a Boolean written alone, as the document writes a `polars.lit` of a number or a
+  Boolean without an explicit dtype, it fills the columns of the dtypes of that type and the dtype Null and keeps the
+  rest as they are: the integers of 8 to 128 bits, signed and unsigned, the floats and the decimals for a number where
+  `matches_supertype` is true, `Int64` for an integer and `Float64` for a float where it is `False`, and `Boolean` for a
+  Boolean. Any other `value`, an expression, a literal with an explicit dtype among them, and every strategy fill every
+  column by the method of an expression, in a select with the column of height. The document tells the two apart as
+  Python's source does, by whether the number or the Boolean has an explicit dtype; once the expression is built it
+  cannot, so the step is given what the document wrote beside it. The walk and the build pick the columns from one
+  place, `dageist_catalog::fill`, and the grids of the dtypes hold the pick to the methods of Polars that Python's
+  source would call, for each way of giving `value` and each setting of `matches_supertype`. Python reads
+  `matches_supertype` only for a number or a Boolean written alone, and ignores it for an expression, so a value with an
+  explicit dtype is one step under every setting: the grid of the dtypes asks it under each as the control, and the
+  grids that run a select after the step ask it once. The document cannot write a string, a `Date`, a `Datetime`, a
+  `Duration` or a `Time` alone as the value of `fill_null`, which Python picks the columns of that dtype by, and its
+  text form reads `pl.lit(n)` of a number or a Boolean as the bare number, as it does for the key of `unique`, so
+  Python's `lf.fill_null(pl.lit(0))` and `lf.unique(pl.lit(5))` are not written; the grids name what they leave out,
+  which issue
   [408](https://github.com/bj-data-eng/dageist/issues/408) tracks.
 - `clear` takes `n`, `0` unless it is given: for none Python takes `limit(0)`, and for another count a table of the
   same schema whose `n` rows are all null, each column an empty one of its dtype extended by `n` nulls. It refuses a
-  count below zero as `ValueError`; the build refuses it as it refuses the other counts that Python's binding bounds
-  (issue [259](https://github.com/bj-data-eng/dageist/issues/259)). The step makes the `n` rows at once, as Python does,
+  negative count as `ValueError`; the build refuses it as it refuses the other counts that Python's binding bounds
+  (issue [259](https://github.com/bj-data-eng/dageist/issues/259)). The step makes the `n` rows at once, as Python
+  does,
   and no count a grid asks is more than a hundred. A table of no column has no height to give them, so it keeps none
   whatever the count is.
 - `unique` is the native step: `subset` is a list of expressions, each a column or a value Polars adds to the table as
@@ -2449,108 +2455,113 @@ needed: their parameters are the counts, fillers, strategies and keys of the met
   row where it has rows and none where it has none, so `unique` is the one of the four that does not keep the height
   of
   such a table, as Polars does not. A `subset` that is a list of no key is refused by the rule
-  `unique-keys-are-not-empty`, and a key that is a number or a flag written alone is none of the column names, selectors
-  and expressions Python reads a key as, so the rule `unique-key-is-not-a-bare-value` refuses it as Python does,
-  `cannot turn 'int' into selector`; a literal given a dtype is an expression and is taken.
+  `unique-keys-are-not-empty`, and a key that is a number or a Boolean written alone is none of the column names,
+  selectors and expressions Python takes a key as, so the rule `unique-key-is-not-a-bare-value` refuses it as Python
+  does, `cannot turn 'int' into selector`; a literal with an explicit dtype is an expression and is taken.
 
-What Polars plans for the dtype of each column of a table, as the grid of the dtypes holds it to the methods Python's
+What Polars resolves as the dtype of each column of a table, as the grid of the dtypes holds it to the methods Python's
 source picks. The two rows of a number hold where `matches_supertype` is true, as it is where it is not given; where it
-is `False`, a whole number fills the columns of `Int64` alone and a number with a fraction those of `Float64` alone, and
-the rest are as they are. A value given a dtype ignores the setting.
+is `False`, an integer fills the columns of `Int64` alone and a float those of `Float64` alone, and the rest are as they
+are. A value with an explicit dtype ignores the setting.
 
 | Step | Gives |
 | --- | --- |
 | `shift`, `clear`, `unique` | the schema of the table, every column in its own dtype |
 | `fill_null` by a strategy | the schema of the table, every column in its own dtype |
 | `fill_null` of a number | the columns it fills keep their dtype, a decimal becomes a decimal of 38 digits and the scale it had and a column of `Null` an `Int32`; the rest are as they are |
-| `fill_null` of a number with a fraction | a column of whole numbers, or a decimal, or of `Null`, becomes a `Float64`; a float is as it is; the rest are as they are |
-| `fill_null` of a flag | a column of `Null` becomes a `Boolean`; the rest are as they are |
+| `fill_null` of a float | a column of integers, or a decimal, or of `Null`, becomes a `Float64`; a float is as it is; the rest are as they are |
+| `fill_null` of a Boolean | a column of `Null` becomes a `Boolean`; the rest are as they are |
 
 #### The Steps That Cast, Explode, Unnest And Unpivot
 
 `cast`, `explode`, `unnest` and `unpivot` are built as Python builds them, from the native methods of the frame, and each
-changes the dtypes of the table as Polars plans them.
+changes the dtypes of the table as Polars resolves them.
 
-- `cast` takes `dtypes`, which Python reads as a mapping of a column to its dtype, and calls the native `cast` of each pair, or as
-  one dtype, and calls `cast_all`, which is the same for every column. It also takes `strict`, true unless it is given as `False`.
-  Each pair is the method of an expression, `col(name).cast(dtype, strict=strict)`, so the walk asks the tables of `Expr.cast`
-  of that column to that dtype, through a select it walks as a document would, and a refusal of a pair is the step's, at the
-  pair that holds it, or at `dtypes` where one dtype is given. Python collects the pairs in one mapping, so a column that is
-  given two pairs is cast by the last of them, and the walk judges that one. The parameter is a kind of its own,
-  `Kind::ColumnDtypes`, because the one parameter takes two shapes: pairs of a column and a dtype, as `rename`'s `mapping`
-  takes pairs of a column and a name, or one dtype for every column, which no `Kind::Pairs` holds, and a second parameter
-  `dtype` would not be Python's signature, which the inventory test holds the entry to. The host shows the kind to the view as
-  pairs of a column and a dtype that also take one dtype, so the view draws a cast in the form its document holds: as its pairs,
-  after the word `each column`, or as `every column → Float64`. The word opens a list that turns one form into the other, by the
-  edit that sets the whole argument, which the engine makes like any other: a cast of pairs becomes a cast of the dtype of its first
-  entry that has one, or else of `String`, which every dtype casts to, and a cast of one dtype becomes pairs with no entry, since one dtype
-  for every column names no column. A dtype key, a `Schema` and a dtype expression as `dtypes` wait: the step names its columns, as
-  `drop` does.
-  The dtypes a pair is cast to are those a document has a word for, among them a moment and a length of time in each unit and a moment
-  in a time zone, and a list: a decimal, a binary, a categorical, an enum, an array and a struct have none, so no document
-  casts to one.
-- `explode` takes `columns`, one column, and `more_columns`, any number of others, that are exploded together, and the flags
-  `empty_as_null`, false unless it is given, and `keep_nulls`, true unless it is given as `False`. A column is a list or an array,
-  and Polars gives its elements as rows: the column is then the dtype of its element. A column of any other dtype is refused by
-  Polars with `explode operation not supported for dtype` when the table has a row, and where it has none Polars takes it and
-  gives the column as it was, so the rule `explode-takes-lists-and-arrays` refuses it for both, as stricter than Polars where
-  there are no rows, by design. `columns` and `more_columns` are one union of names, so a name written twice is one column, and
-  a list of no column, with none in `more_columns`, is refused by Polars at the plan with `no columns provided in explode`,
-  whatever the rows, which the rule `explode-takes-a-column` refuses. That the columns exploded together hold lists of one
+- `cast` takes `dtypes`, which Python takes as a mapping of a column to its dtype, and calls the native `cast` of each
+  pair, or as one dtype, and calls `cast_all`, which is the same for every column. It also takes `strict`, true unless
+  it is given as `False`. Each pair is the method of an expression, `col(name).cast(dtype, strict=strict)`, so the walk
+  asks the tables of `Expr.cast` of that column to that dtype, through a select it walks as a document would, and a
+  refusal of a pair is the step's, at the pair that holds it, or at `dtypes` where one dtype is given. Python collects
+  the pairs in one mapping, so a column that is given two pairs is cast by the last of them, and the walk judges that
+  one. The parameter is a kind of its own, `Kind::ColumnDtypes`, because the one parameter takes two shapes: pairs of a
+  column and a dtype, as `rename`'s `mapping` takes pairs of a column and a name, or one dtype for every column, which
+  no `Kind::Pairs` holds, and a second parameter `dtype` would not be Python's signature, which the inventory test holds
+  the entry to. The host shows the kind to the view as pairs of a column and a dtype that also take one dtype, so the
+  view draws a cast in the form its document holds: as its pairs, after the word `each column`, or as `every column →
+  Float64`. The word opens a list that turns one form into the other, by the edit that sets the whole argument, which
+  the engine makes like any other: a cast of pairs becomes a cast of the dtype of its first entry that has one, or else
+  of `String`, which every dtype casts to, and a cast of one dtype becomes pairs with no entry, since one dtype for
+  every column names no column. A dtype key, a `Schema` and a dtype expression as `dtypes` wait: the step names its
+  columns, as `drop` does. The dtypes a pair is cast to are those a document has a word for, among them a `Datetime` and
+  a `Duration` in each time unit and a time-zone-aware `Datetime`, and a `List`: a decimal, a binary, a categorical, an
+  enum, an array and a struct have none, so no document casts to one.
+- `explode` takes `columns`, one column, and `more_columns`, any number of others, that are exploded together, and the
+  Booleans `empty_as_null`, false unless it is given, and `keep_nulls`, true unless it is given as `False`. A column is
+  a list or an array, and Polars gives its elements as rows: the column then has its inner dtype. A column of any other
+  dtype is refused by Polars with `explode operation not supported for dtype` when the table has a row, and where it has
+  none Polars takes it and gives the column as it was, so the rule `explode-takes-lists-and-arrays` refuses it for both,
+  as stricter than Polars where there are no rows, by design. `columns` and `more_columns` are one union of names, so a
+  name written twice is one column, and a list of no column, with none in `more_columns`, is refused by Polars at schema
+  resolution with `no columns provided in explode`, whatever the rows, which the rule `explode-takes-a-column` refuses.
+  That the columns exploded together hold lists of one
   length on each row is what the rows decide, and the grid names it with a `Known` line.
-- `unnest` takes `columns`, `more_columns` and the `separator`. A column of the step is a struct, which Polars refuses otherwise
-  at the plan (`unnest-takes-structs`), and its fields become columns at its place, named by the field, or by the name of the
-  struct, the separator and the field where a separator is given. A name that is made twice, as a field named as another column the step
-  keeps or as a field of another struct, is planned as it is and refused when Polars runs it, whatever the rows, so the
-  rule `unnest-fields-meet-no-column` refuses it. Where `columns` is left out every struct of the table is unnested, and where it
+- `unnest` takes `columns`, `more_columns` and the `separator`. A column of the step is a struct, which Polars refuses
+  otherwise at schema resolution (`unnest-takes-structs`), and its fields become columns at its position, named by the
+  field, or by the name of the struct, the separator and the field where a separator is given. A name that is made
+  twice, as a field named as another column the step keeps or as a field of another struct, passes schema resolution as
+  it is and is refused at execution, whatever the rows, so the rule `unnest-fields-meet-no-column` refuses it. Where
+  `columns` is left out every struct of the table is unnested, and where it
   is a list of no column, with none in `more_columns`, none is. As for `explode`, the names of `columns` and `more_columns` are
   one union.
 - `unpivot` takes `on`, `index`, `variable_name`, `value_name`. The two names it gives are `variable` and `value` where it
   is given none, and are two names that no column of the table has, whether the step reads it as `on`, as `index` or leaves it
-  out, which Polars refuses with `duplicate column name` at the plan (`unpivot-names-meet-no-column`). The columns it turns into
-  rows are given as one `value`, whose dtype Polars plans by taking the supertype of their dtypes one after another in the
-  order of `on`, from the dtype Null, whatever their number, so that three columns of which every two have a supertype may have
-  none all three, as whole numbers of each signedness meet as one of 128 bits, which has none with a date, and the order decides
-  some. The walk takes the dtypes in that order and does the same: it meets the dtype it has found with the next column's as
-  the tables say of `polars.coalesce` of two columns of them, whose refusals are the same, and which refuse two moments of
-  different zones, whose supertype Polars does not find. Where the tables do not say what two columns meet in, as of arrays of
-  other widths, of structs of other fields and of a whole number beside a decimal, the walk marks the step not known, in the
-  words the coalesce of the two gives, and judges no column after them: Polars meets arrays of other widths as a list and a whole
-  number beside a decimal as a decimal, and panics where it plans structs whose fields have no dtype in common, or a column after
-  them that has none with what they met in. The grids cross a whole number beside a decimal, in either order, alone and among
-  three columns, and show the cells where the walk cannot tell and Polars allows with a `Known` line that cites the issue that
-  tracks giving the decimal they meet in (issue [413](https://github.com/bj-data-eng/dageist/issues/413)); where Polars
-  refuses, the walk's not knowing is not allowing, and the cell counts as agreed. A struct of one field beside a number meets as
-  the struct in Polars and is refused by the walk, as is a struct of two fields, which Polars plans as the struct too and refuses
-  only where a row runs the step, and for which the tables hold a refusal at rows. A binary, a categorical and an enum have no class (issue
+  out, which Polars refuses with `duplicate column name` at schema resolution (`unpivot-names-meet-no-column`). The
+  columns it turns into rows are given as one `value`, whose dtype Polars resolves by taking the supertype of their
+  dtypes one after another in the order of `on`, from the dtype Null, whatever their number, so that three columns of
+  which every two have a supertype may have none all three, as integers of each signedness meet as one of 128 bits,
+  which has none with a `Date`, and the order decides some. The walk takes the dtypes in that order and does the same:
+  it meets the dtype it has found with the next column's as the tables say of `polars.coalesce` of two columns of them,
+  whose refusals are the same, and which refuse two `Datetime` values of different time zones, whose supertype Polars
+  does not find. Where the tables do not say what two columns meet in, as of arrays of other widths, of structs of other
+  fields and of an integer beside a decimal, the walk marks the step not known, in the words the coalesce of the two
+  gives, and judges no column after them: Polars meets arrays of other widths as a list and an integer beside a decimal
+  as a decimal, and panics where it resolves the schema of structs whose fields have no dtype in common, or a column
+  after them that has none with what they met in. The grids cross an integer beside a decimal, in either order, alone
+  and among three columns, and show the cells where the walk cannot tell and Polars allows with a `Known` line that
+  cites the issue that tracks giving the decimal they meet in (issue
+  [413](https://github.com/bj-data-eng/dageist/issues/413)); where Polars refuses, the walk's not knowing is not
+  allowing, and the cell counts as agreed. A struct of one field beside a number meets as the struct in Polars and is
+  refused by the walk, as is a struct of two fields, which Polars resolves to the struct too and refuses only at
+  execution, and for which the tables hold a refusal at rows. A binary, a categorical and an enum have no class (issue
   [237](https://github.com/bj-data-eng/dageist/issues/237)), so the rule `unpivot-values-share-a-dtype` reads them: they
-  meet only a text, the dtype Null and their own dtype, a binary beside a text being a binary and a categorical or an enum
-  beside a text a text, whichever comes first and whatever came before. Where the columns have no supertype Polars unwraps the
-  failure where it plans the step and panics, where it is meant to refuse it, so the walk refuses the step, and the grids show
-  those cells as refused by the walk and panicked on by Polars, a Polars bug candidate (issue
-  [292](https://github.com/bj-data-eng/dageist/issues/292)). Two enums, and two categoricals, are left to Polars, which tells
-  them apart by categories the walk does not read (issue [237](https://github.com/bj-data-eng/dageist/issues/237)). A text beside
-  a binary is planned as a binary, and where the table has a value of a date, a time of day, a moment, a length of time, a
-  decimal, a categorical, an enum, a list or an array beside them Polars cannot cast it to a binary when it runs the step,
-  which the walk, which models the plan, does not read (a Polars bug candidate, issue
-  [292](https://github.com/bj-data-eng/dageist/issues/292)). A list or an array beside a text meets the same error when the
-  step runs, and the walk refuses that pair, as it reads one through the tables, which hold no measurement of how Polars runs
-  one, where it reads a binary, a categorical and an enum by a rule.
-- A name written as a pattern, `^...$`, in the columns of these steps is read by Polars as the columns it matches. The walk does not
-  read which they are (issue [412](https://github.com/bj-data-eng/dageist/issues/412)), so it judges nothing of the columns of a
-  pattern, and leaves them to Polars, which refuses an `explode` of a pattern that picks none or a column that is no list, an
-  `unnest` of one that picks a column that is no struct, and panics where it plans an `unpivot` whose pattern picks columns that have no
-  supertype.
+  meet only a `String`, the dtype Null and their own dtype, a binary beside a `String` being a binary and a categorical
+  or an enum beside a `String` a `String`, whichever comes first and whatever came before. Where the columns have no
+  supertype Polars unwraps the failure at schema resolution and panics, where it is meant to refuse it, so the walk
+  refuses the step, and the grids show those cells as refused by the walk and panicked on by Polars, a Polars bug
+  candidate (issue [292](https://github.com/bj-data-eng/dageist/issues/292)). Two enums, and two categoricals, are left
+  to Polars, which tells them apart by categories the walk does not read (issue
+  [237](https://github.com/bj-data-eng/dageist/issues/237)). A `String` beside a binary resolves to a binary, and where
+  the table has a value of a `Date`, a `Time`, a `Datetime`, a `Duration`, a decimal, a categorical, an enum, a list or
+  an array beside them Polars cannot cast it to a binary at execution, which the walk, which models schema resolution,
+  does not read (a Polars bug candidate, issue [292](https://github.com/bj-data-eng/dageist/issues/292)). A list or an
+  array beside a `String` meets the same error at execution, and the walk refuses that pair, as it reads one through the
+  tables, which hold no measurement of how Polars runs one, where it reads a binary, a categorical and an enum by a
+  rule.
+- A name written as a pattern, `^...$`, in the columns of these steps is taken by Polars as the columns it matches. The
+  walk does not read which they are (issue [412](https://github.com/bj-data-eng/dageist/issues/412)), so it judges
+  nothing of the columns of a pattern, and leaves them to Polars, which refuses an `explode` of a pattern that picks
+  none or a column that is no list, an `unnest` of one that picks a column that is no struct, and panics where it
+  resolves an `unpivot` whose pattern picks columns that have no supertype.
 
-What Polars plans for the dtype of each column:
+What Polars resolves as the dtype of each column:
 
 | Step | Gives |
 | --- | --- |
 | `cast` of pairs | the column of each pair in the dtype asked, every other column as it is |
 | `cast` of one dtype | every column in the dtype asked |
-| `explode` | a list column is a column of the dtype of its element, an array column the same, the others as they are |
-| `unnest` | a column for each field of each struct, in the dtype of the field and at the place of the struct, the others as they are |
-| `unpivot` | the columns of `index` as they are, `variable` a text, and `value` the supertype of the columns of `on` |
+| `explode` | a list column is a column of its inner dtype, an array column the same, the others as they are |
+| `unnest` | a column for each field of each struct, in the dtype of the field and at the position of the struct, the others as they are |
+| `unpivot` | the columns of `index` as they are, `variable` a `String`, and `value` the supertype of the columns of `on` |
 
 #### The Steps That Remove And Gather Rows, And Run In Order
 
@@ -2563,34 +2574,36 @@ order give what `select` and `with_columns` give.
   keeps only the rows where it is true. Several predicates are met with `and` first, a constraint is the equality of its column
   with its value, and a `remove` that is given none removes every row, as Python does, and is built as `clear` is. The walk judges
   the predicates in the context of a filter's, and a predicate that is no `Boolean` by the rule `filter-predicate-is-boolean`,
-  though Polars' `remove` takes one, since it compares the predicate with `True` and so takes a whole number or a text, which its
-  documentation does not give; the grid names the cells as stricter by design, and the behaviour is a Polars finding (issue
+  though Polars' `remove` takes one, since it compares the predicate with `True` and so takes an integer or a string,
+  which its documentation does not give; the grid names the cells as stricter by design, and the behaviour is a Polars
+  finding (issue
   [292](https://github.com/bj-data-eng/dageist/issues/292)). The value of a keyword constraint is walked in no context, as a
   filter's is (issue [179](https://github.com/bj-data-eng/dageist/issues/179)). A predicate that is a count the data decide, as
   the first row of a column is, is refused as a filter's is (issue [232](https://github.com/bj-data-eng/dageist/issues/232)).
-- `gather` takes `indices` and the flag `null_on_oob`, false unless it is given. Python reads the indices as a whole number, as a
-  list of whole numbers, which it makes a series of 64-bit whole numbers, or as an expression, which it selects from the table.
-  The catalogue holds one parameter that is an expression of whole numbers and takes a list of whole numbers typed in as well,
-  a flag of the parameter and no kind of its own, for the list is no other kind of expression: a `polars.lit` of a list would
-  give a column of lists, which is not what Python builds, and a kind of its own would be a new case in every place that reads a
-  parameter's kind for the one parameter. The view does not draw the list, so the step is among the gaps it declares. Polars takes
-  indices of any whole-number dtype, `UInt8` to `UInt128` and `Int8` to `Int128` among them, and refuses any other with `gather`
-  indices must have integer dtype, when it plans the step: the rule `gather-indices-are-whole-numbers` holds it for the classes
-  the tables have. A place may be negative, counting from the last row, a null place gives a row of nulls, and a place past the
-  rows is an error, `gather indices are out of bounds`, unless `null_on_oob` is set, in which case it gives a row of nulls. Whether a place lies past the rows is what the
-  rows decide, so the walk allows it and the grid names the cells with a `Known` line. The dtypes and the names of the columns
-  are the table's. A `LazyFrame` of indices is left out.
+- `gather` takes `indices` and the Boolean `null_on_oob`, false unless it is given. Python takes the indices as an
+  integer, as a list of integers, which it makes a series of `Int64`, or as an expression, which it selects from the
+  table. The catalogue holds one parameter that is an expression of integers and takes a list literal of integers as
+  well, a mark on the parameter and no parameter kind of its own, for the list is still an expression: a `polars.lit` of
+  a list would give a column of lists, which is not what Python builds, and a kind of its own would be a new case in
+  every function that reads a parameter's kind for the one parameter. The view does not draw the list, so the step is
+  among the gaps it declares. Polars takes indices of any integer dtype, `UInt8` to `UInt128` and `Int8` to `Int128`
+  among them, and refuses any other with `gather` indices must have integer dtype, at schema resolution: the rule
+  `gather-indices-are-whole-numbers` holds it for the classes the tables have. An index may be negative, counting from
+  the last row, a null index gives a row of nulls, and an out-of-bounds index is an error, `gather indices are out of
+  bounds`, unless `null_on_oob` is set, in which case it gives a row of nulls. Whether an index is out of bounds is what
+  the rows decide, so the walk allows it and the grid names the cells with a `Known` line. The dtypes and the names of
+  the columns are the table's. A `LazyFrame` of indices is left out.
 - `select_seq` and `with_columns_seq` take what `select` and `with_columns` take, and the walk reads them as it reads
   those, in the same contexts, with the same rules for the count of values and the dtypes of what is written. Two items of one
   name are refused by Polars where no field names them, and the walk allows them as it does for the steps they follow (issue
   [161](https://github.com/bj-data-eng/dageist/issues/161)).
 
-What Polars plans for the dtype of each column:
+What Polars resolves as the dtype of each column:
 
 | Step | Gives |
 | --- | --- |
 | `remove` | every column as it is, with every row but those that every predicate is true of |
-| `gather` | every column as it is, with the rows at the places |
+| `gather` | every column as it is, with the rows at the indices |
 | `select_seq` | the columns of the expressions, in the dtypes `select` gives |
 | `with_columns_seq` | the columns of the table and of the expressions, in the dtypes `with_columns` gives |
 
@@ -4348,7 +4361,7 @@ key (a copy of it, its column taken as one value or tested for a null, or a chai
 its own, paired with the same column of the other table or another), a join's `on`,
 which reads the one column `u` that both tables hold, sets of the options of
 each call, the whole numbers that a rounding keeps, and one bound or both for a `clip`; or one of the
-[steps that cut and number a table](#the-steps-that-cut-and-number-a-table), which holds no chain and is
+[steps that slice and number a table](#the-steps-that-slice-and-number-a-table), which holds no chain and is
 drawn with the arguments Polars takes of it (counts and offsets, names of the columns of the sample table, a
 name the table lacks only where `drop` is not strict, the value `fill_nan` fills with, the `ddof` of a spread and
 the share of a quantile), whatever the dtypes of
