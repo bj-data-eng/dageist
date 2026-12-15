@@ -335,7 +335,7 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // another value, and an aggregation everywhere. An aggregation that follows the method
         // lifts the refusal, except for `old` and `new`.
         Rule::LiteralBesideValuesInAGroup => {
-            "In `agg`, `having` or a `pivot` aggregate, `old` and `new` of `replace` and `replace_strict` of a literal never take values read from the group or an aggregation; another parameter named here takes them only where an aggregation follows. Use a column."
+            "In `agg`, `having` or a `pivot` aggregate, `old` and `new` of `replace` and `replace_strict` of a literal never take values read from the group or an aggregation; other parameters take them where an aggregation follows. Use a column."
         }
         // Polars builds the set to look in as a Series of the dynamic dtype, which it cannot build,
         // and panics, where the expression is made of literals; the literals fall back to Int32,
