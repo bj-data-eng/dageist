@@ -49,7 +49,7 @@
 //!    step before it can make any column and any length.
 //!
 //! The text is read as one JSON value, indented or not, and only where it is not one value, line by
-//! line (a case's text is several lines, tables first); a text that parses whole holds every
+//! line (a text of several JSON values, one to a line); a text that parses whole holds every
 //! fragment a line of it would. Where a line cannot be read, the text is held back if it contains
 //! `sample` or a backslash followed by `u`, since the document reader decodes `\u` escapes and takes
 //! deeper nesting than `serde_json` does, so the text may name a sample in a way the guard cannot

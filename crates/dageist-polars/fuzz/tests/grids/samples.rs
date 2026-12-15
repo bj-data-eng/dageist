@@ -49,11 +49,11 @@
 //! - the counts of the two branches of a condition and of the values of a replacement, where the
 //!   walk also compares counts (`Rule::ValuesMeetInCount`, in `walk/chain.rs`): the grid of the
 //!   places puts one sample at the value of a condition and at its predicate, against a column or
-//!   a null, and no grid of the samples puts two samples there beside each other. Another grid of
-//!   the counts of a replacement's values, `replace.rs`, crosses a column, one value and a count of
-//!   two values as `old`, `new` and `default`, which holds the walk's comparison for counted values
-//!   other than a sample; no grid crosses the counts of two branches of a condition against one
-//!   another.
+//!   a null, and no grid of the samples puts two samples, or a sample and another counted value,
+//!   in the branches of a condition or among the values of a replacement. Other grids hold counted
+//!   values there: `group_keys.rs`, `ranges.rs` and `open.rs` put counted values in the branches
+//!   of a condition, and `replace.rs` crosses a column, one value and a count of two values as the
+//!   `old`, `new` and `default` of a replacement.
 //!
 //! What the axes leave out, and why, each on its axis:
 //!
@@ -464,7 +464,8 @@ impl Beside {
 /// side: the items of a `select`, the columns `with_columns` adds, which meet the rows of the
 /// table, and the keys of a `group_by`. The branches of a condition and the values of a replacement
 /// are contexts where it compares counts too, which no grid of the samples crosses with two
-/// samples beside each other (the header of the file says which grid holds them).
+/// samples, or a sample and another counted value (the header of the file says which grids hold
+/// counted values there).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SideBySide {
     Select,
@@ -1204,7 +1205,7 @@ fn known_of_the_places() -> Vec<Known<Kind>> {
                 .is("call", "sample(n=1, fraction=0.5)"),
             "Python refuses a call that gives both `n` and `fraction` before it asks Polars, and the \
              builder refuses it whatever the place; the walk refuses the key of the window before it \
-             reaches the call: the key of a window in what a group by evaluates in `agg` or `having` \
+             reaches the call: the key of a window in what `group_by` evaluates in `agg` or `having` \
              must be elementwise, which `first` and `head` are not, so the walk refuses the key \
              of what the sample follows and the rule that holds Python's refusal is not the \
              refusal it gives",
