@@ -593,6 +593,9 @@ enum Part {
     ExpressionMethods,
     /// The methods of the `str` and `name` namespaces (#478).
     StringAndNameMethods,
+    /// The methods of the `dt`, `list`, `arr` and `struct` namespaces, and of any other `Expr`
+    /// namespace (#479).
+    NamespaceMethods,
 }
 
 /// The part that holds an entry, or `None` while its part's hints are not yet held.
@@ -610,6 +613,7 @@ fn part(entry: &Entry) -> Option<Part> {
         ("Expr", true, _) if method.starts_with("str.") || method.starts_with("name.") => {
             Some(Part::StringAndNameMethods)
         }
+        ("Expr", true, _) => Some(Part::NamespaceMethods),
         _ => None,
     }
 }
@@ -754,6 +758,14 @@ fn the_hints_of_the_other_expression_methods_are_in_standard_terms() {
 fn the_hints_of_the_str_and_name_methods_are_in_standard_terms() {
     assert_eq!(
         hints_out_of_standard_terms(english(), Part::StringAndNameMethods),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn the_hints_of_the_dt_list_arr_and_struct_methods_are_in_standard_terms() {
+    assert_eq!(
+        hints_out_of_standard_terms(english(), Part::NamespaceMethods),
         Vec::<String>::new()
     );
 }
