@@ -252,7 +252,7 @@ fn an_argument_is_set_from_what_the_view_sends_and_the_next_edit_follows_the_new
 }
 
 #[test]
-fn a_flag_and_a_list_the_view_sends_as_a_literal_are_held_as_the_value_of_lit() {
+fn a_boolean_and_a_list_the_view_sends_as_a_literal_are_held_as_the_value_of_lit() {
     let argument_after = |literal: Value| {
         let documents = documents_of(&small_text());
         let sent = invoke_on(
@@ -334,7 +334,7 @@ fn shift_count(sent: &Value) -> &Value {
 }
 
 #[test]
-fn a_method_inserted_after_a_typed_value_leaves_the_value_where_it_starts_the_expression() {
+fn a_method_inserted_after_a_literal_leaves_the_literal_where_it_begins_the_expression() {
     let sent = edit(
         documents_of(&small_text()),
         1,
@@ -362,7 +362,7 @@ fn a_method_inserted_after_a_typed_value_leaves_the_value_where_it_starts_the_ex
 }
 
 #[test]
-fn a_typed_value_that_starts_an_expression_with_methods_is_retyped_with_its_methods_kept() {
+fn a_literal_that_begins_an_expression_with_methods_is_retyped_with_its_methods_kept() {
     let documents = documents_of(&small_text());
     let make = |revision: u64, edit: Value| {
         edit_view(
@@ -406,7 +406,7 @@ fn a_typed_value_that_starts_an_expression_with_methods_is_retyped_with_its_meth
 }
 
 #[test]
-fn a_chain_wrapped_in_a_function_is_its_first_value_and_the_methods_after_it_follow() {
+fn an_expression_wrapped_in_a_function_is_its_first_argument_and_the_methods_after_it_follow() {
     // `abs` is added after the shift, so that something follows what is wrapped.
     let wrapped = documents_of(&small_text());
     let make = |revision: u64, edit: Value| {
@@ -578,7 +578,7 @@ fn what_is_no_group_is_refused_as_no_group_and_what_is_no_condition_as_no_condit
 }
 
 #[test]
-fn a_function_that_takes_no_expression_is_refused_as_a_function_that_holds_no_chain() {
+fn a_function_that_takes_no_expression_is_refused_as_a_function_that_holds_no_expression() {
     let documents = documents_of(&small_text());
     let at = place(
         1,
@@ -752,7 +752,7 @@ fn a_list_of_no_edits_is_a_failed_command() {
 }
 
 #[test]
-fn an_edit_the_engine_refuses_is_answered_with_its_place_and_its_kind_and_changes_nothing() {
+fn an_edit_the_engine_refuses_is_answered_with_its_location_and_its_kind_and_changes_nothing() {
     let documents = documents_of(&small_text());
     let answer = edit(
         documents_clone(&documents),
@@ -928,7 +928,7 @@ fn ordered_text() -> String {
 }
 
 #[test]
-fn an_item_and_an_entry_moved_are_edited_by_their_places_and_the_order_follows() {
+fn an_item_and_an_entry_moved_are_edited_by_their_locations_and_the_order_follows() {
     let documents = documents_of(&ordered_text());
     // The first key of the sort goes after the second, and takes its `descending` Boolean along.
     let answer = edit(
@@ -1077,7 +1077,7 @@ fn a_step_that_groups_is_sent_with_the_calls_after_group_by_and_a_step_that_does
 }
 
 #[test]
-fn the_calls_after_group_by_are_edited_by_their_places_in_the_step() {
+fn the_calls_after_group_by_are_edited_by_their_locations_in_the_step() {
     let documents = documents_of(&grouped_text());
     // A having goes in before the call that finishes the grouping, started by the engine.
     let answer = edit(
@@ -1149,7 +1149,7 @@ fn the_calls_after_group_by_are_edited_by_their_places_in_the_step() {
 }
 
 #[test]
-fn a_request_with_a_field_the_edit_lacks_or_a_kind_it_has_not_is_not_read() {
+fn a_request_with_a_field_the_edit_lacks_or_a_kind_it_has_not_does_not_parse() {
     for request in [
         json!({ "kind": "removeStep", "step": step_place(0, "sort"), "extra": 1 }),
         json!({ "kind": "levitate" }),
@@ -1224,7 +1224,7 @@ fn the_places_an_edit_is_asked_at_are_the_places_a_report_gives() {
 }
 
 #[test]
-fn a_place_that_names_no_step_or_names_one_without_its_identifier_is_not_a_request() {
+fn a_location_that_names_no_step_or_names_one_without_its_identifier_is_not_a_request() {
     // An edit works inside a step. A location with no step, or one without the identifier that
     // checks it is the step the person saw, is refused when it is read, not answered as a step
     // that is not there.

@@ -180,7 +180,7 @@ fn what_follows_a_datetime_is_what_polars_allows_of_it_with_the_reason_for_the_r
 }
 
 #[test]
-fn a_function_is_offered_to_hold_a_chain_as_polars_takes_a_value_of_what_the_chain_has() {
+fn a_function_is_offered_to_hold_an_expression_as_polars_takes_a_value_of_what_it_has() {
     let asked = |dtype: &str| {
         invoke(
             "wraps_at",
@@ -237,7 +237,7 @@ fn a_function_is_offered_to_hold_a_chain_as_polars_takes_a_value_of_what_the_cha
 }
 
 #[test]
-fn nothing_holds_a_chain_where_there_is_no_value_yet() {
+fn no_function_holds_an_expression_where_there_is_no_value_yet() {
     for after in [
         json!({ "kind": "start" }),
         json!({ "kind": "condition", "state": "then" }),
@@ -256,7 +256,7 @@ fn nothing_holds_a_chain_where_there_is_no_value_yet() {
 }
 
 #[test]
-fn a_method_that_takes_a_whole_number_by_default_is_offered_with_it() {
+fn a_method_that_takes_an_integer_by_default_is_offered_with_it() {
     let answer = invoke(
         "offers_at",
         json!({
@@ -352,7 +352,7 @@ fn a_method_that_is_added_starts_with_a_slot_for_each_parameter_it_must_be_given
 }
 
 #[test]
-fn what_may_start_an_expression_depends_on_where_it_stands() {
+fn what_may_begin_an_expression_depends_on_where_it_stands() {
     let at = |outer_name: &str| {
         invoke(
             "offers_at",
@@ -477,7 +477,7 @@ fn what_may_start_an_expression_depends_on_where_it_stands() {
 }
 
 #[test]
-fn a_condition_that_is_not_finished_is_continued_by_the_links_that_follow_it() {
+fn a_condition_that_is_not_finished_is_continued_by_the_methods_that_follow_it() {
     let answer = invoke(
         "offers_at",
         json!({
@@ -587,7 +587,7 @@ fn judged(answer: &Value) -> Vec<(String, String, String)> {
 }
 
 #[test]
-fn a_field_and_an_input_start_a_predicate_by_their_dtype() {
+fn a_column_and_an_input_begin_a_predicate_by_their_dtype() {
     let answer = invoke(
         "candidate_fits",
         json!({
@@ -721,7 +721,7 @@ fn a_typed_literal_is_no_candidate_of_a_slot_for_the_engine_reads_what_is_typed(
 }
 
 #[test]
-fn a_slot_that_has_no_place_and_a_name_the_catalogue_lacks_are_refused() {
+fn a_request_that_names_no_slot_and_a_name_the_catalogue_lacks_are_refused() {
     let none = invoke(
         "candidate_fits",
         json!({ "start": null, "argument": null, "candidates": [] }),
@@ -757,7 +757,7 @@ fn reading_kinds(answer: &Value) -> Vec<&str> {
 }
 
 #[test]
-fn a_number_typed_into_an_expression_reads_as_a_number_and_as_text_with_the_dtypes_polars_gives() {
+fn a_typed_number_parses_as_a_number_and_as_a_string_with_the_dtypes_polars_gives() {
     let read = |text: &str| {
         invoke(
             "read_typed",
@@ -829,7 +829,7 @@ fn a_typed_number_is_shown_as_python_writes_it() {
 }
 
 #[test]
-fn a_typed_text_is_shown_as_it_is_without_quotation_marks() {
+fn a_typed_string_is_shown_as_it_is_without_quotation_marks() {
     let answer = invoke(
         "read_typed",
         json!({ "text": " a \"b\" ", "typed": { "kind": "value", "type": "string" }, "start": null, "argument": null }),
@@ -842,7 +842,7 @@ fn a_typed_text_is_shown_as_it_is_without_quotation_marks() {
 }
 
 #[test]
-fn a_typed_text_is_judged_by_what_the_method_takes_where_a_slot_is_given() {
+fn a_typed_string_is_judged_by_what_the_method_takes_where_a_slot_is_given() {
     let answer = invoke(
         "read_typed",
         json!({
@@ -877,7 +877,7 @@ fn a_typed_text_is_judged_by_what_the_method_takes_where_a_slot_is_given() {
 }
 
 #[test]
-fn a_typed_text_reads_as_the_slot_it_is_typed_into_takes_it() {
+fn a_typed_string_parses_as_the_slot_it_is_typed_into_takes_it() {
     let read = |typed: Value, text: &str| {
         invoke(
             "read_typed",
@@ -943,7 +943,7 @@ fn a_typed_text_reads_as_the_slot_it_is_typed_into_takes_it() {
 }
 
 #[test]
-fn a_typed_text_that_asks_about_a_name_the_catalogue_lacks_is_refused_with_its_kind() {
+fn a_typed_string_that_asks_about_a_name_the_catalogue_lacks_is_refused_with_its_kind() {
     let place = json!({
         "positions": [{ "kind": "outer", "name": "select" }],
         "after": { "kind": "value", "dtype": "Int64", "shape": "many" }
@@ -1288,7 +1288,7 @@ fn grid() -> Value {
 }
 
 #[test]
-fn the_grid_holds_a_cell_for_every_place_and_sets_a_bit_for_every_entry_that_may_stand() {
+fn the_grid_holds_a_cell_for_every_context_and_value_and_a_bit_for_every_entry_that_may_stand() {
     let grid = grid();
     let contexts = grid["contexts"].as_array().expect("contexts").len();
     let afters = grid["afters"].as_array().expect("afters").len();

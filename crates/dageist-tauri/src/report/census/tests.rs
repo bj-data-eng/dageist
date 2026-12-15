@@ -208,7 +208,7 @@ fn the_words_of_a_closed_list_are_those_the_vocabulary_writes_from_the_engines_o
 }
 
 #[test]
-fn the_dtype_classes_and_shapes_are_those_of_the_grid_of_places_the_engine_was_asked_about() {
+fn the_dtype_classes_and_shapes_are_those_of_the_contexts_and_values_the_engine_was_asked_about() {
     let held = census();
     let grid = committed("offers-grid.json");
     let mut classes = BTreeSet::new();
@@ -319,7 +319,7 @@ fn the_kinds_of_input_and_origin_are_those_the_sample_node_reports() {
 }
 
 #[test]
-fn every_start_is_a_field_an_input_a_typed_value_a_function_or_nothing_yet() {
+fn every_first_call_is_a_column_an_input_a_literal_a_function_or_a_hole() {
     let held = census();
     let kinds: BTreeSet<&str> = held["starts"]
         .as_array()
@@ -374,7 +374,7 @@ fn every_start_is_a_field_an_input_a_typed_value_a_function_or_nothing_yet() {
 }
 
 #[test]
-fn a_typed_value_is_a_number_text_flag_or_list_and_the_host_reads_each_of_them() {
+fn a_literal_is_a_number_string_boolean_or_list_and_the_host_parses_each_of_them() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     let values = typed_values(questions);
@@ -406,7 +406,7 @@ fn a_typed_value_is_a_number_text_flag_or_list_and_the_host_reads_each_of_them()
 }
 
 #[test]
-fn typed_text_is_read_as_a_flag_only_as_python_writes_one_and_never_as_a_moment_the_document_cannot_hold()
+fn a_typed_string_is_parsed_as_a_boolean_only_as_python_writes_one_and_never_as_a_datetime_the_document_cannot_hold()
  {
     // What the host parses of the words that would be a `Datetime` is a string, in every slot, and
     // of a Boolean written in any case but Python's.
@@ -421,7 +421,7 @@ fn typed_text_is_read_as_a_flag_only_as_python_writes_one_and_never_as_a_moment_
 }
 
 #[test]
-fn typed_text_is_read_as_a_flag_where_python_writes_one_and_a_list_where_python_writes_one() {
+fn a_typed_string_parses_as_a_boolean_where_python_writes_one_and_a_list_where_python_writes_one() {
     for slot in ["expression", "any", "anyorlist"] {
         assert!(
             typed_readings_of_in("True", slot).contains(&"flag".to_owned()),
@@ -515,7 +515,7 @@ fn typed_readings_of(text: &str) -> Vec<String> {
 }
 
 #[test]
-fn every_reading_the_host_wrote_of_typed_text_is_among_the_census_readings() {
+fn every_reading_the_host_wrote_of_a_typed_string_is_among_the_census_readings() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     let readings = typed_readings(questions);

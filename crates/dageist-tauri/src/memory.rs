@@ -194,7 +194,7 @@ mod tests {
     }
 
     #[test]
-    fn the_memory_is_written_as_text_with_the_machines_share_in_whole_percent() {
+    fn the_memory_is_written_as_strings_with_the_machines_share_in_whole_percent() {
         let views = views();
         assert_eq!(
             views["holding"],
@@ -227,7 +227,7 @@ mod tests {
     }
 
     #[test]
-    fn a_share_is_rounded_down_and_never_above_a_hundred_or_below_none() {
+    fn a_share_is_rounded_down_and_never_above_a_hundred_or_below_zero() {
         let whole = Bytes::new(3);
         assert_eq!(percent(Bytes::new(1), whole), 33);
         assert_eq!(percent(Bytes::new(3), whole), 100);

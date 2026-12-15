@@ -349,7 +349,7 @@ fn the_offers_commands_answer_the_views_the_application_answers() {
 }
 
 #[test]
-fn a_date_reading_has_the_dates_display_dtype_and_the_text_literals_fit() {
+fn a_date_reading_has_the_dates_display_dtype_and_the_string_literals_fit() {
     let folder = SampleFolder::new("date-reading");
     let bridge = bridge(&folder, PORT);
     let reply = call(
@@ -541,7 +541,7 @@ fn an_edit_made_against_another_revision_is_a_422_that_is_stale_and_changes_noth
 }
 
 #[test]
-fn a_place_that_names_no_step_is_a_400() {
+fn a_location_that_names_no_step_is_a_400() {
     let folder = SampleFolder::new("noplace");
     let bridge = bridge(&folder, PORT);
 

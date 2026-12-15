@@ -338,7 +338,7 @@ fn block_command_answers_a_stored_block_with_its_row_numbers_and_arrow_bytes() {
 }
 
 #[test]
-fn block_past_the_end_is_numbered_only_as_far_as_it_has_rows() {
+fn block_out_of_bounds_is_numbered_only_as_far_as_it_has_rows() {
     let sample = SampleDirectory::empty("numbers-end");
     let table = open_stored(&SampleGate::default(), &sample.path, SMALL).expect("the result opens");
     let rows = rows_and_columns(&table).0;
@@ -382,7 +382,7 @@ fn block_past_the_end_is_numbered_only_as_far_as_it_has_rows() {
 }
 
 #[test]
-fn an_opened_table_reports_its_figures_as_text() {
+fn an_opened_table_reports_its_figures_as_strings() {
     let sample = SampleDirectory::empty("figures");
     let sample = Sample::new(sample.path.clone(), SMALL);
     let gate = SampleGate::default();

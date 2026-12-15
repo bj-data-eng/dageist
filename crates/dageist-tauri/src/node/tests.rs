@@ -411,7 +411,7 @@ fn a_step_that_is_refused_is_not_counted_and_nor_are_the_steps_after_it() {
 }
 
 #[test]
-fn a_step_polars_cannot_run_on_the_rows_fails_there_and_the_steps_after_it_name_it() {
+fn a_step_that_fails_at_execution_fails_there_and_the_steps_after_it_name_it() {
     let answer = run_text(failing_text());
     let steps = &answer["steps"];
     // The step is valid by its schema.
@@ -479,7 +479,7 @@ fn the_run_command_reports_each_step_with_its_columns_and_laziness() {
 }
 
 #[test]
-fn the_run_command_reports_the_dtype_after_each_link_and_where_the_expression_is() {
+fn the_run_command_reports_the_dtype_after_each_method_and_where_the_expression_is() {
     let answer = run_text(steps_text());
     // `resolved_day` is the fifth step: the timestamp column, then its date.
     let step = &answer["steps"][4];
@@ -521,7 +521,7 @@ fn the_run_command_reports_what_the_tables_say_of_each_call() {
 }
 
 #[test]
-fn a_step_the_tables_record_polars_refusing_is_reported_at_its_link_and_the_next_is_not_run() {
+fn a_step_the_tables_record_polars_refusing_is_reported_at_its_method_and_the_next_is_not_run() {
     let answer = run_text(refused_text());
     let steps = &answer["steps"];
     assert_eq!(steps[0]["outcome"]["status"], "valid");
@@ -612,7 +612,7 @@ fn a_step_with_something_still_to_be_picked_is_incomplete_at_it_and_the_next_is_
 }
 
 #[test]
-fn the_walk_reports_the_fields_of_the_struct_each_place_follows() {
+fn the_walk_reports_the_fields_of_the_struct_each_position_follows() {
     let text = json!({ "version": 1, "steps": [
         { "id": "counts", "call": { "entry": "LazyFrame.select", "arguments": {
             "exprs": { "many": [{ "expression": { "start": {
@@ -666,7 +666,7 @@ fn the_rows_of_an_incomplete_step_are_refused_and_those_after_it_are_not_run() {
 }
 
 #[test]
-fn the_rows_command_gives_cells_as_text_and_a_null_as_null() {
+fn the_rows_command_gives_cells_as_strings_and_a_null_as_null() {
     let answer = invoke(
         "rows_after_step",
         json!({ "revision": 1, "step": "days_open", "limit": 2 }),

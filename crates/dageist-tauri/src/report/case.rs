@@ -428,7 +428,7 @@ mod tests {
     }
 
     #[test]
-    fn a_place_that_holds_no_expression_is_named_by_its_parameter() {
+    fn a_location_that_holds_no_expression_is_named_by_its_parameter() {
         let adding = document(&adds("total", &column("amount", &[])));
         let report = report(&adding);
         let place = at(vec![
@@ -556,7 +556,7 @@ mod tests {
     }
 
     #[test]
-    fn the_step_itself_and_a_place_the_document_lacks_have_no_case() {
+    fn the_step_itself_and_a_location_the_document_lacks_have_no_case() {
         let adding = document(&adds("total", &column("amount", &[method("Expr.abs")])));
         let report = report(&adding);
         let step = &report.steps()[0];

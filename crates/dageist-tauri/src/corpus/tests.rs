@@ -253,7 +253,7 @@ fn every_method_is_held_after_every_shape_of_value_the_engine_allows_it_after() 
 }
 
 #[test]
-fn every_function_that_starts_a_chain_and_every_link_of_a_condition_is_held_where_the_engine_allows_it()
+fn every_function_that_begins_an_expression_and_every_call_of_a_condition_is_held_where_the_engine_allows_it()
  {
     let grid = grid();
     let start = grid.after_at(After::Start);
@@ -284,7 +284,7 @@ fn every_function_that_starts_a_chain_and_every_link_of_a_condition_is_held_wher
 }
 
 #[test]
-fn every_context_the_tables_cover_holds_a_chain() {
+fn every_context_the_tables_cover_holds_an_expression() {
     let held_in: HashSet<&str> = held()
         .iter()
         .filter_map(|fact| fact.context.as_deref())
@@ -373,7 +373,7 @@ fn every_parameter_the_engine_offers_is_given_in_a_document_that_calls_its_entry
 }
 
 #[test]
-fn every_kind_of_start_the_census_lists_is_held() {
+fn every_way_an_expression_begins_that_the_census_lists_is_held() {
     let census = committed("census.json");
     let starts: Vec<&Json> = census["starts"]
         .as_array()

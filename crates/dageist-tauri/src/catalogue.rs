@@ -857,7 +857,7 @@ mod tests {
     }
 
     #[test]
-    fn a_default_is_read_as_each_type_python_writes() {
+    fn a_default_is_parsed_as_each_type_python_writes() {
         // The kinds that no catalogued parameter has yet, from Python's own spellings.
         let cases = [
             ("7", json!({ "kind": "integer", "value": 7 })),
@@ -880,7 +880,7 @@ mod tests {
     }
 
     #[test]
-    fn the_links_of_a_condition_apply_to_a_condition() {
+    fn the_calls_of_a_condition_apply_to_a_condition() {
         let view = view();
         // `polars.when(*predicates, **constraints)` starts one, `Then.otherwise(statement)`
         // ends it, and both are of the condition family.
