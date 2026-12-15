@@ -118,7 +118,7 @@ fn worker_exit_keeps_its_kind_for_cold_and_prepared_reports() {
     let messages = errors.each_ref().map(|error| error["message"].as_str());
     assert_eq!(
         messages,
-        [Some("step document execution failed: engine subprocess: worker closed its output"); 2],
+        [Some("step document failed: engine subprocess: worker closed its output"); 2],
     );
     let kinds = errors.each_ref().map(|error| error["kind"].as_str());
     assert_eq!(kinds, [Some("engineStopped"); 2]);
@@ -130,7 +130,7 @@ fn polars_rejection_keeps_its_kind_for_cold_and_prepared_reports() {
     let messages = errors.each_ref().map(|error| error["message"].as_str());
     assert_eq!(
         messages,
-        [Some("step document execution failed: a native document failure"); 2]
+        [Some("step document failed: a native document failure"); 2]
     );
     let kinds = errors.each_ref().map(|error| error["kind"].as_str());
     assert_eq!(kinds, [Some("failed"); 2]);
