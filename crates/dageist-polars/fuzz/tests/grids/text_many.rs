@@ -1,10 +1,9 @@
-//! The four methods of a text that match many patterns at once, held to Polars over grids, both
-//! ways.
+//! The four string methods that match many patterns at once, held to Polars over grids, both ways.
 //!
-//! The methods are `Expr.str.contains_any`, which tells whether any pattern is in a text,
+//! The methods are `Expr.str.contains_any`, which tells whether any pattern is in a string,
 //! `Expr.str.extract_many`, which gives the patterns found, `Expr.str.find_many`, which gives the
-//! offsets in characters at which they are, and `Expr.str.replace_many`, which replaces each pattern
-//! found by the replacement of the same place in a second list. Python's signatures are
+//! offsets in characters at which they are, and `Expr.str.replace_many`, which replaces each
+//! pattern found by the replacement at the same index in a second list. Python's signatures are
 //! `contains_any(patterns, *, ascii_case_insensitive=False)`,
 //! `extract_many(patterns, *, ascii_case_insensitive=False, overlapping=False, leftmost=False)`
 //! and `find_many(...)` with the same parameters, and
@@ -12,64 +11,65 @@
 //!
 //! What Python does before it asks Polars, as `expr/string.py` reads: it raises a `ValueError` for
 //! `overlapping` and `leftmost` together in `extract_many` and `find_many`, and it reads `patterns`
-//! with a string as a column, and `replace_with` with a string as a text. A mapping given to
-//! `replace_many` is sugar for its two lists, which a document does not hold. Everything else is
-//! Polars': the patterns are one list for the whole column, so that a list typed in with `lit` or an
-//! expression that gives one list is what `contains_any` and `replace_many` take, and `extract_many`
-//! and `find_many` take a list for each row as well.
+//! given a string as a column name, and `replace_with` given a string as a string literal. A
+//! mapping given to `replace_many` is sugar for its two lists, which a document does not hold.
+//! Everything else is Polars': the patterns are one list for the whole column, so that a list
+//! literal made with `lit` or an expression that gives one list is what `contains_any` and
+//! `replace_many` take, and `extract_many` and `find_many` take a list for each row as well.
 //!
 //! What the grids cross:
 //!
 //! - the receiver, a column of every class in each of its forms (a column, one value, the first row
-//!   and a literal), with each flag set: the classes that are no text are refused by Polars and by
-//!   the walk, whichever the flags are;
-//! - the patterns: a column of every class in each form, a typed null of each class, a number typed
-//!   in at the edges given each dtype or none, and a null given each dtype or none, beside a receiver
-//!   of text;
-//! - the patterns typed in: every sequence of kinds of element to three, the list of one element of
-//!   each class with the dtype of a list of it, the list of one value at each edge of every class
-//!   and one text at each edge of the texts, and every sequence of kinds of element to three given
+//!   and a literal), with each Boolean parameter set: the classes that are no string are refused by
+//!   Polars and by the walk, whichever the Boolean parameters are;
+//! - the patterns: a column of every class in each form, a null literal of each class, a numeric
+//!   literal at the edges given each dtype or none, and a null given each dtype or none, beside a
+//!   string receiver;
+//! - the list literals: every sequence of element dtypes to three, the list of one element of each
+//!   class with the dtype of a list of it, the list of one value at each edge of every class and
+//!   one string at each edge of the strings, and every sequence of element dtypes to three given
 //!   every dtype word;
 //! - the patterns made of expressions: a column of every class imploded once and twice, its first
 //!   value and its first row imploded, a list for each row that `concat_list` makes and an array
 //!   that `concat_arr` makes of a column of every class;
-//! - `replace_with` in each of those forms beside patterns typed in, and every pair of lists of
-//!   texts and nulls of no element to three, each given `List(String)` where it holds no text, and
-//!   of the null list `lit(None, dtype=List(String))`, which Polars meets in the order of its own
-//!   checks: a null list on either side gives nulls whatever the other holds, and otherwise the
-//!   lengths are met before the nulls, a lone null replacing nothing beside no pattern;
+//! - `replace_with` in each of those forms beside list-literal patterns, and every pair of lists of
+//!   strings and nulls of zero elements to three, each given `List(String)` where it holds no
+//!   string, and of the null list `lit(None, dtype=List(String))`, which Polars meets in the order
+//!   of its own checks: a null list on either side gives nulls whatever the other holds, and
+//!   otherwise the lengths are met before the nulls, a lone null replacing nothing beside no
+//!   pattern;
 //! - a list that an expression gives the same on every table, which the walk does not read as it
-//!   reads a list typed in (issue #258), as the patterns and as what replaces them, each beside every
-//!   list of texts and nulls to three typed in on the other side: a column of text filtered to no
-//!   rows and imploded, which is the empty list on any table, and every list of texts and nulls to
-//!   three, the null list among them, taken as the first value of an expression, which is the list
-//!   itself on any table;
-//! - every setting: each flag omitted, false and true, in every combination, with the lists of text
-//!   typed in, and every subset of the flags set true beside every list typed in and every class of
-//!   the receiver;
-//! - the texts the rows hold: a text of the characters that take more than a byte, beside every
-//!   text typed in at the edges, which an empty pattern matches inside;
-//! - every place an expression stands: those of the tables, a window that does not join and one that
-//!   does, and a pivot's aggregate, beside a column or not, on the rows of the world, on a column of
-//!   texts that are all null, as the receiver and as the patterns.
+//!   reads a list literal (issue #258), as the patterns and as what replaces them, each beside
+//!   every list literal of strings and nulls to three on the other side: a string column filtered
+//!   to zero rows and imploded, which is the empty list on any table, and every list of strings and
+//!   nulls to three, the null list among them, taken as the first value of an expression, which is
+//!   the list itself on any table;
+//! - every setting: each Boolean parameter omitted, false and true, in every combination, with the
+//!   list literals of strings, and every subset of the Boolean parameters set true beside every
+//!   list literal and every class of the receiver;
+//! - the strings the rows hold: a string of the characters that take more than a byte, beside every
+//!   string literal at the edges, which an empty pattern matches inside;
+//! - every context: those of the tables, a window that does not join and one that does, and a
+//!   pivot's aggregate, beside a column or not, on the rows of the world, on a column of strings
+//!   that are all null, as the receiver and as the patterns.
 //!
-//! Polars is asked as a step, in the rows of a table of three and of a table of none, as the tables
-//! count a combination. A cell is agreed on where the walk and Polars both allow it with the dtype
-//! Polars gives, the full name of it where both allow the call in a select, or both refuse it, and
-//! the dtype of the schema is compared even where the rows then fail.
+//! Polars is asked as a step, in the rows of a table of three and of a table of zero rows, as the
+//! tables count a combination. A cell is agreed on where the walk and Polars both allow it with the
+//! dtype Polars gives, the full name of it where both allow the call in a select, or both refuse
+//! it, and the dtype of schema resolution is compared even where the execution then fails.
 //!
 //! What the axes leave out, and why:
 //!
 //! - a list of lists, which a document does not hold, and the dtype of an array given to a list,
-//!   which a document cannot write: the framework's axes of typed lists say so;
+//!   which a document cannot write: the framework's axes of list literals say so;
 //! - the mapping of patterns to replacements that Python takes as the first argument of
 //!   `replace_many`: it is Python's sugar for the two lists, which the grids cross;
-//! - the classes, the forms and the flags are crossed in a select only: a place does not read an
-//!   argument differently, and the grid of every place crosses each method with the patterns it is
-//!   given where a cell varies nothing, in a few forms;
-//! - the lists typed in with more than three elements, which add no kind of element, and the lists
-//!   of lengths past three, which add no length that Polars reads differently: the lengths that
-//!   `replace_many` meets are none, one, and each of the lengths one beside another, to three;
+//! - the classes, the forms and the Boolean parameters are crossed in a select only: a context does
+//!   not read an argument differently, and the grid of every context crosses each method with the
+//!   patterns it is given where a cell varies nothing, in a few forms;
+//! - the list literals with more than three elements, which add no element dtype, and the lists of
+//!   lengths past three, which add no length that Polars reads differently: the lengths that
+//!   `replace_many` meets are zero, one, and each of the lengths one beside another, to three;
 //! - what each axis that chooses its own values leaves out, which it names itself.
 
 use dageist_catalog::allowed::{Context, Outer, Representative};
@@ -96,7 +96,8 @@ enum Which {
     ReplaceMany,
 }
 
-/// A flag of the batch: the parameters Python gives these methods, which are all keyword-only.
+/// A Boolean parameter of the batch: the parameters Python gives these methods, which are all
+/// keyword-only.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Flag {
     AsciiCaseInsensitive,
@@ -137,7 +138,7 @@ impl Which {
         }
     }
 
-    /// Whether Python's signature of the method holds the flag.
+    /// Whether Python's signature of the method holds the parameter.
     const fn takes(self, flag: Flag) -> bool {
         match (self, flag) {
             (_, Flag::AsciiCaseInsensitive) => true,
@@ -163,7 +164,7 @@ fn every_method(name: &'static str) -> Choices<Which> {
     axis
 }
 
-/// The flags a cell sets: each one omitted, set false or set true.
+/// The Boolean parameters a cell sets: each one omitted, set false or set true.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 struct Flags {
     ascii_case_insensitive: Option<bool>,
@@ -188,7 +189,7 @@ impl Flags {
         }
     }
 
-    /// The flags of `kept`, each set true.
+    /// The Boolean parameters of `kept`, each set true.
     fn true_of(kept: &[Flag]) -> Self {
         let mut flags = Self::default();
         for flag in kept {
@@ -198,7 +199,7 @@ impl Flags {
     }
 }
 
-/// The three states of one flag.
+/// The three states of one Boolean parameter.
 fn states(name: &'static str) -> Choices<Option<bool>> {
     Choices::of(
         name,
@@ -210,7 +211,7 @@ fn states(name: &'static str) -> Choices<Option<bool>> {
     )
 }
 
-/// How the flags are set true, every subset of the three, as an axis named `name`.
+/// How the Boolean parameters are set true, every subset of the three, as an axis named `name`.
 fn flag_subsets(name: &'static str) -> Choices<Flags> {
     let mut axis = Choices::new(name);
     for bits in 0_u8..8 {
@@ -247,9 +248,9 @@ enum Wrap {
 enum Held {
     /// A column of the world, and how it is given.
     Column(Column, Form),
-    /// A value typed in, and the dtype it is given where it has one.
+    /// A literal value, and the dtype it is given where it has one.
     Literal(Written, Option<String>),
-    /// A list typed in with `polars.lit`, and the dtype it is given where it has one.
+    /// A list literal made with `polars.lit`, and the dtype it is given where it has one.
     Typed(Listed, Option<String>),
     /// A column of the world, and how it is given, imploded that many times.
     Imploded(Column, Form, usize),
@@ -260,10 +261,10 @@ enum Held {
     GatheredHead(Column, i64),
     /// A column of which every row is filtered out and what is left is imploded: the list without
     /// an element, the same on every table, which the walk does not read for it reads only a list
-    /// typed in (issue #258).
+    /// literal (issue #258).
     Emptied(Column),
     /// What the value inside is, taken as the first value of an expression: the same list on every
-    /// table, which is no list typed in, so that the walk reads its dtype and not the list (issue
+    /// table, which is no list literal, so that the walk reads its dtype and not the list (issue
     /// #258).
     Given(Box<Held>),
 }
@@ -370,10 +371,10 @@ enum Beside {
     AColumn,
 }
 
-/// Which column of the table the cell replaces by texts that are all null.
+/// Which column of the table the cell replaces by strings that are all null.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Nulls {
-    /// None: the rows of the world.
+    /// No column: the rows of the world.
     No,
     /// The column the receiver reads.
     TheReceiver,
@@ -381,7 +382,7 @@ enum Nulls {
     ThePatterns,
 }
 
-/// What a cell asks: one call of a method, at a place.
+/// What a cell asks: one call of a method, in a context.
 #[derive(Debug, Clone)]
 struct Spec {
     which: Which,
@@ -391,7 +392,7 @@ struct Spec {
     flags: Flags,
     beside: Beside,
     nulls: Nulls,
-    /// The texts the column of the receiver holds, where the cell sets them.
+    /// The strings the column of the receiver holds, where the cell sets them.
     sample: Option<Vec<Option<String>>>,
     stand: Stand,
 }
@@ -432,7 +433,7 @@ fn select_context() -> Context {
     Context::step(Outer::Select)
 }
 
-/// The case of the cell: the expression at its place, on a table of the columns the cell holds.
+/// The case of the cell: the expression in its context, on a table of the columns the cell holds.
 fn case_of(spec: &Spec) -> Result<Case, String> {
     let held = expression(spec)?;
     let mut labels: Vec<&str> = Vec::new();
@@ -537,17 +538,17 @@ struct Point {
     stand: Option<Stand>,
 }
 
-/// The text that a pattern list holds where a cell varies nothing: a text of the framework.
+/// The string that a pattern list holds where a cell varies nothing: a string of the framework.
 fn a_text() -> Written {
     Element::Text.written()
 }
 
-/// The list of patterns a call is given where a cell varies nothing: one text.
+/// The list of patterns a call is given where a cell varies nothing: one string.
 fn base_patterns() -> Held {
     Held::Typed(Listed::of(vec![a_text()]), None)
 }
 
-/// What replaces the patterns where a cell varies nothing: one text, which Polars broadcasts.
+/// What replaces the patterns where a cell varies nothing: one string, which Polars broadcasts.
 fn base_replacement() -> Held {
     Held::Typed(Listed::of(vec![a_text()]), None)
 }
@@ -637,7 +638,7 @@ fn receivers_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of every class of the receiver with every subset of the flags set.
+/// The grid of every class of the receiver with every subset of the Boolean parameters set.
 fn receiver_flags_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("many-receiver-flags")
@@ -654,7 +655,7 @@ fn receiver_flags_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of every form of the patterns, beside a receiver of text.
+/// The grid of every form of the patterns, beside a string receiver.
 fn patterns_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("many-patterns")
@@ -670,9 +671,9 @@ fn patterns_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The lists typed in: every sequence of kinds of element, the list of one element of each class
-/// with the dtype of a list of it, the list of one value at each edge of every class and the
-/// texts at the edges, each as a list of one.
+/// The list literals: every sequence of element dtypes, the list of one element of each class with
+/// the dtype of a list of it, the list of one value at each edge of every class and the strings at
+/// the edges, each as a list of one.
 fn typed_lists() -> Choices<Held> {
     let mut axis = Choices::new("patterns");
     for (label, list) in lists::sequences_of_run(3).iter() {
@@ -700,23 +701,24 @@ fn typed_lists() -> Choices<Held> {
     }
     axis.leave_out(
         "a list of lists",
-        "a document holds a list of values typed in, one deep: the elements it types are numbers, \
-         texts, flags and nulls",
+        "a document holds a list literal, one deep: the elements it writes are numbers, strings, \
+         Booleans and nulls",
     )
     .leave_out(
         "a list of more than three elements",
-        "Python types a list by its first element that is not null and by each that follows, so a \
-         list of three holds every order of two kinds beside a null, and a longer one adds none",
+        "Python infers the dtype of a list from its first element that is not null and from each \
+         that follows, so a list of three holds every order of two element dtypes beside a null, \
+         and a longer one adds none",
     )
     .leave_out(
         "a list of two kinds of element or more given a dtype word",
-        "the grid of the lists given every dtype word crosses every sequence of kinds of element, to \
-         three, beside the dtypes of the run; a list of one element of each \
-         class is given its own word here",
+        "the grid of the lists given every dtype word crosses every sequence of element dtypes, to \
+         three, beside the dtypes of the run; a list of one element of each class is given its own \
+         word here",
     )
 }
 
-/// The grid of the lists typed in as the patterns.
+/// The grid of the list literals as the patterns.
 fn typed_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("many-typed")
@@ -731,7 +733,7 @@ fn typed_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The lists given each dtype word: every sequence of kinds of element to three, each beside every
+/// The lists given each dtype word: every sequence of element dtypes to three, each beside every
 /// dtype a document writes.
 fn typed_words() -> Choices<Held> {
     let mut axis = Choices::new("patterns");
@@ -748,28 +750,28 @@ fn typed_words() -> Choices<Held> {
          a time of day or a length of time itself",
         "Python 2.2.0 accepts a list of two elements or more given the dtype of a list exactly \
          when it accepts each pair of its elements, and one given any other scalar dtype itself, a \
-         moment in a time zone included, exactly when it accepts its first element alone, on every \
-         list of the kinds to four elements beside the dtypes of the grid (and a moment in a time \
-         zone of each unit): the lists to three hold every pair and every first element. A longer \
-         list was not run, and is read as these two rules say",
+         time-zone-aware Datetime included, exactly when it accepts its first element alone, on \
+         every list of the element dtypes to four elements beside the dtypes of the grid (and a \
+         time-zone-aware Datetime of each time unit): the lists to three hold every pair and every \
+         first element. A longer list was not asked, and is read as these two rules say",
     )
     .leave_out(
         "a list of more than three elements given a date, a moment in no time zone, a time of day or \
          a length of time itself",
-        "Python 2.2.0 ignores such a dtype for some lists, which it then types by its elements, and \
-         refuses the others, in a way that neither a pair of the elements nor the first one tells, \
-         so the lists to three do not tell what a longer one is; the lists of three are crossed and \
-         a longer one was not run",
+        "Python 2.2.0 ignores such a dtype for some lists, which it then infers from their \
+         elements, and refuses the others, in a way that neither a pair of the elements nor the \
+         first one tells, so the lists to three do not tell what a longer one is; the lists of \
+         three are crossed and a longer one was not asked",
     )
     .leave_out(
         "the one value at each edge of a class beside a dtype word that is not its own",
-        "a value that a dtype cannot hold is refused where the rows run, whatever reads the list: \
-         the grid of the typed lists holds it in a select (`typed-list-values`), and the grid of \
-         the lists typed in crosses a list of one element of each class beside its own word",
+        "a value that a dtype cannot hold is refused at execution, whatever reads the list: the \
+         grid of the typed lists holds it in a select (`typed-list-values`), and the grid of the \
+         list literals crosses a list of one element of each class beside its own word",
     )
 }
 
-/// The grid of the lists typed in with every dtype word.
+/// The grid of the list literals with every dtype word.
 fn typed_words_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("many-typed-words")
@@ -823,7 +825,7 @@ fn built(name: &'static str) -> Choices<Held> {
     axis.leave_out(
         "a column imploded three times or more",
         "a third implode nests the list one level deeper, which Polars refuses as it refuses the \
-         second, for what the list holds is a list and no text",
+         second, for what the list holds is a list and no string",
     )
     .leave_out(
         "an array of three or more for each row",
@@ -857,13 +859,14 @@ fn built_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The dtype that makes a list of nulls, which Python types `List(Null)`, a list of texts.
+/// The dtype that makes a list of nulls, which Python infers as `List(Null)`, a list of strings.
 const LIST_OF_TEXTS: &str = "List(String)";
 
-/// Every list of texts and nulls of no element to three, which are the lists whose lengths and
-/// nulls `replace_many` meets, each list that holds no text given the dtype `List(String)` as well,
-/// since it is a list of `Null` without it, and the null list that `lit(None, dtype=List(String))`
-/// is, which Polars answers with nulls before it reads anything else of the two lists.
+/// Every list of strings and nulls of zero elements to three, which are the lists whose lengths and
+/// nulls `replace_many` meets, each list that holds no string given the dtype `List(String)` as
+/// well, since it is a list of `Null` without it, and the null list that
+/// `lit(None, dtype=List(String))` is, which Polars answers with nulls before it reads anything
+/// else of the two lists.
 fn lengths(name: &'static str) -> Choices<Held> {
     let mut axis = Choices::new(name);
     let mut sequences: Vec<Vec<Element>> = vec![Vec::new()];
@@ -899,17 +902,17 @@ fn lengths(name: &'static str) -> Choices<Held> {
     )
     .leave_out(
         "lists of more than three elements",
-        "a fourth element adds neither a kind of element nor a length that Polars reads differently \
-         from three: it meets none, one, and as many as the other list",
+        "a fourth element adds neither an element dtype nor a length that Polars reads differently \
+         from three: it meets zero, one, and as many as the other list",
     )
     .leave_out(
         "a list that holds a text, given the dtype List(String)",
-        "a text types the list as `List(String)` without it, so the list is the same one",
+        "a string makes the list `List(String)` without it, so the list is the same one",
     )
     .leave_out(
         "a null of another dtype than List(String)",
-        "Polars refuses it at the schema, whatever the other list is, as the grids of the forms of \
-         the patterns and of what replaces them cross it beside lists typed in",
+        "Polars refuses it at schema resolution, whatever the other list is, as the grids of the \
+         forms of the patterns and of what replaces them cross it beside list literals",
     )
 }
 
@@ -936,11 +939,11 @@ fn replacement_lengths_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The lists that an expression gives the same on every table: a column of text filtered to no
-/// rows and imploded, which is the list of no element on any table, and each list of [`lengths`]
+/// The lists that an expression gives the same on every table: a string column filtered to zero
+/// rows and imploded, which is the list of zero elements on any table, and each list of [`lengths`]
 /// taken as its first value, which is that list on any table. The walk does not read them, for it
-/// reads a list typed in and not the list an expression gives (issue #258); the rows decide none
-/// of them, and Polars refuses or accepts each alike on every table that has rows.
+/// reads a list literal and not the list an expression gives (issue #258); the rows decide none of
+/// them, and Polars refuses or accepts each alike on every table that has rows.
 fn given_by_an_expression(name: &'static str) -> Choices<Held> {
     let mut axis = Choices::new(name).with(
         "a column of String filtered to no rows, then gathered into one list",
@@ -954,19 +957,19 @@ fn given_by_an_expression(name: &'static str) -> Choices<Held> {
     }
     axis.leave_out(
         "a column of another class filtered to no rows",
-        "it is a list of another dtype, which Polars refuses at the plan whatever the other list \
-         is, as the grids of the forms of the patterns and of what replaces them cross",
+        "it is a list of another dtype, which Polars refuses at schema resolution whatever the \
+         other list is, as the grids of the forms of the patterns and of what replaces them cross",
     )
     .leave_out(
         "the lists that the lengths axis leaves out",
         "they are the lists of more than three elements, which Polars reads as it reads three, the \
-         lists given the dtype `List(String)` where they hold a text, which is the same list, and \
-         the nulls of another dtype, which it refuses whatever the other list is",
+         lists given the dtype `List(String)` where they hold a string, which is the same list, \
+         and the nulls of another dtype, which it refuses whatever the other list is",
     )
 }
 
 /// The grid of what a list that an expression gives the same on every table, as the patterns, is
-/// beside every list typed in as what replaces them.
+/// beside every list literal as what replaces them.
 fn expression_patterns_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("many-expression-patterns")
@@ -992,7 +995,7 @@ fn expression_patterns_grid() -> Verdicts<Outcome> {
 }
 
 /// The grid of what a list that an expression gives the same on every table, as what replaces the
-/// patterns, is beside every list typed in as the patterns.
+/// patterns, is beside every list literal as the patterns.
 fn expression_replacements_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("many-expression-replacements")
@@ -1015,7 +1018,8 @@ fn expression_replacements_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of every form of what replaces the patterns, beside patterns typed in of two texts.
+/// The grid of every form of what replaces the patterns, beside list-literal patterns of two
+/// strings.
 fn replacement_forms_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("many-replacements")
@@ -1052,10 +1056,10 @@ fn replacement_forms_grid() -> Verdicts<Outcome> {
             )
             .leave_out(
                 "the lists of no text, of three texts and of nulls alone",
-                "the grid of the lengths crosses every list of texts and nulls to three with every \
-                 other, which is more than a form of what replaces the patterns needs: each form \
-                 here is judged beside one text, two texts, two texts and a null among them, and \
-                 the null list, which are the lists Polars meets differently",
+                "the grid of the lengths crosses every list of strings and nulls to three with \
+                 every other, which is more than a form of what replaces the patterns needs: each \
+                 form here is judged beside one string, two strings, two strings and a null among \
+                 them, and the null list, which are the lists Polars meets differently",
             ),
             |point, held| point.give(held.clone()),
         )
@@ -1065,7 +1069,7 @@ fn replacement_forms_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of the lists typed in and the ways a list is made, as what replaces the patterns.
+/// The grid of the list literals and the ways a list is made, as what replaces the patterns.
 fn replacement_lists_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("many-replacement-lists")
@@ -1094,9 +1098,9 @@ fn replacement_lists_grid() -> Verdicts<Outcome> {
             )
             .leave_out(
                 "the other lists of patterns",
-                "the grid of the lengths crosses the lists of texts and nulls typed in with each \
-                 other, and the forms of the patterns beside one text are crossed by the grid of \
-                 the forms of what replaces them: the lists here are what a list typed in as what \
+                "the grid of the lengths crosses the list literals of strings and nulls with each \
+                 other, and the forms of the patterns beside one string are crossed by the grid of \
+                 the forms of what replaces them: the lists here are what a list literal as what \
                  replaces them is met beside, one the walk reads and one that the rows decide",
             ),
             |point, held| point.give(held.clone()),
@@ -1129,7 +1133,7 @@ fn replacement_built_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of every setting: each flag omitted, false and true, in every combination.
+/// The grid of every setting: each Boolean parameter omitted, false and true, in every combination.
 fn settings_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("many-settings")
@@ -1151,7 +1155,7 @@ fn settings_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The texts the rows hold: a text of the characters that take more than a byte, one that is
+/// The strings the rows hold: a string of the characters that take more than a byte, one that is
 /// empty, one of capitals and a null.
 fn samples() -> Choices<Vec<Option<String>>> {
     let rows = |texts: [Option<&str>; 3]| {
@@ -1173,14 +1177,14 @@ fn samples() -> Choices<Vec<Option<String>>> {
     )
     .leave_out(
         "a text with a character of three or four bytes",
-        "`find_many` counts the characters of a text by the bytes that start one, so a character of \
-         two bytes, which é is, is counted once, as one of three or four bytes is, so the rows \
+        "`find_many` counts the characters of a string by the bytes that begin one, so a character \
+         of two bytes, which é is, is counted once, as one of three or four bytes is, so the rows \
          hold the one of two bytes and no other",
     )
 }
 
-/// The grid of the texts the rows hold beside each text typed in at the edges, as a list of one,
-/// with every subset of the flags.
+/// The grid of the strings the rows hold beside each string literal at the edges, as a list of one,
+/// with every subset of the Boolean parameters.
 fn samples_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("many-rows")
@@ -1209,8 +1213,8 @@ fn samples_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The forms of the patterns the grid of every place holds: a list typed in of two texts, a column of
-/// text imploded and a list for each row.
+/// The forms of the patterns the grid of every context holds: a list literal of two strings, a
+/// string column imploded and a list for each row.
 fn place_patterns() -> Choices<Held> {
     let string = World::get().column("String").clone();
     Choices::of(
@@ -1232,15 +1236,15 @@ fn place_patterns() -> Choices<Held> {
     )
     .leave_out(
         "the other forms of the patterns",
-        "a place does not read an argument differently, so the grids above cross the classes, the \
-         lists typed in, the dtype words and the other expressions in a select only; the forms here \
-         are the one the walk reads as typed, the one it reads as a value of the table and the one \
-         it reads as a list for each row",
+        "a context does not read an argument differently, so the grids above cross the classes, \
+         the list literals, the dtype words and the other expressions in a select only; the forms \
+         here are the one the walk reads as a literal, the one it reads as a value of the table \
+         and the one it reads as a list for each row",
     )
 }
 
-/// The grid of every place, for each method with patterns in three forms, beside a column or not,
-/// on the rows, and on a column of texts that are all null as the receiver and as the patterns.
+/// The grid of every context, for each method with patterns in three forms, beside a column or not,
+/// on the rows, and on a column of strings that are all null as the receiver and as the patterns.
 fn places_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("many-places")
@@ -1285,8 +1289,8 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::Unbuildable,
             Pattern::new(),
-            "a flag a method does not take is no parameter of it in Python's signature, so no \
-             document sets it",
+            "a Boolean parameter a method does not take is no parameter of it in Python's \
+             signature, so no document sets it",
         )
         .saying("takes no")
         .shared(),
@@ -1296,7 +1300,7 @@ fn known() -> Vec<Known<Kind>> {
 }
 
 /// What the walk and Polars say apart where the patterns are expressions of the table, and the
-/// places a call of text stands.
+/// contexts a string method stands in.
 fn known_texts() -> Vec<Known<Kind>> {
     [
         Known::new(
@@ -1304,15 +1308,15 @@ fn known_texts() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("table", "texts that are all null as the patterns")
                 .is("patterns", "typed [a, a]"),
-            "a list typed in reads no column, so there is no column of text to make null as the \
+            "a list literal reads no column, so there is no string column to make null as the \
              patterns",
         )
         .saying("the patterns read no column of text"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("place", "pivot aggregate"),
-            "Polars lets an aggregate that gives a value for each row of its group stand in a pivot \
-             where the walk refuses it: stricter by design",
+            "Polars lets an aggregation that gives a value for each row of its group stand in a \
+             pivot where the walk refuses it: stricter by design",
         )
         .saying("rule pivot-aggregate-gives-one-value"),
         Known::new(
@@ -1321,8 +1325,8 @@ fn known_texts() -> Vec<Known<Kind>> {
                 .is("place", "filter > condition.value")
                 .is("method", "Expr.str.contains_any"),
             "the walk refuses a condition that gives the predicate of a filter and a null for the \
-             other rows by the rule filter-predicate-is-boolean, whatever the call is: Polars takes \
-             the condition as a Boolean, and the call is not why it is refused",
+             other rows by the rule filter-predicate-is-boolean, whatever the call is: Polars \
+             accepts the condition as a Boolean, and the call is not why it is refused",
         )
         .saying("rule filter-predicate-is-boolean"),
         Known::new(
@@ -1330,21 +1334,19 @@ fn known_texts() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("method", ["Expr.str.extract_many", "Expr.str.find_many"])
                 .contains_one_of("patterns", [" the first row"]),
-            "the first row is one value on every table that has a row, which Polars meets with each \
-             of the rows of the others or takes as one value, and the walk reads it as a count the \
-             data decide, which is neither one value nor the table's rows: stricter by design",
+            "the first row is one value on every table that has a row, which Polars meets with \
+             each of the rows of the others or accepts as one value, and the walk reads it as a \
+             count the data decide, which is neither one value nor the table's rows: stricter by \
+             design",
         )
         .saying("rule values-meet-in-count"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .one_of("method", ["Expr.str.extract_many", "Expr.str.find_many"])
-                .contains_one_of(
-                    "patterns",
-                    [" the first 1 rows", " the first 3 rows"],
-                ),
+                .contains_one_of("patterns", [" the first 1 rows", " the first 3 rows"]),
             "a head of one row is one list for the whole column, and a head of the three rows the \
-             table has is a list for each row, which Polars takes where the count is one or the \
+             table has is a list for each row, which Polars accepts where the count is one or the \
              table's, and the walk reads the count of a head as one the data decide, which is \
              neither one value nor the table's rows: stricter by design",
         )
@@ -1354,11 +1356,11 @@ fn known_texts() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("method", "Expr.str.replace_many")
                 .contains_one_of("patterns", ["imploded"]),
-            "the column of text that is imploded into the patterns holds a null in the rows of the \
-             world and in the table of texts that are all null, and as many texts as the rows, and \
-             Polars refuses a null among the patterns of `replace_many`, and a list of \
-             replacements that is neither one text nor as long as the patterns, when it runs: the \
-             rows decide, which the walk does not read",
+            "the string column that is imploded into the patterns holds a null in the rows of the \
+             world and in the table of strings that are all null, and as many strings as the rows, \
+             and Polars refuses a null among the patterns of `replace_many`, and a list of \
+             replacements that is neither one string nor as long as the patterns, at execution: \
+             the rows decide, which the walk does not read",
         )
         .saying_one_of(&["should not have nulls", "can't broadcast"]),
         Known::new(
@@ -1366,23 +1368,27 @@ fn known_texts() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("method", "Expr.str.replace_many")
                 .contains_one_of("replace_with", ["List(String) one value", "imploded"]),
-            "the number of the texts a column of lists or an implode of a column gives is what the \
-             rows hold, and Polars refuses a list of replacements that is neither one text nor as \
-             long as the patterns when it runs: the rows decide, which the walk does not read",
+            "the number of the strings a column of lists or an implode of a column gives is what \
+             the rows hold, and Polars refuses a list of replacements that is neither one string \
+             nor as long as the patterns at execution: the rows decide, which the walk does not \
+             read",
         )
         .saying_one_of(&["can't broadcast", "should not have nulls"]),
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
                 .is("method", "Expr.str.replace_many")
-                .contains_one_of("patterns", [" taken as an expression", "filtered to no rows"])
+                .contains_one_of(
+                    "patterns",
+                    [" taken as an expression", "filtered to no rows"],
+                )
                 .contains_one_of("replace_with", ["typed "]),
             "the patterns are a list that an expression gives the same on every table, a column \
-             filtered to no rows and imploded or a list typed in taken as its first value, which \
-             Polars refuses on every table that has rows, for a list of replacements that is neither \
-             one text nor as long as the patterns or for a null in either list; the rows decide \
-             none of it. The walk reads only a list typed in by the rules of the two lists, and not \
-             the list an expression gives, so it leaves the cell to Polars (#258)",
+             filtered to zero rows and imploded or a list literal taken as its first value, which \
+             Polars refuses on every table that has rows, for a list of replacements that is \
+             neither one string nor as long as the patterns or for a null in either list; the rows \
+             decide none of it. The walk reads only a list literal by the rules of the two lists, \
+             and not the list an expression gives, so it leaves the cell to Polars (#258)",
         )
         .saying_one_of(&["can't broadcast", "should not have nulls"]),
         Known::new(
@@ -1394,12 +1400,12 @@ fn known_texts() -> Vec<Known<Kind>> {
                     "replace_with",
                     [" taken as an expression", "filtered to no rows"],
                 ),
-            "what replaces the patterns is a list that an expression gives the same on every table, \
-             a column filtered to no rows and imploded or a list typed in taken as its first value, \
-             which Polars refuses on every table that has rows, for a list that is neither one text \
-             nor as long as the patterns or for a null in either list; the rows decide none of it. \
-             The walk reads only a list typed in by the rules of the two lists, and not the list an \
-             expression gives, so it leaves the cell to Polars (#258)",
+            "what replaces the patterns is a list that an expression gives the same on every \
+             table, a column filtered to zero rows and imploded or a list literal taken as its \
+             first value, which Polars refuses on every table that has rows, for a list that is \
+             neither one string nor as long as the patterns or for a null in either list; the rows \
+             decide none of it. The walk reads only a list literal by the rules of the two lists, \
+             and not the list an expression gives, so it leaves the cell to Polars (#258)",
         )
         .saying_one_of(&["can't broadcast", "should not have nulls"]),
         Known::new(
@@ -1407,10 +1413,10 @@ fn known_texts() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("receiver", NO_CLASS)
                 .contains_one_of("flags", ["overlapping and leftmost"]),
-            "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell what \
-             a call gives of one or whether it takes it, and does not reach the rule that refuses \
-             matches that overlap and the match that starts first together, which Python refuses \
-             when the step is built (#237)",
+            "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
+             what a call gives of one or whether it accepts one, and does not reach the rule that \
+             refuses matches that overlap and the match that begins first together, which Python \
+             refuses when the step is built (#237)",
         )
         .saying("can not match overlapping patterns"),
         Known::new(
@@ -1418,10 +1424,10 @@ fn known_texts() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("method", "Expr.str.extract_many")
                 .is("patterns", "typed text [\"\"]"),
-            "Polars panics in `extract_many` with an empty text among the patterns over a text of \
-             characters of more than one byte, which it cuts inside a character; the call is meant \
-             to be accepted, and it gives an empty text for each place over a text of one byte \
-             characters (a Polars bug candidate, #292)",
+            "Polars panics in `extract_many` with an empty string among the patterns over a string \
+             of characters of more than one byte, which it slices inside a character; the call is \
+             meant to be accepted, and it gives an empty string for each match over a string of \
+             one-byte characters (a Polars bug candidate, #292)",
         )
         .saying("is not a char boundary"),
     ]
