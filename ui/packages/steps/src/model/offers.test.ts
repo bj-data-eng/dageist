@@ -156,8 +156,8 @@ describe('the methods the engine offers after a timestamp', () => {
 
   it('hold the nulls, checks and conversions under Polars’ names, with the plain words in the hints', () => {
     expect(offerNamed('fill_null')).toMatchObject({ family: 'nulls', reason: null });
-    expect(offerNamed('fill_null')?.hint).toBe('empty values replaced');
-    expect(offerNamed('null_count')?.hint).toBe('number of empty values');
+    expect(offerNamed('fill_null')?.hint).toBe('null values filled with value or by strategy');
+    expect(offerNamed('null_count')?.hint).toBe('number of null values');
     expect(offerNamed('drop_nulls')).toMatchObject({ family: 'nulls', stoppedBy: null });
     expect(offerNamed('is_unique')).toMatchObject({ family: 'checks', stoppedBy: null });
     // `eq_missing` and `is_between` compare a value with others, so they stand with `eq`.

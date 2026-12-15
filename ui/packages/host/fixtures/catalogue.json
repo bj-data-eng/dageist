@@ -285,14 +285,14 @@
       "grouped": null,
       "family": "arithmetic",
       "name": "add",
-      "hint": "plus another value",
+      "hint": "addition: expr + other",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "other",
           "shown": "other",
-          "hint": "plus",
+          "hint": "numeric or string value to add: expr + other",
           "kind": {
             "kind": "expression"
           },
@@ -314,14 +314,14 @@
       "grouped": null,
       "family": "names",
       "name": "alias",
-      "hint": "call the column this gives by a name of its own",
+      "hint": "expression renamed",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "name",
           "shown": "name",
-          "hint": "name",
+          "hint": "new name of the expression",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -344,14 +344,14 @@
       "grouped": null,
       "family": "aggregate",
       "name": "all",
-      "hint": "true if every value is true",
+      "hint": "true if all values are true",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "hint": "skip empty values",
+          "hint": "null values are ignored; if False, Kleene logic is used",
           "kind": {
             "kind": "flag"
           },
@@ -377,14 +377,14 @@
       "grouped": null,
       "family": "logic",
       "name": "and",
-      "hint": "true where all are true, bit by bit on whole numbers",
+      "hint": "logical AND of the Boolean expressions, bitwise on integers",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "others",
           "shown": "others",
-          "hint": "and",
+          "hint": "integer or Boolean expressions to combine",
           "kind": {
             "kind": "expression"
           },
@@ -406,14 +406,14 @@
       "grouped": null,
       "family": "aggregate",
       "name": "any",
-      "hint": "true if some value is true",
+      "hint": "true if any value is true",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "hint": "skip empty values",
+          "hint": "null values are ignored; if False, Kleene logic is used",
           "kind": {
             "kind": "flag"
           },
@@ -489,7 +489,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "approx_n_unique",
-      "hint": "number of different values, found quickly and nearly",
+      "hint": "approximate count of unique values",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -500,14 +500,14 @@
       "grouped": null,
       "family": "aggregate",
       "name": "approx_quantile",
-      "hint": "the value a share of the values fall below, found quickly and nearly",
+      "hint": "approximate quantile value",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "quantile",
           "shown": "quantile",
-          "hint": "share, from 0 to 1",
+          "hint": "quantile to approximate",
           "kind": {
             "kind": "expression"
           },
@@ -524,7 +524,7 @@
         {
           "name": "method",
           "shown": "method",
-          "hint": "way of finding it",
+          "hint": "approximate-quantile algorithm",
           "kind": {
             "kind": "choice",
             "words": [
@@ -567,7 +567,7 @@
         {
           "name": "error",
           "shown": "error",
-          "hint": "share of the rows it may be off by",
+          "hint": "allowed rank error as a factor of the number of rows",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -590,7 +590,7 @@
         {
           "name": "error_tightness",
           "shown": "error_tightness",
-          "hint": "how sure the error is",
+          "hint": "error bound; formal uses a looser, mathematically sound bound",
           "kind": {
             "kind": "choice",
             "words": [
@@ -626,7 +626,7 @@
       "grouped": null,
       "family": "trigonometry",
       "name": "arccos",
-      "hint": "angle in radians whose cosine is the value",
+      "hint": "inverse cosine, an angle in radians",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -648,7 +648,7 @@
       "grouped": null,
       "family": "trigonometry",
       "name": "arcsin",
-      "hint": "angle in radians whose sine is the value",
+      "hint": "inverse sine, an angle in radians",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -670,7 +670,7 @@
       "grouped": null,
       "family": "trigonometry",
       "name": "arctan",
-      "hint": "angle in radians whose tangent is the value",
+      "hint": "inverse tangent, an angle in radians",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -692,7 +692,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "arg_max",
-      "hint": "row of the highest value",
+      "hint": "index of a maximum value",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -703,7 +703,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "arg_min",
-      "hint": "row of the lowest value",
+      "hint": "index of a minimum value",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -714,14 +714,14 @@
       "grouped": null,
       "family": "order",
       "name": "arg_sort",
-      "hint": "the row each place in order comes from",
+      "hint": "indices that would sort the column",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "descending",
           "shown": "descending",
-          "hint": "largest first",
+          "hint": "sort in descending order",
           "kind": {
             "kind": "flag"
           },
@@ -742,7 +742,7 @@
         {
           "name": "nulls_last",
           "shown": "nulls_last",
-          "hint": "empty values last",
+          "hint": "put null values last",
           "kind": {
             "kind": "flag"
           },
@@ -1659,14 +1659,14 @@
       "grouped": null,
       "family": "nulls",
       "name": "backward_fill",
-      "hint": "empty values filled from the next value",
+      "hint": "null values filled with the next non-null value",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "limit",
           "shown": "limit",
-          "hint": "at most this many in a row",
+          "hint": "number of consecutive nulls to backward fill",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -1689,7 +1689,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "bitwise_and",
-      "hint": "the bits that are set in every value",
+      "hint": "aggregation of bitwise ANDs over the values",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -1700,7 +1700,7 @@
       "grouped": null,
       "family": "logic",
       "name": "bitwise_count_ones",
-      "hint": "number of bits that are set",
+      "hint": "number of set bits",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -1711,7 +1711,7 @@
       "grouped": null,
       "family": "logic",
       "name": "bitwise_count_zeros",
-      "hint": "number of bits that are not set",
+      "hint": "number of unset bits",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -1722,7 +1722,7 @@
       "grouped": null,
       "family": "logic",
       "name": "bitwise_leading_ones",
-      "hint": "number of set bits before the first one that is not",
+      "hint": "number of most-significant set bits before an unset bit",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -1733,7 +1733,7 @@
       "grouped": null,
       "family": "logic",
       "name": "bitwise_leading_zeros",
-      "hint": "number of unset bits before the first one that is set",
+      "hint": "number of most-significant unset bits before a set bit",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -1744,7 +1744,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "bitwise_or",
-      "hint": "the bits that are set in some value",
+      "hint": "aggregation of bitwise ORs over the values",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -1755,7 +1755,7 @@
       "grouped": null,
       "family": "logic",
       "name": "bitwise_trailing_ones",
-      "hint": "number of set bits after the last one that is not",
+      "hint": "number of least-significant set bits before an unset bit",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -1766,7 +1766,7 @@
       "grouped": null,
       "family": "logic",
       "name": "bitwise_trailing_zeros",
-      "hint": "number of unset bits after the last one that is set",
+      "hint": "number of least-significant unset bits before a set bit",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -1777,7 +1777,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "bitwise_xor",
-      "hint": "the bits that are set in an odd number of values",
+      "hint": "aggregation of bitwise XORs over the values",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -1895,14 +1895,14 @@
       "grouped": null,
       "family": "conversion",
       "name": "cast",
-      "hint": "converted to another dtype",
+      "hint": "values cast to another dtype",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "dtype",
           "shown": "dtype",
-          "hint": "to",
+          "hint": "dtype to cast to",
           "kind": {
             "kind": "dtype"
           },
@@ -1919,7 +1919,7 @@
         {
           "name": "strict",
           "shown": "strict",
-          "hint": "refuse a value that does not convert",
+          "hint": "raise an error if a cast is invalid, instead of a null",
           "kind": {
             "kind": "flag"
           },
@@ -1940,7 +1940,7 @@
         {
           "name": "wrap_numerical",
           "shown": "wrap_numerical",
-          "hint": "wrap numbers that overflow",
+          "hint": "wrap overflowing values in numeric casts instead of marking the cast invalid",
           "kind": {
             "kind": "flag"
           },
@@ -1977,7 +1977,7 @@
       "grouped": null,
       "family": "rounding",
       "name": "ceil",
-      "hint": "rounded up to a whole number",
+      "hint": "rounded up to the nearest integer value",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -1988,14 +1988,14 @@
       "grouped": null,
       "family": "arithmetic",
       "name": "clip",
-      "hint": "limited to a lower and an upper bound",
+      "hint": "values outside the bounds set to the boundary value",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "lower_bound",
           "shown": "lower_bound",
-          "hint": "not below",
+          "hint": "lower bound; lower values are set to it",
           "kind": {
             "kind": "expression"
           },
@@ -2012,7 +2012,7 @@
         {
           "name": "upper_bound",
           "shown": "upper_bound",
-          "hint": "not above",
+          "hint": "upper bound; higher values are set to it",
           "kind": {
             "kind": "expression"
           },
@@ -2067,7 +2067,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "count",
-      "hint": "number of values that are not empty",
+      "hint": "number of non-null elements",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -2243,7 +2243,7 @@
       "grouped": null,
       "family": "trigonometry",
       "name": "degrees",
-      "hint": "an angle in radians, in degrees",
+      "hint": "angle in degrees, from radians",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -2319,14 +2319,14 @@
       "grouped": null,
       "family": "aggregate",
       "name": "dot",
-      "hint": "the values multiplied by another and added up",
+      "hint": "dot product with other",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "other",
           "shown": "other",
-          "hint": "times",
+          "hint": "expression to compute the dot product with",
           "kind": {
             "kind": "expression"
           },
@@ -2348,7 +2348,7 @@
       "grouped": null,
       "family": "nulls",
       "name": "drop_nans",
-      "hint": "removes the NaNs, leaving fewer values",
+      "hint": "values with the NaN values dropped",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -2359,7 +2359,7 @@
       "grouped": null,
       "family": "nulls",
       "name": "drop_nulls",
-      "hint": "removes the empty values, leaving fewer values",
+      "hint": "values with the null values dropped",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -3690,14 +3690,14 @@
       "grouped": null,
       "family": "aggregate",
       "name": "entropy",
-      "hint": "how evenly the values share their total",
+      "hint": "entropy: -sum(pk * log(pk))",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "base",
           "shown": "base",
-          "hint": "to the base",
+          "hint": "base of the logarithm",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -3720,7 +3720,7 @@
         {
           "name": "normalize",
           "shown": "normalize",
-          "hint": "as shares of their total",
+          "hint": "normalize the probabilities if they do not sum to 1",
           "kind": {
             "kind": "flag"
           },
@@ -3746,14 +3746,14 @@
       "grouped": null,
       "family": "compare",
       "name": "eq",
-      "hint": "equal to",
+      "hint": "true where expr == other",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "other",
           "shown": "other",
-          "hint": "compared with",
+          "hint": "literal or expression to compare with",
           "kind": {
             "kind": "expression"
           },
@@ -3775,14 +3775,14 @@
       "grouped": null,
       "family": "compare",
       "name": "eq_missing",
-      "hint": "equal to, an empty value equal to another",
+      "hint": "true where expr == other, with null equal to null",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "other",
           "shown": "other",
-          "hint": "compared with",
+          "hint": "literal or expression to compare with",
           "kind": {
             "kind": "expression"
           },
@@ -4535,7 +4535,7 @@
       "grouped": null,
       "family": "maths",
       "name": "exp",
-      "hint": "e raised to the value",
+      "hint": "exponential",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -4646,14 +4646,14 @@
       "grouped": null,
       "family": "nulls",
       "name": "fill_nan",
-      "hint": "NaN replaced by a value",
+      "hint": "NaN values filled with value",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "value",
           "shown": "value",
-          "hint": "with",
+          "hint": "value to fill NaN values with",
           "kind": {
             "kind": "expression"
           },
@@ -4675,14 +4675,14 @@
       "grouped": null,
       "family": "nulls",
       "name": "fill_null",
-      "hint": "empty values replaced",
+      "hint": "null values filled with value or by strategy",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "value",
           "shown": "value",
-          "hint": "with",
+          "hint": "value to fill null values with",
           "kind": {
             "kind": "expression"
           },
@@ -4699,7 +4699,7 @@
         {
           "name": "strategy",
           "shown": "strategy",
-          "hint": "or by",
+          "hint": "strategy used to fill null values",
           "kind": {
             "kind": "choice",
             "words": [
@@ -4746,7 +4746,7 @@
         {
           "name": "limit",
           "shown": "limit",
-          "hint": "at most this many in a row",
+          "hint": "number of consecutive nulls to fill with forward or backward",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -4855,7 +4855,7 @@
       "grouped": null,
       "family": "rounding",
       "name": "floor",
-      "hint": "rounded down to a whole number",
+      "hint": "rounded down to the nearest integer value",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -4866,14 +4866,14 @@
       "grouped": null,
       "family": "arithmetic",
       "name": "floordiv",
-      "hint": "divided by another value, rounded down",
+      "hint": "integer division: expr // other",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "other",
           "shown": "other",
-          "hint": "divided by",
+          "hint": "divisor: expr // other",
           "kind": {
             "kind": "expression"
           },
@@ -4895,14 +4895,14 @@
       "grouped": null,
       "family": "nulls",
       "name": "forward_fill",
-      "hint": "empty values filled from the value before",
+      "hint": "null values filled with the last non-null value",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "limit",
           "shown": "limit",
-          "hint": "at most this many in a row",
+          "hint": "number of consecutive nulls to forward fill",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -5028,14 +5028,14 @@
       "grouped": null,
       "family": "compare",
       "name": "ge",
-      "hint": "at least",
+      "hint": "true where expr >= other",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "other",
           "shown": "other",
-          "hint": "compared with",
+          "hint": "literal or expression to compare with",
           "kind": {
             "kind": "expression"
           },
@@ -5107,14 +5107,14 @@
       "grouped": null,
       "family": "compare",
       "name": "gt",
-      "hint": "greater than",
+      "hint": "true where expr > other",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "other",
           "shown": "other",
-          "hint": "compared with",
+          "hint": "literal or expression to compare with",
           "kind": {
             "kind": "expression"
           },
@@ -5136,7 +5136,7 @@
       "grouped": null,
       "family": "nulls",
       "name": "has_nulls",
-      "hint": "true if any value is empty",
+      "hint": "true if the column contains a null",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -5147,14 +5147,14 @@
       "grouped": null,
       "family": "conversion",
       "name": "hash",
-      "hint": "a whole number made of each value",
+      "hint": "hash value of each element, a UInt64",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "seed",
           "shown": "seed",
-          "hint": "seed",
+          "hint": "random seed of the hash",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -5216,14 +5216,14 @@
       "grouped": null,
       "family": "aggregate",
       "name": "implode",
-      "hint": "the values gathered into one list",
+      "hint": "values aggregated into a List",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "maintain_order",
           "shown": "maintain_order",
-          "hint": "keep the order",
+          "hint": "preserve the order of the elements in the List",
           "kind": {
             "kind": "flag"
           },
@@ -5249,14 +5249,14 @@
       "grouped": null,
       "family": "aggregate",
       "name": "index_of",
-      "hint": "the row of the first value that is another",
+      "hint": "index of the first occurrence of element, or null if not found",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "element",
           "shown": "element",
-          "hint": "value",
+          "hint": "value to find",
           "kind": {
             "kind": "expression"
           },
@@ -5278,14 +5278,14 @@
       "grouped": null,
       "family": "compare",
       "name": "is_between",
-      "hint": "between a lower and an upper bound",
+      "hint": "true where the value is between lower_bound and upper_bound",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "lower_bound",
           "shown": "lower_bound",
-          "hint": "from",
+          "hint": "lower end of the interval",
           "kind": {
             "kind": "expression"
           },
@@ -5302,7 +5302,7 @@
         {
           "name": "upper_bound",
           "shown": "upper_bound",
-          "hint": "to",
+          "hint": "upper end of the interval",
           "kind": {
             "kind": "expression"
           },
@@ -5319,7 +5319,7 @@
         {
           "name": "closed",
           "shown": "closed",
-          "hint": "bounds included",
+          "hint": "which sides of the interval are closed (inclusive)",
           "kind": {
             "kind": "choice",
             "words": [
@@ -5363,14 +5363,14 @@
       "grouped": null,
       "family": "compare",
       "name": "is_close",
-      "hint": "equal within a tolerance",
+      "hint": "true where the value is close to other",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "other",
           "shown": "other",
-          "hint": "compared with",
+          "hint": "literal or expression to compare with",
           "kind": {
             "kind": "expression"
           },
@@ -5387,7 +5387,7 @@
         {
           "name": "abs_tol",
           "shown": "abs_tol",
-          "hint": "absolute tolerance",
+          "hint": "maximum allowed absolute difference between two values, abs_tol >= 0",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -5410,7 +5410,7 @@
         {
           "name": "rel_tol",
           "shown": "rel_tol",
-          "hint": "relative tolerance",
+          "hint": "maximum allowed difference relative to the larger absolute value, rel_tol >= 0",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -5433,7 +5433,7 @@
         {
           "name": "nans_equal",
           "shown": "nans_equal",
-          "hint": "NaNs equal each other",
+          "hint": "consider NaN values equal",
           "kind": {
             "kind": "flag"
           },
@@ -5459,7 +5459,7 @@
       "grouped": null,
       "family": "checks",
       "name": "is_duplicated",
-      "hint": "true where the value occurs more than once",
+      "hint": "true where the value is duplicated",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -5470,14 +5470,14 @@
       "grouped": null,
       "family": "checks",
       "name": "is_empty",
-      "hint": "true where there are no rows",
+      "hint": "true if the column is empty",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "hint": "a column of only nulls is empty",
+          "hint": "a column of only nulls also counts as empty",
           "kind": {
             "kind": "flag"
           },
@@ -5503,7 +5503,7 @@
       "grouped": null,
       "family": "checks",
       "name": "is_finite",
-      "hint": "true for a number that is neither infinite nor NaN",
+      "hint": "true where the value is finite",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -5514,7 +5514,7 @@
       "grouped": null,
       "family": "checks",
       "name": "is_first_distinct",
-      "hint": "true at the first of each value",
+      "hint": "true at the first occurrence of each distinct value",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -5525,14 +5525,14 @@
       "grouped": null,
       "family": "compare",
       "name": "is_in",
-      "hint": "whether the value is among the others",
+      "hint": "true where the value is in other",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "other",
           "shown": "other",
-          "hint": "among",
+          "hint": "expression whose values the elements are checked to be present in",
           "kind": {
             "kind": "expression"
           },
@@ -5549,7 +5549,7 @@
         {
           "name": "nulls_equal",
           "shown": "nulls_equal",
-          "hint": "empty values equal",
+          "hint": "treat null as a distinct value that does not propagate",
           "kind": {
             "kind": "flag"
           },
@@ -5575,7 +5575,7 @@
       "grouped": null,
       "family": "checks",
       "name": "is_infinite",
-      "hint": "true for an infinite number",
+      "hint": "true where the value is infinite",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -5586,7 +5586,7 @@
       "grouped": null,
       "family": "checks",
       "name": "is_last_distinct",
-      "hint": "true at the last of each value",
+      "hint": "true at the last occurrence of each distinct value",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -5597,7 +5597,7 @@
       "grouped": null,
       "family": "checks",
       "name": "is_nan",
-      "hint": "true for NaN",
+      "hint": "true where the value is NaN",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -5608,7 +5608,7 @@
       "grouped": null,
       "family": "checks",
       "name": "is_not_nan",
-      "hint": "true unless NaN",
+      "hint": "true where the value is not NaN",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -5619,7 +5619,7 @@
       "grouped": null,
       "family": "compare",
       "name": "is_not_null",
-      "hint": "has a value",
+      "hint": "true where the value is not null",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -5630,7 +5630,7 @@
       "grouped": null,
       "family": "compare",
       "name": "is_null",
-      "hint": "has no value",
+      "hint": "true where the value is null",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -5641,14 +5641,14 @@
       "grouped": null,
       "family": "checks",
       "name": "is_sorted",
-      "hint": "true if the whole column is in order",
+      "hint": "true if the column is sorted",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "descending",
           "shown": "descending",
-          "hint": "largest first",
+          "hint": "check for descending order",
           "kind": {
             "kind": "flag"
           },
@@ -5669,7 +5669,7 @@
         {
           "name": "nulls_last",
           "shown": "nulls_last",
-          "hint": "empty values last",
+          "hint": "treat null values as ordered last",
           "kind": {
             "kind": "flag"
           },
@@ -5695,7 +5695,7 @@
       "grouped": null,
       "family": "checks",
       "name": "is_unique",
-      "hint": "true where the value occurs once",
+      "hint": "true where the value is unique",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -5706,14 +5706,14 @@
       "grouped": null,
       "family": "aggregate",
       "name": "kurtosis",
-      "hint": "how heavy the tails of the values are",
+      "hint": "kurtosis, by Fisher's or Pearson's definition",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "fisher",
           "shown": "fisher",
-          "hint": "less 3, as for a bell curve",
+          "hint": "use Fisher's definition (normal is 0.0), not Pearson's (3.0)",
           "kind": {
             "kind": "flag"
           },
@@ -5734,7 +5734,7 @@
         {
           "name": "bias",
           "shown": "bias",
-          "hint": "not corrected for few values",
+          "hint": "do not correct for statistical bias",
           "kind": {
             "kind": "flag"
           },
@@ -5793,14 +5793,14 @@
       "grouped": null,
       "family": "compare",
       "name": "le",
-      "hint": "at most",
+      "hint": "true where expr <= other",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "other",
           "shown": "other",
-          "hint": "compared with",
+          "hint": "literal or expression to compare with",
           "kind": {
             "kind": "expression"
           },
@@ -5822,7 +5822,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "len",
-      "hint": "number of values",
+      "hint": "number of elements in the column",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -7088,14 +7088,14 @@
       "grouped": null,
       "family": "maths",
       "name": "log",
-      "hint": "logarithm to a base, e unless another is given",
+      "hint": "logarithm to the given base",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "base",
           "shown": "base",
-          "hint": "to the base",
+          "hint": "base of the logarithm",
           "kind": {
             "kind": "expression"
           },
@@ -7122,7 +7122,7 @@
       "grouped": null,
       "family": "maths",
       "name": "log10",
-      "hint": "logarithm to the base 10",
+      "hint": "base 10 logarithm",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -7133,7 +7133,7 @@
       "grouped": null,
       "family": "maths",
       "name": "log1p",
-      "hint": "natural logarithm of one plus the value",
+      "hint": "natural logarithm of the value plus one",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -7144,7 +7144,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "lower_bound",
-      "hint": "the lowest value the dtype holds",
+      "hint": "lowest value possible for the dtype",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -7155,14 +7155,14 @@
       "grouped": null,
       "family": "compare",
       "name": "lt",
-      "hint": "less than",
+      "hint": "true where expr < other",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "other",
           "shown": "other",
-          "hint": "compared with",
+          "hint": "literal or expression to compare with",
           "kind": {
             "kind": "expression"
           },
@@ -7184,7 +7184,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "max",
-      "hint": "highest value",
+      "hint": "maximum value",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -7195,14 +7195,14 @@
       "grouped": null,
       "family": "aggregate",
       "name": "max_by",
-      "hint": "the value where another column is highest",
+      "hint": "value at the maximum of by",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "by",
           "shown": "by",
-          "hint": "where highest",
+          "hint": "column that determines the largest element",
           "kind": {
             "kind": "expression"
           },
@@ -7224,7 +7224,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "mean",
-      "hint": "average",
+      "hint": "mean value",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -7235,7 +7235,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "median",
-      "hint": "middle value",
+      "hint": "median value",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -7246,7 +7246,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "min",
-      "hint": "lowest value",
+      "hint": "minimum value",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -7257,14 +7257,14 @@
       "grouped": null,
       "family": "aggregate",
       "name": "min_by",
-      "hint": "the value where another column is lowest",
+      "hint": "value at the minimum of by",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "by",
           "shown": "by",
-          "hint": "where lowest",
+          "hint": "column that determines the smallest element",
           "kind": {
             "kind": "expression"
           },
@@ -7286,14 +7286,14 @@
       "grouped": null,
       "family": "arithmetic",
       "name": "mod",
-      "hint": "remainder of a division",
+      "hint": "modulus: expr % other",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "other",
           "shown": "other",
-          "hint": "divided by",
+          "hint": "divisor: expr % other",
           "kind": {
             "kind": "expression"
           },
@@ -7348,14 +7348,14 @@
       "grouped": null,
       "family": "arithmetic",
       "name": "mul",
-      "hint": "times another value",
+      "hint": "multiplication: expr * other",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "other",
           "shown": "other",
-          "hint": "times",
+          "hint": "value to multiply by: expr * other",
           "kind": {
             "kind": "expression"
           },
@@ -7377,7 +7377,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "n_unique",
-      "hint": "number of different values",
+      "hint": "number of unique values",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -7670,7 +7670,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "nan_max",
-      "hint": "highest value, not a number if one is",
+      "hint": "maximum value, propagating NaN values",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -7681,7 +7681,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "nan_min",
-      "hint": "lowest value, not a number if one is",
+      "hint": "minimum value, propagating NaN values",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -7692,14 +7692,14 @@
       "grouped": null,
       "family": "compare",
       "name": "ne",
-      "hint": "not equal to",
+      "hint": "true where expr != other",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "other",
           "shown": "other",
-          "hint": "compared with",
+          "hint": "literal or expression to compare with",
           "kind": {
             "kind": "expression"
           },
@@ -7721,14 +7721,14 @@
       "grouped": null,
       "family": "compare",
       "name": "ne_missing",
-      "hint": "not equal to, an empty value equal to another",
+      "hint": "true where expr != other, with null equal to null",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "other",
           "shown": "other",
-          "hint": "compared with",
+          "hint": "literal or expression to compare with",
           "kind": {
             "kind": "expression"
           },
@@ -7750,7 +7750,7 @@
       "grouped": null,
       "family": "arithmetic",
       "name": "neg",
-      "hint": "the value with its sign flipped",
+      "hint": "unary minus: -expr",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -7761,7 +7761,7 @@
       "grouped": null,
       "family": "logic",
       "name": "not",
-      "hint": "the opposite, bit by bit on whole numbers",
+      "hint": "negation of the Boolean expression, bitwise on integers",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -7772,7 +7772,7 @@
       "grouped": null,
       "family": "nulls",
       "name": "null_count",
-      "hint": "number of empty values",
+      "hint": "number of null values",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -7783,14 +7783,14 @@
       "grouped": null,
       "family": "logic",
       "name": "or",
-      "hint": "true where any is true, bit by bit on whole numbers",
+      "hint": "logical OR of the Boolean expressions, bitwise on integers",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "others",
           "shown": "others",
-          "hint": "or",
+          "hint": "integer or Boolean expressions to combine",
           "kind": {
             "kind": "expression"
           },
@@ -7995,7 +7995,7 @@
       "grouped": null,
       "family": "checks",
       "name": "peak_max",
-      "hint": "true where a value is higher than the ones beside it",
+      "hint": "true at the local maximum peaks",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -8006,7 +8006,7 @@
       "grouped": null,
       "family": "checks",
       "name": "peak_min",
-      "hint": "true where a value is lower than the ones beside it",
+      "hint": "true at the local minimum peaks",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -8017,14 +8017,14 @@
       "grouped": null,
       "family": "arithmetic",
       "name": "pow",
-      "hint": "raised to a power",
+      "hint": "exponentiation: expr ** exponent",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "exponent",
           "shown": "exponent",
-          "hint": "to the power of",
+          "hint": "numeric exponent value: expr ** exponent",
           "kind": {
             "kind": "expression"
           },
@@ -8046,7 +8046,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "product",
-      "hint": "the values multiplied",
+      "hint": "product of the values",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -8057,14 +8057,14 @@
       "grouped": null,
       "family": "aggregate",
       "name": "quantile",
-      "hint": "the value a share of the values fall below",
+      "hint": "quantile value",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "quantile",
           "shown": "quantile",
-          "hint": "share, from 0 to 1",
+          "hint": "quantile, 0 <= quantile <= 1",
           "kind": {
             "kind": "expression"
           },
@@ -8081,7 +8081,7 @@
         {
           "name": "interpolation",
           "shown": "interpolation",
-          "hint": "between two values",
+          "hint": "interpolation method of the quantile",
           "kind": {
             "kind": "choice",
             "words": [
@@ -8133,7 +8133,7 @@
       "grouped": null,
       "family": "trigonometry",
       "name": "radians",
-      "hint": "an angle in degrees, in radians",
+      "hint": "angle in radians, from degrees",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -8144,14 +8144,14 @@
       "grouped": null,
       "family": "order",
       "name": "rank",
-      "hint": "the place of each value in order",
+      "hint": "rank of each value, with ties assigned by method",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "method",
           "shown": "method",
-          "hint": "ties",
+          "hint": "method that assigns ranks to tied elements",
           "kind": {
             "kind": "choice",
             "words": [
@@ -8198,7 +8198,7 @@
         {
           "name": "descending",
           "shown": "descending",
-          "hint": "largest first",
+          "hint": "rank in descending order",
           "kind": {
             "kind": "flag"
           },
@@ -8219,7 +8219,7 @@
         {
           "name": "seed",
           "shown": "seed",
-          "hint": "random seed",
+          "hint": "random seed used when method is random",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -8242,14 +8242,14 @@
       "grouped": null,
       "family": "conversion",
       "name": "reinterpret",
-      "hint": "the bits of each number read as another number of the same width",
+      "hint": "underlying bits reinterpreted as a signed or unsigned integer, float or decimal",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "signed",
           "shown": "signed",
-          "hint": "as the signed or unsigned whole number",
+          "hint": "reinterpret as a signed integer, otherwise as an unsigned integer",
           "kind": {
             "kind": "flag"
           },
@@ -8266,7 +8266,7 @@
         {
           "name": "dtype",
           "shown": "dtype",
-          "hint": "as the dtype",
+          "hint": "dtype to reinterpret the bits as",
           "kind": {
             "kind": "dtype"
           },
@@ -8288,7 +8288,7 @@
       "grouped": null,
       "family": "conversion",
       "name": "replace",
-      "hint": "values swapped for others of the same dtype",
+      "hint": "values replaced by others of the same dtype",
       "head": null,
       "lazy": true,
       "parameters": [
@@ -8312,7 +8312,7 @@
         {
           "name": "new",
           "shown": "new",
-          "hint": "with",
+          "hint": "values to replace by; as many as old, or one",
           "kind": {
             "kind": "expression"
           },
@@ -8334,7 +8334,7 @@
       "grouped": null,
       "family": "conversion",
       "name": "replace_strict",
-      "hint": "values swapped for others, whatever their dtype",
+      "hint": "all values replaced by different values",
       "head": null,
       "lazy": true,
       "parameters": [
@@ -8358,7 +8358,7 @@
         {
           "name": "new",
           "shown": "new",
-          "hint": "with",
+          "hint": "values to replace by; as many as old, or one",
           "kind": {
             "kind": "expression"
           },
@@ -8375,7 +8375,7 @@
         {
           "name": "default",
           "shown": "default",
-          "hint": "any other value becomes",
+          "hint": "value set where a value was not replaced",
           "kind": {
             "kind": "expression"
           },
@@ -8392,7 +8392,7 @@
         {
           "name": "return_dtype",
           "shown": "return_dtype",
-          "hint": "result dtype",
+          "hint": "dtype of the resulting expression",
           "kind": {
             "kind": "dtype"
           },
@@ -8414,7 +8414,7 @@
       "grouped": null,
       "family": "order",
       "name": "reverse",
-      "hint": "the values from the last to the first",
+      "hint": "values in reverse order",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -10734,14 +10734,14 @@
       "grouped": null,
       "family": "rounding",
       "name": "round",
-      "hint": "rounded to a number of decimal places",
+      "hint": "rounded to a number of decimals",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "decimals",
           "shown": "decimals",
-          "hint": "decimal places",
+          "hint": "number of decimals to round to",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -10764,7 +10764,7 @@
         {
           "name": "mode",
           "shown": "mode",
-          "hint": "ties go",
+          "hint": "rounding strategy, which breaks ties between two rounded values",
           "kind": {
             "kind": "choice",
             "words": [
@@ -10807,7 +10807,7 @@
         {
           "name": "digits",
           "shown": "digits",
-          "hint": "significant figures",
+          "hint": "number of significant figures to round to",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -10932,14 +10932,14 @@
       "grouped": null,
       "family": "order",
       "name": "search_sorted",
-      "hint": "the place a value would take in the sorted values",
+      "hint": "index where element would be inserted to maintain order",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "element",
           "shown": "element",
-          "hint": "value",
+          "hint": "value to find the insertion index of",
           "kind": {
             "kind": "expression"
           },
@@ -10956,7 +10956,7 @@
         {
           "name": "side",
           "shown": "side",
-          "hint": "among equal values",
+          "hint": "which suitable index to give: any, the leftmost or the rightmost",
           "kind": {
             "kind": "choice",
             "words": [
@@ -10991,7 +10991,7 @@
         {
           "name": "descending",
           "shown": "descending",
-          "hint": "largest first",
+          "hint": "the values are sorted in descending order",
           "kind": {
             "kind": "flag"
           },
@@ -11017,14 +11017,14 @@
       "grouped": null,
       "family": "order",
       "name": "set_sorted",
-      "hint": "mark the values as in order, which is not checked",
+      "hint": "expression marked as sorted",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "descending",
           "shown": "descending",
-          "hint": "largest first",
+          "hint": "the values are sorted in descending order",
           "kind": {
             "kind": "flag"
           },
@@ -11045,7 +11045,7 @@
         {
           "name": "nulls_last",
           "shown": "nulls_last",
-          "hint": "empty values last",
+          "hint": "the nulls are at the end",
           "kind": {
             "kind": "flag"
           },
@@ -11122,14 +11122,14 @@
       "grouped": null,
       "family": "order",
       "name": "shuffle",
-      "hint": "the values in a random order",
+      "hint": "values shuffled",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "seed",
           "shown": "seed",
-          "hint": "random seed",
+          "hint": "seed for the random number generator",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -11152,7 +11152,7 @@
       "grouped": null,
       "family": "arithmetic",
       "name": "sign",
-      "hint": "-1, 0 or 1 by the sign of the value",
+      "hint": "sign function: -1 for x < 0, 1 for x > 0, x otherwise",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -11185,14 +11185,14 @@
       "grouped": null,
       "family": "aggregate",
       "name": "skew",
-      "hint": "how lopsided the values are",
+      "hint": "sample skewness",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "bias",
           "shown": "bias",
-          "hint": "not corrected for few values",
+          "hint": "do not correct for statistical bias",
           "kind": {
             "kind": "flag"
           },
@@ -11264,14 +11264,14 @@
       "grouped": null,
       "family": "order",
       "name": "sort",
-      "hint": "the values in order",
+      "hint": "values sorted",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "descending",
           "shown": "descending",
-          "hint": "largest first",
+          "hint": "sort in descending order",
           "kind": {
             "kind": "flag"
           },
@@ -11292,7 +11292,7 @@
         {
           "name": "nulls_last",
           "shown": "nulls_last",
-          "hint": "empty values last",
+          "hint": "put null values last",
           "kind": {
             "kind": "flag"
           },
@@ -11318,14 +11318,14 @@
       "grouped": null,
       "family": "order",
       "name": "sort_by",
-      "hint": "the values in the order of other values",
+      "hint": "values sorted by the ordering of other columns",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "by",
           "shown": "by",
-          "hint": "ordered by",
+          "hint": "columns to sort by",
           "kind": {
             "kind": "expression"
           },
@@ -11342,7 +11342,7 @@
         {
           "name": "more_by",
           "shown": "more_by",
-          "hint": "then by",
+          "hint": "more columns to sort by",
           "kind": {
             "kind": "expression"
           },
@@ -11359,7 +11359,7 @@
         {
           "name": "descending",
           "shown": "descending",
-          "hint": "largest first",
+          "hint": "sort in descending order",
           "kind": {
             "kind": "flag"
           },
@@ -11381,7 +11381,7 @@
         {
           "name": "nulls_last",
           "shown": "nulls_last",
-          "hint": "empty values last",
+          "hint": "put null values last",
           "kind": {
             "kind": "flag"
           },
@@ -11403,7 +11403,7 @@
         {
           "name": "multithreaded",
           "shown": "multithreaded",
-          "hint": "on several threads",
+          "hint": "sort using multiple threads",
           "kind": {
             "kind": "flag"
           },
@@ -11424,7 +11424,7 @@
         {
           "name": "maintain_order",
           "shown": "maintain_order",
-          "hint": "equal values keep their order",
+          "hint": "keep the input order of equal elements",
           "kind": {
             "kind": "flag"
           },
@@ -11461,14 +11461,14 @@
       "grouped": null,
       "family": "aggregate",
       "name": "std",
-      "hint": "how far the values spread from their average",
+      "hint": "standard deviation",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "ddof",
           "shown": "ddof",
-          "hint": "count less",
+          "hint": "delta degrees of freedom: the divisor is N - ddof",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -13944,14 +13944,14 @@
       "grouped": null,
       "family": "arithmetic",
       "name": "sub",
-      "hint": "minus another value",
+      "hint": "subtraction: expr - other",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "other",
           "shown": "other",
-          "hint": "minus",
+          "hint": "value to subtract: expr - other",
           "kind": {
             "kind": "expression"
           },
@@ -13973,7 +13973,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "sum",
-      "hint": "total",
+      "hint": "sum",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -14040,7 +14040,7 @@
       "grouped": null,
       "family": "conversion",
       "name": "to_physical",
-      "hint": "the values as they are stored",
+      "hint": "values cast to the physical representation of the logical dtype",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -14158,14 +14158,14 @@
       "grouped": null,
       "family": "arithmetic",
       "name": "truediv",
-      "hint": "divided by another value",
+      "hint": "float division: expr / other",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "other",
           "shown": "other",
-          "hint": "divided by",
+          "hint": "divisor: expr / other",
           "kind": {
             "kind": "expression"
           },
@@ -14187,14 +14187,14 @@
       "grouped": null,
       "family": "rounding",
       "name": "truncate",
-      "hint": "cut off after a number of decimal places",
+      "hint": "truncated toward zero to a number of decimals",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "decimals",
           "shown": "decimals",
-          "hint": "decimal places",
+          "hint": "number of decimals to truncate to",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -14222,14 +14222,14 @@
       "grouped": null,
       "family": "arithmetic",
       "name": "truncdiv",
-      "hint": "divided by another value, rounded toward zero",
+      "hint": "division with the quotient rounded toward zero",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "other",
           "shown": "other",
-          "hint": "divided by",
+          "hint": "divisor; the quotient is rounded toward zero",
           "kind": {
             "kind": "expression"
           },
@@ -14295,7 +14295,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "upper_bound",
-      "hint": "the highest value the dtype holds",
+      "hint": "highest value possible for the dtype",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -14399,14 +14399,14 @@
       "grouped": null,
       "family": "aggregate",
       "name": "var",
-      "hint": "square of how far the values spread from their average",
+      "hint": "variance",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "ddof",
           "shown": "ddof",
-          "hint": "count less",
+          "hint": "delta degrees of freedom: the divisor is N - ddof",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -14434,14 +14434,14 @@
       "grouped": null,
       "family": "maths",
       "name": "x_log_y",
-      "hint": "the value times the logarithm of another, to a base",
+      "hint": "x * log(y) to the given base, where x is the expression",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "y",
           "shown": "y",
-          "hint": "times the logarithm of",
+          "hint": "expression to take the logarithm of",
           "kind": {
             "kind": "expression"
           },
@@ -14458,7 +14458,7 @@
         {
           "name": "base",
           "shown": "base",
-          "hint": "to the base",
+          "hint": "base of the logarithm",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -14486,14 +14486,14 @@
       "grouped": null,
       "family": "logic",
       "name": "xor",
-      "hint": "true where exactly one is true, bit by bit on whole numbers",
+      "hint": "exclusive-or of the Boolean expressions, bitwise on integers",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "other",
           "shown": "other",
-          "hint": "exclusive or",
+          "hint": "integer or Boolean value: expr ^ other",
           "kind": {
             "kind": "expression"
           },

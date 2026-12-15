@@ -47,7 +47,7 @@ export interface ComparisonOption {
   readonly entry: string;
   /** The sign the engine writes it with, such as `≥`. */
   readonly sign: string;
-  /** What it means, in the entry's own words, such as `at least`. */
+  /** What it means, in the entry's own words, such as `true where expr >= other`. */
   readonly hint: string;
 }
 

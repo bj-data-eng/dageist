@@ -587,6 +587,8 @@ enum Part {
     /// The `Expr` methods outside a namespace whose family is `rows`, `cumulative`, `rolling` or
     /// `window` (#476).
     RowMethods,
+    /// Every other `Expr` method outside a namespace (#477).
+    ExpressionMethods,
 }
 
 /// The part that holds an entry, or `None` while its part's hints are not yet held.
@@ -600,6 +602,7 @@ fn part(entry: &Entry) -> Option<Part> {
         ("Expr", false, Family::Rows | Family::Cumulative | Family::Rolling | Family::Window) => {
             Some(Part::RowMethods)
         }
+        ("Expr", false, _) => Some(Part::ExpressionMethods),
         _ => None,
     }
 }
@@ -728,6 +731,14 @@ fn the_hints_of_the_frame_steps_are_in_standard_terms() {
 fn the_hints_of_the_row_cumulative_rolling_and_window_methods_are_in_standard_terms() {
     assert_eq!(
         hints_out_of_standard_terms(english(), Part::RowMethods),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn the_hints_of_the_other_expression_methods_are_in_standard_terms() {
+    assert_eq!(
+        hints_out_of_standard_terms(english(), Part::ExpressionMethods),
         Vec::<String>::new()
     );
 }
