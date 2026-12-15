@@ -1555,7 +1555,7 @@ hint = "number of decimals to truncate to"
 
 [entries."Expr.xor"]
 name = "xor"
-hint = "bitwise exclusive or: expr ^ other"
+hint = "exclusive-or of the Boolean expressions, bitwise on integers"
 
 [entries."Expr.xor".parameters.other]
 name = "other"
@@ -2913,11 +2913,11 @@ hint = "true where the value is between lower_bound and upper_bound"
 
 [entries."Expr.is_between".parameters.lower_bound]
 name = "lower_bound"
-hint = "lower bound value"
+hint = "lower end of the interval"
 
 [entries."Expr.is_between".parameters.upper_bound]
 name = "upper_bound"
-hint = "upper bound value"
+hint = "upper end of the interval"
 
 [entries."Expr.is_between".parameters.closed]
 name = "closed"
@@ -3399,7 +3399,7 @@ hint = "quantile value"
 
 [entries."Expr.quantile".parameters.quantile]
 name = "quantile"
-hint = "quantile or list of quantiles, 0 <= quantile <= 1"
+hint = "quantile, 0 <= quantile <= 1"
 
 [entries."Expr.quantile".parameters.interpolation]
 name = "interpolation"
@@ -3419,7 +3419,7 @@ hint = "approximate quantile value"
 
 [entries."Expr.approx_quantile".parameters.quantile]
 name = "quantile"
-hint = "quantile or list of quantiles"
+hint = "quantile to approximate"
 
 [entries."Expr.approx_quantile".parameters.method]
 name = "method"
@@ -4920,7 +4920,7 @@ hint = "random seed of the hash"
 
 [entries."Expr.min_by"]
 name = "min_by"
-hint = "minimum value, ordered by another expression"
+hint = "value at the minimum of by"
 
 [entries."Expr.min_by".parameters.by]
 name = "by"
@@ -4928,7 +4928,7 @@ hint = "column that determines the smallest element"
 
 [entries."Expr.max_by"]
 name = "max_by"
-hint = "maximum value, ordered by another expression"
+hint = "value at the maximum of by"
 
 [entries."Expr.max_by".parameters.by]
 name = "by"
