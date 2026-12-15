@@ -724,7 +724,7 @@ mod tests {
             json!({
                 "name": "how",
                 "shown": "how",
-                "hint": "kind of join",
+                "hint": "join strategy",
                 "kind": { "kind": "choice", "words": words },
                 "shape": { "shape": "one" },
                 "default": { "kind": "text", "value": "inner" },
@@ -744,7 +744,7 @@ mod tests {
             json!({
                 "name": "descending",
                 "shown": "descending",
-                "hint": "descending",
+                "hint": "sort in descending order",
                 "kind": { "kind": "flag" },
                 "shape": { "shape": "perItem", "of": "by" },
                 "default": { "kind": "flag", "value": false },

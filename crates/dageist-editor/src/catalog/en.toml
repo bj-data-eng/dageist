@@ -1563,177 +1563,177 @@ hint = "exclusive or"
 
 [entries."LazyFrame.drop"]
 name = "drop"
-hint = "some columns removed"
+hint = "frame without the given columns"
 head = "Drop columns"
 
 [entries."LazyFrame.drop".parameters.columns]
 name = "columns"
-hint = "columns"
+hint = "columns to remove"
 
 [entries."LazyFrame.drop".parameters.strict]
 name = "strict"
-hint = "fail on unknown column"
+hint = "raise an error if a column name is not in the schema"
 
 [entries."LazyFrame.drop_nans"]
 name = "drop_nans"
-hint = "the rows that hold a NaN left out"
+hint = "frame without the rows that contain a NaN"
 head = "Drop NaN rows"
 
 [entries."LazyFrame.drop_nans".parameters.subset]
 name = "subset"
-hint = "columns looked at"
+hint = "column in which NaN values are considered"
 
 [entries."LazyFrame.drop_nulls"]
 name = "drop_nulls"
-hint = "the rows that hold an empty value left out"
+hint = "frame without the rows that contain a null"
 head = "Drop empty rows"
 
 [entries."LazyFrame.drop_nulls".parameters.subset]
 name = "subset"
-hint = "columns looked at"
+hint = "column in which null values are considered"
 
 [entries."LazyFrame.explode"]
 name = "explode"
-hint = "a row for each element of a list or an array"
+hint = "a row for each element of the List or Array columns"
 head = "Explode lists"
 
 [entries."LazyFrame.explode".parameters.columns]
 name = "columns"
-hint = "columns"
+hint = "List or Array column to explode"
 
 [entries."LazyFrame.explode".parameters.more_columns]
 name = "more_columns"
-hint = "more columns"
+hint = "more columns to explode"
 
 [entries."LazyFrame.explode".parameters.empty_as_null]
 name = "empty_as_null"
-hint = "an empty list or array gives a null"
+hint = "explode an empty List or Array into a null"
 
 [entries."LazyFrame.explode".parameters.keep_nulls]
 name = "keep_nulls"
-hint = "a null list or array gives a null"
+hint = "explode a null List or Array into a null"
 
 [entries."LazyFrame.fill_nan"]
 name = "fill_nan"
-hint = "NaN replaced by a value in every float column"
+hint = "NaN values of every float column filled with value"
 head = "Fill NaN"
 
 [entries."LazyFrame.fill_nan".parameters.value]
 name = "value"
-hint = "replace NaN with"
+hint = "value to fill NaN values with"
 
 [entries."LazyFrame.filter"]
 name = "filter"
-hint = "the rows where a condition holds"
+hint = "rows where the predicates are true"
 head = "Filter table"
 
 [entries."LazyFrame.filter".parameters.predicates]
 name = "predicates"
-hint = "conditions"
+hint = "Boolean expressions to filter by, combined with &"
 
 [entries."LazyFrame.filter".parameters.constraints]
 name = "constraints"
-hint = "columns equal to"
+hint = "equality conditions column = value, combined with &"
 
 [entries."LazyFrame.first"]
 name = "first"
-hint = "the first row"
+hint = "first row"
 head = "First row"
 
 [entries."LazyFrame.gather"]
 name = "gather"
-hint = "the rows at the given places"
+hint = "rows at the given indices"
 head = "Rows at places"
 
 [entries."LazyFrame.gather".parameters.indices]
 name = "indices"
-hint = "places"
+hint = "indices of the rows to select"
 
 [entries."LazyFrame.gather".parameters.null_on_oob]
 name = "null_on_oob"
-hint = "empty past the end"
+hint = "null for an out-of-bounds index instead of an error"
 
 [entries."LazyFrame.gather_every"]
 name = "gather_every"
-hint = "every nth row"
+hint = "every n-th row from offset"
 head = "Every nth row"
 
 [entries."LazyFrame.gather_every".parameters.n]
 name = "n"
-hint = "every"
+hint = "gather every n-th row"
 
 [entries."LazyFrame.gather_every".parameters.offset]
 name = "offset"
-hint = "start at"
+hint = "index to start at"
 
 [entries."LazyFrame.group_by"]
 name = "group_by"
-hint = "the rows gathered into groups by some keys, and a value for each group"
+hint = "group by operation on the columns of by"
 head = "Group table"
 
 [entries."LazyFrame.group_by".parameters.by]
 name = "by"
-hint = "group by"
+hint = "columns to group by"
 
 [entries."LazyFrame.group_by".parameters.maintain_order]
 name = "maintain_order"
-hint = "keep the order of the groups"
+hint = "keep the order of the groups consistent with the input"
 
 [entries."LazyFrame.group_by".parameters.named_by]
 name = "named_by"
-hint = "named keys"
+hint = "more columns to group by, each named by its keyword"
 
 [entries."LazyFrame.head"]
 name = "head"
-hint = "the first rows"
+hint = "first n rows"
 head = "First rows"
 
 [entries."LazyFrame.head".parameters.n]
 name = "n"
-hint = "rows"
+hint = "number of rows to return"
 
 [entries."LazyFrame.count"]
 name = "count"
-hint = "how many values each column holds that are not empty"
+hint = "number of non-null elements of each column"
 head = "Count values"
 
 [entries."LazyFrame.max"]
 name = "max"
-hint = "the largest value of each column"
+hint = "maximum value of each column"
 head = "Largest of each column"
 
 [entries."LazyFrame.mean"]
 name = "mean"
-hint = "the average of each column"
+hint = "mean value of each column"
 head = "Average of each column"
 
 [entries."LazyFrame.median"]
 name = "median"
-hint = "the middle value of each column"
+hint = "median value of each column"
 head = "Median of each column"
 
 [entries."LazyFrame.min"]
 name = "min"
-hint = "the smallest value of each column"
+hint = "minimum value of each column"
 head = "Smallest of each column"
 
 [entries."LazyFrame.null_count"]
 name = "null_count"
-hint = "how many empty values each column holds"
+hint = "number of null values in each column"
 head = "Count empty values"
 
 [entries."LazyFrame.quantile"]
 name = "quantile"
-hint = "the value a share of the values of each column fall below"
+hint = "quantile of each column"
 head = "Quantile of each column"
 
 [entries."LazyFrame.quantile".parameters.quantile]
 name = "quantile"
-hint = "share, from 0 to 1"
+hint = "quantile, 0 <= quantile <= 1"
 
 [entries."LazyFrame.quantile".parameters.interpolation]
 name = "interpolation"
-hint = "between two values"
+hint = "interpolation method of the quantile"
 
 [entries."LazyFrame.quantile".parameters.interpolation.choices]
 nearest = "nearest"
@@ -1745,43 +1745,43 @@ equiprobable = "equiprobable"
 
 [entries."LazyFrame.std"]
 name = "std"
-hint = "how far the values of each column spread from their average"
+hint = "standard deviation of each column"
 head = "Spread of each column"
 
 [entries."LazyFrame.std".parameters.ddof]
 name = "ddof"
-hint = "count less"
+hint = "delta degrees of freedom: the divisor is N - ddof"
 
 [entries."LazyFrame.sum"]
 name = "sum"
-hint = "the total of each column"
+hint = "sum of each column"
 head = "Total of each column"
 
 [entries."LazyFrame.var"]
 name = "var"
-hint = "square of how far the values of each column spread from their average"
+hint = "variance of each column"
 head = "Variance of each column"
 
 [entries."LazyFrame.var".parameters.ddof]
 name = "ddof"
-hint = "count less"
+hint = "delta degrees of freedom: the divisor is N - ddof"
 
 [entries."LazyFrame.join"]
 name = "join"
-hint = "columns from another table, by a key"
+hint = "frame joined with another LazyFrame by the join strategy how"
 head = "Join table"
 
 [entries."LazyFrame.join".parameters.other]
 name = "other"
-hint = "other table"
+hint = "LazyFrame to join with"
 
 [entries."LazyFrame.join".parameters.on]
 name = "on"
-hint = "key"
+hint = "columns to join on in both frames"
 
 [entries."LazyFrame.join".parameters.how]
 name = "how"
-hint = "kind of join"
+hint = "join strategy"
 
 [entries."LazyFrame.join".parameters.how.choices]
 inner = "inner"
@@ -1794,19 +1794,19 @@ cross = "cross"
 
 [entries."LazyFrame.join".parameters.left_on]
 name = "left_on"
-hint = "left key"
+hint = "join columns of the left frame"
 
 [entries."LazyFrame.join".parameters.right_on]
 name = "right_on"
-hint = "right key"
+hint = "join columns of the right frame"
 
 [entries."LazyFrame.join".parameters.suffix]
 name = "suffix"
-hint = "suffix for repeated names"
+hint = "suffix for columns with a duplicate name"
 
 [entries."LazyFrame.join".parameters.validate]
 name = "validate"
-hint = "keys must be"
+hint = "check that the join is of the specified type"
 
 [entries."LazyFrame.join".parameters.validate.choices]
 "m:m" = "m:m"
@@ -1816,15 +1816,15 @@ hint = "keys must be"
 
 [entries."LazyFrame.join".parameters.nulls_equal]
 name = "nulls_equal"
-hint = "empty keys match"
+hint = "join on null values: null keys match each other"
 
 [entries."LazyFrame.join".parameters.coalesce]
 name = "coalesce"
-hint = "merge key columns"
+hint = "always coalesce the join columns, merging them"
 
 [entries."LazyFrame.join".parameters.maintain_order]
 name = "maintain_order"
-hint = "keep the order of"
+hint = "which row order to preserve, if any"
 
 [entries."LazyFrame.join".parameters.maintain_order.choices]
 none = "none"
@@ -1835,7 +1835,7 @@ right_left = "right_left"
 
 [entries."LazyFrame.join".parameters.build_side]
 name = "build_side"
-hint = "lookup built from"
+hint = "side of the join that will likely be held in memory as a hash table"
 
 [entries."LazyFrame.join".parameters.build_side.choices]
 auto = "auto"
@@ -1846,62 +1846,62 @@ force_right = "force_right"
 
 [entries."LazyFrame.join".parameters.allow_parallel]
 name = "allow_parallel"
-hint = "allow parallel work"
+hint = "allow both frames to be computed in parallel up to the join"
 
 [entries."LazyFrame.join".parameters.force_parallel]
 name = "force_parallel"
-hint = "force parallel work"
+hint = "force both frames to be computed in parallel up to the join"
 
 [entries."LazyFrame.last"]
 name = "last"
-hint = "the last row"
+hint = "last row"
 head = "Last row"
 
 [entries."LazyFrame.limit"]
 name = "limit"
-hint = "the first rows, as head"
+hint = "first n rows, an alias for head"
 head = "First rows"
 
 [entries."LazyFrame.limit".parameters.n]
 name = "n"
-hint = "rows"
+hint = "number of rows to return"
 
 [entries."LazyFrame.pivot"]
 name = "pivot"
-hint = "the values of a field as columns"
+hint = "spreadsheet-style pivot table, with the values of on as new columns"
 head = "Pivot table"
 
 [entries."LazyFrame.pivot".parameters.on]
 name = "on"
-hint = "columns to spread"
+hint = "column whose values become the new columns"
 
 [entries."LazyFrame.pivot".parameters.on_columns]
 name = "on_columns"
-hint = "values to spread"
+hint = "table of the value combinations considered for the output"
 
 [entries."LazyFrame.pivot".parameters.index]
 name = "index"
-hint = "rows kept"
+hint = "column that remains from the input to the output"
 
 [entries."LazyFrame.pivot".parameters.values]
 name = "values"
-hint = "values filled in"
+hint = "column of values moved under the new columns"
 
 [entries."LazyFrame.pivot".parameters.aggregate_function]
 name = "aggregate_function"
-hint = "repeats combined by"
+hint = "aggregation expression on the values, through element()"
 
 [entries."LazyFrame.pivot".parameters.maintain_order]
 name = "maintain_order"
-hint = "keep the order"
+hint = "sort the values of index by discovery order"
 
 [entries."LazyFrame.pivot".parameters.separator]
 name = "separator"
-hint = "separator"
+hint = "separator in generated column names with several values columns"
 
 [entries."LazyFrame.pivot".parameters.column_naming]
 name = "column_naming"
-hint = "column names"
+hint = "how the resulting column names are constructed"
 
 [entries."LazyFrame.pivot".parameters.column_naming.choices]
 auto = "auto"
@@ -1909,180 +1909,180 @@ combine = "combine"
 
 [entries."LazyFrame.remove"]
 name = "remove"
-hint = "the table without the rows where every condition holds"
+hint = "frame without the rows where the predicates are true"
 head = "Remove rows"
 
 [entries."LazyFrame.remove".parameters.predicates]
 name = "predicates"
-hint = "conditions"
+hint = "Boolean expressions; a row is removed when every one is true"
 
 [entries."LazyFrame.remove".parameters.constraints]
 name = "constraints"
-hint = "columns equal to"
+hint = "equality conditions column = value, combined with &"
 
 [entries."LazyFrame.rename"]
 name = "rename"
-hint = "columns under new names"
+hint = "columns renamed by mapping"
 head = "Rename"
 
 [entries."LazyFrame.rename".parameters.mapping]
 name = "mapping"
-hint = "new names"
+hint = "pairs that map an old column name to a new name"
 
 [entries."LazyFrame.rename".parameters.strict]
 name = "strict"
-hint = "fail on unknown column"
+hint = "raise an error if a column name is not in the schema"
 
 [entries."LazyFrame.reverse"]
 name = "reverse"
-hint = "the rows from the last to the first"
+hint = "rows in reverse order"
 head = "Reverse"
 
 [entries."LazyFrame.select"]
 name = "select"
-hint = "some of the columns"
+hint = "columns selected from the frame"
 head = "Select"
 
 [entries."LazyFrame.select".parameters.exprs]
 name = "exprs"
-hint = "columns"
+hint = "columns to select"
 
 [entries."LazyFrame.select".parameters.named_exprs]
 name = "named_exprs"
-hint = "new columns"
+hint = "more columns to select, each named by its keyword"
 
 [entries."LazyFrame.select_seq"]
 name = "select_seq"
-hint = "some of the columns, worked out one after another from the table given"
+hint = "columns selected from the frame, the expressions run sequentially"
 head = "Select in order"
 
 [entries."LazyFrame.select_seq".parameters.exprs]
 name = "exprs"
-hint = "columns"
+hint = "columns to select"
 
 [entries."LazyFrame.select_seq".parameters.named_exprs]
 name = "named_exprs"
-hint = "new columns"
+hint = "more columns to select, each named by its keyword"
 
 [entries."LazyFrame.slice"]
 name = "slice"
-hint = "some rows from a place on"
+hint = "slice of the rows from offset"
 head = "Rows from a place"
 
 [entries."LazyFrame.slice".parameters.offset]
 name = "offset"
-hint = "start at"
+hint = "start index; negative indexing is supported"
 
 [entries."LazyFrame.slice".parameters.length]
 name = "length"
-hint = "rows"
+hint = "length of the slice"
 
 [entries."LazyFrame.sort"]
 name = "sort"
-hint = "the rows in the order of some fields"
+hint = "rows sorted by the given columns"
 head = "Sort table"
 
 [entries."LazyFrame.sort".parameters.by]
 name = "by"
-hint = "sort by"
+hint = "columns to sort by"
 
 [entries."LazyFrame.sort".parameters.more_by]
 name = "more_by"
-hint = "then by"
+hint = "more columns to sort by"
 
 [entries."LazyFrame.sort".parameters.descending]
 name = "descending"
-hint = "descending"
+hint = "sort in descending order"
 
 [entries."LazyFrame.sort".parameters.nulls_last]
 name = "nulls_last"
-hint = "empty values last"
+hint = "put null values last"
 
 [entries."LazyFrame.sort".parameters.maintain_order]
 name = "maintain_order"
-hint = "keep the order of ties"
+hint = "keep the input order of equal elements"
 
 [entries."LazyFrame.sort".parameters.multithreaded]
 name = "multithreaded"
-hint = "use many threads"
+hint = "sort using multiple threads"
 
 [entries."LazyFrame.tail"]
 name = "tail"
-hint = "the last rows"
+hint = "last n rows"
 head = "Last rows"
 
 [entries."LazyFrame.tail".parameters.n]
 name = "n"
-hint = "rows"
+hint = "number of rows to return"
 
 [entries."LazyFrame.top_k"]
 name = "top_k"
-hint = "the rows where some fields are highest"
+hint = "the k rows with the largest values of by"
 head = "Highest rows"
 
 [entries."LazyFrame.top_k".parameters.k]
 name = "k"
-hint = "rows"
+hint = "number of rows to return"
 
 [entries."LazyFrame.top_k".parameters.by]
 name = "by"
-hint = "ranked by"
+hint = "columns that determine the k largest"
 
 [entries."LazyFrame.top_k".parameters.reverse]
 name = "reverse"
-hint = "take the lowest keys instead"
+hint = "consider the k smallest of by instead of the largest"
 
 [entries."LazyFrame.bottom_k"]
 name = "bottom_k"
-hint = "the rows where some fields are lowest"
+hint = "the k rows with the smallest values of by"
 head = "Lowest rows"
 
 [entries."LazyFrame.bottom_k".parameters.k]
 name = "k"
-hint = "rows"
+hint = "number of rows to return"
 
 [entries."LazyFrame.bottom_k".parameters.by]
 name = "by"
-hint = "ranked by"
+hint = "columns that determine the k smallest"
 
 [entries."LazyFrame.bottom_k".parameters.reverse]
 name = "reverse"
-hint = "take the highest keys instead"
+hint = "consider the k largest of by instead of the smallest"
 
 [entries."LazyFrame.cast"]
 name = "cast"
-hint = "columns converted to other dtypes"
+hint = "columns cast to the given dtypes"
 head = "Convert columns"
 
 [entries."LazyFrame.cast".parameters.dtypes]
 name = "dtypes"
-hint = "columns and their dtypes"
+hint = "dtype to cast all columns to, or a mapping of column names to dtypes"
 
 [entries."LazyFrame.cast".parameters.strict]
 name = "strict"
-hint = "refuse a value that does not convert"
+hint = "raise an error if a cast is invalid, instead of a null"
 
 [entries."LazyFrame.clear"]
 name = "clear"
-hint = "a table of the same columns, empty or with rows of empty values"
+hint = "empty copy of the frame with an identical schema, with n rows of nulls"
 head = "Clear table"
 
 [entries."LazyFrame.clear".parameters.n]
 name = "n"
-hint = "rows of empty values"
+hint = "number of rows, all null, in the cleared frame"
 
 [entries."LazyFrame.fill_null"]
 name = "fill_null"
-hint = "empty values replaced in the columns a value or a strategy fills"
+hint = "null values filled with value or by strategy"
 head = "Fill empty values"
 
 [entries."LazyFrame.fill_null".parameters.value]
 name = "value"
-hint = "with"
+hint = "value to fill null values with"
 
 [entries."LazyFrame.fill_null".parameters.strategy]
 name = "strategy"
-hint = "or by"
+hint = "strategy used to fill null values"
 
 [entries."LazyFrame.fill_null".parameters.strategy.choices]
 forward = "forward"
@@ -2095,37 +2095,37 @@ one = "one"
 
 [entries."LazyFrame.fill_null".parameters.limit]
 name = "limit"
-hint = "at most this many in a row"
+hint = "number of consecutive nulls to fill with forward or backward"
 
 [entries."LazyFrame.fill_null".parameters.matches_supertype]
 name = "matches_supertype"
-hint = "fill every kind of number"
+hint = "fill all matching supertypes of the value literal"
 
 [entries."LazyFrame.shift"]
 name = "shift"
-hint = "the value n rows earlier in every column"
+hint = "every column shifted by n indices"
 head = "Shift columns"
 
 [entries."LazyFrame.shift".parameters.n]
 name = "n"
-hint = "rows"
+hint = "number of indices to shift forward; negative shifts the other way"
 
 [entries."LazyFrame.shift".parameters.fill_value]
 name = "fill_value"
-hint = "fill with"
+hint = "value to fill the resulting nulls with"
 
 [entries."LazyFrame.unique"]
 name = "unique"
-hint = "each different row once"
+hint = "frame without duplicate rows"
 head = "Unique rows"
 
 [entries."LazyFrame.unique".parameters.subset]
 name = "subset"
-hint = "compared by"
+hint = "columns that identify duplicate rows"
 
 [entries."LazyFrame.unique".parameters.keep]
 name = "keep"
-hint = "keep"
+hint = "which of the duplicate rows to keep"
 
 [entries."LazyFrame.unique".parameters.keep.choices]
 first = "first"
@@ -2135,172 +2135,172 @@ none = "none"
 
 [entries."LazyFrame.unique".parameters.maintain_order]
 name = "maintain_order"
-hint = "keep the order"
+hint = "keep the order of the input"
 
 [entries."LazyFrame.unnest"]
 name = "unnest"
-hint = "a column for each field of a struct"
+hint = "a column for each field of the Struct columns"
 head = "Unnest structs"
 
 [entries."LazyFrame.unnest".parameters.columns]
 name = "columns"
-hint = "columns"
+hint = "Struct column to unnest"
 
 [entries."LazyFrame.unnest".parameters.more_columns]
 name = "more_columns"
-hint = "more columns"
+hint = "more Struct columns to unnest"
 
 [entries."LazyFrame.unnest".parameters.separator]
 name = "separator"
-hint = "between the column and the field"
+hint = "separator between the Struct column name and the field name"
 
 [entries."LazyFrame.unpivot"]
 name = "unpivot"
-hint = "the columns turned into rows of a name and a value"
+hint = "frame unpivoted from wide to long format"
 head = "Unpivot columns"
 
 [entries."LazyFrame.unpivot".parameters.on]
 name = "on"
-hint = "columns to turn into rows"
+hint = "column to use as a value variable"
 
 [entries."LazyFrame.unpivot".parameters.index]
 name = "index"
-hint = "columns to keep"
+hint = "column to use as an identifier variable"
 
 [entries."LazyFrame.unpivot".parameters.variable_name]
 name = "variable_name"
-hint = "name of the column of names"
+hint = "name of the variable column"
 
 [entries."LazyFrame.unpivot".parameters.value_name]
 name = "value_name"
-hint = "name of the column of values"
+hint = "name of the value column"
 
 [entries."LazyFrame.with_columns"]
 name = "with_columns"
-hint = "a new column from a chain"
+hint = "columns added, replacing existing columns of the same name"
 head = "Add column"
 
 [entries."LazyFrame.with_columns".parameters.exprs]
 name = "exprs"
-hint = "columns"
+hint = "columns to add"
 
 [entries."LazyFrame.with_columns".parameters.named_exprs]
 name = "named_exprs"
-hint = "new columns"
+hint = "more columns to add, each named by its keyword"
 
 [entries."LazyFrame.with_columns_seq"]
 name = "with_columns_seq"
-hint = "new columns, worked out one after another from the table given"
+hint = "columns added, the expressions run sequentially"
 head = "Add column in order"
 
 [entries."LazyFrame.with_columns_seq".parameters.exprs]
 name = "exprs"
-hint = "columns"
+hint = "columns to add"
 
 [entries."LazyFrame.with_columns_seq".parameters.named_exprs]
 name = "named_exprs"
-hint = "new columns"
+hint = "more columns to add, each named by its keyword"
 
 [entries."LazyFrame.with_row_index"]
 name = "with_row_index"
-hint = "a count of the rows as the first column"
+hint = "row index added as the first column"
 head = "Number rows"
 
 [entries."LazyFrame.with_row_index".parameters.name]
 name = "name"
-hint = "name of the count"
+hint = "name of the index column"
 
 [entries."LazyFrame.with_row_index".parameters.offset]
 name = "offset"
-hint = "start counting at"
+hint = "first value of the index, offset >= 0"
 
 [entries."LazyGroupBy.agg"]
 name = "agg"
-hint = "one value for each group from a chain that aggregates, and a list of its values for each group from one that does not"
+hint = "aggregations for each group; an expression that is not an aggregation gives a List for each group"
 
 [entries."LazyGroupBy.agg".parameters.aggs]
 name = "aggs"
-hint = "values for each group"
+hint = "aggregations to compute for each group"
 
 [entries."LazyGroupBy.agg".parameters.named_aggs]
 name = "named_aggs"
-hint = "named values for each group"
+hint = "more aggregations, each named by its keyword"
 
 [entries."LazyGroupBy.all"]
 name = "all"
-hint = "the values of each group in a list, for every column that is not a key"
+hint = "values of each group as a List"
 
 [entries."LazyGroupBy.first"]
 name = "first"
-hint = "the first value of each group, for every column that is not a key"
+hint = "first value of each group"
 
 [entries."LazyGroupBy.first".parameters.ignore_nulls]
 name = "ignore_nulls"
-hint = "skip empty values"
+hint = "return the first non-null value"
 
 [entries."LazyGroupBy.having"]
 name = "having"
-hint = "only the groups for which every condition holds"
+hint = "groups where the predicates are true"
 
 [entries."LazyGroupBy.having".parameters.predicates]
 name = "predicates"
-hint = "conditions on the group"
+hint = "Boolean expressions for each group, combined with &"
 
 [entries."LazyGroupBy.head"]
 name = "head"
-hint = "the first rows of each group"
+hint = "first n rows of each group"
 
 [entries."LazyGroupBy.head".parameters.n]
 name = "n"
-hint = "rows of each group"
+hint = "number of rows to return for each group"
 
 [entries."LazyGroupBy.last"]
 name = "last"
-hint = "the last value of each group, for every column that is not a key"
+hint = "last value of each group"
 
 [entries."LazyGroupBy.last".parameters.ignore_nulls]
 name = "ignore_nulls"
-hint = "skip empty values"
+hint = "return the last non-null value"
 
 [entries."LazyGroupBy.len"]
 name = "len"
-hint = "the number of rows of each group"
+hint = "number of rows in each group"
 
 [entries."LazyGroupBy.len".parameters.name]
 name = "name"
-hint = "name of the count"
+hint = "name of the resulting column"
 
 [entries."LazyGroupBy.max"]
 name = "max"
-hint = "the largest value of each group, for every column that is not a key"
+hint = "maximum value of each group"
 
 [entries."LazyGroupBy.mean"]
 name = "mean"
-hint = "the mean of each group, for every column that is not a key"
+hint = "mean value of each group"
 
 [entries."LazyGroupBy.median"]
 name = "median"
-hint = "the median of each group, for every column that is not a key"
+hint = "median value of each group"
 
 [entries."LazyGroupBy.min"]
 name = "min"
-hint = "the smallest value of each group, for every column that is not a key"
+hint = "minimum value of each group"
 
 [entries."LazyGroupBy.n_unique"]
 name = "n_unique"
-hint = "how many different values each group has, for every column that is not a key"
+hint = "number of unique values of each group"
 
 [entries."LazyGroupBy.quantile"]
 name = "quantile"
-hint = "the value a share of each group falls below, for every column that is not a key"
+hint = "quantile of each group"
 
 [entries."LazyGroupBy.quantile".parameters.quantile]
 name = "quantile"
-hint = "share from 0 to 1"
+hint = "quantile, 0 <= quantile <= 1"
 
 [entries."LazyGroupBy.quantile".parameters.interpolation]
 name = "interpolation"
-hint = "between two values"
+hint = "interpolation method of the quantile"
 
 [entries."LazyGroupBy.quantile".parameters.interpolation.choices]
 nearest = "nearest"
@@ -2312,15 +2312,15 @@ equiprobable = "equiprobable"
 
 [entries."LazyGroupBy.sum"]
 name = "sum"
-hint = "the sum of each group, for every column that is not a key"
+hint = "sum of each group"
 
 [entries."LazyGroupBy.tail"]
 name = "tail"
-hint = "the last rows of each group"
+hint = "last n rows of each group"
 
 [entries."LazyGroupBy.tail".parameters.n]
 name = "n"
-hint = "rows of each group"
+hint = "number of rows to return for each group"
 
 [entries."Then.otherwise"]
 name = "otherwise"
