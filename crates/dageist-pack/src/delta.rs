@@ -23,7 +23,7 @@ pub const BLOCK: usize = 16;
 const MAX_COPY: usize = 0x1_0000;
 /// The most bytes one insert instruction holds.
 const MAX_INSERT: usize = 0x7f;
-/// The most places of the base one block's contents are remembered at, so that a base that
+/// The most offsets of the base one block's contents are remembered at, so that a base that
 /// repeats itself does not make every lookup slow.
 const MAX_CANDIDATES: usize = 64;
 
