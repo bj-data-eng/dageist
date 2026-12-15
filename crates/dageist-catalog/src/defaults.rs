@@ -53,7 +53,7 @@ impl ParameterDefault {
 impl DefaultValue {
     /// Reads a default as Python writes it in a signature.
     ///
-    /// Python's literals are read as Python writes them: `None`, `True` and
+    /// Python's literals are parsed as Python writes them: `None`, `True` and
     /// `False`; decimal integers and floats, signed, with the underscores
     /// Python allows between digits; single- or double-quoted strings, with the
     /// escapes `\\`, `\'`, `\"`, `\n`, `\t` and `\r`; the empty `()` and
