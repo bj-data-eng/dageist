@@ -69,7 +69,7 @@ describe('the memory the host reports', () => {
   });
 
   it.each([
-    [101, '$.machine.percent: must be a percent from 0 to 100, not 101'],
+    [101, '$.machine.percent: must be 0 <= percent <= 100, not 101'],
     [-1, '$.machine.percent: must be a non-negative integer, not -1'],
     [59.5, '$.machine.percent: must be a non-negative integer, not 59.5'],
   ])('is refused when the machine uses %s percent', (percent, reason) => {

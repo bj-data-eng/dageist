@@ -19,6 +19,7 @@ import {
   ROOT,
   fieldPath,
   itemPath,
+  kindOf,
   readField,
   readList,
   readRecord,
@@ -104,10 +105,10 @@ function parseTable(bytes: Uint8Array, names: readonly string[]): Table {
   return table;
 }
 
-/** Refuses the cell at `row` of the column `name`, which is `value` and not text or missing. */
+/** Refuses the cell at `row` of the column `name`, which is `value` and not a string or null. */
 function refuseCell(name: string, row: number, value: unknown): never {
   const place = itemPath(fieldPath(fieldPath(ARROW, 'columns'), name), row);
-  throw new DecodeError(place, `must be a string or null, not ${typeof value}`);
+  throw new DecodeError(place, `must be a string or null, not ${kindOf(value)}`);
 }
 
 /**
@@ -116,7 +117,7 @@ function refuseCell(name: string, row: number, value: unknown): never {
  *
  * @throws {DecodeError} When it is not a frame of a block of those columns:
  * its header is not the header's shape, its Arrow stream cannot be read, has
- * other columns than asked for, has a column that is not text, or has another
+ * other columns than asked for, has a column that is not a string column, or has another
  * number of rows than the header has numbers.
  */
 export function decodeBlock(value: unknown, names: readonly string[]): BlockView {
