@@ -876,7 +876,7 @@ pub(super) fn known_operands() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().contains_one_of("receiver", ["List(", "Array("]),
-            "the tables do not measure the method on a list or an array of that element dtype, \
+            "the tables do not measure the method on a list or an array of that inner dtype, \
              which Polars may panic on, so the rule element-dtype-is-measured leaves it out: \
              stricter by design",
         )
@@ -884,7 +884,7 @@ pub(super) fn known_operands() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().contains_one_of("operand", ["List(", "Array("]),
-            "the tables do not measure the method on a list or an array of that element dtype, \
+            "the tables do not measure the method on a list or an array of that inner dtype, \
              which Polars may panic on, so the rule element-dtype-is-measured leaves it out: \
              stricter by design",
         )

@@ -29,7 +29,7 @@ struct Point {
 fn whole_columns() -> Choices<Column> {
     World::get().classes("column").keep_unless(|_, column| {
         let kind = axes::kind_of_class(column.class.expect("a class"));
-        (!kind.ends_with("whole number")).then(|| "no whole number".to_owned())
+        (!kind.ends_with("whole number")).then(|| "no integer class".to_owned())
     })
 }
 
@@ -313,7 +313,7 @@ fn original_case(point: &Point) -> Result<Case, String> {
 fn a_missing_comparison_cast_to_int64_agrees_with_polars_as_a_key_beside_a_column() {
     let methods = comparisons().keep_unless(|_, param| {
         (!matches!(param.method(), "Expr.eq_missing" | "Expr.ne_missing"))
-            .then(|| "the original grid compares missing values".to_owned())
+            .then(|| "the original grid compares nulls as values".to_owned())
     });
     let grid = Grid::<Point>::new("missing-comparisons-against-a-column")
         .axis(whole_columns(), |point, column| {

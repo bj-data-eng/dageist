@@ -896,7 +896,7 @@ fn stored_elements() -> Choices<Stored> {
     .leave_out(
         "a list or an array of whole numbers, floats, text, flags or nulls",
         "`to_physical` gives them as they are, so a read after it is the read of the list or the \
-         array itself, which the grids of the lists and arrays hold for each element dtype; those \
+         array itself, which the grids of the lists and arrays hold for each inner dtype; those \
          the tables do not measure, the numerics of other widths and the nulls, the walk refuses \
          by the rule element-dtype-is-measured, with the line of the grid of the receivers that \
          cites #429",

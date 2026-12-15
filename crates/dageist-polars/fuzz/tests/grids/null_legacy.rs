@@ -988,8 +988,9 @@ fn compare_in_join(name: &'static str, operands: Choices<Compared>, cells: usize
 }
 
 fn integer_operands() -> Choices<Compared> {
-    // The untyped values fit i64. Every one is within the signed 64- and 128-bit ranges.
-    // Polars does not decide an untyped i64 literal against UInt128, even below zero.
+    // The values without an explicit dtype fit i64. Every one is within the signed 64- and 128-bit
+    // ranges. Polars does not decide an i64 literal without an explicit dtype against UInt128, even
+    // where it is negative.
     let bounds = [
         (DataType::Int8, i128::from(i8::MIN), i128::from(i8::MAX)),
         (DataType::Int16, i128::from(i16::MIN), i128::from(i16::MAX)),

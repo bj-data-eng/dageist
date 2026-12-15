@@ -3312,8 +3312,8 @@ fn known_what_gives_none() -> Vec<Known<Kind>> {
                 ),
             "Polars row-encodes the keys of a window's order where they are more than one, and \
              takes the columns of all the keys as the inputs of that, so a key that selects no \
-             column is left out and the window stands; the walk gives a method given what gives no \
-             expression no expression (#419)",
+             column is left out and the window stands; the walk gives no expression to a method \
+             given what gives no expression (#419)",
         )
         .saying_one_of(&[
             "the names the expression gives are not known",
@@ -3334,8 +3334,8 @@ fn known_what_gives_none() -> Vec<Known<Kind>> {
                 ),
             "Polars row-encodes the keys of a window's order where they are more than one, and \
              takes the columns of all the keys as the inputs of that, so a key that gives no \
-             expression is left out and the window stands; the walk gives a method given what \
-             gives no expression no expression (#419)",
+             expression is left out and the window stands; the walk gives no expression to a \
+             method given what gives no expression (#419)",
         )
         .saying_one_of(&[
             "the names the expression gives are not known",
@@ -3381,7 +3381,7 @@ fn known_what_gives_none() -> Vec<Known<Kind>> {
                 ),
             "`list.concat` takes the columns of its receiver and of its arguments as its inputs, \
              so a receiver that gives no expression is left out and the method is called on the \
-             rest; the walk gives a receiver that gives no expression no expression (#419)",
+             rest; the walk gives no expression to a receiver that gives no expression (#419)",
         )
         .saying_one_of(&[
             "the names the expression gives are not known",

@@ -258,7 +258,7 @@ fn a_shifted_temporal_column_is_held_to_polars_in_every_context() {
                     "the framework's contexts give a window's partition and its order one at a \
                      time, never together, so that an ordered window with a partition is not \
                      crossed: Polars' streaming engine panics on one whose order is a shifted \
-                     Datetime, and the walk refuses that shift in every context",
+                     temporal column, and the walk refuses that shift in every context",
                 ),
                 |point, context| point.place = Some(*context),
             )

@@ -890,7 +890,7 @@ fn missing_comparisons() -> Choices<Param> {
 fn missing_verdicts() -> Verdicts<Outcome> {
     let whole = World::get().classes("column").keep_unless(|_, column| {
         let kind = axes::kind_of_class(column.class.expect("a class"));
-        (!kind.ends_with("whole number")).then(|| "no whole number".to_owned())
+        (!kind.ends_with("whole number")).then(|| "no integer class".to_owned())
     });
     let numbers = literals::edge_integers()
         .and(literals::edge_floats())

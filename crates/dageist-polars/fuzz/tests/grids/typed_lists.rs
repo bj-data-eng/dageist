@@ -4,9 +4,9 @@
 //! `lit([])` and `lit([None])` are `List(Null)`, and `lit(values, dtype=List(T))` builds the list
 //! of that dtype, strictly, as the constructor of a series does. The grids cross:
 //!
-//! - every sequence of element dtypes, of zero to four elements, which Python infers the dtype from
-//!   by the first element that is not null and by what follows it, with every dtype a list is
-//!   given, a list of each scalar dtype, each scalar dtype itself and a list of lists;
+//! - every sequence of the classes of its elements, of zero to four elements, which Python infers
+//!   the dtype from by the first element that is not null and by what follows it, with every dtype
+//!   a list is given, a list of each scalar dtype, each scalar dtype itself and a list of lists;
 //! - every value at the edges of every class, as the one element of a list, with the same dtypes,
 //!   and the strings a `Datetime`, a date or a `Time` is parsed from;
 //! - lists of every group in every context, alone in a select and beside a column, in
@@ -136,7 +136,7 @@ fn known_parameters() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().contains_one_of("column", ["List(", "Array("]),
-            "the tables do not measure the method on a list or an array of that element dtype, \
+            "the tables do not measure the method on a list or an array of that inner dtype, \
              which Polars may panic on, so the rule element-dtype-is-measured leaves it out: \
              stricter by design",
         )

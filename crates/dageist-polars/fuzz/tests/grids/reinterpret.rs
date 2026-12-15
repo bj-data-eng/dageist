@@ -487,7 +487,7 @@ fn receivers() -> Choices<(Column, Form)> {
     )
 }
 
-/// The grid of every group of column as what the call follows, in every form of the column and of
+/// The grid of every group of columns as what the call follows, in every form of the column and of
 /// the call, in each engine.
 fn forms_grid() -> Verdicts<Outcome> {
     let question = question();

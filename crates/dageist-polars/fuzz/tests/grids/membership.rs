@@ -180,8 +180,8 @@ fn forms() -> Choices<Form> {
         }
     }
     // A list literal is one value of the dtype `List(T)`, whose inner dtype is inferred as Python
-    // infers it: every sequence of two dtypes of element, empty and all null among them, and the
-    // list of one element of every class given the dtype of a list of that class.
+    // infers it: every sequence of the classes of two elements, empty and all null among them, and
+    // the list of one element of every class given the dtype of a list of that class.
     for (label, list) in lists::sequences(2).iter() {
         axis = axis.with(
             labelled(

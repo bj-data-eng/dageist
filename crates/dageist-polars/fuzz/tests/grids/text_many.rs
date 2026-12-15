@@ -25,10 +25,10 @@
 //! - the patterns: a column of every class in each form, a null literal of each class, a numeric
 //!   literal at the edges given each dtype or none, and a null given each dtype or none, beside a
 //!   string receiver;
-//! - the list literals: every sequence of element dtypes to three, the list of one element of each
-//!   class with the dtype of a list of it, the list of one value at each edge of every class and
-//!   one string at each edge of the strings, and every sequence of element dtypes to three given
-//!   every dtype word;
+//! - the list literals: every sequence of the classes of their elements to three, the list of one
+//!   element of each class with the dtype of a list of it, the list of one value at each edge of
+//!   every class and one string at each edge of the strings, and every sequence of the classes of
+//!   their elements to three given every dtype word;
 //! - the patterns made of expressions: a column of every class imploded once and twice, its first
 //!   value and its first row imploded, a list for each row that `concat_list` makes and an array
 //!   that `concat_arr` makes of a column of every class;
@@ -67,8 +67,8 @@
 //! - the classes, the forms and the Boolean parameters are crossed in a select only: a context does
 //!   not read an argument differently, and the grid of every context crosses each method with the
 //!   patterns it is given where a cell varies nothing, in a few forms;
-//! - the list literals with more than three elements, which add no element dtype, and the lists of
-//!   lengths past three, which add no length that Polars reads differently: the lengths that
+//! - the list literals with more than three elements, which add no class of element, and the lists
+//!   of lengths past three, which add no length that Polars reads differently: the lengths that
 //!   `replace_many` meets are zero, one, and each of the lengths one beside another, to three;
 //! - what each axis that chooses its own values leaves out, which it names itself.
 
@@ -671,9 +671,9 @@ fn patterns_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The list literals: every sequence of element dtypes, the list of one element of each class with
-/// the dtype of a list of it, the list of one value at each edge of every class and the strings at
-/// the edges, each as a list of one.
+/// The list literals: every sequence of the classes of their elements, the list of one element of
+/// each class with the dtype of a list of it, the list of one value at each edge of every class and
+/// the strings at the edges, each as a list of one.
 fn typed_lists() -> Choices<Held> {
     let mut axis = Choices::new("patterns");
     for (label, list) in lists::sequences_of_run(3).iter() {
@@ -707,14 +707,14 @@ fn typed_lists() -> Choices<Held> {
     .leave_out(
         "a list of more than three elements",
         "Python infers the dtype of a list from its first element that is not null and from each \
-         that follows, so a list of three holds every order of two element dtypes beside a null, \
-         and a longer one adds none",
+         that follows, so a list of three holds every order of the classes of two elements beside \
+         a null, and a longer one adds none",
     )
     .leave_out(
         "a list of two kinds of element or more given a dtype word",
-        "the grid of the lists given every dtype word crosses every sequence of element dtypes, to \
-         three, beside the dtypes of the run; a list of one element of each class is given its own \
-         word here",
+        "the grid of the lists given every dtype word crosses every sequence of the classes of \
+         their elements, to three, beside the dtypes of the run; a list of one element of each \
+         class is given its own word here",
     )
 }
 
@@ -733,8 +733,8 @@ fn typed_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The lists given each dtype word: every sequence of element dtypes to three, each beside every
-/// dtype a document writes.
+/// The lists given each dtype word: every sequence of the classes of their elements to three, each
+/// beside every dtype a document writes.
 fn typed_words() -> Choices<Held> {
     let mut axis = Choices::new("patterns");
     for (_, list) in lists::sequences_of_run(3).iter() {
@@ -751,9 +751,9 @@ fn typed_words() -> Choices<Held> {
         "Python 2.2.0 accepts a list of two elements or more given the dtype of a list exactly \
          when it accepts each pair of its elements, and one given any other scalar dtype itself, a \
          time-zone-aware Datetime included, exactly when it accepts its first element alone, on \
-         every list of the element dtypes to four elements beside the dtypes of the grid (and a \
-         time-zone-aware Datetime of each time unit): the lists to three hold every pair and every \
-         first element. A longer list was not asked, and is read as these two rules say",
+         every sequence of the classes of its elements to four beside the dtypes of the grid (and \
+         a time-zone-aware Datetime of each time unit): the lists to three hold every pair and \
+         every first element. A longer list was not asked, and is read as these two rules say",
     )
     .leave_out(
         "a list of more than three elements given a date, a moment in no time zone, a time of day or \
@@ -902,8 +902,8 @@ fn lengths(name: &'static str) -> Choices<Held> {
     )
     .leave_out(
         "lists of more than three elements",
-        "a fourth element adds neither an element dtype nor a length that Polars reads differently \
-         from three: it meets zero, one, and as many as the other list",
+        "a fourth element adds neither a class of element nor a length that Polars reads \
+         differently from three: it meets zero, one, and as many as the other list",
     )
     .leave_out(
         "a list that holds a text, given the dtype List(String)",
