@@ -585,7 +585,7 @@ fn the_entries_an_offer_place_offers_are_those_that_can_follow_what_it_has() {
 }
 
 #[test]
-fn a_function_is_offered_to_wrap_an_expression_where_it_takes_a_value_of_what_the_expression_gives() {
+fn a_function_is_offered_to_wrap_an_expression_where_it_takes_a_value_of_what_that_gives() {
     let chain = select_after(Representative::Int64);
     let wrapping = wraps(&chain);
     let found = |id: &str| {

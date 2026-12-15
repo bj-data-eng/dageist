@@ -168,7 +168,7 @@ fn the_bounds_of_an_interval_of_other_dtypes_are_not_known_to_have_a_supertype()
 }
 
 #[test]
-fn a_test_of_closeness_given_a_numeric_literal_without_an_explicit_dtype_beside_a_date_does_not_say_what_it_gives() {
+fn is_close_of_a_date_and_a_numeric_literal_without_an_explicit_dtype_gives_an_unsaid_dtype() {
     // Polars refuses a date and a numeric literal without an explicit dtype as ambiguous for this
     // test, where it takes a typed number, so what the test gives of them is not said, as it is
     // beside a number, which the number adapts to.
@@ -283,8 +283,7 @@ fn a_numeric_literal_without_an_explicit_dtype_that_is_cast_has_the_dtype_it_is_
 }
 
 #[test]
-fn a_numeric_literal_without_an_explicit_dtype_that_is_cast_to_a_dtype_the_tables_do_not_cover_is_not_known()
-{
+fn a_numeric_literal_without_an_explicit_dtype_cast_to_a_dtype_the_tables_lack_is_not_known() {
     // A list of lists is no representative dtype, so the dtype of the cast number is not told, and
     // the walk does not say what an array holding it gives.
     let walked = arrays_given_a_cast_number(

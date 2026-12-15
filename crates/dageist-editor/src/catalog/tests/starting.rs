@@ -387,7 +387,7 @@ fn what_is_not_a_step_cannot_be_added_as_one() {
 }
 
 #[test]
-fn a_new_group_by_is_added_with_the_call_that_finishes_it_and_every_call_of_a_group_by_can_be_added() {
+fn a_new_group_by_is_added_with_the_call_that_finishes_it_and_every_group_by_call_can_be_added() {
     let columns = names(&["a", "b"]);
     let frame = StepFrame {
         columns: &columns,

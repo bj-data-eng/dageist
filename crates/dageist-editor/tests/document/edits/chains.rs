@@ -592,7 +592,7 @@ fn wrapping_an_expression_in_a_function_that_takes_only_a_list_makes_it_the_one_
 }
 
 #[test]
-fn wrapping_an_expression_in_a_function_of_named_parts_puts_it_in_the_first_part_and_leaves_holes() {
+fn wrapping_an_expression_in_a_function_of_named_parts_puts_it_in_the_first_and_leaves_holes() {
     let document = read(vec![select(field_then(
         "a",
         vec![call("Expr.abs", json!({}))],
@@ -630,7 +630,7 @@ fn wrapping_an_expression_in_a_function_of_named_parts_puts_it_in_the_first_part
 }
 
 #[test]
-fn wrapping_an_expression_in_when_makes_it_the_test_and_leaves_the_then_and_the_otherwise_to_pick() {
+fn wrapping_an_expression_in_when_makes_it_the_test_and_leaves_then_and_otherwise_to_pick() {
     let document = read(vec![select(field_then(
         "a",
         vec![

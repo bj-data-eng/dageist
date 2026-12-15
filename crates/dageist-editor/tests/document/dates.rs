@@ -275,7 +275,7 @@ fn the_values_of_a_condition_and_a_fill_value_are_datetimes_in_one_zone() {
 }
 
 #[test]
-fn the_values_of_a_chained_condition_are_datetimes_in_one_zone_whether_or_not_it_has_an_otherwise() {
+fn the_values_of_a_chained_condition_are_datetimes_in_one_zone_with_or_without_an_otherwise() {
     // Polars meets the values of a condition where it works out the schema, so a `then` of an
     // expression that has another zone than the values before it is refused, with an `otherwise`
     // after it or not.
