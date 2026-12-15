@@ -1,4 +1,4 @@
-//! Running group-by chains and inspecting their reports and outputs.
+//! Executing group-by steps and inspecting their reports and outputs.
 
 use dageist_editor::document::{Document, Outcome, Report};
 use dageist_engine_contract::{Dtype, Place, Resolution, Segment, StepId, TimeZonePolicy};
@@ -27,7 +27,7 @@ fn len() -> Value {
     finish("LazyGroupBy.len", json!({}))
 }
 
-/// A `having` that keeps the groups in which every flag `b` is true.
+/// A `having` that keeps the groups in which the Boolean `b` is true on every row.
 fn having() -> Value {
     finish(
         "LazyGroupBy.having",
@@ -35,7 +35,7 @@ fn having() -> Value {
     )
 }
 
-/// Four rows of a key, a whole number, a float and a flag.
+/// Four rows of a key, an integer, a float and a Boolean.
 fn table() -> DataFrame {
     df!(
         "k" => ["a", "b", "a", "b"],

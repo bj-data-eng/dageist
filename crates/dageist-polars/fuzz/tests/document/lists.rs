@@ -1,7 +1,7 @@
 //! The methods of the `list` and the `arr` namespaces that take no expression argument, on a
 //! column of lists or arrays of every scalar element dtype.
 //!
-//! The catalogue and focused walk checks are here, along with chains that must never reach a
+//! The catalogue and focused walk checks are here, along with expressions that must never reach a
 //! Polars panic. The exhaustive agreement grids live in the engine's fuzz package.
 
 use crate::support::{
@@ -71,7 +71,7 @@ fn methods() -> Vec<(&'static str, &'static str, Value)> {
 
 /// The column of lists or arrays of the class `class`: a list of two values, a null, and a list
 /// of one value, where the values of an array are two in every row. Polars builds them from
-/// whole numbers, which every dtype but `Null` takes by a cast.
+/// integers, which every dtype but `Null` takes by a cast.
 fn nested(class: Representative, name: &str) -> Series {
     let inner = class.element().expect("a list or an array");
     let is_array = matches!(class, Representative::Array(_));
@@ -99,7 +99,7 @@ fn column_of(class: Representative) -> String {
     class.name().replace(['(', ')', ','], "_").replace(' ', "")
 }
 
-/// The column of arrays of three whole numbers.
+/// The column of arrays of three integers.
 const WIDE: &str = "arr_wide";
 
 /// The columns that are no class of the tables: lists of lists, of arrays and of structs.
@@ -149,7 +149,7 @@ fn frame() -> DataFrame {
             .with_name("deep_struct".into())
             .into(),
     );
-    // Lists with nothing in them.
+    // Empty lists.
     columns.push(
         ListChunked::from_iter([
             Some(Series::new("".into(), Vec::<i64>::new())),
@@ -175,7 +175,7 @@ fn frame() -> DataFrame {
     );
     columns.extend(depth_two_columns());
     columns.push(ints("a", [Some(1), Some(2), Some(3)]).into());
-    // Receivers of a dtype with nothing in it and of dates, beside the whole numbers and the text.
+    // Receivers of the `Null` dtype and of `Date`, beside the integers and the strings.
     columns.push(Series::new_null("n".into(), 3).into());
     columns.push(
         ints("d", [Some(1), Some(2), Some(3)])
@@ -350,7 +350,7 @@ fn a_call_the_tables_do_not_measure_is_refused_before_polars_is_asked() {
 }
 
 /// The calls that follow a method, each by what it says: every method of an expression that needs
-/// no argument, and the few that cut or group by one the test gives.
+/// no argument, and the few that slice, filter or group by an argument the test gives.
 fn followers() -> Vec<(String, Value)> {
     let mut all: Vec<(String, Value)> = dageist_catalog::entries()
         .iter()
@@ -423,7 +423,7 @@ fn no_method_followed_by_any_call_is_run_into_a_panic_of_polars() {
             let base = call(&format!("Expr.{namespace}.{name}"), arguments.clone());
             for (follower, link) in &followers {
                 for place in [Place::Select, Place::Sort, Place::PivotAggregate] {
-                    // The places are asked of the calls that cut or aggregate: a sort key and a
+                    // The contexts are asked of the calls that slice or aggregate: a sort key and a
                     // pivot's aggregate are one value or the rows.
                     if place != Place::Select
                         && ![
@@ -487,7 +487,7 @@ fn no_method_followed_by_any_call_is_run_into_a_panic_of_polars() {
 }
 
 /// What the walk claims after the expression, and what Polars gives: the class the walk says the
-/// last call gives (none where it refused or does not know), and the dtype Polars resolved.
+/// last call gives (`None` where it refused or does not know), and the dtype Polars resolved.
 fn claimed_and_given(expression: Value) -> (Option<Representative>, Option<DataType>) {
     let path = vec![Segment::Parameter("exprs".to_owned()), Segment::Item(0)];
     let document = Document::read(
@@ -713,7 +713,7 @@ fn depth_two_columns() -> Vec<Column> {
 }
 
 /// Every method of an expression the test can call, and each with the arguments it needs: a null
-/// and a `true` for each expression, and a whole number for a dtype's place.
+/// and a `true` for each expression, and `Int64` for a dtype parameter.
 fn every_method_called() -> Vec<(String, Value)> {
     let literal = |value: Option<bool>| {
         chain(
@@ -768,8 +768,8 @@ fn every_method_called() -> Vec<(String, Value)> {
 /// no class, so the walk does not know the dtype of what follows `list.first` of it, and the calls
 /// after it were never judged. Polars panics on some of them, as on `diff` of an array of `Null`
 /// and the mean of an array of dates followed by `first`. None may be run. After the first panics
-/// Polars answers some later chains with an error where it would have panicked, so a failure lists
-/// the chains it saw and a fix is checked by asking again.
+/// Polars answers some later expressions with an error where it would have panicked, so a failure
+/// lists the expressions it saw and a fix is checked by asking again.
 #[test]
 fn no_receiver_of_two_levels_is_run_into_a_panic_of_polars() {
     let calls = every_method_called();
@@ -906,7 +906,7 @@ fn inputs_of_two_levels() -> Inputs {
 }
 
 /// Every method of an expression that takes one, each given `argument` as its expression: the one
-/// it needs, or each it does not need by itself, with a dtype for a dtype's place.
+/// it needs, or each it does not need by itself, with a dtype for a dtype parameter.
 fn every_method_given(argument: &Value) -> Vec<(String, Value)> {
     let mut all = Vec::new();
     for entry in dageist_catalog::entries()
@@ -971,7 +971,7 @@ fn every_method_given(argument: &Value) -> Vec<(String, Value)> {
 /// of an argument that has no class is not known to them, as it is not for a receiver. The
 /// argument is a column of lists of lists, of arrays, of structs or of arrays of lists, or one of
 /// them taken a value of, or a connected input of one, given to every method that takes an
-/// expression, after a column of whole numbers, of nothing, of dates, of text and of lists.
+/// expression, after a column of integers, of `Null`, of dates, of strings and of lists.
 #[test]
 fn no_argument_of_two_levels_is_run_into_a_panic_of_polars() {
     let receivers = [
@@ -1088,7 +1088,7 @@ fn no_argument_of_two_levels_is_run_into_a_panic_of_polars() {
 // A refused call of lists or arrays is not built
 
 /// The expression `when(g is not) .then(inner) .otherwise(inner) is null` as the second predicate of
-/// a condition whose values are text without the suffix an array holds, where the shared `inner`
+/// a condition whose values are strings without the suffix an array holds, where the shared `inner`
 /// is a call that Polars refuses and that its optimizer then derives the schema of again.
 fn a_condition_that_holds_twice(inner: &Value, array: &str) -> Value {
     let value = || {
@@ -1215,13 +1215,13 @@ fn a_refused_call_of_lists_or_arrays_is_not_run_into_a_panic_of_polars() {
 }
 
 /// A call that Polars refuses after a list or an array is not run into a panic where both branches
-/// of a condition share it, whatever it is given: one that is given nothing, one that is given an
-/// expression, as a sum with a column that no list takes, and one that is given a column of a
+/// of a condition share it, whatever it is given: one that is given no argument, one that is given
+/// an expression, as a sum with a column that no list takes, and one that is given a column of a
 /// dtype that no list takes. Every call that needs no argument, the few that take one, and every
-/// method outside the two namespaces that needs expressions alone, given each of a whole number,
-/// text, a boolean, a list of whole numbers, a list of nothing, an array of text and an array of
-/// three, are shared so after each class of a list or an array, and after a value taken of a
-/// column of two levels.
+/// method outside the two namespaces that needs expressions alone, given each of an integer, a
+/// string, a Boolean, a list of integers, a list of nulls, an array of strings and an array of
+/// three, are shared so after each class of a list or an array, and after a value taken of a column
+/// of two levels.
 #[test]
 fn a_refused_call_after_a_list_or_an_array_is_not_run_into_a_panic_of_polars() {
     let array = column_of(Representative::Array(Inner::String));
@@ -1379,8 +1379,8 @@ fn a_refused_method_of_lists_is_reported_where_it_stands_with_the_words_of_the_w
 
 /// A set of two lists whose elements Polars makes a struct of one field panics, and the walk cannot
 /// tell the dtype of a stored list of structs, so the run refuses it before Polars is asked, as
-/// `element-dtype-is-implemented`: the list of whole numbers beside the list of structs is refused,
-/// and the list of whole numbers beside itself is run.
+/// `element-dtype-is-implemented`: the list of integers beside the list of structs is refused, and
+/// the list of integers beside itself is run.
 #[test]
 fn a_set_of_a_list_of_whole_numbers_and_a_list_of_one_field_structs_is_refused_where_it_runs() {
     let whole_numbers = column_of(Representative::List(Inner::Int64));

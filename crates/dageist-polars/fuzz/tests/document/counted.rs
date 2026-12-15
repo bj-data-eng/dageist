@@ -10,7 +10,7 @@ use polars::prelude::*;
 use serde_json::{Value, json};
 
 fn source() -> DataFrame {
-    // A column of arrays of two whole numbers each, which a list casts to.
+    // A column of arrays of two integers each, which a list casts to.
     let lists = Series::new(
         "arr".into(),
         [[1_i64, 2], [3, 4], [5, 6]].map(|pair| Series::new("".into(), pair)),
@@ -29,7 +29,7 @@ fn source() -> DataFrame {
     .expect("a column of three rows")
 }
 
-/// A table another table joins: `rk` holds whole numbers.
+/// A table another table joins: `rk` holds integers.
 fn inputs() -> Inputs {
     let mut inputs = Inputs::new();
     inputs

@@ -1,6 +1,6 @@
-//! A hole is where the editor has not picked what an expression starts from.
-//! A step that holds one is walked up to it, reported incomplete at the hole's
-//! place, and not built; the steps after it are not run.
+//! A hole is where the editor has not picked what an expression begins with. A step that holds one
+//! is walked up to it, reported incomplete at the hole's location, and not built; the steps after
+//! it are not run.
 
 use crate::support::{
     RequestContext, call, chain, document, engine_context, field, fixture_engine, many, step,
@@ -17,7 +17,7 @@ fn source() -> DataFrame {
     df!("a" => [1_i64, 2, 3], "b" => ["x", "y", "z"]).expect("the table")
 }
 
-/// The expression argument that starts with nothing picked and continues with `then`.
+/// The expression argument that begins with no call picked and continues with `then`.
 fn hole(then: Vec<Value>) -> Value {
     chain(json!({ "hole": null }), then)
 }
@@ -61,7 +61,7 @@ fn a_step_with_a_hole_is_incomplete_at_the_hole_and_walked_up_to_it() {
     let Outcome::Incomplete { place } = first.outcome() else {
         panic!("incomplete, not {:?}", first.outcome());
     };
-    // The argument `n` of the shift, which is the first link, at its start.
+    // The argument `n` of the shift, which is the first method, at the call it begins with.
     assert_eq!(
         place.path(),
         [
@@ -73,7 +73,7 @@ fn a_step_with_a_hole_is_incomplete_at_the_hole_and_walked_up_to_it() {
         ]
     );
     assert_eq!(place.step_id().map(|id| id.as_str()), Some("first"));
-    // The chain is walked up to the hole: the method stands after a column of whole numbers.
+    // The expression is walked up to the hole: the method stands after an integer column.
     let walked = first
         .walk()
         .expressions()

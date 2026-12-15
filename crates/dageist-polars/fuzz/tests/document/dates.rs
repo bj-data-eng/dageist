@@ -1,6 +1,6 @@
 //! What the walk and a run say of the methods of the `dt` namespace that take a duration string,
-//! on the document-timing sample, whose `timestamp` column holds seven moments of March 2026: the
-//! expected cells are worked out by hand from them, and the reasons are Polars' own.
+//! on the document-timing sample, whose `timestamp` column holds seven `Datetime` values of March
+//! 2026: the expected cells are worked out by hand from them, and the reasons are Polars' own.
 
 use crate::support::{
     RequestContext, call, chain, document, engine_context, field_then, named, step, text,
@@ -35,7 +35,7 @@ fn report_of(text: &str) -> Report {
         .expect("the documents have a schema")
 }
 
-/// The moments with one method of the `dt` namespace after them.
+/// The `Datetime` values with one method of the `dt` namespace after them.
 fn moments_then(id: &str, arguments: Value) -> Value {
     field_then("timestamp", vec![call(id, arguments)])
 }
@@ -119,7 +119,7 @@ fn a_duration_typed_as_no_duration_is_refused_at_its_method_with_polars_words() 
             panic!("{id}: {:?}", step.outcome());
         };
         // The step is not built: it is refused where the walk found the refusal, at the method of
-        // the duration, which is the step's expression and its link, with the walk's words.
+        // the duration, which is the step's expression and its method, with the walk's words.
         assert_eq!(
             refusal.place().path(),
             [
@@ -151,7 +151,7 @@ fn a_duration_typed_as_no_duration_is_refused_at_its_method_with_polars_words() 
 
 #[test]
 fn a_duration_that_is_a_column_is_polars_to_refuse_when_it_runs_the_rows() {
-    // The owners are text and no duration, which Polars reads when the rows run and refuses.
+    // The owners are strings and no duration, which Polars parses at execution and refuses.
     let written = selecting(moments_then(
         "Expr.dt.truncate",
         json!({ "every": crate::support::field("owner") }),
@@ -173,7 +173,8 @@ fn a_cut_moment_is_a_moment_and_the_walk_says_so() {
         json!({ "every": text("1mo") }),
     ));
     let report = report_of(&written);
-    // The expression of the step is the column and the cut, and the duration is one of its own.
+    // The expression of the step is the column and `dt.truncate`, and the duration is one of its
+    // own.
     let walked = report.steps()[0]
         .walk()
         .expressions()
@@ -206,7 +207,7 @@ fn localized(zone: &str, ambiguous: &str, non_existent: &str) -> Value {
     )
 }
 
-/// The moment `microseconds` after the start of 1970, a `Datetime`, with `then` after it.
+/// The `Datetime` `microseconds` after the Unix epoch, with `then` after it.
 fn moment_then(microseconds: i64, then: Vec<Value>) -> Value {
     chain(
         call(
@@ -367,7 +368,7 @@ fn no_time_zone_takes_the_zone_off_and_only_replace_takes_it() {
         "{:?}",
         report.steps()[0].outcome()
     );
-    // The walk says each gives a moment, with a zone and without one.
+    // The walk says each gives a `Datetime`, time-zone-aware and naive.
     let walked = report.steps()[0]
         .walk()
         .expressions()
@@ -408,8 +409,9 @@ fn no_time_zone_takes_the_zone_off_and_only_replace_takes_it() {
 
 #[test]
 fn an_empty_zone_converts_to_utc_and_replaces_by_no_zone_as_polars_reads_it() {
-    // Polars reads the empty text as no zone, and `convert_time_zone` gives a moment that has none
-    // the zone UTC, so a moment converted to it has a zone whose offsets Polars reads.
+    // Polars reads the empty string as no time zone, and `convert_time_zone` gives a naive
+    // `Datetime` the time zone UTC, so a `Datetime` converted to it has a time zone whose offsets
+    // Polars reads.
     let written = selecting(moments_then_all(vec![
         in_zone("Expr.dt.replace_time_zone", Some("UTC")),
         in_zone("Expr.dt.convert_time_zone", Some("")),
@@ -424,7 +426,7 @@ fn an_empty_zone_converts_to_utc_and_replaces_by_no_zone_as_polars_reads_it() {
         report.steps()[0].outcome()
     );
     assert_eq!(cells(&written), vec![Some("0".to_owned()); 7]);
-    // Replacing the zone by the empty text takes it off, as it does by none.
+    // Replacing the time zone by the empty string takes it off, as it does by `None`.
     let written = selecting(moments_then_all(vec![
         in_zone("Expr.dt.replace_time_zone", Some("UTC")),
         in_zone("Expr.dt.replace_time_zone", Some("")),
@@ -464,8 +466,8 @@ fn in_unit(unit: &str) -> Value {
 
 #[test]
 fn the_unit_a_moment_is_held_in_is_the_one_the_walk_says_it_gives_and_asks_polars_with() {
-    // A moment counted in nanoseconds is cut by a length of one nanosecond, which Polars rounds to
-    // where it is counted in microseconds it cannot.
+    // A `Datetime` in nanoseconds is rounded to a duration of one nanosecond, which Polars cannot
+    // round to where the `Datetime` is in microseconds.
     let in_ns = selecting(moments_then_all(vec![
         in_unit("ns"),
         call("Expr.dt.round", json!({ "every": text("1ns") })),
@@ -478,7 +480,7 @@ fn the_unit_a_moment_is_held_in_is_the_one_the_walk_says_it_gives_and_asks_polar
         report.steps()[0].outcome()
     );
     assert_eq!(last_result_name(&report), "Datetime(ns)");
-    // What keeps the unit says it: a zone and a cut of a moment counted in nanoseconds.
+    // What keeps the time unit says it: a time zone and a truncation of a `Datetime`.
     let zoned = selecting(moments_then_all(vec![
         in_unit("ns"),
         in_zone("Expr.dt.replace_time_zone", Some("UTC")),
@@ -489,7 +491,7 @@ fn the_unit_a_moment_is_held_in_is_the_one_the_walk_says_it_gives_and_asks_polar
         call("Expr.dt.truncate", json!({ "every": text("1d") })),
     ]));
     assert_eq!(last_result_name(&report_of(&cut)), "Datetime(ms)");
-    // The same length of a moment counted in microseconds is none Polars can use.
+    // The same duration on a `Datetime` in microseconds is one Polars cannot use.
     let in_us = selecting(moments_then_all(vec![call(
         "Expr.dt.round",
         json!({ "every": text("1ns") }),

@@ -1,9 +1,9 @@
 //! `implode`, which gathers the values of an expression into one list, and `is_in`, which tests
 //! whether each value is among the values of a list.
 //!
-//! The table has the whole numbers `a` (1, 2, 3) and `b` (2, 3, 4), the text `s` and `t`, and a
-//! column `l` of lists of whole numbers (`[1, 2]`, `[3]`, `[4, 5]`), and a list of the whole
-//! numbers 2 and 3 is connected as `wanted`. Every expected value is worked out by hand from what
+//! The table has the integer columns `a` (1, 2, 3) and `b` (2, 3, 4), the string columns `s` and
+//! `t`, and a column `l` of lists of integers (`[1, 2]`, `[3]`, `[4, 5]`), and a list of the
+//! integers 2 and 3 is connected as `wanted`. Every expected value is worked out by hand from what
 //! Python Polars 2.2.0 gives for the same call.
 
 use crate::support::{
@@ -233,7 +233,7 @@ fn is_in_given_what_is_nested_as_the_value_it_follows_is_refused_by_a_rule_that_
 
 #[test]
 fn is_in_given_a_number_typed_in_is_refused_by_the_same_rule() {
-    // A number typed in is a scalar of the dtype it adapts to, which is nested as a column that is
+    // An integer literal is a scalar of the dtype it adapts to, which is nested as a column that is
     // no list is, whatever the dtype is.
     let given = field_then("a", vec![is_in(whole(2))]);
     let (rule, said) = refused_by_a_rule(given);
@@ -243,9 +243,9 @@ fn is_in_given_a_number_typed_in_is_refused_by_the_same_rule() {
 
 #[test]
 fn a_value_typed_in_looked_up_in_a_value_typed_in_is_refused_and_not_run_into_a_panic() {
-    // Python Polars 2.2.0 panics on `pl.lit(5).is_in(pl.lit(1))`. A number typed in without a
-    // dtype adapts to what it meets, so the walk cannot tell its dtype, and the step is refused as
-    // it is built, by the same rule, before Polars is asked of the call.
+    // Python Polars 2.2.0 panics on `pl.lit(5).is_in(pl.lit(1))`. An integer literal without an
+    // explicit dtype adapts to what it meets, so the walk cannot tell its dtype, and the step is
+    // refused as it is built, by the same rule, before Polars is asked of the call.
     let given = chain(
         call("polars.lit", json!({ "value": { "integer": 5 } })),
         vec![is_in(whole(1))],

@@ -30,7 +30,7 @@ fn struct_column(name: &str, fields: Vec<Series>) -> Column {
         .into()
 }
 
-/// A column of arrays of whole numbers, as wide as the rows given.
+/// A column of arrays of integers, as wide as the rows given.
 fn arrays<const WIDTH: usize>(name: &str, rows: &[[i64; WIDTH]]) -> Column {
     ListChunked::from_iter(
         rows.iter()
@@ -242,7 +242,7 @@ fn ask_step(step: Value) -> Found {
     }
 }
 
-/// A select of the one expression that starts with `start` and goes on with `links`.
+/// A select of the one expression that begins with `start` and goes on with the methods `links`.
 fn select_of(start: Value, links: Vec<Value>) -> Value {
     step(
         "s",
@@ -824,7 +824,7 @@ fn polars_accepts_a_list_made_a_struct_of_a_name_given_twice_and_builds_one_that
             .into(),
     );
     let lazy = frame().lazy().select([made.alias("s")]);
-    // The plan accepts it, and gives a struct of two fields named alike.
+    // Schema resolution accepts it, and gives a struct of two fields named alike.
     let schema = lazy
         .clone()
         .collect_schema()
@@ -850,7 +850,7 @@ fn polars_accepts_a_list_made_a_struct_of_a_name_given_twice_and_builds_one_that
     assert_eq!(read.get(0).expect("a value"), AnyValue::Int64(1));
     let second = &held.fields_as_series()[1];
     assert_eq!(second.get(0).expect("a value"), AnyValue::Int64(2));
-    // The unnest of the column is refused, as the names are, after the plan accepted them.
+    // The unnest of the column is refused, as the names are, after schema resolution accepted them.
     let unnested = lazy.clone().unnest(cols(["s"]), None).collect();
     assert!(
         unnested
@@ -1081,9 +1081,10 @@ fn keys_that_an_unnest_of_one_field_names_alike_are_refused_as_a_repeated_pair()
 
 #[test]
 fn a_field_of_an_untyped_number_adapts_to_what_it_meets_so_the_walk_says_no_dtype_for_it() {
-    // Polars keeps a number typed without a dtype open inside a struct, so reading its field and
-    // meeting an unsigned number gives that unsigned dtype, where a field of a column, which has
-    // its dtype, meets it at the dtype both hold. The walk does not say which of the two it is.
+    // Polars keeps a numeric literal without an explicit dtype open inside a struct, so reading its
+    // field and meeting an unsigned integer gives that unsigned dtype, where a field of a column,
+    // which has its dtype, meets it at the dtype both hold. The walk does not say which of the two
+    // it is.
     let null = call(
         "polars.lit",
         json!({ "value": { "flag": null }, "dtype": { "dtype": "UInt32" } }),
@@ -1159,7 +1160,7 @@ fn an_unnest_of_a_struct_with_no_field_is_left_out_by_what_flattens_its_inputs()
             Dtype::Int32
         )]))
     );
-    // A column meets it as it meets nothing: the schema is empty.
+    // A column meets it as it meets no column: the schema is empty.
     let beside = ask_step(select_of(
         col_call("k"),
         vec![call(
@@ -1222,8 +1223,9 @@ fn a_struct_column_that_holds_an_array_is_written_with_its_width() {
 // Arithmetic on a struct
 
 /// What Polars does of arithmetic on a struct depends on its fields, one by one, by the dtype of
-/// each and of what meets it: a struct of numbers is added to a number, a field of text refuses it,
-/// a list field is added as a list, and the others differ for each operation. The walk does not say.
+/// each and of what meets it: a struct of numbers is added to a number, a `String` field refuses
+/// it, a list field is added as a list, and the others differ for each operation. The walk does not
+/// say.
 fn assert_the_walk_cannot_tell(found: &Found, what: &str) {
     assert!(
         found.walk_refusal.is_none(),
@@ -1292,7 +1294,7 @@ fn arithmetic_that_polars_always_refuses_a_struct_is_refused_by_a_rule() {
 
 #[test]
 fn arithmetic_on_a_struct_with_a_field_that_is_no_number_is_refused_in_polars_words() {
-    // `s_xy` holds a field of text, `s_abc` one of a date.
+    // `s_xy` holds a `String` field, `s_abc` a `Date` field.
     for column in ["s_xy", "s_abc"] {
         for operation in [
             "Expr.add",
@@ -1322,7 +1324,7 @@ fn arithmetic_on_a_struct_with_a_field_that_is_no_number_is_refused_in_polars_wo
         &["non-numeric field"],
         "a number less a struct of text",
     );
-    // A sum with a text is one Polars does, and the walk cannot tell what it gives.
+    // A sum with a string is one Polars does, and the walk cannot tell what it gives.
     let text = ask(
         "s_xy",
         vec![call("Expr.add", json!({ "other": text("a") }))],
@@ -1341,7 +1343,7 @@ fn arithmetic_given_a_struct_to_meet_is_not_said_by_the_walk() {
 }
 
 // ---------------------------------------------------------------------------
-// A number typed without a dtype in a struct that is a join's key
+// A numeric literal without an explicit dtype in a struct that is a join's key
 
 fn struct_of_a_number(typed: bool) -> Value {
     let literal = if typed {
@@ -1587,7 +1589,8 @@ fn a_filter_of_several_predicates_takes_an_unnest_beside_the_others_as_polars_do
             found.walk_refusal
         );
     }
-    // Beside a flag a field that is no flag is refused, as a predicate of any other dtype is.
+    // Beside a Boolean predicate a field that is no Boolean is refused, as a predicate of any other
+    // dtype is.
     let found = ask_step(step(
         "s",
         "LazyFrame.filter",
@@ -1683,8 +1686,8 @@ fn structs_of_other_fields_that_meet_are_not_said_by_the_walk() {
 
 #[test]
 fn an_unnest_of_one_value_beside_a_flag_is_not_refused_for_what_it_is_though_it_is_no_flag() {
-    // The counts of one value are one row, which Polars takes beside a flag without asking
-    // whether each of the fields it expands to is a flag.
+    // The counts of one value are one row, which Polars takes beside a Boolean predicate without
+    // asking whether each of the fields it expands to is a Boolean.
     let counted = chain(
         call("polars.lit", json!({ "value": { "integer": 1 } })),
         vec![call("Expr.value_counts", json!({})), unnest()],
@@ -1702,7 +1705,7 @@ fn an_unnest_of_one_value_beside_a_flag_is_not_refused_for_what_it_is_though_it_
     );
 }
 
-/// A number typed without a dtype, or given the dtype that Polars gives it.
+/// A numeric literal without an explicit dtype, or given the dtype that Polars gives it.
 fn a_float(typed: bool) -> Value {
     if typed {
         call(
@@ -1802,9 +1805,9 @@ fn the_counts_of_a_struct_of_an_open_number_are_as_open_as_the_struct_as_a_key()
 
 #[test]
 fn the_counts_of_an_open_number_are_as_open_as_the_number_in_a_struct_as_a_key() {
-    // `value_counts` of a number typed without a dtype writes it as the field of its values, open
-    // as it was, which Polars does not match with the dtype the other key resolves to, whichever
-    // side the key is on, whatever the number, and whatever goes on from the counts.
+    // `value_counts` of a numeric literal without an explicit dtype writes it as the field of its
+    // values, open as it was, which Polars does not match with the dtype the other key resolves to,
+    // whichever side the key is on, whatever the number, and whatever goes on from the counts.
     type Key = fn(bool) -> Value;
     let cases: Vec<(&str, Key)> = vec![
         ("the largest of the counts of a float", |typed| {
@@ -2009,7 +2012,8 @@ fn an_unnest_inside_a_condition_of_a_join_key_is_named_by_its_field_and_the_repe
     );
 }
 
-/// A condition whose two values are what `value` makes, where it is a start of a chain.
+/// A condition whose two values are what `value` makes, where it is the first call of an
+/// expression.
 fn condition_of(value: impl Fn() -> Value) -> Value {
     let flag = chain(
         call("polars.lit", json!({ "value": { "flag": true } })),
@@ -2041,10 +2045,11 @@ fn negated() -> Value {
 
 #[test]
 fn a_number_that_a_call_keeps_open_is_not_told_as_a_join_key() {
-    // Polars keeps a number typed without a dtype open, as `dyn float` or `dyn int`, through the
-    // calls that give back the dtype they follow, through `repeat`, through a condition whose
-    // values are all open and through a struct, so a join's key that holds one is not matched with
-    // the typed key on the other side, whichever side it is on and whatever follows the number.
+    // Polars keeps a numeric literal without an explicit dtype open, as `dyn float` or `dyn int`,
+    // through the calls that give back the dtype they follow, through `repeat`, through a condition
+    // whose values are all open and through a struct, so a join's key that holds one is not matched
+    // with the typed key on the other side, whichever side it is on and whatever follows the
+    // number.
     type Key = fn(bool) -> Value;
     let cases: Vec<(&str, Key)> = vec![
         ("the absolute value of a float", |typed| {
@@ -2148,8 +2153,9 @@ fn a_number_that_a_call_keeps_open_is_not_told_as_a_join_key() {
 
 #[test]
 fn a_number_that_stands_alone_or_is_settled_by_what_it_meets_is_told_as_a_join_key() {
-    // Polars settles a number typed without a dtype that stands alone as a key, and one that an
-    // aggregate takes of a literal, and one that meets a typed operand, so none of them is open.
+    // Polars settles a numeric literal without an explicit dtype that stands alone as a key, and
+    // one that an aggregate takes of a literal, and one that meets a typed operand, so none of them
+    // is open.
     type Key = fn(bool) -> Value;
     let cases: Vec<(&str, Key)> = vec![
         ("a float alone", |typed| chain(a_float(typed), vec![])),

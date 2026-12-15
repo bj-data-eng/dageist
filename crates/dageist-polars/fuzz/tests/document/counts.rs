@@ -201,7 +201,7 @@ fn a_column_a_step_writes_is_replaced_even_when_its_dtype_is_the_same() {
         "again",
         vec![("owner", field("owner")), ("slow", slow())],
     )]));
-    // `owner` stays the text it was, and is the step's own; `slow` is new.
+    // `owner` stays the string it was, and is the step's own; `slow` is new.
     assert_eq!(
         named_changes(changes(&report, "again")),
         [("owner", Change::Replaced), ("slow", Change::Added)]
@@ -380,8 +380,8 @@ fn a_step_polars_refuses_is_not_counted_and_nor_are_the_steps_after_it() {
 
 #[test]
 fn a_step_polars_accepts_but_cannot_run_on_the_rows_fails_and_the_steps_after_it_name_it() {
-    // A moment moved by a column of text is a moment by its schema, whatever the text is, and
-    // fails when rows are read and a text is no duration. The tables measured durations, so the
+    // A `Datetime` offset by a string column is a `Datetime` by its schema, whatever the string is,
+    // and fails at execution where a string is no duration. The tables measured durations, so the
     // walk allows it.
     let report = run_on(&document(vec![
         with_columns(
@@ -458,7 +458,7 @@ fn writing(
 
 #[test]
 fn a_column_a_step_computes_is_replaced_by_with_columns_and_by_select_alike() {
-    // `row_days` shifted is a whole number again, so only what the step writes says it changed.
+    // `row_days` shifted is an integer again, so only what the step writes says it changed.
     let shifted = || {
         field_then(
             "row_days",

@@ -1,7 +1,8 @@
-//! What the functions that make a date, a time, a moment or a length of time out of parts, or out
-//! of a count since 1970, do in a step, on the document-timing sample, whose `row_days` column holds
-//! `0, 2, 2, 0, 2, 2, 1`. The expected cells are worked out by hand from those seven numbers and
-//! from the calendar, and the dtypes are what Python Polars documents for each function.
+//! What the functions that make a `Date`, a `Time`, a `Datetime` or a `Duration` out of parts, or
+//! out of a count since the Unix epoch, do in a step, on the document-timing sample, whose
+//! `row_days` column holds `0, 2, 2, 0, 2, 2, 1`. The expected cells are worked out by hand from
+//! those seven numbers and from the calendar, and the dtypes are what Python Polars documents for
+//! each function.
 
 use dageist_editor::document::{Document, Outcome, Report};
 use dageist_engine_contract::{StepId, TimeZonePolicy};
@@ -72,7 +73,7 @@ fn texts(cells: &[&str]) -> Vec<Option<String>> {
     cells.iter().map(|cell| Some((*cell).to_owned())).collect()
 }
 
-/// The start `function` given `arguments`, as an expression that nothing follows.
+/// The first call `function` given `arguments`, as an expression that no method follows.
 fn made(function: &str, arguments: Value) -> Value {
     chain(call(function, arguments), vec![])
 }

@@ -173,7 +173,7 @@ fn dtype(resolution: &Resolution) -> DataType {
     }
 }
 
-/// The dtype at the start of `expression`, then after each of its links.
+/// The dtype after the first call of `expression`, then after each of its methods.
 fn dtypes(expression: &ExpressionDtypes) -> Vec<DataType> {
     std::iter::once(expression.start())
         .chain(expression.links())
@@ -230,7 +230,7 @@ fn text_of(frame: &DataFrame, name: &str) -> Vec<String> {
 
 #[test]
 fn the_hand_computed_calendar_matches_the_dates_it_stands_for() {
-    // The anchors for every number in this file: Polars' own text for them.
+    // The anchors for every number in this file: Polars' own string representation of them.
     let moment = Series::new("at".into(), [at(2, 13, 30)])
         .cast(&datetime())
         .and_then(|series| series.cast(&DataType::String))
@@ -493,7 +493,7 @@ fn the_expressions_inside_a_condition_are_resolved_where_they_stand() {
         dtypes(expression_at(&report, "flag", &as_of)),
         [DataType::Date]
     );
-    // The `otherwise` holds another condition, which is text throughout.
+    // The `otherwise` holds another condition, which is a string throughout.
     let otherwise = [flag, vec![Segment::Link(1), parameter("statement")]].concat();
     let inner = expression_at(&report, "flag", &otherwise);
     assert!(matches!(inner.start(), Resolution::Unfinished));
@@ -548,7 +548,7 @@ fn rows_number_the_steps_of_each_key_from_one_and_carry_the_one_before() {
         whole_numbers(&rows, "step_index"),
         [1, 2, 3, 4, 1, 2, 3].map(Some)
     );
-    // The first row of each key has nothing before it.
+    // The first row of each key has no row before it.
     let day = |d: i32| Some(i64::from(date(d)));
     assert_eq!(
         whole_numbers(&rows, "resolved_day"),
@@ -565,8 +565,7 @@ fn rows_number_the_steps_of_each_key_from_one_and_carry_the_one_before() {
 #[test]
 fn rows_of_a_running_total_count_only_the_rows_of_one_owner() {
     let rows = rows_through("a_days", 100);
-    // Company A's days run up, other owners' rows add nothing, and each key
-    // starts again.
+    // Company A's days run up, other owners' rows add 0, and each key starts again.
     assert_eq!(
         whole_numbers(&rows, "a_days"),
         [0, 0, 2, 2, 0, 2, 2].map(Some)
