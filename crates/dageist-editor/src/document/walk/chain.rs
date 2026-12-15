@@ -2546,8 +2546,8 @@ fn gathers_other_dtypes(arguments: &[(String, Operand)]) -> bool {
 
 /// Whether `other` is known to be of another dtype than the value that is followed, which is of the
 /// class `dtype` and counted in `unit`, of `width`, of the precision and the scale `decimal`: the
-/// classes differ, a part of the dtype that both have differs, or `other` is a number typed without
-/// a dtype, which no dtype is. The zones of two `Datetime` values are not asked:
+/// classes differ, a part of the dtype that both have differs, or `other` is a numeric literal
+/// without an explicit dtype, which no dtype is. The zones of two `Datetime` values are not asked:
 /// `moments-share-a-zone` refuses two that differ before this is.
 fn is_of_another_dtype(
     dtype: Option<Representative>,
