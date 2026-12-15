@@ -117,7 +117,7 @@ fn said_words(polars: &Said) -> String {
     }
 }
 
-/// What the engine did, in the words the protocol carries: a kind and what it said.
+/// What the engine did, in the words the protocol carries: a tag and what it said.
 fn came_words(engine: &Came) -> String {
     match engine {
         Came::Rows(kept) => format!("rows|{kept}"),
@@ -186,7 +186,8 @@ impl Cells {
         let output = child.stdout.take().expect("a piped output");
         let (sender, lines) = channel();
         std::thread::spawn(move || {
-            // Bytes, not text: a line that is no text is read as far as it goes, and the thread
+            // Bytes, not a string: a line that is no valid UTF-8 is read as far as it goes, and the
+            // thread
             // ends only where the output does.
             let mut reader = BufReader::new(output);
             let mut bytes = Vec::new();

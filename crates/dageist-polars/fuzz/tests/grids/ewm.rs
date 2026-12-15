@@ -1,7 +1,7 @@
 //! The exponentially weighted methods of `Expr` held to Polars over grids, both ways.
 //!
 //! An exponentially weighted method takes a statistic of the values before each row, each weighted
-//! by how long ago it came. The methods are the catalogue's entries whose names start with
+//! by how long ago it came. The methods are the catalogue's entries whose names begin with
 //! `Expr.ewm_`: four that weigh by the rows, `ewm_mean`, `ewm_sum`, `ewm_std` and `ewm_var`, and two
 //! that weigh by the time between the rows of a key, `ewm_mean_by` and `ewm_sum_by`. A method that
 //! the left-out list still waits to catalogue fails the grids as they are built, so that none is
@@ -17,32 +17,32 @@
 //! - the receiver: a column of every class and dtype of the world, lists, arrays and structs
 //!   included, and how it is given: the column, one value of it, its first row, which runs on a
 //!   table of no rows and has no null among its values, and a literal of the class;
-//! - the decay of a method over the rows: none given, each of the four given each of the numbers
-//!   with a fraction the framework gives at its edges, the numbers beside the bounds of each range
-//!   and every pair of the four, and all four given;
-//! - the other parameters of a method over the rows, one at a time: a flag set each way and a whole
-//!   number at every edge of every class of whole numbers;
+//! - the decay of a method over the rows: no decay given, each of the four given each of the floats
+//!   the framework gives at its edges, the numbers beside the bounds of each range and every pair
+//!   of the four, and all four given;
+//! - the other parameters of a method over the rows, one at a time: a Boolean set each way and an
+//!   integer at every edge of every integer class;
 //! - for the methods of `_by`, the key: a column of every class and dtype of the world, given the
 //!   same four ways, with a half-life of a day;
 //! - the half-life of a method of `_by`: every unit Polars reads, in amounts at their edges, with
 //!   the forms that are no duration, against a key of every class;
-//! - every place an expression stands: those of the tables, a window that does not join and one
-//!   that does, and a pivot's aggregate.
+//! - every context: those of the tables, a window that does not join and one that does, and a
+//!   pivot's aggregate.
 //!
-//! Polars is asked as a step, in the rows of a table of three and of a table of none, as the tables
-//! count a combination. A cell is agreed on where the walk and Polars both allow it with the dtype
-//! Polars gives at each place of it, or both refuse it, and the dtype of the schema is compared even
-//! where the rows then fail.
+//! Polars is asked as a step, on a table of three rows and on an empty table, as the tables count a
+//! combination. A cell is agreed on where the walk and Polars both allow it with the dtype Polars
+//! gives in each context of it, or both refuse it, and the dtype of the schema is compared even
+//! where execution then fails.
 //!
 //! What the axes leave out, and why:
 //!
-//! - the decay is crossed with a select only, and the other settings too: a place does not read a
-//!   setting differently, and the grids of every place cross each method with its defaults;
+//! - the decay is crossed with a select only, and the other settings too: a context does not read a
+//!   setting differently, and the grids of every context cross each method with its defaults;
 //! - the numbers NaN and the infinities are not given as a decay: a document writes a number as
 //!   JSON, which holds neither;
 //! - the settings are crossed with a decay of `com` of one half, which every range takes, so that
 //!   the one parameter a cell varies is the only one that differs from cell to cell;
-//! - the half-lives of a method of `_by` are crossed with a receiver of 64-bit whole numbers only:
+//! - the half-lives of a method of `_by` are crossed with a receiver of `Int64` only:
 //!   the half-life is read of the key and not of the values, and the grid of the keys crosses every
 //!   receiver.
 
@@ -79,7 +79,8 @@ impl Method {
     }
 }
 
-/// The methods of one kind, as an axis named `name`: every entry that starts `Expr.ewm_`.
+/// The methods over the rows, or those of `_by` where `by`, as an axis named `name`: every entry
+/// that begins `Expr.ewm_`.
 fn methods(name: &'static str, by: bool) -> Choices<Method> {
     let mut axis = Choices::new(name);
     let other = if by {
@@ -191,8 +192,8 @@ impl Decays {
     }
 }
 
-/// The decay of a method over the rows as an axis named `name`: none given, each way given each
-/// number with a fraction at the edges the framework gives, and the numbers right beside the bounds
+/// The decay of a method over the rows as an axis named `name`: no decay given, each way given each
+/// float at the edges the framework gives, and the numbers right beside the bounds
 /// of its range, every pair of the ways with the number 1.0, which every range takes, and all four.
 fn decays(name: &'static str) -> Choices<Decays> {
     let mut axis = Choices::new(name).with("none given", Decays::default());
@@ -243,7 +244,7 @@ fn decays(name: &'static str) -> Choices<Decays> {
     )
 }
 
-/// What a call is given where a cell varies nothing: the decay of a half.
+/// What a call is given by default: the decay of a half.
 fn default_decay() -> Decays {
     Decays::one("com", 0.5, false)
 }
@@ -293,8 +294,8 @@ fn settings_of(method: &Method) -> Settings {
     (calls, Vec::new())
 }
 
-/// The calls of every method of one kind, as an axis named `name`: its defaults and each parameter
-/// set one at a time.
+/// The calls of every method over the rows, or of `_by` where `by`, as an axis named `name`: its
+/// defaults and each parameter set one at a time.
 fn calls(name: &'static str, by: bool) -> Choices<Call> {
     let mut axis = Choices::new(name);
     for (_, method) in methods("method", by).iter() {
@@ -309,7 +310,8 @@ fn calls(name: &'static str, by: bool) -> Choices<Call> {
     axis
 }
 
-/// The calls of every method of one kind with their defaults, as an axis named `name`.
+/// The calls of every method over the rows, or of `_by` where `by`, with their defaults, as an axis
+/// named `name`.
 fn defaults(name: &'static str, by: bool) -> Choices<Call> {
     let mut axis = Choices::new(name);
     for (id, method) in methods("method", by).iter() {
@@ -324,7 +326,7 @@ fn defaults(name: &'static str, by: bool) -> Choices<Call> {
     axis
 }
 
-/// What a cell asks: one call of an exponentially weighted method, at a place.
+/// What a cell asks: one call of an exponentially weighted method, in a context.
 #[derive(Debug, Clone)]
 struct Spec {
     call: Call,
@@ -333,7 +335,7 @@ struct Spec {
     form: Form,
     /// The key of a method of `_by`, and how it is given.
     by: Option<(Column, Form)>,
-    /// The text the half-life of a method of `_by` is written as.
+    /// The duration string the half-life of a method of `_by` is written as.
     half_life: String,
     stand: Stand,
 }
@@ -376,7 +378,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     Ok(chain(start, links))
 }
 
-/// The case of the cell: the expression at its place, on a table of the columns the cell holds.
+/// The case of the cell: the expression in its context, on a table of the columns the cell holds.
 fn case_of(spec: &Spec) -> Result<Case, String> {
     let held = expression(spec)?;
     let mut labels = vec![spec.receiver.label.as_str()];
@@ -471,10 +473,10 @@ fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
 }
 
 /// Why the grids that cross the decay and the settings stand in a select only.
-const SELECT_ONLY_SETTINGS: &str = "every setting is crossed in a select only: a place does not \
-     read a setting differently, except that Polars may not evaluate a call at a place, and the \
-     refusals of the decay are Python's, whatever the place; the grids of every place cross each \
-     method with its defaults";
+const SELECT_ONLY_SETTINGS: &str = "every setting is crossed in a select only: a context does not \
+     read a setting differently, except that Polars may not evaluate a call in a context, and the \
+     refusals of the decay are Python's, whatever the context; the grids of every context cross \
+     each method with its defaults";
 
 /// The grid of the decay of each method over the rows, over every receiver.
 fn decays_grid() -> Verdicts<Outcome> {
@@ -567,7 +569,7 @@ fn half_lives_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of every place, over every receiver and each method over the rows with its defaults.
+/// The grid of every context, over every receiver and each method over the rows with its defaults.
 fn places_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("ewm-places")
@@ -584,7 +586,8 @@ fn places_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of every place, over every receiver and each method of `_by` with its half-life, given
+/// The grid of every context, over every receiver and each method of `_by` with its half-life,
+/// given
 /// a key of one class.
 fn by_places_grid() -> Verdicts<Outcome> {
     let question = question();
@@ -602,8 +605,8 @@ fn by_places_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The receivers whose plan and rows Polars 2.2.0 gives as two dtypes, which the walk reports as
-/// the refusal at the rows.
+/// The receivers whose result Polars 2.2.0 gives one dtype at schema resolution and another at
+/// execution, which the walk reports as the refusal at execution.
 const PLANNED_AS_ITS_OWN: [&str; 11] = [
     "Date",
     "Datetime(ms)",
@@ -641,21 +644,22 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::BuildRefusesOnly,
                 Pattern::new(),
-                "the catalogue holds a whole number typed in to the range the parameter of Python's \
-                 binding takes, a count of samples below nothing or past the width of its unsigned \
-                 number, and refuses one outside it when it builds the step, as Python does; the \
-                 walk reads no value typed in (#259)",
+                "the catalogue holds an integer literal to the range the parameter of Python's \
+                 binding takes, a negative count of samples or one past the width of its unsigned \
+                 integer, and refuses one outside it when it builds the step, as Python does; the \
+                 walk reads no value of a literal (#259)",
             )
             .saying("takes an integer `"),
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().one_of("receiver", PLANNED_AS_ITS_OWN),
-                "Polars 2.2.0 plans the mean and the sum of a date, a moment, a time, a length of \
-                 time, text and nulls, and the standard deviation and the variance of all but a \
-                 length of time, as the dtype of what they follow and runs them as floats of 64 \
-                 bits, so that its plan and its rows disagree, which the walk reports as the \
-                 refusal at the rows, as it does where Polars works out a schema of another dtype \
-                 than the rows give: stricter by design, and a candidate to report to Polars",
+                "Polars 2.2.0 resolves the mean and the sum of a date, a datetime, a time, a \
+                 duration, a string and nulls, and the standard deviation and the variance of all \
+                 but a duration, to the dtype of what they follow at schema resolution and \
+                 executes them as floats of 64 bits, so that its schema and its result disagree, \
+                 which the walk reports as the refusal at execution, as it does where Polars \
+                 resolves a schema of another dtype than execution gives: stricter by design, and \
+                 a candidate to report to Polars",
             )
             .saying("and the rows give Float"),
             Known::new(
@@ -674,7 +678,7 @@ fn known() -> Vec<Known<Kind>> {
                         ],
                     ),
                 "Polars does not resolve the dtype of what a sort key or a join key follows, so it \
-                 sorts by the standard deviation or the variance of a length of time, which it \
+                 sorts by the standard deviation or the variance of a duration, which it
                  refuses as a value of a select, where the walk refuses it by the tables: stricter \
                  by design",
             )
@@ -720,15 +724,15 @@ fn known() -> Vec<Known<Kind>> {
                  of the key, whose count the data decide: the walk refuses by the row the tables \
                  measured, in which the key and the values of a group differ in length, where \
                  Polars takes the key beside the values of the world's table; the rows decide it \
-                 and the walk reads none",
+                 and the walk reads no row",
             )
             .saying("have different lengths"),
             Known::new(
                 Kind::CannotTellPolarsAllows,
                 Pattern::new().is("by form", "an open number"),
-                "a whole number typed in without a dtype is a key whose dtype the walk leaves not \
-                 known, so it cannot tell what a half-life is read of it, where Polars reads it as a \
-                 whole number of 32 bits (#227)",
+                "an integer literal without an explicit dtype is a key whose dtype the walk leaves \
+                 not known, so it cannot tell what a half-life is read of it, where Polars infers \
+                 it as Int32 (#227)",
             )
             .saying("the dtype of an argument of"),
         ]
