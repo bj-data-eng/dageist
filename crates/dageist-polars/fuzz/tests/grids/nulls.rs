@@ -1,8 +1,8 @@
-//! A comparison of a column of whole numbers with a literal, missing values compared too, as a
-//! join's key: the walk refuses a key that is not elementwise where Polars does.
+//! A comparison of a column of integers with a literal, nulls compared too, as a join's key: the
+//! walk refuses a key that is not elementwise where Polars does.
 //!
-//! Every class of whole numbers, every comparison of the catalogue given a literal on either side,
-//! and every literal at the edges with every dtype, Polars as the oracle. The comparison is cast
+//! Every class of integers, every comparison of the catalogue given a literal on either side, and
+//! every literal at the edges with every dtype, Polars as the oracle. The comparison is cast
 //! to `Int64` on each side. The original grid of `eq_missing` and `ne_missing` holds the same
 //! comparison on the left and an `Int64` column on the right.
 
@@ -108,9 +108,9 @@ fn known_literal_casts() -> Known<Kind> {
     Known::new(
         Kind::BuildRefusesOnly,
         Pattern::new(),
-        "the value does not fit the dtype it is given, or is a text given Boolean, so the \
-         catalogue builds no literal to compare and the step engine refuses the step before \
-         the walk is asked (#225)",
+        "the value does not fit the dtype it is given, or is a string given Boolean, so the \
+         catalogue builds no literal to compare and the step engine refuses the step before the \
+         walk is asked (#225)",
     )
     .saying_one_of(&["conversion from", "casting from", "cannot cast "])
 }
@@ -133,10 +133,10 @@ fn known() -> Vec<Known<Kind>> {
                     "Expr.is_between(upper_bound)",
                 ],
             ),
-            "a column compared with a null given a dtype, by a comparison that does not compare \
-             missing values, is folded by Polars into a null, which leaves the key no elementwise \
-             one; the rule key-is-elementwise refuses a column compared with a null typed without \
-             a dtype and not one given a dtype (#228)",
+            "a column compared with a null with an explicit dtype, by a comparison that does not \
+             compare nulls, is folded by Polars into a null, which leaves the key not elementwise; \
+             the rule key-is-elementwise refuses a column compared with a null literal without an \
+             explicit dtype and not one with an explicit dtype (#228)",
         )
         .saying("must be elementwise"),
         Known::new(
@@ -184,9 +184,9 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::SetAside,
             Pattern::new(),
-            "Polars refuses to compare the two dtypes at all, a text or a date typed in with a \
-             column of whole numbers, which the grid of comparisons with a literal judges; this \
-             grid asks only whether the key is elementwise",
+            "Polars refuses to compare the two dtypes at all, a string or a date literal with a \
+             column of integers, which the grid of comparisons with a literal judges; this grid \
+             asks only whether the key is elementwise",
         )
         .saying_one_of(&[
             "cannot compare string with numeric",
@@ -271,7 +271,7 @@ fn original_literals() -> Choices<Literal> {
             if word.is_none() && matches!(value, Written::Text(_)) {
                 literals = literals.leave_out(
                     value.label(),
-                    "the original grid uses text as the spelling of a typed number or flag",
+                    "the original grid uses a string as the spelling of a number or a Boolean with an explicit dtype",
                 );
                 continue;
             }

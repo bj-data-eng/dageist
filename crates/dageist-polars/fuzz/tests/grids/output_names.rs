@@ -1,76 +1,80 @@
 //! `Expr.alias` and the methods of `Expr.name`, held to Polars over grids, both ways, with the
-//! names and dtypes each plans.
+//! names and dtypes each resolves to.
 //!
 //! What Python does before it asks Polars, as `expr/expr.py` and `expr/name.py` of the release read:
 //!
-//! - `alias(name)` is the native `alias` of the text, and every method of `name` but two is the
+//! - `alias(name)` is the native `alias` of the string, and every method of `name` but two is the
 //!   native method of the same name: `keep`, `prefix`, `suffix`, `to_lowercase`, `to_uppercase`,
 //!   `replace(pattern, value, literal)`, `prefix_fields` and `suffix_fields`. `strip_prefix` and
 //!   `strip_suffix` are `name.map` of a function that calls `str.removeprefix` or
 //!   `str.removesuffix` on the root name, which a document holds as the same function in Rust;
-//! - Polars gives each column an expression writes the name its first column read, or the name of
-//!   the literal or the count it starts from, then what a name method or `alias` does to it, where
-//!   the method that came last decides: `col("a").alias("b").name.prefix("p_")` is `p_b`,
+//! - Polars gives each column an expression writes the name of its first column read, or the name
+//!   of the literal or the count it begins with, then what a `name` method or `alias` does to it,
+//!   where the method that came last decides: `col("a").alias("b").name.prefix("p_")` is `p_b`,
 //!   `col("a").name.prefix("p_").alias("b")` is `b`, and `name.keep` writes the name of the first
-//!   column the expression reads, which it refuses to find in an expression that reads none.
+//!   column the expression reads, which it refuses to find in an expression that reads no column.
 //!
 //! What the grids cross:
 //!
-//! - every method on a column of every class, with the texts that read the name of the column (none,
-//!   the start of it, a text it does not hold), on three tables (three rows with a null among them,
-//!   no rows, every column all null), in each of Polars' engines, holding the names and the dtype in
-//!   full that the walk gives to what Polars plans;
-//! - every method with every text, on a column of whole numbers and on a struct, which holds the
-//!   texts that meet the characters of a name, a regular expression and a replacement, with the
-//!   flag `literal` unset, true and false;
-//! - `replace` with patterns that match nothing, the name, a part of it, every character, a group and
-//!   a pattern Polars cannot read, and values that name a group, a number of one, a dollar sign;
-//! - every method at the start of an expression that gives one column, several (names, a name and
-//!   `more_names`, a name written twice, a pattern that picks one, several and none), a literal, a
-//!   count and a call that names its result (`polars.struct`, a range, a reading of a field of a
-//!   struct, an unnest), and at each start whose first column read depends on the order Polars reads
-//!   an expression in: a condition with the column in its value, its other value, its predicate and
-//!   its last predicate, one whose predicate is a constraint, a sum, a coalesce, a maximum, a
-//!   duration, a datetime and a window with their keywords written out of the order the catalogue
-//!   declares them in, and a call given two names of one `col`, where the calls that make one
-//!   function of every column they are given (the horizontal ones, `coalesce`, the concatenations
-//!   and `struct`) write one column and the others, an operator, an angle, a correlation and a
-//!   format, write each; the starts of a filter by a keyword constraint are in the axis too, which
-//!   the walk refuses, so they are held to that and no name of them is compared;
-//! - a name method followed by another call, by a name method and by `alias`, and `alias` followed
-//!   by each of them, with `keep` among them; a strip after a name that holds the text it takes off
-//!   twice, and a change of case after an alias of a letter that changes with it (a sharp s, a
-//!   capital sigma that ends a word and a capital i with a dot), on a column of whole numbers and a
-//!   struct;
-//! - every method in every place an expression stands: a select, a filter, a sort, a join's key,
-//!   the key and the aggregates of a group by, a `having`, and inside another expression, on a
-//!   column of whole numbers and a struct, the names compared at each of them;
+//! - every method on a column of every class, with the strings that read the name of the column
+//!   (none, the prefix of it, a string it does not hold), on three tables (three rows with a null
+//!   among them, zero rows, every column all null), in the in-memory and the streaming engine,
+//!   holding the names and the dtype in full that the walk gives to what Polars resolves;
+//! - every method with every string, on a column of integers and on a struct, which holds the
+//!   strings that meet the characters of a name, a regular expression and a replacement, with the
+//!   Boolean parameter `literal` unset, true and false;
+//! - `replace` with patterns that match no character, the name, a part of it, every character, a
+//!   group and a pattern Polars cannot parse, and values that name a group, a number of one, a
+//!   dollar sign;
+//! - every method after a base expression that gives one column, several (names, a name and
+//!   `more_names`, a name written twice, a pattern that selects one, several and none), a literal,
+//!   a count and a call that names its result (`polars.struct`, a range, a read of a field of a
+//!   struct, an unnest), and after each base expression whose first column read depends on the
+//!   order Polars reads an expression in: a condition with the column in its value, its other
+//!   value, its predicate and its last predicate, one whose predicate is a constraint, a sum, a
+//!   coalesce, a maximum, a duration, a datetime and a window with their keywords written out of
+//!   the order the catalogue declares them in, and a call given two names of one `col`, where the
+//!   calls that make one function of every column they are given (the horizontal ones, `coalesce`,
+//!   the concatenations and `struct`) write one column and the others, an operator, an angle, a
+//!   correlation and a format, write each; the base expressions of a filter by a keyword constraint
+//!   are in the axis too, which the walk refuses, so they are held to that and no name of them is
+//!   compared;
+//! - a `name` method followed by another call, by a `name` method and by `alias`, and `alias`
+//!   followed by each of them, with `keep` among them; a strip after a name that holds the string
+//!   it removes twice, and a change of case after an alias of a letter that changes with it (a
+//!   sharp s, a capital sigma that ends a word and a capital i with a dot), on a column of integers
+//!   and a struct;
+//! - every method in every context: a select, a filter, a sort, a join's key, the key and the
+//!   aggregates of a group by, a `having`, and inside another expression, on a column of integers
+//!   and a struct, the names compared in each of them;
 //! - `alias` and the methods of `name` in a join's key, on the left, on the right, on both and in
-//!   `on`, after a start, after a name method, before one and inside a longer chain, on a column of
-//!   whole numbers, one of text and a struct, where the walk's refusal of an alias is held to be the
-//!   rule `alias-is-no-join-key`'s, and a key repeated by every start, which Polars refuses as a pair
-//!   made twice;
+//!   `on`, after a base expression, after a `name` method, before one and inside a longer
+//!   expression, on a column of integers, one of strings and a struct, where the walk's refusal of
+//!   an alias is held to be the rule `alias-is-no-join-key`'s, and a key repeated by every base
+//!   expression, which Polars refuses as a pair made twice;
 //! - `prefix_fields` and `suffix_fields` of a struct of one field of every class, of two and of a
 //!   struct that holds a struct, followed by the read of a field, the old and the new name;
-//! - two items of a select that write one name, which stays with #161, and the same two items
-//!   with different names and with an alias that removes the repeat.
+//! - two items of a select that write one name, which stays with #161, and the same two items with
+//!   different names and with an alias that removes the repeat.
 //!
 //! What the axes leave out, and why, each on its axis and named in the tally:
 //!
 //! - `name.map` and `name.map_fields` take a Python function, so a document holds neither;
-//! - `polars.all`, `first`, `last` and `exclude` are no entries of the catalogue, so no start gives
-//!   every column of a table, and a selector of columns by their dtype is none either;
-//! - a quick run keeps one column of each kind of class for the grids that cross the classes, which
-//!   holds where the unit, zone, precision or scale of a column changes nothing a name method does:
-//!   it reads the name and, of the dtype, the fields of a struct, which the grids that cross a struct
-//!   cross it with every class of field;
-//! - the place `join_right` is left out of the grid of the places, where a join's left key stands on
-//!   both sides: the grid of a join's keys holds a key in `right_on` alone;
-//! - the names a step writes are compared for the expressions of each place, a select, a filter, a
-//!   sort, a join's key, a group's key and its aggregates and `having`, as the walk and Polars give
-//!   them to the expression apart from the name a step gives its item; a step that keeps the columns
-//!   it is given, or writes a group's keys beside its aggregates, is held to what it allows and
-//!   refuses, and to the names of each expression a chain gives at its start and after each link.
+//! - `polars.all`, `first`, `last` and `exclude` are no entries of the catalogue, so no base
+//!   expression gives every column of a table, and no selector of columns by their dtype does
+//!   either;
+//! - a quick run keeps one column of each group of classes for the grids that cross the classes,
+//!   which holds where the time unit, time zone, precision or scale of a column changes nothing a
+//!   `name` method does: it reads the name and, of the dtype, the fields of a struct, which the
+//!   grids that cross a struct cross it with every class of field;
+//! - the context `join_right` is left out of the grid of the contexts, where a join's left key
+//!   stands on both sides: the grid of a join's keys holds a key in `right_on` alone;
+//! - the names a step writes are compared for the expressions of each context, a select, a filter,
+//!   a sort, a join's key, a group's key and its aggregates and `having`, as the walk and Polars
+//!   give them to the expression apart from the name a step gives its item; a step that keeps the
+//!   columns it is given, or writes a group's keys beside its aggregates, is held to what it allows
+//!   and refuses, and to the names each expression gives after its base expression and after each
+//!   method.
 
 use dageist_catalog::allowed::{Context, Outer, Representative};
 use dageist_engine_contract::{RefusalSource, Rule};
@@ -87,17 +91,17 @@ use serde_json::{Value, json};
 
 use super::rolling::{NO_CLASS, known_unbuildable};
 
-/// A text a call is given, as it stands to the name of the column it meets.
+/// A string a call is given, as it stands to the name of the column it meets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Text {
     Empty,
-    /// The first two characters of the name, which the name starts with.
+    /// The first two characters of the name, which are its prefix.
     StartOfName,
-    /// The last character of the name, which the name ends with.
+    /// The last character of the name, which is its suffix.
     EndOfName,
     /// The whole name.
     WholeName,
-    /// A text the name does not hold.
+    /// A string the name does not hold.
     NotInName,
     /// A letter that is no ASCII, which changes with the case.
     NonAscii,
@@ -147,12 +151,12 @@ impl Text {
     }
 }
 
-/// How the pattern of `replace` is typed.
+/// How the pattern of `replace` is written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Patterned {
-    /// A text as it is, where it is a pattern and where it is plain text.
+    /// A string as it is, where it is a pattern and where it is a literal string.
     Text(Text),
-    /// A pattern that Polars cannot read.
+    /// A pattern that Polars cannot parse.
     Unclosed,
     /// A group around every character, which a value reads back.
     Group,
@@ -180,7 +184,7 @@ impl Patterned {
     }
 }
 
-/// How the value `replace` writes in place of a match is typed.
+/// How the value `replace` writes in place of a match is written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Written {
     Text(Text),
@@ -241,7 +245,7 @@ impl Naming {
         }
     }
 
-    /// The call, with the texts that read `name`.
+    /// The call, with the strings that read `name`.
     fn call(&self, name: &str) -> Value {
         let arguments = match self {
             Self::Alias(text) => json!({ "name": string(&text.of(name)) }),
@@ -304,7 +308,7 @@ impl Naming {
     }
 }
 
-/// The methods of `name`, each with the texts `texts`, and `alias` with them.
+/// The methods of `name`, each with the strings `texts`, and `alias` with them.
 fn namings(texts: &[Text], with_replace: bool) -> Vec<Naming> {
     let mut calls = vec![Naming::Keep, Naming::ToLowercase, Naming::ToUppercase];
     for text in texts {
@@ -377,7 +381,7 @@ fn engines() -> Choices<Engine> {
     )
 }
 
-/// Where the chain of a cell starts.
+/// The base expression of a cell.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Start {
     /// The column of the cell.
@@ -386,19 +390,19 @@ enum Start {
     TwoNames,
     /// The column of the cell, and the helper `k` as `more_names`.
     MoreNames,
-    /// A pattern that picks the column of the cell and no other.
+    /// A pattern that selects the column of the cell and no other.
     PatternOfOne,
-    /// A pattern that picks the column of the cell and the helper `k`.
+    /// A pattern that selects the column of the cell and the helper `k`.
     PatternOfSeveral,
-    /// A pattern that picks no column.
+    /// A pattern that selects no column.
     PatternOfNone,
-    /// A number typed in.
+    /// A numeric literal.
     Literal,
-    /// A text typed in.
+    /// A string literal.
     LiteralText,
     /// The count of the rows.
     Len,
-    /// The whole numbers from 0 to 3.
+    /// The integers from 0 to 3.
     Range,
     /// A struct of the column of the cell and of `k`.
     Struct,
@@ -419,11 +423,11 @@ enum Start {
     LastPredicateColumn,
     /// `when(n=1).then(1).otherwise(2)`: the column read is the key of a constraint.
     ConstraintOnly,
-    /// `when(f, n=1).then(1).otherwise(2)`: a flag beside a constraint.
+    /// `when(f, n=1).then(1).otherwise(2)`: a Boolean beside a constraint.
     FlagAndConstraint,
     /// `lit(1).filter(true, m=1)`: the key of a constraint is the only column read.
     NumberFilteredByConstraint,
-    /// `lit(1).filter(f, m=1)`: a flag beside a constraint.
+    /// `lit(1).filter(f, m=1)`: a Boolean beside a constraint.
     NumberFilteredByFlagAndConstraint,
     /// `column.filter(true, m=1)`: the column filtered.
     ColumnFilteredByConstraint,
@@ -644,7 +648,7 @@ impl Start {
         ("a text formatted of two names", Self::Nested(Nest::Format)),
     ];
 
-    /// The start and the links that follow it.
+    /// The base expression and the methods that follow it.
     fn start(&self, held: &Column) -> (Value, Vec<Value>) {
         let name = held.name.as_str();
         match self {
@@ -828,9 +832,9 @@ impl Start {
 
 impl Nest {
     /// The column read beside the column of the cell in the one `col`, which a dtype of its own
-    /// that the call accepts beside the first: a whole number for the numeric calls, a flag for
-    /// `all` and `any`, and a text for the two calls that write one, where the pair of a number and
-    /// a text is the case they are held for.
+    /// that the call accepts beside the first: an integer for the numeric calls, a Boolean for
+    /// `all` and `any`, and a string for the two calls that write one, where the pair of a number
+    /// and a string is the case they are held for.
     const fn partner(self) -> &'static str {
         match self {
             Self::AllHorizontal | Self::AnyHorizontal => "f",
@@ -907,7 +911,7 @@ fn when_by(predicates: Vec<Value>, constraints: Vec<(&str, Value)>) -> Value {
     call("polars.when", arguments)
 }
 
-/// A whole number of 64 bits typed in, whose dtype the walk knows.
+/// An `Int64` literal, whose dtype the walk knows.
 fn typed(number: i64) -> Value {
     chain(typed_start(number), Vec::new())
 }
@@ -939,7 +943,7 @@ fn is_null(name: &str) -> Value {
     column_then(name, vec![call("Expr.is_null", json!({}))])
 }
 
-/// The flag `true`, typed in.
+/// The Boolean literal `true`.
 fn true_flag() -> Value {
     chain(
         call("polars.lit", json!({ "value": { "flag": true } })),
@@ -971,7 +975,7 @@ struct Point {
     base: Option<DataFrame>,
     start: Option<Start>,
     calls: Vec<Naming>,
-    /// What follows the calls, as a link of the catalogue's.
+    /// What follows the calls, as a method of the catalogue's.
     after: Vec<Value>,
     table: Option<Table>,
     engine: Option<Engine>,
@@ -1024,8 +1028,8 @@ fn question_of(point: &Point) -> Question {
         .map_or_else(question, |engine| question().on(engine))
 }
 
-/// Judges the cell, and holds the dtype in full that the walk gives to what Polars plans where the
-/// expression stands in a select and both allow it.
+/// Judges the cell, and holds the dtype in full that the walk gives to what Polars resolves where
+/// the expression stands in a select and both allow it.
 fn judged(point: &Point) -> Judged<Outcome> {
     let built = case(point);
     let select = point
@@ -1085,14 +1089,14 @@ fn every_method_of_a_name_on_a_column_of_every_class_is_what_polars_says() {
 }
 
 // ---------------------------------------------------------------------------
-// every text
+// every string
 
 /// Whether the column is the struct of the world, whose label is the dtype it holds.
 fn is_a_struct(held: &Column) -> bool {
     held.class == Some(Representative::Struct)
 }
 
-/// The column of whole numbers and the struct of the world.
+/// The column of integers and the struct of the world.
 fn numbers_and_a_struct(name: &'static str, reason: &'static str) -> Choices<Column> {
     World::get().columns(name).keep_unless(|label, held| {
         (label != "Int64" && !is_a_struct(held)).then(|| reason.to_owned())
@@ -1102,8 +1106,8 @@ fn numbers_and_a_struct(name: &'static str, reason: &'static str) -> Choices<Col
 fn two_columns() -> Choices<Column> {
     World::get().columns("column").keep_unless(|label, held| {
         (label != "Int64" && !is_a_struct(held)).then(|| {
-            "the texts are crossed with a column of whole numbers, which every method takes, and \
-             with a struct, which the methods of fields take: the other classes read the name alone"
+            "the strings are crossed with a column of integers, which every method takes, and with \
+             a struct, which the methods of fields take: the other classes read the name alone"
                 .to_owned()
         })
     })
@@ -1196,7 +1200,7 @@ fn replace_of_a_pattern_and_a_value_is_what_polars_says() {
 }
 
 // ---------------------------------------------------------------------------
-// the starts
+// the base expressions
 
 fn start_verdicts() -> Verdicts<Outcome> {
     let calls = namings(&[Text::StartOfName, Text::NotInName], false)
@@ -1212,7 +1216,7 @@ fn start_verdicts() -> Verdicts<Outcome> {
             World::get()
                 .columns("column")
                 .keep_unless(|label, _| (label != "Int64").then(|| {
-                    "the start decides the name and the columns, and the class of the column stands in for the others".to_owned()
+                    "the base expression decides the name and the columns, and the class of the column stands in for the others".to_owned()
                 })),
             |point, held| {
                 point.column = Some(held.clone());
@@ -1232,8 +1236,8 @@ fn concat_calls() -> Vec<Naming> {
     namings(&[Text::StartOfName], false)
 }
 
-/// A concatenation of lists, where the columns of the receiver or of the argument are several: Polars
-/// makes one column of them, named for the first, which `keep` goes back to.
+/// A concatenation of lists, where the columns of the receiver or of the argument are several:
+/// Polars makes one column of them, named for the first, which `keep` goes back to.
 fn concat_verdicts() -> Verdicts<Outcome> {
     Grid::<Point>::new("output-names-concat-links")
         .axis(list_classes(), |point, held| {
@@ -1263,14 +1267,14 @@ fn a_list_concatenation_of_several_columns_is_named_as_polars_names_it() {
 
 /// The lists and the arrays of the world, each of which stands for the columns of its dtype in a
 /// concatenation. No list or array of the world is left out: a cell compares the names of the
-/// columns, which do not depend on the dtype of the elements, and the walk gives the concatenation
-/// of several columns no dtype. Polars 2.2.0 plans the receiver, argument and condition shapes for
-/// every one of them. It refuses the literal shape, `lit(1).implode().list.concat(col(a, b))` with
-/// the literal an `Int64`, wherever it finds no supertype of the literal's dtype and what the
-/// columns hold, which is so of every array and of no list of the world. It refuses `prefix_fields`
-/// and `suffix_fields` in every shape, as a concatenation gives no struct. A cell Polars refuses is
+/// columns, which do not depend on the inner dtype, and the walk gives the concatenation of several
+/// columns no dtype. Polars 2.2.0 resolves the receiver, argument and condition shapes for every
+/// one of them. It refuses the literal shape, `lit(1).implode().list.concat(col(a, b))` with the
+/// literal an `Int64`, wherever it finds no supertype of the literal's dtype and what the columns
+/// hold, which is so of every array and of no list of the world. It refuses `prefix_fields` and
+/// `suffix_fields` in every shape, as a concatenation gives no struct. A cell Polars refuses is
 /// "the walk cannot tell, Polars refuses" and compares no name. A column that is neither a list nor
-/// an array has nothing for the call to concatenate.
+/// an array has no list for the call to concatenate.
 fn list_classes() -> Choices<Column> {
     World::get()
         .columns_of_run("column")
@@ -1286,10 +1290,10 @@ fn list_classes() -> Choices<Column> {
 
 /// The column of the cell, a list or an array, beside the helpers, and after it two copies of it,
 /// named `first_of_<name>` and `second_of_<name>`. The three lists of a cell share one dtype: a mix
-/// of element dtypes changes the dtype Polars gives the concatenation, or has Polars refuse it
-/// where it finds no supertype of the dtypes or cannot cast one list to the dtype of another, and
-/// never changes a name, and the walk gives the concatenation of several columns no dtype (#419),
-/// so nothing the grid judges is lost.
+/// of inner dtypes changes the dtype Polars gives the concatenation, or has Polars refuse it where
+/// it finds no supertype of the dtypes or cannot cast one list to the dtype of another, and never
+/// changes a name, and the walk gives the concatenation of several columns no dtype (#419), so the
+/// grid loses no judgement.
 fn with_two_lists_beside(held: &Column) -> DataFrame {
     let (first, second, _) = ConcatShape::names_of(held);
     let mut frame = World::get().of(&[held.label.as_str()]);
@@ -1328,7 +1332,7 @@ fn every_start_of_an_expression_is_named_as_polars_names_it() {
 // ---------------------------------------------------------------------------
 // a call after
 
-/// What follows a call of a name: another call, or none.
+/// What follows a call of a name: another call, or no call.
 fn followers() -> Choices<Vec<Naming>> {
     let some = [Text::StartOfName, Text::NotInName];
     let mut axis: Vec<(String, Vec<Naming>)> = vec![("nothing".to_owned(), Vec::new())];
@@ -1352,7 +1356,7 @@ fn followers() -> Choices<Vec<Naming>> {
     }
     axis.push(("keep".to_owned(), vec![Naming::Keep]));
     axis.push(("to_uppercase".to_owned(), vec![Naming::ToUppercase]));
-    // A text a name holds twice loses it once to a strip, and a letter that changes with the case
+    // A string a name holds twice loses it once to a strip, and a letter that changes with the case
     // changes it by the characters, not by the bytes, in the name an alias wrote.
     axis.push((
         "strip_prefix of the start of the name".to_owned(),
@@ -1376,7 +1380,7 @@ fn followers() -> Choices<Vec<Naming>> {
     Choices::of("then", axis)
 }
 
-/// The calls that go on from a name's, which meet the value the chain gives.
+/// The calls that go on from a name's, which meet the value the expression gives.
 fn goes_on() -> Choices<Vec<Value>> {
     Choices::of(
         "after",
@@ -1399,7 +1403,7 @@ fn chain_verdicts() -> Verdicts<Outcome> {
         .axis(
             numbers_and_a_struct(
                 "column",
-                "the chain reads the name and the dtype of a column of whole numbers, and the fields of a struct",
+                "the expression reads the name and the dtype of a column of integers, and the fields of a struct",
             ),
             set_column,
         )
@@ -1417,7 +1421,7 @@ fn a_call_after_a_name_method_is_named_as_polars_names_it() {
 }
 
 // ---------------------------------------------------------------------------
-// where an expression stands
+// the context an expression stands in
 
 fn place_verdicts() -> Verdicts<Outcome> {
     let calls = namings(&[Text::StartOfName], false);
@@ -1425,7 +1429,7 @@ fn place_verdicts() -> Verdicts<Outcome> {
         .axis(
             numbers_and_a_struct(
                 "column",
-                "where an expression stands is decided by its dtype and the calls, and a column of whole numbers and a struct hold both",
+                "the context an expression stands in is decided by its dtype and the calls, and a column of integers and a struct hold both",
             ),
             set_column,
         )
@@ -1450,7 +1454,7 @@ fn a_name_method_in_every_place_an_expression_stands_is_what_polars_says() {
 enum Shape {
     /// One field of the class of the cell.
     OneField,
-    /// The field of the class of the cell and a text.
+    /// The field of the class of the cell and a string field.
     TwoFields,
     /// A struct of the one field.
     Nested,
@@ -1568,8 +1572,8 @@ fn field_verdicts() -> Verdicts<Outcome> {
         .judge(judged_struct)
 }
 
-/// Judges a cell whose chain starts at the struct column `s`: the unnest the start stands for is
-/// left out, and a name method follows the column.
+/// Judges a cell whose expression begins with the struct column `s`: the unnest the base expression
+/// stands for is left out, and a `name` method follows the column.
 fn judged_struct(point: &Point) -> Judged<Outcome> {
     let mut point = point.clone();
     point.start = None;
@@ -1669,7 +1673,7 @@ fn two_items_that_write_one_name_are_what_polars_says() {
 // ---------------------------------------------------------------------------
 // a join's keys
 
-/// A call a key of a join holds, after its start.
+/// A call a key of a join holds, after its base expression.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Link {
     Name(Naming),
@@ -1689,7 +1693,7 @@ impl Link {
     }
 }
 
-/// The calls a key holds after its start.
+/// The calls a key holds after its base expression.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct KeyShape(Vec<Link>);
 
@@ -1792,9 +1796,9 @@ struct JoinPoint {
     base: Option<DataFrame>,
     shape: Option<KeyShape>,
     keys: Option<Keys>,
-    /// The start of the second key of a pair, where the cell holds two.
+    /// The base expression of the second key of a pair, where the cell holds two.
     start: Option<Start>,
-    /// What follows the second key's start.
+    /// What follows the second key's base expression.
     after: Vec<Link>,
 }
 
@@ -1882,7 +1886,7 @@ fn join_key_verdicts() -> Verdicts<Outcome> {
             .leave_out(
                 "every other class",
                 "a key is a name and calls that no class changes; the classes a join can pair and \
-                 whose refusals differ are a number, a text and a struct, and the grids of the \
+                 whose refusals differ are a number, a string and a struct, and the grids of the \
                  join keys hold the rest",
             ),
             |point, held| {
@@ -1922,7 +1926,7 @@ fn join_pair_verdicts() -> Verdicts<Outcome> {
         .axis(
             starts().keep_unless(|label, _| {
                 (label == "a text typed in").then(|| {
-                    "its key is a text where the key it is paired with is a whole number, which \
+                    "its key is a string where the key it is paired with is an integer, which \
                      Polars refuses as a join of two dtypes whatever the names, and this grid \
                      holds the names of the keys"
                         .to_owned()
@@ -1946,7 +1950,8 @@ fn join_pair_verdicts() -> Verdicts<Outcome> {
         .judge(|point| question().judge(join_pair_case(point)))
 }
 
-/// The join whose second pair is a key of the start and what follows it, against the column.
+/// The join whose second pair is a key of the base expression and what follows it, against the
+/// column.
 fn join_pair_case(point: &JoinPoint) -> Result<Case, String> {
     let held = point.column.clone().ok_or("no column")?;
     let base = point.base.as_ref().ok_or("no table")?;
@@ -1981,14 +1986,14 @@ fn known() -> Vec<Known<Kind>> {
         Kind::CannotTellPolarsAllows,
         Pattern::new().one_of("column", NO_CLASS),
         "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell what a \
-         call on one of them gives, where Polars allows the calls it can make of them (#237)",
+         call on one of them gives, where Polars allows the calls it can make on them (#237)",
     )
     .saying("is not known")
     .shared()]);
     known
 }
 
-/// The calls of `replace` whose pattern is read as a regular expression or whose value names a group.
+/// The calls of `replace` whose pattern is a regular expression or whose value names a group.
 fn known_regular_expressions() -> Vec<Known<Kind>> {
     let mut known = known();
     known.push(
@@ -2016,8 +2021,8 @@ fn known_regular_expressions() -> Vec<Known<Kind>> {
     known
 }
 
-/// The calls of `replace` of the texts, where the column that stands in is a struct, whose name holds a
-/// character the walk does not read as plain text.
+/// The calls of `replace` of the strings, where the column that stands in is a struct, whose name
+/// holds a character the walk does not take as a literal string.
 fn known_regular_expressions_of_texts() -> Vec<Known<Kind>> {
     let mut known = known_regular_expressions();
     known.push(
@@ -2028,16 +2033,16 @@ fn known_regular_expressions_of_texts() -> Vec<Known<Kind>> {
                 .contains_one_of("call", ["the whole name"])
                 .contains_one_of("call", [", literal unset", ", literal false"])
                 .one_of("column", ["Struct(x: Int64, y: String)"]),
-            "the name of the column of structs holds a colon, which the walk does not read as plain \
-             text in a pattern, so it gives no name to what follows a `replace` of the whole of it, \
-             where Polars names it (#420)",
+            "the name of the column of structs holds a colon, which the walk does not read as a \
+             literal string in a pattern, so it gives no name to what follows a `replace` of the \
+             whole of it, where Polars names it (#420)",
         )
         .saying("the names the expression gives are not known"),
     );
     known
 }
 
-/// The starts that name several columns, which the walk gives no dtype.
+/// The base expressions that name several columns, which the walk gives no dtype.
 fn known_several_columns() -> Vec<Known<Kind>> {
     let mut known = known();
     known.push(
@@ -2052,9 +2057,10 @@ fn known_several_columns() -> Vec<Known<Kind>> {
                     "the fields of a struct, unnested",
                 ],
             ),
-            "a start that names several columns or unnests the fields of a struct gives the walk \
-             each name, which the grid holds to the names Polars plans, and no dtype, so it asks no \
-             method from there on, where Polars plans the method on each column it gives (#419)",
+            "a base expression that names several columns or unnests the fields of a struct gives \
+             the walk each name, which the grid holds to the names Polars resolves, and no dtype, \
+             so it asks no method from there on, where Polars resolves the method on each column \
+             it gives (#419)",
         )
         .saying("the dtype of the expression before"),
     );
@@ -2082,10 +2088,10 @@ fn known_several_columns() -> Vec<Known<Kind>> {
                     "a number added to two names",
                 ],
             ),
-            "a call given the several columns of one `col` as an input has no dtype for that input in \
-             the walk, which names what it gives where it can and asks nothing of the call from \
-             there on, where Polars plans the call, which it makes of every column the input \
-             expands into or of all of them at once (#419)",
+            "a call given the several columns of one `col` as an input has no dtype for that input \
+             in the walk, which names what it gives where it can and asks no question of the call \
+             from there on, where Polars resolves the call, which it makes of every column the \
+             input expands into or of all of them at once (#419)",
         )
         .saying_one_of(&[
             "the dtype of an argument",
@@ -2095,7 +2101,7 @@ fn known_several_columns() -> Vec<Known<Kind>> {
     known
 }
 
-/// The starts that give no dtype to a method that follows them.
+/// The base expressions that give no dtype to a method that follows them.
 fn known_starts_without_a_dtype() -> Vec<Known<Kind>> {
     let mut known = known_several_columns();
     known.push(
@@ -2109,9 +2115,10 @@ fn known_starts_without_a_dtype() -> Vec<Known<Kind>> {
                     "a pattern that picks several columns",
                 ],
             ),
-            "a start that picks columns by a pattern gives the walk no names and no dtype, for it \
-             reads no pattern against the columns of a table, so it asks no method from there on, \
-             where Polars plans the method on each column the pattern picks (#419)",
+            "a base expression that selects columns by a pattern gives the walk no names and no \
+             dtype, for it reads no pattern against the columns of a table, so it asks no method \
+             from there on, where Polars resolves the method on each column the pattern selects \
+             (#419)",
         )
         .saying("the names the expression gives are not known"),
     );
@@ -2127,8 +2134,8 @@ fn known_starts_without_a_dtype() -> Vec<Known<Kind>> {
                 ],
             ),
             "the tables hold lines for `Expr.filter` given predicates only, none given a keyword \
-             constraint, whose value no context names, so the walk refuses the start by its \
-             structure and compares no name of it, where Polars allows it (#179)",
+             constraint, whose value no context names, so the walk refuses the base expression by \
+             its structure and compares no name of it, where Polars allows it (#179)",
         )
         .saying("`Expr.filter` is not supported"),
     );
@@ -2136,8 +2143,8 @@ fn known_starts_without_a_dtype() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("start", "a struct whose field is named"),
-            "the tables hold nothing for `polars.struct` given named inputs, so the walk refuses \
-             the start by its structure, where Polars allows it (#211)",
+            "the tables hold no line for `polars.struct` given named inputs, so the walk refuses \
+             the base expression by its structure, where Polars allows it (#211)",
         )
         .saying("`polars.struct` is not supported"),
     );
@@ -2152,9 +2159,10 @@ fn known_concat_links() -> Vec<Known<Kind>> {
             Kind::CannotTellPolarsAllows,
             Pattern::new().is("start", "a list concatenation whose receiver is two names"),
             "the walk names what the concatenation gives, which the grid holds to the names Polars \
-             plans, and has no dtype before `Expr.list.concat` for a receiver of several columns, \
-             so it asks nothing of the methods after it, where Polars makes the concatenation once \
-             of all the columns and plans what follows on its one column (#419)",
+             resolves, and has no dtype before `Expr.list.concat` for a receiver of several \
+             columns, so it asks no question of the methods after it, where Polars makes the \
+             concatenation once of all the columns and resolves what follows on its one column \
+             (#419)",
         )
         .saying("the dtype of the expression before"),
     );
@@ -2171,9 +2179,9 @@ fn known_concat_links() -> Vec<Known<Kind>> {
             ),
             "a concatenation given an input that names several columns, as one `col` or as the \
              value of a condition, has no dtype for that input in the walk, which names what it \
-             gives where it can, says nothing of the dtype the concatenation gives and asks \
-             nothing of the methods after it, where Polars plans the concatenation, which it makes \
-             once of all of them (#419)",
+             gives where it can, gives no dtype of the concatenation and asks no question of the \
+             methods after it, where Polars resolves the concatenation, which it makes once of all \
+             of them (#419)",
         )
         .saying_one_of(&[
             "the dtype of an argument",
