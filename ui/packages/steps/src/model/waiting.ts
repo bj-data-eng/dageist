@@ -110,8 +110,8 @@ export function settleEntry(
 }
 
 /**
- * Returns a side picked on an entry that waits as the argument its control draws, so that the
- * pick stays shown until the entry goes into the document. A number and an expression are shown
+ * Returns a side picked on an entry that waits as the argument its control draws, so that the pick
+ * stays shown until the entry goes into the document. A numeric literal and an expression are shown
  * in the words the engine gives them, which an entry that is not in the document has not been
  * given: they are drawn as not picked, as are a side not picked and the kinds that hold others.
  */

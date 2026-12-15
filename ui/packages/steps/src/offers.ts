@@ -47,25 +47,25 @@ export function titled(title: string | null, offers: readonly Offer[]): OfferGro
   return { title, counted: false, offers };
 }
 
-/** How the fields of a frame are offered. */
+/** How the columns of a frame are offered. */
 export interface FieldOffering {
-  /** Returns why a field of `dtype` cannot be picked, or `null` when it can. */
+  /** Returns why a column of `dtype` cannot be picked, or `null` when it can. */
   readonly reasonFor: (dtype: Dtype) => string | null;
-  /** The fields that are ticked, in a list that takes several. `null` in one that takes one. */
+  /** The columns that are ticked, in a list that takes several. `null` in one that takes one. */
   readonly chosen: readonly string[] | null;
   /**
-   * The fields to list, in the order to list them, for a list that takes several and keeps its
-   * rows where they are while it is open. Without it the ticked fields come first.
+   * The columns to list, in the order to list them, for a list that takes several and keeps its
+   * rows where they are while it is open. Without it the ticked columns come first.
    */
   readonly rows?: readonly string[];
-  /** Returns the control a ticked field has at the end of its row, or `null`. */
+  /** Returns the control a ticked column has at the end of its row, or `null`. */
   readonly renderExtra: (name: string) => React.ReactNode;
   readonly onPick: (name: string) => void;
 }
 
 /**
- * Lists the fields of `frame` that match what was typed, each with its exact dtype. In a list that
- * takes several, the ticked fields come first, in the order the document holds them, and the rest
+ * Lists the columns of `frame` that match what was typed, each with its exact dtype. In a list that
+ * takes several, the ticked columns come first, in the order the document holds them, and the rest
  * follow in the order of the rows.
  */
 export function fieldOffers(frame: Frame, typed: string, offering: FieldOffering): Offer[] {
@@ -77,7 +77,7 @@ export function fieldOffers(frame: Frame, typed: string, offering: FieldOffering
   };
   const rowOf = (name: string, ticked: boolean | null): Offer => {
     const column = findColumn(frame, name);
-    // A ticked field that is no longer in the rows is still listed, so that it can be unticked.
+    // A ticked column that is no longer in the rows is still listed, so that it can be unticked.
     return column === null
       ? offer(name, 'column', 'not in the table', pick(name), {
           id: `missing:${name}`,
@@ -106,7 +106,7 @@ export function fieldOffers(frame: Frame, typed: string, offering: FieldOffering
   return [...ticked.map((name) => rowOf(name, true)), ...others.map((name) => rowOf(name, false))];
 }
 
-/** Offers every field, one to pick, with nothing ruled out. */
+/** Offers every column, one to pick, with nothing ruled out. */
 export function anyField(onPick: (name: string) => void): FieldOffering {
   return { reasonFor: () => null, chosen: null, renderExtra: () => null, onPick };
 }

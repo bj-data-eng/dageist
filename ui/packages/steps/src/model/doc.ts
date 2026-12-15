@@ -1,5 +1,5 @@
 /**
- * @file The document the host holds, as the editor reads it: the places in it, and what an
+ * @file The document the host holds, as the editor reads it: the locations in it, and what an
  * expression of it is as far as the editor draws it. The editor never writes a document. It draws
  * the document it is sent and says what the person did as an edit, which the host's engine makes;
  * what is here only finds things in what was sent and names where they are.
@@ -43,10 +43,10 @@ export function valueSegment(index: number): SegmentView {
   return { kind: 'value', index };
 }
 
-/** The segment that is the start of an expression. */
+/** The segment that is the first call of an expression. */
 export const START_SEGMENT: SegmentView = { kind: 'start' };
 
-/** The segment that is the link at `index` of an expression. */
+/** The segment that is the method at `index` of an expression. */
 export function linkSegment(index: number): SegmentView {
   return { kind: 'link', index };
 }
@@ -86,13 +86,13 @@ export function isWithin(path: Path, prefix: Path): boolean {
   );
 }
 
-/** The step the editor is drawing: its place in the document and its name. */
+/** The step the editor is drawing: its location in the document and its name. */
 export interface StepAt {
   readonly index: number;
   readonly id: string;
 }
 
-/** Returns the place of `path` in the step `step`, as an edit names it. */
+/** Returns the location of `path` in the step `step`, as an edit names it. */
 export function placeOf(step: StepAt, path: Path): EditPlace {
   return { stepIndex: step.index, stepId: step.id, path };
 }
@@ -102,7 +102,7 @@ export function givenOf(call: CallView, parameter: string): ArgumentView | undef
   return call.arguments.find((given) => given.parameter === parameter)?.value;
 }
 
-/** Returns the step of `steps` called `id`, with its place in the list. */
+/** Returns the step of `steps` called `id`, with its index in the list. */
 export function stepNamed(
   steps: readonly DocumentStepView[],
   id: string,
@@ -169,8 +169,8 @@ export type StepCalls = Pick<DocumentStepView, 'call' | 'links'>;
 
 /**
  * Returns the call that the way `path` from the step `step` reaches: where the way begins with a
- * link, the call of a group by that follows the step's own, and otherwise one inside the step's
- * own call. `null` where the document has nothing there or what is there is not a call.
+ * method's segment, the call of a group by that follows the step's own, and otherwise one inside
+ * the step's own call. `null` where the document has nothing there or what is there is not a call.
  */
 export function callInStep(step: StepCalls, path: Path): CallView | null {
   const [first, ...rest] = path;
@@ -187,23 +187,26 @@ export function expressionOf(argument: ArgumentView | undefined): ExpressionView
   return argument?.kind === 'expression' ? argument : null;
 }
 
-/** What an expression is, as far as the editor draws it as a word and not as a chain. */
+/**
+ * What an expression is, as far as the editor draws it as a word and not as the expression written
+ * out.
+ */
 export type Shape =
-  /** Nothing is picked: its start is a hole and nothing follows. */
+  /** No value is picked: its first call is a hole and no method follows. */
   | { readonly kind: 'unset' }
-  /** A field alone. */
+  /** A column alone. */
   | { readonly kind: 'column'; readonly name: string }
-  /** A number, text, flag or list typed in, alone, with the words the engine shows it as. */
+  /** A numeric, string, Boolean or list literal, alone, with the words the engine shows it as. */
   | { readonly kind: 'literal'; readonly shown: string; readonly text: boolean }
   /** A connected input alone. */
   | { readonly kind: 'input'; readonly name: string }
-  /** Anything else, which is drawn as a chain. */
+  /** Anything else, which is drawn as the expression written out. */
   | { readonly kind: 'chain' };
 
-/** The identifier of the function that reads a field. */
+/** The identifier of the function that reads a column. */
 export const FIELD_ID = 'polars.col';
 
-/** The identifier of the function that holds a number or text typed in. */
+/** The identifier of the function that holds a literal. */
 export const LITERAL_ID = 'polars.lit';
 
 /** Returns the one name a call of `polars.col` reads, or `null` when it is not one. */
@@ -215,13 +218,13 @@ export function fieldNameOf(call: CallView): string | null {
   return name !== undefined && more.length === 0 ? name : null;
 }
 
-/** A number, text, flag or list typed in, as the words the editor shows it by. */
+/** A numeric, string, Boolean or list literal, as the words the editor shows it by. */
 export type Typed = Extract<Shape, { readonly kind: 'literal' }>;
 
 /**
- * Returns the number, text, flag or list a call of `polars.lit` holds alone, as it is shown, or
- * `null` where the call is another, holds nothing the editor shows a word for, such as a flag that
- * is unset, or holds a list of more than numbers, texts and flags.
+ * Returns the numeric, string, Boolean or list literal a call of `polars.lit` holds alone, as it is
+ * shown, or `null` where the call is another, holds no value the editor shows a word for, such as
+ * a Boolean that is unset, or holds a list of more than integers, floats, strings and Booleans.
  */
 export function typedOf(call: CallView): Typed | null {
   if (call.entry !== LITERAL_ID || call.arguments.length !== 1) return null;
@@ -241,7 +244,7 @@ export function typedOf(call: CallView): Typed | null {
 }
 
 /**
- * Returns the list of whole numbers an argument is where a parameter that takes an expression holds
+ * Returns the list of integers an argument is where a parameter that takes an expression holds
  * the list itself, as the indices of a gather do, in the words it is shown by, or `null` where the
  * argument is no list the editor shows a word for.
  */
@@ -270,32 +273,35 @@ export function shapeOf(expression: ExpressionView): Shape {
   }
 }
 
-/** The calls that stand where an expression starts. */
+/** The calls that stand where an expression begins. */
 export function startCall(start: StartView): CallView | null {
   return start.kind === 'call' ? start.call : null;
 }
 
-/** The link of a condition that gives the value of the first case. */
+/** The method of a condition that gives the value of the first case. */
 export const THEN = 'When.then';
 
-/** The link that gives the value of a case after the first. */
+/** The method that gives the value of a case after the first. */
 export const FURTHER_THEN = 'ChainedWhen.then';
 
-/** The links that start a case after the first, by what comes before them. */
+/** The methods that begin a case after the first, by what comes before them. */
 export const FURTHER_WHENS: ReadonlySet<string> = new Set(['Then.when', 'ChainedThen.when']);
 
-/** The links that end a condition with the value of every case that did not hold. */
+/** The methods that end a condition with the value of every case that did not hold. */
 export const OTHERWISES: ReadonlySet<string> = new Set(['Then.otherwise', 'ChainedThen.otherwise']);
 
-/** One case of a condition: the links that hold its test and its value. */
+/** One case of a condition: the methods that hold its test and its value. */
 export interface WhenCase {
-  /** The place among the links of the one that holds the test, or `null` for the first case, whose test the `when` call holds. */
+  /**
+   * The index among the methods of the one that holds the test, or `null` for the first case, whose
+   * test the `when` call holds.
+   */
   readonly test: number | null;
-  /** The place among the links of the one that holds the value. */
+  /** The index among the methods of the one that holds the value. */
   readonly value: number;
 }
 
-/** An expression that starts from `when`, drawn as its cases and its `otherwise`. */
+/** An expression that begins with `when`, drawn as its cases and its `otherwise`. */
 export interface WhenLayout {
   /** The `when` call. */
   readonly call: CallView;
@@ -303,14 +309,14 @@ export interface WhenLayout {
   readonly predicates: ArgumentView | undefined;
   /** The cases in order, the first by the `when` call itself. */
   readonly cases: readonly WhenCase[];
-  /** The place among the links of the `otherwise`. */
+  /** The index among the methods of the `otherwise`. */
   readonly otherwise: number;
-  /** How many links come before the methods: the cases' and the `otherwise`. */
+  /** How many methods come before the other methods: the cases' and the `otherwise`. */
   readonly before: number;
 }
 
 /**
- * Returns the layout of an expression that starts from `when`, with its `then`, any further
+ * Returns the layout of an expression that begins with `when`, with its `then`, any further
  * cases, an `otherwise`, and perhaps methods; `null` for any other expression, or one that lacks
  * its `otherwise`, which is drawn as the methods it is made of.
  */
@@ -336,14 +342,14 @@ export function whenOf(expression: ExpressionView): WhenLayout | null {
   };
 }
 
-/** Returns whether `call` is the start `polars.element`. */
+/** Returns whether `call` is the first call `polars.element`. */
 export function isElement(call: CallView): boolean {
   return call.entry === 'polars.element';
 }
 
 /** What a comparison of a test is made of. */
 export interface TestView {
-  /** The field it reads, or `null` where it is still to be picked. */
+  /** The column it reads, or `null` where it is still to be picked. */
   readonly column: string | null;
   /** The call that compares: its entry is one of the comparisons the catalogue lists. */
   readonly comparison: CallView;
@@ -352,7 +358,7 @@ export interface TestView {
 }
 
 /**
- * Returns the test an expression is, when it is a field and one comparison of the entries
+ * Returns the test an expression is, when it is a column and one comparison of the entries
  * `comparisons`, as a filter's lines are; `null` for any other expression.
  */
 export function testOf(

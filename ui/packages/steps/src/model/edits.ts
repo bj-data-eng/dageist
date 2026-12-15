@@ -17,7 +17,7 @@ export type Handling =
 export function handlingOf(problem: ProblemView): Handling {
   switch (problem.kind) {
     case 'needsValue':
-      // An option that starts with nothing a document holds is not a mistake.
+      // An option whose first value is not one a document holds is not a mistake.
       return 'askForValue';
     case 'noStep':
     case 'stepChanged':

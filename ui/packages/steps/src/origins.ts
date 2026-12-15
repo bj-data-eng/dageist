@@ -1,6 +1,6 @@
 /**
- * @file Where the fields a step works on come from. Each step's result says
- * which fields it added or replaced, so the step that last made a field can
+ * @file Where the columns a step works on come from. Each step's result says
+ * which columns it added or replaced, so the step that last made a column can
  * be read off the results, whatever the steps are.
  */
 
@@ -11,12 +11,12 @@ import type { Column } from './model/frame';
 import type { PreparedStep } from './model/report';
 
 /**
- * The step that last made each field, by the field's name: the step's number,
- * from 1. A field with no entry was in the table the steps start from.
+ * The step that last made each column, by the column's name: the step's number,
+ * from 1. A column with no entry was in the table the steps begin from.
  */
 export type Origins = ReadonlyMap<string, number>;
 
-/** Returns, for each step in order, where the fields it is given come from. */
+/** Returns, for each step in order, where the columns it is given come from. */
 export function originsBefore(results: readonly PreparedStep[]): readonly Origins[] {
   const each: Origins[] = [];
   const made = new Map<string, number>();
@@ -27,12 +27,12 @@ export function originsBefore(results: readonly PreparedStep[]): readonly Origin
   return each;
 }
 
-/** Where the fields of the step being drawn come from. */
+/** Where the columns of the step being drawn come from. */
 export const OriginsContext = createContext<Origins>(new Map());
 
 /**
- * Returns what a field's hint says: its name, its dtype and where it comes
- * from. A field that is not there has nothing to say.
+ * Returns what a column's hint says: its name, its dtype and where it comes
+ * from. A column that is not there has nothing to say.
  */
 export function useFieldHint(): (column: Column | null) => string[] {
   const origins = useContext(OriginsContext);

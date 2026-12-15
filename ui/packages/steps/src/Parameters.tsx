@@ -1,16 +1,16 @@
 /**
  * @file The drawing of every kind of parameter the catalogue has, so that a new operation needs
- * data and not a new look. Each kind is written as text in the colour of what it names. One click
- * opens one searched list, and what is typed goes into that list's search box: a number or text
- * for a value, a path, a duration. What is still to be given is written in the colour of a mistake
- * as soon as it exists.
+ * data and not a new look. Each kind is written in the colour of what it names. One click opens
+ * one searched list, and what is typed goes into that list's search box: a numeric or string
+ * literal for a value, a path, a duration. What is still to be given is written in the colour of a
+ * mistake as soon as it exists.
  *
  * A parameter holds one of its kind, an ordered list of them, or one for each item of another
  * parameter. A method or a step shows the parameters it was given. The others are added from the
  * list its name opens and taken away again from the same list, which puts them back to their
  * default. What is drawn is what the document holds; each pick is sent as an edit, and the window
  * draws the document the host answers with. What has no value yet, such as an option that needs
- * text typed in, is held as a draft until it has one.
+ * a string typed into its search box, is held as a draft until it has one.
  */
 
 import { useContext, useEffect, useState } from 'react';
@@ -133,7 +133,7 @@ export function describe(parameter: ParameterView): string {
 
 /** What a drawing is drawn against. */
 export interface Surroundings {
-  /** The rows the parameter's fields are picked from. */
+  /** The rows the parameter's columns are picked from. */
   readonly frame: Frame;
   /** Returns the items of the parameter named `of`, for a parameter that holds one value for each. */
   readonly items: (of: string) => readonly string[];
@@ -175,7 +175,10 @@ function wordOf(argument: ArgumentView | undefined): string | null {
 interface DrawingProps<V> {
   /** What the drawing is for, for assistive technology. */
   readonly describedAs: string;
-  /** Whether the word names the piece it stands in, so that its list ends with what can be done to it. */
+  /**
+   * Whether the word names the part it stands in, so that its list ends with what can be done to
+   * it.
+   */
   readonly names?: boolean | undefined;
   /** The id that, when it is what was just added, opens the list as soon as the drawing is shown. */
   readonly openId?: string | undefined;
@@ -189,7 +192,7 @@ function useIsFresh(id: string | undefined): boolean {
   return id !== undefined && fresh.id === id;
 }
 
-/** Draws a flag: true or false. */
+/** Draws a Boolean: true or false. */
 export function FlagDrawing({
   describedAs,
   names,
@@ -314,7 +317,7 @@ export function ChoiceDrawing({
   );
 }
 
-/** Draws one field of the rows. */
+/** Draws one column of the rows. */
 export function ColumnDrawing({
   frame,
   describedAs,
@@ -347,24 +350,24 @@ export function ColumnDrawing({
   );
 }
 
-/** What a list of fields shows and reports. */
+/** What a list of columns shows and reports. */
 interface ColumnsDrawingProps {
-  /** The rows the fields are picked from. */
+  /** The rows the columns are picked from. */
   readonly frame: Frame;
   readonly names: readonly string[];
-  /** What the slot says while it holds nothing. */
+  /** What the slot says while it is empty. */
   readonly empty: string;
   readonly describedAs: string;
   /** Whether the list is wide enough for a control at the end of its rows. */
   readonly wide?: boolean;
   readonly openId?: string;
-  /** Returns why a field of `dtype` cannot be picked, or `null` when it can. */
+  /** Returns why a column of `dtype` cannot be picked, or `null` when it can. */
   readonly reasonFor?: (dtype: Dtype) => string | null;
-  /** Picks the field `name`, which the list has not, or takes it away, which it has. */
+  /** Picks the column `name`, which the list has not, or takes it away, which it has. */
   readonly onToggle: (name: string, held: boolean) => void;
-  /** Moves the field at `from` among those held to the position `to`. */
+  /** Moves the column at `from` among those held to the index `to`. */
   readonly onMove: (from: number, to: number) => Promise<boolean>;
-  /** Tells the list from every other, for the fields that are dragged within it. */
+  /** Tells the list from every other, for the columns that are dragged within it. */
   readonly list: string;
 }
 
@@ -373,7 +376,7 @@ function noReason(): null {
 }
 
 /**
- * Draws several fields of the rows, in the order they are picked, folded to
+ * Draws several columns of the rows, in the order they are picked, folded to
  * the room on the line with a count of the rest.
  */
 function ColumnsDrawing({
@@ -406,7 +409,7 @@ function ColumnsDrawing({
       list={list}
       onDrop={(dropped) => {
         if (dropped.part === 'line') {
-          // The fields folded away behind a count are not among those a field is dropped among.
+          // The columns folded away behind a count are not among those a column is dropped among.
           const shown = entriesInView(dropped.element) ?? names.length;
           const to = landing(dropped.from, dropped.to, shown);
           if (to !== null) void onMove(dropped.from, to);
@@ -546,7 +549,7 @@ export function DtypeDrawing({
   );
 }
 
-/** Returns what the engine is asked a text is typed into, for a literal of `type`. */
+/** Returns what the engine is asked to parse typed input as, for a literal of `type`. */
 function typedInto(type: LiteralType): TypedKind {
   switch (type) {
     case 'duration':
@@ -591,8 +594,8 @@ const LITERAL_WAITING: Readonly<Record<LiteralType, string>> = {
 };
 
 /**
- * Returns the rows that offer what was typed as the engine read it for a
- * literal of `type`, with why one is not taken. Nothing is typed yet, so the
+ * Returns the rows that offer what was typed as the engine parsed it for a
+ * literal of `type`, with why one is not taken. No input is typed yet, so the
  * list says what goes in the search box.
  */
 function literalOffers(
@@ -628,7 +631,7 @@ export function LiteralDrawing({
   const placeholder = LITERAL_PLACEHOLDERS[type];
   const waiting = type === 'duration' || type === 'pattern' || type === 'path' ? type : 'value';
   const list = useListState();
-  // The engine reads what is typed, only while the list is open.
+  // The engine parses what is typed, only while the list is open.
   const readings = useReadTyped(
     list.open ? { text: list.typed, typed: typedInto(type), slot: null } : null,
   );
@@ -655,7 +658,7 @@ export function LiteralDrawing({
 
 /**
  * Draws a time zone typed into the search box of its list, or, where the parameter may be given
- * none, the word `None`, which is no zone at all: it takes the zone off a moment.
+ * `None`, the word `None`, which is no time zone at all: it makes a `Datetime` naive.
  */
 function TimeZoneDrawing({
   describedAs,
@@ -673,7 +676,7 @@ function TimeZoneDrawing({
   readonly onPick: (request: ValueRequest) => void;
 }): React.JSX.Element {
   const list = useListState();
-  // The engine reads what is typed, only while the list is open.
+  // The engine parses what is typed, only while the list is open.
   const readings = useReadTyped(
     list.open ? { text: list.typed, typed: typedInto('timeZone'), slot: null } : null,
   );
@@ -722,7 +725,7 @@ interface OneProps {
   readonly kind: KindView;
   /** The parameter that holds the argument, which says where an expression it holds stands. */
   readonly parameter: ParameterView;
-  /** What the document holds there, or `undefined` where nothing is yet. */
+  /** What the document holds there, or `undefined` where it holds no argument yet. */
   readonly argument: ArgumentView | undefined;
   /** The way to the argument in the step, or `null` for one that is not in the document yet. */
   readonly path: Path | null;
@@ -751,7 +754,7 @@ function OneDrawing({
 }: OneProps): React.JSX.Element {
   const common = { describedAs, names, openId };
   const outer = usePositions();
-  // An expression a parameter holds stands where its position says, or else where the chain
+  // An expression a parameter holds stands where its position says, or else where the expression
   // that holds the parameter stands, and is the argument of the method the parameter is of.
   const stands = within(outer, parameter.position);
   const asked: ArgumentRequest | null =
@@ -884,7 +887,7 @@ function ManyDrawing({ parameter, argument, path, around }: ListProps): React.JS
   const draftAt = draftKey('item', step.id, pathKey(path));
   const drafting = drafts.get(draftAt) !== undefined;
   if (controlOf(parameter).shape === 'columns' && kind.kind === 'column') {
-    // Fields stand on the line and fold to the room there is.
+    // Columns stand on the line and fold to the room there is.
     const names = items.flatMap((item) => {
       const name = wordOf(item);
       return name === null ? [] : [name];
@@ -925,7 +928,7 @@ function ManyDrawing({ parameter, argument, path, around }: ListProps): React.JS
       }}
     >
       {items.map((item, at) => (
-        // The entries keep their places: only the last can be added and any can be taken away.
+        // The entries keep their indices: only the last can be added and any can be taken away.
         <DraggableThing key={at} index={at}>
           {at > 0 && <Word>,</Word>}
           <OneDrawing
@@ -978,7 +981,8 @@ function ManyDrawing({ parameter, argument, path, around }: ListProps): React.JS
         describedAs={`Add an item to ${parameter.shown}`}
         onPress={() => {
           fresh.mark(open(items.length));
-          // An expression with nothing picked is in the document; any other kind waits for its value.
+          // An expression with no value picked is in the document; any other kind waits for its
+          // value.
           if (canBeLeftUnpicked(kind)) {
             if (argument === undefined) void edits.setArgument(path, listArgument([HOLE]));
             else void edits.insertItem(path, items.length, HOLE);
@@ -1120,7 +1124,7 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
   // Keyword arguments are named; a dictionary maps one thing to another.
   const between = pairsJoiner(parameter);
   const described = describe(parameter);
-  // An entry of pairs is taken away; nothing is added after it, a faint word adds one at the end.
+  // An entry of pairs is taken away; no entry is added after it, a faint word adds one at the end.
   const entryActions = actionsOf('entry');
   /** Picks `request` for `side` of the entry numbered `id`. */
   const pick = (id: number, side: Side, request: ValueRequest): void => {
@@ -1296,15 +1300,17 @@ function EachControl({
   );
 }
 
-/** Returns the word a flag or choice argument is, as the controls hold it, or the empty text. */
+/**
+ * Returns the word a Boolean or choice argument is, as the controls hold it, or the empty string.
+ */
 function heldWord(argument: ArgumentView | undefined): string {
   if (argument?.kind === 'flag') return argument.value === null ? '' : String(argument.value);
   return argument?.kind === 'choice' ? argument.word : '';
 }
 
 /**
- * Draws a parameter that holds one value for each item of another, such as the way each field of a
- * sort is ordered. Its list sets one value for every item, or a value for each.
+ * Draws a parameter that holds one value for each item of another, such as the way each column of
+ * a sort is ordered. Its list sets one value for every item, or a value for each.
  */
 function EachDrawing({ parameter, argument, path, around }: ListProps): React.JSX.Element {
   const edits = useStepEdits();
@@ -1387,7 +1393,8 @@ function EachDrawing({ parameter, argument, path, around }: ListProps): React.JS
                 'column',
                 shownWord(word).label,
                 () => {
-                  // A flag turns over when its row is pressed; anything else is set in the control.
+                  // A Boolean turns over when its row is pressed; anything else is set in the
+                  // control.
                   if (kind.kind === 'flag' && word !== '') {
                     void edits.setForItem(
                       callPath,
@@ -1497,10 +1504,10 @@ export function ParameterDrawing({
 }
 
 /**
- * Returns what a parameter that is added is first set to, and why it cannot
- * be: the engine says which word a flag or a choice starts with, and where
- * Polars refuses every word but the default, the reason. Any other kind is added by asking
- * the engine to start it. While the engine has not said, a flag or a choice waits for it.
+ * Returns what a parameter that is added is first set to, and why it cannot be: the engine says
+ * which word a Boolean or a choice parameter is first set to, and where Polars refuses every word
+ * but the default, the reason. Any other kind is added by asking the engine for its first value.
+ * While the engine has not said, a Boolean or a choice waits for it.
  */
 function reasonToWait(
   parameter: ParameterView,
@@ -1516,8 +1523,8 @@ function reasonToWait(
 
 /**
  * Lists the parameters that can be added, with those that are given ticked: picking one adds it or
- * takes it away. A flag or a choice starts with the word the engine says it may have beside what is
- * already set, and cannot be added where Polars refuses every other word.
+ * takes it away. A Boolean or a choice parameter is first set to the word the engine says it may
+ * have beside what is already set, and cannot be added where Polars refuses every other word.
  */
 export function optionOffers(
   parameters: readonly ParameterView[],
@@ -1551,8 +1558,8 @@ export function optionOffers(
 
 /**
  * Returns what toggles an option of the call at `callPath`: a given one is taken away, and one that
- * is not is added as the engine starts it. An option that starts with nothing a document holds, such
- * as text still to be typed, waits as a draft until it has its value.
+ * is not is added with the first value the engine gives it. An option whose first value a document
+ * cannot hold, such as a string still to be typed, waits as a draft until it has its value.
  */
 export function useOptionToggle(
   callPath: Path,

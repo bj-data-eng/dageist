@@ -1,11 +1,11 @@
 /**
- * @file What the editor can do with a piece of an expression, decided here and drawn by the
+ * @file What the editor can do with a part of an expression, decided here and drawn by the
  * components. A word of the editor opens a list, and which groups of offers that list holds is
  * written here, and the components make each group the model lists and no other. How a value is
- * drawn, as a word, as a chain, or as the lines of a condition, and which actions a piece has,
- * are decided here as well. Which words stand at which place of the engine's grid, and which group
- * an entry is picked from, is the grid test's own statement of the editor and is kept with it, in
- * the package's test support.
+ * drawn, as a word, as an expression, or as the lines of a condition, and which actions a part has,
+ * are decided here as well. Which words stand at which position of the engine's grid, and which
+ * group an entry is picked from, is the grid test's own statement of the editor and is kept with
+ * it, in the package's test support.
  */
 
 import type { ConditionGroup } from './conditions';
@@ -16,21 +16,21 @@ import { fieldNameOf, isElement, shapeOf, startCall, testOf, typedOf, whenOf } f
 
 /** A group of offers, as a list holds it. */
 export type Group =
-  /** The row that starts a chain of its own where a value is picked. */
+  /** The row that begins an expression of its own where a value is picked. */
   | 'chain'
-  /** A number or text typed in, as the engine reads it. */
+  /** A numeric or string literal, as the engine parses it. */
   | 'values'
   /** The connected values and lists. */
   | 'inputs'
-  /** The fields of the rows. */
+  /** The columns of the rows. */
   | 'fields'
-  /** The functions a chain may start from. */
+  /** The functions an expression may begin with. */
   | 'functions'
   /** The parameters a method or a step can be given. */
   | 'options'
   /** The methods that may follow what comes before. */
   | 'methods'
-  /** The functions that may hold the chain so far as their first value. */
+  /** The functions that may hold the expression so far as their first value. */
   | 'wraps'
   /** The steps that can be added or changed to. */
   | 'steps';
@@ -40,17 +40,29 @@ export const OFFERED_INPUTS = ['value', 'list'] as const;
 
 /** A word of the editor that opens a list. */
 export type ListedWord =
-  /** The word a chain starts from, which swaps the start. */
+  /** The word an expression begins with, which swaps the first call. */
   | { readonly word: 'chainStart' }
-  /** The word a chain starts from where it starts from a function, which also sets the function's options. */
+  /**
+   * The word an expression begins with where it begins with a function, which also sets the
+   * function's options.
+   */
   | { readonly word: 'functionStart'; readonly options: boolean }
-  /** The word a chain starts from where it starts from a number or text typed in, which also retypes it. */
+  /**
+   * The word an expression begins with where it begins with a numeric or string literal, which also
+   * retypes it.
+   */
   | { readonly word: 'typedStart' }
   /** The name of a method, which swaps the method and sets its options. */
   | { readonly word: 'method'; readonly options: boolean }
-  /** The list that adds a method after a piece: `wraps` says whether there is a value to put in a function. */
+  /**
+   * The list that adds a method after a part: `wraps` says whether there is a value to put in a
+   * function.
+   */
   | { readonly word: 'insertion'; readonly wraps: boolean }
-  /** The slot of a value: `fromPath` says whether the value is in the document, so that a function can start it. */
+  /**
+   * The slot of a value: `fromPath` says whether the value is in the document, so that a function
+   * can begin with it.
+   */
   | { readonly word: 'value'; readonly fromPath: boolean }
   /** The slot of a method's argument. */
   | { readonly word: 'argument' }
@@ -78,7 +90,7 @@ export type GroupOfWord<Kind extends ListedWord['word']> = (typeof GROUPS_OF_WOR
 /**
  * Returns the groups the list of `word` holds, in the order it shows them: those `GROUPS_OF_WORD`
  * gives its kind, less the options of a name that has none to set, the functions of a value that
- * is not in the document and the wrapping of a place that has no value yet.
+ * is not in the document and the wrapping of a position that has no value yet.
  */
 export function listsOf(word: ListedWord): readonly Group[] {
   const groups: readonly Group[] = GROUPS_OF_WORD[word.word];
@@ -101,34 +113,45 @@ export function listsOf(word: ListedWord): readonly Group[] {
   }
 }
 
-/** Whether the row that starts a chain of its own is shown, which it is while nothing is typed. */
+/**
+ * Whether the row that begins an expression of its own is shown, which it is while nothing is
+ * typed.
+ */
 export function listsChainRow(typed: string): boolean {
   return typed === '';
 }
 
-/** What a value slot draws when it holds one word and not a chain. */
+/** What a value slot draws when it holds one word and not an expression. */
 export type WordShape = Exclude<Shape, { readonly kind: 'chain' }>;
 
-/** What a value in the document is when it is a connected input or a number or text typed in, alone. */
+/**
+ * What a value in the document is when it is a connected input or a numeric or string literal,
+ * alone.
+ */
 export type StartShape = Extract<Shape, { readonly kind: 'input' | 'literal' }>;
 
 /** How a slot draws the value it holds. */
 export type ValueDrawing =
-  /** As the chain it is, which starts from a field or a function and has methods. */
+  /** As the expression it is, which begins with a column or a function and has methods. */
   | { readonly drawn: 'chain' }
-  /** As one word that a method can be added after: a connected input or a number or text typed in, in the document. */
+  /**
+   * As one word that a method can be added after: a connected input or a numeric or string literal,
+   * in the document.
+   */
   | { readonly drawn: 'start'; readonly shape: StartShape }
-  /** As one word, after which nothing can be added: nothing picked, or a value that is not in the document. */
+  /**
+   * As one word, after which nothing can be added: no pick, or a value that is not in the document.
+   */
   | { readonly drawn: 'word'; readonly shape: WordShape };
 
-/** What a slot with nothing picked draws. */
+/** What a slot with no pick draws. */
 const UNSET: WordShape = { kind: 'unset' };
 
 /**
- * Returns how a slot draws `expression`: a field and any other chain are written where they
+ * Returns how a slot draws `expression`: a column and any other expression are written where they
  * stand, which needs the expression to be in the document, `inDocument`; a connected input and a
- * typed value are one word each, which a method can be added after where they are in the document,
- * and nothing at all is one word.
+ * literal are one word each, which a method can be added after where they are in the document,
+ * and no value at all is one word.
  */
 export function valueDrawing(expression: ExpressionView | null, inDocument: boolean): ValueDrawing {
   const shape = expression === null ? UNSET : shapeOf(expression);
@@ -136,27 +159,28 @@ export function valueDrawing(expression: ExpressionView | null, inDocument: bool
     return inDocument ? { drawn: 'chain' } : { drawn: 'word', shape: UNSET };
   }
   if (shape.kind === 'column' && inDocument && expression !== null) return { drawn: 'chain' };
-  // A method is added at a place of the document, so a value that is not in it has nothing to add to.
+  // A method is added at a location of the document, so a value that is not in it has nothing to
+  // add to.
   if ((shape.kind === 'input' || shape.kind === 'literal') && inDocument) {
     return { drawn: 'start', shape };
   }
   return { drawn: 'word', shape };
 }
 
-/** How a chain is laid out, by what it starts from. */
+/** How an expression is laid out, by what it begins with. */
 export type ChainBody =
   /** A `when`, with its condition, its `then` and its `otherwise` on lines of their own. */
   | { readonly body: 'when'; readonly layout: WhenLayout }
   /** `element`, which stands for the values of one cell of a pivot. */
   | { readonly body: 'element' }
-  /** A number or text typed in, drawn as the word it is shown by. */
+  /** A numeric or string literal, drawn as the word it is shown by. */
   | ({ readonly body: 'typed' } & Omit<Typed, 'kind'>)
   /** A function with no word of its own, drawn as its name with what it was given. */
   | { readonly body: 'function' }
-  /** A field, a connected input or nothing yet, drawn as one word. */
+  /** A column, a connected input or no value yet, drawn as one word. */
   | { readonly body: 'start' };
 
-/** Returns how the chain `expression` is laid out. */
+/** Returns how the expression `expression` is laid out. */
 export function chainBodyOf(expression: ExpressionView): ChainBody {
   const layout = whenOf(expression);
   if (layout !== null) return { body: 'when', layout };
@@ -169,10 +193,10 @@ export function chainBodyOf(expression: ExpressionView): ChainBody {
 }
 
 /**
- * Returns the word the chain laid out as `body` starts from: one that starts from a number or text
- * typed in lists the typed values too, since its value is retyped where it stands and a method
- * that follows it stays; one that starts from a function lists the function's options where it
- * has `options` to set.
+ * Returns the word the expression laid out as `body` begins with: one that begins with a numeric
+ * or string literal lists the literals too, since its value is retyped where it stands and a
+ * method that follows it stays; one that begins with a function lists the function's options
+ * where it has `options` to set.
  */
 export function startWordOf(
   body: ChainBody,
@@ -184,11 +208,11 @@ export function startWordOf(
 
 /** How a line of a condition is drawn. */
 export type LineDrawing =
-  /** A field, a comparison and a value, as three words. */
+  /** A column, a comparison and a value, as three words. */
   | { readonly drawn: 'condition'; readonly test: TestView }
   /** A group of lines of its own, any of them or all of them. */
   | { readonly drawn: 'group'; readonly group: ConditionGroup }
-  /** A chain of its own, which ends in a comparison. */
+  /** An expression of its own, which ends in a comparison. */
   | { readonly drawn: 'chain' };
 
 /** Returns how the line `expression` of a condition is drawn, given the entries that compare. */
@@ -202,19 +226,19 @@ export function lineDrawing(
   return test === null ? { drawn: 'chain' } : { drawn: 'condition', test };
 }
 
-/** Where a method is added after the field of a comparison line, and what the list says of it. */
+/** Where a method is added after the column of a comparison line, and what the list says of it. */
 export interface FieldInsertion {
-  /** What the field word's list says it does. */
+  /** What the column word's list says it does. */
   readonly label: string;
-  /** The place among the line's links the method is added at: first, before the comparison. */
+  /** The index among the line's methods the method is added at: first, before the comparison. */
   readonly at: number;
 }
 
 /**
- * Returns what the field word of a comparison line offers for adding a method after it, which the
- * start of a chain offers too, worded as its own is, or `null` where a method cannot follow it.
- * The method is added at the first link, so that the comparison stays last, and the line is then
- * drawn as the chain it is.
+ * Returns what the column word of a comparison line offers for adding a method after it, which the
+ * first call of an expression offers too, worded as its own is, or `null` where a method cannot
+ * follow it. The method is added at the first method, so that the comparison stays last, and the
+ * line is then drawn as the expression it is.
  */
 export function fieldInsertion(test: TestView): FieldInsertion | null {
   if (!actionsOf('chainStart').add) return null;
@@ -225,15 +249,15 @@ export function fieldInsertion(test: TestView): FieldInsertion | null {
   };
 }
 
-/** A piece the editor draws with actions of its own. */
+/** A part the editor draws with actions of its own. */
 export type PieceKind =
-  /** The word a chain starts from, which takes the whole chain away. */
+  /** The word an expression begins with, which takes the whole expression away. */
   | 'chainStart'
-  /** The name of a method of a chain. */
+  /** The name of a method of an expression. */
   | 'method'
   /** A value drawn as one word. */
   | 'word'
-  /** A connected input or a number or text typed in, alone in the document, drawn as one word. */
+  /** A connected input or a numeric or string literal, alone in the document, drawn as one word. */
   | 'startWord'
   /** The name of a step. */
   | 'step'
@@ -244,20 +268,23 @@ export type PieceKind =
   /** An entry of pairs. */
   | 'entry';
 
-/** What can be done to a piece from the list its word opens. */
+/** What can be done to a part from the list its word opens. */
 export interface Actions<Add extends boolean = boolean> {
-  /** Whether a piece can be added after it: a method after a piece of an expression, a step after a step, a line after a line. */
+  /**
+   * Whether a part can be added after it: a method after a part of an expression, a step after a
+   * step, a line after a line.
+   */
   readonly add: Add;
   /** Whether it can be taken away. */
   readonly remove: boolean;
 }
 
 /**
- * Whether something can be added after each kind of piece. Nothing can be added after a word that
+ * Whether something can be added after each kind of part. Nothing can be added after a word that
  * holds no value in the document yet, or after an entry of pairs. A method can be added after a
- * connected input or a typed number or text that stands in the document. The type of each entry is
- * its value, so that a component that draws no adding for a kind fails to compile when this table
- * says it has one.
+ * connected input or a numeric or string literal that stands in the document. The type of each
+ * entry is its value, so that a component that draws no adding for a kind fails to compile when
+ * this table says it has one.
  */
 const ADDS = {
   chainStart: true,
@@ -271,7 +298,7 @@ const ADDS = {
 } as const satisfies Readonly<Record<PieceKind, boolean>>;
 
 /**
- * Returns what can be done to a piece of `kind`. A word that is one of several, with or without
+ * Returns what can be done to a part of `kind`. A word that is one of several, with or without
  * a method to follow it, can be taken away where `removable`, and otherwise only be unset.
  */
 export function actionsOf<Kind extends PieceKind>(
@@ -282,8 +309,8 @@ export function actionsOf<Kind extends PieceKind>(
 }
 
 /**
- * Returns the adding a piece has where the model says nothing can be added after it, which is no
- * adding. It compiles only for a piece whose kind has none, so a component that draws none stops
+ * Returns the adding a part has where the model says nothing can be added after it, which is no
+ * adding. It compiles only for a part whose kind has none, so a component that draws none stops
  * compiling when the model gives that kind one.
  */
 export function noAddition(_actions: Actions<false>): null {

@@ -1,15 +1,15 @@
 /**
- * @file A chain: what it starts from, then its methods, each behind a caret, written out as a line
- * of code. A chain starts from a field, a connected input, or a function such as `when`, which is
- * set out on lines of its own: each case's condition and the value it gives after the word `then`,
- * a faint word that adds a case, the value after `otherwise`, and the chain's methods carrying on
- * from it on a last line. The word that names a
- * thing, a method's name or the chain's start, opens the list it is swapped from and ends that
- * list with adding a method after it and taking it away. A method's name also drags it to another
- * place in the chain. Taking away what a chain starts from takes the whole chain away.
+ * @file An expression: what it begins with, then its methods, each behind a caret, written out as a
+ * line of code. An expression begins with a column, a connected input, or a function such as
+ * `when`, which is set out on lines of its own: each case's condition and the value it gives after
+ * the word `then`, a faint word that adds a case, the value after `otherwise`, and the expression's
+ * methods carrying on from it on a last line. The word that names a thing, a method's name or what
+ * the expression begins with, opens the list it is swapped from and ends that list with adding a
+ * method after it and taking it away. A method's name also drags it to another index among the
+ * expression's methods. Taking away what an expression begins with takes the whole expression away.
  *
- * What is drawn is the expression the document holds, and every pick is sent as an edit at the place
- * of what was picked, which the engine makes.
+ * What is drawn is the expression the document holds, and every pick is sent as an edit at the
+ * location of what was picked, which the engine makes.
  */
 
 import type { Plugins } from '@dnd-kit/abstract';
@@ -151,7 +151,7 @@ export function pointerOnly(settings: DragSettings): DragSettings {
   };
 }
 
-/** The drag-and-drop settings the editor's chains share. */
+/** The drag-and-drop settings the editor's expressions share. */
 export const DragSettingsContext = createContext<DragSettings>({});
 
 /**
@@ -166,10 +166,13 @@ const PART_SENSORS = [
   }),
 ];
 
-/** The word of each method now drawn, by its group and place, for putting focus on a method that was moved. */
+/**
+ * The word of each method now drawn, by its group and index, for putting focus on a method that was
+ * moved.
+ */
 const PART_BUTTONS = new Map<string, HTMLButtonElement>();
 
-/** Returns what the methods of a chain are called where the person sees them. */
+/** Returns what the methods of an expression are called where the person sees them. */
 function methodNames(catalogue: Catalogue, calls: readonly CallView[]): readonly string[] {
   return calls.map(
     (call) => catalogue.entries.get(call.entry)?.name ?? methodNameOf(call.entry) ?? call.entry,
@@ -179,7 +182,10 @@ function methodNames(catalogue: Catalogue, calls: readonly CallView[]): readonly
 /** Takes the word of a button that nothing places a list against. */
 function keepNothing(): void {}
 
-/** Returns the place a call would stand at as the engine's request for it, or `null` where it is not known. */
+/**
+ * Returns the position a call would stand at as the engine's request for it, or `null` where it is
+ * not known.
+ */
 function standingOf(
   place: OfferPlaceView | null | undefined,
 ): ReturnType<typeof placeRequest> | null {
@@ -232,9 +238,9 @@ interface ArgumentSlotProps {
 }
 
 /**
- * Draws an argument that takes an expression: a field, an input, or a value typed in. It opens the
- * list it is picked from, which offers what fits the method's parameter, as the engine says it
- * does. Every method's argument of this kind is drawn here.
+ * Draws an argument that takes an expression: a column, an input, or a literal. It opens the list
+ * it is picked from, which offers what fits the method's parameter, as the engine says it does.
+ * Every method's argument of this kind is drawn here.
  */
 function ArgumentSlot({
   call,
@@ -267,7 +273,7 @@ function ArgumentSlot({
           const shape = shapeOf(expression);
           return shape.kind === 'column' ? findColumn(frame, shape.name) : null;
         })();
-  // The argument stands in the context of the chain, and is the argument of the method where
+  // The argument stands in the context of the expression, and is the argument of the method where
   // the engine has reported where the method stands.
   const start = within(outer, parameter.position);
   const slot: FitSlot | null =
@@ -342,21 +348,26 @@ function ArgumentSlot({
 interface MethodLinkProps {
   /** The way to the call of the method in the step. */
   readonly path: Path;
-  /** Where the method is among the links of its expression. */
+  /** Where the method is among the methods of its expression. */
   readonly index: number;
   readonly call: CallView;
-  /** The dtypes after the chain's start and each of its methods, when the engine has reported them. */
+  /**
+   * The dtypes after what the expression begins with and after each of its methods, when the engine
+   * has reported them.
+   */
   readonly dtypes: ChainDtypes | undefined;
   readonly frame: Frame;
   /** Opens the list of methods to put one after this one. */
   readonly onAddAfter: (piece: HTMLElement) => void;
   /** The group the method may be dragged within. */
   readonly group: string;
-  /** The moves its list offers, to the places they put it at among the links of its expression. */
+  /**
+   * The moves its list offers, to the indices they put it at among the methods of its expression.
+   */
   readonly moves: readonly MoveOffer[];
 }
 
-/** Draws one method of a chain as a piece behind its caret. */
+/** Draws one method of an expression as a word behind its caret. */
 function MethodLink({
   path,
   index,
@@ -400,8 +411,8 @@ function MethodLink({
   const moveActions = moves.map((move) => ({
     label: move.label,
     onPress: () => {
-      // The method's word stays where it is while the methods around it change places, so focus
-      // is put on the word now at the place the method moved to once the edit is made, and
+      // The method's word stays where it is while the methods around it change indices, so focus
+      // is put on the word now at the index the method moved to once the edit is made, and
       // stays where it is when the edit was refused or did not go through.
       void edits.moveLink(path, move.to).then((sent) => {
         if (sent.status !== 'edited') return;
@@ -507,15 +518,18 @@ function MethodLink({
   );
 }
 
-/** Where a method is about to be added: its place among the links and the piece its list opens from. */
+/**
+ * Where a method is about to be added: its index among the methods and the word its list opens
+ * from.
+ */
 interface Insertion {
   readonly at: number;
   readonly anchor: HTMLElement;
 }
 
 /**
- * Draws the list of methods that may follow what stands before the place `at` of the expression
- * at `path`, as the engine says of the place its walk reported, and adds the one that is picked.
+ * Draws the list of methods that may follow what stands before the index `at` of the expression
+ * at `path`, as the engine says of the position its walk reported, and adds the one that is picked.
  */
 export function MethodInsertion({
   path,
@@ -528,10 +542,11 @@ export function MethodInsertion({
   const edits = useStepEdits();
   const step = useStepAt();
   const dtypes = usePreparedStep()?.chains.get(pathKey(path));
-  // What may stand where a method would be added, as the engine says of the place it reported.
+  // What may stand where a method would be added, as the engine says of the position it reported.
   const place = dtypes?.places[at] ?? null;
   const inserting = useOffers(place === null ? null : placeRequest(place));
-  // Where the chain so far has a value, the functions that may hold it are asked of the engine too.
+  // Where the expression so far has a value, the functions that may hold it are asked of the engine
+  // too.
   const wrapping = useWraps(wrapRequest(place));
   return (
     <Popover anchor={anchor} onDismiss={onDone}>
@@ -576,8 +591,8 @@ function wordOfCondition(
 }
 
 /**
- * Draws `expression` as what it starts from and its methods. The parts sit directly in their row,
- * so a long chain breaks before a caret and never drops to a new line as a whole.
+ * Draws `expression` as what it begins with and its methods. The parts sit directly in their row,
+ * so a long expression breaks before a caret and never drops to a new line as a whole.
  */
 export function ChainBlocks({
   expression,
@@ -598,7 +613,7 @@ export function ChainBlocks({
   const positions = usePositions();
   const dtypes = prepared?.chains.get(pathKey(path));
   const [insertion, setInsertion] = useState<Insertion | null>(null);
-  // A chain made by carrying a field on opens its list of methods as soon as it is shown.
+  // An expression made by carrying a column on opens its list of methods as soon as it is shown.
   const [opensMethods, setOpensMethods] = useState(
     () => fresh.id === `${freshKey(step.id, path)}:method`,
   );
@@ -609,7 +624,7 @@ export function ChainBlocks({
   const { start, links } = expression;
   const chainBody = chainBodyOf(expression);
   const when = chainBody.body === 'when' ? chainBody.layout : null;
-  // The links of a condition come first, and the methods after them.
+  // The `when` and `then` methods of a condition come first, and the other methods after them.
   const before = when?.before ?? 0;
   const methods = links.slice(before);
   const startPath = under(path, START_SEGMENT);
@@ -620,15 +635,16 @@ export function ChainBlocks({
   const unset = start.kind === 'hole';
   const startInput = start.kind === 'input' ? findInput(node, start.name) : null;
   const column = name === null ? null : findColumn(frame, name);
-  // The word the chain starts from, which that first list of methods opens against.
+  // The word the expression begins with, which that first list of methods opens against.
   const [startWord, setStartWord] = useState<HTMLElement | null>(null);
   const adding: Insertion | null =
     insertion ??
     (opensMethods && startWord !== null ? { at: links.length, anchor: startWord } : null);
-  // What may start the chain: the functions, the connected inputs and the fields the engine allows.
+  // What the expression may begin with: the functions, the connected inputs and the columns the
+  // engine allows.
   const startList = useListState();
   const startKnown = positions.length > 0;
-  // A function that starts the chain has options, which are set from the word it is named by.
+  // A function the expression begins with has options, which are set from the word it is named by.
   const startEntry = startCall === null ? null : (catalogue.entries.get(startCall.entry) ?? null);
   const startLayout = startLayoutOf(startEntry);
   const toggleStartOption = useOptionToggle(startPath);
@@ -644,7 +660,7 @@ export function ChainBlocks({
     frame,
     node,
   );
-  // What is typed into the list of a start that is a number or text typed in is read as the value
+  // What is typed into the list of a literal the expression begins with is parsed as the literal
   // it is retyped as.
   const startReadings = useReadTyped(
     startList.open && chainBody.body === 'typed'
@@ -661,7 +677,7 @@ export function ChainBlocks({
       setInsertion({ at, anchor });
     };
   };
-  // A chain is taken away by the word it starts from, and a method is added after it.
+  // An expression is taken away by the word it begins with, and a method is added after it.
   const chainActions = actionsOf('chainStart');
   const removeChain = chainActions.remove
     ? { label: 'Remove the expression', onPress: onRemove }
@@ -713,7 +729,7 @@ export function ChainBlocks({
     });
   };
 
-  // Each chain sorts its own methods, so a method cannot leave its chain.
+  // Each expression sorts its own methods, so a method cannot leave its expression.
   const group = `chain:${step.id}:${pathKey(path)}`;
   const names = methodNames(catalogue, methods);
   const methodsDrawn = (
@@ -818,7 +834,7 @@ export function ChainBlocks({
   let body: React.JSX.Element;
   if (when !== null) {
     // A when is set out on lines: each case's condition and value, the word that adds a case, what
-    // it gives otherwise, and the chain carrying on.
+    // it gives otherwise, and the expression carrying on.
     const added = addedCase(when);
     body = (
       <Lines>
@@ -831,7 +847,7 @@ export function ChainBlocks({
           const first = held.further === null;
           const caseAt = held.further;
           const testsPath = testsPathOf(path, held);
-          // Each when/then is named by its number, counted from the first.
+          // Each when/then is named by its index, counted from 1.
           const pair = `${whenWord.text}/${thenWord.text} ${String(caseIndex + 1)}`;
           return (
             <Fragment key={held.thenLink}>
@@ -979,7 +995,7 @@ export function ChainBlocks({
       />
     );
   } else if (chainBody.body === 'typed') {
-    // A number or text typed in is drawn as the word it is shown by, with its methods after it.
+    // A literal is drawn as the word it is shown by, with its methods after it.
     body = (
       <>
         {startSlot(

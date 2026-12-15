@@ -24,8 +24,8 @@ export interface InsertsLine extends SetsArgument {
 
 /**
  * Returns the edits of picking `table` for a join, whose keys belonged to the old table: the pick,
- * then, where the new table has a field, its first field as the right keys. `parameters` name the
- * join's parameters for the table and for the right keys.
+ * then, where the new table has a column, its first column as the right keys. `parameters` name
+ * the join's parameters for the table and for the right keys.
  */
 export function joinTableAction(
   make: SetsArgument,

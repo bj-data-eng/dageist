@@ -28,19 +28,20 @@ import { settingOf } from './controls';
 import type { Gap } from './limits';
 import { GAPS } from './limits';
 
-// For every place the engine was asked about, every start that leads to it and every entry the
-// engine allows there, this runs the model's functions, which the components call, and asks two
-// things: whether the entry can be picked or added at that place, and whether each of its
+// For every position the engine was asked about, every first call that leads to it and every entry
+// the engine allows there, this runs the model's functions, which the components call, and asks two
+// things: whether the entry can be picked or added at that position, and whether each of its
 // parameters gets a control. What it finds is compared with the declared gaps. The expectations
 // are written from what the editor draws and what the grid means, not from what it prints.
 /** The run over the grid the host wrote. */
 const found = findGaps(grid, catalogue, STARTS, grid.contexts);
 
-describe('the places the engine was asked about', () => {
-  it('are every context, and for each of them nothing, each dtype in three shapes, and each state of a condition', () => {
+describe('the positions the engine was asked about', () => {
+  it('are every context, and for each of them the beginning of an expression, each dtype in three shapes, and each state of a condition', () => {
     // Nine positions of a step, alone and with each of four positions inside an expression.
     expect(grid.contexts).toHaveLength(45);
-    // Nothing; sixty-seven classes of dtypes, each of one value, of many and of a count; four states of a condition.
+    // The beginning of an expression; sixty-seven classes of dtypes, each of one value, of many and
+    // of a count; four states of a condition.
     expect(grid.afters).toHaveLength(1 + 67 * 3 + 4);
     expect(found.cells).toBe(45 * 206);
     // The classes are the 26 the tables hold lines for, and the lists and arrays of each of 22 scalar
@@ -69,7 +70,7 @@ describe('the places the engine was asked about', () => {
   });
 
   it('are the same where the host wrote the offers at three of them', () => {
-    // The offers the engine gave at a place, which `offers_at` writes, allow what the grid does.
+    // The offers the engine gave at a position, which `offers_at` writes, allow what the grid does.
     for (const fixture of [offersStartFixture, offersValueFixture, offersConditionFixture]) {
       const offered = decodeOffers(fixture);
       const at = grid.contexts.findIndex(
@@ -89,15 +90,18 @@ describe('the places the engine was asked about', () => {
   });
 });
 
-/** Whether the first start of `kind` leads to a place of a value of the class `dtype` and shape `shape`. */
+/**
+ * Whether the first call of `kind` leads to a position of a value of the class `dtype` and shape
+ * `shape`.
+ */
 function leadsTo(kind: string, dtype: string, shape: 'one' | 'many' | 'counted'): boolean {
   return (
     STARTS.find((start) => start.kind === kind)?.leads({ kind: 'value', dtype, shape }) ?? false
   );
 }
 
-describe('the starts that are run', () => {
-  it('are a field, a connected value, a connected list, a typed value of each kind a document holds, and each function that starts a chain', () => {
+describe('the first calls that are run', () => {
+  it('are a column, a connected value, a connected list, a literal of each kind a document holds, and each function an expression begins with', () => {
     expect(STARTS.map((start) => start.kind)).toEqual([
       'field',
       'connectedValue',
@@ -110,9 +114,9 @@ describe('the starts that are run', () => {
       ...FUNCTIONS.map(() => 'function'),
       'function',
     ]);
-    // The functions that start a chain besides `col` and `lit`, which are the field and the typed value;
-    // `when` leads into a condition. A function added to the catalogue that starts a chain changes this
-    // number.
+    // The functions an expression begins with besides `col` and `lit`, which are the column and the
+    // literal; `when` leads into a condition. A function added to the catalogue that an expression
+    // begins with changes this number.
     expect(FUNCTIONS).toHaveLength(40);
   });
 
@@ -124,9 +128,9 @@ describe('the starts that are run', () => {
     ]);
   });
 
-  it('lead to the classes of dtype the host’s readings give typed text', () => {
-    // The host reads a typed whole number as Int32, a number with a fraction as Float64, and text as
-    // String, or as Date where it reads as a date.
+  it('lead to the classes of dtype the host’s readings give typed input', () => {
+    // The host parses a typed integer as Int32, a float as Float64, and a string as String, or as
+    // Date where it parses as a date.
     expect(leadsTo('typedInteger', 'Int32', 'one')).toBe(true);
     expect(leadsTo('typedInteger', 'Int64', 'one')).toBe(false);
     expect(leadsTo('typedFloat', 'Float64', 'one')).toBe(true);
@@ -135,19 +139,19 @@ describe('the starts that are run', () => {
     expect(leadsTo('typedText', 'Int32', 'one')).toBe(false);
   });
 
-  it('lead to the Boolean places of one value for a flag typed in, as the host reads it', () => {
+  it('lead to the Boolean positions of one value for a typed Boolean, as the host parses it', () => {
     expect(leadsTo('typedFlag', 'Boolean', 'one')).toBe(true);
     expect(leadsTo('typedFlag', 'String', 'one')).toBe(false);
     expect(leadsTo('typedFlag', 'Boolean', 'many')).toBe(false);
   });
 
-  it('lead to the places of one list of the dtype the host gives a list of whole numbers typed in', () => {
+  it('lead to the positions of one list of the dtype the host gives a typed list of integers', () => {
     expect(leadsTo('typedList', 'List(Int64)', 'one')).toBe(true);
     expect(leadsTo('typedList', 'Int64', 'one')).toBe(false);
     expect(leadsTo('typedList', 'List(Int64)', 'many')).toBe(false);
   });
 
-  it('lead to the places of one value for a connected value and a typed value, of many for a field, and of a count for a list', () => {
+  it('lead to the positions of one value for a connected value and a literal, of many for a column, and of a count for a list', () => {
     expect(leadsTo('connectedValue', 'Int32', 'one')).toBe(true);
     expect(leadsTo('connectedValue', 'Int32', 'many')).toBe(false);
     expect(leadsTo('field', 'Int32', 'many')).toBe(true);
@@ -159,10 +163,10 @@ describe('the starts that are run', () => {
   });
 });
 
-describe('the starts that are typed in', () => {
-  it('are drawn by a word that lists the typed values, so that a value can be retyped where it stands', () => {
-    // A typed value with methods after it has no other word to be retyped by: a start is changed by
-    // the word it is drawn with.
+describe('the literals an expression begins with', () => {
+  it('are drawn by a word that lists the literals, so that a value can be retyped where it stands', () => {
+    // A literal with methods after it has no other word to be retyped by: a first call is changed
+    // by the word it is drawn with.
     const typed = STARTS.filter((start) => start.kind.startsWith('typed'));
     expect(typed).toHaveLength(5);
     for (const start of typed) {
@@ -186,15 +190,15 @@ describe('the grid, run through the functions the components call', () => {
     expect(compare(found, GAPS).stale).toEqual([]);
   });
 
-  it('finds no start after which a method cannot be added, for a connected input and a typed value are drawn so that one can', () => {
+  it('finds no first call after which a method cannot be added, for a connected input and a literal are drawn so that one can', () => {
     expect(
       [...found.gaps.values()].filter((gap) => gap.cover.kind === 'start').map((gap) => gap.cover),
     ).toEqual([]);
   });
 
   it('finds no entry the engine allows that no list offers', () => {
-    // Every function that starts a chain is offered where an expression starts, and every link of a
-    // condition, the further cases' included, is made with `when` and its words.
+    // Every function an expression begins with is offered where an expression begins, and every
+    // method of a condition, the further cases' included, is made with `when` and its words.
     expect(
       sorted(
         [...found.gaps.values()].flatMap((gap) =>
@@ -204,7 +208,7 @@ describe('the grid, run through the functions the components call', () => {
     ).toEqual([]);
   });
 
-  it('finds the parameters of a field, a struct, a typed value and a condition that the editor does not set', () => {
+  it('finds the parameters of a column, a struct, a literal and a condition that the editor does not set', () => {
     expect(
       sorted(
         [...found.gaps.values()].flatMap((gap) =>
@@ -223,11 +227,12 @@ describe('the grid, run through the functions the components call', () => {
     ]);
   });
 
-  it('finds no kind of parameter without a drawing and no place that no word stands at', () => {
+  it('finds no kind of parameter without a drawing and no position that no word stands at', () => {
     expect([...found.gaps.values()].filter((gap) => gap.cover.kind === 'parameterKind')).toEqual(
       [],
     );
-    // The keys, the aggregates and the having of a step that groups are drawn, so no place is left.
+    // The keys, the aggregates and the having of a step that groups are drawn, so no position is
+    // left.
     const places = [...found.gaps.values()].flatMap((gap) =>
       gap.cover.kind === 'place' ? [gap.cover.outer] : [],
     );
@@ -236,8 +241,8 @@ describe('the grid, run through the functions the components call', () => {
 });
 
 describe('a gap that is found and not declared, or declared and not found', () => {
-  it('fails the check where the editor has no way to add after a start and the gap is not declared', () => {
-    // A start that holds nothing picked is drawn as a word that nothing can follow.
+  it('fails the check where the editor has no way to add after a first call and the gap is not declared', () => {
+    // A first call with no value picked is drawn as a word that no method can follow.
     const unpicked: Start = {
       kind: 'connectedValue',
       name: 'nothing',
@@ -249,7 +254,7 @@ describe('a gap that is found and not declared, or declared and not found', () =
     expect(compare(run, GAPS)).toEqual({ undeclared: ['start connectedValue'], stale: [] });
   });
 
-  it('fails the check where a gap is declared that the editor has drawn, such as a method after a field', () => {
+  it('fails the check where a gap is declared that the editor has drawn, such as a method after a column', () => {
     const extra: Gap = { cover: { kind: 'start', start: 'field' }, reason: 'wrongly declared' };
 
     expect(compare(found, [...GAPS, extra])).toEqual({ undeclared: [], stale: ['start field'] });
@@ -261,7 +266,7 @@ describe('a gap that is found and not declared, or declared and not found', () =
     expect(compare(found, [...GAPS, extra])).toEqual({ undeclared: [], stale: ['entry Expr.abs'] });
   });
 
-  it('fails the check where a gap is declared for a function the editor starts a chain from, such as `polars.date`', () => {
+  it('fails the check where a gap is declared for a function the editor begins an expression with, such as `polars.date`', () => {
     const extra: Gap = {
       cover: { kind: 'entry', entry: 'polars.date' },
       reason: 'wrongly declared as a function no list offers',
@@ -273,7 +278,7 @@ describe('a gap that is found and not declared, or declared and not found', () =
     });
   });
 
-  it('fails the check where a gap is declared for a parameter the editor sets, such as the field of `col`', () => {
+  it('fails the check where a gap is declared for a parameter the editor sets, such as the column of `col`', () => {
     const extra: Gap = {
       cover: { kind: 'parameter', entry: 'polars.col', parameter: 'name' },
       reason: 'wrongly declared',
@@ -301,7 +306,7 @@ describe('a gap that is found and not declared, or declared and not found', () =
     });
   });
 
-  it('is found at a place the grid allows but no word draws, such as a position nothing draws', () => {
+  it('is found at a position the grid allows but no word draws, such as a named position nothing draws', () => {
     // A catalogue whose only step parameter at the filter position is not drawn has no word there.
     const sparse: Catalogue = {
       ...catalogue,
@@ -356,10 +361,10 @@ describe('a gap that is found and not declared, or declared and not found', () =
   });
 });
 
-describe('what the engine tells of an entry beside its place', () => {
-  it('names a parameter of the entry that gets a control, for every argument and slot it starts with', () => {
+describe('what the engine tells of an entry beside its position', () => {
+  it('names a parameter of the entry that gets a control, for every argument and slot it is first given', () => {
     // The default argument, the parameter left out, and the slots to fill, which the engine says a
-    // method starts with, are each a parameter of the method that the editor draws.
+    // method is first given, are each a parameter of the method that the editor draws.
     const offered = decodeOffers(offersValueFixture);
     const named = new Set<string>();
     for (const entry of offered.entries) {
@@ -382,14 +387,15 @@ describe('what the engine tells of an entry beside its place', () => {
         named.add(`${entry.entry} ${name}`);
       }
     }
-    // `bottom_k` starts with a 5, `cast` with its dtype to be given, and `dt.replace` leaves `year` at its default.
+    // `bottom_k` is first given a 5, `cast` its dtype to be given, and `dt.replace` leaves `year`
+    // at its default.
     expect(named).toContain('Expr.bottom_k k');
     expect(named).toContain('Expr.cast dtype');
     expect(named).toContain('Expr.dt.replace year');
     expect(named).toContain('Expr.dt.strftime format');
   });
 
-  it('names an option of a join that is a flag or a choice, each of which is a control', () => {
+  it('names an option of a join that is a Boolean or a choice, each of which is a control', () => {
     const options = decodeOptions(optionsFixture);
     const join = stepOptionParameters(catalogue, 'LazyFrame.join');
     expect(options.options.map((option) => option.parameter)).toEqual(

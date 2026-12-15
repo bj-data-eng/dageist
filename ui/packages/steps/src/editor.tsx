@@ -70,7 +70,8 @@ export function useEditor(host: Host, node: string, graph: number): Editor {
   const [failure, setFailure] = useState<FailureView | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const session = useRef<Session | null>(null);
-  // The graph revision the window has loaded the document at, which a session made later starts from.
+  // The graph revision the window has loaded the document at, which a session made later begins
+  // from.
   const loadedAt = useRef(graph);
 
   useEffect(() => {
@@ -183,12 +184,12 @@ export function useStepAt(): StepAt {
 
 /** The edits of the steps of the document, which name a step by where it is. */
 export interface ListEdits {
-  /** Adds a step of `entry`, started as the engine starts it on `frame`, as the `at`th. */
+  /** Adds a step of `entry`, in the form the engine adds it in on `frame`, as the `at`th. */
   readonly addStep: (at: number, entry: string, frame: FrameRequest) => Promise<Sent>;
-  /** Makes the step `step` a step of `entry`, started afresh. */
+  /** Makes the step `step` a step of `entry`, made afresh. */
   readonly swapStep: (step: StepAt, entry: string, frame: FrameRequest) => Promise<Sent>;
   readonly removeStep: (step: StepAt) => Promise<Sent>;
-  /** Moves the step `step` to the position `to`. */
+  /** Moves the step `step` to the index `to`. */
   readonly moveStep: (step: StepAt, to: number) => Promise<Sent>;
 }
 
@@ -211,11 +212,16 @@ export function useListEdits(): ListEdits {
   );
 }
 
-/** The edits inside one step as the requests that make them; a place is the way down from the step. */
+/**
+ * The edits inside one step as the requests that make them; a location is the way down from the
+ * step.
+ */
 export interface StepRequests {
   readonly setArgument: (path: Path, value: ValueRequest) => EditRequest;
   readonly clearArgument: (path: Path) => EditRequest;
-  /** Adds the option `parameter` of the call at `path`, started as the engine starts it. */
+  /**
+   * Adds the option `parameter` of the call at `path`, with the first value the engine gives it.
+   */
   readonly addOption: (path: Path, parameter: string) => EditRequest;
   /** Sets the value of `parameter` for the `item`th of the keys it follows. */
   readonly setForItem: (
@@ -226,9 +232,9 @@ export interface StepRequests {
   ) => EditRequest;
   readonly insertItem: (path: Path, at: number, item: ValueRequest) => EditRequest;
   readonly removeItem: (path: Path) => EditRequest;
-  /** Moves the item at `path` to the position `to` among the items of its list. */
+  /** Moves the item at `path` to the index `to` among the items of its list. */
   readonly moveItem: (path: Path, to: number) => EditRequest;
-  /** Puts a new test, which the engine starts, into the list at `path`. */
+  /** Puts a new test, which the engine makes, into the list at `path`. */
   readonly insertTest: (path: Path, at: number) => EditRequest;
   /** Puts a new group of the function `entry`, holding one test, into the list of conditions at `path`. */
   readonly insertGroup: (path: Path, at: number, entry: string) => EditRequest;
@@ -249,13 +255,14 @@ export interface StepRequests {
     value: ValueRequest,
   ) => EditRequest;
   readonly removeEntry: (path: Path) => EditRequest;
-  /** Moves the entry whose key or value is at `path` to the position `to` among the entries. */
+  /** Moves the entry whose key or value is at `path` to the index `to` among the entries. */
   readonly moveEntry: (path: Path, to: number) => EditRequest;
   readonly setStart: (path: Path, start: StartRequest) => EditRequest;
   readonly startWith: (path: Path, entry: string) => EditRequest;
   /**
-   * Makes the function `entry` the start of the expression, with the chain up to the link or the
-   * start at `path` as its first value, and the links after `path` carrying on after it.
+   * Makes the function `entry` what the expression begins with, with the expression up to the
+   * method or the first call at `path` as its first value, and the methods after `path` carrying on
+   * after it.
    */
   readonly wrapChain: (path: Path, entry: string) => EditRequest;
   readonly insertLink: (

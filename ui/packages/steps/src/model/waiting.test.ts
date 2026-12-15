@@ -155,13 +155,13 @@ describe('an entry of pairs sent to the document', () => {
 });
 
 describe('a side picked on an entry that waits, as its control draws it', () => {
-  it('is the column, text or dtype that was picked', () => {
+  it('is the column, string or dtype that was picked', () => {
     expect(waitingArgument(column('a'))).toEqual({ kind: 'columns', names: ['a'] });
     expect(waitingArgument(text('new name'))).toEqual({ kind: 'string', value: 'new name' });
     expect(waitingArgument(dtype('Int64'))).toEqual({ kind: 'dtype', name: 'Int64' });
   });
 
-  it('is the word, flag, field or table that was picked', () => {
+  it('is the word, Boolean, column or table that was picked', () => {
     expect(waitingArgument({ kind: 'choice', word: 'left' })).toEqual({
       kind: 'choice',
       word: 'left',
@@ -171,7 +171,7 @@ describe('a side picked on an entry that waits, as its control draws it', () => 
     expect(waitingArgument({ kind: 'table', name: 't' })).toEqual({ kind: 'table', name: 't' });
   });
 
-  it('is the text of a duration, pattern, path or time zone that was typed', () => {
+  it('is the string of a duration, pattern, path or time zone that was typed', () => {
     expect(waitingArgument({ kind: 'duration', text: '1d' })).toEqual({
       kind: 'duration',
       text: '1d',

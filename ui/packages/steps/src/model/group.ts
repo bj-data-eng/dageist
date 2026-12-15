@@ -10,9 +10,9 @@ import type { CallView, DocumentStepView } from '@dageist/host';
 import type { Catalogue } from './catalogue';
 import { groupedRoleOf } from './catalogue';
 
-/** A call after `group_by`, with the place it stands at among the calls after it. */
+/** A call after `group_by`, with the index it stands at among the calls after it. */
 export interface LinkedCall {
-  /** Its place among the links of the step: the number a path to it names it by. */
+  /** Its index among the methods of the step: the index a path to it names it by. */
   readonly at: number;
   readonly call: CallView;
 }

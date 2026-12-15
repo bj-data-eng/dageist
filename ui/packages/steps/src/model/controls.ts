@@ -1,7 +1,7 @@
 /**
  * @file Which control each parameter of the catalogue gets. The components draw a control and
  * decide nothing about it: this file says, from the parameter's kind and shape and from the entry
- * it belongs to, whether the editor draws it as a field, a typed value, a flag, a choice, a list of
+ * it belongs to, whether the editor draws it as a column, a literal, a Boolean, a choice, a list of
  * these, entries of pairs or one value for each item of another parameter, and whether it draws
  * the parameter at all. A parameter that gets no control is a gap, which the list of declared gaps
  * in [limits.ts](./limits.ts) names.
@@ -12,8 +12,8 @@ import type { ChoiceView, EntryView, KindView, NoneView, ParameterView } from '@
 import { CONDITION_TESTS, argumentOf } from './catalogue';
 
 /**
- * What is typed into a literal: a number of a stated type, text, a duration, a pattern, a path or
- * a date.
+ * What is typed into a literal: an integer or a float of a stated dtype, a string, a duration, a
+ * pattern, a path or a date.
  */
 export type LiteralType =
   | 'integer'
@@ -29,9 +29,9 @@ export type LiteralType =
 
 /** How one argument of one kind is drawn. */
 export type OneControl =
-  /** A chain, a connected input, a field or a typed value, in the slot of a value. */
+  /** An expression, a connected input, a column or a literal, in the slot of a value. */
   | { readonly control: 'expression' }
-  /** One field of the rows. */
+  /** One column of the rows. */
   | { readonly control: 'column' }
   /** One field of the struct the method follows, among those the engine says it has. */
   | { readonly control: 'field' }
@@ -83,7 +83,7 @@ export function oneControlOf(kind: KindView): OneControl {
 export type ParameterControl =
   /** One argument of one kind. */
   | { readonly shape: 'one'; readonly one: OneControl }
-  /** Several fields, folded to the room on the line. */
+  /** Several columns, folded to the room on the line. */
   | { readonly shape: 'columns' }
   /** Several arguments of one kind, in order, each of which can be taken away. */
   | { readonly shape: 'many'; readonly each: OneControl }
@@ -110,7 +110,7 @@ export type ParameterControl =
 export function controlOf(parameter: ParameterView): ParameterControl {
   const { kind, shape } = parameter;
   if (shape.shape === 'perItem') {
-    // What a value takes when it is typed is read by the engine in a list of its own, which a row
+    // What a value takes when it is typed is parsed by the engine in a list of its own, which a row
     // of a list has no room for, so a parameter of another kind is not drawn here.
     return kind.kind === 'flag' || kind.kind === 'choice'
       ? { shape: 'perItem', each: 'choose' }
@@ -150,8 +150,8 @@ export function offersFields(control: ParameterControl): boolean {
 
 /**
  * Returns why a parameter of `kind` that is added as an option has to wait for the engine to say
- * what it starts with: a flag and a choice start with the word the engine's table of options gives,
- * and every other kind is added by asking the engine to start it.
+ * its first value: a Boolean and a choice are first set to the word the engine's table of options
+ * gives, and every other kind is added by asking the engine for its first value.
  */
 export function startsWithEngineWord(kind: KindView): boolean {
   return kind.kind === 'flag' || kind.kind === 'choice';
@@ -162,9 +162,9 @@ export function startsWithEngineWord(kind: KindView): boolean {
  * set the others. An entry that is not here has every parameter set where its parameters are drawn.
  */
 const SET_BY_THE_ENTRY: Readonly<Record<string, readonly string[]>> = {
-  // A field is picked by its name; several names at once are not drawn.
+  // A column is picked by its name; several names at once are not drawn.
   'polars.col': ['name'],
-  // A number or text is typed in; a literal of a given dtype is not drawn.
+  // A numeric or string literal is typed; a literal of a given dtype is not drawn.
   'polars.lit': ['value'],
   // A condition is its predicates; keyword constraints are not drawn.
   'polars.when': [CONDITION_TESTS],
@@ -174,7 +174,7 @@ const SET_BY_THE_ENTRY: Readonly<Record<string, readonly string[]>> = {
 
 /** How the editor gives one parameter of an entry its value. */
 export type Setting =
-  /** The entry's own drawing sets it: a field's name, a typed value, a condition's predicates. */
+  /** The entry's own drawing sets it: a column's name, a literal, a condition's predicates. */
   | { readonly by: 'entry' }
   /** The slot beside a method's name, which takes the method's first parameter when it is an expression. */
   | { readonly by: 'argument'; readonly control: ParameterControl }
@@ -216,8 +216,8 @@ export function pairsJoiner(parameter: ParameterView): '=' | '→' {
 
 /**
  * Returns what a parameter that is not given holds, as a word the controls hold it as: `true` or
- * `false` for a flag, the word of a choice, a dtype, a column or a table, and the empty text for
- * any other setting or none.
+ * `false` for a Boolean, the word of a choice, a dtype, a column or a table, and the empty string
+ * for any other setting or none.
  */
 export function defaultWordOf(parameter: ParameterView): string {
   const held = parameter.defaultSetting;

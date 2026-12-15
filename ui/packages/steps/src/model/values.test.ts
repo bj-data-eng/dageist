@@ -11,7 +11,7 @@ describe('the values of a column as a line', () => {
     );
   });
 
-  it('write a null as a dash, since the engine writes no text for it', () => {
+  it('write a null as a dash, since the engine writes no string for it', () => {
     expect(valuesLine({ shown: [null, '2', null], more: 0 })).toBe('—, 2, —');
   });
 
@@ -19,24 +19,24 @@ describe('the values of a column as a line', () => {
     expect(valuesLine({ shown: ['1', '2', '3', '4'], more: 3 })).toBe('1, 2, 3, 4, …');
   });
 
-  it('are nothing where there are none', () => {
+  it('are an empty string where there are none', () => {
     expect(valuesLine({ shown: [], more: 0 })).toBe('');
   });
 });
 
-describe('a cell of the rows as text', () => {
-  it('is the text the engine wrote, whatever it holds', () => {
+describe('a cell of the rows as a string', () => {
+  it('is the string the engine wrote, whatever it holds', () => {
     expect(cellText('2026-03-03')).toBe('2026-03-03');
     expect(cellText('')).toBe('');
   });
 
-  it('is a dash for a null, since the engine writes no text for it', () => {
+  it('is a dash for a null, since the engine writes no string for it', () => {
     expect(cellText(null)).toBe(NULL_DASH);
   });
 });
 
-describe('how what is typed in is shown', () => {
-  it('is the words the engine wrote, between quotation marks for text', () => {
+describe('how a literal is shown', () => {
+  it('is the words the engine wrote, between quotation marks for a string', () => {
     expect(shownOf({ kind: 'integer', shown: '12' })).toEqual({ text: false, shown: '12' });
     expect(shownOf({ kind: 'float', shown: '1.5' })).toEqual({ text: false, shown: '1.5' });
     expect(shownOf({ kind: 'string', value: 'a b' })).toEqual({ text: true, shown: 'a b' });
@@ -46,26 +46,26 @@ describe('how what is typed in is shown', () => {
     expect(shownOf({ kind: 'timeZone', zone: 'UTC' })).toEqual({ text: true, shown: 'UTC' });
   });
 
-  it('is nothing where nothing is held, a time zone is none, or the argument is not typed in', () => {
+  it('is null where no argument is held, a time zone is `None`, or the argument is not a literal', () => {
     expect(shownOf(undefined)).toBeNull();
     expect(shownOf({ kind: 'timeZone', zone: null })).toBeNull();
     expect(shownOf({ kind: 'columns', names: ['a'] })).toBeNull();
   });
 
-  it('is the word the engine writes for a flag, in the colour of a value and not of a text', () => {
+  it('is the word the engine writes for a Boolean, in the colour of a value and not of a string', () => {
     expect(shownOf({ kind: 'flag', value: true })).toEqual({ text: false, shown: 'True' });
     expect(shownOf({ kind: 'flag', value: false })).toEqual({ text: false, shown: 'False' });
   });
 
-  it('is nothing for a flag that is unset, which leaves the choice to Polars', () => {
+  it('is null for a Boolean that is unset, which leaves the choice to Polars', () => {
     expect(shownOf({ kind: 'flag', value: null })).toBeNull();
   });
 });
 
-/** A whole number a list holds, as the engine wrote it. */
+/** An integer a list holds, as the engine wrote it. */
 const whole = (shown: string): ArgumentView => ({ kind: 'integer', shown });
 
-describe('how a list typed in is shown', () => {
+describe('how a list literal is shown', () => {
   it('is its values apart by commas in square brackets, as the engine wrote each', () => {
     expect(shownOf({ kind: 'many', items: [whole('1'), whole('2'), whole('3')] })).toEqual({
       text: false,
@@ -84,7 +84,7 @@ describe('how a list typed in is shown', () => {
     ).toEqual({ text: false, shown: '[2.0, "a b", False, None]' });
   });
 
-  it('is two brackets for a list of nothing', () => {
+  it('is two brackets for an empty list', () => {
     expect(shownOf({ kind: 'many', items: [] })).toEqual({ text: false, shown: '[]' });
   });
 
@@ -103,14 +103,14 @@ describe('how a list typed in is shown', () => {
     );
   });
 
-  it('cuts a text of a list that is longer than a word, between its quotation marks', () => {
+  it('truncates a string of a list that is longer than a word, between its quotation marks', () => {
     const long = 'a'.repeat(40);
     expect(shownOf({ kind: 'many', items: [{ kind: 'string', value: long }] })?.shown).toBe(
       `["${'a'.repeat(24)}…"]`,
     );
   });
 
-  it('is nothing where an item is more than a number, text or flag, or a list in a list', () => {
+  it('is null where an item is more than a numeric, string or Boolean literal, or a list in a list', () => {
     expect(
       shownOf({ kind: 'many', items: [whole('1'), { kind: 'columns', names: ['a'] }] }),
     ).toBeNull();

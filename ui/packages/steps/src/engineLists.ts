@@ -27,7 +27,7 @@ import { listsOf } from './model/words';
 /** What a list says while the engine has not answered. */
 const WAITING = 'waiting for the engine';
 
-/** What a list says where the place it would ask about is not known yet. */
+/** What a list says where the position it would ask about is not known yet. */
 const NOT_KNOWN = 'the engine has not reported on the position in the expression yet';
 
 /** Returns one row that says why the list has no offers, for a list that has none to show. */
@@ -37,8 +37,8 @@ function saying(label: string, reason: string): Offer {
 
 /**
  * Returns a group that says why there are no offers while the engine has not
- * answered, or `null` when it has. A place that is not known says so, and does
- * not show offers for another.
+ * answered, or `null` when it has. A position that is not known says so, and
+ * does not show offers for another.
  */
 export function unlessAnswered(asked: Asked<unknown>, known: boolean): OfferGroup | null {
   if (!known) return { title: null, counted: false, offers: [saying('…', NOT_KNOWN)] };
@@ -63,7 +63,7 @@ export interface Verdict {
 
 /**
  * Returns what the engine said of `candidate`, from what a list asked of it.
- * Nothing is refused where nothing was asked: the slot's place is not known,
+ * Nothing is refused where nothing was asked: the slot's position is not known,
  * and the steps are judged when they run.
  */
 export function verdictOn(asked: Asked<Fits>, candidate: CandidateRequest): Verdict {
@@ -83,12 +83,12 @@ export function verdictOn(asked: Asked<Fits>, candidate: CandidateRequest): Verd
   }
 }
 
-/** What a call says of where a chain may end, as a few words for its row, or none. */
+/** What a call says of where an expression may end, as a few words for its row, or none. */
 function endNote(offered: PreparedOffer): string {
   return offered.ends.kind === 'refused' ? 'cannot be the last method of the expression' : '';
 }
 
-/** Returns the note of a row for `offered`: its hint, and where it leaves the chain. */
+/** Returns the note of a row for `offered`: its hint, and where it leaves the expression. */
 function noteOf(offered: PreparedOffer): string {
   const end = endNote(offered);
   return end === '' ? offered.hint : `${offered.hint} · ${end}`;
@@ -126,7 +126,7 @@ export function offerGroups(
     .filter((group) => group.offers.length > 0);
 }
 
-/** What the rows that offer a value, an input or a field are made of. */
+/** What the rows that offer a value, an input or a column are made of. */
 export interface CandidateRows {
   readonly frame: Frame;
   readonly node: NodeView;
@@ -140,19 +140,19 @@ export interface CandidateRows {
   readonly onField: (name: string) => void;
 }
 
-/** What the rows that offer what was typed in are made of, besides the rest. */
+/** What the rows that offer what was typed are made of, besides the rest. */
 export interface ValueRows extends CandidateRows {
-  /** How the engine read what is typed. */
+  /** How the engine parsed what is typed. */
   readonly readings: Asked<readonly PreparedReading[]>;
   readonly onLiteral: (literal: LiteralView) => void;
 }
 
 /**
- * Returns the rows that offer what was typed as the engine read it, each with
- * the dtype the engine gave it, or why the engine did not read it as what the
- * slot takes. Until the engine has answered there is one row for the text as
+ * Returns the rows that offer what was typed as the engine parsed it, each with
+ * the dtype the engine gave it, or why the engine did not parse it as what the
+ * slot takes. Until the engine has answered there is one row for the input as
  * it was typed, which waits. `onPick` is given the literal of the row that was
- * picked. Nothing typed has no rows.
+ * picked. An empty input has no rows.
  */
 export function readingRows(
   typed: string,
@@ -170,7 +170,7 @@ export function readingRows(
       return [typedRow(readings.reason)];
     case 'ready':
       return readings.answer.map((reading) => {
-        // A text that is read as something else too has a row of its own for each reading.
+        // Typed input that is parsed as something else too has a row of its own for each reading.
         if (reading.kind === 'unread') return typedRow(reading.reason, 'unread');
         const { kind } = reading.literal;
         return offer(
@@ -192,7 +192,10 @@ export function readingRows(
   }
 }
 
-/** Returns the rows that offer what was typed as the engine read it, under the heading of the values. */
+/**
+ * Returns the rows that offer what was typed as the engine parsed it, under the heading of the
+ * values.
+ */
 export function valueGroup(rows: ValueRows): OfferGroup {
   return titled('Value', readingRows(rows.typed, rows.readings, rows.onLiteral));
 }
@@ -224,7 +227,10 @@ export function inputGroup(rows: CandidateRows): OfferGroup {
   );
 }
 
-/** Returns the rows that offer the fields of the rows, each with its dtype and why the engine does not take it, if it does not. */
+/**
+ * Returns the rows that offer the columns of the rows, each with its dtype and why the engine does
+ * not take it, if it does not.
+ */
 export function fieldGroup(rows: CandidateRows): OfferGroup {
   return counted(
     'Columns',
@@ -236,9 +242,9 @@ export function fieldGroup(rows: CandidateRows): OfferGroup {
 }
 
 /**
- * Returns the groups of methods the engine offers at the place it was asked
+ * Returns the groups of methods the engine offers at the position it was asked
  * about, or the one row that says why there are none yet. `known` says whether
- * the engine has reported on the place at all. `onPick` is given the method
+ * the engine has reported on the position at all. `onPick` is given the method
  * and what the engine said of it.
  */
 export function methodGroups(
@@ -258,9 +264,9 @@ export function methodGroups(
 }
 
 /**
- * Returns the group of functions the engine offers to start a chain at the
- * place it was asked about, or the one row that says why there are none yet.
- * `onPick` is given the identifier of the function that was picked.
+ * Returns the group of functions the engine offers to begin an expression at
+ * the position it was asked about, or the one row that says why there are none
+ * yet. `onPick` is given the identifier of the function that was picked.
  */
 export function startFunctions(
   catalogue: Catalogue,
@@ -288,13 +294,13 @@ export function startFunctions(
   return [titled('Functions', rows)];
 }
 
-/** What the group of functions that hold the chain so far is headed. */
+/** What the group of functions that hold the expression so far is headed. */
 const WRAPS_TITLE = 'Pass the expression to a function';
 
 /**
- * Returns the group of functions the engine says may hold the chain so far as their first value,
- * each with its reason where it may not, or the one row that says why there are none yet. `onPick`
- * is given the identifier of the function that was picked.
+ * Returns the group of functions the engine says may hold the expression so far as their first
+ * value, each with its reason where it may not, or the one row that says why there are none yet.
+ * `onPick` is given the identifier of the function that was picked.
  */
 export function wrapFunctions(
   catalogue: Catalogue,
@@ -323,7 +329,7 @@ export function wrapFunctions(
 }
 
 /**
- * Returns why the engine refuses the call `id` at the place it was asked
+ * Returns why the engine refuses the call `id` at the position it was asked
  * about, or `null` where it allows it or has not said.
  */
 export function refusalOf(asked: Asked<OffersView>, id: string): string | null {

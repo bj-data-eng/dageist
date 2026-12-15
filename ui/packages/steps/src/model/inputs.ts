@@ -1,6 +1,6 @@
 /**
  * @file What the step editor's node is connected to, as the host reports it:
- * the table the steps start from, and every other input by the name a step
+ * the table the steps begin from, and every other input by the name a step
  * uses for it. An input is a table, a single value or a list, each with its
  * dtypes. The view keeps none of it; it asks the host.
  */
@@ -80,7 +80,7 @@ export function inputLines(input: InputView): string[] {
   }
 }
 
-/** Returns the lines that describe the table the steps start from. */
+/** Returns the lines that describe the table the steps begin from. */
 export function sourceLines(node: NodeView): string[] {
   return [
     `${node.source.name} · table · the first step is given its rows`,

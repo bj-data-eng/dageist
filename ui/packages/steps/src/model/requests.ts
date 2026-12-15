@@ -14,7 +14,7 @@ import type {
   ValueRequest,
 } from '@dageist/host';
 
-/** An expression with nothing picked yet, as an argument. */
+/** An expression with no value picked yet, as an argument. */
 export const HOLE: ValueRequest = { kind: 'expression', expression: { kind: 'hole' } };
 
 /** Returns `expression` as an argument. */
@@ -22,7 +22,7 @@ export function expressionArgument(expression: ExpressionRequest): ValueRequest 
   return { kind: 'expression', expression };
 }
 
-/** Returns the expression that reads the field `name`, as an argument. */
+/** Returns the expression that reads the column `name`, as an argument. */
 export function fieldArgument(name: string): ValueRequest {
   return expressionArgument({ kind: 'field', name });
 }
@@ -32,7 +32,10 @@ export function inputArgument(name: string): ValueRequest {
   return expressionArgument({ kind: 'input', name });
 }
 
-/** Returns what a number, text, flag or list the engine read is, as the one word of an expression. */
+/**
+ * Returns what a numeric, string, Boolean or list literal the engine parsed is, as the one word of
+ * an expression.
+ */
 function literalOf(literal: LiteralView): LiteralRequest {
   switch (literal.kind) {
     case 'integer':
@@ -55,22 +58,31 @@ export function literalExpression(literal: LiteralView): ValueRequest {
   return expressionArgument({ kind: 'literal', literal: literalOf(literal) });
 }
 
-/** Returns what an expression starts from where it starts from `literal`, typed in, as an edit puts it where the start was. */
+/**
+ * Returns the first call of an expression that begins with `literal`, as an edit puts it where the
+ * first call was.
+ */
 export function literalStart(literal: LiteralView): StartRequest {
   return { kind: 'literal', literal: literalOf(literal) };
 }
 
-/** Returns the text a literal holds, whichever kind it is. */
+/** Returns the string a literal is shown as, whichever kind it is. */
 function textOf(literal: LiteralView): string {
   return literal.kind === 'text' ? literal.value : literal.shown;
 }
 
-/** Returns the number a literal holds, or `NaN` where it holds none: text, a flag or a list. */
+/**
+ * Returns the value of an integer or float literal, or `NaN` where it holds none: a string, a
+ * Boolean or a list.
+ */
 function numberOf(literal: LiteralView): number {
   return literal.kind === 'integer' || literal.kind === 'float' ? literal.value : Number.NaN;
 }
 
-/** Returns what one item of a list the engine read is, as the argument of a value of any type, or `null` where it is none. */
+/**
+ * Returns what one item of a list the engine parsed is, as the argument of a value of any type, or
+ * `null` where it is none.
+ */
 function itemArgument(literal: LiteralView): ValueRequest | null {
   switch (literal.kind) {
     case 'integer':
@@ -88,7 +100,10 @@ function itemArgument(literal: LiteralView): ValueRequest | null {
   }
 }
 
-/** Returns a finite number as the argument of a value of any type: a whole number stays whole, a number with a fraction stays one. */
+/**
+ * Returns a finite number as the argument of a value of any type: an integer stays an integer, a
+ * float stays a float.
+ */
 function numberArgument(kind: 'integer' | 'float', value: number): ValueRequest {
   return kind === 'float' || !Number.isSafeInteger(value)
     ? { kind: 'float', value }
@@ -96,11 +111,11 @@ function numberArgument(kind: 'integer' | 'float', value: number): ValueRequest 
 }
 
 /**
- * Returns `literal` as the argument of a parameter of `kind`: a number for a parameter that takes
- * a number of its type, the text as a duration, a pattern, a path or a time zone where the kind is
- * one, and as the expression of one word where the parameter takes an expression. It is `null`
- * where a number is wanted and the literal holds none, text, or a number that is not one: there
- * is nothing to send, and the slot is left as it was.
+ * Returns `literal` as the argument of a parameter of `kind`: an integer or a float for a parameter
+ * that takes one of its type, the string as a duration, a pattern, a path or a time zone where the
+ * kind is one, and as the expression of one word where the parameter takes an expression. It is
+ * `null` where an integer or a float is wanted and the literal holds none, holds a string, or is
+ * NaN: there is no value to send, and the slot is left as it was.
  */
 export function literalArgument(kind: KindView, literal: LiteralView): ValueRequest | null {
   const number = numberOf(literal);
@@ -109,13 +124,14 @@ export function literalArgument(kind: KindView, literal: LiteralView): ValueRequ
       return literalExpression(literal);
     case 'value':
       if (kind.type === 'string') return { kind: 'string', value: textOf(literal) };
-      // Text holds no number for a parameter that takes one, and a number that is not one is
-      // nothing the engine could read.
+      // A string holds no integer or float for a parameter that takes one, and a NaN is no value
+      // the engine could parse.
       if (kind.type === 'integer' || kind.type === 'float') {
         if (!Number.isFinite(number)) return null;
         return { kind: kind.type, value: number };
       }
-      // A typed value of any type, as `lit` takes: its own kind, and a list of them where the type takes one.
+      // A literal of any type, as `lit` takes: its own kind, and a list of them where the type
+      // takes one.
       if (literal.kind === 'list') {
         if (kind.type !== 'anyorlist') return null;
         const items = literal.items.map(itemArgument);
@@ -137,7 +153,7 @@ export function literalArgument(kind: KindView, literal: LiteralView): ValueRequ
 
 /**
  * Returns the word `word` as the argument of a parameter of `kind`: a choice's word, a dtype, a
- * column or a table by its name, or, for a time zone that may be none, none.
+ * column or a table by its name, or, for a time zone that may be `None`, `None`.
  */
 export function wordArgument(kind: KindView, word: string): ValueRequest {
   switch (kind.kind) {
@@ -158,7 +174,7 @@ export function wordArgument(kind: KindView, word: string): ValueRequest {
   }
 }
 
-/** Returns the flag `value` as an argument. */
+/** Returns the Boolean `value` as an argument. */
 export function flagArgument(value: boolean): ValueRequest {
   return { kind: 'flag', value };
 }
@@ -173,7 +189,10 @@ export function listOfOne(request: ValueRequest): ValueRequest {
   return listArgument([request]);
 }
 
-/** Whether a parameter of `kind` has an argument that stands for nothing yet: only an expression does. */
+/**
+ * Whether a parameter of `kind` has an argument that stands for no value yet: only an expression
+ * does.
+ */
 export function canBeLeftUnpicked(kind: KindView): boolean {
   return kind.kind === 'expression';
 }

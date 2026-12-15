@@ -3,7 +3,7 @@
  * every part of it that needs it: the catalogue of operations the host
  * serves, and what the node is connected to. While they load, or if they
  * cannot be had, the window says so in a plain line instead of showing an
- * editor that has nothing to offer.
+ * editor with no catalogue and no inputs to offer.
  */
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';

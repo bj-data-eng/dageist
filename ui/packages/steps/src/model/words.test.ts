@@ -22,11 +22,14 @@ import {
   valueDrawing,
 } from './words';
 
-/** `true` for a kind of piece the model says nothing can be added after, so that `noAddition` takes its actions. */
+/**
+ * `true` for a kind of part the model says nothing can be added after, so that `noAddition` takes
+ * its actions.
+ */
 type TakesNoAddition<Kind extends PieceKind> =
   ReturnType<typeof actionsOf<Kind>> extends Parameters<typeof noAddition>[0] ? true : false;
 
-// What the editor does with each piece, written from what the editor draws: no earlier version of
+// What the editor does with each part, written from what the editor draws: no earlier version of
 // these functions existed to fail first, because the components decided all of this inline.
 const catalogue = indexCatalogue(decodeCatalogue(catalogueFixture));
 
@@ -79,11 +82,11 @@ describe('the groups each kind of word may list', () => {
 });
 
 describe('the groups a word lists', () => {
-  it('are the functions, inputs and fields for the word a chain starts from', () => {
+  it('are the functions, inputs and columns for the word an expression begins with', () => {
     expect(listsOf({ word: 'chainStart' })).toEqual(['functions', 'inputs', 'fields']);
   });
 
-  it('are the options, where the function has some, then the functions, inputs and fields, for the word a function starts from', () => {
+  it('are the options, where the function has some, then the functions, inputs and columns, for the word a function call begins with', () => {
     expect(listsOf({ word: 'functionStart', options: true })).toEqual([
       'options',
       'functions',
@@ -97,8 +100,8 @@ describe('the groups a word lists', () => {
     ]);
   });
 
-  it('are the typed values first, then the functions, inputs and fields, for the word a typed value starts from', () => {
-    // The typed value is retyped where it stands, so its list offers what a value is typed as.
+  it('are the literals first, then the functions, inputs and columns, for the word a literal begins with', () => {
+    // The literal is retyped where it stands, so its list offers what a literal is parsed as.
     expect(listsOf({ word: 'typedStart' })).toEqual(['values', 'functions', 'inputs', 'fields']);
   });
 
@@ -107,12 +110,12 @@ describe('the groups a word lists', () => {
     expect(listsOf({ word: 'method', options: false })).toEqual(['methods']);
   });
 
-  it('are the methods, then the functions that may hold the chain so far where it has a value, for the list that adds one after a piece', () => {
+  it('are the methods, then the functions that may hold the expression so far where it has a value, for the list that adds one after a part', () => {
     expect(listsOf({ word: 'insertion', wraps: true })).toEqual(['methods', 'wraps']);
     expect(listsOf({ word: 'insertion', wraps: false })).toEqual(['methods']);
   });
 
-  it('are the chain row, typed values, inputs and fields for a value, and functions where it is in the document', () => {
+  it('are the expression row, literals, inputs and columns for a value, and functions where it is in the document', () => {
     expect(listsOf({ word: 'value', fromPath: false })).toEqual([
       'chain',
       'values',
@@ -128,7 +131,7 @@ describe('the groups a word lists', () => {
     ]);
   });
 
-  it('are the typed values, inputs and fields for the argument of a method', () => {
+  it('are the literals, inputs and columns for the argument of a method', () => {
     expect(listsOf({ word: 'argument' })).toEqual(['values', 'inputs', 'fields']);
   });
 
@@ -138,7 +141,7 @@ describe('the groups a word lists', () => {
     expect(listsOf({ word: 'newStep' })).toEqual(['steps']);
   });
 
-  it('hold the row that starts a chain only while nothing is typed', () => {
+  it('hold the row that begins an expression only while nothing is typed', () => {
     expect(listsChainRow('')).toBe(true);
     expect(listsChainRow('a')).toBe(false);
   });
@@ -170,13 +173,13 @@ describe('the groups a kind of word may list', () => {
   });
 });
 
-describe('the adding of a piece that has none', () => {
+describe('the adding of a part that has none', () => {
   it('is none for a word and an entry of pairs, which nothing can be added after', () => {
     expect(noAddition(actionsOf('word'))).toBeNull();
     expect(noAddition(actionsOf('entry'))).toBeNull();
   });
 
-  it('is accepted by the type of its actions for those kinds and refused for a piece that has some', () => {
+  it('is accepted by the type of its actions for those kinds and refused for a part that has some', () => {
     // The assignments below do not compile where the model says otherwise.
     const word: TakesNoAddition<'word'> = true;
     const entry: TakesNoAddition<'entry'> = true;
@@ -196,7 +199,7 @@ describe('the adding of a piece that has none', () => {
 });
 
 describe('how a slot draws the value it holds', () => {
-  it('is as a word for nothing, and for a connected input or a number or text typed in that is not in the document', () => {
+  it('is as a word for no value, and for a connected input or a numeric or string literal that is not in the document', () => {
     expect(valueDrawing(null, true)).toEqual({ drawn: 'word', shape: { kind: 'unset' } });
     expect(valueDrawing(chain(HOLE_START), true)).toEqual({
       drawn: 'word',
@@ -212,7 +215,7 @@ describe('how a slot draws the value it holds', () => {
     });
   });
 
-  it('is as a word that a method can follow for a connected input, and a number or text typed in, in the document', () => {
+  it('is as a word that a method can follow for a connected input, and a numeric or string literal, in the document', () => {
     expect(valueDrawing(chain(input('as_of')), true)).toEqual({
       drawn: 'start',
       shape: { kind: 'input', name: 'as_of' },
@@ -227,7 +230,7 @@ describe('how a slot draws the value it holds', () => {
     });
   });
 
-  it('is as a chain for a field and for anything with methods, once it is in the document', () => {
+  it('is as an expression for a column and for anything with methods, once it is in the document', () => {
     expect(valueDrawing(chain(calls(col('document_id'))), true)).toEqual({ drawn: 'chain' });
     expect(valueDrawing(chain(calls(col('document_id')), [bare('Expr.abs')]), true)).toEqual({
       drawn: 'chain',
@@ -237,7 +240,7 @@ describe('how a slot draws the value it holds', () => {
     });
   });
 
-  it('is as a word for a field not in the document yet, and as nothing for a chain not in it', () => {
+  it('is as a word for a column not in the document yet, and as no value for an expression not in it', () => {
     expect(valueDrawing(chain(calls(col('document_id'))), false)).toEqual({
       drawn: 'word',
       shape: { kind: 'column', name: 'document_id' },
@@ -249,7 +252,7 @@ describe('how a slot draws the value it holds', () => {
   });
 });
 
-describe('how a chain is laid out', () => {
+describe('how an expression is laid out', () => {
   const when = chain(calls(bare('polars.when')), [bare('When.then'), bare('Then.otherwise')]);
 
   it('is as lines for a `when` with its `then` and `otherwise`', () => {
@@ -265,13 +268,13 @@ describe('how a chain is laid out', () => {
     expect(chainBodyOf(chain(calls(bare('polars.when'))))).toEqual({ body: 'function' });
   });
 
-  it('is as the word it starts from for a field, an input and nothing yet', () => {
+  it('is as the word it begins with for a column, an input and no value yet', () => {
     expect(chainBodyOf(chain(calls(col('document_id'))))).toEqual({ body: 'start' });
     expect(chainBodyOf(chain(input('as_of')))).toEqual({ body: 'start' });
     expect(chainBodyOf(chain(HOLE_START))).toEqual({ body: 'start' });
   });
 
-  it('is as the number or text it starts from for a typed value, not as the function that holds it', () => {
+  it('is as the numeric or string literal it begins with, not as the function that holds it', () => {
     expect(chainBodyOf(chain(calls(lit({ kind: 'integer', shown: '5' }))))).toEqual({
       body: 'typed',
       shown: '5',
@@ -283,8 +286,8 @@ describe('how a chain is laid out', () => {
   });
 });
 
-describe('the word a chain starts from', () => {
-  it('lists the typed values where the chain starts from a number or text typed in, so it can be retyped', () => {
+describe('the word an expression begins with', () => {
+  it('lists the literals where the expression begins with a numeric or string literal, so it can be retyped', () => {
     const typed = chainBodyOf(
       chain(calls(lit({ kind: 'integer', shown: '5' })), [bare('Expr.abs')]),
     );
@@ -293,20 +296,20 @@ describe('the word a chain starts from', () => {
     expect(listsOf(startWordOf(typed))).toContain('values');
   });
 
-  it('is the word that lists the options of a function for a chain that starts from one, where it has some', () => {
+  it('is the word that lists the options of a function for an expression that begins with one, where it has some', () => {
     const body = chainBodyOf(chain(calls(bare('polars.datetime'))));
 
     expect(startWordOf(body, true)).toEqual({ word: 'functionStart', options: true });
     expect(startWordOf(body, false)).toEqual({ word: 'functionStart', options: false });
     expect(listsOf(startWordOf(body, true))).toEqual(['options', 'functions', 'inputs', 'fields']);
     expect(listsOf(startWordOf(body, false))).not.toContain('options');
-    // The options a field or an input has are none, whatever is asked.
+    // The options a column or an input has are none, whatever is asked.
     expect(startWordOf(chainBodyOf(chain(calls(col('document_id')))), true)).toEqual({
       word: 'chainStart',
     });
   });
 
-  it('is the word that lists no typed value for a field, an input and nothing yet', () => {
+  it('is the word that lists no literal for a column, an input and no value yet', () => {
     for (const body of [
       chainBodyOf(chain(calls(col('document_id')))),
       chainBodyOf(chain(input('as_of'))),
@@ -319,7 +322,7 @@ describe('the word a chain starts from', () => {
 });
 
 describe('how a line of a condition is drawn', () => {
-  it('is as a comparison for a field and one comparison of the entries that compare', () => {
+  it('is as a comparison for a column and one comparison of the entries that compare', () => {
     const line = chain(calls(col('document_id')), [bare('Expr.eq')]);
     expect(lineDrawing(line, catalogue.comparisons)).toMatchObject({
       drawn: 'condition',
@@ -348,7 +351,7 @@ describe('how a line of a condition is drawn', () => {
       drawn: 'group',
       group: { word: 'all' },
     });
-    // With a method after it, it is a chain.
+    // With a method after it, it is an expression.
     expect(
       lineDrawing(
         chain(calls(call('polars.any_horizontal')), [bare('Expr.not_')]),
@@ -357,7 +360,7 @@ describe('how a line of a condition is drawn', () => {
     ).toEqual({ drawn: 'chain' });
   });
 
-  it('is as a chain for anything else', () => {
+  it('is as an expression for anything else', () => {
     expect(lineDrawing(chain(calls(col('document_id'))), catalogue.comparisons)).toEqual({
       drawn: 'chain',
     });
@@ -391,7 +394,7 @@ describe('adding a method after the column of a comparison line', () => {
     });
   });
 
-  it('makes the line a chain once the method is in, and three words again once it is taken out', () => {
+  it('makes the line an expression once the method is in, and three words again once it is taken out', () => {
     const added = chain(calls(col('document_id')), [bare('Expr.abs'), bare('Expr.eq')]);
     expect(lineDrawing(added, comparisons)).toEqual({ drawn: 'chain' });
     const removed = chain(calls(col('document_id')), [bare('Expr.eq')]);
@@ -402,8 +405,8 @@ describe('adding a method after the column of a comparison line', () => {
   });
 });
 
-describe('what can be done to a piece', () => {
-  it('is adding after it and taking it away for the start of a chain, a method, a step and a line', () => {
+describe('what can be done to a part', () => {
+  it('is adding after it and taking it away for the first call of an expression, a method, a step and a line', () => {
     for (const kind of [
       'chainStart',
       'method',
@@ -420,7 +423,7 @@ describe('what can be done to a piece', () => {
     expect(actionsOf('word', false)).toEqual({ add: false, remove: false });
   });
 
-  it('is adding a method after it, and taking it away where the word is one of several, for a connected input or a typed value in the document', () => {
+  it('is adding a method after it, and taking it away where the word is one of several, for a connected input or a literal in the document', () => {
     expect(actionsOf('startWord', true)).toEqual({ add: true, remove: true });
     expect(actionsOf('startWord', false)).toEqual({ add: true, remove: false });
   });

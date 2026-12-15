@@ -40,7 +40,7 @@ function columnOf(id: string): ExpressionView {
   return expression;
 }
 
-/** An expression that starts at `start`, followed by `links`. */
+/** An expression that begins with `start`, followed by the methods `links`. */
 function chain(start: StartView, links: CallView[] = []): ExpressionView {
   return { kind: 'expression', start, links };
 }
@@ -59,18 +59,18 @@ function lit(value: ArgumentView): CallView {
 }
 
 describe('what an expression is, as the editor draws it', () => {
-  it('is unset for a hole with nothing after it', () => {
+  it('is unset for a hole with no method after it', () => {
     expect(shapeOf(chain({ kind: 'hole' }))).toEqual({ kind: 'unset' });
   });
 
-  it('is a column for the one field read alone', () => {
+  it('is a column for the one column read alone', () => {
     expect(shapeOf(chain({ kind: 'call', call: col('document_id') }))).toEqual({
       kind: 'column',
       name: 'document_id',
     });
   });
 
-  it('is a chain when more than one field is read, or a field is followed by a method', () => {
+  it('is `chain` when more than one column is read, or a column is followed by a method', () => {
     expect(shapeOf(chain({ kind: 'call', call: col('a', 'b') }))).toEqual({ kind: 'chain' });
     expect(
       shapeOf(
@@ -86,7 +86,7 @@ describe('what an expression is, as the editor draws it', () => {
     });
   });
 
-  it('is a literal, with the words the engine shows it as, for a number or text alone', () => {
+  it('is a literal, with the words the engine shows it as, for a numeric or string literal alone', () => {
     expect(shapeOf(chain({ kind: 'call', call: lit({ kind: 'integer', shown: '1' }) }))).toEqual({
       kind: 'literal',
       shown: '1',
@@ -102,7 +102,7 @@ describe('what an expression is, as the editor draws it', () => {
     ).toEqual({ kind: 'literal', shown: 'Company A', text: true });
   });
 
-  it('is a literal, with the word of the flag or the values of the list, for a flag or a list alone', () => {
+  it('is a literal, with the word of the Boolean or the values of the list, for a Boolean or a list alone', () => {
     expect(shapeOf(chain({ kind: 'call', call: lit({ kind: 'flag', value: true }) }))).toEqual({
       kind: 'literal',
       shown: 'True',
@@ -124,7 +124,7 @@ describe('what an expression is, as the editor draws it', () => {
     ).toEqual({ kind: 'literal', shown: '[1, 2]', text: false });
   });
 
-  it('is a chain for a flag that is unset, a list of more than values typed in, or a literal with another argument', () => {
+  it('is `chain` for a Boolean that is unset, a list that holds more than literals, or a literal with another argument', () => {
     expect(shapeOf(chain({ kind: 'call', call: lit({ kind: 'flag', value: null }) }))).toEqual({
       kind: 'chain',
     });
@@ -158,8 +158,8 @@ describe('what an expression is, as the editor draws it', () => {
   });
 });
 
-describe('the field a call reads', () => {
-  it('is none for a call that is not polars.col', () => {
+describe('the column a call reads', () => {
+  it('is `null` for a call that is not polars.col', () => {
     expect(startCall({ kind: 'input', name: 'x' })).toBeNull();
     expect(startCall({ kind: 'hole' })).toBeNull();
   });
@@ -181,7 +181,7 @@ describe('a condition drawn as when, then and otherwise', () => {
     expect(layout?.predicates?.kind).toBe('many');
   });
 
-  it('is none for a chain that does not start from when, or lacks the otherwise', () => {
+  it('is `null` for an expression that does not begin with when, or lacks the otherwise', () => {
     expect(whenOf(columnOf('step_index'))).toBeNull();
     const when = columnOf('a_days');
     expect(whenOf({ ...when, links: when.links.slice(0, 1) })).toBeNull();
@@ -213,7 +213,7 @@ describe('a condition drawn as when, then and otherwise', () => {
     expect(layout?.before).toBe(6);
   });
 
-  it('is none for a further case that has no value or that no otherwise ends', () => {
+  it('is `null` for a further case that has no value or that no otherwise ends', () => {
     const when = columnOf('a_days');
     const base = [link('When.then'), link('Then.when')];
     expect(whenOf({ ...when, links: [...base, link('Then.otherwise')] })).toBeNull();
@@ -227,7 +227,7 @@ describe('a test of a condition', () => {
   const comparisons = new Set(['Expr.eq', 'Expr.le']);
   const other: ArgumentView = { kind: 'integer', shown: '3' };
 
-  it('is a field and one comparison, with what it is compared with', () => {
+  it('is a column and one comparison, with what it is compared with', () => {
     const comparison: CallView = {
       entry: 'Expr.eq',
       arguments: [{ parameter: 'other', value: other }],
@@ -240,7 +240,7 @@ describe('a test of a condition', () => {
     });
   });
 
-  it('is still a test where the field is yet to be picked', () => {
+  it('is still a test where the column is yet to be picked', () => {
     const comparison: CallView = { entry: 'Expr.le', arguments: [] };
 
     expect(testOf(chain({ kind: 'hole' }, [comparison]), comparisons)).toEqual({
@@ -250,7 +250,7 @@ describe('a test of a condition', () => {
     });
   });
 
-  it('is not a test when more than one link follows the start or the link is not a comparison', () => {
+  it('is not a test when more than one method follows the first call or the method is not a comparison', () => {
     const eq: CallView = { entry: 'Expr.eq', arguments: [] };
     const start: StartView = { kind: 'call', call: col('owner') };
 
@@ -261,7 +261,7 @@ describe('a test of a condition', () => {
     ).toBeNull();
   });
 
-  it('is not a test when the comparison holds an argument other than `other`, or the start is not a field', () => {
+  it('is not a test when the comparison holds an argument other than `other`, or the first call is not a column', () => {
     const odd: CallView = {
       entry: 'Expr.eq',
       arguments: [{ parameter: 'mystery', value: { kind: 'integer', shown: '1' } }],
@@ -295,7 +295,7 @@ describe('a way within another', () => {
     expect(isWithin(by, [parameterSegment('other')])).toBe(false);
   });
 
-  it('tells a key from a value of the same index, and an item from a link', () => {
+  it('tells a key from a value of the same index, and an item from a method', () => {
     expect(pathKey([keySegment(0)])).not.toBe(pathKey([valueSegment(0)]));
     expect(pathKey([itemSegment(0)])).not.toBe(pathKey([linkSegment(0)]));
     expect(isWithin([keySegment(0)], [valueSegment(0)])).toBe(false);
@@ -312,7 +312,7 @@ describe('the call a way reaches in a step', () => {
     expect(callAt(stepIndex, [])).toBe(stepIndex);
   });
 
-  it('is a link of a chain, or the call a chain starts with', () => {
+  it('is a method of an expression, or the call an expression begins with', () => {
     if (stepIndex === undefined) throw new Error('no step');
 
     expect(callAt(stepIndex, [...column, linkSegment(0)])?.entry).toBe('Expr.cum_count');
@@ -320,7 +320,7 @@ describe('the call a way reaches in a step', () => {
     expect(callAt(stepIndex, [...column, { kind: 'start' }])?.entry).toBe('polars.col');
   });
 
-  it('is a call inside an argument of a link', () => {
+  it('is a call inside an argument of a method', () => {
     if (stepIndex === undefined) throw new Error('no step');
     const inside: Path = [
       ...column,
@@ -333,7 +333,7 @@ describe('the call a way reaches in a step', () => {
     expect(callAt(stepIndex, inside)?.entry).toBe('polars.col');
   });
 
-  it('is nothing where the document has nothing, or what is there is not a call', () => {
+  it('is `null` where the document has nothing, or what is there is not a call', () => {
     if (stepIndex === undefined) throw new Error('no step');
 
     expect(callAt(stepIndex, [parameterSegment('nope')])).toBeNull();
@@ -357,7 +357,7 @@ describe('a list a parameter that takes an expression holds itself', () => {
     ).toEqual({ kind: 'literal', shown: '[0, 2]', text: false });
   });
 
-  it('is nothing for an expression, a missing argument or a list of more than values', () => {
+  it('is `null` for an expression, a missing argument or a list of more than values', () => {
     expect(listedOf(undefined)).toBeNull();
     expect(listedOf({ kind: 'integer', shown: '1' })).toBeNull();
     expect(listedOf({ kind: 'many', items: [{ kind: 'columns', names: ['a'] }] })).toBeNull();

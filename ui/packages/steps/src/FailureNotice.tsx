@@ -1,7 +1,7 @@
 /**
  * @file A failure of the host, as a line of a window: what happened, the host's words for it, and a
  * Retry where the engine can be started again. What it says and whether it offers a retry were
- * decided by the failure's kind, in `failureOf`.
+ * decided by the failure's `kind`, in `failureOf`.
  */
 
 import type { FailureView } from './model/failure';
@@ -14,7 +14,7 @@ export interface FailureNoticeProps {
   readonly className: string;
 }
 
-/** Draws `failure` as a line of text. */
+/** Draws `failure` as a line of the window. */
 export function FailureNotice({
   failure,
   onRetry,

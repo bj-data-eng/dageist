@@ -19,8 +19,8 @@ import {
   valuesOf,
 } from './starts';
 
-// What each function that starts a chain is laid out as, written from what the catalogue says of its
-// parameters and from how Polars names them, not from what the functions print.
+// What each function an expression begins with is laid out as, written from what the catalogue
+// says of its parameters and from how Polars names them, not from what the functions print.
 const catalogue = indexCatalogue(decodeCatalogue(catalogueFixture));
 
 /** The entry of the function called `id`. */
@@ -47,7 +47,7 @@ function call(entry: string, given: CallView['arguments'] = []): CallView {
   return { entry, arguments: given };
 }
 
-/** An expression that reads the field `name`, as an argument. */
+/** An expression that reads the column `name`, as an argument. */
 function field(name: string) {
   return { kind: 'expression', start: { kind: 'call', call: col(name) }, links: [] } as const;
 }
@@ -73,7 +73,7 @@ describe('a function that takes several values', () => {
     expect(layoutOf('polars.format').lists).toEqual([[null, 'args']]);
   });
 
-  it('has its other options follow its name, with what it is ordered by and the flags', () => {
+  it('has its other options follow its name, with what it is ordered by and the Boolean options', () => {
     expect(layoutOf('polars.concat_str')).toEqual({
       lists: [['exprs', 'more_exprs']],
       required: [],
@@ -113,7 +113,7 @@ describe('a function whose values are named parts', () => {
     expect(layoutOf('polars.from_epoch').required).toEqual(['column']);
   });
 
-  it('waits for a part that is a typed value too, as the template of a format does', () => {
+  it('waits for a part that is a literal too, as the template of a format does', () => {
     expect(layoutOf('polars.format').required).toEqual(['f_string']);
     expect(layoutOf('polars.rolling_corr').required).toEqual(['a', 'b', 'window_size']);
   });
@@ -196,7 +196,7 @@ describe('a function that is given nothing on lines of its own', () => {
     expect(layoutOf('polars.first').options).toEqual([]);
   });
 
-  it('is drawn on lines as soon as it has a part, a list, or an option that is a chain given', () => {
+  it('is drawn on lines as soon as it has a part, a list, or an option that is an expression given', () => {
     const date = startLayoutOf(entryOf('polars.date'));
     expect(hasLines(date, call('polars.date'))).toBe(true);
     const duration = startLayoutOf(entryOf('polars.duration'));
@@ -274,7 +274,7 @@ describe('the values of a list', () => {
     expect(valuesOf(horizontal, given).map(({ item }) => item)).toEqual([0]);
   });
 
-  it('are named for a parameter that holds one value for each: a field by its name, any other by its place', () => {
+  it('are named for a parameter that holds one value for each: a column by its name, any other by its index', () => {
     const entry = entryOf('polars.arg_sort_by');
     const chained = {
       kind: 'expression',
@@ -286,7 +286,7 @@ describe('the values of a list', () => {
       { parameter: 'more_exprs', value: { kind: 'many', items: [chained] } },
     ]);
     expect(valueLabels(entry, given, 'exprs')).toEqual(['a', 'value 2']);
-    // A value nothing is picked for is not a key yet.
+    // A value with no pick is not a key yet.
     expect(
       valueLabels(
         entry,
@@ -346,9 +346,10 @@ describe('what opens when a function is picked', () => {
   });
 });
 
-describe('what opens once a chain has been put inside a function as its first value', () => {
-  it('is the next part the function must be given, as the first is held by the chain', () => {
-    // `polars.date(year=<chain>, month, day)`: the year is the chain, so the month is what is next.
+describe('what opens once an expression has been put inside a function as its first value', () => {
+  it('is the next part the function must be given, as the first is held by the expression', () => {
+    // `polars.date(year=<expression>, month, day)`: the year is the expression, so the month is
+    // what is next.
     expect(openingAfterWrap(entryOf('polars.date'))).toEqual({
       kind: 'part',
       parameter: 'month',
@@ -366,22 +367,23 @@ describe('what opens once a chain has been put inside a function as its first va
     });
   });
 
-  it('is nothing where the chain was the one value the function must be given', () => {
+  it('is nothing where the expression was the one value the function must be given', () => {
     for (const id of ['polars.from_epoch', 'polars.coalesce', 'polars.concat_str']) {
       expect(openingAfterWrap(entryOf(id)), id).toEqual({ kind: 'nothing' });
     }
-    // A list that is only a list has the chain as its first item, and waits for its faint word.
+    // A list that is only a list has the expression as its first item, and waits for its faint
+    // word.
     expect(openingAfterWrap(entryOf('polars.sum_horizontal'))).toEqual({ kind: 'nothing' });
     expect(openingAfterWrap(null)).toEqual({ kind: 'nothing' });
   });
 
-  it('is nothing for a condition, which holds the chain as its first test and draws its cases itself', () => {
+  it('is nothing for a condition, which holds the expression as its first test and draws its cases itself', () => {
     expect(openingAfterWrap(entryOf('polars.when'))).toEqual({ kind: 'nothing' });
   });
 });
 
-describe('the colour of a function that starts a chain', () => {
-  it('is a call’s own, which is none of those of a field, a value, an input or a method', () => {
+describe('the colour of a function an expression begins with', () => {
+  it('is a call’s own, which is none of those of a column, a value, an input or a method', () => {
     expect(START_TONE).toBe('call');
     for (const other of ['column', 'value', 'input', 'table', 'function', 'ink']) {
       expect(START_TONE).not.toBe(other);

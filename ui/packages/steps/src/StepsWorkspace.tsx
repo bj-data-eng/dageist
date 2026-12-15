@@ -1,7 +1,7 @@
 /**
  * @file The main window's view of a transform: the table in the centre and
  * the steps down the right, each said by its head. Choosing a step shows the
- * rows after it, and a step is dragged to another place in the list. The
+ * rows after it, and a step is dragged to another index in the list. The
  * steps are edited in a window of their own, which a button opens. What is
  * changed there shows here at once.
  */
@@ -35,7 +35,7 @@ export interface StepsWorkspaceProps {
 }
 
 /**
- * Draws the rows the transform's steps start from with its steps listed beside them, once the
+ * Draws the rows the transform's steps begin from with its steps listed beside them, once the
  * catalogue is there. Another transform is drawn afresh, with nothing carried over.
  */
 export function StepsWorkspace({

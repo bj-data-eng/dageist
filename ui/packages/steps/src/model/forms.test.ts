@@ -50,7 +50,7 @@ describe('which form a document holds', () => {
 describe('what turns one form into the other', () => {
   const listed = ['String', 'Int64', 'Float64'];
 
-  it('starts one dtype for every column with the dtype of the first entry', () => {
+  it('makes one dtype for every column from the dtype of the first entry', () => {
     const [toOne, toPairs] = formChoices(pairs(['id', 'Int64'], ['amount', 'Float64']), listed);
     expect(toOne).toMatchObject({
       form: 'one',
@@ -66,7 +66,7 @@ describe('what turns one form into the other', () => {
     });
   });
 
-  it('starts one dtype for every column with String when no entry holds one, wherever the engine lists it', () => {
+  it('makes one dtype for every column of String when no entry holds one, wherever the engine lists it', () => {
     const first = ['Boolean', 'Int64', 'String'];
     expect(formChoices({ kind: 'pairs', entries: [] }, first)[0]?.request).toEqual({
       kind: 'dtype',
@@ -75,21 +75,21 @@ describe('what turns one form into the other', () => {
     expect(formChoices(undefined, listed)[0]?.request).toEqual({ kind: 'dtype', name: 'String' });
   });
 
-  it('starts one dtype with the first the engine lists where it does not list String', () => {
+  it('makes one dtype of the first the engine lists where it does not list String', () => {
     expect(formChoices(undefined, ['Boolean', 'Int64'])[0]?.request).toEqual({
       kind: 'dtype',
       name: 'Boolean',
     });
   });
 
-  it('cannot start one dtype where the engine lists none', () => {
+  it('cannot make one dtype where the engine lists none', () => {
     expect(formChoices(undefined, [])[0]).toMatchObject({
       request: null,
       reason: 'the engine lists no dtype',
     });
   });
 
-  it('starts pairs from one dtype with no entries, and holds the dtype as the form now', () => {
+  it('makes pairs from one dtype with no entries, and holds the dtype as the form now', () => {
     const [toOne, toPairs] = formChoices(dtype('Float64'), listed);
     expect(toOne).toMatchObject({ held: true, request: { kind: 'dtype', name: 'Float64' } });
     expect(toPairs).toMatchObject({ held: false, request: { kind: 'pairs', entries: [] } });

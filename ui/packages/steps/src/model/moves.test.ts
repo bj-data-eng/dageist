@@ -22,7 +22,7 @@ describe('movesOf', () => {
     ]);
   });
 
-  it('offers nothing for a place that is not there', () => {
+  it('offers nothing for an index that is not there', () => {
     expect(movesOf(['a', 'b'], 5)).toEqual([]);
   });
 });

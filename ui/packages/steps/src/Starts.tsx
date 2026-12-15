@@ -1,10 +1,10 @@
 /**
- * @file A function that starts a chain, drawn as the editor draws `when`: its name, and under it
- * what it is given on lines of its own. A function that takes several values owns a list of them,
- * one chain to a line, with a faint word waiting to add one; a function whose values are named
- * parts shows each part by its Polars name with a chain of its own; its other options follow its
- * name as a method's options follow the method's. Which parameter is drawn how is decided in
- * `model/starts.ts`, and this only draws what that says.
+ * @file A function an expression begins with, drawn as the editor draws `when`: its name, and under
+ * it what it is given on lines of its own. A function that takes several values owns a list of
+ * them, one expression to a line, with a faint word waiting to add one; a function whose values
+ * are named parameters shows each by its Polars name with an expression of its own; its other
+ * options follow its name as a method's options follow the method's. Which parameter is drawn how
+ * is decided in `model/starts.ts`, and this only draws what that says.
  */
 
 import { useContext } from 'react';
@@ -43,9 +43,9 @@ import {
 } from './model/starts';
 
 /**
- * Marks what opens as soon as the function `entry` has been made to start the expression at `path`
- * of the step `stepId`: the first thing it must be given, or the list of methods after it where it
- * must be given nothing.
+ * Marks what opens as soon as the function `entry` has been made what the expression at `path` of
+ * the step `stepId` begins with: the first thing it must be given, or the list of methods after it
+ * where it must be given nothing.
  */
 export function markOpening(
   fresh: Fresh,
@@ -57,7 +57,7 @@ export function markOpening(
 }
 
 /**
- * Marks what opens as soon as the chain at `path` of the step `stepId` has been put inside the
+ * Marks what opens as soon as the expression at `path` of the step `stepId` has been put inside the
  * function `entry` as its first value: the next thing the function must be given, or nothing.
  */
 export function markOpeningAfterWrap(
@@ -69,7 +69,10 @@ export function markOpeningAfterWrap(
   mark(fresh, stepId, path, openingAfterWrap(entry));
 }
 
-/** Marks `opening`, which is of the function that starts the expression at `path` of the step `stepId`. */
+/**
+ * Marks `opening`, which is of the function the expression at `path` of the step `stepId` begins
+ * with.
+ */
 function mark(fresh: Fresh, stepId: string, path: Path, opening: Opening): void {
   switch (opening.kind) {
     case 'part': {
@@ -108,7 +111,10 @@ interface ValueLinesProps {
   readonly frame: Frame;
 }
 
-/** Draws the values of a list, each as a chain on a line of its own, and a faint word that adds another. */
+/**
+ * Draws the values of a list, each as an expression on a line of its own, and a faint word that
+ * adds another.
+ */
 function ValueLines({ list, call, callPath, frame }: ValueLinesProps): React.JSX.Element {
   const fresh = useContext(FreshContext);
   const edits = useStepEdits();
@@ -126,7 +132,8 @@ function ValueLines({ list, call, callPath, frame }: ValueLinesProps): React.JSX
         const given = givenOf(call, parameter.name);
         const value =
           item === null ? given : given?.kind === 'many' ? given.items[item] : undefined;
-        // The values stand where the chain stands, unless the catalogue names a position for them.
+        // The values stand where the expression stands, unless the catalogue names a position for
+        // them.
         const stands = within(outer, parameter.position);
         return (
           <Cells key={pathKey(path)}>
@@ -171,11 +178,11 @@ function ValueLines({ list, call, callPath, frame }: ValueLinesProps): React.JSX
   );
 }
 
-/** What a function that starts a chain shows and reports. */
+/** What a function an expression begins with shows and reports. */
 export interface FunctionStartProps {
   /** The function's entry, or `null` where the catalogue lacks it. */
   readonly entry: EntryView | null;
-  /** The call that starts the chain. */
+  /** The call the expression begins with. */
   readonly call: CallView;
   /** The way to the call in the step. */
   readonly callPath: Path;
@@ -187,9 +194,9 @@ export interface FunctionStartProps {
 }
 
 /**
- * Draws a function that starts a chain: its name, with the options that are not chains after it,
- * then what it is given on lines of its own beneath, and the methods that carry on from it on a
- * last line. A function that is given nothing on lines of its own is drawn on one line.
+ * Draws a function an expression begins with: its name, with the options that are not expressions
+ * after it, then what it is given on lines of its own beneath, and the methods that carry on from
+ * it on a last line. A function that is given nothing on lines of its own is drawn on one line.
  */
 export function FunctionStart({
   entry,

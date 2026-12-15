@@ -6,7 +6,7 @@ import { bare, calls, chain } from '../../test-support/expressions';
 import { addedCase, casesOf, testsPathOf } from './cases';
 import { linkSegment, parameterSegment, whenOf } from './doc';
 
-/** A `when` whose links are `entries`, and the layout the model reads from it. */
+/** A `when` whose methods are `entries`, and the layout the model reads from it. */
 function layoutOf(entries: readonly string[]) {
   const when: CallView = { entry: 'polars.when', arguments: [] };
   const layout = whenOf(chain(calls(when), entries.map(bare)));
@@ -42,7 +42,7 @@ describe('where the tests of a case are held', () => {
   const [first, second] = casesOf(layoutOf(THREE));
   const path = [parameterSegment('exprs'), { kind: 'item', index: 0 } as const];
 
-  it('is the predicates of the when for the first case, and those of its link for any other', () => {
+  it('is the predicates of the when for the first case, and those of its method for any other', () => {
     if (first === undefined || second === undefined) throw new Error('no cases');
     expect(testsPathOf(path, first)).toEqual([
       ...path,
@@ -58,7 +58,7 @@ describe('where the tests of a case are held', () => {
 });
 
 describe('where a case that is added lands', () => {
-  it('is the first further case after the then of a when with one case, its test the link after that then', () => {
+  it('is the first further case after the then of a when with one case, its test the method after that then', () => {
     expect(addedCase(layoutOf(ONE))).toEqual({ at: 0, whenLink: 1 });
   });
 

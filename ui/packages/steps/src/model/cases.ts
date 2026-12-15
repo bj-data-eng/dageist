@@ -1,8 +1,8 @@
 /**
  * @file How the cases of a `when` are drawn, decided from the layout of the expression: where each
- * case's test and value are among the links, which of them can be taken away, and where a case that
- * is added lands. A `when` draws each case as its test and its value on lines of their own, one
- * case after another, and the `otherwise` last, with a faint word before it that adds a case.
+ * case's test and value are among the methods, which of them can be taken away, and where a case
+ * that is added lands. A `when` draws each case as its test and its value on lines of their own,
+ * one case after another, and the `otherwise` last, with a faint word before it that adds a case.
  */
 
 import type { Path, WhenCase, WhenLayout } from './doc';
@@ -11,9 +11,12 @@ import { CONDITION_TESTS } from './catalogue';
 
 /** One case as it is drawn. */
 export interface CaseDrawing {
-  /** The place among the links of the one that holds the test, or `null` for the first case, whose test the `when` call holds. */
+  /**
+   * The index among the methods of the one that holds the test, or `null` for the first case, whose
+   * test the `when` call holds.
+   */
   readonly whenLink: number | null;
-  /** The place among the links of the one that holds the value. */
+  /** The index among the methods of the one that holds the value. */
   readonly thenLink: number;
   /** Which of the further cases it is, counted from the one after the first, or `null` for the first, which cannot be taken away. */
   readonly further: number | null;
@@ -30,8 +33,8 @@ export function casesOf(layout: WhenLayout): readonly CaseDrawing[] {
 
 /**
  * Returns the way from a step to the list of tests of a case of the expression at `path`: the
- * `predicates` of the `when` that starts the expression for the first case, and those of the link
- * that starts a further one.
+ * `predicates` of the `when` the expression begins with for the first case, and those of the
+ * method that begins a further one.
  */
 export function testsPathOf(path: Path, held: CaseDrawing): Path {
   const owner =
@@ -43,7 +46,7 @@ export function testsPathOf(path: Path, held: CaseDrawing): Path {
 export interface AddedCase {
   /** Which of the further cases it will be, counted from the one after the first: the number the engine's edit takes. */
   readonly at: number;
-  /** The place among the links that its test will be at. */
+  /** The index among the methods that its test will be at. */
   readonly whenLink: number;
 }
 

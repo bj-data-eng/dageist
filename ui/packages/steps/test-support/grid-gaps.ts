@@ -46,16 +46,22 @@ export const census = decodeCensus(censusFixture);
 export const grid = decodeGrid(gridFixture);
 const node = decodeNode(nodeInputsFixture);
 
-/** What an expression starts from, and which places of the grid that start leads to. */
+/** What an expression begins with, and which positions of the grid that first call leads to. */
 export interface Start {
   readonly kind: StartKind;
   readonly name: string;
   readonly expression: ExpressionView;
-  /** Whether the place right after the start is `after`: a value of this class and shape, or a condition. */
+  /**
+   * Whether the position right after the first call is `after`: a value of this class and shape, or
+   * a condition.
+   */
   readonly leads: (after: AfterView) => boolean;
 }
 
-/** A value place of one of the classes `dtypes` and of shape `shape`, or of any class where `dtypes` is `null`. */
+/**
+ * A value position of one of the classes `dtypes` and of shape `shape`, or of any class where
+ * `dtypes` is `null`.
+ */
 function valueAfter(
   dtypes: ReadonlySet<string> | null,
   shape: 'one' | 'many' | 'counted',
@@ -65,16 +71,18 @@ function valueAfter(
 }
 
 /**
- * What the engine reads typed text as, by the kind of start it makes: the readings the host wrote
- * for a whole number, for a number with a fraction, for text, a date, a flag and a list, each with the class of
- * dtype the engine gave it and the text typed to make it.
+ * What the engine parses typed input as, by the kind of first call it makes: the parsings the host
+ * wrote for an integer, for a float, for a string, a date, a Boolean and a list, each with the
+ * class of dtype the engine gave it and the string typed to make it.
  */
 const TYPED: ReadonlyMap<
   StartKind,
   { readonly literal: LiteralView; readonly dtypes: ReadonlySet<string> }
 > = typedReadings();
 
-/** Reads the readings of every `typed-*.json` the host wrote, by the kind of start each makes. */
+/**
+ * Reads the parsings of every `typed-*.json` the host wrote, by the kind of first call each makes.
+ */
 function typedReadings(): ReadonlyMap<
   StartKind,
   { readonly literal: LiteralView; readonly dtypes: ReadonlySet<string> }
@@ -100,7 +108,7 @@ function typedReadings(): ReadonlyMap<
   return made;
 }
 
-/** Returns the kind of start a typed number, text, flag or list makes. */
+/** Returns the kind of first call a numeric, string, Boolean or list literal makes. */
 function typedStartOf(literal: LiteralView): StartKind {
   switch (literal.kind) {
     case 'integer':
@@ -118,7 +126,7 @@ function typedStartOf(literal: LiteralView): StartKind {
   }
 }
 
-/** Returns the argument a document holds for a literal the engine read. */
+/** Returns the argument a document holds for a literal the engine parsed. */
 function argumentOf(literal: LiteralView): ArgumentView {
   switch (literal.kind) {
     case 'integer':
@@ -135,7 +143,9 @@ function argumentOf(literal: LiteralView): ArgumentView {
   }
 }
 
-/** Returns the start that holds what was typed as `kind` reads, which the host's readings say. */
+/**
+ * Returns the first call that holds what was typed as `kind` parses, which the host's parsings say.
+ */
 function typedStart(kind: StartKind): Start {
   const found = TYPED.get(kind);
   if (found === undefined) throw new Error(`the host wrote no reading of ${kind}`);
@@ -149,7 +159,10 @@ function typedStart(kind: StartKind): Start {
   };
 }
 
-/** The first field of the table the steps start from, the connected single value and the connected list. */
+/**
+ * The first column of the table the steps begin from, the connected single value and the connected
+ * list.
+ */
 const FIELD = node.source.columns[0];
 const VALUE = node.inputs.find((connected) => connected.kind === 'value');
 const LIST = node.inputs.find((connected) => connected.kind === 'list');
@@ -157,12 +170,17 @@ if (FIELD === undefined || VALUE === undefined || LIST === undefined) {
   throw new Error('the node fixture holds no field, no connected value or no connected list');
 }
 
-/** Every function that starts a chain but `col` and `lit`, which are the field and the typed value. */
+/**
+ * Every function an expression begins with but `col` and `lit`, which are the column and the
+ * literal.
+ */
 export const FUNCTIONS = [...catalogue.entries.values()].filter(
   (entry) => entry.applies === 'function' && entry.id !== 'polars.col' && entry.id !== 'polars.lit',
 );
 
-/** Every kind of start the editor has, as a chain that holds nothing but the start. */
+/**
+ * Every kind of first call the editor has, as an expression that holds nothing but the first call.
+ */
 export const STARTS: readonly Start[] = [
   {
     kind: 'field',
@@ -188,7 +206,7 @@ export const STARTS: readonly Start[] = [
   typedStart('typedText'),
   typedStart('typedFlag'),
   typedStart('typedList'),
-  // What a function gives is the engine's to say, so a function leads to every value place.
+  // What a function gives is the engine's to say, so a function leads to every value position.
   ...FUNCTIONS.map((entry): Start => ({
     kind: 'function',
     name: entry.id,
@@ -205,9 +223,9 @@ export const STARTS: readonly Start[] = [
 
 /** What a run of the model over the grid found. */
 export interface Found {
-  /** The gaps found, by cover key, each with how many places showed it. */
+  /** The gaps found, by cover key, each with how many positions showed it. */
   readonly gaps: ReadonlyMap<string, { readonly cover: Cover; readonly places: number }>;
-  /** How many places the grid holds. */
+  /** How many positions the grid holds. */
   readonly cells: number;
 }
 
@@ -243,8 +261,8 @@ export function undrawnKind(parameter: ParameterView): string {
 }
 
 /**
- * Runs the model's functions for every cell of `grid`, every start that leads to it and every
- * entry allowed there, and returns the gaps it found.
+ * Runs the model's functions for every cell of `grid`, every first call that leads to it and
+ * every entry allowed there, and returns the gaps it found.
  */
 export function findGaps(
   over: Grid,
@@ -259,8 +277,8 @@ export function findGaps(
   };
   let cells = 0;
 
-  // A place no word of the editor stands at is one gap, which covers every entry the engine allows
-  // there: its cells are run and counted, and not asked entry by entry.
+  // A position no word of the editor stands at is one gap, which covers every entry the engine
+  // allows there: its cells are run and counted, and not asked entry by entry.
   const undrawn = new Set<ContextView>();
   for (const context of contexts) {
     if (wordsAt(using, context, 'start').length === 0) {
@@ -287,13 +305,13 @@ export function findGaps(
           .flatMap((family) => family.offers)
           .flatMap((row) => (row.stoppedBy !== 'engine' ? [row.id] : [])),
       );
-      // A function the editor declares it cannot start a chain from has a row that is disabled
+      // A function the editor declares no expression can begin with has a row that is disabled
       // with the editor's reason, which is no way to pick it.
       const functions = new Set(
         startOffers(using, view).flatMap((row) => (row.stoppedBy === null ? [row.id] : [])),
       );
 
-      // Every start that leads here must have a way to add what the engine allows after it.
+      // Every first call that leads here must have a way to add what the engine allows after it.
       const leading = after.kind === 'start' ? [] : starts.filter((start) => start.leads(after));
       for (const start of leading) {
         if (!actionsOfSlot(valueDrawing(start.expression, true), false).add) {
@@ -316,7 +334,7 @@ export function findGaps(
         if (reached && route.route === 'group' && route.group === 'functions') {
           reached = functions.has(id);
         }
-        // A link made with `when` is there only where `when` can start the expression.
+        // A method made with `when` is there only where the expression can begin with `when`.
         if (reached && route.route === 'with') reached = startsHere.includes('polars.when');
         if (!reached) note({ kind: 'entry', entry: id });
       }
@@ -339,8 +357,9 @@ export function findGaps(
         (setting.by === 'argument' || setting.by === 'option') &&
         offersFields(setting.control)
       ) {
-        // The names are those of the struct the walk reports at the method's place, which no cell of
-        // the grid holds: a place has a class, and the fields are what the chain before it carries.
+        // The names are those of the struct the walk reports at the method's position, which no
+        // cell of the grid holds: a position has a class, and the fields are what the expression
+        // before it carries.
         note({ kind: 'parameter', entry: entry.id, parameter: parameter.name });
       }
     }
@@ -350,8 +369,8 @@ export function findGaps(
 
 /**
  * Returns the gaps found that `declared` lacks, and the gaps declared that were not found, by cover
- * key. The grid finds the gaps of an entry, a place, a start, a parameter and a kind of parameter;
- * the other kinds are found by the tests that name them in `FOUND_BY`.
+ * key. The grid finds the gaps of an entry, a position, a first call, a parameter and a kind of
+ * parameter; the other kinds are found by the tests that name them in `FOUND_BY`.
  */
 export function compare(
   discovered: Found,

@@ -2,7 +2,7 @@
  * @file One step of the list, written as a line of code: its number, its name, what it takes, and
  * at the end of the row what it returns. Nothing about the row changes when it is pointed at. The
  * step's name is the word that names it: its list changes what the step does, and ends with adding
- * a step after it and removing it. The number drags the step to another place. What a step takes
+ * a step after it and removing it. The number drags the step to another index. What a step takes
  * that is more than one thing is set out on lines beneath it. What is drawn is the step the
  * document holds, and each change is sent as an edit.
  */
@@ -97,7 +97,7 @@ export const STEP_GROUP = 'steps';
 
 /**
  * Says why the step of `entry` cannot be picked yet, or `null` when it can: the engine has not said
- * what it starts with, or has none to say.
+ * the form it is added in, or has none to say.
  */
 function startReason(
   catalogue: Catalogue,
@@ -118,7 +118,7 @@ function startReason(
 
 /**
  * Lists the steps that can be added or changed to, in the words of the catalogue. A step is picked
- * with what the engine says it starts with, so it waits for the engine's answer.
+ * in the form the engine says it is added in, so it waits for the engine's answer.
  */
 export function stepOffers(
   catalogue: Catalogue,
@@ -147,7 +147,10 @@ export function stepOffers(
   return groups.filter((group) => group.offers.length > 0);
 }
 
-/** Returns what the engine needs to know to start a step on `frame`: its columns, and the tables to bring in. */
+/**
+ * Returns what the engine needs to know to add a step on `frame`: its columns, and the tables to
+ * bring in.
+ */
 export function frameRequest(
   frame: Frame,
   tables: ReadonlyArray<{ readonly name: string }>,
@@ -157,7 +160,7 @@ export function frameRequest(
 
 /**
  * Returns the items a parameter that follows the parameter `of` holds one value for each of: the
- * keys of a sort that are given, each by the name of its field or else its place in the list.
+ * keys of a sort that are given, each by the name of its column or else its index in the list.
  */
 function keyLabels(call: CallView, of: string): readonly string[] {
   const keys = givenOf(call, of);
@@ -202,19 +205,19 @@ function StepParameter({
   );
 }
 
-/** What a named chain is called in a step, for the words that describe it. */
+/** What a named expression is called in a step, for the words that describe it. */
 interface NamedWords {
   /** What its name names: the new column, or the key. */
   readonly named: string;
-  /** What the chain holds, said of `name`, which is empty where it is not typed yet. */
+  /** What the expression holds, said of `name`, which is empty where it is not typed yet. */
   readonly holds: (name: string) => string;
-  /** Whether the dtype the step gives the chain's column stands at the end of its line. */
+  /** Whether the dtype the step gives the expression's column stands at the end of its line. */
   readonly dtype: boolean;
 }
 
 /**
- * Draws one named chain of a step: its name, and what it holds. An `Add column` step holds its new
- * columns so, and a step that groups holds its named keys and its named aggregates so.
+ * Draws one named expression of a step: its name, and what it holds. An `Add column` step holds its
+ * new columns so, and a step that groups holds its named keys and its named aggregates so.
  */
 function NamedChain({
   call,
@@ -227,7 +230,7 @@ function NamedChain({
   value,
   fresh,
 }: HeadProps & {
-  /** The way to the call that holds the named chains. */
+  /** The way to the call that holds the named expressions. */
   readonly callPath: Path;
   /** The parameter of the call that holds them. */
   readonly parameter: string;
@@ -240,7 +243,7 @@ function NamedChain({
   const catalogue = useCatalogue();
   const edits = useStepEdits();
   const name = alias?.kind === 'columns' ? (alias.names[0] ?? '') : '';
-  // What the chain holds is an item of what the step selects.
+  // What the expression holds is an item of what the step selects.
   const holds = positionOfParameter(catalogue.entries.get(call.entry) ?? null, parameter);
   const namedPath = under(callPath, parameterSegment(parameter));
   const valuePath = under(namedPath, valueSegment(at));
@@ -378,7 +381,7 @@ function JoinHead({ call, frame }: HeadProps): React.JSX.Element {
         onChange={(picked) => {
           const joined = findTable(node, picked);
           const first = joined?.columns[0]?.name;
-          // The keys belonged to the old table, so start from the new table's first field: the two
+          // The keys belonged to the old table, so begin from the new table's first column: the two
           // edits are made as one.
           void edits.together((make) => joinTableAction(make, HEAD.join, picked, first));
         }}
@@ -422,7 +425,10 @@ const NAMED_AGGREGATE: NamedWords = {
   dtype: true,
 };
 
-/** Draws the named chains of the parameter `parameter` of the call at `callPath`, or what adds the first. */
+/**
+ * Draws the named expressions of the parameter `parameter` of the call at `callPath`, or what adds
+ * the first.
+ */
 function NamedChains({
   call,
   callPath,
@@ -458,8 +464,8 @@ function NamedChains({
         </Line>
       ))}
       {entries.length === 0 && found !== undefined && (
-        // None is in the document: the list of them is drawn with what adds one, after its name,
-        // so that it is told from the one that adds a key.
+        // No named expression is in the document: the list of them is drawn with what adds one,
+        // after its name, so that it is told from the one that adds a key.
         <>
           <Word>{found.shown}</Word>
           <ParameterDrawing
@@ -784,7 +790,8 @@ function Outcome({ call, result }: OutcomeProps): React.JSX.Element | null {
         </Peek>
       );
     case 'column':
-      // The first values come from the rows the engine ran; without them the dtype is all there is.
+      // The first values come from the rows the engine collected; without them the dtype is all
+      // there is.
       if (end.first === null) return <Dtype>{end.dtype}</Dtype>;
       return (
         <Peek
@@ -841,12 +848,12 @@ function Outcome({ call, result }: OutcomeProps): React.JSX.Element | null {
 export interface StepRowProps {
   readonly step: DocumentStepView;
   readonly index: number;
-  /** The frame this step is given. */
+  /** The columns this step is given. */
   readonly frame: Frame;
   readonly result: PreparedStep;
   readonly selected: boolean;
   readonly onSelect: () => void;
-  /** Adds a step of `entry` as the `at`th, started on `frame`. */
+  /** Adds a step of `entry` as the `at`th, given the columns of `frame`. */
   readonly onAdd: (at: number, entry: string, frame: FrameRequest) => void;
 }
 
@@ -917,7 +924,7 @@ function Row({
         }
       : null,
   );
-  // What each step starts with, asked of the engine while the list of steps is open, to change
+  // The form each step is added in, asked of the engine while the list of steps is open, to change
   // this step into another, or to add one after it.
   const changeStarts = useStepStarts(list.open, frame, node);
   const addStarts = useStepStarts(adding !== null, result.after, node);

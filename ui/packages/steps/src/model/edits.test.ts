@@ -7,7 +7,7 @@ import { handlingOf } from './edits';
 // What the editor does with an edit the engine refused: it tells the person, except where the
 // refusal is the engine asking for the value an option needs.
 describe('what the editor does with a refused edit', () => {
-  it('is to ask for the value where an option starts with nothing a document holds', () => {
+  it('is to ask for the value where the first value of an option is not one a document holds', () => {
     expect(handlingOf({ kind: 'needsValue', parameter: 'descending' })).toBe('askForValue');
   });
 

@@ -2,9 +2,9 @@
  * @file How a window sends its edits and takes the document: the part of the editor that is not
  * React. The host holds the document and its revision. An action is made against the revision of
  * the document the person saw when they did it, never the newest one the window holds, because the
- * places in an edit are built from what was drawn: against a newer document they would land on a
- * step the person never saw. An action that is several edits is sent as one request, which the host
- * makes whole or not at all. What the host says of the document is
+ * locations in an edit are built from what was drawn: against a newer document they would land on
+ * a step the person never saw. An action that is several edits is sent as one request, which the
+ * host makes whole or not at all. What the host says of the document is
  * taken whatever revision it is at, since a host that has been restarted is at a lower one; only an
  * answer that a later request has overtaken is dropped. An answer to an edit made at an older
  * revision of the graph than the session has seen is not drawn either: its report was made from
@@ -145,7 +145,8 @@ export function createSession(port: SessionPort, listener: SessionListener): Ses
     try {
       const answer = await port.edit(drawn, edits);
       if (answer.status === 'refused') {
-        // An option that starts with nothing is not a mistake: the editor asks for its value.
+        // A refusal that only asks for an option's value is not a mistake: the editor asks for its
+        // value.
         if (handlingOf(answer.problem) === 'tell') tell(answer.message);
         return {
           status: 'refused',

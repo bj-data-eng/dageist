@@ -1,8 +1,8 @@
 /**
  * @file The rows the engine gave after a step, every cell as the engine wrote
  * it, with each column's exact dtype under its name and the columns the step
- * added or replaced marked. The view formats no value: a cell is the text it was sent, and
- * only a null, which has no text, is drawn as a dash.
+ * added or replaced marked. The view formats no value: a cell is the string it was sent as, and
+ * only a null, which is sent as no string, is drawn as a dash.
  */
 
 import { cx } from '@dageist/design';
