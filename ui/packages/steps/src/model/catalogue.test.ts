@@ -21,12 +21,12 @@ const catalogue = indexCatalogue(decodeCatalogue(catalogueFixture));
 describe('the comparisons of a test', () => {
   it('are the engine’s entries that compare, each with its sign and what it means, in the order they are offered', () => {
     expect(comparisonOptions(catalogue)).toEqual([
-      { entry: 'Expr.eq', sign: '==', hint: 'equal to' },
-      { entry: 'Expr.ne', sign: '≠', hint: 'not equal to' },
-      { entry: 'Expr.gt', sign: '>', hint: 'greater than' },
-      { entry: 'Expr.ge', sign: '≥', hint: 'at least' },
-      { entry: 'Expr.lt', sign: '<', hint: 'less than' },
-      { entry: 'Expr.le', sign: '≤', hint: 'at most' },
+      { entry: 'Expr.eq', sign: '==', hint: 'true where expr == other' },
+      { entry: 'Expr.ne', sign: '≠', hint: 'true where expr != other' },
+      { entry: 'Expr.gt', sign: '>', hint: 'true where expr > other' },
+      { entry: 'Expr.ge', sign: '≥', hint: 'true where expr >= other' },
+      { entry: 'Expr.lt', sign: '<', hint: 'true where expr < other' },
+      { entry: 'Expr.le', sign: '≤', hint: 'true where expr <= other' },
     ]);
   });
 
@@ -45,7 +45,7 @@ describe('the comparisons of a test', () => {
     expect(comparisonOption(catalogue, 'Expr.ge')).toEqual({
       entry: 'Expr.ge',
       sign: '≥',
-      hint: 'at least',
+      hint: 'true where expr >= other',
     });
     expect(comparisonOption(catalogue, 'Expr.shift')).toMatchObject({
       entry: 'Expr.shift',
