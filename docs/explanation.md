@@ -1906,67 +1906,69 @@ no name each is the selector of one column.
 
 ### Ranges And Repeats
 
-`polars.int_range`, `date_range`, `datetime_range`, `time_range`, `linear_space` and `repeat` start an expression
-with a count of values their arguments decide, under Polars' own names, in the Start family. Each is built as Python
-Polars 2.2.0 builds it: `int_range` given one bound reads it as the end, counted from 0; `time_range` makes the bounds
-it is not given of the day, from midnight to the last microsecond; `datetime_range` counts in nanoseconds where its
-interval says them and it is given no unit; `repeat` converts its value to the dtype it is given as a cast that is not
-strict; and `closed` says whether each end is in. Python's `eager`, which makes a series where a step makes a plan, is in
-the signature and is never offered, and a step that sets it is refused where it is built. The interval is a
-[duration](#the-duration-string) typed in, a text Polars reads.
+`polars.int_range`, `date_range`, `datetime_range`, `time_range`, `linear_space` and `repeat` are top-level functions
+that give a count of values their arguments decide, under Polars' own names, in the `Start` family. Each is built as
+Python Polars 2.2.0 builds it: `int_range` given one bound takes it as the end, counted from 0; `time_range` makes the
+bounds it is not given of the day, from midnight to the last microsecond; `datetime_range` counts in nanoseconds where
+its interval says them and it is given no unit; `repeat` casts its value to the dtype it is given with a cast that is
+not `strict`; and `closed` says whether each end is in. Python's `eager`, which makes a series where a step makes a
+plan, is in the signature and is never offered, and a step that sets it is refused where it is built. The interval is a
+[duration string](#the-duration-string), a string literal Polars parses.
 
-Every bound, the number of samples, the value and the number of times are read by Polars as one value that it can tell
-is one before the rows run: the rows, a count of values and the one value that `head` took of one value are all refused
+Every bound, the number of samples, the value and the number of times are taken by Polars as one value that it can tell
+is one before execution: the rows, a count of values and the one value that `head` took of one value are all refused
 with "non-scalar start passed" or "must be a scalar value", which the rule `parameter-takes-one-value` says. The tables
-measure each with the number 1 of its dtype, as they do `shift`'s count. A range takes the numbers and, where Polars does,
-the dates, moments and times of day; `repeat` takes a value of any dtype, a list, an array and a struct included, which
+measure each with the number 1 of its dtype, as they do `shift`'s count. A range takes the numbers and, where Polars
+does, `Date`, `Datetime` and `Time`; `repeat` takes a value of any dtype, a list, an array and a struct included, which
 the tables measure with the first value of a column of that dtype where no number casts to it.
 
-How many values the call gives is worked out where the arguments that decide it are typed in: a whole number written
-out, or a date, a moment or a time of day made of numbers written out with `polars.date`, `datetime` and `time`. A
-column, an aggregate or any other chain is not, and the count is then not known.
+How many values the call gives is worked out where the arguments that decide it are literals: an integer literal, or
+a `Date`, a `Datetime` or a `Time` made of numeric literals with `polars.date`, `datetime` and `time`. A column, an
+aggregate or any other expression is not, and the count is then not known.
 
-- `int_range` counts from the bounds and the step with whole numbers wider than an `i64`: from `start` up to but not
+- `int_range` counts from the bounds and the step with integers wider than an `i64`: from `start` up to but not
   including `end`, by `step`, so `0` to `10` by 2 is five, a step down counts down, a range that goes the other way from
-  its step is none, and a step past the end is one. A step of nothing is refused, and so is a bound that the dtype does not
-  hold: 300 is no `UInt8`, and Polars refuses it of a range that is empty too.
+  its step is empty, and a step past the end is one. A step of zero is refused, and so is a bound that the dtype does
+  not hold: 300 is no `UInt8`, and Polars refuses it of a range that is empty too.
 - `linear_space` and `repeat` give as many values as the number of samples and the number of times: none for 0, and a
-  number below nothing is refused.
-- No value is cut by `head`, `tail`, `limit` or the length of a slice given a number below nothing: Polars casts the length
-  to an unsigned number and refuses it with "unable to extract length", whether what it cuts is a column, a range or a repeat,
-  or a value of literals alone, as `lit(5).head(-2)` is. The places counted from the end, such as `slice(-2)`, run. The rule
-  `range-is-valid` says it, whose words are about a range, a repeat and a length below nothing.
-- The dates, moments and times of day of `date_range`, `datetime_range` and `time_range` are counted by Polars, which the
-  engine asks with the arguments typed in, as it asks of a duration: how many months fit between two dates, the last day
-  of a month, a clock put back or forward in a time zone and a range counted in nanoseconds are Polars' to say. A range of
-  more than a million values is not asked, and its count is not known. An interval whose amounts add up to more than an
-  `i64` of nanoseconds is refused before Polars is asked, in every build, as [a typed duration is](#how-a-typed-text-is-read).
-  A build of Polars with debug assertions asserts on a range of days in a zone that crosses the clocks going forward, which
+  negative number is refused.
+- No value is taken by `head`, `tail`, `limit` or the length of a slice given a negative number: Polars casts the length
+  to an unsigned integer and refuses it with "unable to extract length", whether what it slices is a column, a range or
+  a repeat, or a value of literals alone, as `lit(5).head(-2)` is. The offsets counted from the end, such as
+  `slice(-2)`, run. The rule `range-is-valid` says it, whose statement covers ranges, `repeat` and `length >= 0`.
+- The `Date`, `Datetime` and `Time` values of `date_range`, `datetime_range` and `time_range` are counted by Polars,
+  which the engine asks with the literal arguments, as it asks of a duration: how many months fit between two dates, the
+  last day of a month, a clock put back or forward in a time zone and a range counted in nanoseconds are Polars' to say.
+  A range of more than a million values is not asked, and its count is not known. An interval whose amounts add up to
+  more than an `i64` of nanoseconds is refused before Polars is asked, in every build, as [an entered duration
+  is](#how-an-entered-string-is-read). A build of Polars with debug assertions asserts on a range of days in a zone that
+  crosses the clocks going forward, which
   the release builds. The engine does not catch that panic itself, and it cannot tell such a range
   from another without asking Polars, so a worker built with debug assertions answers it as "Polars panicked" and one built
   as the release is does not; the grid of range counts names it for the builds that assert.
 
   Polars panics, in every build, on more ranges before it makes a value, which the engine refuses, from
   what its source does with them, each in its own words: a range of intervals that need the calendar, the
-  months, and the days and weeks in a zone other than UTC, that starts at a moment no calendar reads, or ends
-  at one, which chrono `expect`s to read where Polars steps the range from its start; the same range whose ends
-  are wider than an `i64` of its unit, as five centuries are in nanoseconds, which Polars sizes by a
-  subtraction that wraps, so that it asks a vector for more places than there are; and a range cast to a zone
-  other than UTC whose bounds no calendar reads, of whatever interval. The width and the calendar are worked
-  out from the bounds the probe reads, in the unit the range is made in, and of a range of more than a million
-  values the engine is not asked to make any, as it never is.
+  months, and the days and weeks in a zone other than UTC, that starts at a `Datetime` no calendar reads, or
+  ends at one, which chrono `expect`s to read where Polars steps the range from its start; the same range whose
+  ends are wider than an `i64` of its unit, as five centuries are in nanoseconds, which Polars sizes by a
+  subtraction that wraps, so that it asks a vector for a capacity larger than it can hold; and a range cast to
+  a zone other than UTC whose bounds no calendar reads, of whatever interval. The width and the calendar are
+  worked out from the bounds the probe reads, in the time unit the range is made in, and of a range of more
+  than a million values the engine is not asked to make any, as it never is.
 
   A range of those intervals in a zone other than UTC panics on two more things, which the same source gives.
   Polars steps the zone's local time, which it reads from the instant and the offset of the zone through a
-  conversion that `expect`s the result to be a moment chrono reads, and it works out the step after the last
-  value too, so that an `end` within the longest step of the interval of the last moment of the calendar, from
-  -262143-01-01 to 262142-12-31, panics, though the range itself would end earlier. A bound within the offset of
-  the zone, up to a day, of either edge of the calendar panics as well, as a bound cast to a zone does, for its
-  local time is then outside the calendar although its instant is not. The engine refuses a range of such
-  intervals whose start is within a day of the first moment, or whose end plus the longest step the
-  interval can take (a month of 31 days and an hour, a week of 6 days and 25 hours, a day of 25 hours, with the
-  hours of the offset and a day to spare) passes the last moment, and a range of an interval of hours or less is
-  not refused for it, for Polars steps it in the instant, and neither is a range that starts after it ends, which
+  conversion that `expect`s the result to be a `Datetime` chrono reads, and it works out the step after the last
+  value too, so that an `end` within the longest step of the interval of the last `Datetime` of the calendar,
+  from -262143-01-01 to 262142-12-31, panics, though the range itself would end earlier. A bound within the
+  offset of the zone, up to a day, of either edge of the calendar panics as well, as a bound cast to a zone does,
+  for its local time is then outside the calendar although its instant is not. The engine refuses a range of such
+  intervals whose start is within a day of the first `Datetime` of the calendar, or whose end plus the longest
+  step the interval can take (a month of 31 days and an hour, a week of 6 days and 25 hours, a day of 25 hours,
+  with the hours of the offset and a day to spare) passes the last `Datetime`, and a range of an interval of
+  hours or less is not refused for it, for Polars steps it in the instant, and neither is a range that starts
+  after it ends, which
   has no value and takes no step. A refusal of a range it makes is stricter than
   Polars where the clocks would have given a shorter step, which is by design: the margin is worked out from the
   longest step and not from the zone, so that a range is made when its end is clear of the edge by the
@@ -1974,54 +1976,52 @@ column, an aggregate or any other chain is not, and the count is then not known.
   and 32 days and an hour for `1mo`. It is the end that is compared, not the last value: `1w` from 12-01 to
   12-28 is refused, though its last value, 12-22, is more than 8 days clear of the edge.
 
-  A moment made in nanoseconds that nanoseconds cannot hold, from 1677-09-21 00:12:43.145224192 to
-  2262-04-11 23:47:16.854775807, is refused before Polars is asked, by the rule `nanosecond-moment-is-held`, as a
-  bound of a range and as a call of `polars.datetime`, for Polars unwraps its conversion and panics on it in every
-  build. The walk, the question of a range and the builder of the call all give that rule as the cause, so that
-  the editor says the same where it offers, where it judges and where it builds. The
-  engine does the arithmetic Polars does: it casts each part to its width, which gives a null for a part that
-  does not fit and cuts a number with a fraction towards zero, multiplies the microseconds by 1000 in an
-  `i32` that wraps, and reads a second of 59 with a second or more of nanoseconds as a leap second. A part
-  that is no number typed in, a column or a text, is refused with it where the call is in nanoseconds, for the
-  rows may hold a moment nanoseconds cannot, and the walk says so; the table of options holds the refusal the
-  builder gives for such a call and not what Polars did, for the engine is not asked what it would panic on.
-  The grid of constants leaves a zone with an offset out of its axis, and says why: a moment made in
-  nanoseconds in such a zone is made as one with no zone and then moved by the offset, which wraps without a word,
-  and without a panic, where the moment is at an edge of what nanoseconds hold, so that 2262-04-11 23:47:16
-  in New York comes out as a moment of 1677. That is a difference in what Polars gives that the walk does not
-  judge. A debug build of Polars panics on the multiplication that
+  A `Datetime` made in nanoseconds that nanoseconds cannot hold, from 1677-09-21 00:12:43.145224192 to 2262-04-11
+  23:47:16.854775807, is refused before Polars is asked, by the rule `nanosecond-moment-is-held`, as a bound of a
+  range and as a call of `polars.datetime`, for Polars unwraps its conversion and panics on it in every build. The
+  walk, the question of a range and the builder of the call all give that rule as the cause, so that the editor
+  says the same where it offers, where it judges and where it builds. The engine does the arithmetic Polars does:
+  it casts each part to its width, which gives a null for a part that does not fit and truncates a float towards
+  zero, multiplies the microseconds by 1000 in an `i32` that wraps, and reads a second of 59 with a second or more
+  of nanoseconds as a leap second. A part that is no numeric literal, a column or a string, is refused with it
+  where the call is in nanoseconds, for the rows may hold a `Datetime` nanoseconds cannot, and the walk says so;
+  the table of options holds the refusal the builder gives for such a call and not what Polars did, for the engine
+  is not asked what it would panic on. The grid of constants leaves a zone with an offset out of its axis, and
+  says why: a `Datetime` made in nanoseconds in such a time zone is made naive and then moved by the offset, which
+  wraps without a word, and without a panic, where the `Datetime` is at an edge of what nanoseconds hold, so that
+  2262-04-11 23:47:16 in New York comes out as a `Datetime` of 1677. That is a difference in what Polars gives
+  that the walk does not judge. A debug build of Polars panics on the multiplication that
   wraps, which the release wraps around, so that the grid names that difference for the builds that panic.
 
   What the engine cannot refuse is a panic the rows decide. A value of a row near the limits of chrono, from
   -262143 to 262142 as a year, can still panic Polars where it is given to `dt.offset_by`, `dt.truncate` or
   `dt.round` with an interval of the calendar in a zone other than UTC, for Polars reads the local time of the
-  value and steps it, as it does a range, and the same conversion `expect`s a moment chrono reads. No check of
-  the document can close it, for the value is data and the document holds none, so a column read from a source
-  with such a moment makes Polars panic, which the worker answers as "Polars panicked" and the view reports as that
-  failure. The grids
-  hold what is told apart before the rows: the amounts, the intervals and the typed bounds.
+  value and steps it, as it does a range, and the same conversion `expect`s a `Datetime` chrono reads. No check of
+  the document can close it, for the value is data and the document holds none, so a column read from a source with
+  such a `Datetime` makes Polars panic, which the worker answers as "Polars panicked" and the view reports as that
+  failure. The grids hold what is told apart before the rows: the amounts, the intervals and the literal bounds.
 - No column of Polars holds more than 4294967295 values in the build the engine is, so a range of more is refused.
 
-What no arguments make a range of is refused by the rule `range-is-valid`, with Polars' words where Polars says it: a step
-of nothing, a bound that the dtype does not hold, an interval that is no duration, is not whole days for a date, has a unit
-of days, weeks, months or years for a time of day, or is shorter than the unit it is counted in, bounds that are no
-dates, moments or times, a date that is no day of a calendar, a clock time that a zone has none of or two of, a number of
-samples or times below nothing, a number of values `extend_constant` adds that is no whole number from nothing up (a null, a
-number below minus one, a text that is no whole number), and, for a linear space, bounds of dtypes that have none in common.
-Two moments in different time zones are refused by `moments-share-a-zone`.
+What no arguments make a range of is refused by the rule `range-is-valid`, with Polars' words where Polars says it: a
+step of zero, a bound that the dtype does not hold, an interval that is no duration, is not whole days for a `Date`, has
+a unit of days, weeks, months or years for a `Time`, or is shorter than the time unit it is counted in, bounds that are
+no `Date`, `Datetime` or `Time`, a date that is no day of a calendar, a local time that is non-existent or ambiguous in
+its time zone, a negative number of samples or times, a number of values `extend_constant` adds that is no integer `>=
+0` (a null, a number below `-1`, a string that is no integer), and, for a linear space, bounds of dtypes that have no
+supertype. Two `Datetime` values in different time zones are refused by `moments-share-a-zone`.
 
 Some of what the editor refuses Polars takes, on purpose:
 
 - A repeat of a struct that is cast to another dtype is refused, though Polars casts a struct of one field to the dtype of
   its field: the tables measure a struct of two.
-- An interval of nothing or below nothing is refused whatever the bounds are, though Polars gives no values where the end is
-  before the start and refuses it only where it is not: the editor is strict where the data decide.
+- An interval of zero or a negative interval is refused whatever the bounds are, though Polars gives no values where the
+  end is before the start and refuses it only where it is not: the editor is strict where the data decide.
 - A count of exactly one beside the rows, an operand, a fill, an exponent or a share is refused, as `values-meet-in-count`
   and `parameter-takes-one-value` say of every count. The streaming engine, which a step runs on, broadcasts it where
   Python's in-memory engine refuses it. A test pins one case of each.
 
-What the rows hold is not known to the editor: a bound that holds a null, a text that is no number given as the number of
-samples, and a number below nothing that a time of day is made of are refused when the rows run.
+What the rows hold is not known to the editor: a bound that holds a null, a string that is no number given as the number
+of samples, and a negative number that a `Time` is made of are refused at execution.
 
 A condition whose two values are the same one value may have its predicate dropped by Polars, so it is not judged; where they
 are the same rows or the same count, as a range is, the predicate is met by them as by any two values, and a condition
@@ -2034,34 +2034,37 @@ wait for a list kind, and `Expr.item` is not catalogued; `left_out.rs` gives the
 ### What Polars Panics On Of A Size Or A Count
 
 A panic of Polars is answered by the worker as the failure "Polars panicked" and the worker is replaced, and the handles it
-held go stale. A chain Polars is meant to refuse is refused by a rule, also where Polars panics on it instead. Three calls panic on a size or a count that
-a document can give, which is a value and no chain, and the engine refuses each before Polars is asked, so that the refusal
-names the part the view can name and no worker is replaced for it:
+held go stale. An expression Polars is meant to refuse is refused by a rule, also where Polars panics on it instead.
+Three calls panic on a size or a count that a document can give, which is a value and no expression, and the engine
+refuses each before Polars is asked, so that the refusal names the part the view can name and no worker is replaced for
+it:
 
 - **`str.zfill` wider than 65,535 characters.** Polars writes the zeros of a padding through a formatting width of 16 bits,
-  and panics where the padding, the width less the characters of the text, is wider than that, in every build. The engine
-  refuses the width and not the padding: the walk cannot tell the texts the rows hold, so a width past 65,535 is refused
-  whatever the text is, which is stricter than Polars where every text has the characters to make the padding fit. A width
-  typed in is refused by the walk, with the rule `zfill-width-fits`, and again where the builder makes the call, with a typed
-  build error that names `length`. A width the rows decide, and any width made of values typed in that is no one number
-  written out, is wrapped where the builder makes the call in a check that reads the widths before the call pads, and ends
-  the run with the limit `ZfillCharacters` and the width it passed. The check gives each value on unchanged, so that what
+  and panics where the padding, the width less the characters of the string, is wider than that, in every build. The
+  engine refuses the width and not the padding: the walk cannot tell the strings the rows hold, so a width past 65,535
+  is refused whatever the string is, which is stricter than Polars where every string has the characters to make the
+  padding fit. A literal width is refused by the walk, with the rule `zfill-width-fits`, and again where the builder
+  makes the call, with a typed build error that names `length`. A width the rows decide, and any width made of literals
+  that is not one numeric literal, is wrapped where the builder makes the call in a check that reads the widths before
+  the call pads, and ends the run with the limit `ZfillCharacters` and the width it passed. The check gives each value
+  on unchanged, so that what
   Polars gives of a table of no rows, of no group and of a group by is what it gives without it. Every collect of a plan the
   builders made reads the check's error back as the typed limit, so a preview, the counted rows of a step, the working rows
   and a column another node makes all answer with the limit and not with Polars' words.
-- **A `repeat` count the rows decide that is null or below nothing.** Polars' streaming engine reads the count as the first
+- **A `repeat` count the rows decide that is null or negative.** Polars' streaming engine reads the count as the first
   value of a column and unwraps its conversion to a size, so it panics where Python's in-memory engine refuses the count
-  with an error. The builder wraps a count that is no literal in a check that reads the first value as the streaming engine
-  does, and refuses what it cannot read in the in-memory engine's words: `could not parse value '-1' as a size.` for an
-  integer, and the integer dtype the in-memory engine expects for a count of another dtype that is no size. A count the
-  streaming engine reads, a float that is a size among them, is given on unchanged, so nothing Polars takes is refused. A
-  count typed in is left to Polars, which reads a literal before it plans the repeat, and to the rule `range-is-valid`.
-- **An `extend_constant` count the rows decide that is null, below nothing or no number.** Polars' streaming engine unwraps the
-  conversion of the count to a size, so it panics (`crates/polars-stream/src/nodes/repeat.rs`) where the in-memory engine
-  refuses with an error. The builder wraps a count that is no literal in a check that reads its first value as an unsigned
-  whole number of 64 bits and refuses what it cannot read, a null as `n can not be None for extend_constant.` and a number
-  below minus one or a text that is no whole number as the failed conversion; a number with a fraction above minus one is
-  cut toward nothing, as in both engines. A count typed in is left to the rule `range-is-valid`.
+  with an error. The builder wraps a count that is no literal in a check that reads the first value as the streaming
+  engine does, and refuses what it cannot read in the in-memory engine's words: `could not parse value '-1' as a size.`
+  for an integer, and the integer dtype the in-memory engine expects for a count of another dtype that is no size. A
+  count the streaming engine reads, a float that is a size among them, is given on unchanged, so nothing Polars takes is
+  refused. A literal count is left to Polars, which reads a literal before it resolves the repeat's schema, and to the
+  rule `range-is-valid`.
+- **An `extend_constant` count the rows decide that is null, negative or no number.** Polars' streaming engine unwraps
+  the conversion of the count to a size, so it panics (`crates/polars-stream/src/nodes/repeat.rs`) where the in-memory
+  engine refuses with an error. The builder wraps a count that is no literal in a check that reads its first value as an
+  unsigned 64-bit integer and refuses what it cannot read, a null as `n can not be None for extend_constant.` and a
+  number below `-1` or a string that is no integer as the failed conversion; a float above `-1` is truncated toward
+  zero, as in the in-memory and the streaming engine. A literal count is left to the rule `range-is-valid`.
 - **A group by that counts its groups, where no key depends on the table and one is not one value.** The streaming
   engine sizes the groups from a column of the table, and where every key is independent of the input and every aggregate
   reads no column, as `len` does, the table has been pruned to no column and the plan panics. The engine does not guess
@@ -2074,9 +2077,10 @@ names the part the view can name and no worker is replaced for it:
   height against the schema of the table the step reads, so a key that unnests a struct, which Polars cannot resolve without
   that table, is resolved against it, and a key it still cannot resolve is not one value. If no key depends on the table
   and one is not one value, the step is refused by the rule `group-keys-depend-on-the-table` before Polars is asked, as a refused
-  step of the run: the refusal travels as the cause `NotAllowed`, with the rule as its source and the key that makes it as
-  its place, from the engine through the worker's report to the view, as the refusal of a walk does. A range, a repeat or a
-  linear space, a connected list, a literal's head or tail or slice or unique values, a literal clipped or tested between
+  step of the run: the refusal travels as the cause `NotAllowed`, with the rule as its source and the key that makes it
+  as its location, from the engine through the worker's report to the view, as the refusal of a walk does. A range, a
+  repeat or a linear space, a connected list, a literal's head or tail or slice or unique values, a literal clipped or
+  tested between
   bounds of which a range is one, a condition of a range, the value counts of a literal or of a call that are unnested, and
   what is made of them value by value are not one value; a literal, the sum or the largest of values, a literal's elementwise
   methods, casts and string methods, and a condition of literals are, whatever is made of them. A literal in a window over a
@@ -2084,36 +2088,37 @@ names the part the view can name and no worker is replaced for it:
   aggregates a column, a literal or nothing, give the plan something to read or a plan that is not made so, and are Polars'
   to take. A window in a key or an aggregate, where no column is read, is the next rule's.
 - **A window in a group by that reads no column of the table.** Where no key, condition of `having` or aggregate reads a
-  column and one key is not one value, Polars plans the groups from a table it has pruned to no column, and sizes the rows
-  of a window from nothing. A window in an aggregate or in a condition, where the keys make more groups than the table has
-  rows, reads past what it holds and ends Polars' process with a segmentation fault in both its engines (the engine's own
-  process aborts), so `group_by(pl.int_range(0, 3)).agg(x=pl.lit(1).sum().over(pl.lit(2)))` of a table of no rows ends it.
-  A key that is a window which gives one value of values that are not one value, as the sum, the first or the largest of
-  a range over a literal partition does, is given that value once and the bytes of memory that held nothing for the rest:
+  column and one key is not one value, Polars plans the groups from a table it has pruned to no column, and sizes the
+  rows of a window from no column. A window in an aggregate or in a condition, where the keys make more groups than the
+  table has rows, reads past what it holds and ends Polars' process with a segmentation fault in its in-memory and
+  streaming engines (the engine's own process aborts), so `group_by(pl.int_range(0,
+  3)).agg(x=pl.lit(1).sum().over(pl.lit(2)))` of a table of no rows ends it. A key that is a window which gives one
+  value of values that are not one value, as the sum, the first or the largest of a range over a literal partition does,
+  is given that value once and the bytes of memory that held nothing for the rest:
   `group_by(pl.int_range(3).sum().over(pl.lit(2))).len()` makes keys that change from one run to the next, and no error.
-  The window of a value typed in, a running sum of values, a window that explodes its groups and a window that reads a
-  column are sized from their own height and written whole. A call that finishes the group by and aggregates every
-  column, as the sum, the first values, the head and `all` do, reads the table, so no window stands without a column in
-  a group by they finish; `len` and `agg` are the finishes that may read none, and the rule reads only their
-  aggregates. `polars.len` is not catalogued, and Polars' own analysis reads `pl.len()` as a read of the table's rows;
-  once it is catalogued, `group_by(pl.int_range(0, 3)).agg(pl.len(), x=pl.lit(1).sum().over(pl.lit(2)))` ends Polars'
-  process the same way, so the rule must be revisited then. The engine asks Polars' own analysis of the keys, the
-  conditions and the aggregates, against the table the step reads, where it builds the group by, and refuses it by the
-  rule `group-window-reads-the-table`,
-  located at the key, the condition or the aggregate that holds the window, before Polars is asked. The rows the table
-  has are not known where the group by is built, so the refusal does not wait for a count that is more than the rows: it
-  is stricter by design where the keys make no more groups than there are rows, which the grid names. The grids
-  `group_window` and `window_keys` hold it to Polars, each cell asked in a process of its own, for a call that ends its
-  process cannot be asked in the test's; the keys of a window are those of the catalogue's calls that make a count of
-  values, its functions those the catalogue's calls that keep or take one value of a number typed in, and every call that
-  finishes a group by follows the window of its condition or its keys. The second grid of the first module holds the
+  The window of a literal, a running sum of values, a window that explodes its groups and a window that reads a column
+  are sized from their own height and written whole. A call that finishes the group by and aggregates every column, as
+  the sum, the first values, the head and `all` do, reads the table, so no window stands without a column in a group by
+  they finish; `len` and `agg` are the finishes that may read none, and the rule reads only their aggregates.
+  `polars.len` is not catalogued, and Polars' own analysis reads `pl.len()` as a read of the table's rows; once it is
+  catalogued, `group_by(pl.int_range(0, 3)).agg(pl.len(), x=pl.lit(1).sum().over(pl.lit(2)))` ends Polars' process the
+  same way, so the rule must be revisited then. The engine asks Polars' own analysis of the keys, the conditions and the
+  aggregates, against the table the step reads, where it builds the group by, and refuses it by the rule
+  `group-window-reads-the-table`, located at the key, the condition or the aggregate that holds the window, before
+  Polars is asked. The rows the table has are not known where the group by is built, so the refusal does not wait for a
+  count that is more than the rows: it is stricter by design where the keys make no more groups than there are rows,
+  which the grid names. The grids `group_window` and `window_keys` hold it to Polars, each cell asked in a process of
+  its own, for a call that ends its process cannot be asked in the test's; the keys of a window are those of the
+  catalogue's calls that make a count of values, its functions those the catalogue's calls that keep or take one value
+  of a numeric literal, and every call that finishes a group by follows the window of its condition or its keys. The
+  second grid of the first module holds the
   window in the condition of `having`; `window_keys` holds the keys Polars gives to the values of the same keys made a
   column by a select, which is how it shows that a key's values are ones Polars never wrote.
 
 What each of these refuses is held to Polars by a grid in
 [`crates/dageist-polars/fuzz/tests/grids/`](../crates/dageist-polars/fuzz/tests/grids/main.rs): the width and the count, at
-and past the edge, typed in and from the rows, in every place an expression stands and over a table of no rows and of three;
-and the keys beside every finish of a group by. Polars is asked of each cell by a plan written by hand, for the engine's own
+and past the edge, as literals and from the rows, in every context and over a table of no rows and of three; and the
+keys beside every finish of a group by. Polars is asked of each cell by a plan written by hand, for the engine's own
 plan holds the checks, and where a cell is refused by the engine and taken by Polars a line says why. The worker's tests send
 each through the real process and hold that the refusal is typed and the worker still runs.
 
@@ -3036,7 +3041,8 @@ the tables, which were measured on microseconds, name `Datetime(us)` is named by
 after a method of the `dt` namespace that keeps it. A unit that no such method gives is not followed
 past the method that does not keep it, and a method outside the namespace is named as the tables name
 it. An amount whose units add up to more than an `i64` of
-nanoseconds is refused before Polars is asked, in every build, as [a typed duration is](#how-a-typed-text-is-read).
+nanoseconds is refused before Polars is asked, in every build, as [an entered duration
+is](#how-an-entered-string-is-read).
 
 - A duration typed in that Polars refuses is refused where the step is built, at the parameter that
   holds it, and where the walk asks, by the named rule `duration-is-valid`, whatever follows it.
