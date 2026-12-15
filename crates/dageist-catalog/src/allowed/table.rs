@@ -85,8 +85,8 @@ pub struct Reason {
 /// and on an empty table.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome {
-    /// The schema resolved and the rows ran. A step gives no single value, so
-    /// it produces nothing.
+    /// Schema resolution and execution succeeded. A step gives no single
+    /// value, so it produces nothing.
     Allowed(Option<Produces>),
     /// Polars refused it.
     Refused(Reason),

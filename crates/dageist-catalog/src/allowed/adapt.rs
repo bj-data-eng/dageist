@@ -173,8 +173,8 @@ pub fn is_count(entry: &Entry, name: &str) -> bool {
 }
 
 /// Whether a numeric literal without an explicit dtype that is the parameter `name` of `entry`
-/// keeps the dtype it has alone, whatever the method follows: a quantile keeps it, and so does
-/// the item of `list.contains`.
+/// keeps the dtype it has alone, whatever the method follows: `quantile` and `fraction` keep it,
+/// and so does the `item` of `list.contains` and `arr.contains`.
 pub fn keeps_its_dtype(entry: &Entry, name: &str) -> bool {
     matches!(role(entry, name), Some(Role::Share | Role::Member))
 }

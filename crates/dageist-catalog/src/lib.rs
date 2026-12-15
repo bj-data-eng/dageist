@@ -435,10 +435,11 @@ pub enum Role {
     /// literal is, which a select resolves to a `Float64` where it ends and a sort key or a join's
     /// key does not.
     Base,
-    /// A quantile from 0 to 1 that a statistic takes, as `quantile`'s is. A numeric literal without
-    /// an explicit dtype keeps its own dtype, whatever the value the method follows is, and adapts
-    /// to no other: an `Int32` where it is an integer and a `Float64` where it is a float. Polars
-    /// reads the value and not its dtype, so the call gives the same whichever it is.
+    /// A fraction from 0 to 1 that a method takes, as `quantile`'s `quantile` and `sample`'s
+    /// `fraction` are. A numeric literal without an explicit dtype keeps its own dtype, whatever
+    /// the value the method follows is, and adapts to no other: an `Int32` where it is an integer
+    /// and a `Float64` where it is a float. Polars reads the value and not its dtype, so the call
+    /// gives the same whichever it is.
     Share,
     /// A limit a value is held to, as `clip`'s bounds are. A numeric literal without an explicit
     /// dtype is cast to the dtype of the value the method follows, as strictly as Polars can: it
