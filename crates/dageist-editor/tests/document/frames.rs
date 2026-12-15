@@ -729,8 +729,8 @@ fn an_unpivot_is_refused_a_name_that_is_a_column_or_the_name_of_the_other() {
     );
 }
 
-/// The values of an unpivot are what the tables say of the columns it turns into rows, met as the
-/// values of a `coalesce` are.
+/// The values of an unpivot are what the tables say of the columns it turns into rows, cast to
+/// their supertype as the values of a `coalesce` are.
 #[test]
 fn an_unpivot_is_judged_by_what_its_columns_are_together() {
     let table = schema([
@@ -900,9 +900,9 @@ fn an_unnest_reads_a_name_written_twice_as_one_and_a_list_of_none_as_none() {
     assert_eq!(unnest(json!({ "columns": columns(&["^s$", "t"]) })), None);
 }
 
-/// The values of an unpivot meet by the supertype Polars finds one pair after another, starting from
-/// the dtype Null, and fails to find one for a binary, a categorical and an enum beside a dtype of
-/// another dtype, which it panics on instead of refusing.
+/// The values of an unpivot are cast to the supertype Polars finds one pair after another, starting
+/// from the dtype Null, and fails to find one for a binary, a categorical and an enum beside a
+/// dtype of another dtype, which it panics on instead of refusing.
 #[test]
 fn an_unpivot_of_a_binary_a_categorical_or_an_enum_is_refused_where_polars_finds_no_supertype() {
     let opaque = |name: &str, display: &str| Dtype::Unclassified {
@@ -948,8 +948,8 @@ fn an_unpivot_of_a_binary_a_categorical_or_an_enum_is_refused_where_polars_finds
         assert_eq!(rule(&on), None, "{on:?}");
     }
     assert_eq!(rule(&["b"]), None);
-    // A string beside a categorical or an enum meets as a string, and beside a binary as a binary,
-    // which a number after them has none with, whichever of the two comes first.
+    // The supertype of a string and a categorical or an enum is a string, and of a string and a
+    // binary a binary, which has none with a number after them, whichever of the two comes first.
     assert_eq!(rule(&["c", "s"]), None);
     assert_eq!(rule(&["e", "s"]), None);
     assert_eq!(rule(&["b", "s"]), None);
@@ -980,12 +980,12 @@ fn an_unpivot_of_a_binary_a_categorical_or_an_enum_is_refused_where_polars_finds
     assert!(walk.refusal().is_none());
 }
 
-/// Polars finds the dtype of the values of an unpivot by taking each column's dtype, in the order the
-/// step names them, with what it found for the columns before it, whatever their number: three columns
-/// that every two have a dtype in common may have none all three, and the order decides some, which the
-/// walk follows by folding the pairs through what the tables say of two columns met. The expectations
-/// are what Python Polars 2.2.0 resolves for the same dtypes at schema resolution (`unpivot` of
-/// columns of no rows).
+/// Polars finds the dtype of the values of an unpivot by taking each column's dtype, in the order
+/// the step names them, with what it found for the columns before it, whatever their number: three
+/// columns of which every two have a supertype may have none for all three, and the order decides
+/// some, which the walk follows by folding the pairs through the supertype the tables give of two
+/// columns. The expectations are what Python Polars 2.2.0 resolves for the same dtypes at schema
+/// resolution (`unpivot` of columns of no rows).
 #[test]
 fn an_unpivot_of_any_number_of_columns_is_refused_where_polars_folds_their_dtypes_to_none() {
     let opaque = |name: &str, display: &str| Dtype::Unclassified {
@@ -1027,8 +1027,8 @@ fn an_unpivot_of_any_number_of_columns_is_refused_where_polars_folds_their_dtype
         .refusal()
         .is_some()
     };
-    // No dtype in common for three, though every two have one: integers of each signedness
-    // meet as an integer of 128 bits, which has none with a date or a `Datetime`.
+    // No supertype for three, though every two have one: the supertype of integers of each
+    // signedness is an integer of 128 bits, which has none with a date or a `Datetime`.
     for on in [["i", "u", "d"], ["u", "i", "t"]] {
         assert!(refuses(&on), "{on:?}");
     }
@@ -1066,8 +1066,9 @@ fn an_unpivot_of_any_number_of_columns_is_refused_where_polars_folds_their_dtype
     ] {
         assert!(!refuses(&on), "{on:?}");
     }
-    // A binary, a categorical and an enum meet a string, the dtype Null and their own dtype,
-    // whatever comes before them, and what a string met is the dtype of the string for the rest.
+    // A binary, a categorical and an enum have a supertype with a string, the dtype Null and their
+    // own dtype, whatever comes before them, and their supertype with a string is what the fold
+    // holds for the rest.
     for on in [["i", "b", "s"], ["b", "s", "c"], ["n", "i", "b"]] {
         assert!(refuses(&on), "{on:?}");
     }
@@ -1132,9 +1133,9 @@ fn an_unpivot_of_arrays_of_other_widths_or_structs_of_other_fields_is_not_known(
         assert_eq!(walk.refusal(), None, "{on:?}");
         assert_eq!(walk.not_known(), None, "{on:?}");
     }
-    // A struct beside a number is refused whatever its fields: Polars 2.2.0 meets a number and a
-    // struct of one field as the struct, which the tables, measured on a struct of two, do not say,
-    // so the walk is stricter there by design.
+    // A struct beside a number is refused whatever its fields: in Polars 2.2.0 the supertype of a
+    // number and a struct of one field is the struct, which the tables, measured on a struct of
+    // two, do not say, so the walk is stricter there by design.
     for on in [vec!["i", "s1"], vec!["s1", "i"]] {
         assert!(unpivoted(&on).refusal().is_some(), "{on:?}");
     }

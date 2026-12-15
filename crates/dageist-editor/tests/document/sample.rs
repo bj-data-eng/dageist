@@ -128,7 +128,7 @@ fn a_null_literal_is_given_and_a_call_given_one_of_the_two_or_neither_is_not_ref
 }
 
 #[test]
-fn a_call_that_gives_both_and_a_seed_below_zero_is_refused_for_giving_both() {
+fn a_call_that_gives_both_and_a_negative_seed_is_refused_for_giving_both() {
     for (entry, receiver) in ENTRIES {
         let walk = walked(vec![sampled(
             receiver,

@@ -221,8 +221,8 @@ fn refused_for_the_zones(walk: &Walk, id: &str, zones: &[&str]) {
 #[test]
 fn a_replacement_is_judged_by_its_new_values_and_its_default_and_not_by_the_value_it_follows() {
     // `replace_strict` of a `Datetime` in UTC by `Datetime` values in Berlin gives `Datetime`
-    // values in Berlin, whatever zone the value it follows is in; its default is met with the new
-    // values and must share their zone.
+    // values in Berlin, whatever zone the value it follows is in; its default is cast to a
+    // supertype with the new values and must share their zone.
     let replace = |new: Value, default: Value| {
         let mut links = in_utc();
         links.push(call(
@@ -276,9 +276,9 @@ fn the_values_of_a_condition_and_a_fill_value_are_datetimes_in_one_zone() {
 
 #[test]
 fn the_values_of_a_chained_condition_are_datetimes_in_one_zone_with_or_without_an_otherwise() {
-    // Polars meets the values of a condition where it works out the schema, so a `then` of an
-    // expression that has another zone than the values before it is refused, with an `otherwise`
-    // after it or not.
+    // Polars casts the values of a condition to their supertype at schema resolution, so a `then`
+    // of an expression that has another zone than the values before it is refused, with an
+    // `otherwise` after it or not.
     let berlin = || {
         let mut links = in_utc();
         links.push(in_zone("Expr.dt.convert_time_zone", Some("Europe/Berlin")));

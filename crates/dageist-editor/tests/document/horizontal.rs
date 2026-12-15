@@ -1,7 +1,7 @@
-//! What the walk says of the functions that meet the expressions they are given: the dtype they give,
-//! where they may end a predicate, the `Datetime` values in two time zones they refuse, and what it
-//! cannot tell. The expected dtypes are what Python Polars 2.2.0 gives; the engine-fuzz grids hold
-//! the same calls to Polars cell by cell.
+//! What the walk says of the functions that cast the expressions they are given to their supertype:
+//! the dtype they give, where they may end a predicate, the `Datetime` values in two time zones
+//! they refuse, and what it cannot tell. The expected dtypes are what Python Polars 2.2.0 gives;
+//! the engine-fuzz grids hold the same calls to Polars cell by cell.
 
 use crate::support::{
     FixtureEngine, RequestContext, call, chain, document, field, many, schema, step, whole,
@@ -229,7 +229,7 @@ fn a_function_gives_the_dtype_its_expressions_meet_in() {
 }
 
 #[test]
-fn three_expressions_of_one_class_meet_as_a_pair_and_of_more_classes_are_not_known() {
+fn three_expressions_of_one_class_have_it_as_their_supertype_and_of_more_classes_are_not_known() {
     let alike = selecting(
         "polars.sum_horizontal",
         vec![field("a"), field("a"), field("a")],
@@ -266,7 +266,7 @@ fn a_numeric_literal_without_an_explicit_dtype_leaves_the_supertype_unsaid() {
 }
 
 #[test]
-fn datetimes_in_two_zones_are_refused_where_the_call_meets_them_and_not_where_it_writes_them() {
+fn datetimes_in_two_zones_are_refused_where_the_call_needs_a_supertype_not_where_it_writes_them() {
     for function in [
         "polars.coalesce",
         "polars.min_horizontal",
@@ -474,7 +474,7 @@ fn the_refusal_of_a_pair_names_the_dtypes_in_the_order_they_are_written() {
 }
 
 #[test]
-fn a_number_kept_open_through_its_calls_is_no_more_met_than_one_typed_alone() {
+fn a_numeric_literal_kept_open_through_its_calls_leaves_the_supertype_unsaid_too() {
     let open = selecting(
         "polars.sum_horizontal",
         vec![
@@ -504,8 +504,8 @@ fn dtype_given(walk: &Walk) -> Option<Dtype> {
 
 #[test]
 fn what_a_call_gives_of_datetimes_and_durations_of_two_units_is_the_coarsest() {
-    // Python Polars 2.2.0: the least, the greatest, the first that is not null and a sum meet two
-    // units in the coarser of them, whichever is written first.
+    // Python Polars 2.2.0: the least, the greatest, the first that is not null and a sum give the
+    // coarser of two units as the supertype, whichever is written first.
     let moment = |unit, zone: Option<&str>| Dtype::Datetime(unit, zone.map(str::to_owned));
     for function in [
         "polars.min_horizontal",
