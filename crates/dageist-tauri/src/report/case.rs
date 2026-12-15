@@ -7,13 +7,14 @@
 //! nothing precedes, that function as written, without a dtype. The dtype is the one the step was
 //! built with, and for a step that was not built, the class the walk reports there.
 //!
-//! The case of a column name in a list of column names given as an argument, or of such a list
-//! that holds one name, is that name as written and its dtype in the table the step receives: the
-//! table of the last step before it that is valid, or the source for the first step. A name that is
-//! no column of that table, as a missing column or a column of another connected table is not, has
-//! no dtype. A list of several column names, and any other location that holds no expression, such
-//! as an option of a method, is named by its parameter. A location at the step itself, or one the
-//! document does not hold, has no case.
+//! The case of a column name in a list of column names given as an argument of the step's own
+//! call, or of such a list that holds one name, is that name as written and its dtype in the table
+//! the step receives: the table of the last step before it that is valid, or the source for the
+//! first step. The name is matched to a column of that table by name alone, and a name that table
+//! has no column of has no dtype. A list of several column names, a list of column names anywhere
+//! else and its items, such as the `name` of a `polars.col` or the column name a pair gives, and
+//! any other location that holds no expression, such as an option of a method, are named by their
+//! parameter. A location at the step itself, or one the document does not hold, has no case.
 
 use dageist_catalog::allowed::{Representative, ResultDtype, dtype_name};
 use dageist_editor::allowed::After;
@@ -136,18 +137,16 @@ pub(crate) fn case_of(
     at_end: bool,
 ) -> Option<CaseView> {
     let (held, inside, parameter) = follow(document, place)?;
-    // A list of column names given as an argument, and not, say, the name a pair gives a column.
-    let argument = |back: usize| {
-        let path = place.path();
-        path.len()
-            .checked_sub(back)
-            .and_then(|at| path.get(at))
-            .is_some_and(|segment| matches!(segment, Segment::Parameter(_)))
-    };
+    // An argument of the step's own call, or an item of one, read against the table the step
+    // receives; not, say, the `name` of a `polars.col` in an expression read against another table.
+    let own = matches!(
+        place.path(),
+        [Segment::Parameter(_)] | [Segment::Parameter(_), Segment::Item(_)]
+    );
     match held {
         Held::Value(Value::Expression(expression)) => return whole(step, expression, place),
-        Held::Column(name) if argument(2) => return Some(column(name, received)),
-        Held::Value(Value::Columns(names)) if argument(1) => {
+        Held::Column(name) if own => return Some(column(name, received)),
+        Held::Value(Value::Columns(names)) if own => {
             if let [name] = names.as_slice() {
                 return Some(column(name, received));
             }
@@ -512,6 +511,40 @@ mod tests {
                 text: "missing".to_owned(),
                 dtype: None
             })
+        );
+    }
+
+    #[test]
+    fn a_list_of_column_names_that_is_no_argument_of_the_step_is_named_by_its_parameter() {
+        // The `name` of a `polars.col` and the column name a pair gives are lists of column names
+        // inside the step's arguments, not arguments of the step's own call.
+        let adding = document(&adds("total", &column("amount", &[method("Expr.abs")])));
+        let report = report(&adding);
+        let named = |text: &str, place: Place| {
+            assert_eq!(
+                case_of(&adding, &report.steps()[0], &source(), &place, false),
+                Some(CaseView {
+                    text: text.to_owned(),
+                    dtype: None
+                }),
+                "{place}"
+            );
+        };
+        let start = vec![
+            Segment::Parameter("named_exprs".to_owned()),
+            Segment::Value(0),
+            Segment::Start,
+            Segment::Parameter("name".to_owned()),
+        ];
+        named("name", at(start.clone()));
+        named("name", at([start, vec![Segment::Item(0)]].concat()));
+        named(
+            "named_exprs",
+            at(vec![
+                Segment::Parameter("named_exprs".to_owned()),
+                Segment::Key(0),
+                Segment::Item(0),
+            ]),
         );
     }
 
