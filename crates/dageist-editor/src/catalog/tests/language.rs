@@ -63,8 +63,8 @@ fn every_entry_parameter_and_choice_has_its_words() {
                 "{shown} {name} has no name"
             );
             assert!(
-                words.parameter_label(id, name).is_some(),
-                "{shown} {name} has no label"
+                words.parameter_hint(id, name).is_some(),
+                "{shown} {name} has no hint"
             );
             if let Kind::Choice(choices) = parameter.kind() {
                 for word in choices {
@@ -300,7 +300,7 @@ fn a_language_file_with_a_fault_is_refused_with_where_it_is() {
     assert_eq!(
         Words::parse(in_parameter).unwrap_err(),
         WordsError::Missing {
-            path: "entries.\"Expr.shift\".parameters.n.label".to_owned()
+            path: "entries.\"Expr.shift\".parameters.n.hint".to_owned()
         }
     );
 

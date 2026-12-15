@@ -95,7 +95,7 @@ describe('the catalogue the host sends', () => {
         {
           name: 'n',
           shown: 'n',
-          label: 'rows',
+          hint: 'rows',
           kind: { kind: 'expression' },
           shape: { shape: 'one' },
           default: { kind: 'integer', value: 1 },
@@ -106,7 +106,7 @@ describe('the catalogue the host sends', () => {
         {
           name: 'fill_value',
           shown: 'fill_value',
-          label: 'fill with',
+          hint: 'fill with',
           kind: { kind: 'expression' },
           shape: { shape: 'one' },
           default: { kind: 'none' },
@@ -322,6 +322,13 @@ describe('the catalogue the host sends', () => {
     expect(refusal(replaced(catalogue, ['entries'], {})).message).toBe(
       '$.entries: must be a list, not an object',
     );
+  });
+
+  it('is refused where a parameter has no hint', () => {
+    const n = parameterPath(catalogue, 'Expr.shift', 'n');
+    const refused = refusal(without(catalogue, n, 'hint'));
+    expect(refused.path).toBe(`$.entries[${String(n[1])}].parameters[${String(n[3])}]`);
+    expect(refused.problem).toBe('is missing the field "hint"');
   });
 
   it('is refused where a default carries a value of another kind', () => {

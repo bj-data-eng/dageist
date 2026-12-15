@@ -330,7 +330,7 @@ pub fn dageist_editor::catalog::Words::entry_head(&self, id: dageist_catalog::En
 pub fn dageist_editor::catalog::Words::entry_hint(&self, id: dageist_catalog::EntryId) -> core::option::Option<&str>
 pub fn dageist_editor::catalog::Words::entry_name(&self, id: dageist_catalog::EntryId) -> core::option::Option<&str>
 pub fn dageist_editor::catalog::Words::family_title(&self, family: dageist_catalog::Family) -> core::option::Option<&str>
-pub fn dageist_editor::catalog::Words::parameter_label(&self, id: dageist_catalog::EntryId, parameter: &str) -> core::option::Option<&str>
+pub fn dageist_editor::catalog::Words::parameter_hint(&self, id: dageist_catalog::EntryId, parameter: &str) -> core::option::Option<&str>
 pub fn dageist_editor::catalog::Words::parameter_name(&self, id: dageist_catalog::EntryId, parameter: &str) -> core::option::Option<&str>
 pub fn dageist_editor::catalog::Words::parameter_none(&self, id: dageist_catalog::EntryId, parameter: &str) -> core::option::Option<(&str, &str)>
 pub fn dageist_editor::catalog::Words::parse(source: &str) -> core::result::Result<Self, dageist_editor::catalog::WordsError>

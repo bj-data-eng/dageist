@@ -267,7 +267,8 @@ struct ParameterView {
     name: &'static str,
     /// The name shown for it.
     shown: String,
-    label: String,
+    /// The hint the language file gives it, shown beside its name as a note.
+    hint: String,
     kind: KindView,
     shape: ShapeView,
     /// Polars' default, read by the engine.
@@ -506,8 +507,8 @@ fn parameter_view(
         shown: given(words.parameter_name(id, parameter.name()), || {
             format!("name of {}", at())
         })?,
-        label: given(words.parameter_label(id, parameter.name()), || {
-            format!("label of {}", at())
+        hint: given(words.parameter_hint(id, parameter.name()), || {
+            format!("hint of {}", at())
         })?,
         kind: kind_view(entry, parameter, words)?,
         shape: shape_view(parameter.shape()),
@@ -688,7 +689,7 @@ mod tests {
                     {
                         "name": "n",
                         "shown": "n",
-                        "label": "rows",
+                        "hint": "rows",
                         "kind": { "kind": "expression" },
                         "shape": { "shape": "one" },
                         "default": { "kind": "integer", "value": 1 },
@@ -699,7 +700,7 @@ mod tests {
                     {
                         "name": "fill_value",
                         "shown": "fill_value",
-                        "label": "fill with",
+                        "hint": "fill with",
                         "kind": { "kind": "expression" },
                         "shape": { "shape": "one" },
                         "default": { "kind": "none" },
@@ -723,7 +724,7 @@ mod tests {
             json!({
                 "name": "how",
                 "shown": "how",
-                "label": "kind of join",
+                "hint": "kind of join",
                 "kind": { "kind": "choice", "words": words },
                 "shape": { "shape": "one" },
                 "default": { "kind": "text", "value": "inner" },
@@ -743,7 +744,7 @@ mod tests {
             json!({
                 "name": "descending",
                 "shown": "descending",
-                "label": "descending",
+                "hint": "descending",
                 "kind": { "kind": "flag" },
                 "shape": { "shape": "perItem", "of": "by" },
                 "default": { "kind": "flag", "value": false },

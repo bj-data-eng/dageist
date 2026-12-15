@@ -257,11 +257,11 @@ const readPosition: Decode<PositionView> = readTagged<PositionView>('kind', {
 });
 
 const readParameter: Decode<ParameterView> = readRecord(
-  ['name', 'shown', 'label', 'kind', 'shape', 'default', 'defaultSetting', 'position', 'offered'],
+  ['name', 'shown', 'hint', 'kind', 'shape', 'default', 'defaultSetting', 'position', 'offered'],
   (fields, path) => ({
     name: readField(fields, path, 'name', readString),
     shown: readField(fields, path, 'shown', readString),
-    label: readField(fields, path, 'label', readString),
+    hint: readField(fields, path, 'hint', readString),
     kind: readField(fields, path, 'kind', readKind),
     shape: readField(fields, path, 'shape', readShape),
     default: readField(fields, path, 'default', readDefault),

@@ -22,7 +22,7 @@
 //!
 //! [entries."Expr.shift".parameters.n]
 //! name = "n"
-//! label = "rows"
+//! hint = "rows"
 //!
 //! [entries."Expr.over".parameters.mapping_strategy.choices]
 //! group_to_rows = "group_to_rows"    # choice word = shown word
@@ -99,7 +99,7 @@ impl std::error::Error for WordsError {}
 #[derive(Debug, Clone)]
 struct ParameterWords {
     name: String,
-    label: String,
+    hint: String,
     choices: BTreeMap<String, String>,
     /// The word for none and its hint, for a parameter that may be given none.
     none: Option<(String, String)>,
@@ -552,11 +552,11 @@ impl Words {
             .map(|parameter| parameter.name.as_str())
     }
 
-    /// The short label of an entry's parameter.
+    /// The hint of an entry's parameter, shown beside its name as a note.
     #[must_use]
-    pub fn parameter_label(&self, id: EntryId, parameter: &str) -> Option<&str> {
+    pub fn parameter_hint(&self, id: EntryId, parameter: &str) -> Option<&str> {
         self.parameter(id, parameter)
-            .map(|parameter| parameter.label.as_str())
+            .map(|parameter| parameter.hint.as_str())
     }
 
     /// The word for none and its hint, for an entry's parameter that may be given none, as the
@@ -784,7 +784,7 @@ fn entry_words(path: &str, table: &Table) -> Result<EntryWords, WordsError> {
         parameters: section(table, path, "parameters", |parameter_path, table| {
             only(
                 table,
-                &["name", "label", "choices", "none", "none_hint"],
+                &["name", "hint", "choices", "none", "none_hint"],
                 parameter_path,
             )?;
             let none = match (table.get("none"), table.get("none_hint")) {
@@ -818,7 +818,7 @@ fn entry_words(path: &str, table: &Table) -> Result<EntryWords, WordsError> {
             };
             Ok(ParameterWords {
                 name: text(table, "name", parameter_path)?,
-                label: text(table, "label", parameter_path)?,
+                hint: text(table, "hint", parameter_path)?,
                 choices,
                 none,
             })
