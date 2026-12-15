@@ -1009,8 +1009,8 @@ with `is_between` and `is_close`, where a person who wants a filter looks first,
 longest list the popover shows, which is how a method is found by its name; Text of seventeen, Pieces of ten
 and Search of seven keep each short, with what changes text apart from what measures or splits it and from
 what finds a pattern in it, and a method is swapped for another of its family that takes the same arguments,
-as the three cases take none and the three trims take `characters`. The hints are where the plain words go:
-"length in characters", "add zeros at the start up to a length".
+as the three cases take none and the three trims take `characters`. The hints name the result in standard terms:
+"length of each string in characters", "each string padded at the start with zeros to length".
 
 What Polars does with each is what the tables say, and some of it is not what a name suggests:
 
@@ -2582,7 +2582,7 @@ What Polars does with each is what the tables say, and some of it is not what a 
   the pattern lacks a null. Python's binding takes it as an unsigned whole number, so a negative one is refused by the build.
 - `str.replace` replaces the first `n` matches and `str.replace_all` every one. Where the pattern is a regular
   expression, `$1` and `${name}` in what replaces stand for the text of a group of the match and `$$` for a
-  dollar sign, which the hints of both say; given as plain text, by `literal`, the text means what it says.
+  dollar sign; given as plain text, by `literal`, the text means what it says.
   `n` is a whole number; below zero Polars replaces them all. Polars refuses a count above one of a pattern
   that has an ASCII punctuation mark, which it takes for a regular expression (one with none is taken as plain
   text, as `literal` makes it), or of a value that is many values, and the tables measured the first match, so a

@@ -176,8 +176,10 @@ describe('the methods the engine offers after a timestamp', () => {
     expect(offerNamed('str.to_uppercase')).toMatchObject({ family: 'text', stoppedBy: 'engine' });
     expect(offerNamed('str.len_chars')).toMatchObject({ family: 'pieces', stoppedBy: 'engine' });
     expect(offerNamed('str.starts_with')).toMatchObject({ family: 'compare', stoppedBy: 'engine' });
-    expect(offerNamed('str.len_chars')?.hint).toBe('length in characters');
-    expect(offerNamed('str.zfill')?.hint).toBe('add zeros at the start up to a length');
+    expect(offerNamed('str.len_chars')?.hint).toBe('length of each string in characters');
+    expect(offerNamed('str.zfill')?.hint).toBe(
+      'each string padded at the start with zeros to length',
+    );
     expect(offerNamed('str.to_uppercase')?.reason).toContain('expected `String`');
     // Only the join of text casts a timestamp, which is allowed.
     expect(offerNamed('str.join')).toMatchObject({ family: 'pieces', reason: null });

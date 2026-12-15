@@ -1028,359 +1028,359 @@ hint = "square root"
 
 [entries."Expr.str.contains"]
 name = "str.contains"
-hint = "true where the text has a match for a pattern"
+hint = "true where the string contains a match of pattern"
 
 [entries."Expr.str.contains".parameters.pattern]
 name = "pattern"
-hint = "matches"
+hint = "regular expression to match"
 
 [entries."Expr.str.contains".parameters.literal]
 name = "literal"
-hint = "as plain text"
+hint = "treat pattern as a literal string, not a regular expression"
 
 [entries."Expr.str.contains".parameters.strict]
 name = "strict"
-hint = "refuse a bad pattern"
+hint = "raise an error if pattern is not a valid regular expression, instead of a null"
 
 [entries."Expr.str.contains_any"]
 name = "str.contains_any"
-hint = "true where the text holds any of a list of texts"
+hint = "true where the string contains any of patterns"
 
 [entries."Expr.str.contains_any".parameters.patterns]
 name = "patterns"
-hint = "holds any of"
+hint = "string patterns to search for"
 
 [entries."Expr.str.contains_any".parameters.ascii_case_insensitive]
 name = "ascii_case_insensitive"
-hint = "ignore the case of ASCII letters"
+hint = "match ASCII letters a-z and A-Z without regard to case"
 
 [entries."Expr.str.count_matches"]
 name = "str.count_matches"
-hint = "how many times a pattern matches in the text"
+hint = "number of non-overlapping matches of pattern in each string"
 
 [entries."Expr.str.count_matches".parameters.pattern]
 name = "pattern"
-hint = "pattern"
+hint = "regular expression to match"
 
 [entries."Expr.str.count_matches".parameters.literal]
 name = "literal"
-hint = "as plain text"
+hint = "treat pattern as a literal string, not a regular expression"
 
 [entries."Expr.str.ends_with"]
 name = "str.ends_with"
-hint = "true where the text ends with a suffix"
+hint = "true where the string ends with suffix"
 
 [entries."Expr.str.ends_with".parameters.suffix]
 name = "suffix"
-hint = "ends with"
+hint = "suffix substring to check for"
 
 [entries."Expr.str.escape_regex"]
 name = "str.escape_regex"
-hint = "put a backslash before each character that has a meaning in a pattern"
+hint = "each string with all regular expression meta characters escaped"
 
 [entries."Expr.str.extract"]
 name = "str.extract"
-hint = "the text one group of the first match holds, nothing where there is none"
+hint = "capture group group_index of pattern in each string"
 
 [entries."Expr.str.extract".parameters.pattern]
 name = "pattern"
-hint = "pattern"
+hint = "regular expression with at least one capture group"
 
 [entries."Expr.str.extract".parameters.group_index]
 name = "group_index"
-hint = "group number"
+hint = "index of the capture group; 0 is the whole pattern, the first group is 1"
 
 [entries."Expr.str.extract_all"]
 name = "str.extract_all"
-hint = "a list of every match of a pattern"
+hint = "List of every non-overlapping match of pattern in each string"
 
 [entries."Expr.str.extract_all".parameters.pattern]
 name = "pattern"
-hint = "pattern"
+hint = "regular expression to match"
 
 [entries."Expr.str.extract_groups"]
 name = "str.extract_groups"
-hint = "a struct of the text each group of a pattern matched, its fields named as the groups are"
+hint = "Struct with a String field for each capture group of pattern"
 
 [entries."Expr.str.extract_groups".parameters.pattern]
 name = "pattern"
-hint = "pattern"
+hint = "regular expression with at least one capture group"
 
 [entries."Expr.str.extract_many"]
 name = "str.extract_many"
-hint = "the texts of a list that the text holds, in the order they are found"
+hint = "List of the matches of patterns in each string"
 
 [entries."Expr.str.extract_many".parameters.patterns]
 name = "patterns"
-hint = "texts to find"
+hint = "string patterns to search for"
 
 [entries."Expr.str.extract_many".parameters.ascii_case_insensitive]
 name = "ascii_case_insensitive"
-hint = "ignore the case of ASCII letters"
+hint = "match ASCII letters a-z and A-Z without regard to case"
 
 [entries."Expr.str.extract_many".parameters.overlapping]
 name = "overlapping"
-hint = "keep matches that overlap"
+hint = "allow matches to overlap"
 
 [entries."Expr.str.extract_many".parameters.leftmost]
 name = "leftmost"
-hint = "take the match that starts first"
+hint = "use the leftmost match where matches overlap"
 
 [entries."Expr.str.find"]
 name = "str.find"
-hint = "where a pattern first matches, in characters from the start, nothing where it does not"
+hint = "character offset of the first match of pattern, null if it is not found"
 
 [entries."Expr.str.find".parameters.pattern]
 name = "pattern"
-hint = "pattern"
+hint = "regular expression to match"
 
 [entries."Expr.str.find".parameters.literal]
 name = "literal"
-hint = "as plain text"
+hint = "treat pattern as a literal string, not a regular expression"
 
 [entries."Expr.str.find".parameters.strict]
 name = "strict"
-hint = "refuse a bad pattern"
+hint = "raise an error if pattern is not a valid regular expression, instead of a null"
 
 [entries."Expr.str.find_many"]
 name = "str.find_many"
-hint = "the places, in characters, where the texts of a list are found"
+hint = "List of the character offsets at which each match of patterns starts"
 
 [entries."Expr.str.find_many".parameters.patterns]
 name = "patterns"
-hint = "texts to find"
+hint = "string patterns to search for"
 
 [entries."Expr.str.find_many".parameters.ascii_case_insensitive]
 name = "ascii_case_insensitive"
-hint = "ignore the case of ASCII letters"
+hint = "match ASCII letters a-z and A-Z without regard to case"
 
 [entries."Expr.str.find_many".parameters.overlapping]
 name = "overlapping"
-hint = "keep matches that overlap"
+hint = "allow matches to overlap"
 
 [entries."Expr.str.find_many".parameters.leftmost]
 name = "leftmost"
-hint = "take the match that starts first"
+hint = "use the leftmost match where matches overlap"
 
 [entries."Expr.str.head"]
 name = "str.head"
-hint = "the first characters"
+hint = "first n characters of each string"
 
 [entries."Expr.str.head".parameters.n]
 name = "n"
-hint = "how many"
+hint = "length of the slice in characters; negative indexing is supported"
 
 [entries."Expr.str.join"]
 name = "str.join"
-hint = "all the text of the column as one, with a delimiter between"
+hint = "all strings of the column concatenated into one, with delimiter between"
 
 [entries."Expr.str.join".parameters.delimiter]
 name = "delimiter"
-hint = "between them"
+hint = "delimiter to insert between consecutive string values"
 
 [entries."Expr.str.join".parameters.ignore_nulls]
 name = "ignore_nulls"
-hint = "skip missing text"
+hint = "ignore null values instead of propagating them"
 
 [entries."Expr.str.len_bytes"]
 name = "str.len_bytes"
-hint = "length in bytes"
+hint = "length of each string in bytes"
 
 [entries."Expr.str.len_chars"]
 name = "str.len_chars"
-hint = "length in characters"
+hint = "length of each string in characters"
 
 [entries."Expr.str.pad_end"]
 name = "str.pad_end"
-hint = "add characters at the end up to a length"
+hint = "each string padded at the end with fill_char to length"
 
 [entries."Expr.str.pad_end".parameters.length]
 name = "length"
-hint = "up to"
+hint = "length to pad the string to"
 
 [entries."Expr.str.pad_end".parameters.fill_char]
 name = "fill_char"
-hint = "with"
+hint = "character to pad the string with"
 
 [entries."Expr.str.pad_start"]
 name = "str.pad_start"
-hint = "add characters at the start up to a length"
+hint = "each string padded at the start with fill_char to length"
 
 [entries."Expr.str.pad_start".parameters.length]
 name = "length"
-hint = "up to"
+hint = "length to pad the string to"
 
 [entries."Expr.str.pad_start".parameters.fill_char]
 name = "fill_char"
-hint = "with"
+hint = "character to pad the string with"
 
 [entries."Expr.str.replace"]
 name = "str.replace"
-hint = "replace the first match of a pattern, or the first n, by a text where $1 and ${name} stand for what a group matched"
+hint = "first n matches of pattern replaced by value"
 
 [entries."Expr.str.replace".parameters.pattern]
 name = "pattern"
-hint = "pattern"
+hint = "regular expression to match"
 
 [entries."Expr.str.replace".parameters.value]
 name = "value"
-hint = "with"
+hint = "string that replaces the match"
 
 [entries."Expr.str.replace".parameters.literal]
 name = "literal"
-hint = "as plain text"
+hint = "treat pattern as a literal string, not a regular expression"
 
 [entries."Expr.str.replace".parameters.n]
 name = "n"
-hint = "how many"
+hint = "number of matches to replace"
 
 [entries."Expr.str.replace_all"]
 name = "str.replace_all"
-hint = "replace every match of a pattern by a text where $1 and ${name} stand for what a group matched"
+hint = "all matches of pattern replaced by value"
 
 [entries."Expr.str.replace_all".parameters.pattern]
 name = "pattern"
-hint = "pattern"
+hint = "regular expression to match"
 
 [entries."Expr.str.replace_all".parameters.value]
 name = "value"
-hint = "with"
+hint = "string that replaces the match"
 
 [entries."Expr.str.replace_all".parameters.literal]
 name = "literal"
-hint = "as plain text"
+hint = "treat pattern as a literal string, not a regular expression"
 
 [entries."Expr.str.replace_many"]
 name = "str.replace_many"
-hint = "replace each text of a list that is found by the text of the same place in another"
+hint = "matches of patterns replaced by the strings of replace_with"
 
 [entries."Expr.str.replace_many".parameters.patterns]
 name = "patterns"
-hint = "texts to replace"
+hint = "string patterns to search for and replace"
 
 [entries."Expr.str.replace_many".parameters.replace_with]
 name = "replace_with"
-hint = "replaced by"
+hint = "strings that replace the matches, as many as patterns or 1"
 
 [entries."Expr.str.replace_many".parameters.ascii_case_insensitive]
 name = "ascii_case_insensitive"
-hint = "ignore the case of ASCII letters"
+hint = "match ASCII letters a-z and A-Z without regard to case"
 
 [entries."Expr.str.replace_many".parameters.leftmost]
 name = "leftmost"
-hint = "take the match that starts first"
+hint = "use the leftmost match where matches overlap"
 
 [entries."Expr.str.reverse"]
 name = "str.reverse"
-hint = "the text backwards"
+hint = "each string reversed"
 
 [entries."Expr.str.slice"]
 name = "str.slice"
-hint = "part of the text from a position"
+hint = "substring of each string from offset"
 
 [entries."Expr.str.slice".parameters.offset]
 name = "offset"
-hint = "from"
+hint = "start index; negative indexing is supported"
 
 [entries."Expr.str.slice".parameters.length]
 name = "length"
-hint = "characters"
+hint = "length of the slice in characters"
 
 [entries."Expr.str.split"]
 name = "str.split"
-hint = "a list of the pieces between a separator"
+hint = "List of the substrings of each string, split at each match of by"
 
 [entries."Expr.str.split".parameters.by]
 name = "by"
-hint = "at"
+hint = "substring to split by"
 
 [entries."Expr.str.split".parameters.inclusive]
 name = "inclusive"
-hint = "keep the separator"
+hint = "include the split string, by, in the results"
 
 [entries."Expr.str.split".parameters.literal]
 name = "literal"
-hint = "as plain text"
+hint = "treat by as a literal string, not a regular expression"
 
 [entries."Expr.str.split".parameters.strict]
 name = "strict"
-hint = "refuse a bad pattern"
+hint = "raise an error if by is not a valid regular expression, instead of a null"
 
 [entries."Expr.str.starts_with"]
 name = "str.starts_with"
-hint = "true where the text starts with a prefix"
+hint = "true where the string starts with prefix"
 
 [entries."Expr.str.starts_with".parameters.prefix]
 name = "prefix"
-hint = "starts with"
+hint = "prefix substring to check for"
 
 [entries."Expr.str.strip_chars"]
 name = "str.strip_chars"
-hint = "remove characters from both ends, spaces if none are given"
+hint = "each string with leading and trailing characters removed"
 
 [entries."Expr.str.strip_chars".parameters.characters]
 name = "characters"
-hint = "characters"
+hint = "set of characters to remove from both ends"
 
 [entries."Expr.str.strip_chars_end"]
 name = "str.strip_chars_end"
-hint = "remove characters from the end, spaces if none are given"
+hint = "each string with trailing characters removed"
 
 [entries."Expr.str.strip_chars_end".parameters.characters]
 name = "characters"
-hint = "characters"
+hint = "set of characters to remove from the end"
 
 [entries."Expr.str.strip_chars_start"]
 name = "str.strip_chars_start"
-hint = "remove characters from the start, spaces if none are given"
+hint = "each string with leading characters removed"
 
 [entries."Expr.str.strip_chars_start".parameters.characters]
 name = "characters"
-hint = "characters"
+hint = "set of characters to remove from the start"
 
 [entries."Expr.str.strip_prefix"]
 name = "str.strip_prefix"
-hint = "remove a prefix where the text starts with it"
+hint = "each string with prefix removed"
 
 [entries."Expr.str.strip_prefix".parameters.prefix]
 name = "prefix"
-hint = "prefix"
+hint = "prefix to remove"
 
 [entries."Expr.str.strip_suffix"]
 name = "str.strip_suffix"
-hint = "remove a suffix where the text ends with it"
+hint = "each string with suffix removed"
 
 [entries."Expr.str.strip_suffix".parameters.suffix]
 name = "suffix"
-hint = "suffix"
+hint = "suffix to remove"
 
 [entries."Expr.str.strptime"]
 name = "str.strptime"
-hint = "text read as a date, a moment or a time of day, by a format"
+hint = "String parsed into a Date, Datetime or Time by format"
 
 [entries."Expr.str.strptime".parameters.dtype]
 name = "dtype"
-hint = "as"
+hint = "Date, Datetime or Time dtype to parse into"
 
 [entries."Expr.str.strptime".parameters.format]
 name = "format"
-hint = "as formatted by"
+hint = "strftime format string to parse with, such as %Y-%m-%d"
 
 [entries."Expr.str.strptime".parameters.strict]
 name = "strict"
-hint = "refuse text that does not read"
+hint = "raise an error if a string fails to parse, instead of a null"
 
 [entries."Expr.str.strptime".parameters.exact]
 name = "exact"
-hint = "the whole text must match"
+hint = "require the format to match the whole string, not anywhere in it"
 
 [entries."Expr.str.strptime".parameters.cache]
 name = "cache"
-hint = "remember what it converted"
+hint = "use a cache of unique parsed values"
 
 [entries."Expr.str.strptime".parameters.ambiguous]
 name = "ambiguous"
-hint = "a clock read twice is"
+hint = "how an ambiguous datetime at a DST transition is resolved"
 
 [entries."Expr.str.strptime".parameters.ambiguous.choices]
 earliest = "earliest"
@@ -1390,43 +1390,43 @@ null = "null"
 
 [entries."Expr.str.tail"]
 name = "str.tail"
-hint = "the last characters"
+hint = "last n characters of each string"
 
 [entries."Expr.str.tail".parameters.n]
 name = "n"
-hint = "how many"
+hint = "length of the slice in characters; negative indexing is supported"
 
 [entries."Expr.str.to_date"]
 name = "str.to_date"
-hint = "text read as a date"
+hint = "String parsed into a Date"
 
 [entries."Expr.str.to_date".parameters.format]
 name = "format"
-hint = "as formatted by"
+hint = "strftime format string to parse with, such as %Y-%m-%d"
 
 [entries."Expr.str.to_date".parameters.strict]
 name = "strict"
-hint = "refuse text that does not read"
+hint = "raise an error if a string fails to parse, instead of a null"
 
 [entries."Expr.str.to_date".parameters.exact]
 name = "exact"
-hint = "the whole text must match"
+hint = "require the format to match the whole string, not anywhere in it"
 
 [entries."Expr.str.to_date".parameters.cache]
 name = "cache"
-hint = "remember what it converted"
+hint = "use a cache of unique parsed values"
 
 [entries."Expr.str.to_datetime"]
 name = "str.to_datetime"
-hint = "text read as a moment"
+hint = "String parsed into a Datetime"
 
 [entries."Expr.str.to_datetime".parameters.format]
 name = "format"
-hint = "as formatted by"
+hint = "strftime format string to parse with, such as %Y-%m-%d"
 
 [entries."Expr.str.to_datetime".parameters.time_unit]
 name = "time_unit"
-hint = "unit"
+hint = "time unit of the resulting Datetime"
 
 [entries."Expr.str.to_datetime".parameters.time_unit.choices]
 ns = "ns"
@@ -1435,25 +1435,25 @@ ms = "ms"
 
 [entries."Expr.str.to_datetime".parameters.time_zone]
 name = "time_zone"
-hint = "in"
+hint = "time zone of the resulting Datetime"
 none = "None"
-none_hint = "reads the moments with no time zone, or in UTC where the format holds an offset"
+none_hint = "naive Datetime, or a UTC Datetime where the input is offset-aware"
 
 [entries."Expr.str.to_datetime".parameters.strict]
 name = "strict"
-hint = "refuse text that does not read"
+hint = "raise an error if a string fails to parse, instead of a null"
 
 [entries."Expr.str.to_datetime".parameters.exact]
 name = "exact"
-hint = "the whole text must match"
+hint = "require the format to match the whole string, not anywhere in it"
 
 [entries."Expr.str.to_datetime".parameters.cache]
 name = "cache"
-hint = "remember what it converted"
+hint = "use a cache of unique parsed values"
 
 [entries."Expr.str.to_datetime".parameters.ambiguous]
 name = "ambiguous"
-hint = "a clock read twice is"
+hint = "how an ambiguous datetime at a DST transition is resolved"
 
 [entries."Expr.str.to_datetime".parameters.ambiguous.choices]
 earliest = "earliest"
@@ -1463,63 +1463,63 @@ null = "null"
 
 [entries."Expr.str.to_decimal"]
 name = "str.to_decimal"
-hint = "text read as a decimal of 38 digits"
+hint = "String parsed into a Decimal"
 
 [entries."Expr.str.to_decimal".parameters.scale]
 name = "scale"
-hint = "digits after the point"
+hint = "number of digits after the decimal point"
 
 [entries."Expr.str.to_integer"]
 name = "str.to_integer"
-hint = "text read as a whole number in a base"
+hint = "String parsed into an integer in base"
 
 [entries."Expr.str.to_integer".parameters.base]
 name = "base"
-hint = "in base"
+hint = "base of the integers being parsed, a positive integer"
 
 [entries."Expr.str.to_integer".parameters.dtype]
 name = "dtype"
-hint = "as"
+hint = "integer dtype of the result"
 
 [entries."Expr.str.to_integer".parameters.strict]
 name = "strict"
-hint = "refuse text that does not read"
+hint = "raise an error if a string fails to parse, instead of a null"
 
 [entries."Expr.str.to_lowercase"]
 name = "str.to_lowercase"
-hint = "all lowercase"
+hint = "each string in lowercase"
 
 [entries."Expr.str.to_time"]
 name = "str.to_time"
-hint = "text read as a time of day"
+hint = "String parsed into a Time"
 
 [entries."Expr.str.to_time".parameters.format]
 name = "format"
-hint = "as formatted by"
+hint = "strftime format string to parse with, such as %H:%M:%S"
 
 [entries."Expr.str.to_time".parameters.strict]
 name = "strict"
-hint = "refuse text that does not read"
+hint = "raise an error if a string fails to parse, instead of a null"
 
 [entries."Expr.str.to_time".parameters.cache]
 name = "cache"
-hint = "remember what it converted"
+hint = "use a cache of unique parsed values"
 
 [entries."Expr.str.to_titlecase"]
 name = "str.to_titlecase"
-hint = "the first letter of each word capitalised"
+hint = "each string in titlecase: the first letter of each word capitalized"
 
 [entries."Expr.str.to_uppercase"]
 name = "str.to_uppercase"
-hint = "all uppercase"
+hint = "each string in uppercase"
 
 [entries."Expr.str.zfill"]
 name = "str.zfill"
-hint = "add zeros at the start up to a length"
+hint = "each string padded at the start with zeros to length"
 
 [entries."Expr.str.zfill".parameters.length]
 name = "length"
-hint = "up to"
+hint = "length to pad the string to"
 
 [entries."Expr.sub"]
 name = "sub"
@@ -4122,79 +4122,79 @@ hint = "new name of the expression"
 
 [entries."Expr.name.keep"]
 name = "name.keep"
-hint = "call the column the name of the column it was read from, undoing an alias"
+hint = "original root column name"
 
 [entries."Expr.name.prefix"]
 name = "name.prefix"
-hint = "put a text before the name of the column"
+hint = "root column name with prefix added"
 
 [entries."Expr.name.prefix".parameters.prefix]
 name = "prefix"
-hint = "prefix"
+hint = "prefix to add to the root column name"
 
 [entries."Expr.name.suffix"]
 name = "name.suffix"
-hint = "put a text after the name of the column"
+hint = "root column name with suffix added"
 
 [entries."Expr.name.suffix".parameters.suffix]
 name = "suffix"
-hint = "suffix"
+hint = "suffix to add to the root column name"
 
 [entries."Expr.name.strip_prefix"]
 name = "name.strip_prefix"
-hint = "take a text off the start of the name of the column, once, where the name starts with it"
+hint = "root column name with prefix removed"
 
 [entries."Expr.name.strip_prefix".parameters.prefix]
 name = "prefix"
-hint = "prefix"
+hint = "prefix to remove from the root column name"
 
 [entries."Expr.name.strip_suffix"]
 name = "name.strip_suffix"
-hint = "take a text off the end of the name of the column, once, where the name ends with it"
+hint = "root column name with suffix removed"
 
 [entries."Expr.name.strip_suffix".parameters.suffix]
 name = "suffix"
-hint = "suffix"
+hint = "suffix to remove from the root column name"
 
 [entries."Expr.name.to_lowercase"]
 name = "name.to_lowercase"
-hint = "write the name of the column in lower case"
+hint = "root column name in lowercase"
 
 [entries."Expr.name.to_uppercase"]
 name = "name.to_uppercase"
-hint = "write the name of the column in upper case"
+hint = "root column name in uppercase"
 
 [entries."Expr.name.replace"]
 name = "name.replace"
-hint = "replace what a pattern matches in the name of the column by a text where $1 and ${name} stand for what a group matched"
+hint = "root column name with the matches of pattern replaced by value"
 
 [entries."Expr.name.replace".parameters.pattern]
 name = "pattern"
-hint = "pattern"
+hint = "regular expression to match"
 
 [entries."Expr.name.replace".parameters.value]
 name = "value"
-hint = "with"
+hint = "string that replaces the match"
 
 [entries."Expr.name.replace".parameters.literal]
 name = "literal"
-hint = "as plain text"
+hint = "treat pattern as a literal string, not a regular expression"
 
 [entries."Expr.name.prefix_fields"]
 name = "name.prefix_fields"
-hint = "put a text before the name of each field of the struct"
+hint = "each Struct field name with prefix added"
 
 [entries."Expr.name.prefix_fields".parameters.prefix]
 name = "prefix"
-hint = "prefix"
+hint = "prefix to add to each field name"
 
 [entries."Expr.name.suffix_fields"]
 name = "name.suffix_fields"
-hint = "put a text after the name of each field of the struct"
+hint = "each Struct field name with suffix added"
 
 [entries."Expr.name.suffix_fields".parameters.suffix]
 name = "suffix"
-hint = "suffix"
+hint = "suffix to add to each field name"
 
 [entries."Expr.struct.rename_fields"]
 name = "struct.rename_fields"
@@ -4246,31 +4246,31 @@ hint = "values with a field name"
 
 [entries."Expr.str.split_exact"]
 name = "str.split_exact"
-hint = "a struct of the pieces between a separator, one field more than the number of splits"
+hint = "Struct of n + 1 fields from each string, split at the first n matches of by"
 
 [entries."Expr.str.split_exact".parameters.by]
 name = "by"
-hint = "at"
+hint = "substring to split by"
 
 [entries."Expr.str.split_exact".parameters.n]
 name = "n"
-hint = "splits"
+hint = "number of splits to make"
 
 [entries."Expr.str.split_exact".parameters.inclusive]
 name = "inclusive"
-hint = "keep the separator"
+hint = "include the split string, by, in the results"
 
 [entries."Expr.str.splitn"]
 name = "str.splitn"
-hint = "a struct of at most n pieces between a separator, the last holding the rest"
+hint = "Struct of at most n substrings of each string, split at matches of by, the last holding the remainder"
 
 [entries."Expr.str.splitn".parameters.by]
 name = "by"
-hint = "at"
+hint = "substring to split by"
 
 [entries."Expr.str.splitn".parameters.n]
 name = "n"
-hint = "pieces"
+hint = "maximum number of items to return"
 
 [entries."Expr.list.to_struct"]
 name = "list.to_struct"
@@ -4842,11 +4842,11 @@ hint = "set the labels at the center of the window"
 
 [entries."Expr.str.normalize"]
 name = "str.normalize"
-hint = "text in a Unicode normal form"
+hint = "Unicode normal form of each string"
 
 [entries."Expr.str.normalize".parameters.form]
 name = "form"
-hint = "form"
+hint = "Unicode normal form to use"
 
 [entries."Expr.str.normalize".parameters.form.choices]
 NFC = "NFC"
@@ -4856,11 +4856,11 @@ NFKD = "NFKD"
 
 [entries."Expr.str.encode"]
 name = "str.encode"
-hint = "text written in hexadecimal or base64"
+hint = "each string encoded as hex or base64"
 
 [entries."Expr.str.encode".parameters.encoding]
 name = "encoding"
-hint = "written in"
+hint = "encoding to apply, hex or base64"
 
 [entries."Expr.str.encode".parameters.encoding.choices]
 hex = "hex"
@@ -4868,15 +4868,15 @@ base64 = "base64"
 
 [entries."Expr.str.from_code_point"]
 name = "str.from_code_point"
-hint = "the character of each Unicode code point"
+hint = "string of one character for each integer Unicode code point"
 
 [entries."Expr.str.json_path_match"]
 name = "str.json_path_match"
-hint = "the value at a JSON path in text"
+hint = "first match of json_path in each JSON string, cast to String"
 
 [entries."Expr.str.json_path_match".parameters.json_path]
 name = "json_path"
-hint = "path"
+hint = "JSONPath query string"
 
 [entries."Expr.log10"]
 name = "log10"

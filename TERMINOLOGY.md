@@ -48,6 +48,7 @@ refusals and errors, documentation, comments, test names and identifiers.
 | aggregation; elementwise; window function (`over`) | a method that gives one value, a method that keeps the rows |
 | index, indices; offset; length | place, places |
 | cast; `strict` | converted, read as |
+| parse (a string into another dtype: `str.strptime`, `str.to_date`, `str.to_datetime`, `str.to_time`, `str.to_integer`, `str.to_decimal`) | cast, for a string read into another dtype |
 | truncate; round; bitwise | cut, bit by bit |
 | out of bounds; `null_on_oob` | past the end |
 | regular expression, pattern; format string | a text that matches, a text of the form |
