@@ -5,7 +5,9 @@
 //! exactly one named rule.
 
 use dageist_editor::document::{Document, Walk};
-use dageist_engine_contract::{Dtype, Inputs, RefusalSource, Schema, Stage, TimeZonePolicy};
+use dageist_engine_contract::{
+    Dtype, Inputs, RefusalSource, Schema, Segment, Stage, TimeZonePolicy,
+};
 use serde_json::{Value, json};
 
 use crate::support::{
@@ -264,8 +266,8 @@ fn a_count_given_an_integer_dtype_is_read_and_one_given_another_dtype_is_not() {
     );
 }
 
-/// The columns of the table a window's key is read at: whole numbers `n` and `k`, a Boolean `f`
-/// and a column of lists `l`.
+/// The columns of the table a window's key is read at: integer columns `n` and `k`, a Boolean
+/// column `f` and a column of lists `l`.
 fn keyed_columns() -> Schema {
     schema([
         ("n", Dtype::Int64),
@@ -307,15 +309,29 @@ fn windowed(host: &str, argument: &str, key: Value) -> Value {
     )
 }
 
+/// Who refused a window's key, where in the document and with what reason.
+struct WindowKeyRefusal {
+    source: RefusalSource,
+    path: Vec<Segment>,
+    reason: String,
+}
+
+impl WindowKeyRefusal {
+    /// Whether the way ends with these segments.
+    fn stands_at(&self, end: &[Segment]) -> bool {
+        self.path.ends_with(end)
+    }
+}
+
 /// Where the walk refuses a window whose key is `receiver` followed by `links` and by a sample
-/// that gives both `n` and a `fraction`, at the place of a grid: the source of the refusal, and
-/// whether it is at the `fraction` of the call.
+/// that gives both `n` and a `fraction`, in the context of a grid: who refused it, where in the
+/// document and with what reason.
 fn refusal_of_a_window_key(
     place: &str,
     entry: &str,
     receiver: &str,
     links: Vec<Value>,
-) -> (RefusalSource, bool) {
+) -> WindowKeyRefusal {
     let mut then = links;
     then.push(call(
         entry,
@@ -357,57 +373,95 @@ fn refusal_of_a_window_key(
         other => panic!("no place {other}"),
     };
     let refusal = walk.refusal().expect("refused");
-    (
-        refusal.refusal().source(),
-        format!("{:?}", refusal.place()).contains("fraction"),
-    )
+    WindowKeyRefusal {
+        source: refusal.refusal().source(),
+        path: refusal.place().path().to_vec(),
+        reason: refusal.refusal().reason().to_owned(),
+    }
 }
 
 #[test]
 fn a_window_key_that_is_one_value_or_in_a_join_is_refused_before_the_call_that_gives_both() {
     let first = || vec![call("Expr.first", json!({}))];
     let head = || vec![call("Expr.head", json!({ "n": whole(1) }))];
+    let parameter = |name: &str| Segment::Parameter(name.to_owned());
     for (entry, receiver) in ENTRIES {
-        // In what a group by evaluates, the key of a window that is one value is refused for what it
+        // In what `group_by` evaluates, the key of a window that is one value is refused for what it
         // follows, before the walk reaches the call, and a key that is a column is not: the call
-        // is refused for giving both.
+        // is refused for giving both. The refusal of the key stands at the call that makes it one
+        // value, which the sample follows, and says Polars' words for a key that is not
+        // elementwise; the refusal for giving both stands at the `fraction` of the sample.
         for place in [
             "aggregate > over.partition_by",
             "having > over.partition_by",
         ] {
             for (form, links) in [("one value", first()), ("the first row", head())] {
-                let (source, at_the_fraction) =
-                    refusal_of_a_window_key(place, entry, receiver, links);
+                let refused = refusal_of_a_window_key(place, entry, receiver, links);
                 assert_eq!(
-                    source,
+                    refused.source,
                     RefusalSource::Polars(Stage::Rows),
                     "{entry} {place} {form}"
                 );
-                assert!(!at_the_fraction, "{entry} {place} {form}");
+                assert!(
+                    refused.stands_at(&[
+                        parameter("partition_by"),
+                        Segment::Item(0),
+                        Segment::Link(0)
+                    ]),
+                    "{entry} {place} {form}: {:?}",
+                    refused.path
+                );
+                assert!(
+                    refused
+                        .reason
+                        .starts_with("window expression with non-elementwise"),
+                    "{entry} {place} {form}: {}",
+                    refused.reason
+                );
             }
-            let (source, at_the_fraction) =
-                refusal_of_a_window_key(place, entry, receiver, Vec::new());
+            let refused = refusal_of_a_window_key(place, entry, receiver, Vec::new());
             assert!(
-                matches!(source, RefusalSource::Rule(_)),
+                matches!(refused.source, RefusalSource::Rule(_)),
                 "{entry} {place} a column"
             );
-            assert!(at_the_fraction, "{entry} {place} a column");
+            assert!(
+                refused.stands_at(&[
+                    parameter("partition_by"),
+                    Segment::Item(0),
+                    Segment::Link(0),
+                    parameter("fraction"),
+                ]),
+                "{entry} {place} a column: {:?}",
+                refused.path
+            );
         }
-        // In the key of a join, the key of a window is refused whatever it follows.
+        // In the key of a join, the key of a window is refused whatever it follows, at the start
+        // of the key, with Polars' words for a join key that is not elementwise.
         for place in ["join_left > over.partition_by", "join_left > over.order_by"] {
+            let argument = place.trim_start_matches("join_left > over.");
             for (form, links) in [
                 ("a column", Vec::new()),
                 ("one value", first()),
                 ("the first row", head()),
             ] {
-                let (source, at_the_fraction) =
-                    refusal_of_a_window_key(place, entry, receiver, links);
+                let refused = refusal_of_a_window_key(place, entry, receiver, links);
                 assert_eq!(
-                    source,
+                    refused.source,
                     RefusalSource::Polars(Stage::Schema),
                     "{entry} {place} {form}"
                 );
-                assert!(!at_the_fraction, "{entry} {place} {form}");
+                assert!(
+                    refused.stands_at(&[parameter(argument), Segment::Item(0), Segment::Start]),
+                    "{entry} {place} {form}: {:?}",
+                    refused.path
+                );
+                assert!(
+                    refused
+                        .reason
+                        .starts_with("all join key expressions must be elementwise"),
+                    "{entry} {place} {form}: {}",
+                    refused.reason
+                );
             }
         }
     }
