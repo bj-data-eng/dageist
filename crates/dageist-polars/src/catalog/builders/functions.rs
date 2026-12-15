@@ -167,8 +167,8 @@ fn typed_by_elements(values: &[AnyValue<'static>], kinds: Kinds) -> Result<DataT
 /// as the constructor of a `Series` makes one, strictly, and takes the row as a scalar. Without a
 /// dtype the first element that is not null sets the inner dtype; given a `List` dtype, the
 /// elements are read as its inner dtype, a string as the `Date`, the `Datetime` or the `Time` it
-/// names where the inner dtype is one; a dtype that is not nested is refused, as Python's
-/// constructor refuses a list given it.
+/// names where the inner dtype is one; any other dtype than a `List` dtype or `Null` is refused,
+/// as Python's constructor refuses a list given it.
 pub(crate) fn typed_list(
     items: &[Argument],
     dtype: Option<&DataType>,
@@ -183,7 +183,7 @@ pub(crate) fn typed_list(
         None => typed_by_elements(&values, kinds)
             .and_then(|element| list_elements(name, &values, &element, kinds)),
         Some(DataType::List(element)) => list_elements(name, &values, element, kinds),
-        // A list given `None` is the null of it, as Python makes it.
+        // A list given the dtype `Null` is a null, as Python makes it.
         Some(DataType::Null) => return Ok(Scalar::new(DataType::Null, AnyValue::Null)),
         Some(_) => {
             return Err(refused(

@@ -162,7 +162,7 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                 // `by` of `dt.offset_by` is a duration string; anything else is compared with,
                 // or taken from, a column of the table.
                 Kind::Expression(&[Dtypes::String]) => expression_arg(lit("1d")),
-                // The time `combine` puts on a date or a `Datetime`.
+                // The `Time` `combine` puts on a `Date` or a `Datetime`.
                 Kind::Expression(&[Dtypes::Time]) => expression_arg(col("tm")),
                 // What the method keeps is chosen by a test that holds for some of the values.
                 Kind::Expression(&[Dtypes::Boolean]) => expression_arg(col("b")),

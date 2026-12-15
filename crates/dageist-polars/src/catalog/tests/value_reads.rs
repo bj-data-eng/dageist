@@ -462,7 +462,7 @@ fn to_physical_gives_the_same_inside_a_list_an_array_and_a_struct() {
 }
 
 /// Each array is reversed in place, a null among its elements moving with its index, a null array
-/// staying null, and the width and the element dtype kept: [1, null, 3] is [3, null, 1], and the
+/// staying null, and the width and the inner dtype kept: [1, null, 3] is [3, null, 1], and the
 /// null array and [7, 8, 9] give null and [9, 8, 7]. As Python Polars 2.2.0 gives of
 /// `arr.eval(element().reverse())`.
 #[test]
