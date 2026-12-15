@@ -56,12 +56,12 @@ const NODE_TYPES: NodeTypes = { box: GraphBox };
 /** How React Flow draws each kind of wire. */
 const EDGE_TYPES: EdgeTypes = { routed: RoutedWire };
 
-/** The kinds of node the canvas adds, with what each button says. */
-const ADDABLE: ReadonlyArray<readonly [NodeKind, string]> = [
-  ['source', 'Source'],
-  ['transform', 'Transform'],
-  ['output', 'Output'],
-  ['parameters', 'Parameters'],
+/** The kinds of node the canvas adds, with what each button says and the action it is named by. */
+const ADDABLE: ReadonlyArray<readonly [NodeKind, string, string]> = [
+  ['source', 'Source', 'Add a source node'],
+  ['transform', 'Transform', 'Add a transform node'],
+  ['output', 'Output', 'Add an output node'],
+  ['parameters', 'Parameters', 'Add a parameters node'],
 ];
 
 /** How far right of the box it follows a new box stands. */
@@ -339,12 +339,12 @@ function Flow({
           <Controls showInteractive={false} />
           <MiniMap pannable zoomable />
           <Panel position="top-right" className="mt-14! flex gap-1.5">
-            {ADDABLE.map(([kind, label]) => (
+            {ADDABLE.map(([kind, label, action]) => (
               <button
                 key={kind}
                 type="button"
-                title={`Add a ${kind} node`}
-                aria-label={`Add a ${kind} node`}
+                title={action}
+                aria-label={action}
                 className="cursor-pointer rounded-md border border-line-strong bg-panel px-2.5 py-1 text-[12px] text-muted hover:bg-hover hover:text-ink"
                 onClick={() => {
                   // A box added on its own stands in the middle of what is on screen.

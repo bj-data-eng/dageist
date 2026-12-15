@@ -14,7 +14,7 @@ import type { Node, NodeProps } from '@xyflow/react';
 import { useState } from 'react';
 
 import { Popover, cn } from '@dageist/design';
-import type { NodeKind, SlotView } from '@dageist/host';
+import type { NodeKind, SlotView, Takes } from '@dageist/host';
 
 import { useGraphActions } from './actions';
 import { FieldList } from './FieldList';
@@ -155,15 +155,43 @@ function fromText(slot: BoxSlot, nameOf: (node: string) => string): string {
   }
 }
 
+/** What a slot takes, as its pin says it. */
+function takesWords(takes: Takes): string {
+  switch (takes) {
+    case 'table':
+      return 'a table';
+    case 'value':
+      return 'a value';
+    case 'list':
+      return 'the values of a column';
+    default:
+      return takes satisfies never;
+  }
+}
+
 /** What a slot's pin is called: the table it takes, or the input and what it takes. */
 function slotTitle(slot: BoxSlot): string {
   switch (slot.slot.kind) {
     case 'start':
       return 'Table the steps start from';
     case 'input':
-      return `Input ${slot.label}, which takes a ${slot.takes}`;
+      return `Input ${slot.label}, which takes ${takesWords(slot.takes)}`;
     case 'written':
       return 'Table the output writes';
+    default:
+      return slot.slot satisfies never;
+  }
+}
+
+/** What a slot is called as the object of an action on it, such as disconnecting it. */
+function slotObject(slot: BoxSlot): string {
+  switch (slot.slot.kind) {
+    case 'start':
+      return 'the table the steps start from';
+    case 'input':
+      return `the input ${slot.label}`;
+    case 'written':
+      return 'the table the output writes';
     default:
       return slot.slot satisfies never;
   }
@@ -257,7 +285,7 @@ function SlotLine({
           {slot.from !== null && (
             <BoxButton
               label="×"
-              title={`Disconnect ${slot.label}`}
+              title={`Disconnect ${slotObject(slot)}`}
               onPress={() => {
                 disconnect(box.id, input);
               }}
