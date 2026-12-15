@@ -268,7 +268,7 @@ fn forms(name: &'static str) -> Choices<Given> {
     .one_of_each(
         Scale::of_run(),
         "form of a call and dtype it is given: each number its own, each list the tables measure \
-         its own and one of each other group of classes",
+         its own and one of each other kind of class",
         |label, given| {
             let shape = format!("{:?} {}", given.signed, given.dtype.is_some());
             let target = label
@@ -475,8 +475,8 @@ fn receivers() -> Choices<(Column, Form)> {
     }
     axis.one_of_each(
         Scale::of_run(),
-        "form of a column and group of column: every column whose class is an integer, a float or \
-         a decimal, and one column of each other group of classes or dtype with no class",
+        "form of a column and kind of column: every column whose class is a whole number, a float \
+         or a decimal, and one column of each other kind of class or dtype with no class",
         |label, (held, form)| {
             if held.class.is_some_and(is_a_number) {
                 label.to_owned()
@@ -755,8 +755,8 @@ fn numbers() -> Choices<Written> {
         .named("number")
         .one_of_each(
             Scale::of_run(),
-            "class Polars falls back to for a literal without an explicit dtype: an integer that \
-             fits 32 bits, one that does not and a float",
+            "class Polars falls back to for a number typed without a dtype: a whole number that fits \
+             32 bits, one that does not and a number with a fraction",
             |_, written| literals::falls_back_to(written).map(Representative::name),
         )
 }

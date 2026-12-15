@@ -427,7 +427,7 @@ fn chains(repeated: bool, whole: bool) -> Choices<Chain> {
     }
     axis.one_of_each(
         Scale::of_run(),
-        "method family within each struct form, with other expressions kept",
+        "call family within each struct form, with other chains kept",
         |label, (chain, family)| match family {
             Some(family) => Ok((chain.form.label(), *family)),
             None => Err(label.to_owned()),

@@ -562,7 +562,9 @@ pub(super) fn kind_of_key(key: &Column) -> String {
 pub(super) fn keys() -> Choices<Column> {
     World::get().columns("by").one_of_each(
         Scale::of_run(),
-        &format!("{KIND_OF_COLUMN}, and each integer class a window counts rows of its own"),
+        &format!(
+            "{KIND_OF_COLUMN}, and each class of whole number a window counts rows of its own"
+        ),
         |_, key| kind_of_key(key),
     )
 }

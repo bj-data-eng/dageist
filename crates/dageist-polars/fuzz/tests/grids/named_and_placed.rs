@@ -788,7 +788,7 @@ fn kind_of_dtype(label: &str, _: &Option<String>) -> String {
 fn made_dtypes_of_run() -> Choices<Option<String>> {
     made_dtypes().one_of_each(
         Scale::of_run(),
-        "group of classes, each class of Datetime its own, of the inner dtype of a list or an array, and each list of lists",
+        "kind of class, each class of moment its own, of the elements of a list or an array, and each list of lists",
         kind_of_dtype,
     )
 }
@@ -1201,7 +1201,7 @@ fn places_given() -> Choices<Vec<At>> {
     });
     relative.and(far).one_of_each(
         Scale::of_run(),
-        "sign and smallest class of integers for the far indices, each index counted from the width of its own",
+        "sign and smallest class of whole numbers for the far places, each place counted from the width of its own",
         |label, places| match places.as_slice() {
             [At::Far(place)] => format!("{:?}", literals::kind_of_whole_number(*place)),
             _ => label.to_owned(),

@@ -84,7 +84,7 @@ fn seeds() -> Choices<Seed> {
     // each sign, and a string that parses as a number and one that does not.
     let floats = literals::edge_floats().one_of_each(
         Scale::of_run(),
-        "sign of a float and whether it is integral",
+        "sign of a number with a fraction and whether it is whole",
         |_, written| match written {
             Written::Float(number) => (number.is_sign_negative(), number.fract() == 0.0),
             _ => (false, false),
@@ -95,7 +95,7 @@ fn seeds() -> Choices<Seed> {
     }
     let texts = literals::edge_texts().one_of_each(
         Scale::of_run(),
-        "string that parses as a number and string that does not",
+        "text that is a number and text that is none",
         |_, written| match written {
             Written::Text(text) => text.trim().parse::<f64>().is_ok(),
             _ => false,
