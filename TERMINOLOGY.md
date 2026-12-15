@@ -40,6 +40,7 @@ refusals and errors, documentation, comments, test names and identifiers.
 | `Datetime`; naive, time-zone-aware; time unit | moment, a moment of no time zone |
 | `Date`, `Time`, `Duration` | a calendar day, a time of day, a length of time |
 | `List`, `Array` (fixed width), `Struct` and its fields | a list of one length, a value of several parts |
+| sub-list, sub-array (an element of a `List` or `Array` column that is itself a list or an array, as Polars' docstrings write them) | each list, each array, for the value of one row |
 | dtype; supertype | kind, the dtype two values meet in |
 | column (of a frame); field (of a `Struct` only); row | field for a frame's column |
 | expression; method; namespace (`str`, `dt`, `list`, `arr`, `struct`, `name`) | chain, link, start, piece |

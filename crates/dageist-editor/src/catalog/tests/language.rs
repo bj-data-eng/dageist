@@ -524,7 +524,7 @@ fn only_a_parameter_that_may_be_given_none_has_the_words_for_it() {
 /// The phrases of the "Not" column of `TERMINOLOGY.md` that a hint never holds, with the plural
 /// of each where the noun it turns on is not the last word. "a number" is left out: as "a number
 /// of", which Polars' docstrings write for a count, it names no float.
-const PARAPHRASES: [&str; 48] = [
+const PARAPHRASES: [&str; 52] = [
     "empty value",
     "not a number",
     "whole number",
@@ -573,6 +573,10 @@ const PARAPHRASES: [&str; 48] = [
     "other than nothing",
     "for a string read into another dtype",
     "for strings read into another dtype",
+    "each list",
+    "each array",
+    "for the value of one row",
+    "for the values of one row",
 ];
 
 /// The single words of the "Not" column of `TERMINOLOGY.md` that a hint never holds, unless the
@@ -593,6 +597,9 @@ enum Part {
     ExpressionMethods,
     /// The methods of the `str` and `name` namespaces (#478).
     StringAndNameMethods,
+    /// The methods of the `dt`, `list`, `arr` and `struct` namespaces, and of any other `Expr`
+    /// namespace (#479).
+    NamespaceMethods,
 }
 
 /// The part that holds an entry, or `None` while its part's hints are not yet held.
@@ -610,6 +617,7 @@ fn part(entry: &Entry) -> Option<Part> {
         ("Expr", true, _) if method.starts_with("str.") || method.starts_with("name.") => {
             Some(Part::StringAndNameMethods)
         }
+        ("Expr", true, _) => Some(Part::NamespaceMethods),
         _ => None,
     }
 }
@@ -754,6 +762,14 @@ fn the_hints_of_the_other_expression_methods_are_in_standard_terms() {
 fn the_hints_of_the_str_and_name_methods_are_in_standard_terms() {
     assert_eq!(
         hints_out_of_standard_terms(english(), Part::StringAndNameMethods),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn the_hints_of_the_dt_list_arr_and_struct_methods_are_in_standard_terms() {
+    assert_eq!(
+        hints_out_of_standard_terms(english(), Part::NamespaceMethods),
         Vec::<String>::new()
     );
 }

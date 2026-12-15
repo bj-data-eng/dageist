@@ -790,14 +790,14 @@
       "grouped": null,
       "family": "aggregate",
       "name": "arr.all",
-      "hint": "true if every value of each array is true",
+      "hint": "true if all values of each sub-array are true",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "hint": "skip empty values",
+          "hint": "null values are ignored; if False, Kleene logic is used",
           "kind": {
             "kind": "flag"
           },
@@ -823,14 +823,14 @@
       "grouped": null,
       "family": "aggregate",
       "name": "arr.any",
-      "hint": "true if some value of each array is true",
+      "hint": "true if any value of each sub-array is true",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "hint": "skip empty values",
+          "hint": "null values are ignored; if False, Kleene logic is used",
           "kind": {
             "kind": "flag"
           },
@@ -856,7 +856,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "arr.arg_max",
-      "hint": "place of the largest value of each array",
+      "hint": "index of a maximum value of each sub-array",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -867,7 +867,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "arr.arg_min",
-      "hint": "place of the smallest value of each array",
+      "hint": "index of a minimum value of each sub-array",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -878,14 +878,14 @@
       "grouped": null,
       "family": "compare",
       "name": "arr.contains",
-      "hint": "whether each array holds the value",
+      "hint": "true where the sub-array contains item",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "item",
           "shown": "item",
-          "hint": "value",
+          "hint": "item checked for membership",
           "kind": {
             "kind": "expression"
           },
@@ -902,7 +902,7 @@
         {
           "name": "nulls_equal",
           "shown": "nulls_equal",
-          "hint": "empty values equal",
+          "hint": "treat null as a distinct value that does not propagate",
           "kind": {
             "kind": "flag"
           },
@@ -928,14 +928,14 @@
       "grouped": null,
       "family": "search",
       "name": "arr.count_matches",
-      "hint": "how many times the value occurs in each array",
+      "hint": "number of occurrences of element in each sub-array",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "element",
           "shown": "element",
-          "hint": "value",
+          "hint": "single value to count",
           "kind": {
             "kind": "expression"
           },
@@ -957,14 +957,14 @@
       "grouped": null,
       "family": "aggregate",
       "name": "arr.dot",
-      "hint": "sum of the products of each array with another",
+      "hint": "row-wise dot product of each sub-array with other",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "other",
           "shown": "other",
-          "hint": "other array",
+          "hint": "Array expression to compute the row-wise dot product with",
           "kind": {
             "kind": "expression"
           },
@@ -986,14 +986,14 @@
       "grouped": null,
       "family": "rows",
       "name": "arr.explode",
-      "hint": "each element of each array as a value of its own",
+      "hint": "a row for each element of each sub-array",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "empty_as_null",
           "shown": "empty_as_null",
-          "hint": "an empty array gives a null",
+          "hint": "explode an empty Array into a null",
           "kind": {
             "kind": "flag"
           },
@@ -1014,7 +1014,7 @@
         {
           "name": "keep_nulls",
           "shown": "keep_nulls",
-          "hint": "a null array gives a null",
+          "hint": "explode a null Array into a null",
           "kind": {
             "kind": "flag"
           },
@@ -1040,7 +1040,7 @@
       "grouped": null,
       "family": "rows",
       "name": "arr.first",
-      "hint": "first value of each array",
+      "hint": "first value of each sub-array",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -1051,14 +1051,14 @@
       "grouped": null,
       "family": "rows",
       "name": "arr.get",
-      "hint": "the value at a place of each array",
+      "hint": "value at an index of each sub-array",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "index",
           "shown": "index",
-          "hint": "place",
+          "hint": "index to return in each sub-array",
           "kind": {
             "kind": "expression"
           },
@@ -1075,7 +1075,7 @@
         {
           "name": "null_on_oob",
           "shown": "null_on_oob",
-          "hint": "empty past the end",
+          "hint": "null for an out-of-bounds index instead of an error",
           "kind": {
             "kind": "flag"
           },
@@ -1101,14 +1101,14 @@
       "grouped": null,
       "family": "rows",
       "name": "arr.head",
-      "hint": "the first values of each array",
+      "hint": "first n values of each sub-array",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "n",
           "shown": "n",
-          "hint": "values",
+          "hint": "number of values to return for each sub-array",
           "kind": {
             "kind": "expression"
           },
@@ -1130,7 +1130,7 @@
         {
           "name": "as_array",
           "shown": "as_array",
-          "hint": "keep an array",
+          "hint": "return a fixed-length Array, not a List; n must be constant",
           "kind": {
             "kind": "flag"
           },
@@ -1156,14 +1156,14 @@
       "grouped": null,
       "family": "pieces",
       "name": "arr.join",
-      "hint": "the text of each array as one, with a separator between",
+      "hint": "string items of each sub-array joined with separator",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "separator",
           "shown": "separator",
-          "hint": "between them",
+          "hint": "string to separate the items with",
           "kind": {
             "kind": "expression"
           },
@@ -1180,7 +1180,7 @@
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "hint": "skip missing text",
+          "hint": "ignore null values instead of propagating them",
           "kind": {
             "kind": "flag"
           },
@@ -1206,7 +1206,7 @@
       "grouped": null,
       "family": "rows",
       "name": "arr.last",
-      "hint": "last value of each array",
+      "hint": "last value of each sub-array",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -1217,7 +1217,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "arr.len",
-      "hint": "number of values in each array",
+      "hint": "number of elements in each sub-array",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -1228,7 +1228,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "arr.max",
-      "hint": "largest value of each array",
+      "hint": "maximum value of each sub-array",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -1239,7 +1239,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "arr.mean",
-      "hint": "average of the values of each array",
+      "hint": "mean value of each sub-array",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -1250,7 +1250,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "arr.median",
-      "hint": "middle value of each array",
+      "hint": "median value of each sub-array",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -1261,7 +1261,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "arr.min",
-      "hint": "smallest value of each array",
+      "hint": "minimum value of each sub-array",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -1272,7 +1272,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "arr.n_unique",
-      "hint": "number of different values in each array",
+      "hint": "number of unique values of each sub-array",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -1283,7 +1283,7 @@
       "grouped": null,
       "family": "order",
       "name": "arr.reverse",
-      "hint": "the values of each array in reverse order",
+      "hint": "each sub-array in reverse order",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -1294,14 +1294,14 @@
       "grouped": null,
       "family": "rows",
       "name": "arr.shift",
-      "hint": "the values of each array moved n places later",
+      "hint": "values of each sub-array shifted by n indices",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "n",
           "shown": "n",
-          "hint": "places",
+          "hint": "number of indices to shift forward; negative shifts the other way",
           "kind": {
             "kind": "expression"
           },
@@ -1328,14 +1328,14 @@
       "grouped": null,
       "family": "rows",
       "name": "arr.slice",
-      "hint": "part of each array from a place",
+      "hint": "slice of each sub-array from offset",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "offset",
           "shown": "offset",
-          "hint": "from",
+          "hint": "start index; negative indexing is supported",
           "kind": {
             "kind": "expression"
           },
@@ -1352,7 +1352,7 @@
         {
           "name": "length",
           "shown": "length",
-          "hint": "values",
+          "hint": "length of the slice",
           "kind": {
             "kind": "expression"
           },
@@ -1369,7 +1369,7 @@
         {
           "name": "as_array",
           "shown": "as_array",
-          "hint": "keep an array",
+          "hint": "return a fixed-length Array, not a List; length and offset must be constant",
           "kind": {
             "kind": "flag"
           },
@@ -1395,14 +1395,14 @@
       "grouped": null,
       "family": "order",
       "name": "arr.sort",
-      "hint": "the values of each array in order",
+      "hint": "each sub-array sorted",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "descending",
           "shown": "descending",
-          "hint": "largest first",
+          "hint": "sort in descending order",
           "kind": {
             "kind": "flag"
           },
@@ -1423,7 +1423,7 @@
         {
           "name": "nulls_last",
           "shown": "nulls_last",
-          "hint": "empty values last",
+          "hint": "put null values last",
           "kind": {
             "kind": "flag"
           },
@@ -1449,14 +1449,14 @@
       "grouped": null,
       "family": "aggregate",
       "name": "arr.std",
-      "hint": "how far the values of each array spread from their average",
+      "hint": "standard deviation of each sub-array",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "ddof",
           "shown": "ddof",
-          "hint": "count less",
+          "hint": "delta degrees of freedom: the divisor is N - ddof",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -1484,7 +1484,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "arr.sum",
-      "hint": "sum of the values of each array",
+      "hint": "sum of each sub-array",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -1495,14 +1495,14 @@
       "grouped": null,
       "family": "rows",
       "name": "arr.tail",
-      "hint": "the last values of each array",
+      "hint": "last n values of each sub-array",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "n",
           "shown": "n",
-          "hint": "values",
+          "hint": "number of values to return for each sub-array",
           "kind": {
             "kind": "expression"
           },
@@ -1524,7 +1524,7 @@
         {
           "name": "as_array",
           "shown": "as_array",
-          "hint": "keep an array",
+          "hint": "return a fixed-length Array, not a List; n must be constant",
           "kind": {
             "kind": "flag"
           },
@@ -1550,7 +1550,7 @@
       "grouped": null,
       "family": "conversion",
       "name": "arr.to_list",
-      "hint": "each array as a list",
+      "hint": "List column with the same inner dtype as the Array",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -1561,14 +1561,14 @@
       "grouped": null,
       "family": "conversion",
       "name": "arr.to_struct",
-      "hint": "a struct with a field for each place of the array, named as given or field_0 and on",
+      "hint": "Struct with a field for each element of the Array",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "fields",
           "shown": "fields",
-          "hint": "field names",
+          "hint": "field names, as many as the width of the Array",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -1591,14 +1591,14 @@
       "grouped": null,
       "family": "rows",
       "name": "arr.unique",
-      "hint": "each different value of each array once",
+      "hint": "unique values of each sub-array",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "maintain_order",
           "shown": "maintain_order",
-          "hint": "keep the order",
+          "hint": "keep the order of the input",
           "kind": {
             "kind": "flag"
           },
@@ -1624,14 +1624,14 @@
       "grouped": null,
       "family": "aggregate",
       "name": "arr.var",
-      "hint": "square of how far the values of each array spread from their average",
+      "hint": "variance of each sub-array",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "ddof",
           "shown": "ddof",
-          "hint": "count less",
+          "hint": "delta degrees of freedom: the divisor is N - ddof",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -2370,14 +2370,14 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.add_business_days",
-      "hint": "move by a number of business days",
+      "hint": "Date or Datetime offset by n business days",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "n",
           "shown": "n",
-          "hint": "business days",
+          "hint": "number of business days to offset by",
           "kind": {
             "kind": "expression"
           },
@@ -2394,7 +2394,7 @@
         {
           "name": "week_mask",
           "shown": "week_mask",
-          "hint": "days that count, Monday first",
+          "hint": "days of the week that count, Monday first",
           "kind": {
             "kind": "flag"
           },
@@ -2411,7 +2411,7 @@
         {
           "name": "holidays",
           "shown": "holidays",
-          "hint": "days that do not count",
+          "hint": "holidays that are not business days",
           "kind": {
             "kind": "expression"
           },
@@ -2428,7 +2428,7 @@
         {
           "name": "roll",
           "shown": "roll",
-          "hint": "a start that is no business day",
+          "hint": "what to do when the start date lands on a non-business day",
           "kind": {
             "kind": "choice",
             "words": [
@@ -2468,7 +2468,7 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.base_utc_offset",
-      "hint": "the offset of the zone from UTC, without daylight saving",
+      "hint": "base offset from UTC of the time zone, as a Duration",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -2479,14 +2479,14 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.cast_time_unit",
-      "hint": "count in another time unit",
+      "hint": "values cast to another time unit",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "time_unit",
           "shown": "time_unit",
-          "hint": "unit",
+          "hint": "time unit to cast to",
           "kind": {
             "kind": "choice",
             "words": [
@@ -2522,7 +2522,7 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.century",
-      "hint": "the century",
+      "hint": "century number",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -2533,14 +2533,14 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.combine",
-      "hint": "a date or moment with a time of day",
+      "hint": "naive Datetime from the Date or Datetime and a Time",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "time",
           "shown": "time",
-          "hint": "time of day",
+          "hint": "literal or expression that resolves to a Time",
           "kind": {
             "kind": "expression"
           },
@@ -2557,7 +2557,7 @@
         {
           "name": "time_unit",
           "shown": "time_unit",
-          "hint": "unit",
+          "hint": "time unit of the resulting Datetime",
           "kind": {
             "kind": "choice",
             "words": [
@@ -2597,14 +2597,14 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.convert_time_zone",
-      "hint": "the same instant, in another time zone",
+      "hint": "Datetime converted to the given time zone",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "time_zone",
           "shown": "time_zone",
-          "hint": "to",
+          "hint": "time zone to convert to",
           "kind": {
             "kind": "timeZone",
             "none": null
@@ -2627,7 +2627,7 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.date",
-      "hint": "the date part",
+      "hint": "Date part of the Date or Datetime",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -2638,7 +2638,7 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.day",
-      "hint": "the day of the month",
+      "hint": "day of the month, 1 to 31",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -2649,7 +2649,7 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.days_in_month",
-      "hint": "how many days the month has",
+      "hint": "number of days in the month, 28 to 31",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -2660,7 +2660,7 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.dst_offset",
-      "hint": "the daylight saving the zone adds",
+      "hint": "additional offset in effect, typically due to daylight saving time, as a Duration",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -2671,14 +2671,14 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.epoch",
-      "hint": "time since 1970 in a unit or in days",
+      "hint": "time passed since the Unix epoch in time_unit",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "time_unit",
           "shown": "time_unit",
-          "hint": "unit",
+          "hint": "time unit of the result",
           "kind": {
             "kind": "choice",
             "words": [
@@ -2726,7 +2726,7 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.hour",
-      "hint": "the hour",
+      "hint": "hour number, 0 to 23",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -2737,14 +2737,14 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.is_business_day",
-      "hint": "true on a business day",
+      "hint": "true where the day is a business day",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "week_mask",
           "shown": "week_mask",
-          "hint": "days that count, Monday first",
+          "hint": "days of the week that count, Monday first",
           "kind": {
             "kind": "flag"
           },
@@ -2761,7 +2761,7 @@
         {
           "name": "holidays",
           "shown": "holidays",
-          "hint": "days that do not count",
+          "hint": "holidays that are not business days",
           "kind": {
             "kind": "expression"
           },
@@ -2783,7 +2783,7 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.is_leap_year",
-      "hint": "true in a leap year",
+      "hint": "true where the year is a leap year",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -2794,7 +2794,7 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.iso_year",
-      "hint": "the ISO year of the week",
+      "hint": "ISO year number",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -2805,7 +2805,7 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.microsecond",
-      "hint": "the microseconds of the second",
+      "hint": "microseconds",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -2816,7 +2816,7 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.millennium",
-      "hint": "the millennium",
+      "hint": "millennium number",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -2827,7 +2827,7 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.millisecond",
-      "hint": "the milliseconds of the second",
+      "hint": "milliseconds",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -2838,7 +2838,7 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.minute",
-      "hint": "the minute",
+      "hint": "minute number, 0 to 59",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -2849,7 +2849,7 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.month",
-      "hint": "the month",
+      "hint": "month number, 1 to 12",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -2860,7 +2860,7 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.month_end",
-      "hint": "last of the month",
+      "hint": "rolled forward to the last day of the month",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -2871,7 +2871,7 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.month_start",
-      "hint": "first of the month",
+      "hint": "rolled backward to the first day of the month",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -2882,7 +2882,7 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.nanosecond",
-      "hint": "the nanoseconds of the second",
+      "hint": "nanoseconds",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -2893,14 +2893,14 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.offset_by",
-      "hint": "move by a duration",
+      "hint": "Date or Datetime offset by a relative time offset",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "by",
           "shown": "by",
-          "hint": "by",
+          "hint": "relative offset in the duration string language, such as 1d or 1mo",
           "kind": {
             "kind": "expression"
           },
@@ -2922,7 +2922,7 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.ordinal_day",
-      "hint": "the day of the year",
+      "hint": "day of the year, 1 to 366",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -2933,7 +2933,7 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.quarter",
-      "hint": "the quarter of the year",
+      "hint": "quarter, 1 to 4",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -2944,14 +2944,14 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.replace",
-      "hint": "some parts of a moment set",
+      "hint": "Date or Datetime with some components replaced",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "year",
           "shown": "year",
-          "hint": "year",
+          "hint": "year to set",
           "kind": {
             "kind": "expression"
           },
@@ -2968,7 +2968,7 @@
         {
           "name": "month",
           "shown": "month",
-          "hint": "month",
+          "hint": "month to set, 1 to 12",
           "kind": {
             "kind": "expression"
           },
@@ -2985,7 +2985,7 @@
         {
           "name": "day",
           "shown": "day",
-          "hint": "day",
+          "hint": "day to set, 1 to 31",
           "kind": {
             "kind": "expression"
           },
@@ -3002,7 +3002,7 @@
         {
           "name": "hour",
           "shown": "hour",
-          "hint": "hour",
+          "hint": "hour to set, 0 to 23",
           "kind": {
             "kind": "expression"
           },
@@ -3019,7 +3019,7 @@
         {
           "name": "minute",
           "shown": "minute",
-          "hint": "minute",
+          "hint": "minute to set, 0 to 59",
           "kind": {
             "kind": "expression"
           },
@@ -3036,7 +3036,7 @@
         {
           "name": "second",
           "shown": "second",
-          "hint": "second",
+          "hint": "second to set, 0 to 59",
           "kind": {
             "kind": "expression"
           },
@@ -3053,7 +3053,7 @@
         {
           "name": "microsecond",
           "shown": "microsecond",
-          "hint": "microsecond",
+          "hint": "microsecond to set, 0 to 999999",
           "kind": {
             "kind": "expression"
           },
@@ -3070,7 +3070,7 @@
         {
           "name": "ambiguous",
           "shown": "ambiguous",
-          "hint": "a clock read twice is",
+          "hint": "how an ambiguous datetime at a DST transition is resolved",
           "kind": {
             "kind": "choice",
             "words": [
@@ -3114,19 +3114,19 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.replace_time_zone",
-      "hint": "the same clock, in another time zone",
+      "hint": "Datetime with its time zone replaced, the original time zone ignored",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "time_zone",
           "shown": "time_zone",
-          "hint": "in",
+          "hint": "time zone to set, replacing the current one",
           "kind": {
             "kind": "timeZone",
             "none": {
               "shown": "None",
-              "hint": "takes the zone off"
+              "hint": "naive Datetime, with the time zone unset"
             }
           },
           "shape": {
@@ -3142,7 +3142,7 @@
         {
           "name": "ambiguous",
           "shown": "ambiguous",
-          "hint": "a clock read twice is",
+          "hint": "how an ambiguous datetime at a DST transition is resolved",
           "kind": {
             "kind": "choice",
             "words": [
@@ -3181,7 +3181,7 @@
         {
           "name": "non_existent",
           "shown": "non_existent",
-          "hint": "a clock never read is",
+          "hint": "how a non-existent datetime is handled",
           "kind": {
             "kind": "choice",
             "words": [
@@ -3217,14 +3217,14 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.round",
-      "hint": "to the nearest period",
+      "hint": "Date or Datetime rounded to the nearest bucket boundary of every",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "every",
           "shown": "every",
-          "hint": "every",
+          "hint": "length of each bucket in the duration string language, such as 1h",
           "kind": {
             "kind": "expression"
           },
@@ -3246,14 +3246,14 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.second",
-      "hint": "the second of the minute",
+      "hint": "second number, 0 to 59, or a float below 60 with fractional",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "fractional",
           "shown": "fractional",
-          "hint": "with fractions",
+          "hint": "include the fractional component of the second",
           "kind": {
             "kind": "flag"
           },
@@ -3279,14 +3279,14 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.strftime",
-      "hint": "written as text by a format",
+      "hint": "String formatted from the Date, Time or Datetime by format",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "format",
           "shown": "format",
-          "hint": "format",
+          "hint": "strftime format string, such as %Y-%m-%d",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -3309,7 +3309,7 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.time",
-      "hint": "the time part",
+      "hint": "Time part of the Datetime",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -3320,14 +3320,14 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.timestamp",
-      "hint": "time since 1970 in a unit",
+      "hint": "timestamp in time_unit",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "time_unit",
           "shown": "time_unit",
-          "hint": "unit",
+          "hint": "time unit of the result",
           "kind": {
             "kind": "choice",
             "words": [
@@ -3367,14 +3367,14 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.to_string",
-      "hint": "written as text, by a format or as ISO",
+      "hint": "String formatted from the Date, Time, Datetime or Duration by format",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "format",
           "shown": "format",
-          "hint": "format",
+          "hint": "strftime format string such as %Y-%m-%d, or iso or iso:strict",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -3397,14 +3397,14 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.total_days",
-      "hint": "whole days in a duration",
+      "hint": "total days of the Duration",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "fractional",
           "shown": "fractional",
-          "hint": "with fractions",
+          "hint": "include the fractional component of the day",
           "kind": {
             "kind": "flag"
           },
@@ -3430,14 +3430,14 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.total_hours",
-      "hint": "hours in a duration",
+      "hint": "total hours of the Duration",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "fractional",
           "shown": "fractional",
-          "hint": "with fractions",
+          "hint": "include the fractional component of the hour",
           "kind": {
             "kind": "flag"
           },
@@ -3463,14 +3463,14 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.total_microseconds",
-      "hint": "microseconds in a duration",
+      "hint": "total microseconds of the Duration",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "fractional",
           "shown": "fractional",
-          "hint": "with fractions",
+          "hint": "include the fractional component of the microsecond",
           "kind": {
             "kind": "flag"
           },
@@ -3496,14 +3496,14 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.total_milliseconds",
-      "hint": "milliseconds in a duration",
+      "hint": "total milliseconds of the Duration",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "fractional",
           "shown": "fractional",
-          "hint": "with fractions",
+          "hint": "include the fractional component of the millisecond",
           "kind": {
             "kind": "flag"
           },
@@ -3529,14 +3529,14 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.total_minutes",
-      "hint": "minutes in a duration",
+      "hint": "total minutes of the Duration",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "fractional",
           "shown": "fractional",
-          "hint": "with fractions",
+          "hint": "include the fractional component of the minute",
           "kind": {
             "kind": "flag"
           },
@@ -3562,14 +3562,14 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.total_nanoseconds",
-      "hint": "nanoseconds in a duration",
+      "hint": "total nanoseconds of the Duration",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "fractional",
           "shown": "fractional",
-          "hint": "with fractions",
+          "hint": "return the result as a Float64",
           "kind": {
             "kind": "flag"
           },
@@ -3595,14 +3595,14 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.total_seconds",
-      "hint": "seconds in a duration",
+      "hint": "total seconds of the Duration",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "fractional",
           "shown": "fractional",
-          "hint": "with fractions",
+          "hint": "include the fractional component of the second",
           "kind": {
             "kind": "flag"
           },
@@ -3628,14 +3628,14 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.truncate",
-      "hint": "cut to the start of the period",
+      "hint": "Date or Datetime truncated to the start of its bucket",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "every",
           "shown": "every",
-          "hint": "every",
+          "hint": "length of each bucket in the duration string language, such as 1h",
           "kind": {
             "kind": "expression"
           },
@@ -3657,7 +3657,7 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.week",
-      "hint": "the ISO week of the year",
+      "hint": "ISO week number, 1 to 53",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -3668,7 +3668,7 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.weekday",
-      "hint": "the day of the week, Monday 1",
+      "hint": "ISO weekday number, Monday 1 to Sunday 7",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -3679,7 +3679,7 @@
       "grouped": null,
       "family": "temporal",
       "name": "dt.year",
-      "hint": "the year",
+      "hint": "year number",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -5867,14 +5867,14 @@
       "grouped": null,
       "family": "aggregate",
       "name": "list.all",
-      "hint": "true if every value of each list is true",
+      "hint": "true if all values of each sub-list are true",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "hint": "skip empty values",
+          "hint": "null values are ignored; if False, Kleene logic is used",
           "kind": {
             "kind": "flag"
           },
@@ -5900,14 +5900,14 @@
       "grouped": null,
       "family": "aggregate",
       "name": "list.any",
-      "hint": "true if some value of each list is true",
+      "hint": "true if any value of each sub-list is true",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "hint": "skip empty values",
+          "hint": "null values are ignored; if False, Kleene logic is used",
           "kind": {
             "kind": "flag"
           },
@@ -5933,7 +5933,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "list.arg_max",
-      "hint": "place of the largest value of each list",
+      "hint": "index of a maximum value of each sub-list",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -5944,7 +5944,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "list.arg_min",
-      "hint": "place of the smallest value of each list",
+      "hint": "index of a minimum value of each sub-list",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -5955,14 +5955,14 @@
       "grouped": null,
       "family": "pieces",
       "name": "list.concat",
-      "hint": "each list followed by the elements of others",
+      "hint": "each sub-list concatenated with the sub-lists of other",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "other",
           "shown": "other",
-          "hint": "other lists",
+          "hint": "List columns to concatenate to each sub-list",
           "kind": {
             "kind": "expression"
           },
@@ -5984,14 +5984,14 @@
       "grouped": null,
       "family": "compare",
       "name": "list.contains",
-      "hint": "whether each list holds the value",
+      "hint": "true where the sub-list contains item",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "item",
           "shown": "item",
-          "hint": "value",
+          "hint": "item checked for membership",
           "kind": {
             "kind": "expression"
           },
@@ -6008,7 +6008,7 @@
         {
           "name": "nulls_equal",
           "shown": "nulls_equal",
-          "hint": "empty values equal",
+          "hint": "treat null as a distinct value that does not propagate",
           "kind": {
             "kind": "flag"
           },
@@ -6034,14 +6034,14 @@
       "grouped": null,
       "family": "search",
       "name": "list.count_matches",
-      "hint": "how many times the value occurs in each list",
+      "hint": "number of occurrences of element in each sub-list",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "element",
           "shown": "element",
-          "hint": "value",
+          "hint": "single value to count",
           "kind": {
             "kind": "expression"
           },
@@ -6063,14 +6063,14 @@
       "grouped": null,
       "family": "rows",
       "name": "list.diff",
-      "hint": "each value of each list less the one n places earlier",
+      "hint": "first discrete difference within each sub-list",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "n",
           "shown": "n",
-          "hint": "places",
+          "hint": "number of slots to shift for the difference",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -6093,7 +6093,7 @@
         {
           "name": "null_behavior",
           "shown": "null_behavior",
-          "hint": "empty values",
+          "hint": "how null values are handled",
           "kind": {
             "kind": "choice",
             "words": [
@@ -6129,7 +6129,7 @@
       "grouped": null,
       "family": "nulls",
       "name": "list.drop_nulls",
-      "hint": "each list without its empty values",
+      "hint": "each sub-list with its null values dropped",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -6140,14 +6140,14 @@
       "grouped": null,
       "family": "rows",
       "name": "list.explode",
-      "hint": "each element of each list as a value of its own",
+      "hint": "a row for each element of each sub-list",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "empty_as_null",
           "shown": "empty_as_null",
-          "hint": "an empty list gives a null",
+          "hint": "explode an empty List into a null",
           "kind": {
             "kind": "flag"
           },
@@ -6168,7 +6168,7 @@
         {
           "name": "keep_nulls",
           "shown": "keep_nulls",
-          "hint": "a null list gives a null",
+          "hint": "explode a null List into a null",
           "kind": {
             "kind": "flag"
           },
@@ -6194,7 +6194,7 @@
       "grouped": null,
       "family": "rows",
       "name": "list.first",
-      "hint": "first value of each list",
+      "hint": "first value of each sub-list",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -6205,14 +6205,14 @@
       "grouped": null,
       "family": "rows",
       "name": "list.gather",
-      "hint": "the values at the places of each list",
+      "hint": "values at the given indices of each sub-list",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "indices",
           "shown": "indices",
-          "hint": "places",
+          "hint": "indices to return in each sub-list",
           "kind": {
             "kind": "expression"
           },
@@ -6229,7 +6229,7 @@
         {
           "name": "null_on_oob",
           "shown": "null_on_oob",
-          "hint": "empty past the end",
+          "hint": "null for an out-of-bounds index instead of an error",
           "kind": {
             "kind": "flag"
           },
@@ -6255,14 +6255,14 @@
       "grouped": null,
       "family": "rows",
       "name": "list.gather_every",
-      "hint": "every nth value of each list",
+      "hint": "every n-th element of each sub-list from offset",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "n",
           "shown": "n",
-          "hint": "every",
+          "hint": "gather every n-th element of each sub-list",
           "kind": {
             "kind": "expression"
           },
@@ -6279,7 +6279,7 @@
         {
           "name": "offset",
           "shown": "offset",
-          "hint": "start at",
+          "hint": "index to start at",
           "kind": {
             "kind": "expression"
           },
@@ -6306,14 +6306,14 @@
       "grouped": null,
       "family": "rows",
       "name": "list.get",
-      "hint": "the value at a place of each list",
+      "hint": "value at an index of each sub-list",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "index",
           "shown": "index",
-          "hint": "place",
+          "hint": "index to return in each sub-list",
           "kind": {
             "kind": "expression"
           },
@@ -6330,7 +6330,7 @@
         {
           "name": "null_on_oob",
           "shown": "null_on_oob",
-          "hint": "empty past the end",
+          "hint": "null for an out-of-bounds index instead of an error",
           "kind": {
             "kind": "flag"
           },
@@ -6356,14 +6356,14 @@
       "grouped": null,
       "family": "rows",
       "name": "list.head",
-      "hint": "the first values of each list",
+      "hint": "first n values of each sub-list",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "n",
           "shown": "n",
-          "hint": "values",
+          "hint": "number of values to return for each sub-list",
           "kind": {
             "kind": "expression"
           },
@@ -6390,14 +6390,14 @@
       "grouped": null,
       "family": "pieces",
       "name": "list.join",
-      "hint": "the text of each list as one, with a separator between",
+      "hint": "string items of each sub-list joined with separator",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "separator",
           "shown": "separator",
-          "hint": "between them",
+          "hint": "string to separate the items with",
           "kind": {
             "kind": "expression"
           },
@@ -6414,7 +6414,7 @@
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "hint": "skip missing text",
+          "hint": "ignore null values instead of propagating them",
           "kind": {
             "kind": "flag"
           },
@@ -6440,7 +6440,7 @@
       "grouped": null,
       "family": "rows",
       "name": "list.last",
-      "hint": "last value of each list",
+      "hint": "last value of each sub-list",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -6451,7 +6451,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "list.len",
-      "hint": "number of values in each list",
+      "hint": "number of elements in each sub-list",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -6462,7 +6462,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "list.max",
-      "hint": "largest value of each list",
+      "hint": "maximum value of each sub-list",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -6473,7 +6473,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "list.mean",
-      "hint": "average of the values of each list",
+      "hint": "mean value of each sub-list",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -6484,7 +6484,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "list.median",
-      "hint": "middle value of each list",
+      "hint": "median value of each sub-list",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -6495,7 +6495,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "list.min",
-      "hint": "smallest value of each list",
+      "hint": "minimum value of each sub-list",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -6506,7 +6506,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "list.n_unique",
-      "hint": "number of different values in each list",
+      "hint": "number of unique values of each sub-list",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -6517,7 +6517,7 @@
       "grouped": null,
       "family": "order",
       "name": "list.reverse",
-      "hint": "the values of each list in reverse order",
+      "hint": "each sub-list in reverse order",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -6528,14 +6528,14 @@
       "grouped": null,
       "family": "rows",
       "name": "list.sample",
-      "hint": "some of the values of each list, picked at random",
+      "hint": "random sample of each sub-list",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "n",
           "shown": "n",
-          "hint": "values",
+          "hint": "number of items to return; cannot be used with fraction",
           "kind": {
             "kind": "expression"
           },
@@ -6552,7 +6552,7 @@
         {
           "name": "fraction",
           "shown": "fraction",
-          "hint": "share of the values",
+          "hint": "fraction of items to return; cannot be used with n",
           "kind": {
             "kind": "expression"
           },
@@ -6569,7 +6569,7 @@
         {
           "name": "with_replacement",
           "shown": "with_replacement",
-          "hint": "a value can be picked again",
+          "hint": "allow values to be sampled more than once",
           "kind": {
             "kind": "flag"
           },
@@ -6590,7 +6590,7 @@
         {
           "name": "shuffle",
           "shown": "shuffle",
-          "hint": "in random order",
+          "hint": "shuffle the sampled values explicitly",
           "kind": {
             "kind": "flag"
           },
@@ -6607,7 +6607,7 @@
         {
           "name": "seed",
           "shown": "seed",
-          "hint": "random seed",
+          "hint": "seed for the random number generator",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -6630,14 +6630,14 @@
       "grouped": null,
       "family": "compare",
       "name": "list.set_difference",
-      "hint": "the values of each list that the other list lacks",
+      "hint": "set difference of the elements of each sub-list and other",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "other",
           "shown": "other",
-          "hint": "other list",
+          "hint": "right-hand side of the set operation",
           "kind": {
             "kind": "expression"
           },
@@ -6659,14 +6659,14 @@
       "grouped": null,
       "family": "compare",
       "name": "list.set_intersection",
-      "hint": "the values that each list shares with the other list",
+      "hint": "set intersection of the elements of each sub-list and other",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "other",
           "shown": "other",
-          "hint": "other list",
+          "hint": "right-hand side of the set operation",
           "kind": {
             "kind": "expression"
           },
@@ -6688,14 +6688,14 @@
       "grouped": null,
       "family": "compare",
       "name": "list.set_symmetric_difference",
-      "hint": "the values that only one of each list and the other list holds",
+      "hint": "set symmetric difference of the elements of each sub-list and other",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "other",
           "shown": "other",
-          "hint": "other list",
+          "hint": "right-hand side of the set operation",
           "kind": {
             "kind": "expression"
           },
@@ -6717,14 +6717,14 @@
       "grouped": null,
       "family": "compare",
       "name": "list.set_union",
-      "hint": "the values that each list or the other list holds",
+      "hint": "set union of the elements of each sub-list and other",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "other",
           "shown": "other",
-          "hint": "other list",
+          "hint": "right-hand side of the set operation",
           "kind": {
             "kind": "expression"
           },
@@ -6746,14 +6746,14 @@
       "grouped": null,
       "family": "rows",
       "name": "list.shift",
-      "hint": "the values of each list moved n places later",
+      "hint": "values of each sub-list shifted by n indices",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "n",
           "shown": "n",
-          "hint": "places",
+          "hint": "number of indices to shift forward; negative shifts the other way",
           "kind": {
             "kind": "expression"
           },
@@ -6780,14 +6780,14 @@
       "grouped": null,
       "family": "rows",
       "name": "list.slice",
-      "hint": "part of each list from a place",
+      "hint": "slice of each sub-list from offset",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "offset",
           "shown": "offset",
-          "hint": "from",
+          "hint": "start index; negative indexing is supported",
           "kind": {
             "kind": "expression"
           },
@@ -6804,7 +6804,7 @@
         {
           "name": "length",
           "shown": "length",
-          "hint": "values",
+          "hint": "length of the slice",
           "kind": {
             "kind": "expression"
           },
@@ -6826,14 +6826,14 @@
       "grouped": null,
       "family": "order",
       "name": "list.sort",
-      "hint": "the values of each list in order",
+      "hint": "each sub-list sorted",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "descending",
           "shown": "descending",
-          "hint": "largest first",
+          "hint": "sort in descending order",
           "kind": {
             "kind": "flag"
           },
@@ -6854,7 +6854,7 @@
         {
           "name": "nulls_last",
           "shown": "nulls_last",
-          "hint": "empty values last",
+          "hint": "put null values last",
           "kind": {
             "kind": "flag"
           },
@@ -6880,14 +6880,14 @@
       "grouped": null,
       "family": "aggregate",
       "name": "list.std",
-      "hint": "how far the values of each list spread from their average",
+      "hint": "standard deviation of each sub-list",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "ddof",
           "shown": "ddof",
-          "hint": "count less",
+          "hint": "delta degrees of freedom: the divisor is N - ddof",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -6915,7 +6915,7 @@
       "grouped": null,
       "family": "aggregate",
       "name": "list.sum",
-      "hint": "sum of the values of each list",
+      "hint": "sum of each sub-list",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -6926,14 +6926,14 @@
       "grouped": null,
       "family": "rows",
       "name": "list.tail",
-      "hint": "the last values of each list",
+      "hint": "last n values of each sub-list",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "n",
           "shown": "n",
-          "hint": "values",
+          "hint": "number of values to return for each sub-list",
           "kind": {
             "kind": "expression"
           },
@@ -6960,14 +6960,14 @@
       "grouped": null,
       "family": "conversion",
       "name": "list.to_array",
-      "hint": "each list as an array of a width",
+      "hint": "Array column of the given width, with the same inner dtype as the List",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "width",
           "shown": "width",
-          "hint": "width",
+          "hint": "width of the resulting Array column",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -6990,14 +6990,14 @@
       "grouped": null,
       "family": "conversion",
       "name": "list.to_struct",
-      "hint": "a struct whose fields are the first values of each list, under the names given",
+      "hint": "Struct of the first values of each sub-list, named by fields",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "fields",
           "shown": "fields",
-          "hint": "field names",
+          "hint": "field names; their number sets the number of fields",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -7020,14 +7020,14 @@
       "grouped": null,
       "family": "rows",
       "name": "list.unique",
-      "hint": "each different value of each list once",
+      "hint": "unique values of each sub-list",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "maintain_order",
           "shown": "maintain_order",
-          "hint": "keep the order",
+          "hint": "keep the order of the input",
           "kind": {
             "kind": "flag"
           },
@@ -7053,14 +7053,14 @@
       "grouped": null,
       "family": "aggregate",
       "name": "list.var",
-      "hint": "square of how far the values of each list spread from their average",
+      "hint": "variance of each sub-list",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "ddof",
           "shown": "ddof",
-          "hint": "count less",
+          "hint": "delta degrees of freedom: the divisor is N - ddof",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -13796,14 +13796,14 @@
       "grouped": null,
       "family": "structs",
       "name": "struct.drop",
-      "hint": "the struct without the fields named",
+      "hint": "Struct without the given fields",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "names",
           "shown": "names",
-          "hint": "fields to drop",
+          "hint": "names of the fields to drop",
           "kind": {
             "kind": "field"
           },
@@ -13820,7 +13820,7 @@
         {
           "name": "strict",
           "shown": "strict",
-          "hint": "refuse a name that is no field",
+          "hint": "raise an error if a field in names is not in the Struct",
           "kind": {
             "kind": "flag"
           },
@@ -13846,14 +13846,14 @@
       "grouped": null,
       "family": "structs",
       "name": "struct.field",
-      "hint": "the value of one field of the struct",
+      "hint": "Struct field retrieved as a new column",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "name",
           "shown": "name",
-          "hint": "field",
+          "hint": "name of the Struct field to retrieve",
           "kind": {
             "kind": "field"
           },
@@ -13870,7 +13870,7 @@
         {
           "name": "more_names",
           "shown": "more_names",
-          "hint": "more fields",
+          "hint": "more Struct field names to retrieve",
           "kind": {
             "kind": "field"
           },
@@ -13892,7 +13892,7 @@
       "grouped": null,
       "family": "structs",
       "name": "struct.json_encode",
-      "hint": "the struct as text in JSON",
+      "hint": "String column of the Struct as JSON values",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -13903,14 +13903,14 @@
       "grouped": null,
       "family": "structs",
       "name": "struct.rename_fields",
-      "hint": "the same struct, its fields under new names, in the order they are",
+      "hint": "Struct with its fields renamed",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "names",
           "shown": "names",
-          "hint": "new names",
+          "hint": "new names, in the order of the fields",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -13933,7 +13933,7 @@
       "grouped": null,
       "family": "structs",
       "name": "struct.unnest",
-      "hint": "a column for each field of the struct, named as the field is",
+      "hint": "a column for each field of the Struct",
       "head": null,
       "lazy": true,
       "parameters": []

@@ -266,23 +266,23 @@ hint = "angle in degrees, from radians"
 
 [entries."Expr.dt.add_business_days"]
 name = "dt.add_business_days"
-hint = "move by a number of business days"
+hint = "Date or Datetime offset by n business days"
 
 [entries."Expr.dt.add_business_days".parameters.n]
 name = "n"
-hint = "business days"
+hint = "number of business days to offset by"
 
 [entries."Expr.dt.add_business_days".parameters.week_mask]
 name = "week_mask"
-hint = "days that count, Monday first"
+hint = "days of the week that count, Monday first"
 
 [entries."Expr.dt.add_business_days".parameters.holidays]
 name = "holidays"
-hint = "days that do not count"
+hint = "holidays that are not business days"
 
 [entries."Expr.dt.add_business_days".parameters.roll]
 name = "roll"
-hint = "a start that is no business day"
+hint = "what to do when the start date lands on a non-business day"
 
 [entries."Expr.dt.add_business_days".parameters.roll.choices]
 raise = "raise"
@@ -291,15 +291,15 @@ backward = "backward"
 
 [entries."Expr.dt.base_utc_offset"]
 name = "dt.base_utc_offset"
-hint = "the offset of the zone from UTC, without daylight saving"
+hint = "base offset from UTC of the time zone, as a Duration"
 
 [entries."Expr.dt.cast_time_unit"]
 name = "dt.cast_time_unit"
-hint = "count in another time unit"
+hint = "values cast to another time unit"
 
 [entries."Expr.dt.cast_time_unit".parameters.time_unit]
 name = "time_unit"
-hint = "unit"
+hint = "time unit to cast to"
 
 [entries."Expr.dt.cast_time_unit".parameters.time_unit.choices]
 ns = "ns"
@@ -308,19 +308,19 @@ ms = "ms"
 
 [entries."Expr.dt.century"]
 name = "dt.century"
-hint = "the century"
+hint = "century number"
 
 [entries."Expr.dt.combine"]
 name = "dt.combine"
-hint = "a date or moment with a time of day"
+hint = "naive Datetime from the Date or Datetime and a Time"
 
 [entries."Expr.dt.combine".parameters.time]
 name = "time"
-hint = "time of day"
+hint = "literal or expression that resolves to a Time"
 
 [entries."Expr.dt.combine".parameters.time_unit]
 name = "time_unit"
-hint = "unit"
+hint = "time unit of the resulting Datetime"
 
 [entries."Expr.dt.combine".parameters.time_unit.choices]
 ns = "ns"
@@ -329,35 +329,35 @@ ms = "ms"
 
 [entries."Expr.dt.convert_time_zone"]
 name = "dt.convert_time_zone"
-hint = "the same instant, in another time zone"
+hint = "Datetime converted to the given time zone"
 
 [entries."Expr.dt.convert_time_zone".parameters.time_zone]
 name = "time_zone"
-hint = "to"
+hint = "time zone to convert to"
 
 [entries."Expr.dt.date"]
 name = "dt.date"
-hint = "the date part"
+hint = "Date part of the Date or Datetime"
 
 [entries."Expr.dt.day"]
 name = "dt.day"
-hint = "the day of the month"
+hint = "day of the month, 1 to 31"
 
 [entries."Expr.dt.days_in_month"]
 name = "dt.days_in_month"
-hint = "how many days the month has"
+hint = "number of days in the month, 28 to 31"
 
 [entries."Expr.dt.dst_offset"]
 name = "dt.dst_offset"
-hint = "the daylight saving the zone adds"
+hint = "additional offset in effect, typically due to daylight saving time, as a Duration"
 
 [entries."Expr.dt.epoch"]
 name = "dt.epoch"
-hint = "time since 1970 in a unit or in days"
+hint = "time passed since the Unix epoch in time_unit"
 
 [entries."Expr.dt.epoch".parameters.time_unit]
 name = "time_unit"
-hint = "unit"
+hint = "time unit of the result"
 
 [entries."Expr.dt.epoch".parameters.time_unit.choices]
 ns = "ns"
@@ -368,111 +368,111 @@ d = "d"
 
 [entries."Expr.dt.hour"]
 name = "dt.hour"
-hint = "the hour"
+hint = "hour number, 0 to 23"
 
 [entries."Expr.dt.is_business_day"]
 name = "dt.is_business_day"
-hint = "true on a business day"
+hint = "true where the day is a business day"
 
 [entries."Expr.dt.is_business_day".parameters.week_mask]
 name = "week_mask"
-hint = "days that count, Monday first"
+hint = "days of the week that count, Monday first"
 
 [entries."Expr.dt.is_business_day".parameters.holidays]
 name = "holidays"
-hint = "days that do not count"
+hint = "holidays that are not business days"
 
 [entries."Expr.dt.is_leap_year"]
 name = "dt.is_leap_year"
-hint = "true in a leap year"
+hint = "true where the year is a leap year"
 
 [entries."Expr.dt.iso_year"]
 name = "dt.iso_year"
-hint = "the ISO year of the week"
+hint = "ISO year number"
 
 [entries."Expr.dt.microsecond"]
 name = "dt.microsecond"
-hint = "the microseconds of the second"
+hint = "microseconds"
 
 [entries."Expr.dt.millennium"]
 name = "dt.millennium"
-hint = "the millennium"
+hint = "millennium number"
 
 [entries."Expr.dt.millisecond"]
 name = "dt.millisecond"
-hint = "the milliseconds of the second"
+hint = "milliseconds"
 
 [entries."Expr.dt.minute"]
 name = "dt.minute"
-hint = "the minute"
+hint = "minute number, 0 to 59"
 
 [entries."Expr.dt.month"]
 name = "dt.month"
-hint = "the month"
+hint = "month number, 1 to 12"
 
 [entries."Expr.dt.month_end"]
 name = "dt.month_end"
-hint = "last of the month"
+hint = "rolled forward to the last day of the month"
 
 [entries."Expr.dt.month_start"]
 name = "dt.month_start"
-hint = "first of the month"
+hint = "rolled backward to the first day of the month"
 
 [entries."Expr.dt.nanosecond"]
 name = "dt.nanosecond"
-hint = "the nanoseconds of the second"
+hint = "nanoseconds"
 
 [entries."Expr.dt.offset_by"]
 name = "dt.offset_by"
-hint = "move by a duration"
+hint = "Date or Datetime offset by a relative time offset"
 
 [entries."Expr.dt.offset_by".parameters.by]
 name = "by"
-hint = "by"
+hint = "relative offset in the duration string language, such as 1d or 1mo"
 
 [entries."Expr.dt.ordinal_day"]
 name = "dt.ordinal_day"
-hint = "the day of the year"
+hint = "day of the year, 1 to 366"
 
 [entries."Expr.dt.quarter"]
 name = "dt.quarter"
-hint = "the quarter of the year"
+hint = "quarter, 1 to 4"
 
 [entries."Expr.dt.replace"]
 name = "dt.replace"
-hint = "some parts of a moment set"
+hint = "Date or Datetime with some components replaced"
 
 [entries."Expr.dt.replace".parameters.year]
 name = "year"
-hint = "year"
+hint = "year to set"
 
 [entries."Expr.dt.replace".parameters.month]
 name = "month"
-hint = "month"
+hint = "month to set, 1 to 12"
 
 [entries."Expr.dt.replace".parameters.day]
 name = "day"
-hint = "day"
+hint = "day to set, 1 to 31"
 
 [entries."Expr.dt.replace".parameters.hour]
 name = "hour"
-hint = "hour"
+hint = "hour to set, 0 to 23"
 
 [entries."Expr.dt.replace".parameters.minute]
 name = "minute"
-hint = "minute"
+hint = "minute to set, 0 to 59"
 
 [entries."Expr.dt.replace".parameters.second]
 name = "second"
-hint = "second"
+hint = "second to set, 0 to 59"
 
 [entries."Expr.dt.replace".parameters.microsecond]
 name = "microsecond"
-hint = "microsecond"
+hint = "microsecond to set, 0 to 999999"
 
 [entries."Expr.dt.replace".parameters.ambiguous]
 name = "ambiguous"
-hint = "a clock read twice is"
+hint = "how an ambiguous datetime at a DST transition is resolved"
 
 [entries."Expr.dt.replace".parameters.ambiguous.choices]
 earliest = "earliest"
@@ -482,17 +482,17 @@ null = "null"
 
 [entries."Expr.dt.replace_time_zone"]
 name = "dt.replace_time_zone"
-hint = "the same clock, in another time zone"
+hint = "Datetime with its time zone replaced, the original time zone ignored"
 
 [entries."Expr.dt.replace_time_zone".parameters.time_zone]
 name = "time_zone"
-hint = "in"
+hint = "time zone to set, replacing the current one"
 none = "None"
-none_hint = "takes the zone off"
+none_hint = "naive Datetime, with the time zone unset"
 
 [entries."Expr.dt.replace_time_zone".parameters.ambiguous]
 name = "ambiguous"
-hint = "a clock read twice is"
+hint = "how an ambiguous datetime at a DST transition is resolved"
 
 [entries."Expr.dt.replace_time_zone".parameters.ambiguous.choices]
 earliest = "earliest"
@@ -502,7 +502,7 @@ null = "null"
 
 [entries."Expr.dt.replace_time_zone".parameters.non_existent]
 name = "non_existent"
-hint = "a clock never read is"
+hint = "how a non-existent datetime is handled"
 
 [entries."Expr.dt.replace_time_zone".parameters.non_existent.choices]
 raise = "raise"
@@ -510,39 +510,39 @@ null = "null"
 
 [entries."Expr.dt.round"]
 name = "dt.round"
-hint = "to the nearest period"
+hint = "Date or Datetime rounded to the nearest bucket boundary of every"
 
 [entries."Expr.dt.round".parameters.every]
 name = "every"
-hint = "every"
+hint = "length of each bucket in the duration string language, such as 1h"
 
 [entries."Expr.dt.second"]
 name = "dt.second"
-hint = "the second of the minute"
+hint = "second number, 0 to 59, or a float below 60 with fractional"
 
 [entries."Expr.dt.second".parameters.fractional]
 name = "fractional"
-hint = "with fractions"
+hint = "include the fractional component of the second"
 
 [entries."Expr.dt.strftime"]
 name = "dt.strftime"
-hint = "written as text by a format"
+hint = "String formatted from the Date, Time or Datetime by format"
 
 [entries."Expr.dt.strftime".parameters.format]
 name = "format"
-hint = "format"
+hint = "strftime format string, such as %Y-%m-%d"
 
 [entries."Expr.dt.time"]
 name = "dt.time"
-hint = "the time part"
+hint = "Time part of the Datetime"
 
 [entries."Expr.dt.timestamp"]
 name = "dt.timestamp"
-hint = "time since 1970 in a unit"
+hint = "timestamp in time_unit"
 
 [entries."Expr.dt.timestamp".parameters.time_unit]
 name = "time_unit"
-hint = "unit"
+hint = "time unit of the result"
 
 [entries."Expr.dt.timestamp".parameters.time_unit.choices]
 ns = "ns"
@@ -551,87 +551,87 @@ ms = "ms"
 
 [entries."Expr.dt.to_string"]
 name = "dt.to_string"
-hint = "written as text, by a format or as ISO"
+hint = "String formatted from the Date, Time, Datetime or Duration by format"
 
 [entries."Expr.dt.to_string".parameters.format]
 name = "format"
-hint = "format"
+hint = "strftime format string such as %Y-%m-%d, or iso or iso:strict"
 
 [entries."Expr.dt.total_days"]
 name = "dt.total_days"
-hint = "whole days in a duration"
+hint = "total days of the Duration"
 
 [entries."Expr.dt.total_days".parameters.fractional]
 name = "fractional"
-hint = "with fractions"
+hint = "include the fractional component of the day"
 
 [entries."Expr.dt.total_hours"]
 name = "dt.total_hours"
-hint = "hours in a duration"
+hint = "total hours of the Duration"
 
 [entries."Expr.dt.total_hours".parameters.fractional]
 name = "fractional"
-hint = "with fractions"
+hint = "include the fractional component of the hour"
 
 [entries."Expr.dt.total_microseconds"]
 name = "dt.total_microseconds"
-hint = "microseconds in a duration"
+hint = "total microseconds of the Duration"
 
 [entries."Expr.dt.total_microseconds".parameters.fractional]
 name = "fractional"
-hint = "with fractions"
+hint = "include the fractional component of the microsecond"
 
 [entries."Expr.dt.total_milliseconds"]
 name = "dt.total_milliseconds"
-hint = "milliseconds in a duration"
+hint = "total milliseconds of the Duration"
 
 [entries."Expr.dt.total_milliseconds".parameters.fractional]
 name = "fractional"
-hint = "with fractions"
+hint = "include the fractional component of the millisecond"
 
 [entries."Expr.dt.total_minutes"]
 name = "dt.total_minutes"
-hint = "minutes in a duration"
+hint = "total minutes of the Duration"
 
 [entries."Expr.dt.total_minutes".parameters.fractional]
 name = "fractional"
-hint = "with fractions"
+hint = "include the fractional component of the minute"
 
 [entries."Expr.dt.total_nanoseconds"]
 name = "dt.total_nanoseconds"
-hint = "nanoseconds in a duration"
+hint = "total nanoseconds of the Duration"
 
 [entries."Expr.dt.total_nanoseconds".parameters.fractional]
 name = "fractional"
-hint = "with fractions"
+hint = "return the result as a Float64"
 
 [entries."Expr.dt.total_seconds"]
 name = "dt.total_seconds"
-hint = "seconds in a duration"
+hint = "total seconds of the Duration"
 
 [entries."Expr.dt.total_seconds".parameters.fractional]
 name = "fractional"
-hint = "with fractions"
+hint = "include the fractional component of the second"
 
 [entries."Expr.dt.truncate"]
 name = "dt.truncate"
-hint = "cut to the start of the period"
+hint = "Date or Datetime truncated to the start of its bucket"
 
 [entries."Expr.dt.truncate".parameters.every]
 name = "every"
-hint = "every"
+hint = "length of each bucket in the duration string language, such as 1h"
 
 [entries."Expr.dt.week"]
 name = "dt.week"
-hint = "the ISO week of the year"
+hint = "ISO week number, 1 to 53"
 
 [entries."Expr.dt.weekday"]
 name = "dt.weekday"
-hint = "the day of the week, Monday 1"
+hint = "ISO weekday number, Monday 1 to Sunday 7"
 
 [entries."Expr.dt.year"]
 name = "dt.year"
-hint = "the year"
+hint = "year number"
 
 [entries."Expr.eq"]
 name = "eq"
@@ -3570,279 +3570,279 @@ hint = "number of least-significant unset bits before a set bit"
 
 [entries."Expr.arr.all"]
 name = "arr.all"
-hint = "true if every value of each array is true"
+hint = "true if all values of each sub-array are true"
 
 [entries."Expr.arr.all".parameters.ignore_nulls]
 name = "ignore_nulls"
-hint = "skip empty values"
+hint = "null values are ignored; if False, Kleene logic is used"
 
 [entries."Expr.arr.any"]
 name = "arr.any"
-hint = "true if some value of each array is true"
+hint = "true if any value of each sub-array is true"
 
 [entries."Expr.arr.any".parameters.ignore_nulls]
 name = "ignore_nulls"
-hint = "skip empty values"
+hint = "null values are ignored; if False, Kleene logic is used"
 
 [entries."Expr.arr.arg_max"]
 name = "arr.arg_max"
-hint = "place of the largest value of each array"
+hint = "index of a maximum value of each sub-array"
 
 [entries."Expr.arr.arg_min"]
 name = "arr.arg_min"
-hint = "place of the smallest value of each array"
+hint = "index of a minimum value of each sub-array"
 
 [entries."Expr.arr.contains"]
 name = "arr.contains"
-hint = "whether each array holds the value"
+hint = "true where the sub-array contains item"
 
 [entries."Expr.arr.contains".parameters.item]
 name = "item"
-hint = "value"
+hint = "item checked for membership"
 
 [entries."Expr.arr.contains".parameters.nulls_equal]
 name = "nulls_equal"
-hint = "empty values equal"
+hint = "treat null as a distinct value that does not propagate"
 
 [entries."Expr.arr.count_matches"]
 name = "arr.count_matches"
-hint = "how many times the value occurs in each array"
+hint = "number of occurrences of element in each sub-array"
 
 [entries."Expr.arr.count_matches".parameters.element]
 name = "element"
-hint = "value"
+hint = "single value to count"
 
 [entries."Expr.arr.dot"]
 name = "arr.dot"
-hint = "sum of the products of each array with another"
+hint = "row-wise dot product of each sub-array with other"
 
 [entries."Expr.arr.dot".parameters.other]
 name = "other"
-hint = "other array"
+hint = "Array expression to compute the row-wise dot product with"
 
 [entries."Expr.arr.explode"]
 name = "arr.explode"
-hint = "each element of each array as a value of its own"
+hint = "a row for each element of each sub-array"
 
 [entries."Expr.arr.explode".parameters.empty_as_null]
 name = "empty_as_null"
-hint = "an empty array gives a null"
+hint = "explode an empty Array into a null"
 
 [entries."Expr.arr.explode".parameters.keep_nulls]
 name = "keep_nulls"
-hint = "a null array gives a null"
+hint = "explode a null Array into a null"
 
 [entries."Expr.arr.first"]
 name = "arr.first"
-hint = "first value of each array"
+hint = "first value of each sub-array"
 
 [entries."Expr.arr.get"]
 name = "arr.get"
-hint = "the value at a place of each array"
+hint = "value at an index of each sub-array"
 
 [entries."Expr.arr.get".parameters.index]
 name = "index"
-hint = "place"
+hint = "index to return in each sub-array"
 
 [entries."Expr.arr.get".parameters.null_on_oob]
 name = "null_on_oob"
-hint = "empty past the end"
+hint = "null for an out-of-bounds index instead of an error"
 
 [entries."Expr.arr.head"]
 name = "arr.head"
-hint = "the first values of each array"
+hint = "first n values of each sub-array"
 
 [entries."Expr.arr.head".parameters.n]
 name = "n"
-hint = "values"
+hint = "number of values to return for each sub-array"
 
 [entries."Expr.arr.head".parameters.as_array]
 name = "as_array"
-hint = "keep an array"
+hint = "return a fixed-length Array, not a List; n must be constant"
 
 [entries."Expr.arr.join"]
 name = "arr.join"
-hint = "the text of each array as one, with a separator between"
+hint = "string items of each sub-array joined with separator"
 
 [entries."Expr.arr.join".parameters.separator]
 name = "separator"
-hint = "between them"
+hint = "string to separate the items with"
 
 [entries."Expr.arr.join".parameters.ignore_nulls]
 name = "ignore_nulls"
-hint = "skip missing text"
+hint = "ignore null values instead of propagating them"
 
 [entries."Expr.arr.last"]
 name = "arr.last"
-hint = "last value of each array"
+hint = "last value of each sub-array"
 
 [entries."Expr.arr.len"]
 name = "arr.len"
-hint = "number of values in each array"
+hint = "number of elements in each sub-array"
 
 [entries."Expr.arr.max"]
 name = "arr.max"
-hint = "largest value of each array"
+hint = "maximum value of each sub-array"
 
 [entries."Expr.arr.mean"]
 name = "arr.mean"
-hint = "average of the values of each array"
+hint = "mean value of each sub-array"
 
 [entries."Expr.arr.median"]
 name = "arr.median"
-hint = "middle value of each array"
+hint = "median value of each sub-array"
 
 [entries."Expr.arr.min"]
 name = "arr.min"
-hint = "smallest value of each array"
+hint = "minimum value of each sub-array"
 
 [entries."Expr.arr.n_unique"]
 name = "arr.n_unique"
-hint = "number of different values in each array"
+hint = "number of unique values of each sub-array"
 
 [entries."Expr.arr.shift"]
 name = "arr.shift"
-hint = "the values of each array moved n places later"
+hint = "values of each sub-array shifted by n indices"
 
 [entries."Expr.arr.shift".parameters.n]
 name = "n"
-hint = "places"
+hint = "number of indices to shift forward; negative shifts the other way"
 
 [entries."Expr.arr.slice"]
 name = "arr.slice"
-hint = "part of each array from a place"
+hint = "slice of each sub-array from offset"
 
 [entries."Expr.arr.slice".parameters.offset]
 name = "offset"
-hint = "from"
+hint = "start index; negative indexing is supported"
 
 [entries."Expr.arr.slice".parameters.length]
 name = "length"
-hint = "values"
+hint = "length of the slice"
 
 [entries."Expr.arr.slice".parameters.as_array]
 name = "as_array"
-hint = "keep an array"
+hint = "return a fixed-length Array, not a List; length and offset must be constant"
 
 [entries."Expr.arr.sort"]
 name = "arr.sort"
-hint = "the values of each array in order"
+hint = "each sub-array sorted"
 
 [entries."Expr.arr.sort".parameters.descending]
 name = "descending"
-hint = "largest first"
+hint = "sort in descending order"
 
 [entries."Expr.arr.sort".parameters.nulls_last]
 name = "nulls_last"
-hint = "empty values last"
+hint = "put null values last"
 
 [entries."Expr.arr.std"]
 name = "arr.std"
-hint = "how far the values of each array spread from their average"
+hint = "standard deviation of each sub-array"
 
 [entries."Expr.arr.std".parameters.ddof]
 name = "ddof"
-hint = "count less"
+hint = "delta degrees of freedom: the divisor is N - ddof"
 
 [entries."Expr.arr.sum"]
 name = "arr.sum"
-hint = "sum of the values of each array"
+hint = "sum of each sub-array"
 
 [entries."Expr.arr.tail"]
 name = "arr.tail"
-hint = "the last values of each array"
+hint = "last n values of each sub-array"
 
 [entries."Expr.arr.tail".parameters.n]
 name = "n"
-hint = "values"
+hint = "number of values to return for each sub-array"
 
 [entries."Expr.arr.tail".parameters.as_array]
 name = "as_array"
-hint = "keep an array"
+hint = "return a fixed-length Array, not a List; n must be constant"
 
 [entries."Expr.arr.to_list"]
 name = "arr.to_list"
-hint = "each array as a list"
+hint = "List column with the same inner dtype as the Array"
 
 [entries."Expr.arr.unique"]
 name = "arr.unique"
-hint = "each different value of each array once"
+hint = "unique values of each sub-array"
 
 [entries."Expr.arr.unique".parameters.maintain_order]
 name = "maintain_order"
-hint = "keep the order"
+hint = "keep the order of the input"
 
 [entries."Expr.arr.var"]
 name = "arr.var"
-hint = "square of how far the values of each array spread from their average"
+hint = "variance of each sub-array"
 
 [entries."Expr.arr.var".parameters.ddof]
 name = "ddof"
-hint = "count less"
+hint = "delta degrees of freedom: the divisor is N - ddof"
 
 [entries."Expr.list.all"]
 name = "list.all"
-hint = "true if every value of each list is true"
+hint = "true if all values of each sub-list are true"
 
 [entries."Expr.list.all".parameters.ignore_nulls]
 name = "ignore_nulls"
-hint = "skip empty values"
+hint = "null values are ignored; if False, Kleene logic is used"
 
 [entries."Expr.list.any"]
 name = "list.any"
-hint = "true if some value of each list is true"
+hint = "true if any value of each sub-list is true"
 
 [entries."Expr.list.any".parameters.ignore_nulls]
 name = "ignore_nulls"
-hint = "skip empty values"
+hint = "null values are ignored; if False, Kleene logic is used"
 
 [entries."Expr.list.arg_max"]
 name = "list.arg_max"
-hint = "place of the largest value of each list"
+hint = "index of a maximum value of each sub-list"
 
 [entries."Expr.list.arg_min"]
 name = "list.arg_min"
-hint = "place of the smallest value of each list"
+hint = "index of a minimum value of each sub-list"
 
 [entries."Expr.list.concat"]
 name = "list.concat"
-hint = "each list followed by the elements of others"
+hint = "each sub-list concatenated with the sub-lists of other"
 
 [entries."Expr.list.concat".parameters.other]
 name = "other"
-hint = "other lists"
+hint = "List columns to concatenate to each sub-list"
 
 [entries."Expr.list.contains"]
 name = "list.contains"
-hint = "whether each list holds the value"
+hint = "true where the sub-list contains item"
 
 [entries."Expr.list.contains".parameters.item]
 name = "item"
-hint = "value"
+hint = "item checked for membership"
 
 [entries."Expr.list.contains".parameters.nulls_equal]
 name = "nulls_equal"
-hint = "empty values equal"
+hint = "treat null as a distinct value that does not propagate"
 
 [entries."Expr.list.count_matches"]
 name = "list.count_matches"
-hint = "how many times the value occurs in each list"
+hint = "number of occurrences of element in each sub-list"
 
 [entries."Expr.list.count_matches".parameters.element]
 name = "element"
-hint = "value"
+hint = "single value to count"
 
 [entries."Expr.list.diff"]
 name = "list.diff"
-hint = "each value of each list less the one n places earlier"
+hint = "first discrete difference within each sub-list"
 
 [entries."Expr.list.diff".parameters.n]
 name = "n"
-hint = "places"
+hint = "number of slots to shift for the difference"
 
 [entries."Expr.list.diff".parameters.null_behavior]
 name = "null_behavior"
-hint = "empty values"
+hint = "how null values are handled"
 
 [entries."Expr.list.diff".parameters.null_behavior.choices]
 ignore = "ignore"
@@ -3850,7 +3850,7 @@ drop = "drop"
 
 [entries."Expr.list.drop_nulls"]
 name = "list.drop_nulls"
-hint = "each list without its empty values"
+hint = "each sub-list with its null values dropped"
 
 [entries."Expr.explode"]
 name = "explode"
@@ -3866,251 +3866,251 @@ hint = "explode a null List or Array into a null"
 
 [entries."Expr.list.explode"]
 name = "list.explode"
-hint = "each element of each list as a value of its own"
+hint = "a row for each element of each sub-list"
 
 [entries."Expr.list.explode".parameters.empty_as_null]
 name = "empty_as_null"
-hint = "an empty list gives a null"
+hint = "explode an empty List into a null"
 
 [entries."Expr.list.explode".parameters.keep_nulls]
 name = "keep_nulls"
-hint = "a null list gives a null"
+hint = "explode a null List into a null"
 
 [entries."Expr.list.first"]
 name = "list.first"
-hint = "first value of each list"
+hint = "first value of each sub-list"
 
 [entries."Expr.list.gather"]
 name = "list.gather"
-hint = "the values at the places of each list"
+hint = "values at the given indices of each sub-list"
 
 [entries."Expr.list.gather".parameters.indices]
 name = "indices"
-hint = "places"
+hint = "indices to return in each sub-list"
 
 [entries."Expr.list.gather".parameters.null_on_oob]
 name = "null_on_oob"
-hint = "empty past the end"
+hint = "null for an out-of-bounds index instead of an error"
 
 [entries."Expr.list.gather_every"]
 name = "list.gather_every"
-hint = "every nth value of each list"
+hint = "every n-th element of each sub-list from offset"
 
 [entries."Expr.list.gather_every".parameters.n]
 name = "n"
-hint = "every"
+hint = "gather every n-th element of each sub-list"
 
 [entries."Expr.list.gather_every".parameters.offset]
 name = "offset"
-hint = "start at"
+hint = "index to start at"
 
 [entries."Expr.list.get"]
 name = "list.get"
-hint = "the value at a place of each list"
+hint = "value at an index of each sub-list"
 
 [entries."Expr.list.get".parameters.index]
 name = "index"
-hint = "place"
+hint = "index to return in each sub-list"
 
 [entries."Expr.list.get".parameters.null_on_oob]
 name = "null_on_oob"
-hint = "empty past the end"
+hint = "null for an out-of-bounds index instead of an error"
 
 [entries."Expr.list.head"]
 name = "list.head"
-hint = "the first values of each list"
+hint = "first n values of each sub-list"
 
 [entries."Expr.list.head".parameters.n]
 name = "n"
-hint = "values"
+hint = "number of values to return for each sub-list"
 
 [entries."Expr.list.join"]
 name = "list.join"
-hint = "the text of each list as one, with a separator between"
+hint = "string items of each sub-list joined with separator"
 
 [entries."Expr.list.join".parameters.separator]
 name = "separator"
-hint = "between them"
+hint = "string to separate the items with"
 
 [entries."Expr.list.join".parameters.ignore_nulls]
 name = "ignore_nulls"
-hint = "skip missing text"
+hint = "ignore null values instead of propagating them"
 
 [entries."Expr.list.last"]
 name = "list.last"
-hint = "last value of each list"
+hint = "last value of each sub-list"
 
 [entries."Expr.list.len"]
 name = "list.len"
-hint = "number of values in each list"
+hint = "number of elements in each sub-list"
 
 [entries."Expr.list.max"]
 name = "list.max"
-hint = "largest value of each list"
+hint = "maximum value of each sub-list"
 
 [entries."Expr.list.mean"]
 name = "list.mean"
-hint = "average of the values of each list"
+hint = "mean value of each sub-list"
 
 [entries."Expr.list.median"]
 name = "list.median"
-hint = "middle value of each list"
+hint = "median value of each sub-list"
 
 [entries."Expr.list.min"]
 name = "list.min"
-hint = "smallest value of each list"
+hint = "minimum value of each sub-list"
 
 [entries."Expr.list.n_unique"]
 name = "list.n_unique"
-hint = "number of different values in each list"
+hint = "number of unique values of each sub-list"
 
 [entries."Expr.list.reverse"]
 name = "list.reverse"
-hint = "the values of each list in reverse order"
+hint = "each sub-list in reverse order"
 
 [entries."Expr.list.sample"]
 name = "list.sample"
-hint = "some of the values of each list, picked at random"
+hint = "random sample of each sub-list"
 
 [entries."Expr.list.sample".parameters.n]
 name = "n"
-hint = "values"
+hint = "number of items to return; cannot be used with fraction"
 
 [entries."Expr.list.sample".parameters.fraction]
 name = "fraction"
-hint = "share of the values"
+hint = "fraction of items to return; cannot be used with n"
 
 [entries."Expr.list.sample".parameters.with_replacement]
 name = "with_replacement"
-hint = "a value can be picked again"
+hint = "allow values to be sampled more than once"
 
 [entries."Expr.list.sample".parameters.shuffle]
 name = "shuffle"
-hint = "in random order"
+hint = "shuffle the sampled values explicitly"
 
 [entries."Expr.list.sample".parameters.seed]
 name = "seed"
-hint = "random seed"
+hint = "seed for the random number generator"
 
 [entries."Expr.list.set_difference"]
 name = "list.set_difference"
-hint = "the values of each list that the other list lacks"
+hint = "set difference of the elements of each sub-list and other"
 
 [entries."Expr.list.set_difference".parameters.other]
 name = "other"
-hint = "other list"
+hint = "right-hand side of the set operation"
 
 [entries."Expr.list.set_intersection"]
 name = "list.set_intersection"
-hint = "the values that each list shares with the other list"
+hint = "set intersection of the elements of each sub-list and other"
 
 [entries."Expr.list.set_intersection".parameters.other]
 name = "other"
-hint = "other list"
+hint = "right-hand side of the set operation"
 
 [entries."Expr.list.set_symmetric_difference"]
 name = "list.set_symmetric_difference"
-hint = "the values that only one of each list and the other list holds"
+hint = "set symmetric difference of the elements of each sub-list and other"
 
 [entries."Expr.list.set_symmetric_difference".parameters.other]
 name = "other"
-hint = "other list"
+hint = "right-hand side of the set operation"
 
 [entries."Expr.list.set_union"]
 name = "list.set_union"
-hint = "the values that each list or the other list holds"
+hint = "set union of the elements of each sub-list and other"
 
 [entries."Expr.list.set_union".parameters.other]
 name = "other"
-hint = "other list"
+hint = "right-hand side of the set operation"
 
 [entries."Expr.list.shift"]
 name = "list.shift"
-hint = "the values of each list moved n places later"
+hint = "values of each sub-list shifted by n indices"
 
 [entries."Expr.list.shift".parameters.n]
 name = "n"
-hint = "places"
+hint = "number of indices to shift forward; negative shifts the other way"
 
 [entries."Expr.list.slice"]
 name = "list.slice"
-hint = "part of each list from a place"
+hint = "slice of each sub-list from offset"
 
 [entries."Expr.list.slice".parameters.offset]
 name = "offset"
-hint = "from"
+hint = "start index; negative indexing is supported"
 
 [entries."Expr.list.slice".parameters.length]
 name = "length"
-hint = "values"
+hint = "length of the slice"
 
 [entries."Expr.list.sort"]
 name = "list.sort"
-hint = "the values of each list in order"
+hint = "each sub-list sorted"
 
 [entries."Expr.list.sort".parameters.descending]
 name = "descending"
-hint = "largest first"
+hint = "sort in descending order"
 
 [entries."Expr.list.sort".parameters.nulls_last]
 name = "nulls_last"
-hint = "empty values last"
+hint = "put null values last"
 
 [entries."Expr.list.std"]
 name = "list.std"
-hint = "how far the values of each list spread from their average"
+hint = "standard deviation of each sub-list"
 
 [entries."Expr.list.std".parameters.ddof]
 name = "ddof"
-hint = "count less"
+hint = "delta degrees of freedom: the divisor is N - ddof"
 
 [entries."Expr.list.sum"]
 name = "list.sum"
-hint = "sum of the values of each list"
+hint = "sum of each sub-list"
 
 [entries."Expr.list.tail"]
 name = "list.tail"
-hint = "the last values of each list"
+hint = "last n values of each sub-list"
 
 [entries."Expr.list.tail".parameters.n]
 name = "n"
-hint = "values"
+hint = "number of values to return for each sub-list"
 
 [entries."Expr.list.to_array"]
 name = "list.to_array"
-hint = "each list as an array of a width"
+hint = "Array column of the given width, with the same inner dtype as the List"
 
 [entries."Expr.list.to_array".parameters.width]
 name = "width"
-hint = "width"
+hint = "width of the resulting Array column"
 
 [entries."Expr.list.unique"]
 name = "list.unique"
-hint = "each different value of each list once"
+hint = "unique values of each sub-list"
 
 [entries."Expr.list.unique".parameters.maintain_order]
 name = "maintain_order"
-hint = "keep the order"
+hint = "keep the order of the input"
 
 [entries."Expr.list.var"]
 name = "list.var"
-hint = "square of how far the values of each list spread from their average"
+hint = "variance of each sub-list"
 
 [entries."Expr.list.var".parameters.ddof]
 name = "ddof"
-hint = "count less"
+hint = "delta degrees of freedom: the divisor is N - ddof"
 
 [entries."Expr.struct.field"]
 name = "struct.field"
-hint = "the value of one field of the struct"
+hint = "Struct field retrieved as a new column"
 
 [entries."Expr.struct.field".parameters.name]
 name = "name"
-hint = "field"
+hint = "name of the Struct field to retrieve"
 
 [entries."Expr.struct.field".parameters.more_names]
 name = "more_names"
-hint = "more fields"
+hint = "more Struct field names to retrieve"
 
 [entries."Expr.alias"]
 name = "alias"
@@ -4198,31 +4198,31 @@ hint = "suffix to add to each field name"
 
 [entries."Expr.struct.rename_fields"]
 name = "struct.rename_fields"
-hint = "the same struct, its fields under new names, in the order they are"
+hint = "Struct with its fields renamed"
 
 [entries."Expr.struct.rename_fields".parameters.names]
 name = "names"
-hint = "new names"
+hint = "new names, in the order of the fields"
 
 [entries."Expr.struct.drop"]
 name = "struct.drop"
-hint = "the struct without the fields named"
+hint = "Struct without the given fields"
 
 [entries."Expr.struct.drop".parameters.names]
 name = "names"
-hint = "fields to drop"
+hint = "names of the fields to drop"
 
 [entries."Expr.struct.drop".parameters.strict]
 name = "strict"
-hint = "refuse a name that is no field"
+hint = "raise an error if a field in names is not in the Struct"
 
 [entries."Expr.struct.json_encode"]
 name = "struct.json_encode"
-hint = "the struct as text in JSON"
+hint = "String column of the Struct as JSON values"
 
 [entries."Expr.struct.unnest"]
 name = "struct.unnest"
-hint = "a column for each field of the struct, named as the field is"
+hint = "a column for each field of the Struct"
 
 [entries."polars.struct"]
 name = "struct"
@@ -4274,19 +4274,19 @@ hint = "maximum number of items to return"
 
 [entries."Expr.list.to_struct"]
 name = "list.to_struct"
-hint = "a struct whose fields are the first values of each list, under the names given"
+hint = "Struct of the first values of each sub-list, named by fields"
 
 [entries."Expr.list.to_struct".parameters.fields]
 name = "fields"
-hint = "field names"
+hint = "field names; their number sets the number of fields"
 
 [entries."Expr.arr.to_struct"]
 name = "arr.to_struct"
-hint = "a struct with a field for each place of the array, named as given or field_0 and on"
+hint = "Struct with a field for each element of the Array"
 
 [entries."Expr.arr.to_struct".parameters.fields]
 name = "fields"
-hint = "field names"
+hint = "field names, as many as the width of the Array"
 
 [entries."Expr.value_counts"]
 name = "value_counts"
@@ -5364,4 +5364,4 @@ hint = "values cast to the physical representation of the logical dtype"
 
 [entries."Expr.arr.reverse"]
 name = "arr.reverse"
-hint = "the values of each array in reverse order"
+hint = "each sub-array in reverse order"

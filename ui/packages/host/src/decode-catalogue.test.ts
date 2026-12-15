@@ -185,7 +185,7 @@ describe('the catalogue the host sends', () => {
     // Python's `replace_time_zone` takes `None` to take the zone off, and `convert_time_zone` a zone.
     expect(kindOf('Expr.dt.replace_time_zone', 'time_zone')).toEqual({
       kind: 'timeZone',
-      none: { shown: 'None', hint: 'takes the zone off' },
+      none: { shown: 'None', hint: 'naive Datetime, with the time zone unset' },
     });
     expect(kindOf('Expr.dt.convert_time_zone', 'time_zone')).toEqual({
       kind: 'timeZone',
