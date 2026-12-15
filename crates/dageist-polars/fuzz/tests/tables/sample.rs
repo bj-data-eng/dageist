@@ -4,10 +4,10 @@
 //! run on values and on a missing one; the same tables without rows are the
 //! empty ones. The left table has the column under test (`a`), the column that
 //! stands for an argument (`b`), and columns that give an expression
-//! something to group, order and test by: `k` (whole numbers, with a repeat),
-//! `f` (`Boolean`), `g` (text, with a repeat), `h` (text that groups the first
-//! two rows), `u` (whole numbers all different, which a join of every kind can
-//! be made on) and `key` (a column of the dtype a join key must have). The other table has the same, under the names
+//! something to group, order and test by: `k` (integers, with a repeat), `f` (`Boolean`), `g`
+//! (strings, with a repeat), `h` (strings that group the first two rows), `u` (integers all
+//! different, which a join of every kind can be made on) and `key` (a column of the dtype a join
+//! key must have). The other table has the same, under the names
 //! `ra`, `rb`, `rf`, `rk` and `key`, so that an expression evaluated against
 //! the wrong table finds no column.
 
@@ -39,8 +39,8 @@ fn integer_list(values: [Option<&[i64]>; 3], name: &str) -> Series {
     .with_name(name.into())
 }
 
-/// The three rows of a column of `dtype`, named `name`: a value, a null and a
-/// value. Text is a duration in days, so it is fit to offset a date by.
+/// The three rows of a column of `dtype`, named `name`: a value, a null and a value. A string is a
+/// duration in days, so it is fit to offset a date by.
 pub(super) fn series(dtype: Representative, name: &str) -> Series {
     static MADE: LazyLock<Vec<Series>> = LazyLock::new(|| {
         Representative::ALL

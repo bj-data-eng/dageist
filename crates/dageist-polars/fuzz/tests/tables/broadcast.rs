@@ -2,8 +2,8 @@
 //! many, against what Polars gives, for every method of the catalogue that takes an expression.
 //!
 //! Polars meets a receiver of one value with each value of an operand of many, so the call gives
-//! many. The catalogue holds that for each parameter, apart from how a number typed without a
-//! dtype adapts, and the walk reads it: a method added without saying so is found here.
+//! many. The catalogue holds that for each parameter, apart from how a numeric literal without an
+//! explicit dtype adapts, and the walk reads it: a method added without saying so is found here.
 
 use dageist_polars::polars_types::polars_example_dtype;
 
@@ -104,8 +104,8 @@ fn gives(
                 name,
                 operand,
                 match (one_valued, aggregated) {
-                    // A column of text with no null: Polars refuses a replacement of every match
-                    // given a null that it meets in a piece of one row, at more threads than the
+                    // A string column with no null: Polars refuses a replacement of every match
+                    // given a null that it meets in a chunk of one row, at more threads than the
                     // tables were measured at, so the one that holds a null measures nothing.
                     (true, true) if entry.id().as_str().starts_with("Expr.str.") => "g",
                     (true, true) => "b",
@@ -148,8 +148,8 @@ fn found(entry: &'static Entry, name: &str) -> Option<(Representative, Represent
 }
 
 /// The parameters measured with an aggregate of the column `a` as the receiver of one value, and
-/// not a literal: Polars meets a text of one value that is an aggregate with each value of what
-/// replaces it, and refuses a literal text beside them for a table with no rows, which the tables
+/// not a literal: Polars meets a string of one value that is an aggregate with each value of what
+/// replaces it, and refuses a string literal beside them for a table with no rows, which the tables
 /// count as refused, so a literal receiver measures nothing of them. A list or an array of one
 /// value is the first of a column of them, for the tables make no literal of one.
 const AGGREGATE_RECEIVER: [(&str, &str); 22] = [
@@ -480,8 +480,8 @@ fn the_parameters_of_a_method_that_gives_a_count_say_what_polars_does_with_one_v
             "{id} {parameter} broadcasts"
         );
     }
-    // The counts and the places a method takes are one value, which Polars does not meet a receiver
-    // of one value with each of many for.
+    // The counts and the indices a method takes are one value, which Polars does not meet a
+    // receiver of one value with each of many for.
     for method_entry in dageist_catalog::entries()
         .iter()
         .filter(|candidate| dageist_catalog::Counting::of(candidate, &[]).is_some())

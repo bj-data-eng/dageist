@@ -78,7 +78,7 @@ fn a_sample_of_the_dtype_table_is_what_polars_does_when_the_call_is_made_by_hand
     let mut checked = 0;
     let mut gaps = 0;
     for line in committed.iter().step_by(23) {
-        // A function that starts an expression has no receiver, and no line is rebuilt for it.
+        // A function that begins an expression has no receiver, and no line is rebuilt for it.
         let Some(receiver) = line.receiver else {
             continue;
         };
