@@ -2131,53 +2131,56 @@ for a probe is in [the how-to](how-to.md#ask-polars-only-a-size-you-have-counted
 ### The Names An Expression Is Written Under
 
 `alias` and the methods of `name` change what an expression is called, and so the name of the column a step writes: `alias`
-gives it the name it is given, `name.prefix` and `name.suffix` add to it, `name.strip_prefix` and `name.strip_suffix` take
-the text off once where the name has it, `name.to_lowercase` and `name.to_uppercase` change its case, `name.replace` replaces
-every match of a pattern in it, and `name.keep` gives it back the name of the first column the expression reads. They are
+gives it the name it is given, `name.prefix` and `name.suffix` add to it, `name.strip_prefix` and `name.strip_suffix`
+remove the prefix or the suffix once where the name has it, `name.to_lowercase` and `name.to_uppercase` change its case,
+`name.replace` replaces every match of a pattern in it, and `name.keep` gives it back the name of the first column the
+expression reads. They are
 built as Python Polars 2.2.0 builds them: the entries of `name` are the native methods of the same names, and
 `strip_prefix` and `strip_suffix` are Python's `name.map` of a function that calls `removeprefix` or `removesuffix` on the name,
 which the builder writes as the same function in Rust, for a document holds no Python function. `name.map` and `name.map_fields`
 stay left out, as they take one. `prefix_fields` and `suffix_fields` do not change the name of the column but the names of
 the fields of the struct it holds, and are in the family of structs.
 
-What each does to a name, as the walk follows it along a chain, where the method that came last decides:
+What each does to a name, as the walk follows it along an expression, where the method that came last
+decides:
 
 | Call | The name after it |
 | --- | --- |
 | `alias(name)` | `name`, whatever came before, `col("a").alias("b").name.prefix("p_")` is `p_b` and `col("a").name.prefix("p_").alias("b")` is `b` |
-| `name.prefix(p)`, `name.suffix(s)` | the name with `p` before it or `s` after it, a name of no text unchanged |
+| `name.prefix(p)`, `name.suffix(s)` | the name with `p` before it or `s` after it, an empty name unchanged |
 | `name.strip_prefix(p)`, `name.strip_suffix(s)` | the name without `p` at its start or `s` at its end, once, where it has one |
 | `name.to_lowercase()`, `name.to_uppercase()` | the name in the case Rust gives its characters, `ß` is `SS` in upper case |
-| `name.replace(pattern, value, literal)` | the name with every match replaced; a `$` in the value is a group where the pattern is a regular expression and plain text where `literal` is set |
-| `name.keep()` | the name of the first column the expression reads, in the order of its start's arguments and then each call's |
+| `name.replace(pattern, value, literal)` | the name with every match replaced; a `$` in the value is a group where the pattern is a regular expression and a literal string where `literal` is set |
+| `name.keep()` | the name of the first column the expression reads, in the order of its first call's arguments and then each later call's |
 | `name.prefix_fields(p)`, `name.suffix_fields(s)` | the name is the column's own; the fields of the struct, at its top, are named with `p` before them or `s` after them, a struct inside a field keeping its own fields |
 
-The walk carries the names the expression a chain gives writes, one for each column, and one root, the column `name.keep`
-goes back to. A start that gives several columns, `col` of several names or of `more_names` and the unnest of a struct of
-several fields, gives each its own name, and a method of `name` is applied to each: `prefix` adds to every name, `keep` gives
-the list of the columns read, and `alias` of several columns writes its name for each, which Polars refuses as an output name
-repeated. Polars drops a name it has met, so `col("a", "b", "a")` is the two columns `a` and `b`. A call given the several
-columns of a `col` as an input writes one column or as many as the columns: the horizontal functions, `coalesce`,
-`concat_str`, `concat_list`, `concat_arr`, `struct`, `cum_sum_horizontal` and the concatenation of lists make one function of
-every column their inputs expand into, so they write one column, named for the first of them, and the root is that column,
-where an operator, `corr`, `arctan2`, `format` and the rest are made again for each column, so they write each. Polars
-decides which a call is in `function_input_wildcard_expansion` of its `polars-plan`. The root is the first column Polars
-finds in the expression, in the order it reads it, which is the order of its arguments as the catalogue declares them, not as
-a document gives them: `col("a")` before its arguments, a `duration` or a `datetime` by its weeks, days and hours or its
-year, month and day, `over` by the function, then `partition_by`, then `order_by`, a `filter` by its predicates and then its
-constraints, and a `when` by the values of its `then` and its `otherwise`, in the order written, then its predicates from the
-last to the first, where the key of a constraint is a column read before its value. It is one of four things, a column that
-is named, several columns that are named, each kept under its own name, columns the walk cannot name the first of (a pattern,
-a connected list, a start not chosen yet) and none, which is an expression that reads no column. The walk says no names where
-it cannot tell: a start that picks columns by a pattern, for it reads no pattern against a table's columns
-([#419](https://github.com/bj-data-eng/dageist/issues/419)), a `name.replace` whose pattern is a regular expression the walk
-does not read, which holds a character a pattern gives a meaning to or a value that holds a `$`
+The walk carries the names the expression writes, one for each column, and one root, the column `name.keep` goes back
+to. A selection of several columns, `col` of several names or of `more_names` and the unnest of a struct of several
+fields, gives each its own name, and a method of `name` is applied to each: `prefix` adds to every name, `keep` gives
+the list of the columns read, and `alias` of several columns writes its name for each, which Polars refuses as an output
+name repeated. Polars drops a name it has met, so `col("a", "b", "a")` is the two columns `a` and `b`. A call given the
+several columns of a `col` as an input writes one column or as many as the columns: the horizontal functions,
+`coalesce`, `concat_str`, `concat_list`, `concat_arr`, `struct`, `cum_sum_horizontal` and the concatenation of lists
+make one function of every column their inputs expand into, so they write one column, named for the first of them, and
+the root is that column, where an operator, `corr`, `arctan2`, `format` and the rest are made again for each column, so
+they write each. Polars decides which a call is in `function_input_wildcard_expansion` of its `polars-plan`. The root is
+the first column Polars finds in the expression, in the order it reads it, which is the order of its arguments as the
+catalogue declares them, not as a document gives them: `col("a")` before its arguments, a `duration` or a `datetime` by
+its weeks, days and hours or its year, month and day, `over` by the function, then `partition_by`, then `order_by`, a
+`filter` by its predicates and then its constraints, and a `when` by the values of its `then` and its `otherwise`, in
+the order written, then its predicates from the last to the first, where the key of a constraint is a column read before
+its value. It is one of four things, a column that is named, several columns that are named, each kept under its own
+name, columns the walk cannot name the first of (a pattern, a connected list, a first call not chosen yet) and none,
+which is an expression that reads no column. The walk says no names where it cannot tell: a `col` that picks columns by
+a pattern, for it reads no pattern against a table's columns
+([#419](https://github.com/bj-data-eng/dageist/issues/419)), a `name.replace` whose pattern is a regular expression the
+walk does not read, which holds a character a pattern gives a meaning to or a value that holds a `$`
 ([#420](https://github.com/bj-data-eng/dageist/issues/420)), and a `keep` that follows one of those. The grid counts the
-cells where the walk gives no name, with a `Known` line. What the walk does know is held to the names Polars plans, at the
-start of the expression and after each call, in the grid `output_names`, in each of the engines, on a table with rows, one
-with none and one of nulls, and where the walk gives no dtype, as after a start of several columns, the names are still
-compared. Where the expression stands in the aggregates or the predicates of a group by, the names are those Polars plans of
-the expression under a prefix that its keys cannot repeat, as its dtype is.
+cells where the walk gives no name, with a `Known` line. What the walk does know is held to the names Polars resolves,
+at the expression's first call and after each later call, in the grid `output_names`, in each of the engines, on a table
+with rows, one with none and one of nulls, and where the walk gives no dtype, as after a selection of several columns,
+the names are still compared. Where the expression stands in the aggregates or the predicates of a group by, the names
+are those Polars resolves of the expression under a prefix that its keys cannot repeat, as its dtype is.
 
 The walk's names are what it uses to pair a join's keys, to name the fields of `polars.struct` and the columns a group by gives, and to
 ask whether two items write one name, which for items that name no field waits for
@@ -2190,27 +2193,29 @@ What Polars refuses of them whatever the rows has two rules:
 - `alias-is-no-join-key`: Polars refuses `alias` anywhere in a join's key, whatever the rows, and says of an `alias` `'alias' is not
   allowed in a join key, use 'with_columns' first`; so it refuses `row_index`, `ones` and `zeros`, which Python makes with an alias.
   The methods of `name` are no alias, and a key may hold them after a column it reads.
-- `name-keep-needs-a-column`: Polars refuses `name.keep` of an expression that reads no column, one made of numbers or text
-  typed in, the count of rows, or a range of numbers typed in, with ``name.keep_name` expected at least one column name`.
+- `name-keep-needs-a-column`: Polars refuses `name.keep` of an expression that reads no column, one made of numeric or
+  string literals, the count of rows, or a range of numeric literals, with ``name.keep_name` expected at least one
+  column name`.
 
-A pattern of `name.replace` that Polars cannot read is refused by `pattern-is-valid`, as the patterns of the methods of text
-are, and `literal` makes it plain text. `prefix_fields` and `suffix_fields` of anything but a struct are refused by the tables,
-as Polars refuses them, and so is a list of structs.
+A pattern of `name.replace` that Polars cannot read is refused by `pattern-is-valid`, as the patterns of the string
+methods are, and `literal` makes it a literal string. `prefix_fields` and `suffix_fields` of anything but a struct are
+refused by the tables, as Polars refuses them, and so is a list of structs.
 
 What each of them is in a select, with the dtype of the column it names: every call keeps the dtype of what it follows, so the
 walk's dtype is the one of the expression before the call, and the name is the one the table above gives.
 
-### The Starts That Name A Column Or Read The Table By Place
+### The Functions That Select A Column Or Read The Table By Index
 
-`polars.row_index`, `ones`, `zeros`, `first`, `last` and `nth` start an expression in the Start family, each built as Python
-Polars 2.2.0 builds it. `row_index(name)` is `int_range(len(), dtype=<the index dtype>)` under the name it is given, `index` where
-there is none: a `UInt32` of the place of each row from 0, as many values as the table has. `ones(n, dtype)` and
-`zeros(n, dtype)` are `repeat` of the one or the zero that Python makes for the dtype, named `ones` and `zeros`: the number for a
-whole number, a float and a decimal, whether it is not nothing for `Boolean`, its digit for text, and a list or an array of the
-value of its elements, once or as wide as the array is, a null where the elements have none. A `Float64` is the dtype where none is
-given. The count is read as `repeat`'s is: `n` is one value, a whole number typed in with no dtype is known to the walk and its
-count of values is worked out as a repeat's is, and a count below nothing is refused by `range-is-valid`. Python's `eager` is in
-the signature and is never offered, as `repeat`'s is. A document holds no word for a decimal or an array, so no step gives one as
+`polars.row_index`, `ones`, `zeros`, `first`, `last` and `nth` are top-level functions in the `Start` family, each built
+as Python Polars 2.2.0 builds it. `row_index(name)` is `int_range(len(), dtype=<the index dtype>)` under the name it is
+given, `index` where there is none: a `UInt32` of the index of each row from 0, as many values as the table has.
+`ones(n, dtype)` and `zeros(n, dtype)` are `repeat` of the one or the zero that Python makes for the dtype, named `ones`
+and `zeros`: the number for an integer, a float and a decimal, whether it is non-zero for `Boolean`, its digit for
+`String`, and a list or an array of the value of its elements, once or as wide as the array is, a null where the
+elements have none. A `Float64` is the dtype where none is given. The count is taken as `repeat`'s is: `n` is one value,
+an integer literal without an explicit dtype is known to the walk and its count of values is worked out as a repeat's
+is, and a negative count is refused by `range-is-valid`. Python's `eager` is in the signature and is never offered, as
+`repeat`'s is. A document holds no word for a decimal or an array, so no step gives one as
 the dtype yet, and the builder follows Python for them all the same.
 
 Since the first three are made with an alias, what Polars refuses of an alias holds for them: `alias-is-no-join-key` refuses them
@@ -2219,51 +2224,68 @@ aggregate Polars reads `len()`, and so the count `row_index` makes, as a read of
 to keep there and does not refuse it.
 
 `first()` and `last()` are the selectors of the first and the last column of the table, and `nth(*indices, strict)` the
-selector of the columns at the places, in the order written, counted from the end where a place is below nothing. Given names,
-`first` and `last` are `col(*names).first()` and `.last()`, which the catalogue offers already as two entries, so the parameter
-`columns` is in the signature, is built as Python builds it and is not offered. Polars reads the places against the schema of the
-table the expression is planned on, which is the table a step starts from, and the other table for a join's `right_on`: the walk
-reads them against the schema it is given, and gives the name and the dtype in full of the column at a place, as a `col` of the
-column would, where the place picks one. Where it picks several columns it gives each its name, in the order written, and no
-dtype, as `col` of several names does, and it says so where it cannot go on, as it does for those (see
-[#419](https://github.com/bj-data-eng/dageist/issues/419)); where it picks none, as `nth()` and a place the table lacks that
-`strict` set to false leaves out do, Polars makes no expression of it and the walk says it gives none. A call given what gives no expression gives none as well, and so does what follows it, unless Polars takes the columns of all the call's inputs as its inputs: the walk leaves such an input out of the arguments of a function of several expressions that flattens its inputs, where an argument, or the receiver of `list.concat`, gives an expression, and out of the predicates and the constraints of a condition or a filter where they are more than one, which Python joins with `all_horizontal`; one predicate alone that gives no expression makes the condition give none. Polars flattens the keys of a window's order where they are more than one, and the receiver of `list.concat`, as well, and the walk gives none there, as it does for a function that flattens its inputs and is given only inputs that give none (see [#419](https://github.com/bj-data-eng/dageist/issues/419)). Two places that are one
-column, as `1` and `1` or `0` and `-3` of three columns, are refused by Polars where it expands the places, with "duplicate
-column name", and the walk, which gives the two columns no dtype, leaves it to Polars with the other outputs of one name
+selector of the columns at the indices, in the order written, counted from the end where an index is negative. Given
+names, `first` and `last` are `col(*names).first()` and `.last()`, which the catalogue offers already as two entries, so
+the parameter `columns` is in the signature, is built as Python builds it and is not offered. Polars resolves the
+indices against the schema of the table the expression is resolved on, which is the table a step starts from, and the
+other table for a join's `right_on`: the walk reads them against the schema it is given, and gives the name and the
+dtype in full of the column at an index, as a `col` of the column would, where the index picks one. Where it picks
+several columns it gives each its name, in the order written, and no dtype, as `col` of several names does, and it says
+so where it cannot go on, as it does for those (see [#419](https://github.com/bj-data-eng/dageist/issues/419)); where it
+picks none, as `nth()` and an index the table lacks that `strict` set to false leaves out do, Polars makes no expression
+of it and the walk says it gives none. A call given what gives no expression gives none as well, and so does what
+follows it, unless Polars takes the columns of all the call's inputs as its inputs: the walk leaves such an input out of
+the arguments of a function of several expressions that flattens its inputs, where an argument, or the receiver of
+`list.concat`, gives an expression, and out of the predicates and the constraints of a condition or a filter where they
+are more than one, which Python joins with `all_horizontal`; one predicate alone that gives no expression makes the
+condition give none. Polars flattens the keys of a window's order where they are more than one, and the receiver of
+`list.concat`, as well, and the walk gives none there, as it does for a function that flattens its inputs and is given
+only inputs that give none (see [#419](https://github.com/bj-data-eng/dageist/issues/419)). Two indices that are one
+column, as `1` and `1` or `0` and `-3` of three columns, are refused by Polars where it expands the indices, with
+"duplicate column name", and the walk, which gives the two columns no dtype, leaves it to Polars with the other outputs
+of one name
 ([#161](https://github.com/bj-data-eng/dageist/issues/161)).
 
 What Polars refuses of them whatever the rows has three rules:
 
-- `column-place-is-in-the-table`: `first` and `last` need a column, and `nth` is given places from minus the number of columns to
-  one less than that number, unless `strict` is false, which leaves out the places the table does not hold. Polars refuses any other
-  with "cannot get the n-th column when schema has m columns", whatever the rows, and it refuses `first()` of a table of no column.
-- `one-or-zero-fits-the-dtype`: `ones` and `zeros` are given a dtype Python has a one or a zero for: a whole number, a float,
-  `Boolean`, text, a decimal that holds the value, or a list or an array of them. Python has none for a date, a moment, a time of
-  day, a length of time, `Null`, `Binary`, `Categorical`, `Enum` or a struct, and refuses it with "invalid dtype for `ones`" for `ones`
-  before it asks Polars, whatever the rows. A list or an array of a dtype that has none is taken by Python, which fills it with nulls.
+- `column-place-is-in-the-table`: `first` and `last` need a column, and `nth` is given indices from `-n` to `n - 1` of a
+  table of `n` columns, unless `strict` is false, which leaves out the indices the table does not hold. Polars refuses
+  any other with "cannot get the n-th column when schema has m columns", whatever the rows, and it refuses `first()` of
+  a table of no column.
+- `one-or-zero-fits-the-dtype`: `ones` and `zeros` are given a dtype Python has a one or a zero for: an integer, a
+  float, `Boolean`, `String`, a decimal that holds the value, or a list or an array of them. Python has none for `Date`,
+  `Datetime`, `Time`, `Duration`, `Null`, `Binary`, `Categorical`, `Enum` or a struct, and refuses it with "invalid
+  dtype for `ones`" for `ones` before it asks Polars, whatever the rows. A list or an array of a dtype that has none is
+  taken by Python, which fills it with nulls.
 - `pivot-aggregate-reads-no-column`: a `pivot` aggregate reads its values with `pl.element()`, `first()` or `nth(0)` only.
-  Polars takes `first()` and `nth(0)`, `strict` set or not, there as it takes `element()`, and refuses every other form of
-  `first`, `last` and `nth`, a name given to `first` or `last`, `last()`, and `nth` of another place, of several places or of none among
-  them, whatever the rows; the walk gives the first two the dtype of the column the pivot takes its values from, as it gives `element()`.
+  Polars takes `first()` and `nth(0)`, `strict` set or not, there as it takes `element()`, and refuses every other form
+  of `first`, `last` and `nth`, a name given to `first` or `last`, `last()`, and `nth` of another index, of several
+  indices or of none among them, whatever the rows; the walk gives the first two the dtype of the column the pivot takes
+  its values from, as it gives `element()`.
 
-The grids [named_and_placed.rs](../crates/dageist-polars/fuzz/tests/grids/named_and_placed.rs) hold each start to the names and dtypes Polars
-plans and to what it refuses, in each of its engines, on a table with rows, with none, with every column all null and, where a cell can
-be built on it, with no column: the index with the texts it is named by, `ones` and `zeros` with every dtype a document writes, the
-forms of the count, the whole numbers typed in with no dtype among them, and a call or a name method after them, the columns of every
-class and every unit at each place of the table, with a call after them and with `polars.col` as a control, `first` and `last` given
-names and patterns, the places of `nth` counted from the table's width, with `strict` unset, true and false on tables of five, two and one
-columns, every start in every place an expression stands with a call that keeps the dtype, one that folds to one value and a name method
-after it, beside other items of a select and a `with_columns`, in a pivot's aggregate, and in each parameter of a step of the list that
-takes an expression, alone or in pairs under a name, which the catalogue says, and what gives no expression, held by a holder of predicates and constraints, a function that flattens its inputs and a control, each given such an input, a call given one and an unnest of a struct of no field. The grid of the count of a repeat crosses each entry the catalogue counts as a repeat.
-What the walk and Polars part on is a `Known` line, and each is told by the cells it names: the several columns and none, the duplicate
-names of a select, a count that is the table's rows, a window over a count of values and the pivot's aggregate that gives many values,
-which the rules `window-input-is-not-counted`, `values-meet-in-count` and `pivot-aggregate-gives-one-value` refuse whatever the table,
-what a table of no rows has no row to evaluate for, a name that `first` or `last` is given that the table lacks, which the walk does not
-look up for any start that takes one, the dtype in full after a call that keeps a dtype
-([#425](https://github.com/bj-data-eng/dageist/issues/425)), a count typed in with a dtype that the walk does not read
-([#254](https://github.com/bj-data-eng/dageist/issues/254)), a typed null as a count
-([#228](https://github.com/bj-data-eng/dageist/issues/228)), the places of the steps that Python plans on a table one column wider, and the
-streaming engine's panic on a group by whose key is a repeat or on a join whose key a method of `name` renames (a Polars bug
+The grids [named_and_placed.rs](../crates/dageist-polars/fuzz/tests/grids/named_and_placed.rs) hold each function to the
+names and dtypes Polars resolves and to what it refuses, in each of its engines, on a table with rows, with none, with
+every column all null and, where a cell can be built on it, with no column: the index with the strings it is named by,
+`ones` and `zeros` with every dtype a document writes, the forms of the count, the integer literals without an explicit
+dtype among them, and a call or a name method after them, the columns of every class and every time unit at each index
+of the table, with a call after them and with `polars.col` as a control, `first` and `last` given names and patterns,
+the indices of `nth` counted from the table's width, with `strict` unset, true and false on tables of five, two and one
+columns, every function in every context with a call that keeps the dtype, one that folds to one value and a name method
+after it, beside other items of a select and a `with_columns`, in a pivot's aggregate, and in each parameter of a step
+of the list that takes an expression, alone or in pairs under a name, which the catalogue says, and what gives no
+expression, held by a holder of predicates and constraints, a function that flattens its inputs and a control, each
+given such an input, a call given one and an unnest of a struct of no field. The grid of the count of a repeat crosses
+each entry the catalogue counts as a repeat. What the walk and Polars part on is a `Known` line, and each is told by the
+cells it names: the several columns and none, the duplicate names of a select, a count that is the table's rows, a
+window over a count of values and the pivot's aggregate that gives many values, which the rules
+`window-input-is-not-counted`, `values-meet-in-count` and `pivot-aggregate-gives-one-value` refuse whatever the table,
+what a table of no rows has no row to evaluate for, a name that `first` or `last` is given that the table lacks, which
+the walk does not look up for any function that takes one, the dtype in full after a call that keeps a dtype
+([#425](https://github.com/bj-data-eng/dageist/issues/425)), a literal count with an explicit dtype that the walk does
+not read ([#254](https://github.com/bj-data-eng/dageist/issues/254)), a null with an explicit dtype as a count
+([#228](https://github.com/bj-data-eng/dageist/issues/228)), the indices of the steps that Python resolves on a table
+one column wider, and the streaming engine's panic on a group by whose key is a repeat or on a join whose key a method
+of `name` renames (a Polars bug
 candidate, [#292](https://github.com/bj-data-eng/dageist/issues/292)).
 
 ### The Steps That Cut And Number A Table
