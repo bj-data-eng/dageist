@@ -3124,111 +3124,119 @@ string is, and the length is not asked of Polars for it. The half-life of `ewm_m
 same way, with the key it follows, and is asked of Polars
 with `ewm_mean_by`.
 
-### How A Typed Text Is Read
+### How An Entered String Is Read
 
-The view sends the text it was given with what it is typed into, which is the
-kind of the parameter as the catalogue writes it (an expression, a literal of a
-type, a duration, a pattern or a path) and, for an expression, the slot it stands in. It
-holds no pattern of a number, a date or a duration and no word for a dtype. The
-engine's `read_typed` answers with each way the slot reads the text, in the
-order the slot offers them: the literal the document would hold, the dtype
-Polars gives it and, where a slot was named, what the tables say of it there;
-or, for a text the slot does not take, why not. Nothing typed reads as nothing.
+The view sends the string it was given with what it is entered into, which is
+the parameter kind as the catalogue writes it (an expression, a literal of a
+type, a duration, a pattern or a path) and, for an expression, the slot it
+stands in. It holds no pattern of a number, a date or a duration and no word for
+a dtype. The engine's `read_typed` answers with each way the slot reads the
+string, in the order the slot offers them: the literal the document would hold,
+the dtype Polars gives it and, where a slot was named, what the tables say of it
+there; or, for a string the slot does not take, why not. An empty string has no
+readings.
 
 - **A number** is read as the document's own JSON reader reads one, so what is
-  read is what a document holds once it is written: `12` is a whole number,
-  `1.5`, `1.0` and `1e3` are numbers with a fraction, and `01`, `.5` and `+1` are
-  none. A whole number is the narrowest integer it fits, and a number with a
-  fraction a `Float64`. A whole number past 2^53 - 1 is read as the number with a
-  fraction nearest to it, because the host sends it as JSON and the document
-  must read back the number that was read; a slot that takes a whole number
-  refuses it. A slot that takes a number with a fraction reads a whole number as
-  one. A slot that takes a number or text, and an expression, reads a number
-  first and the text as typed after it.
-- **A flag** is read as Python writes one, `True` or `False`, with white space
-  around it left out; the text form of a document reads no other case of the
-  words, so `true` is text. It is a `Boolean`, and a slot that takes a number
-  or text, a value of any type or an expression reads it before the text as typed.
-- **A list** is read as Python writes a list of numbers, texts and flags, one
-  deep: square brackets around items apart by commas, each a number as above, a
-  text between double or single quotation marks, or a flag, and a comma may end
-  the list. It is the literal `polars.lit` holds as a list, with the dtype
-  Python gives its items, `List(Int64)` for whole numbers. Python reads one
-  dtype in a list, so items it cannot read as one are refused with its words, in
-  a row of their own before the text. A text that is no such list is only text.
-  Only an expression and the value of `lit` read a list; where a parameter takes
-  a list of whole numbers itself, as the indices of a gather do, the edit that
-  gives it a list typed in holds the list and not the literal.
+  read is what a document holds once it is written: `12` is an integer, `1.5`,
+  `1.0` and `1e3` are floats, and `01`, `.5` and `+1` are no number. An integer
+  is the narrowest integer dtype it fits, and a float a `Float64`. An integer
+  past `2^53 - 1` becomes the float nearest to it, because the host sends it as
+  JSON and the document must read back the number that was read; a slot that
+  takes an integer refuses it. A slot that takes a float takes an integer as
+  one. A slot that takes a number or a string, and an expression, reads a number
+  first and the string as entered after it.
+- **A Boolean** is read as Python writes one, `True` or `False`, with white
+  space around it left out; the text form of a document reads no other case of
+  the words, so `true` is a string. It is a `Boolean`, and a slot that takes a
+  number or a string, a value of any type or an expression reads it before the
+  string as entered.
+- **A list** is read as Python writes a list of numbers, strings and Booleans,
+  one deep: square brackets around items apart by commas, each a number as
+  above, a string between double or single quotation marks, or a Boolean, and a
+  comma may end the list. It is the literal `polars.lit` holds as a list, with
+  the dtype Python gives its items, `List(Int64)` for integers. Python gives a
+  list one dtype, so items it cannot cast to one are refused with its words, in
+  a row of their own before the string. A string that is no such list is only a
+  string. Only an expression and the value of `lit` read a list; where a
+  parameter takes a list of integers itself, as the indices of a gather do, the
+  edit that gives it a list literal holds the list and not the literal.
 - **A duration** is read as Polars reads a duration string, such as `1mo` or
   `2d12h`, by the parser that `dt.offset_by` uses. Given to an expression, as
   `dt.offset_by`'s `by`, `"1d"` is a `String` literal like any other, which the
-  tables allow there and Polars reads when it runs rows, and which the step holds to a
-  duration Polars reads, [as below](#the-duration-string); only a parameter that
-  takes a duration itself reads the text as one, and the reading has no dtype.
-  An amount whose units add up to more than an `i64` of nanoseconds (a day is 24
+  tables allow there and Polars parses at execution, and which the step holds to
+  a duration Polars reads, [as below](#the-duration-string); only a parameter
+  that takes a duration itself reads the string as one, and the reading has no
+  dtype. An amount whose units add up to more than an `i64` of nanoseconds (a
+  day is 24
   hours and a week 7 days) or of months is refused, in every build: Polars adds
   the amounts without checking, so a build with overflow checks would panic and
   one without would wrap around to another duration.
-- **A date** is read as Polars reads text given no format, by the patterns
+- **A date** is read as Polars parses a string given no format, by the patterns
   `str.to_date` infers from: year, month and day, or day, month and year, with
   `-`, `/` or `.`. Polars refuses to compare a date or a datetime with a string,
-  so a typed date that is to be compared would have to be a date literal, and the
-  document holds none: the reading carries the ISO text of the day, with the
-  dtype `Date`, for a parameter that takes one. No entry of the catalogue has a
+  so an entered date that is to be compared would have to be a date literal, and
+  the document holds none: the reading carries the ISO string of the day, with
+  the dtype `Date`, for a parameter that takes one. No entry of the catalogue
+  has a
   parameter of that type yet. Where a slot is named, the tables judge the
   literal the document holds, so a date reading has the dtype `Date` and its
   `fit` is that of the `String` that carries it; this changes when the document
   holds a date.
 - **A pattern** is read as typed, with no dtype, whatever it holds: whether it is a regular expression
-  depends on a flag the slot does not know, and a pattern half typed is the person's to finish. The step says,
-  with Polars' reason and at the pattern, where one is none.
-- **Text** is read as typed, with the dtype `String`, or with none for a path.
+  depends on a Boolean parameter the slot does not know, and a pattern partly entered is the person's to
+  finish. The step says, with Polars' reason and at the pattern, where one is no pattern.
+- **A string** is read as entered, with the dtype `String`, or with none for a
+  path.
 
-Where a slot is both the start of an expression and the argument of a method, as
-a window's key is, a reading is refused where either side refuses it. Where both
-allow it, the result and the shape are the argument's, for they say what the call
-it is given to gives, and whether a chain may end there is the start's, for the
-mark on a reading is about the chain the reading starts and not about whether the
-call's result may end the chain the call stands in.
+Where a slot is both an expression's `start` and a method's `argument`, as a
+window's key is, a reading is refused where either side refuses it. Where both
+allow it, the result and the shape are the argument's, for they say what the
+call it is given to gives, and whether an expression may end there is the
+`start`'s, for the mark on a reading is about the expression the reading begins
+and not about whether the call's result may end the expression the call stands
+in.
 
-The reading of a text is made by plain functions in the engine's
+The reading of a string is made by plain functions in the engine's
 [allowed/typed.rs](../crates/dageist-editor/src/allowed/typed.rs), served by the
 Tauri command and by the bridge through one function in the host's
 [offers.rs](../crates/dageist-tauri/src/offers.rs). The view asks it with the
 scheduler of the other lists and prepares the answer in
 [model/offers.ts](../ui/packages/steps/src/model/offers.ts); an answer that has
-not arrived shows the text as typed, waiting. A number the engine reads with a
-fraction is held with that mark in the value or setting, so that it is written
-as a float and has the dtype that was shown.
+not arrived shows the string as entered, waiting. A number the engine reads as a
+float is held with that mark in the value or setting, so that it is written as a
+float and has the dtype that was shown.
 
 The engine also words each literal it reads, as `shown` beside its value, and the
-view puts that text in a block and words no number or text of its own: the
-reading of a typed text, the argument a method is added with and the settings of
-the catalogue and of a new step's start carry it, and a value or setting the
+view puts that string in a block and words no number or string of its own: the
+reading of an entered string, the argument a method is added with and the
+settings of the catalogue and of a new step's start carry it, and a value or
+setting the
 editor holds keeps it beside the value, which is what the offer rows, the blocks
 and the parameter drawings show. The words are those the engine writes
 elsewhere ([Literal::shown](../crates/dageist-editor/src/allowed/literal.rs)):
 
-- A whole number is its digits.
-- A number with a fraction is written as Python's `repr` writes it, which is also
-  how a summary writes it, so a whole one keeps its fraction (`1.0`, not `1`), the
+- An integer is its digits.
+- A float is written as Python's `repr` writes it, which is also how a summary
+  writes it, so an integral one keeps its fraction (`1.0`, not `1`), the
   shortest digits that read back are used, and an exponent, with a sign and two
   digits at least, is written only below 1e-4 and from 1e16 on (`1e+20`,
   `1e-05`).
-- Text is written as it is, with no quotation marks and nothing escaped. The
-  editor draws a block that holds text between quotation marks of its own, so
-  adding them to the words would show them twice, and escaping is for a Python
-  string. A summary has no such drawing, and writes text as a Python string.
-- A flag is `True` or `False`, as Python writes one.
+- A string is written as it is, with no quotation marks and nothing escaped. The
+  editor draws a block that holds a string between quotation marks of its own,
+  so adding them to the words would show them twice, and escaping is for a
+  Python string. A summary has no such drawing, and writes a string as a Python
+  string.
+- A Boolean is `True` or `False`, as Python writes one.
 - A list is its items in square brackets apart by commas, each written as a summary
-  writes it, so a text in a list is quoted and escaped. That is the reading of a
-  typed list. A list a document holds reaches the view item by item, as any value
-  does, and the view lays it out: the first five items and a count of those that
-  follow, `[1, 2, 3, 4, 5, … 2 more]`, drawn in the colour of a value. A number
-  keeps the engine's words, and a flag is `True`, `False` or, where it holds none,
-  `None`. A text is its words as they are, between quotation marks the view writes
-  into the line and with nothing escaped, as a text block holds them; one longer
-  than 24 characters is cut with an ellipsis so that the line keeps its room.
+  writes it, so a string in a list is quoted and escaped. That is the reading of
+  a typed list. A list a document holds reaches the view item by item, as any
+  value does, and the view lays it out: the first five items and a count of
+  those that follow, `[1, 2, 3, 4, 5, … 2 more]`, drawn in the colour of a
+  value. A number keeps the engine's words, and a Boolean is `True`, `False` or,
+  where it holds a null, `None`. A string is its characters as they are, between
+  quotation marks the view writes into the line and with nothing escaped, as a
+  string block holds them; one longer than 24 characters is truncated with an
+  ellipsis so that the line keeps its room.
 
 The comparisons a test makes are the catalogue's entries `Expr.eq`, `Expr.ne`,
 `Expr.gt`, `Expr.ge`, `Expr.lt` and `Expr.le`, which the engine lists in the order
