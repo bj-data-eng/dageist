@@ -881,7 +881,16 @@ fn first_samples() -> Choices<Given> {
             },
         );
     }
-    axis
+    // A count typed as a Boolean, which Polars casts to 1 whatever number it is: the one value that
+    // a sample of 2 with replacement is not.
+    axis.with(
+        "of 2 as Boolean, with replacement",
+        Given {
+            n: Some(Written::Integer(2).expression(Some("Boolean"))),
+            with_replacement: Flag::Set(true),
+            ..Given::neither()
+        },
+    )
 }
 
 fn counts_cells() -> Grid<Point> {
@@ -1422,7 +1431,7 @@ fn a_sample_is_what_polars_says_in_every_place() {
 
 #[test]
 fn the_count_of_a_sample_is_what_polars_says_beside_a_column_a_cut_and_another_sample() {
-    grid_of(counts_cells()).assert_agree(&known_of_the_counts(), 756);
+    grid_of(counts_cells()).assert_agree(&known_of_the_counts(), 819);
 }
 
 #[test]
