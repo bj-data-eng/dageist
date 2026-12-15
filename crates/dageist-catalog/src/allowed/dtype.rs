@@ -616,7 +616,7 @@ mod tests {
     }
 
     #[test]
-    fn a_list_is_made_an_array_of_the_width_it_is_cut_to() {
+    fn a_list_is_made_an_array_of_the_width_it_is_sliced_to() {
         let list = ResultDtype::of_class(Representative::List(Inner::Int64));
         assert_eq!(
             list.made_an_array_of_width(0)
@@ -628,7 +628,7 @@ mod tests {
     }
 
     #[test]
-    fn a_moment_is_a_datetime_of_any_unit_and_zone() {
+    fn a_datetime_of_any_time_unit_and_time_zone_is_one_and_no_other_class_is() {
         assert!(ResultDtype::of_class(Representative::Datetime).is_a_moment());
         assert!(ResultDtype::of_class(Representative::DatetimeZoned).is_a_moment());
         assert!(!ResultDtype::of_class(Representative::Duration).is_a_moment());

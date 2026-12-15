@@ -1516,7 +1516,7 @@ mod tests {
     }
 
     #[test]
-    fn a_dtype_the_tables_write_is_read_as_its_parts() {
+    fn a_dtype_the_tables_write_is_parsed_into_its_parts() {
         assert_eq!(
             read("Datetime(ns, Europe/Berlin)"),
             Dtype::Datetime(TimeUnit::Nanoseconds, Some("Europe/Berlin".to_owned()))

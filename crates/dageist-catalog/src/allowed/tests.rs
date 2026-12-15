@@ -109,7 +109,7 @@ fn every_position_names_the_entry_and_parameter_that_hold_it() {
 /// Polars plans a frame's `quantile` as the quantile of each column in a select, so its `quantile`
 /// is held where that of `Expr.quantile` is, in a select, and no other parameter of it is held.
 #[test]
-fn the_share_of_the_frame_quantile_stands_in_a_select() {
+fn the_quantile_parameter_of_the_frame_quantile_stands_in_a_select() {
     assert_eq!(
         Position::of_parameter("LazyFrame.quantile", "quantile"),
         Some(Position::Outer(Outer::Select))
@@ -157,7 +157,7 @@ fn what_the_frame_fills_and_shifts_and_uniques_are_given_stands_in_a_select() {
 }
 
 #[test]
-fn a_place_is_judged_by_its_outer_position_and_its_innermost_nested_one() {
+fn a_deeper_nesting_is_judged_by_its_outer_position_and_its_innermost_nested_one() {
     let positions = [
         Position::Outer(Outer::Select),
         Position::Nested(Nested::OrderBy),
@@ -395,7 +395,7 @@ fn the_option_table_covers_each_option_of_one_and_each_pair_of_values_of_more_on
 }
 
 #[test]
-fn the_mistakes_the_schema_does_not_show_are_refused_when_the_rows_ran() {
+fn the_mistakes_schema_resolution_does_not_show_are_refused_at_execution() {
     // Issue 44 reported that Polars gives these a schema and fails only at execution.
     let tables = Tables::committed();
     let stage = |entry: &'static str, parameter, receiver, argument| match tables.dtypes.get(&(
@@ -472,7 +472,7 @@ fn the_named_rules_have_names_that_read_back() {
 }
 
 #[test]
-fn an_entry_may_stand_in_a_context_where_it_may_not_end_a_chain() {
+fn an_entry_may_stand_in_a_context_where_it_may_not_end_an_expression() {
     let tables = Tables::committed();
     let cell = |entry: &'static str, context| {
         tables
@@ -845,7 +845,7 @@ fn the_stages_are_the_words_the_tables_use() {
 /// each expression and a doubled brace is parsed, and a count that differs or an unmatched brace
 /// is refused.
 #[test]
-fn a_template_is_a_place_for_each_expression_and_no_other_brace() {
+fn a_template_is_a_placeholder_for_each_expression_and_no_other_brace() {
     use crate::allowed::rules::format_refusal;
     for (template, arguments) in [
         ("", 0),
