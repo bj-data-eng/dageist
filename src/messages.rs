@@ -347,7 +347,7 @@ mod tests {
     }
 
     #[test]
-    fn a_value_is_shown_on_one_line_and_cut_when_it_is_long() {
+    fn a_value_is_shown_on_one_line_and_truncated_when_it_is_long() {
         let edit = Edit::SetParameter {
             node: id(VALUES),
             name: ParameterName::new("note").unwrap(),

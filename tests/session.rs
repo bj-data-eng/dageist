@@ -803,7 +803,7 @@ fn work_done_on_a_session_holds_for_a_live_session_only_while_no_revision_it_use
 }
 
 #[test]
-fn a_transform_has_a_document_of_its_own_and_removing_it_drops_its_document_and_place() {
+fn a_transform_has_a_document_of_its_own_and_removing_it_drops_its_document_and_frame() {
     let mut session = Session::new(1);
     let transform = edit(
         &mut session,
