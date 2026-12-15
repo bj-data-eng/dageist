@@ -304,7 +304,7 @@ mod tests {
     }
 
     #[test]
-    fn an_input_name_made_from_text_is_an_identifier() {
+    fn an_input_name_made_from_a_string_is_an_identifier() {
         assert_eq!(InputName::made_from("SLA by step").as_str(), "sla_by_step");
         assert_eq!(
             InputName::made_from("2026 holidays").as_str(),
