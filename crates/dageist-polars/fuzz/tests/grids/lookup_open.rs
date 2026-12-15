@@ -893,8 +893,8 @@ fn known_elsewhere() -> Vec<Known<Kind>> {
 }
 
 #[test]
-fn a_value_looked_up_in_a_list_of_open_numbers_is_held_to_polars_in_every_place() {
-    const TEST: &str = "lookup_open::a_value_looked_up_in_a_list_of_open_numbers_is_held_to_polars_in_every_place";
+fn a_value_looked_up_in_a_list_of_unresolved_integer_literals_is_held_to_polars_in_every_context() {
+    const TEST: &str = "lookup_open::a_value_looked_up_in_a_list_of_unresolved_integer_literals_is_held_to_polars_in_every_context";
     support::in_fresh_process(TEST, Vec::new, || {
         std::panic::set_hook(Box::new(|_| {}));
         let verdicts = super::panic_support::grid_in_a_process_of_its_own::<Point>("lookup-open")

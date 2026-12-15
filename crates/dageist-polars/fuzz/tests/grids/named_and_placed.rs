@@ -716,7 +716,7 @@ fn row_index_verdicts() -> Verdicts<Outcome> {
 }
 
 #[test]
-fn the_index_of_the_rows_is_named_and_typed_as_polars_plans_it() {
+fn the_index_of_the_rows_is_named_and_typed_as_polars_resolves_it() {
     row_index_verdicts().assert_agree(&known(), 200);
 }
 
@@ -965,7 +965,7 @@ fn reading_verdicts() -> Verdicts<Outcome> {
 }
 
 #[test]
-fn a_column_read_by_its_place_is_named_and_typed_as_polars_plans_it() {
+fn a_column_selected_by_its_index_is_named_and_typed_as_polars_resolves_it() {
     reading_verdicts().assert_agree(&known_with_classes(), 400);
 }
 
@@ -1072,7 +1072,7 @@ fn units_verdicts(
 }
 
 #[test]
-fn a_column_with_a_unit_a_zone_or_a_precision_is_given_in_full_when_read_by_its_place() {
+fn a_column_with_a_time_unit_time_zone_or_precision_is_given_in_full_when_selected_by_index() {
     let nothing = followers(false).keep_unless(|label, _| {
         (label != "nothing").then(|| {
             "what follows the function is held by the grid of every class, and by the grid of the units after a call"
@@ -1088,7 +1088,7 @@ fn a_column_with_a_unit_a_zone_or_a_precision_is_given_in_full_when_read_by_its_
 }
 
 #[test]
-fn a_column_with_a_unit_a_zone_or_a_precision_is_given_in_full_after_a_call() {
+fn a_column_with_a_time_unit_time_zone_or_precision_is_given_in_full_after_a_method() {
     // The methods that keep the dtype of the column and the aggregation: what the walk gives after
     // them is the dtype in full of the column, or an example of its class.
     let after = followers(false).keep_unless(|label, _| {
@@ -1260,7 +1260,7 @@ fn nth_verdicts() -> Verdicts<Outcome> {
 }
 
 #[test]
-fn the_places_of_nth_are_what_polars_says() {
+fn the_indices_of_nth_are_what_polars_says() {
     nth_verdicts().assert_agree(&known_nth(), 500);
 }
 
@@ -1327,7 +1327,7 @@ fn start_verdicts() -> Verdicts<Outcome> {
 }
 
 #[test]
-fn every_start_is_what_polars_says_on_every_table() {
+fn every_function_is_what_polars_says_on_every_table() {
     start_verdicts().assert_agree(&known_starts(), 600);
 }
 
@@ -1392,7 +1392,7 @@ fn place_verdicts(
 }
 
 #[test]
-fn every_start_in_every_place_an_expression_stands_is_what_polars_says() {
+fn every_function_in_every_context_is_what_polars_says() {
     place_verdicts(
         "named-and-placed-places",
         places::places("place"),
@@ -1415,7 +1415,7 @@ fn places_of_no_column() -> Choices<Context> {
 }
 
 #[test]
-fn every_start_in_a_place_that_needs_no_column_is_what_polars_says_on_a_table_of_none() {
+fn every_function_in_a_context_that_needs_no_column_is_what_polars_says_on_zero_columns() {
     place_verdicts(
         "named-and-placed-places-of-no-column",
         places_of_no_column(),
@@ -1503,7 +1503,7 @@ fn step_verdicts(
 }
 
 #[test]
-fn a_start_beside_other_items_is_named_as_polars_names_it() {
+fn a_function_beside_other_items_is_named_as_polars_names_it() {
     step_verdicts(
         "named-and-placed-beside-other-items",
         beside(),
@@ -1513,7 +1513,7 @@ fn a_start_beside_other_items_is_named_as_polars_names_it() {
 }
 
 #[test]
-fn a_start_beside_items_that_read_no_column_is_named_as_polars_names_it_on_a_table_of_none() {
+fn a_function_beside_items_that_read_no_column_is_named_as_polars_names_it_on_zero_columns() {
     step_verdicts(
         "named-and-placed-beside-other-items-of-no-column",
         beside_of_no_column(),
@@ -1592,7 +1592,7 @@ fn pivot_verdicts() -> Verdicts<Outcome> {
 }
 
 #[test]
-fn every_start_in_a_pivots_aggregate_is_what_polars_says() {
+fn every_function_in_a_pivots_aggregate_is_what_polars_says() {
     pivot_verdicts().assert_agree(&known_pivot(), 100);
 }
 
@@ -1714,7 +1714,7 @@ fn step_parameter_verdicts() -> Verdicts<Outcome> {
 }
 
 #[test]
-fn a_start_in_a_parameter_of_a_step_of_the_list_is_what_polars_says() {
+fn a_function_in_a_parameter_of_a_step_of_the_list_is_what_polars_says() {
     let held: Vec<String> = step_parameters().labels().map(str::to_owned).collect();
     eprintln!(
         "the parameters of the steps the grid holds: {}",
@@ -2421,7 +2421,7 @@ fn what_gives_none_verdicts() -> Verdicts<Outcome> {
 }
 
 #[test]
-fn what_gives_no_expression_is_what_polars_gives_none_of() {
+fn what_gives_no_expression_is_what_polars_resolves_to_no_column() {
     what_gives_none_verdicts().assert_agree(&known_what_gives_none(), 500);
 }
 
