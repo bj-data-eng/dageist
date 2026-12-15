@@ -411,7 +411,7 @@ fn compare_count(case: &Typed) -> Judged<Verdict> {
 }
 
 #[test]
-fn a_range_typed_in_gives_the_count_polars_gives_it() {
+fn a_range_of_literal_arguments_gives_the_count_polars_gives_it() {
     let cases = counts_typed_in();
     assert_eq!(
         cases.iter().filter(|case| case.by_hand.is_some()).count(),
@@ -1689,7 +1689,7 @@ fn parameter_cases() -> Choices<Value> {
 }
 
 #[test]
-fn every_parameter_of_a_range_is_given_one_value_as_polars_asks_in_every_place() {
+fn every_parameter_of_a_range_is_given_one_value_as_polars_asks_in_every_context() {
     Grid::<(Option<Value>, Option<RangePlace>)>::new("range-parameter-places")
         .axis(parameter_cases(), |point, start| {
             point.0 = Some(start.clone())
@@ -1729,7 +1729,7 @@ fn every_expression_parameter_of_a_range_is_in_the_sweep() {
 }
 
 #[test]
-fn a_range_is_not_cut_by_a_length_below_nothing_as_polars_refuses_it() {
+fn a_range_is_not_sliced_by_a_negative_length_as_polars_refuses_it() {
     // Python Polars 2.2.0, in the in-memory and the streaming engine: "unable to extract length
     // from Scalar(... -2)" of the first, last and `limit` values and of a slice with a length,
     // where the receiver is a range or a repeat, and "unable to extract length from Int32(-2)"
@@ -1934,7 +1934,7 @@ fn chain_cuts(
 }
 
 #[test]
-fn a_range_is_not_cut_by_a_length_below_nothing_after_any_chain_the_engine_of_steps_refuses() {
+fn a_range_is_not_sliced_by_a_negative_length_after_any_expression_the_engine_of_steps_refuses() {
     // Python Polars 2.2.0 and the engine of steps: the length is cast to an unsigned integer where
     // the slice is executed, so a negative length is refused after every expression. Every
     // expression here refuses it in the in-memory and the streaming engine: an aggregation, an
@@ -1957,7 +1957,7 @@ fn a_range_is_not_cut_by_a_length_below_nothing_after_any_chain_the_engine_of_st
 }
 
 #[test]
-fn a_range_is_not_cut_by_a_length_below_nothing_after_a_chain_polars_used_to_fold() {
+fn a_range_is_not_sliced_by_a_negative_length_after_an_expression_polars_used_to_fold() {
     // Polars 2.1.0 sometimes folded a negative slice length into an earlier call and allowed it.
     chain_cuts(
         "range-foldable-chain-cuts",
@@ -1976,7 +1976,7 @@ fn then(expression: &Value, links: Vec<Value>) -> Value {
 }
 
 #[test]
-fn a_cut_by_a_length_below_nothing_is_refused_of_a_value_with_a_column_and_of_one_without_as_polars_refuses_it()
+fn a_slice_by_a_negative_length_is_refused_of_a_value_with_a_column_and_of_one_without_as_polars_refuses_it()
  {
     // Python Polars 2.2.0 casts the length to an unsigned integer where it slices a value, so a
     // negative length is refused whether the value has a column in it or not: of an expression that

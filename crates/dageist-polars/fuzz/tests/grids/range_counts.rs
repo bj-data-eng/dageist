@@ -1123,8 +1123,8 @@ fn judge(point: &Point) -> Judged<Verdict> {
 }
 
 #[test]
-fn a_range_typed_in_is_counted_as_polars_makes_it_and_never_asked_to_panic() {
-    const TEST: &str = "range_counts::a_range_typed_in_is_counted_as_polars_makes_it_and_never_asked_to_panic";
+fn a_range_of_literal_bounds_is_counted_as_polars_makes_it_and_never_asked_to_panic() {
+    const TEST: &str = "range_counts::a_range_of_literal_bounds_is_counted_as_polars_makes_it_and_never_asked_to_panic";
     support::in_fresh_process(TEST, Vec::new, || {
         std::panic::set_hook(Box::new(|_| {}));
         let mut known = vec![Known::new(
