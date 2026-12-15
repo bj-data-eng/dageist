@@ -1208,7 +1208,7 @@ fn the_snapshots_are_what_the_commands_return() {
 }
 
 #[test]
-fn the_places_an_edit_is_asked_at_are_the_places_a_report_gives() {
+fn the_locations_an_edit_is_asked_at_are_the_locations_a_report_gives() {
     // A report's location and a request's location are one shape, so a location is sent back as it
     // came.
     let sent = place(
