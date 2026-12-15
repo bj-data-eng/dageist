@@ -165,8 +165,8 @@ pub fn at(context: Context, expression: Value, working: DataFrame) -> Result<Cas
     at_with(context, expression, working, World::get().other().clone())
 }
 
-/// The case of a step that holds `expression` at `context`, run on `working`, with `other` connected
-/// for a join to take, whose columns are those of `working` under the names
+/// The case of a step that holds `expression` at `context`, run on `working`, with `other`
+/// connected for a join to take, whose columns are those of `working` under the names
 /// [`on_the_other_table`] gives them: an expression that begins by reading the table by index reads
 /// the same index of each.
 ///

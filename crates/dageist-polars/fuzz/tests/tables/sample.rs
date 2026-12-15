@@ -1,15 +1,13 @@
 //! The sample tables the combinations are run on.
 //!
-//! Every column has three rows with a null among them, so a combination is
-//! run on values and on a missing one; the same tables without rows are the
-//! empty ones. The left table has the column under test (`a`), the column that
-//! stands for an argument (`b`), and columns that give an expression
-//! something to group, order and test by: `k` (integers, with a repeat), `f` (`Boolean`), `g`
-//! (strings, with a repeat), `h` (strings that group the first two rows), `u` (integers all
-//! different, which a join of every kind can be made on) and `key` (a column of the dtype a join
-//! key must have). The other table has the same, under the names
-//! `ra`, `rb`, `rf`, `rk` and `key`, so that an expression evaluated against
-//! the wrong table finds no column.
+//! Every column has three rows with a null among them, so a combination is run on values and on a
+//! missing one; the same tables without rows are the empty ones. The left table has the column
+//! under test (`a`), the column that stands for an argument (`b`), and columns that give an
+//! expression something to group, order and test by: `k` (integers, with a repeat), `f`
+//! (`Boolean`), `g` (strings, with a repeat), `h` (strings that group the first two rows), `u`
+//! (integers all different, which a join of every kind can be made on) and `key` (a column of the
+//! dtype a join key must have). The other table has the same, under the names `ra`, `rb`, `rf`,
+//! `rk` and `key`, so that an expression evaluated against the wrong table finds no column.
 
 use dageist_polars::polars_types::polars_example_dtype;
 

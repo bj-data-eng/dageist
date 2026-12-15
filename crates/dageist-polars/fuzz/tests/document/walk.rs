@@ -261,8 +261,8 @@ fn the_report_gives_each_expression_its_context_and_what_each_method_follows() {
 
 #[test]
 fn an_expression_after_a_refused_one_is_walked_all_the_same() {
-    // `dt.date` of integers is refused by the tables, so the step stops
-    // there when it is built; the second expression is walked all the same.
+    // `dt.date` of integers is refused by the tables, so the step stops there when it is built; the
+    // second expression is walked all the same.
     let document = document_of(
         "LazyFrame.select",
         json!({ "exprs": many(vec![

@@ -1186,9 +1186,8 @@ impl Gen<'_> {
     // Steps drawn for themselves
 
     /// The document of a step that holds no expression: its options, as the option table reads
-    /// them,
-    /// and arguments that Polars takes, drawn from the columns of the sample tables. A column the
-    /// table lacks is drawn only where Polars is told to leave it: that a name is no column is
+    /// them, and arguments that Polars takes, drawn from the columns of the sample tables. A column
+    /// the table lacks is drawn only where Polars is told to leave it: that a name is no column is
     /// Polars' to refuse, and no table says it.
     fn plain_document(&mut self, plain: Plain) -> Document {
         let id = plain.id();
@@ -1244,10 +1243,9 @@ impl Gen<'_> {
             Plain::FillNull => {
                 if self.draw.chance(50) {
                     // The strategies `mean` and `one` are left out: a column of strings or of
-                    // Booleans
-                    // refuses them only where it holds a null to fill, which the tables were
-                    // measured on and the columns `f`, `g` and `h` of the sample do not hold, so
-                    // that Polars allows the step where the walk, which asks the tables, refuses
+                    // Booleans refuses them only where it holds a null to fill, which the tables
+                    // were measured on and the columns `f`, `g` and `h` of the sample do not hold,
+                    // so that Polars allows the step where the walk, which asks the tables, refuses
                     // it. The grid `frame-fill-null-strategies` holds them, on columns of every
                     // class with a null.
                     let strategy = self
@@ -1721,10 +1719,9 @@ impl Gen<'_> {
     fn literal_loose(&mut self) -> (Call, Option<Representative>) {
         match self.draw.below(if self.untyped_numbers { 5 } else { 3 }) {
             // A numeric literal without an explicit dtype adapts to the operand it is used with, so
-            // its class
-            // is not one the generator names: the walk says what it gives beside a column, and
-            // the case is held to what Polars gives. The numbers are ones that fit a narrow
-            // column and ones that do not.
+            // its class is not one the generator names: the walk says what it gives beside a
+            // column, and the case is held to what Polars gives. The numbers are ones that fit a
+            // narrow column and ones that do not.
             3 => {
                 let number = self.draw.pick(&[
                     1_i64,
@@ -2968,8 +2965,7 @@ impl Gen<'_> {
                     }
                 }
                 // What a replacement puts in place of a match is often a string, with the
-                // references to
-                // a group of the match that a pattern gives it meaning for.
+                // references to a group of the match that a pattern gives it meaning for.
                 ("Expr.str.replace" | "Expr.str.replace_all", "value") if self.draw.chance(50) => {
                     let text = self.draw.pick(&["_", "$1", "${g}", "<$0>", "$$", ""]);
                     let literal = call(
@@ -4616,8 +4612,8 @@ mod tests {
         // A date, a time or a timestamp that is a length casts to the number it counts, which for a
         // timestamp is the microseconds since the Unix epoch, and Polars builds a string of that
         // many characters: a case that never ends and fills the memory, which is no table's
-        // business.
-        // The generator gives a length as a literal of the number 1, as it gives the shift of `shift`.
+        // business. The generator gives a length as a literal of the number 1, as it gives the
+        // shift of `shift`.
         let mut found = 0;
         for offset in 0..8000_u64 {
             let Some(case) = generate(&entropy(offset), None) else {

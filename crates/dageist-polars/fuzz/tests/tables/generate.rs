@@ -1170,10 +1170,10 @@ fn continued_subject(
     };
     // What gives a count of values that the data or the arguments decide goes on to one value, as a
     // count of its values or whether all of them are: no context takes the count itself, and what
-    // is measured is whether the method may stand in the context at all.
-    // A predicate of a `having` is one value for each group, whatever the group gives.
-    // The key of a window is not a predicate, and is no aggregate: a window groups by the rows of
-    // its group, which an aggregate is not.
+    // is measured is whether the method may stand in the context at all. A predicate of a `having`
+    // is one value for each group, whatever the group gives. The key of a window is not a
+    // predicate, and is no aggregate: a window groups by the rows of its group, which an aggregate
+    // is not.
     let aggregated = aggregated
         || (context.outer() == Outer::Having
             && !matches!(

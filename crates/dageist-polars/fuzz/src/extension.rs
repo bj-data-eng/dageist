@@ -7,7 +7,7 @@
 //!
 //! - the count writes a number that Polars reads as more than [`doc::MOST_EXTENSION`] values, from
 //!   that to below 2^64, whatever else it does with it: a number written is held back where it
-//! stands, in a count that calls only `polars.lit` and in one that calls more;
+//!   stands, in a count that calls only `polars.lit` and in one that calls more;
 //! - the count calls more than `polars.lit`, and the document has more than one step
 //!   ([`doc::has_several_steps`]). The count is read over the table the document starts from, which
 //!   only its first step reads: a step after it reads what the steps before it leave, rows filtered
@@ -16,15 +16,14 @@
 //!   it is asked of more;
 //! - the count calls more than `polars.lit`, `polars.col` and `Expr.cast`, and the document has a
 //!   call that makes an expression read other rows than a `select` does
-//!   ([`doc::changes_what_a_count_reads`]). Its value is that of the rows of a group or a window, as
-//! ([`doc::changes_what_a_count_reads`]). Its value is that of the rows of a group or a window, as
-//! a sum or a length is, which a `select` does not give. Where the document is a group by alone,
-//! and the keys call no `extend_constant`, the count is read where it stands:
-//!   Polars is asked what it is in the aggregate of the same group by, a value of each group, and
-//!   the case is held back if one is past the bound. Anywhere else, in an `over`, a `pivot`, the
-//!   `element` of a list, a rolling or dynamic group, or beside keys that call `extend_constant`,
-//!   no count is worked out and the case is held back, whatever number the count would be. A count
-//!   of a literal, a column and a cast is worth the same wherever it stands
+//!   ([`doc::changes_what_a_count_reads`]). Its value is that of the rows of a group or a window,
+//!   as a sum or a length is, which a `select` does not give. Where the document is a group by
+//!   alone, and the keys call no `extend_constant`, the count is read where it stands: Polars is
+//!   asked what it is in the aggregate of the same group by, a value of each group, and the case is
+//!   held back if one is past the bound. Anywhere else, in an `over`, a `pivot`, the `element` of a
+//!   list, a rolling or dynamic group, or beside keys that call `extend_constant`, no count is
+//!   worked out and the case is held back, whatever number the count would be. A count of a
+//!   literal, a column and a cast is worth the same wherever it stands
 //!   ([`doc::is_worth_the_same_wherever_it_stands`]) and is read as the next item says;
 //! - the count calls more than `polars.lit`, is held back by no item above, and Polars, asked what it
 //!   is alone in a `select` of the same rows, gives a value of more than that.
@@ -235,8 +234,8 @@ mod tests {
         )
     }
 
-    /// `(((a - 2) * 300).sum()).pow(2)`, which writes no number past 70,000: `0` in a `select`
-    /// and 90,000 in a group.
+    /// `(((a - 2) * 300).sum()).pow(2)`, which writes no number past 70,000: `0` in a `select` and
+    /// 90,000 in a group.
     fn square_of_the_sum() -> Value {
         then_pow(sum_of_the_difference(300))
     }
@@ -264,8 +263,8 @@ mod tests {
             None
         );
         // A count that calculates a string of digits, which Polars reads as a count: "6" padded
-        // with
-        // zeros to eight characters is "60000000", and no number written in it is past the bound.
+        // with zeros to eight characters is "60000000", and no number written in it is past the
+        // bound.
         let digits = chain(
             call("polars.lit", json!({ "value": { "string": "6" } })),
             vec![call(
@@ -295,8 +294,8 @@ mod tests {
         // `-1`, `0` and `1` in a `select` and one of the two groups' sums times a billion.
         let writes = grouping(extended(one(), sum_of_the_difference(1_000_000_000)));
         assert_eq!(asked(&writes), Some(Held::Past(1e9)));
-        // One that writes no such number is read where it stands: it is `0` in a `select` of
-        // the table, and 90,000 values in each of two groups, which the group by is asked for.
+        // One that writes no such number is read where it stands: it is `0` in a `select` of the
+        // table, and 90,000 values in each of two groups, which the group by is asked for.
         assert_eq!(
             asked(&selecting(extended(one(), square_of_the_sum()))),
             None
@@ -333,8 +332,8 @@ mod tests {
             )]) }),
         )]);
         assert_eq!(asked(&over), Some(Held::InAContext));
-        // A count that calls only a literal needs no rows, and is read where it stands; a
-        // count of a column and a cast is worth what the column's values are in any group.
+        // A count that calls only a literal needs no rows, and is read where it stands; a count of
+        // a column and a cast is worth what the column's values are in any group.
         assert_eq!(asked(&grouping(extended(one(), whole(60_000)))), None);
         let cast_column = doc::then(
             column("a"),

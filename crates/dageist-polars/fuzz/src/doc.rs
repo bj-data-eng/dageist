@@ -300,9 +300,9 @@ pub fn has_several_steps(text: &str) -> bool {
         .is_some_and(|steps| steps > 1)
 }
 
-/// Whether `value` calls only `polars.lit`, `polars.col` and `Expr.cast`: what it is worth
-/// is then a number it writes or a value of a column, and a cast keeps the size of both, so it is
-/// worth the same wherever it stands, in a group or in a window as in a `select`.
+/// Whether `value` calls only `polars.lit`, `polars.col` and `Expr.cast`: what it is worth is then
+/// a number it writes or a value of a column, and a cast keeps the size of both, so it is worth the
+/// same wherever it stands, in a group or in a window as in a `select`.
 #[must_use]
 pub fn is_worth_the_same_wherever_it_stands(value: &Value) -> bool {
     match value {
@@ -317,8 +317,8 @@ pub fn is_worth_the_same_wherever_it_stands(value: &Value) -> bool {
     }
 }
 
-/// Whether `value` calls only `polars.lit`: what it is worth is then what it writes, and no
-/// Polars is needed to read it.
+/// Whether `value` calls only `polars.lit`: what it is worth is then what it writes, and no Polars
+/// is needed to read it.
 #[must_use]
 pub fn calls_only_literals(value: &Value) -> bool {
     match value {

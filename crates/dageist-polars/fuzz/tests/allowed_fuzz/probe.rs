@@ -11,19 +11,17 @@
 //! part Polars skips; it is said in [`Settled::said`] as what it was.
 //!
 //! [`settle`] asks about the part as written, alone: the expression through a refused method
-//! selected on its own, a condition with a refused predicate and literal
-//! values selected on its own, either in the same input and, for a part of a pivot's
-//! aggregate, in the same pivot. It settles the case when Polars refuses it for
-//! the reason the tables gave (the objection and the call it names, not the dtypes
-//! and the column names), at the refused call, and the part before the refused
-//! call alone is not refused for that reason ([`Showing::TheSameReason`]).
+//! selected on its own, a condition with a refused predicate and literal values selected on its
+//! own, either in the same input and, for a part of a pivot's aggregate, in the same pivot. It
+//! settles the case when Polars refuses it for the reason the tables gave (the objection and the
+//! call it names, not the dtypes and the column names), at the refused call, and the part before
+//! the refused call alone is not refused for that reason ([`Showing::TheSameReason`]).
 //!
-//! Polars folds some expressions as they are written, so what follows is not evaluated
-//! in that probe either. [`settle_apart`] asks about the refused part apart from
-//! what surrounds it, in four ways, after the limits (which say what Polars
-//! evaluates and accepts, as a literal it broadcasts or the nulls the sample's rows
-//! leave, which these cannot tell from what it skips). The first three are settled
-//! for the tables' reason as well ([`Showing::TheSameReason`]):
+//! Polars folds some expressions as they are written, so what follows is not evaluated in that
+//! probe either. [`settle_apart`] asks about the refused part apart from what surrounds it, in four
+//! ways, after the limits (which say what Polars evaluates and accepts, as a literal it broadcasts
+//! or the nulls the sample's rows leave, which these cannot tell from what it skips). The first
+//! three are settled for the tables' reason as well ([`Showing::TheSameReason`]):
 //!
 //! - [`settle_on_a_value`]: the refused call, with its arguments, selected on a
 //!   column of the dtype that Polars gave what reaches it, which Polars cannot fold;
@@ -33,11 +31,11 @@
 //!   so that nothing an argument holds is refused before the call is. In a pivot's aggregate the
 //!   call stands on `element`, which holds the values of the column `a`, where that is the dtype
 //!   the tables say reaches the call.
-//! - [`settle_as_a_key`]: a refusal that a join's key is not elementwise is of the
-//!   position, so the part that holds the refused call is the whole key of the
-//!   same join, and what comes before the call as a key is not refused for it:
-//! the expression that holds the key before the call that holds the refused call, and, for a
-//! refused call in an argument, the key with that argument truncated before it.
+//! - [`settle_as_a_key`]: a refusal that a join's key is not elementwise is of the position, so the
+//!   part that holds the refused call is the whole key of the same join, and what comes before the
+//!   call as a key is not refused for it: the expression that holds the key before the call that
+//!   holds the refused call, and, for a refused call in an argument, the key with that argument
+//!   truncated before it.
 //! - [`settle_on_a_value_as_a_key`]: a part that is one value is allowed as a key
 //!   whatever it holds, so the refused call is asked on a column as the key.
 //!
@@ -74,15 +72,14 @@
 //! shows that it is the predicate Polars refuses once nothing hides it
 //! ([`Showing::WhereTheConditionIsEvaluated`]).
 //!
-//! The last has no reason to match. [`settle_in_the_position`] is for a refusal
-//! that is the target's own comparison of a call's schema with its rows, which is no refusal of
-//! Polars and so is neither the tables' reason nor one a probe is refused for. It settles the case
-//! only when Polars' own schema and rows for the call on a column differ as the tables say, Polars
-//! refuses the call there in the position the case holds it, and a column whose schema and rows
-//! agree and the column alone are allowed there ([`Showing::TheSchemaMismatch`]). A probe settles
-//! nothing when
-//! Polars allows it, refuses it for another reason, or refuses it at another call;
-//! one that a control meets too is not the mismatch's.
+//! The last has no reason to match. [`settle_in_the_position`] is for a refusal that is the
+//! target's own comparison of a call's schema with its rows, which is no refusal of Polars and so
+//! is neither the tables' reason nor one a probe is refused for. It settles the case only when
+//! Polars' own schema and rows for the call on a column differ as the tables say, Polars refuses
+//! the call there in the position the case holds it, and a column whose schema and rows agree and
+//! the column alone are allowed there ([`Showing::TheSchemaMismatch`]). A probe settles nothing
+//! when Polars allows it, refuses it for another reason, or refuses it at another call; one that a
+//! control meets too is not the mismatch's.
 
 use dageist_catalog::allowed::Representative;
 use dageist_editor::document::{Document, Step};
@@ -1025,8 +1022,8 @@ pub fn settle(case: &Case, refused: &Refused) -> Option<Settled> {
     if matches!(refused.source, Source::Polars) && is_a_count_that_may_not_end(&refused.reason) {
         probes.push(enclosing_probe(&found));
     }
-    // A window given a duration that Polars refuses is asked of a column of the values and a
-    // column of the key, where the receiver, the key and the sort that drops them are no cause.
+    // A window given a duration that Polars refuses is asked of a column of the values and a column
+    // of the key, where the receiver, the key and the sort that drops them are no cause.
     if matches!(&refused.source, Source::Rule(rule) if *rule == DURATION_RULE) {
         probes.push(rolling_window_probe(&found, case));
     }
@@ -1227,13 +1224,12 @@ fn takes_the_values_of_a(case: &Case) -> bool {
     )
 }
 
-/// Asks Polars about the call the tables refused where it cannot be asked
-/// as it is written: the expression before it may give a constant, or a column of
-/// nulls, however the rows are, and Polars then does not evaluate the call. The
-/// probe selects the refused call, with its arguments as written, on a column
-/// of the dtype that Polars gave what reaches it, which is a value Polars cannot
-/// fold. The dtype is Polars' own as well as the tables': a wrong prediction of
-/// it is a disagreement of the dtypes, found before anything is probed.
+/// Asks Polars about the call the tables refused where it cannot be asked as it is written: the
+/// expression before it may give a constant, or a column of nulls, however the rows are, and Polars
+/// then does not evaluate the call. The probe selects the refused call, with its arguments as
+/// written, on a column of the dtype that Polars gave what reaches it, which is a value Polars
+/// cannot fold. The dtype is Polars' own as well as the tables': a wrong prediction of it is a
+/// disagreement of the dtypes, found before anything is probed.
 ///
 /// What this shows is that the tables are right about the call, not that Polars
 /// skipped it: a call that Polars evaluates and accepts, as one that a literal
@@ -1630,16 +1626,15 @@ fn replaced_inside(
     checked_expression(expression.start().clone(), links).ok()
 }
 
-/// Asks Polars about the part of a join's key that the tables refused as not
-/// elementwise, standing alone as the key. The refusal is of the position, which
-/// no column or value shows, and Polars does not meet the part as a key where it
-/// folds what it is in away, as a comparison with a null: the part that holds
-/// the refused call, with the arguments as written, is the whole key of the same
-/// join. As with [`settle_on_a_value`], what this shows is that the tables are
-/// right about the part as a key. A refusal is the refused call's only when what
-/// comes before it is not refused alone for the same reason: for a call in an
-/// argument of another call, the key expression before that call, and the part with the argument
-/// truncated before the refused call, whose own methods are not the key's.
+/// Asks Polars about the part of a join's key that the tables refused as not elementwise, standing
+/// alone as the key. The refusal is of the position, which no column or value shows, and Polars
+/// does not meet the part as a key where it folds what it is in away, as a comparison with a null:
+/// the part that holds the refused call, with the arguments as written, is the whole key of the
+/// same join. As with [`settle_on_a_value`], what this shows is that the tables are right about the
+/// part as a key. A refusal is the refused call's only when what comes before it is not refused
+/// alone for the same reason: for a call in an argument of another call, the key expression before
+/// that call, and the part with the argument truncated before the refused call, whose own methods
+/// are not the key's.
 pub fn settle_as_a_key(case: &Case, refused: &Refused) -> Option<Settled> {
     if !matches!(refused.source, Source::Polars) || !refused.reason.contains("elementwise") {
         return None;
@@ -1830,22 +1825,20 @@ fn ties_the_refusal_to_the_mismatch(
         && column_alone_is_allowed
 }
 
-/// Asks Polars about a call that the tables refuse by what the target says of a
-/// schema, a schema that says one dtype and rows that give another, in the position
-/// the case holds it, on a column. No probe of the call alone shows that
-/// comparison, which is the target's own, and Polars skips a part that is one
-/// value, as a sort key. What shows the refusal is the mismatch, together:
+/// Asks Polars about a call that the tables refuse by what the target says of a schema, a schema
+/// that says one dtype and rows that give another, in the position the case holds it, on a column.
+/// No probe of the call alone shows that comparison, which is the target's own, and Polars skips a
+/// part that is one value, as a sort key. What shows the refusal is the mismatch, together:
 ///
-/// - Polars' schema and rows for the call on a column of the dtype that reaches it,
-///   selected on its own, differ exactly as the tables' reason says (the same dtypes);
+/// - Polars' schema and rows for the call on a column of the dtype that reaches it, selected on its
+///   own, differ exactly as the tables' reason says (the same dtypes);
 /// - Polars refuses the call on that column in the position, which a refusal of the
 ///   target's own comparison alone does not;
 /// - the call on a column of a dtype whose schema and rows agree is allowed in the position, and so
 ///   is the column alone.
 ///
-/// A refusal that the control meets too, as a filter's predicate that is not a
-/// `Boolean`, or a panic that has no part in the mismatch, settles nothing, as does
-/// Polars allowing the position.
+/// A refusal that the control meets too, as a filter's predicate that is not a `Boolean`, or a
+/// panic that has no part in the mismatch, settles nothing, as does Polars allowing the position.
 pub fn settle_in_the_position(
     case: &Case,
     refused: &Refused,
@@ -3471,9 +3464,9 @@ mod tests {
     #[test]
     fn an_arithmetic_given_no_known_dtype_is_settled_by_polars_refusing_it() {
         // `sort(by=g.over(order_by=[g - h.first().over(order_by=[k], mapping_strategy=join)]).sum())`:
-        // the tables do not know the dtype of the window that joins after one value,
-        // which is subtracted from a string column, and refuse the subtraction for every
-        // dtype it might give.
+        // the tables do not know the dtype of the window that joins after one value, which is
+        // subtracted from a string column, and refuse the subtraction for every dtype it might
+        // give.
         let case =
             kept("stricter-an-arithmetic-given-no-known-dtype-in-a-sort-key-of-one-value.case");
         let refused = refusal(&case);
@@ -3540,8 +3533,8 @@ mod tests {
 
     #[test]
     fn a_call_that_polars_allows_as_a_sort_key_on_a_column_settles_nothing() {
-        // The running sum of integers is allowed as a sort key, so a mismatch
-        // that the tables are said to find in it is not shown there.
+        // The running sum of integers is allowed as a sort key, so a mismatch that the tables are
+        // said to find in it is not shown there.
         let text = "{\"a\":\"Int64\",\"b\":\"Int64\",\"revision\":1}\n{\"version\":1,\"steps\":[{\"id\":\"s\",\"call\":{\"entry\":\"LazyFrame.sort\",\"arguments\":{\"by\":{\"many\":[{\"expression\":{\"start\":{\"entry\":\"polars.col\",\"arguments\":{\"name\":{\"columns\":[\"a\"]}}},\"then\":[{\"entry\":\"Expr.cum_sum\",\"arguments\":{}}]}}]}}}}]}";
         let case = Case::decode(text.as_bytes()).expect("a case");
         let place = Place::of_step(0, Some(StepId::new("s").expect("an identifier")))
@@ -3993,9 +3986,8 @@ mod tests {
     #[test]
     fn a_non_boolean_predicate_is_refused_where_its_condition_stands_alone_and_not_under_a_fold() {
         // The sort key is one value, which Polars drops. The predicate, a comparison of a string
-        // with
-        // a number, is refused where it is evaluated, and the dtype of the predicate is not one
-        // Polars gives, so no column of it can be asked.
+        // with a number, is refused where it is evaluated, and the dtype of the predicate is not
+        // one Polars gives, so no column of it can be asked.
         for name in [
             "stricter-a-non-boolean-predicate-in-a-sort-key-of-one-value.case",
             "stricter-a-non-boolean-predicate-in-a-sort-key-of-a-max.case",
@@ -4021,9 +4013,8 @@ mod tests {
         // `select(when(a.dt.replace(day=1).is_null()).then(a).when(a.dt.replace(day=g).is_null())
         // .then(a).otherwise(a))`: the rule is asked about the first predicate, and Polars refuses
         // the second, whose day is a string, for the rows, which has no location. With the first
-        // made
-        // `true` Polars takes its branch and never evaluates the second, so the control is allowed
-        // for the fold and not for the first predicate.
+        // made `true` Polars takes its branch and never evaluates the second, so the control is
+        // allowed for the fold and not for the first predicate.
         let predicate = |day: String| {
             format!(
                 r#"{{"expression":{{"start":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"then":[{{"entry":"Expr.dt.replace","arguments":{{"day":{day}}}}},{{"entry":"Expr.is_null","arguments":{{}}}}]}}}}"#

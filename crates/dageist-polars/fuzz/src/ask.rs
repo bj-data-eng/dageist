@@ -911,10 +911,9 @@ impl<'a> Asking<'a> {
 
     /// The names of the columns `state` gives when Polars resolves its schema, where the dtypes are
     /// wanted and Polars does: `None` for `element()`, and where Polars refuses it. An expression
-    /// asked
-    /// in the groups of a group by is given the prefix `traced ` apart from the keys, as its dtype
-    /// is, so that no key it reads names it as the key is named, and the prefix is taken off the
-    /// names it gives.
+    /// asked in the groups of a group by is given the prefix `traced ` apart from the keys, as its
+    /// dtype is, so that no key it reads names it as the key is named, and the prefix is taken off
+    /// the names it gives.
     fn names_of(&self, state: &Built, from_element: bool) -> Option<Vec<String>> {
         let probe = self.probe.as_ref()?;
         let in_a_group = matches!(

@@ -17,12 +17,12 @@
 //!
 //! # Whose panic it was
 //!
-//! A panic raised on the thread that asked is that cell's. A panic raised on any other thread,
-//! one of Polars' own, may be that of any cell that was asking at that time, or of a use of
-//! Polars that no ask names, such as the walk of a cell judged beside it: the cell that finds one
-//! it may not own asks again with no other cell asking, and is held to the panic only where it
-//! comes again on the second time too. A grid's judge asks Polars through [`watch`], which holds
-//! every ask beside the others and gives the ask alone to the one that must be asked again.
+//! A panic raised on the thread that asked is that cell's. A panic raised on any other thread, one
+//! of Polars' own, may be that of any cell that was asking at that time, or of a use of Polars that
+//! no ask names, such as the walk of a cell judged beside it: the cell that finds one it may not
+//! own asks again with no other cell asking, and is held to the panic only where it comes again on
+//! the second time too. A grid's judge asks Polars through [`watch`], which holds every ask beside
+//! the others and gives the ask alone to the one that must be asked again.
 //!
 //! # A known answer
 //!
@@ -262,8 +262,7 @@ fn panicked<T>(asked: Asked<T>) -> Result<T, PolarsPanic> {
 
 /// Runs `use_of_polars`, a use of Polars that no ask names, such as the walk of a cell, beside the
 /// asks: an ask that is asked again alone is asked when no ask is going on, so that a panic of it
-/// is
-/// not taken for the ask's. Where it is called inside an ask, or inside another, it only runs.
+/// is not taken for the ask's. Where it is called inside an ask, or inside another, it only runs.
 pub fn beside<T>(use_of_polars: impl FnOnce() -> T) -> T {
     if BESIDE.with(std::cell::Cell::get) || WATCHING.with(std::cell::Cell::get) {
         return use_of_polars();

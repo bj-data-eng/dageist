@@ -8,13 +8,13 @@
 //! # The rule
 //!
 //! A sample with replacement draws at most `g` times the values of what it is called on: `n` values
-//! for each column, group, window or list it samples and none from an empty one, or `fraction` times
-//! its length. So the values the samples of a document draw are at most the product of their `g`
-//! times the values they are called on, whatever else the document does: another step, and lists or
-//! rows the document makes itself, do not change it. (A count that another call reads from the
-//! values a sample drew is bounded by that call's own guard and by the largest integer the tables
-//! hold, not by this rule.) The guard holds the product to [`doc::MOST_GROWTH_OF_SAMPLES`], and
-//! reads a size only where the reading cannot be wrong. It asks Polars only to read the
+//! for each column, group, window or list it samples and none from an empty one, or `fraction`
+//! times its length. So the values the samples of a document draw are at most the product of their
+//! `g` times the values they are called on, whatever else the document does: another step, and
+//! lists or rows the document makes itself, do not change it. (A count that another call reads from
+//! the values a sample drew is bounded by that call's own guard and by the largest integer the
+//! tables hold, not by this rule.) The guard holds the product to [`doc::MOST_GROWTH_OF_SAMPLES`],
+//! and reads a size only where the reading cannot be wrong. It asks Polars only to read the
 //! connected tables of a step ([`past_what_is_asked_of_step`], through [`Connected`]). The case is
 //! held back where any of these holds:
 //!

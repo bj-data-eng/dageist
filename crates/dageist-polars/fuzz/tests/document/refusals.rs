@@ -300,8 +300,8 @@ fn a_missing_column_inside_a_nested_expression_is_found_through_its_methods() {
 
 #[test]
 fn a_join_on_keys_of_different_dtypes_is_refused_at_the_step() {
-    // Strings against integers: each key is fine alone, so the refusal is the
-    // step's, with Polars' reason for it.
+    // Strings against integers: each key is fine alone, so the refusal is the step's, with Polars'
+    // reason for it.
     let report = run(vec![step(
         "join",
         "LazyFrame.join",

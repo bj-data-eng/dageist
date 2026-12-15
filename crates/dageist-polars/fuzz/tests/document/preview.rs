@@ -1,7 +1,6 @@
-//! The rows after a step as strings, on the document-timing sample. Every expected
-//! cell is worked out by hand from the seven rows and from how Polars writes
-//! a value: a date as `2026-03-02`, a timestamp as `2026-03-02 09:15:00`, a
-//! duration in days, hours and minutes.
+//! The rows after a step as strings, on the document-timing sample. Every expected cell is worked
+//! out by hand from the seven rows and from how Polars writes a value: a date as `2026-03-02`, a
+//! timestamp as `2026-03-02 09:15:00`, a duration in days, hours and minutes.
 
 use dageist_editor::document::{Document, RowsError};
 use dageist_engine_contract::{Preview, StepId, TimeZonePolicy};

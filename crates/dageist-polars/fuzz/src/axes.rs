@@ -550,8 +550,8 @@ pub enum Does {
     Changes,
 }
 
-/// Whether `class` is a signed integer or a float, which a call that keeps the class it
-/// follows can follow in turn.
+/// Whether `class` is a signed integer or a float, which a call that keeps the class it follows can
+/// follow in turn.
 const fn is_a_signed_number(class: Representative) -> bool {
     matches!(
         class,

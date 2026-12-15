@@ -49,9 +49,9 @@
 //! - An abort, a fault, the end of the memory the worker is allowed and a panic it cannot answer
 //!   end the worker, which the client sees as its exit. The cell is the
 //!   [`WorkerEnded`](crate::judge::Outcome::WorkerEnded) outcome, with the way it ended kept: the
-//! status, the location of a panic and what the worker printed, which `ending` reads. A panic is of
-//! Polars only where the location it names is inside `vendor/polars`; a panic of dageist or any
-//!   other end is not told as one, and a panic of dageist's own code is a plain difference.
+//!   status, the location of a panic and what the worker printed, which `ending` reads. A panic is
+//!   of Polars only where the location it names is inside `vendor/polars`; a panic of dageist or
+//!   any other end is not told as one, and a panic of dageist's own code is a plain difference.
 //! - A worker that does not answer a request in time is retired by the client, and the cell is the
 //!   [`NotAnswered`](crate::judge::Outcome::NotAnswered) outcome, "Polars did not answer in N
 //!   seconds". The run goes on with the worker that replaces it.

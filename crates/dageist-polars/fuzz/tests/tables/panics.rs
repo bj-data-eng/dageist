@@ -583,8 +583,8 @@ fn probe_a_set_of_two_lists_that_polars_panics_on() {
         dageist_engine_contract::Dtype::Int64,
         dageist_engine_contract::Dtype::Int64,
     ));
-    // A column of lists of integers that are not alike, as a table holds them, where a null
-    // stands beside it; the lists of one element each where two lists of elements meet.
+    // A column of lists of integers that are not alike, as a table holds them, where a null stands
+    // beside it; the lists of one element each where two lists of elements meet.
     let numbers_held = {
         use polars::prelude::{AnyValue, NamedFrom};
         let lists: Vec<AnyValue> = [vec![1_i64, 2], vec![3], vec![2]]

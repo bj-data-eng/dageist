@@ -142,8 +142,8 @@ pub fn spellings() -> Choices<Spelling> {
         )
 }
 
-/// The zone group a database name is in: its area, such as `Europe`, the fixed offsets of
-/// `Etc` apart from its other names, or `no area` for a name such as `UTC`, `CET` or `Japan`.
+/// The zone group a database name is in: its area, such as `Europe`, the fixed offsets of `Etc`
+/// apart from its other names, or `no area` for a name such as `UTC`, `CET` or `Japan`.
 #[must_use]
 pub fn kind_of_zone(name: &str) -> &str {
     match name.split_once('/') {
@@ -219,8 +219,7 @@ pub fn probes() -> Choices<String> {
 }
 
 /// Every string of [`database_names`] and [`probes`], as an axis named `text`. A quick run keeps
-/// the
-/// first name of each [`kind_of_zone`] and every probe.
+/// the first name of each [`kind_of_zone`] and every probe.
 #[must_use]
 pub fn texts() -> Choices<String> {
     database_names().and(probes()).named("text").one_of_each(
