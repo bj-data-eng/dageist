@@ -1,8 +1,8 @@
-//! Edits of an expression: what it starts from, and the links that follow.
+//! Edits of an expression: the call it begins with, and the methods that follow.
 //!
-//! The place of an expression is the way from its step to the argument that
-//! holds it. The place of a link is that way and one more segment, the link's.
-//! Links are counted from the first after the start.
+//! The `Place` of an expression is the way from its step to the argument that
+//! holds it. The `Place` of a method is that way and one more segment, the
+//! method's. Methods are counted from the first after the first call.
 
 use crate::allowed::OfferPlace;
 use dageist_catalog::EntryKind;
@@ -18,37 +18,37 @@ use dageist_engine_contract::{Expression, Start, Value};
 
 impl Document {
     /// The document with the expression at `expression` made again from
-    /// `start`, with the links it had.
+    /// `start`, with the methods it had.
     ///
-    /// Picking a field, an input or a hole to start from is this edit. To
-    /// start from a function, see [`start_with`](Self::start_with), which
-    /// also makes a condition's links.
+    /// Picking a column, an input or a hole to begin with is this edit. To
+    /// begin with a function, see [`start_with`](Self::start_with), which
+    /// also makes the methods of a `pl.when` expression.
     ///
     /// # Errors
     ///
-    /// When the place names no expression, or the model refuses the result:
-    /// the start is a call that cannot stand there, or the links that stay
-    /// do not follow it, as those of a condition follow only `when`.
+    /// When the `Place` names no expression, or the model refuses the result:
+    /// `start` is a call that cannot stand there, or the methods that stay
+    /// do not follow it, as those of a `pl.when` expression follow only `when`.
     pub fn set_start(&self, expression: &Place, start: Start) -> Result<Self, EditError> {
         self.with_expression(expression, expression.path().len(), &|held| {
             checked_expression(start.clone(), held.links().to_vec()).map_err(Fault::refused)
         })
     }
 
-    /// The document with the expression at `expression` made again to start
-    /// from the function `entry`, with the methods it had after its start.
+    /// The document with the expression at `expression` made again to begin
+    /// with the function `entry`, with the methods it had after its first call.
     ///
-    /// The function starts as the catalogue says: each argument it must be
-    /// given that is an expression is a hole, and `polars.when` also starts
+    /// The function is added as the catalogue says: each argument it must be
+    /// given that is an expression is a hole, and `polars.when` is also added
     /// with a test, as [`insert_test`](Self::insert_test) makes one, and is
     /// followed by a `then` and an `otherwise` that are still to be picked.
-    /// The links of a condition the expression had are not kept, for they
-    /// follow only the `when` they were made for.
+    /// The methods of a `pl.when` expression the expression had are not kept,
+    /// for they follow only the `when` they were made for.
     ///
     /// # Errors
     ///
-    /// When the place names no expression, `entry` is not in the catalogue or
-    /// is not a function that starts an expression, or the model refuses the
+    /// When the `Place` names no expression, `entry` is not in the catalogue or
+    /// is not a function that begins an expression, or the model refuses the
     /// result.
     pub fn start_with(&self, expression: &Place, entry: &str) -> Result<Self, EditError> {
         let entry = entry_named(entry, expression)?;
@@ -71,25 +71,27 @@ impl Document {
         })
     }
 
-    /// The document with the chain up to and including `place` made the first value of the
-    /// function `entry`, which starts the expression instead, and the links after `place` kept
+    /// The document with the expression up to and including `place` made the first value of the
+    /// function `entry`, which begins the expression instead, and the methods after `place` kept
     /// after the function.
     ///
-    /// `place` is a link, which the chain comes to as its last, or the start of an expression,
-    /// which is then all the chain there is. The first value is the first the function takes of an
-    /// expression, as [`allowed::wrapped_parameter`](crate::allowed::wrapped_parameter) says: the
-    /// one item of its list of values, or its first part, such as the `year` of `polars.date`. The
-    /// other expressions the function must be given start as holes, as
-    /// [`start_with`](Self::start_with) makes them, and `polars.when` also starts with the `then`
-    /// and `otherwise` it needs, which come before the links that were kept. What dtype the function
-    /// can take there is for the report to say; see [`allowed::wrap`](crate::allowed::wrap).
+    /// `place` is a method, which the expression comes to as its last, or the first call of an
+    /// expression, which is then the whole expression. The first value is the first the function
+    /// takes of an expression, as [`allowed::wrapped_parameter`](crate::allowed::wrapped_parameter)
+    /// says: the one item of its list of values, or its first argument, such as the `year` of
+    /// `polars.date`. The other expressions the function must be given are added as holes, as
+    /// [`start_with`](Self::start_with) makes them, and `polars.when` also gets the `then` and
+    /// `otherwise` it needs, which come before the methods that were kept. What dtype the
+    /// function can take there is for the report to say; see
+    /// [`allowed::wrap`](crate::allowed::wrap).
     ///
     /// # Errors
     ///
-    /// When the place names no link or start of an expression, `entry` is not in the catalogue or
-    /// is not a function that starts an expression, the function takes no expression to hold the
-    /// chain ([`EditProblem::TakesNoChain`]), or the model refuses the result: the chain up to
-    /// `place` is not a whole expression, as a condition cut before its `otherwise` is not.
+    /// When the `Place` names no method or first call of an expression, `entry` is not in the
+    /// catalogue or is not a function that begins an expression, the function takes no expression
+    /// to wrap the expression in ([`EditProblem::TakesNoChain`]), or the model refuses the result:
+    /// the expression up to `place` is not a whole expression, as a condition truncated before its
+    /// `otherwise` is not.
     pub fn wrap_chain(&self, place: &Place, entry: &str) -> Result<Self, EditError> {
         let (expression, through) = wrapped_through(place)?;
         let entry = entry_named(entry, place)?;
@@ -119,25 +121,26 @@ impl Document {
         })
     }
 
-    /// The document with a link of the method `entry` put into the expression
-    /// at `expression`, so that it is the `at`th link, counted from the first
-    /// after the start, and the links from there on follow it. `at` is the
-    /// number of links to add it at the end.
+    /// The document with a call of the method `entry` put into the expression
+    /// at `expression`, so that it is the `at`th method, counted from the first
+    /// after the first call, and the methods from there on follow it. `at` is
+    /// the number of methods to add it at the end.
     ///
-    /// `standing` is where the offers say the link stands: what it follows and
+    /// `standing` is where the offers say the method stands: what it follows and
     /// the context of the expression, as the report gives them for the
-    /// place a link would be added at, or `None` where it does not know them.
-    /// The link starts with the argument the tables allow there as Polars'
+    /// position a method would be added at, or `None` where it does not know
+    /// them. The method is added with the argument the tables allow there as Polars'
     /// default for its first parameter, when it has one, and a hole for every
     /// other expression it must be given. See
     /// [`allowed::default_argument`](crate::allowed::default_argument).
     ///
     /// # Errors
     ///
-    /// When the place names no expression, `entry` is not in the catalogue,
-    /// `at` is past the end, or the model refuses the result: the call cannot
-    /// be a link, or a link of a condition would stand out of order. An
-    /// engine failure while checking the default also prevents the edit.
+    /// When the `Place` names no expression, `entry` is not in the catalogue,
+    /// `at` is out of bounds, or the model refuses the result: the call cannot
+    /// be a method, or a method of a `pl.when` expression would stand out of
+    /// order. An engine failure while checking the default also prevents the
+    /// edit.
     pub fn insert_link(
         &self,
         expression: &Place,
@@ -162,20 +165,20 @@ impl Document {
         })
     }
 
-    /// The document with the link at `link` made a link of the method `entry`
-    /// instead, in the same place of the expression.
+    /// The document with the method at `link` made a call of the method `entry`
+    /// instead, in the same position of the expression.
     ///
-    /// What the link had is kept where the new method takes it: the argument
+    /// What the method had is kept where the new method takes it: the argument
     /// it had for its first parameter, when that was picked, goes to the new
     /// method's first parameter; the options it had go to the parameters of
-    /// the new method of the same name, kind and shape; and what the new method
-    /// must be given besides starts as a link added there does. Whether the
+    /// the new method of the same name, `Kind` and shape; and what the new method
+    /// must be given besides is set as for a method added there. Whether the
     /// new method accepts what it is given is for the report to say.
     /// `standing` is as for [`insert_link`](Self::insert_link).
     ///
     /// # Errors
     ///
-    /// When the place names no link, `entry` is not in the catalogue, or the
+    /// When the `Place` names no method, `entry` is not in the catalogue, or the
     /// model refuses the result. An engine failure while checking the default
     /// also prevents the edit.
     pub fn swap_link(
@@ -202,12 +205,12 @@ impl Document {
         })
     }
 
-    /// The document without the link at `link`.
+    /// The document without the method at `link`.
     ///
     /// # Errors
     ///
-    /// When the place names no link, or the model refuses what is left: a
-    /// condition that is left without a link it needs.
+    /// When the `Place` names no method, or the model refuses what is left: a
+    /// `pl.when` expression that is left without a method it needs.
     pub fn remove_link(&self, link: &Place) -> Result<Self, EditError> {
         let (expression, at) = link_of(link)?;
         self.with_expression(link, expression.path().len(), &|held| {
@@ -220,14 +223,14 @@ impl Document {
         })
     }
 
-    /// The document with the link at `link` moved to the position `to` among
-    /// the links of its expression, and the links between moved over by one.
+    /// The document with the method at `link` moved to the position `to` among
+    /// the methods of its expression, and the methods between moved over by one.
     ///
     /// # Errors
     ///
-    /// When the place names no link, `to` is not the position of a link, or
-    /// the model refuses the result: a link of a condition would stand out of
-    /// order.
+    /// When the `Place` names no method, `to` is not the position of a method,
+    /// or the model refuses the result: a method of a `pl.when` expression
+    /// would stand out of order.
     pub fn move_link(&self, link: &Place, to: usize) -> Result<Self, EditError> {
         let (expression, at) = link_of(link)?;
         self.with_expression(link, expression.path().len(), &|held| {
@@ -267,8 +270,8 @@ impl Document {
     }
 }
 
-/// The place of the expression `place` is the start or a link of, and the link, which is `None`
-/// for the start.
+/// The `Place` of the expression whose first call or method `place` is, and the index of the
+/// method, which is `None` for the first call.
 fn wrapped_through(place: &Place) -> Result<(Place, Option<usize>), EditError> {
     if let Some((Segment::Start, before)) = place.path().split_last() {
         let mut expression = Place::of_step(
@@ -284,7 +287,7 @@ fn wrapped_through(place: &Place) -> Result<(Place, Option<usize>), EditError> {
     Ok((expression, Some(at)))
 }
 
-/// The place of the expression a link is of, and where the link is.
+/// The `Place` of the expression a method is of, and the index of the method.
 fn link_of(link: &Place) -> Result<(Place, usize), EditError> {
     let wrong = |found| {
         EditError::new(

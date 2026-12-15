@@ -1,9 +1,9 @@
 //! Edits of the calls that follow `group_by` in a step that groups: filtering the groups with
 //! `having`, and which call finishes the grouping.
 //!
-//! The place of a call is the place of its step and one more segment, the call's: a
+//! The `Place` of a call is the `Place` of its step and one more segment, the call's: a
 //! [`Segment::Link`], counted from the first call after `group_by`. The calls of a step are held
-//! as the links of an expression are, so the arguments of a call are edited at the place of the
+//! as the methods of an expression are, so the arguments of a call are edited at the `Place` of the
 //! call and the way down into them, by the edits of arguments.
 
 use super::super::error::{Place, Segment};
@@ -18,14 +18,14 @@ impl Document {
     /// is the `at`th call after `group_by`, counted from zero, and the calls from there on follow
     /// it. `at` is the number of calls to add it at the end.
     ///
-    /// The call starts as the catalogue says a new call of a group by does: see
+    /// The call is added as the catalogue says a new call of a group by is: see
     /// [`start_link`](crate::catalog::start_link). `having` is added before the call that
     /// finishes the grouping, and no other call is added to a grouping that is finished.
     ///
     /// # Errors
     ///
-    /// When the place names no step, `entry` is not in the catalogue or is no call of a group by,
-    /// `at` is past the end, or the model refuses the result: the step does not group, has its
+    /// When the `Place` names no step, `entry` is not in the catalogue or is no call of a group by,
+    /// `at` is out of bounds, or the model refuses the result: the step does not group, has its
     /// `having` already, or would hold two calls that finish it.
     pub fn insert_group_call(
         &self,
@@ -51,15 +51,15 @@ impl Document {
     }
 
     /// The document with the call at `call` made a call of the entry `entry` instead, in the same
-    /// place of the step.
+    /// position of the step.
     ///
     /// What the call had is kept where the new call takes it: the arguments of the parameters of
-    /// the same name, kind and shape, such as `ignore_nulls` of `first` and `last`. Every other
-    /// parameter of the new call starts as a new call's does.
+    /// the same name, `Kind` and shape, such as `ignore_nulls` of `first` and `last`. Every other
+    /// parameter of the new call is set as a new call's is.
     ///
     /// # Errors
     ///
-    /// When the place names no call of a step, `entry` is not in the catalogue or is no call of a
+    /// When the `Place` names no call of a step, `entry` is not in the catalogue or is no call of a
     /// group by, or the model refuses the result: `having` for the call that finishes the
     /// grouping, or a call that finishes it for `having`, which leaves the grouping unfinished.
     pub fn swap_group_call(&self, call: &Place, entry: &str) -> Result<Self, EditError> {
@@ -81,7 +81,7 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// When the place names no call of a step, or the model refuses what is left: a grouping that
+    /// When the `Place` names no call of a step, or the model refuses what is left: a grouping that
     /// no call finishes.
     pub fn remove_group_call(&self, call: &Place) -> Result<Self, EditError> {
         let (index, held, at) = self.group_call_named(call)?;
@@ -93,7 +93,7 @@ impl Document {
         self.with_chain(index, held, links)
     }
 
-    /// The step `call` is a call of, where it is, and the call's place among the calls after
+    /// The step `call` is a call of, where it is, and the call's position among the calls after
     /// `group_by`.
     fn group_call_named(&self, call: &Place) -> Result<(usize, &Step, usize), EditError> {
         let wrong = |found| {

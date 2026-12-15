@@ -1,9 +1,10 @@
 //! Edits of the arguments of a call: setting one, taking one away, adding an
 //! option, and the items, entries and tests of the lists and pairs they hold.
 //!
-//! The place of an argument is the way from its step: the parameter, then an
-//! item of a list, or the key or value of an entry of pairs, then the start or
-//! a link of an expression, and the parameter of that call, as far as it goes.
+//! The `Place` of an argument is the way from its step: the parameter, then an
+//! item of a list, or the key or value of an entry of pairs, then the first
+//! call or a method of an expression, and the parameter of that call, as far as
+//! it goes.
 
 use dageist_catalog::Shape;
 use dageist_engine_contract::BuildError;
@@ -27,7 +28,7 @@ impl Document {
     /// The document with the argument at `place` set to `value`, in place of
     /// what was there.
     ///
-    /// The place ends at a parameter, which is given `value` if it was not
+    /// The `Place` ends at a parameter, which is given `value` if it was not
     /// given, or at an item of a list, or at the key or the value of an entry
     /// of pairs, which are replaced. Setting an option, a list of columns, a
     /// literal or a condition is setting the argument of its parameter, or of
@@ -44,8 +45,8 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// When the place names no step or nothing in it, or the model refuses the
-    /// call made with `value`: it has the wrong kind for the parameter, the
+    /// When the `Place` names no step or no part of it, or the model refuses the
+    /// call made with `value`: it has the wrong type for the parameter, the
     /// parameter is not one of the call's entry, a number is not finite.
     pub fn set_argument(&self, place: &Place, value: Value) -> Result<Self, EditError> {
         let (parent, last) = split(place)?;
@@ -98,11 +99,11 @@ impl Document {
     }
 
     /// The document with the argument at `place` taken away, so that the
-    /// parameter holds its default again. The place ends at the parameter.
+    /// parameter holds its default again. The `Place` ends at the parameter.
     ///
     /// # Errors
     ///
-    /// When the place names no step, nothing in it, or a parameter that is not
+    /// When the `Place` names no step, no part of it, or a parameter that is not
     /// given.
     pub fn clear_argument(&self, place: &Place) -> Result<Self, EditError> {
         let (parent, last) = split(place)?;
@@ -126,18 +127,18 @@ impl Document {
     }
 
     /// The document with the option `parameter` of the call at `call` added,
-    /// set to what it starts with: the catalogue's first value for it, which
-    /// for a flag or a choice is the word that differs from its default and
+    /// set to its initial value: the catalogue's first value for it, which
+    /// for a Boolean or a choice is the word that differs from its default and
     /// that Polars allows beside the options already set, and for a list a
     /// list of one that is still to be given. An option that is already given
-    /// stays as it is. The call is the step itself, or the start or a link of
-    /// an expression.
+    /// stays as it is. The call is the step itself, or the first call or a
+    /// method of an expression.
     ///
     /// # Errors
     ///
-    /// When the place names no call, `parameter` is not one of its entry's,
-    /// Polars refuses every word the option could start with, or it starts with
-    /// nothing a document holds, as text that is still to be typed does
+    /// When the `Place` names no call, `parameter` is not one of its entry's,
+    /// Polars refuses every word the option could be set to, or its initial
+    /// value is no value a document holds, as a string still to be entered is
     /// ([`EditProblem::NeedsValue`]): give such an option its value with
     /// [`set_argument`](Self::set_argument).
     pub fn add_option(&self, call: &Place, parameter: &str) -> Result<Self, EditError> {
@@ -163,7 +164,7 @@ impl Document {
     /// The document with the value of `parameter` for the `item`th item of
     /// the parameter it follows set to `value`, for a parameter that holds one
     /// value for each item of another, as a sort's `descending` does for each
-    /// key. The call is the step itself, or the start or a link of an
+    /// key. The call is the step itself, or the first call or a method of an
     /// expression.
     ///
     /// The values of the other items stay as they were: those the parameter
@@ -173,7 +174,7 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// When the place names no call, `parameter` is not one of its entry's or
+    /// When the `Place` names no call, `parameter` is not one of its entry's or
     /// does not hold a value for each item, `item` is not one of the items,
     /// the parameter has no default to fill the others with, or the model
     /// refuses `value`.
@@ -201,20 +202,20 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// When the place names no list, `at` is past the end, or the model
-    /// refuses the item: it has the wrong kind.
+    /// When the `Place` names no list, `at` is out of bounds, or the model
+    /// refuses the item: it has the wrong type.
     pub fn insert_item(&self, list: &Place, at: usize, item: Value) -> Result<Self, EditError> {
         self.change_list(list, list, &Change::Insert { at, item })
     }
 
-    /// The document without the item at `item`, whose place ends at the item.
+    /// The document without the item at `item`, whose `Place` ends at the item.
     /// A parameter that holds one value for each item of the list, as a sort's
     /// `descending` does for each key, loses the value for it, where it holds a
     /// list.
     ///
     /// # Errors
     ///
-    /// When the place names no item.
+    /// When the `Place` names no item.
     pub fn remove_item(&self, item: &Place) -> Result<Self, EditError> {
         let (list, last) = split(item)?;
         let Segment::Item(at) = last else {
@@ -231,7 +232,7 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// When the place names no item, or `to` is not the position of an item.
+    /// When the `Place` names no item, or `to` is not the position of an item.
     pub fn move_item(&self, item: &Place, to: usize) -> Result<Self, EditError> {
         let (list, last) = split(item)?;
         let Segment::Item(at) = last else {
@@ -241,8 +242,8 @@ impl Document {
     }
 
     /// The document with a new test put into the list of conditions at `list`,
-    /// as the `at`th item: a comparison of a field and a value, each still to be
-    /// given, as a new filter starts with. Which comparison it starts as is the
+    /// as the `at`th item: a comparison of a column and a value, each still to be
+    /// given, as a new filter is added with. Which comparison it is added as is the
     /// catalogue's to say.
     ///
     /// # Errors
@@ -258,8 +259,8 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// When the place names no pairs, `at` is past the end, or the model
-    /// refuses the entry: a side has the wrong kind.
+    /// When the `Place` names no pairs, `at` is out of bounds, or the model
+    /// refuses the entry: a side has the wrong type.
     pub fn insert_entry(
         &self,
         pairs: &Place,
@@ -288,11 +289,11 @@ impl Document {
     }
 
     /// The document without the entry of pairs whose key or value is at
-    /// `entry`: the place ends at either.
+    /// `entry`: the `Place` ends at either.
     ///
     /// # Errors
     ///
-    /// When the place names no entry.
+    /// When the `Place` names no entry.
     pub fn remove_entry(&self, entry: &Place) -> Result<Self, EditError> {
         let (pairs, last) = split(entry)?;
         let (Segment::Key(at) | Segment::Value(at)) = last else {
@@ -325,7 +326,7 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// When the place names no entry, or `to` is not the position of an entry.
+    /// When the `Place` names no entry, or `to` is not the position of an entry.
     pub fn move_entry(&self, entry: &Place, to: usize) -> Result<Self, EditError> {
         let (pairs, last) = split(entry)?;
         let (Segment::Key(at) | Segment::Value(at)) = last else {
@@ -505,7 +506,7 @@ fn set_for_item(call: &Call, parameter: &str, item: usize, value: &Value) -> Res
     with_given(call, parameter, Some(Value::Many(values)))
 }
 
-/// The place without its last segment, and the last segment.
+/// The `Place` without its last segment, and the last segment.
 pub(super) fn split(place: &Place) -> Result<(Place, Segment), EditError> {
     let Some((last, before)) = place.path().split_last() else {
         return Err(wrong_place(place, Wanted::PartOfStep, Thing::Step));

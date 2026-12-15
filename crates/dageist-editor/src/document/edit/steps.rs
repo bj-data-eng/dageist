@@ -15,7 +15,7 @@ impl Document {
     /// so that it is the `at`th step, counted from zero, and the steps from
     /// there on follow it. `at` is the number of steps to add it at the end.
     ///
-    /// The step starts as the catalogue says a new step of `entry` does, on a
+    /// The step is added as the catalogue says a new step of `entry` is, on a
     /// table of the columns `frame` names and with the tables it names to
     /// bring in: see [`start_step`](crate::catalog::start_step). What it
     /// leaves to be given, an expression is a hole and any other argument is
@@ -25,8 +25,8 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// When `entry` is not in the catalogue or starts no step, `at` is past the
-    /// end, or the model refuses the start.
+    /// When `entry` is not in the catalogue or cannot be added as a step, `at` is
+    /// out of bounds, or the model refuses the new step.
     pub fn add_step(
         &self,
         at: usize,
@@ -53,15 +53,15 @@ impl Document {
     }
 
     /// The document with the step at `step` made a step of the entry `entry`
-    /// instead, started as [`add_step`](Self::add_step) starts one, and keeping
-    /// its identifier and its place in the list. What the step was given is
+    /// instead, set as [`add_step`](Self::add_step) sets one, and keeping
+    /// its identifier and its position in the list. What the step was given is
     /// not kept.
     ///
     /// # Errors
     ///
-    /// When the place names no step, or one by an identifier it no longer has,
-    /// `entry` is not in the catalogue or starts no step, or the model refuses
-    /// the start.
+    /// When the `Place` names no step, or one by an identifier it no longer has,
+    /// `entry` is not in the catalogue or cannot be added as a step, or the model
+    /// refuses the new step.
     pub fn swap_step(
         &self,
         step: &Place,
@@ -82,7 +82,7 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// When the place names no step, or one by an identifier it no longer has.
+    /// When the `Place` names no step, or one by an identifier it no longer has.
     pub fn remove_step(&self, step: &Place) -> Result<Self, EditError> {
         let (index, _) = self.step_named(step)?;
         let mut steps = self.steps().to_vec();
@@ -96,7 +96,7 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// When the place names no step, or one by an identifier it no longer has,
+    /// When the `Place` names no step, or one by an identifier it no longer has,
     /// or `to` is not the position of a step.
     pub fn move_step(&self, step: &Place, to: usize) -> Result<Self, EditError> {
         let (index, _) = self.step_named(step)?;
@@ -128,7 +128,7 @@ impl Document {
 }
 
 /// The entry with the identifier `id`, which the error names `place` for when
-/// the catalogue has none.
+/// the catalogue has no such entry.
 pub(super) fn entry_named(id: &str, place: &Place) -> Result<&'static Entry, EditError> {
     dageist_catalog::entry(id)
         .ok_or_else(|| EditError::new(place.clone(), EditProblem::UnknownEntry(id.to_owned())))

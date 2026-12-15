@@ -1,5 +1,5 @@
 //! The editing of a document: see the documentation of [`Document`](super::Document) for what
-//! each edit is and how a place names where it is made.
+//! each edit is and how a `Place` names where it is made.
 
 mod arguments;
 mod chains;
@@ -17,7 +17,7 @@ use super::model::{Document, Step};
 use path::{Fault, Leaf, rebuild_call};
 
 impl Document {
-    /// The step `place` names, and where it is. The place names a step by its
+    /// The step `place` names, and where it is. The `Place` names a step by its
     /// number, and by its identifier too when it has one, which must be the
     /// identifier of the step there.
     fn step_named(&self, place: &Place) -> Result<(usize, &Step), EditError> {
@@ -55,8 +55,8 @@ impl Document {
     /// applied where the first `walk` segments of its way end. An error is for
     /// `place`.
     ///
-    /// A way that starts with a link goes into that link of a step that groups, and any other
-    /// way into the step's own call.
+    /// A way that begins with a `Segment::Link` goes into that call of a step that groups, and any
+    /// other way into the step's own call.
     fn edited_at(&self, place: &Place, walk: usize, leaf: &Leaf<'_>) -> Result<Self, EditError> {
         let (index, step) = self.step_named(place)?;
         let way = place.path().get(..walk).unwrap_or_default();
