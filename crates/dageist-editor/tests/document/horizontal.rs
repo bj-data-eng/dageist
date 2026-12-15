@@ -257,7 +257,7 @@ fn three_expressions_of_one_class_meet_as_a_pair_and_of_more_classes_are_not_kno
 }
 
 #[test]
-fn a_numeric_literal_without_an_explicit_dtype_leaves_what_the_call_meets_in_unsaid() {
+fn a_numeric_literal_without_an_explicit_dtype_leaves_the_supertype_unsaid() {
     // The tables hold no class for it beside another expression, so the walk does not guess.
     let open = selecting("polars.sum_horizontal", vec![whole(1), field("a")]);
     assert_eq!(open.refusal(), None);
