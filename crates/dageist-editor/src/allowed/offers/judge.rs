@@ -695,7 +695,22 @@ pub(super) fn judge(
                 && chosen.among_others == 0
                 && *rule == Rule::HavingCastsToBoolean)
         }) {
-        Ending::Refused(rule_refusal(rule))
+        // The dtype judged is the case's; what the case does not show is how many predicates
+        // stand beside a `having` predicate, which the rule reads.
+        Ending::Refused(
+            if rule == Rule::HavingCastsToBoolean && chosen.among_others > 0 {
+                rule_refusal_because(
+                    rule,
+                    &format!(
+                        "beside {} other predicate{}",
+                        chosen.among_others,
+                        if chosen.among_others == 1 { "" } else { "s" }
+                    ),
+                )
+            } else {
+                rule_refusal(rule)
+            },
+        )
     } else if let Some(refusal) = count_refusal(place.context, shape) {
         Ending::Refused(refusal)
     } else if let Some(read) = &read {

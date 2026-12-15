@@ -11,7 +11,7 @@ use crate::allowed;
 use crate::document::model::admitted_entry;
 use dageist_catalog::allowed::{
     Count, Inner, Outer, Representative, Shape, broadcasts, refusal_of_a_connected_list,
-    rule_forbids_a_range_that_cannot_be_made, rule_refusal,
+    rule_forbids_a_range_that_cannot_be_made, rule_refusal, rule_refusal_because,
 };
 use dageist_catalog::{Applies, AsManyAs, Counting, Entry, Kind};
 use dageist_engine_contract::polars::QuestionContext;
@@ -164,8 +164,9 @@ impl Walker<'_> {
                 if !(given.known && given.reliable && meets_receiver(entry, name, given)) {
                     continue;
                 }
-                met = meet(met, (given.shape, given.count))
-                    .ok_or_else(|| rule_refusal(Rule::ValuesMeetInCount))?;
+                met = meet(met, (given.shape, given.count)).ok_or_else(|| {
+                    rule_refusal_because(Rule::ValuesMeetInCount, &format!("`{name}`"))
+                })?;
             }
             Ok(met)
         };
@@ -246,6 +247,10 @@ impl Walker<'_> {
                 Some(Value::Choice(word)) if word == "explode" => {
                     Ok((Shape::Counted, Count::NotKnown))
                 }
+                Some(Value::Choice(word)) => Err(rule_refusal_because(
+                    Rule::WindowInputIsNotCounted,
+                    &format!("`mapping_strategy=\"{word}\"`"),
+                )),
                 _ => Err(rule_refusal(Rule::WindowInputIsNotCounted)),
             };
         }

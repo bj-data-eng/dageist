@@ -129,16 +129,18 @@ pub(super) fn by_rules(
     }
     // An array of an element stored as another dtype is not cut as an array.
     if let After::Value { dtype, .. } = place.after
-        && let Some((rule, said)) =
+        && let Some((rule, _)) =
             forbids_an_array_cut_of(id, chosen.options, &dtype.example_dtype())
     {
-        return Some(rule_refusal_because(rule, &said));
+        // The inner dtype at fault is the receiver's, which the case shows.
+        return Some(rule_refusal(rule));
     }
     // What Polars panics on is refused before it is asked, in words that say what the element lacks.
     if let After::Value { dtype, .. } = place.after
-        && let Some((rule, said)) = forbids_receiver(id, &dtype.example_dtype())
+        && let Some((rule, _)) = forbids_receiver(id, &dtype.example_dtype())
     {
-        return Some(rule_refusal_because(rule, &said));
+        // The dtype at fault is the receiver's, which the case shows.
+        return Some(rule_refusal(rule));
     }
     // What Polars deprecates in an argument is refused before it is asked, in the words of its rule:
     // a collection nested as deeply as the value `is_in` follows.
