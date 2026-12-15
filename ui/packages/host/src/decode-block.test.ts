@@ -236,7 +236,9 @@ describe('a block of the wrong shape', () => {
     const refused = refusal(frameOf({ numbers: ['1', '2', '3'], report: 'r' }, numbers), ['a']);
 
     expect(refused.path).toBe('$.arrow.columns[0]');
-    expect(refused.problem).toMatch(/^must be a string column, not of the Arrow type with the id /u);
+    expect(refused.problem).toMatch(
+      /^must be a string column, not of the Arrow type with the id /u,
+    );
   });
 
   it('is refused when it has other rows than the header has numbers', () => {

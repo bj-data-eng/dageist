@@ -148,10 +148,7 @@ export function readFields(value: unknown, path: string, names: readonly string[
   }
   for (const name of Object.keys(value)) {
     if (!names.includes(name)) {
-      throw new DecodeError(
-        path,
-        `has the key ${JSON.stringify(name)}, which the contract lacks`,
-      );
+      throw new DecodeError(path, `has the key ${JSON.stringify(name)}, which the contract lacks`);
     }
   }
   return value;
