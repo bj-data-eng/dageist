@@ -415,6 +415,29 @@ describe('a step with a parameter that is not set', () => {
   });
 });
 
+describe('a step that is incomplete at a place that names no parameter', () => {
+  const incomplete = decodeRun(incompleteFixture);
+  const run = prepareRun(named('sort', 'later', 'after'), {
+    ...incomplete,
+    steps: incomplete.steps.map((step) =>
+      step.outcome.status === 'incomplete'
+        ? {
+            ...step,
+            outcome: { ...step.outcome, place: { ...step.outcome.place, path: [] } },
+          }
+        : step,
+    ),
+  });
+
+  it('is said to have an argument that is not set', () => {
+    expect(stepOf(run, 'later').problem).toBe('An argument of the step is not set.');
+  });
+
+  it('says of the step after it that an argument of the step is not set', () => {
+    expect(stepOf(run, 'after').problem).toBe('Not run: an argument of step 2 is not set.');
+  });
+});
+
 describe('the summary the engine wrote of the steps', () => {
   it('is shown for each step the report is of', () => {
     expect(stepOf(prepared, 'sort').summary).toBe('by document_id, timestamp');
