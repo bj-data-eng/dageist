@@ -261,8 +261,10 @@ export function App(): React.JSX.Element {
         {host === null || editing === null ? (
           <Panel
             mark="ƒx"
-            title="Steps"
-            details={[host === null ? status.text : 'Waiting for the main window…']}
+            title={host === null ? 'Host not connected' : 'Waiting for the main window'}
+            details={[
+              host === null ? status.text : 'The main window chooses the transform to edit.',
+            ]}
           >
             {null}
           </Panel>
@@ -361,8 +363,12 @@ export function App(): React.JSX.Element {
               {host === null || editing === null ? (
                 <Panel
                   mark="ƒx"
-                  title="Transform"
-                  details={[host === null ? status.text : 'The graph has no transform yet.']}
+                  title={host === null ? 'Host not connected' : 'No transform in the graph'}
+                  details={[
+                    host === null
+                      ? status.text
+                      : 'Add a transform node on the canvas to edit its steps.',
+                  ]}
                 >
                   {null}
                 </Panel>
