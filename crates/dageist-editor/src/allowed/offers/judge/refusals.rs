@@ -82,7 +82,10 @@ pub(super) fn by_rules(
     }
     // A width Polars cannot write the zeros of is refused before it is asked: it panics on it.
     if let Some(asked) = chosen.zfill_too_wide {
-        return Some(rule_refusal_because(Rule::ZfillWidthFits, &asked));
+        return Some(rule_refusal_because(
+            Rule::ZfillWidthFits,
+            &format!("`length={}`", asked.requested()),
+        ));
     }
     // A week mask that is not seven flags, or has no day on, is refused whatever the dates are.
     if let Some((rule, said)) = chosen.week_mask {

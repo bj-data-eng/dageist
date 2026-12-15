@@ -97,7 +97,9 @@ pub fn nanosecond_refusal(parts: &Parts) -> Option<String> {
     ];
     let known = [year, month, day, hour, minute, second, microsecond];
     if known.iter().any(Option::is_none) {
-        return Some("a part is not a literal".to_owned());
+        return Some(
+            "a part is not an integer or float literal without an explicit dtype".to_owned(),
+        );
     }
     // A part that is null makes a null, and no panic.
     let [

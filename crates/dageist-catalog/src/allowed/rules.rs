@@ -376,7 +376,7 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // another; the streaming engine panics where it reads the fill, in some contexts only, so
         // the rule holds in every context.
         Rule::MomentIsNotShiftedInAnOpenNumber => {
-            "An integer or float literal given as `fill_value` of `shift` on a `Date`, `Datetime`, `Duration` or `Time` expression must have an explicit dtype. Give it one, as `pl.lit(1, dtype=pl.Int64)` does, or remove `fill_value`."
+            "An integer or float literal, or an expression of such literals, given as `fill_value` of `shift` on a `Date`, `Datetime`, `Duration` or `Time` expression must have an explicit dtype. Give it one, or remove `fill_value`."
         }
         // Polars reads the Struct as the bound of the literal through a kernel that borrows the
         // literal's Series from it, and panics, in the in-memory and the streaming engine, where
@@ -406,17 +406,21 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
             "`dtype` of `str.strptime` must be `Date`, `Datetime` or `Time`. Set it to one of them."
         }
         // Polars compiles such a format before it reads a row and refuses it whether the table has
-        // rows or not, in the in-memory and the streaming engine. It compiles no format read as a
-        // Time, nor one with exact=False, whose strings the rows decide.
+        // rows or not, in the in-memory and the streaming engine. It compiles no format for a Time,
+        // nor one with exact=False, whose strings the rows decide. `%k` and `%l` count as hours.
         Rule::TimeFormatIsReadable => {
-            "A `format` for a `Date` or `Datetime` with `exact=True` must hold an hour and a minute directive together or neither, `%S` only with an hour, and `%I` and `%p` together or neither. Add the missing directive."
+            "A `format` for a `Date` or `Datetime` with `exact=True` must hold an hour and a minute directive together or neither, `%S` only with an hour, and `%I` or `%l` with `%p` or `%P` or neither. Add the missing directive."
         }
         // Polars parses the duration string at schema resolution and refuses one it cannot parse,
-        // one too large and one that rounds to zero in the time unit. `dt.round` of a naive or UTC
+        // and each method refuses what it cannot use: a negative `every` of `dt.truncate` and
+        // `dt.round`, a `window_size` that is not strictly positive, and a `Date` cut by days and
+        // hours together. A duration whose length Int64 nanoseconds cannot hold is refused before
+        // Polars is asked, as Polars adds its amounts up unchecked. `dt.round` of a naive or UTC
         // Datetime divides by `every` in the time unit and panics at execution where it is zero,
-        // which an `every` that is not a literal may be.
+        // so a zero length is refused there, and an `every` that is not a literal, which may be
+        // zero. A zero length elsewhere, as `dt.offset_by("0d")`, is allowed.
         Rule::DurationIsValid => {
-            "A duration must be a valid duration string, such as `1d` or `2h30m`, non-zero and in bounds in the time unit; `every` of `dt.round` on a naive or UTC `Datetime` must be a literal. Correct it."
+            "A duration must be a valid duration string, such as `1d` or `2h30m`, in bounds and accepted by its method; `every` of `dt.round` on a naive or UTC `Datetime` must be a literal not 0 in the time unit. Correct it."
         }
         // Polars reads y as numeric and overflows its stack at execution where a row of the Struct
         // holds a value, which ends the process in the in-memory and the streaming engine, whatever
@@ -459,7 +463,7 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // has no rows, which the rule refuses as well, since a naive result gives a later step
         // nothing to read.
         Rule::TimeZoneIsValid => {
-            "`time_zone` must be an IANA time zone such as `Europe/London` or a fixed offset such as `+01:00`; `*` in `str.to_datetime` needs an offset directive such as `%z` in `format`. Correct it, or add `%z`."
+            "`time_zone` must be an IANA time zone such as `Europe/London` or a whole-hour offset such as `+01:00`; `*` in `str.to_datetime` needs an offset directive such as `%z` in `format`. Correct it, or add `%z`."
         }
         // Python builds the list as the one value of a Series of that dtype and refuses a scalar
         // dtype, such as Int64 or String, before Polars is asked, whatever the elements, in the
@@ -536,7 +540,7 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // is filled with a value of another time zone. The bounds of a range may not be naive
         // beside time-zone-aware either.
         Rule::MomentsShareAZone => {
-            "`Datetime` operands that meet, as in a comparison, a difference, a fill, a `when` or the bounds of a range, must have one time zone. Convert them to one with `dt.convert_time_zone` or `dt.replace_time_zone`."
+            "The `Datetime` operands of one operation, such as a comparison, difference, fill, `when`, list or range bounds, must have one time zone. Convert them with `dt.convert_time_zone` or `dt.replace_time_zone`."
         }
         // Polars reads the parameter as one value, and cannot tell before execution that a value a
         // method such as `head` selects is one; an aggregation it can tell is one.
@@ -550,9 +554,11 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         }
         // Polars builds the value with chrono and unwraps a conversion that Int64 nanoseconds
         // cannot hold, so it panics at execution on a value out of those bounds, in every build;
-        // parts that are not literals may make one, which the rule cannot read.
+        // parts that are not integer or float literals without an explicit dtype may make one,
+        // which the rule cannot read. Int64 nanoseconds hold values from
+        // 1677-09-21 00:12:43.145224192 to 2262-04-11 23:47:16.854775807, which the clause names.
         Rule::NanosecondMomentIsHeld => {
-            "With `time_unit=\"ns\"`, `pl.datetime` takes literal parts only, and it and `pl.datetime_range` must give values from 1677-09-21 00:12:43.145224192 to 2262-04-11 23:47:16.854775807. Set `time_unit` to `us` or `ms`."
+            "With `time_unit=\"ns\"`, the parts of `pl.datetime` must be integer or float literals without an explicit dtype, and the values of it and `pl.datetime_range` must be in bounds for `ns`. Set `time_unit` to `us` or `ms`."
         }
         // Polars reads such a format with its own parser, which starts at 1 January of the year 1
         // and sets the year only for %Y and %y. Int64 nanoseconds cannot hold the year 1: a build
@@ -560,7 +566,7 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // memory and the streaming engine. A format Polars hands to chrono, as one with %.f or %j,
         // and exact=False, need no such year.
         Rule::NanosecondMomentHasAYear => {
-            "A `format` for a `Datetime` in `ns` with `exact=True`, whose directives are only of the day, the month and the clock, must hold `%Y` or `%y`. Add `%Y`, or set the time unit to `us` or `ms`."
+            "A `format` for a `Datetime` in `ns` with `exact=True` must not use only directives among `%d %m %b %B %H %M %S %R %T %X %3f %6f %9f`, with no `%Y` or `%y`. Add `%Y`, or set `time_unit` to `us` or `ms`."
         }
         // Polars writes the zeros through a 16-bit formatting width and panics where the padding,
         // the length less that of the string, exceeds it, in every build. The rule holds the
