@@ -125,7 +125,7 @@ mod tests {
     }
 
     #[test]
-    fn a_parameter_is_read_as_its_dtype() {
+    fn a_parameter_is_parsed_as_its_dtype() {
         let shown =
             |dtype, text| parameter_value(dtype, text).map(|value| value.value().to_string());
         assert_eq!(shown("Int64", " 12 ").as_deref(), Ok("12"));

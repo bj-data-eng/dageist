@@ -141,7 +141,7 @@ mod tests {
     }
 
     #[test]
-    fn a_payload_that_is_text_is_the_panics_message() {
+    fn a_payload_that_is_a_string_is_the_panics_message() {
         assert_eq!(text_of(&"literal"), "literal");
         assert_eq!(text_of(&String::from("formatted")), "formatted");
         assert_eq!(text_of(&7_u8), NO_TEXT);

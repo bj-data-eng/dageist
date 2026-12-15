@@ -1271,7 +1271,7 @@ fn full_credit(epoch: Epoch, deadline: Instant, settlement: Option<SettlementSco
 }
 
 #[test]
-fn the_memory_has_a_place_beside_the_outstanding_requests_and_is_open_once() {
+fn the_memory_has_a_slot_beside_the_outstanding_requests_and_is_open_once() {
     let epoch = Epoch::new(1).unwrap();
     let limit = u64::try_from(MAX_OUTSTANDING_REQUESTS).unwrap();
     let now = Instant::now();

@@ -88,7 +88,7 @@ mod tests {
     use dageist_engine_contract::{ScalarValue, TimeZonePolicy};
 
     #[test]
-    fn an_untyped_literal_reports_the_dtype_of_its_own_schema() {
+    fn a_literal_without_an_explicit_dtype_reports_the_dtype_of_its_own_schema() {
         for (literal, dtype) in [
             (LiteralValue::Integer(i64::from(i32::MAX)), Dtype::Int32),
             (LiteralValue::Integer(i64::from(i32::MAX) + 1), Dtype::Int64),
