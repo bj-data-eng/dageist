@@ -1798,15 +1798,15 @@ expressions meet in. Where the values of a pivot's group make the struct the wal
 and the grid names the call there as one it cannot tell.
 
 `sum_horizontal` of a list, an array or a struct fills the nulls it skips where it ignores them, which Polars refuses
-("fill null strategy not yet supported") only where the values hold a null: the tables measure a column of rows that
-do, and the grid names the one value and the first row of a column on a table whose rows hold none
-([#258](https://github.com/bj-data-eng/dageist/issues/258)). A sum that does not ignore nulls fills none and takes
-them, which the walk allows where the call sets `ignore_nulls` to false, as the tables measured the default only.
-Polars resolves the mean of one decimal to a float and gives the decimal in its rows, a disagreement of its own that the
-tables record as a refusal of the rows. In the predicate of a filter Polars reads the dtype of an `all_horizontal` or an
-`any_horizontal` of numbers before it
-casts them, and refuses it, where it takes the same call under a condition: the walk allows the call wherever it
-stands, and the grid names the disagreement ([#292](https://github.com/bj-data-eng/dageist/issues/292)).
+("fill null strategy not yet supported") only where the values hold a null: the tables measure a column of rows that do,
+and the grid names the one value and the first row of a column on a table whose rows hold none
+([#258](https://github.com/bj-data-eng/dageist/issues/258)). A sum that does not ignore nulls fills none and takes them,
+which the walk allows where the call sets `ignore_nulls` to false, as the tables measured the default only. Polars
+resolves the mean of one decimal to a float and gives the decimal in its rows, a disagreement of its own that the tables
+record as a refusal of the rows. In the predicate of a filter Polars reads the dtype of an `all_horizontal` or an
+`any_horizontal` of numbers before it casts them, and refuses it, where it takes the same call under a condition: the
+walk allows the call wherever it stands, and the grid names the disagreement
+([#292](https://github.com/bj-data-eng/dageist/issues/292)).
 
 ### Statistics Of Two Expressions, And The Methods That Change The Length
 
@@ -1916,16 +1916,15 @@ aggregate or any other expression is not, and the count is then not known.
   to an unsigned integer and refuses it with "unable to extract length", whether what it slices is a column, a range or
   a repeat, or a value of literals alone, as `lit(5).head(-2)` is. The offsets counted from the end, such as
   `slice(-2)`, run. The rule `range-is-valid` says it, whose statement covers ranges, `repeat` and `length >= 0`.
-- The `Date`, `Datetime` and `Time` values of `date_range`, `datetime_range` and `time_range` are counted by Polars,
-  which the engine asks with the literal arguments, as it asks of a duration: how many months fit between two dates, the
-  last day of a month, a clock put back or forward in a time zone and a range counted in nanoseconds are Polars' to say.
-  A range of more than a million values is not asked, and its count is not known. An interval whose amounts add up to
-  more than an `i64` of nanoseconds is refused before Polars is asked, in every build, as [an entered duration
+- The `Date`, `Datetime` and `Time` values of `date_range`, `datetime_range` and `time_range` are counted by Polars, which
+  the engine asks with the literal arguments, as it asks of a duration: how many months fit between two dates, the last day
+  of a month, a clock put back or forward in a time zone and a range counted in nanoseconds are Polars' to say. A range of
+  more than a million values is not asked, and its count is not known. An interval whose amounts add up to more than an
+  `i64` of nanoseconds is refused before Polars is asked, in every build, as [an entered duration
   is](#how-an-entered-string-is-read). A build of Polars with debug assertions asserts on a range of days in a zone that
-  crosses the clocks going forward, which
-  the release builds. The engine does not catch that panic itself, and it cannot tell such a range
-  from another without asking Polars, so a worker built with debug assertions answers it as "Polars panicked" and one built
-  as the release is does not; the grid of range counts names it for the builds that assert.
+  crosses the clocks going forward, which the release builds. The engine does not catch that panic itself, and it cannot
+  tell such a range from another without asking Polars, so a worker built with debug assertions answers it as "Polars
+  panicked" and one built as the release is does not; the grid of range counts names it for the builds that assert.
 
   Polars panics, in every build, on more ranges before it makes a value, which the engine refuses, from
   what its source does with them, each in its own words: a range of intervals that need the calendar, the
@@ -2088,9 +2087,9 @@ it:
   its own, for a call that ends its process cannot be asked in the test's; the keys of a window are those of the
   catalogue's calls that make a count of values, its functions those the catalogue's calls that keep or take one value
   of a numeric literal, and every call that finishes a group by follows the window of its condition or its keys. The
-  second grid of the first module holds the
-  window in the condition of `having`; `window_keys` holds the keys Polars gives to the values of the same keys made a
-  column by a select, which is how it shows that a key's values are ones Polars never wrote.
+  second grid of the first module holds the window in the condition of `having`; `window_keys` holds the keys Polars
+  gives to the values of the same keys made a column by a select, which is how it shows that a key's values are ones
+  Polars never wrote.
 
 What each of these refuses is held to Polars by a grid in
 [`crates/dageist-polars/fuzz/tests/grids/`](../crates/dageist-polars/fuzz/tests/grids/main.rs): the width and the count, at
@@ -2264,19 +2263,18 @@ of `name` renames (a Polars bug candidate, [#292](https://github.com/bj-data-eng
 
 ### The Steps That Slice And Number A Table
 
-Thirty-seven more steps of a lazy frame are in the family Steps beside `filter`, `sort` and `rename`, each
-under Polars' own name: `reverse`, `head`, `limit`, `tail`, `slice`, `first`, `last` and `gather_every`
-keep some of the rows, `top_k` and `bottom_k` keep the rows whose keys rank highest or lowest, `unique` keeps each
-different row once, `clear` keeps the schema and holds no row or rows of nulls, `drop` removes columns, `drop_nulls` and `drop_nans` drop the rows that hold a
-null or a NaN, `fill_nan` fills the NaN of the floating-point columns, `fill_null` fills the nulls of the columns it
-picks, `shift` moves every column down or up, `cast` casts columns to other dtypes, `explode` turns the elements of a
-list or an array into rows, `unnest` turns the fields of a struct into columns, `unpivot` turns columns into rows of a
-name and a value, `remove` removes the rows that every predicate is true of, `gather` takes the rows at indices,
-`select_seq` and `with_columns_seq` are `select` and `with_columns` that run their expressions one after another, and
-`with_row_index` puts a count of
-the rows first, and the ten frame aggregates `max`, `min`, `mean`, `median`, `sum`, `std`, `var`, `quantile`,
-`null_count` and `count` reduce every column to one value. They are built as Python Polars 2.2.0 builds them, and
-the hints are where the plain words go.
+Thirty-seven more steps of a lazy frame are in the family Steps beside `filter`, `sort` and `rename`, each under
+Polars' own name: `reverse`, `head`, `limit`, `tail`, `slice`, `first`, `last` and `gather_every` keep some of the
+rows, `top_k` and `bottom_k` keep the rows whose keys rank highest or lowest, `unique` keeps each different row once,
+`clear` keeps the schema and holds no row or rows of nulls, `drop` removes columns, `drop_nulls` and `drop_nans` drop
+the rows that hold a null or a NaN, `fill_nan` fills the NaN of the floating-point columns, `fill_null` fills the
+nulls of the columns it picks, `shift` moves every column down or up, `cast` casts columns to other dtypes, `explode`
+turns the elements of a list or an array into rows, `unnest` turns the fields of a struct into columns, `unpivot`
+turns columns into rows of a name and a value, `remove` removes the rows that every predicate is true of, `gather`
+takes the rows at indices, `select_seq` and `with_columns_seq` are `select` and `with_columns` that run their
+expressions one after another, and `with_row_index` puts a count of the rows first, and the ten frame aggregates
+`max`, `min`, `mean`, `median`, `sum`, `std`, `var`, `quantile`, `null_count` and `count` reduce every column to one
+value. They are built as Python Polars 2.2.0 builds them, and the hints are where the plain words go.
 
 A step's result is a table, so the number of its rows is not stated before execution, as it is for
 the methods of an expression that give as many values as the data decide: the engine reads the
@@ -2473,16 +2471,15 @@ changes the dtypes of the table as Polars resolves them.
   as stricter than Polars where there are no rows, by design. `columns` and `more_columns` are one union of names, so a
   name written twice is one column, and a list of no column, with none in `more_columns`, is refused by Polars at schema
   resolution with `no columns provided in explode`, whatever the rows, which the rule `explode-takes-a-column` refuses.
-  That the columns exploded together hold lists of one
-  length on each row is what the rows decide, and the grid names it with a `Known` line.
+  That the columns exploded together hold lists of one length on each row is what the rows decide, and the grid names it
+  with a `Known` line.
 - `unnest` takes `columns`, `more_columns` and the `separator`. A column of the step is a struct, which Polars refuses
-  otherwise at schema resolution (`unnest-takes-structs`), and its fields become columns at its position, named by the
-  field, or by the name of the struct, the separator and the field where a separator is given. A name that is made
-  twice, as a field named as another column the step keeps or as a field of another struct, passes schema resolution as
-  it is and is refused at execution, whatever the rows, so the rule `unnest-fields-meet-no-column` refuses it. Where
-  `columns` is left out every struct of the table is unnested, and where it
-  is a list of no column, with none in `more_columns`, none is. As for `explode`, the names of `columns` and `more_columns` are
-  one union.
+  otherwise at schema resolution (`unnest-takes-structs`), and its fields become columns at its position, named by the field,
+  or by the name of the struct, the separator and the field where a separator is given. A name that is made twice, as a field
+  named as another column the step keeps or as a field of another struct, passes schema resolution as it is and is refused at
+  execution, whatever the rows, so the rule `unnest-fields-meet-no-column` refuses it. Where `columns` is left out every struct
+  of the table is unnested, and where it is a list of no column, with none in `more_columns`, none is. As for `explode`, the
+  names of `columns` and `more_columns` are one union.
 - `unpivot` takes `on`, `index`, `variable_name`, `value_name`. The two names it gives are `variable` and `value` where it
   is given none, and are two names that no column of the table has, whether the step reads it as `on`, as `index` or leaves it
   out, which Polars refuses with `duplicate column name` at schema resolution (`unpivot-names-meet-no-column`). The
