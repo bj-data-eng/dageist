@@ -33,6 +33,7 @@ export type {
   BlockRequest,
   BlockView,
   CatalogueView,
+  CaseView,
   CauseView,
   ChangeView,
   ChoiceView,

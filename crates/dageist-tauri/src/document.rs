@@ -1052,7 +1052,7 @@ fn prepared_state(
     let join = matches!(read, PreparedRead::Report { join: true });
     let cached = if let Some(input) = request.ready(workspace.preparations(), join) {
         match input.run(document, &Inputs::new(), engine) {
-            Ok(report) => Some(RunView::of_report(&report)),
+            Ok(report) => Some(RunView::of_report(&report, document)),
             Err(RunError::Engine(error))
                 if matches!(read, PreparedRead::Report { .. }) && error.is_worth_asking_again() =>
             {
@@ -1072,7 +1072,10 @@ fn prepared_state(
         let (bindings, stage) = crate::node::bindings_cached(snapshot, request.target(), engine)?;
         let seed = request.seed(attempt, &bindings, engine)?;
         let run = if let Some(seed) = &seed {
-            RunView::of_report(&seed.input().run(document, &bindings.inputs, engine)?)
+            RunView::of_report(
+                &seed.input().run(document, &bindings.inputs, engine)?,
+                document,
+            )
         } else {
             crate::node::run_view(document, &bindings, engine)?
         };

@@ -18,7 +18,10 @@
               "by": "polars",
               "stage": "rows"
             },
-            "reason": "invalid series dtype: expected `String`, got `f64` for series with name `b`"
+            "reason": "invalid series dtype: expected `String`, got `f64` for series with name `b`",
+            "statement": null,
+            "detail": null,
+            "polars": "invalid series dtype: expected `String`, got `f64` for series with name `b`"
           }
         }
       }

@@ -26,6 +26,7 @@ dageist = { path = "../..", version = "=0.1.0" }
 dageist-editor = { path = "../dageist-editor", version = "=0.1.0" }
 dageist-polars = { path = "../dageist-polars", version = "=0.1.0", optional = true }
 dageist-graph = { path = "../dageist-graph", version = "=0.1.0" }
+dageist-text = { path = "../dageist-text", version = "=0.1.0" }
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.151"
 tauri = "=2.12.7"
@@ -43,6 +44,4 @@ dageist-fuzz = { path = "../dageist-fuzz", features = ["property"] }
 polars = { path = "../../vendor/polars/crates/polars", default-features = false }
 # The timing corpus, which the host's graph tests read as a workspace's files.
 dageist-test-support = { path = "../dageist-test-support" }
-# Writes each document of the corpus of step documents as text and reads it back.
-dageist-text = { path = "../dageist-text" }
 tauri = { version = "=2.12.7", features = ["test"] }

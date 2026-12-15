@@ -108,6 +108,9 @@ fn refusal(source: RefusalSourceView) -> RefusalView {
     RefusalView {
         source,
         reason: "why".to_owned(),
+        statement: None,
+        detail: None,
+        polars: None,
     }
 }
 
@@ -156,6 +159,7 @@ fn outcomes() -> Vec<OutcomeView> {
         Refused => [OutcomeView::Refused {
             place: here(),
             cause: CauseView::Polars { reason: String::new() },
+            case: None,
         }],
         Incomplete => [OutcomeView::Incomplete { place: here() }],
         NotRun => [OutcomeView::NotRun { blocked_by: String::new() }],
@@ -240,7 +244,7 @@ fn states() -> Vec<Value> {
     for outcome in outcomes() {
         // A refusal has one state for each cause: its words are the cause's.
         let held: Vec<(Option<String>, OutcomeView)> = match outcome {
-            OutcomeView::Refused { place, .. } => causes()
+            OutcomeView::Refused { place, case, .. } => causes()
                 .into_iter()
                 .map(|cause| {
                     (
@@ -248,6 +252,7 @@ fn states() -> Vec<Value> {
                         OutcomeView::Refused {
                             place: place.clone(),
                             cause,
+                            case: case.clone(),
                         },
                     )
                 })

@@ -1880,7 +1880,10 @@
                         "by": "rule",
                         "rule": "condition-predicate-is-boolean"
                       },
-                      "reason": "a condition's predicate must be Boolean"
+                      "reason": "a condition's predicate must be Boolean",
+                      "statement": "a condition's predicate must be Boolean",
+                      "detail": null,
+                      "polars": null
                     }
                   }
                 }
@@ -1948,7 +1951,10 @@
                         "by": "rule",
                         "rule": "condition-predicate-is-boolean"
                       },
-                      "reason": "a condition's predicate must be Boolean"
+                      "reason": "a condition's predicate must be Boolean",
+                      "statement": "a condition's predicate must be Boolean",
+                      "detail": null,
+                      "polars": null
                     }
                   }
                 }
@@ -2876,7 +2882,10 @@
                         "by": "rule",
                         "rule": "condition-predicate-is-boolean"
                       },
-                      "reason": "a condition's predicate must be Boolean"
+                      "reason": "a condition's predicate must be Boolean",
+                      "statement": "a condition's predicate must be Boolean",
+                      "detail": null,
+                      "polars": null
                     }
                   }
                 }
@@ -2944,7 +2953,10 @@
                         "by": "rule",
                         "rule": "condition-predicate-is-boolean"
                       },
-                      "reason": "a condition's predicate must be Boolean"
+                      "reason": "a condition's predicate must be Boolean",
+                      "statement": "a condition's predicate must be Boolean",
+                      "detail": null,
+                      "polars": null
                     }
                   }
                 }
@@ -3706,7 +3718,10 @@
                         "by": "rule",
                         "rule": "condition-predicate-is-boolean"
                       },
-                      "reason": "a condition's predicate must be Boolean"
+                      "reason": "a condition's predicate must be Boolean",
+                      "statement": "a condition's predicate must be Boolean",
+                      "detail": null,
+                      "polars": null
                     }
                   }
                 }
@@ -3774,7 +3789,10 @@
                         "by": "rule",
                         "rule": "condition-predicate-is-boolean"
                       },
-                      "reason": "a condition's predicate must be Boolean"
+                      "reason": "a condition's predicate must be Boolean",
+                      "statement": "a condition's predicate must be Boolean",
+                      "detail": null,
+                      "polars": null
                     }
                   }
                 }
@@ -3796,7 +3814,10 @@
                         "by": "rule",
                         "rule": "condition-predicate-is-boolean"
                       },
-                      "reason": "a condition's predicate must be Boolean"
+                      "reason": "a condition's predicate must be Boolean",
+                      "statement": "a condition's predicate must be Boolean",
+                      "detail": null,
+                      "polars": null
                     }
                   }
                 }
@@ -3979,7 +4000,10 @@
                         "by": "rule",
                         "rule": "condition-predicate-is-boolean"
                       },
-                      "reason": "a condition's predicate must be Boolean"
+                      "reason": "a condition's predicate must be Boolean",
+                      "statement": "a condition's predicate must be Boolean",
+                      "detail": null,
+                      "polars": null
                     }
                   }
                 }
@@ -4055,7 +4079,10 @@
                         "by": "rule",
                         "rule": "condition-predicate-is-boolean"
                       },
-                      "reason": "a condition's predicate must be Boolean"
+                      "reason": "a condition's predicate must be Boolean",
+                      "statement": "a condition's predicate must be Boolean",
+                      "detail": null,
+                      "polars": null
                     }
                   }
                 }
@@ -4795,7 +4822,10 @@
                         "by": "rule",
                         "rule": "pivot-aggregate-gives-one-value"
                       },
-                      "reason": "a pivot's aggregate must give one value for each group"
+                      "reason": "a pivot's aggregate must give one value for each group",
+                      "statement": "a pivot's aggregate must give one value for each group",
+                      "detail": null,
+                      "polars": null
                     }
                   }
                 }

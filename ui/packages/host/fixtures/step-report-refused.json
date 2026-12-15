@@ -172,8 +172,15 @@
               "by": "polars",
               "stage": "schema"
             },
-            "reason": "`sum` operation not supported for dtype `str`"
+            "reason": "`sum` operation not supported for dtype `str`",
+            "statement": null,
+            "detail": null,
+            "polars": "`sum` operation not supported for dtype `str`"
           }
+        },
+        "case": {
+          "text": "pl.col(\"document_id\")",
+          "dtype": "String"
         }
       },
       "count": {
@@ -228,7 +235,10 @@
                       "by": "polars",
                       "stage": "schema"
                     },
-                    "reason": "`sum` operation not supported for dtype `str`"
+                    "reason": "`sum` operation not supported for dtype `str`",
+                    "statement": null,
+                    "detail": null,
+                    "polars": "`sum` operation not supported for dtype `str`"
                   }
                 }
               }
@@ -275,9 +285,16 @@
               "by": "polars",
               "stage": "schema"
             },
-            "reason": "`sum` operation not supported for dtype `str`"
+            "reason": "`sum` operation not supported for dtype `str`",
+            "statement": null,
+            "detail": null,
+            "polars": "`sum` operation not supported for dtype `str`"
           },
-          "atEnd": false
+          "atEnd": false,
+          "case": {
+            "text": "pl.col(\"document_id\")",
+            "dtype": "String"
+          }
         },
         "notKnown": null
       },

@@ -253,7 +253,7 @@ pub fn run_view(
     let report = document
         .run_on(&bindings.inputs, &working, engine)
         .map_err(ErrorView::from)?;
-    Ok(RunView::of_report(&report))
+    Ok(RunView::of_report(&report, document))
 }
 
 /// The rows after the step `step` of the document of the transform `node` at `revision`, at

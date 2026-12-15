@@ -42,9 +42,26 @@ pub(crate) fn variants() -> RunView {
         step_id: Some("variants".to_owned()),
         path,
     };
+    // Polars' error alone, or a reason of the shape of an expression, which has no parts.
     let refusal = |source: RefusalSourceView| RefusalView {
+        polars: matches!(source, RefusalSourceView::Polars { .. }).then(|| "the reason".to_owned()),
         source,
         reason: "the reason".to_owned(),
+        statement: None,
+        detail: None,
+    };
+    // A rule's refusal with each of its parts, as a reason of a rule never holds Polars' error
+    // beside dageist's words of the case yet.
+    let in_parts = |source: RefusalSourceView| RefusalView {
+        source,
+        reason: "the statement: the detail".to_owned(),
+        statement: Some("the statement".to_owned()),
+        detail: Some("the detail".to_owned()),
+        polars: Some("the error".to_owned()),
+    };
+    let column = || CaseView {
+        text: "pl.col(\"a\")".to_owned(),
+        dtype: Some("Int64".to_owned()),
     };
     let refused = |id: &str, cause: CauseView| StepReportView {
         id: id.to_owned(),
@@ -57,6 +74,10 @@ pub(crate) fn variants() -> RunView {
                 path: vec![SegmentView::Start],
             },
             cause,
+            case: Some(CaseView {
+                text: "pl.col(\"a\")".to_owned(),
+                dtype: None,
+            }),
         },
         count: CountView::NotCounted,
         expressions: Vec::new(),
@@ -169,6 +190,7 @@ pub(crate) fn variants() -> RunView {
                     stage: StageView::Empty,
                 }),
                 at_end: true,
+                case: Some(column()),
             }),
             not_known: Some("why".to_owned()),
         },
@@ -223,6 +245,58 @@ pub(crate) fn variants() -> RunView {
         },
     );
     rows_stage.lazy = false;
+    // Polars refused the step where it plans it, which is a refusal of the step itself.
+    let mut at_the_step = refused(
+        "at_the_step",
+        CauseView::Polars {
+            reason: "the reason".to_owned(),
+        },
+    );
+    at_the_step.outcome = OutcomeView::Refused {
+        place: PlaceView {
+            step_index: Some(1),
+            step_id: Some("at_the_step".to_owned()),
+            path: Vec::new(),
+        },
+        cause: CauseView::Polars {
+            reason: "the reason".to_owned(),
+        },
+        case: None,
+    };
+    // A parameter that holds no expression is named, with no dtype.
+    let mut parameter = refused(
+        "parameter",
+        CauseView::UnknownTable {
+            name: "nope".to_owned(),
+        },
+    );
+    parameter.outcome = OutcomeView::Refused {
+        place: PlaceView {
+            step_index: Some(1),
+            step_id: Some("parameter".to_owned()),
+            path: vec![SegmentView::Parameter {
+                name: "other".to_owned(),
+            }],
+        },
+        cause: CauseView::UnknownTable {
+            name: "nope".to_owned(),
+        },
+        case: Some(CaseView {
+            text: "other".to_owned(),
+            dtype: None,
+        }),
+    };
+    let mut ruled = refused(
+        "ruled",
+        CauseView::NotAllowed {
+            refusal: in_parts(RefusalSourceView::Rule {
+                rule: Rule::ElementOnlyInPivotAggregate.name(),
+            }),
+        },
+    );
+    if let OutcomeView::Refused { case, .. } = &mut ruled.outcome {
+        *case = Some(column());
+    }
     RunView {
         source: Vec::new(),
         steps: vec![
@@ -263,6 +337,9 @@ pub(crate) fn variants() -> RunView {
             ),
             failed,
             not_reached,
+            at_the_step,
+            parameter,
+            ruled,
         ],
     }
 }

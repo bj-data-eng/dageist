@@ -391,9 +391,21 @@ function placeOf(index: number, id: string): unknown {
   return { stepIndex: index, stepId: id, path: [{ kind: 'start' }] };
 }
 
-/** A refusal made of `source`, which says `reason`. */
-function refusalOf(source: unknown, reason: string): unknown {
-  return { source, reason };
+/**
+ * A refusal made of `source`, which says `reason`, in the parts the host splits it into: the
+ * statement of a rule, Polars' error alone, and none for the shape of an expression.
+ */
+function refusalOf(
+  source: { readonly by: string; readonly stage?: string; readonly rule?: string },
+  reason: string,
+): unknown {
+  return {
+    source,
+    reason,
+    statement: source.by === 'rule' ? reason : null,
+    detail: null,
+    polars: source.by === 'polars' ? reason : null,
+  };
 }
 
 /** What a valid, counted step is, as the host writes one: the base every other step is made from. */
@@ -444,6 +456,7 @@ function runOf(state: CensusState): RunView | { readonly problem: string } {
             status: 'refused',
             place: placeOf(0, 'before'),
             cause: causeOf('polars', null, 'the reason'),
+            case: null,
           },
           { kind: 'notCounted' },
         ),
@@ -472,6 +485,7 @@ function runOf(state: CensusState): RunView | { readonly problem: string } {
             status: 'refused',
             place: placeOf(0, 'first'),
             cause: causeOf('polars', null, 'the reason'),
+            case: null,
           },
           { kind: 'notCounted' },
         ),
@@ -493,6 +507,7 @@ function runOf(state: CensusState): RunView | { readonly problem: string } {
         status: 'refused',
         place: placeOf(at, 'tested'),
         cause: causeOf(state.cause ?? '', refusal, 'the reason'),
+        case: null,
       };
       break;
     case 'incomplete':
@@ -606,7 +621,7 @@ function planReports(census: Census, found: Findings): void {
     const refused = stepOf(
       base,
       'tested',
-      { status: 'refused', place: placeOf(0, 'tested'), cause },
+      { status: 'refused', place: placeOf(0, 'tested'), cause, case: null },
       { kind: 'notCounted' },
     );
     let run: RunView;

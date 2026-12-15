@@ -5,6 +5,7 @@
 
 import type {
   AfterView,
+  CaseView,
   CauseView,
   ColumnChangeView,
   ColumnValuesView,
@@ -192,12 +193,20 @@ const readRefusalSource: Decode<RefusalSourceView> = readTagged<RefusalSourceVie
 });
 
 export const readRefusal: Decode<RefusalView> = readRecord(
-  ['source', 'reason'],
+  ['source', 'reason', 'statement', 'detail', 'polars'],
   (fields, path) => ({
     source: readField(fields, path, 'source', readRefusalSource),
     reason: readField(fields, path, 'reason', readString),
+    statement: readField(fields, path, 'statement', readNullable(readString)),
+    detail: readField(fields, path, 'detail', readNullable(readString)),
+    polars: readField(fields, path, 'polars', readNullable(readString)),
   }),
 );
+
+const readCase: Decode<CaseView> = readRecord(['text', 'dtype'], (fields, path) => ({
+  text: readField(fields, path, 'text', readString),
+  dtype: readField(fields, path, 'dtype', readNullable(readString)),
+}));
 
 const readEnding: Decode<EndingView> = readTagged<EndingView>('kind', {
   allowed: { fields: [], read: () => ({ kind: 'allowed' }) },
@@ -259,11 +268,12 @@ const readWalkedExpression: Decode<WalkedExpressionView> = readRecord(
 );
 
 const readWalkRefusal: Decode<WalkRefusalView> = readRecord(
-  ['place', 'refusal', 'atEnd'],
+  ['place', 'refusal', 'atEnd', 'case'],
   (fields, path) => ({
     place: readField(fields, path, 'place', readPlace),
     refusal: readField(fields, path, 'refusal', readRefusal),
     atEnd: readField(fields, path, 'atEnd', readBoolean),
+    case: readField(fields, path, 'case', readNullable(readCase)),
   }),
 );
 
@@ -367,11 +377,12 @@ const readOutcome: Decode<OutcomeView> = readTagged<OutcomeView>('status', {
     }),
   },
   refused: {
-    fields: ['place', 'cause'],
+    fields: ['place', 'cause', 'case'],
     read: (fields, path) => ({
       status: 'refused',
       place: readField(fields, path, 'place', readPlace),
       cause: readField(fields, path, 'cause', readCause),
+      case: readField(fields, path, 'case', readNullable(readCase)),
     }),
   },
   incomplete: {

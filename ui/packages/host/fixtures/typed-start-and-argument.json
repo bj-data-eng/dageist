@@ -22,7 +22,10 @@
                 "by": "rule",
                 "rule": "filter-predicate-is-boolean"
               },
-              "reason": "a filter's predicate must be Boolean"
+              "reason": "a filter's predicate must be Boolean",
+              "statement": "a filter's predicate must be Boolean",
+              "detail": null,
+              "polars": null
             }
           }
         }
@@ -50,7 +53,10 @@
                 "by": "rule",
                 "rule": "filter-predicate-is-boolean"
               },
-              "reason": "a filter's predicate must be Boolean"
+              "reason": "a filter's predicate must be Boolean",
+              "statement": "a filter's predicate must be Boolean",
+              "detail": null,
+              "polars": null
             }
           }
         }

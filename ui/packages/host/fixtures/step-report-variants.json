@@ -109,7 +109,10 @@
                     "source": {
                       "by": "structure"
                     },
-                    "reason": "the reason"
+                    "reason": "the reason",
+                    "statement": null,
+                    "detail": null,
+                    "polars": null
                   }
                 }
               },
@@ -178,9 +181,16 @@
               "by": "polars",
               "stage": "empty"
             },
-            "reason": "the reason"
+            "reason": "the reason",
+            "statement": null,
+            "detail": null,
+            "polars": "the reason"
           },
-          "atEnd": true
+          "atEnd": true,
+          "case": {
+            "text": "pl.col(\"a\")",
+            "dtype": "Int64"
+          }
         },
         "notKnown": "why"
       },
@@ -237,6 +247,10 @@
         "cause": {
           "kind": "unknownTable",
           "name": "nope"
+        },
+        "case": {
+          "text": "pl.col(\"a\")",
+          "dtype": null
         }
       },
       "count": {
@@ -268,6 +282,10 @@
         "cause": {
           "kind": "unknownInput",
           "name": "none"
+        },
+        "case": {
+          "text": "pl.col(\"a\")",
+          "dtype": null
         }
       },
       "count": {
@@ -299,6 +317,10 @@
         "cause": {
           "kind": "build",
           "reason": "a parameter is missing"
+        },
+        "case": {
+          "text": "pl.col(\"a\")",
+          "dtype": null
         }
       },
       "count": {
@@ -334,8 +356,15 @@
               "by": "rule",
               "rule": "element-only-in-pivot-aggregate"
             },
-            "reason": "the reason"
+            "reason": "the reason",
+            "statement": null,
+            "detail": null,
+            "polars": null
           }
+        },
+        "case": {
+          "text": "pl.col(\"a\")",
+          "dtype": null
         }
       },
       "count": {
@@ -371,8 +400,15 @@
               "by": "polars",
               "stage": "rows"
             },
-            "reason": "the reason"
+            "reason": "the reason",
+            "statement": null,
+            "detail": null,
+            "polars": "the reason"
           }
+        },
+        "case": {
+          "text": "pl.col(\"a\")",
+          "dtype": null
         }
       },
       "count": {
@@ -404,6 +440,10 @@
         "cause": {
           "kind": "polars",
           "reason": "the reason"
+        },
+        "case": {
+          "text": "pl.col(\"a\")",
+          "dtype": null
         }
       },
       "count": {
@@ -450,6 +490,114 @@
       "count": {
         "kind": "notReached",
         "failed": "failed"
+      },
+      "expressions": [],
+      "walk": {
+        "expressions": [],
+        "refusal": null,
+        "notKnown": null
+      },
+      "atDefault": []
+    },
+    {
+      "id": "at_the_step",
+      "summary": "by a",
+      "lazy": true,
+      "outcome": {
+        "status": "refused",
+        "place": {
+          "stepIndex": 1,
+          "stepId": "at_the_step",
+          "path": []
+        },
+        "cause": {
+          "kind": "polars",
+          "reason": "the reason"
+        },
+        "case": null
+      },
+      "count": {
+        "kind": "notCounted"
+      },
+      "expressions": [],
+      "walk": {
+        "expressions": [],
+        "refusal": null,
+        "notKnown": null
+      },
+      "atDefault": []
+    },
+    {
+      "id": "parameter",
+      "summary": "by a",
+      "lazy": true,
+      "outcome": {
+        "status": "refused",
+        "place": {
+          "stepIndex": 1,
+          "stepId": "parameter",
+          "path": [
+            {
+              "kind": "parameter",
+              "name": "other"
+            }
+          ]
+        },
+        "cause": {
+          "kind": "unknownTable",
+          "name": "nope"
+        },
+        "case": {
+          "text": "other",
+          "dtype": null
+        }
+      },
+      "count": {
+        "kind": "notCounted"
+      },
+      "expressions": [],
+      "walk": {
+        "expressions": [],
+        "refusal": null,
+        "notKnown": null
+      },
+      "atDefault": []
+    },
+    {
+      "id": "ruled",
+      "summary": "by a",
+      "lazy": true,
+      "outcome": {
+        "status": "refused",
+        "place": {
+          "stepIndex": 1,
+          "stepId": "ruled",
+          "path": [
+            {
+              "kind": "start"
+            }
+          ]
+        },
+        "cause": {
+          "kind": "notAllowed",
+          "refusal": {
+            "source": {
+              "by": "rule",
+              "rule": "element-only-in-pivot-aggregate"
+            },
+            "reason": "the statement: the detail",
+            "statement": "the statement",
+            "detail": "the detail",
+            "polars": "the error"
+          }
+        },
+        "case": {
+          "text": "pl.col(\"a\")",
+          "dtype": "Int64"
+        }
+      },
+      "count": {
+        "kind": "notCounted"
       },
       "expressions": [],
       "walk": {
