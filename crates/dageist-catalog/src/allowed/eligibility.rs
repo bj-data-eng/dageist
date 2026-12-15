@@ -266,7 +266,7 @@ pub fn refuse_a_receiver_not_judged(
     let not_measured = || {
         rule_refusal_because(
             Rule::ElementDtypeIsMeasured,
-            &format!("{id} is not measured on {}", dtype_name(receiver)),
+            &format!("`{id}` on `{}`", dtype_name(receiver)),
         )
     };
     let Some(class) = Representative::of(receiver) else {
@@ -307,7 +307,7 @@ pub fn refuse_an_argument_not_judged(
     if unjudged {
         Err(rule_refusal_because(
             Rule::ElementDtypeIsMeasured,
-            &format!("{id} is not measured on {}", dtype_name(argument)),
+            &format!("`{id}` given `{}`", dtype_name(argument)),
         ))
     } else {
         Ok(())
@@ -894,7 +894,7 @@ pub fn on_receiver(
     {
         return Err(rule_refusal_because(
             Rule::ElementDtypeIsMeasured,
-            &format!("{id} is not measured on {class}"),
+            &format!("`{id}` on `{class}`"),
         ));
     }
     // What two expressions meet in is what the pair says: the lines of one alone say nothing of a
@@ -933,7 +933,7 @@ pub fn on_receiver(
                     .map_or_else(String::new, |class| class.to_string());
                 Err(rule_refusal_because(
                     Rule::ElementDtypeIsMeasured,
-                    &format!("{id} is not measured on {unmeasured}"),
+                    &format!("`{id}` with `{unmeasured}`"),
                 ))
             }
             Looked::Missing => Err(missing()),
@@ -1108,7 +1108,7 @@ fn meet(
                 .map_or_else(String::new, |class| class.to_string());
             Err(rule_refusal_because(
                 Rule::ElementDtypeIsMeasured,
-                &format!("{id} is not measured on {unmeasured}"),
+                &format!("`{id}` with `{unmeasured}`"),
             ))
         }
         Looked::Missing => Err(Refusal::structure(format!(

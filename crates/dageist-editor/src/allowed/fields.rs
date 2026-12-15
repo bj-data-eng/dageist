@@ -434,7 +434,7 @@ fn named_fields(names: &[&str], class: Option<Representative>) -> Result<Fields,
     Fields::new(fields).map_err(|error| {
         (
             Rule::ToStructNamesAreDistinct,
-            format!("two fields would be named {:?}", error.name()),
+            format!("field name {:?} given twice", error.name()),
         )
     })
 }
@@ -442,7 +442,7 @@ fn named_fields(names: &[&str], class: Option<Representative>) -> Result<Fields,
 fn repeated(name: &str) -> Said {
     (
         Rule::FieldNamesFitTheStruct,
-        format!("two fields would be named {name:?}"),
+        format!("field name {name:?} given twice"),
     )
 }
 
@@ -483,7 +483,7 @@ pub(super) fn gives(
         "Expr.fill_null" if follows_a_struct => match word(chosen, "strategy") {
             Some(strategy @ ("min" | "max" | "mean" | "zero" | "one")) => Err((
                 Rule::StructIsFilledForwardOrBackward,
-                format!("a struct is filled by {strategy}"),
+                format!("`strategy='{strategy}'`"),
             )),
             _ => Ok(Gives::Nothing),
         },
@@ -518,7 +518,7 @@ pub(super) fn gives(
                 return Err((
                     Rule::FieldNamesFitTheStruct,
                     format!(
-                        "{} names are given to a struct of {} fields, {}",
+                        "{} names for {} fields: {}",
                         new.len(),
                         fields.len(),
                         fields.listed()
@@ -642,10 +642,7 @@ pub(super) fn gives(
             if width != names.len() {
                 return Err((
                     Rule::FieldNamesFitTheStruct,
-                    format!(
-                        "{} names are given to an array of {width} places",
-                        names.len()
-                    ),
+                    format!("{} names for an `Array` of width {width}", names.len()),
                 ));
             }
             named_fields(&names, element).map(|fields| Gives::Struct(Some(fields)))
@@ -792,12 +789,12 @@ pub(super) fn arithmetic_refused(
         "Expr.mod" => "%",
         "Expr.abs" | "Expr.neg" | "Expr.sign" | "Expr.clip" if struct_receiver => {
             return Some(format!(
-                "`{}` is not done on a struct, whatever its fields are",
+                "`{}` of a `Struct`",
                 id.trim_start_matches("Expr.")
             ));
         }
         "Expr.pow" if struct_receiver || struct_argument => {
-            return Some("a struct is neither raised to a power nor a power of one".to_owned());
+            return Some("`pow` with a `Struct` base or exponent".to_owned());
         }
         _ => return None,
     };
@@ -812,9 +809,7 @@ pub(super) fn arithmetic_refused(
             .iter()
             .any(|(_, class)| matches!(class, Representative::List(_)))
     {
-        return Some(format!(
-            "{symbol} operation not supported for dtypes: a struct and a list"
-        ));
+        return Some(format!("`{symbol}` of a `Struct` and a `List`"));
     }
     // Only a number meeting it is a case Polars refuses always: a text, a null and the rest are
     // met field by field, which it does irregularly.
@@ -876,10 +871,7 @@ pub(super) fn arithmetic_refused(
 fn not_a_field(name: &str, fields: &Fields) -> Said {
     (
         Rule::FieldIsOfTheStruct,
-        format!(
-            "{name:?} is no field of the struct, whose fields are {}",
-            fields.listed()
-        ),
+        format!("field {name:?}, where the fields are {}", fields.listed()),
     )
 }
 

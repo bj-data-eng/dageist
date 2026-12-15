@@ -26,15 +26,11 @@ impl Walker<'_> {
                 name == "other" && matches!(operand.dtype, Some(Representative::Array(_)))
             })
         {
-            return Some(
-                "Expr.list.concat joins an array only to a value that has a supertype with it, \
-                 not a number typed without a dtype"
-                    .to_owned(),
-            );
+            return Some("`other` of `list.concat` is an `Array`".to_owned());
         }
         let (parameter, wanted) = match entry.id().as_str() {
-            "Expr.list.gather" => ("indices", "a list of whole numbers for the places"),
-            "Expr.arr.dot" => ("other", "an array to multiply by"),
+            "Expr.list.gather" => ("indices", "a `List` of integers as `indices`"),
+            "Expr.arr.dot" => ("other", "an `Array` as `other`"),
             "Expr.list.concat"
                 if matches!(
                     cur,
@@ -44,7 +40,10 @@ impl Walker<'_> {
                     }
                 ) =>
             {
-                ("other", "a value that has a supertype with the array")
+                (
+                    "other",
+                    "a value with a supertype with the `Array` as `other`",
+                )
             }
             _ => return None,
         };
@@ -53,7 +52,7 @@ impl Walker<'_> {
             .any(|(name, operand)| name == parameter && operand.open)
             .then(|| {
                 format!(
-                    "{} takes {wanted}, not a number typed without a dtype",
+                    "`{}` takes {wanted}, not a literal without an explicit dtype",
                     entry.id().as_str()
                 )
             })
