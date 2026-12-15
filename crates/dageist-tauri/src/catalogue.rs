@@ -635,7 +635,7 @@ mod tests {
             parameter(&view, "Expr.dt.replace_time_zone", "time_zone")["kind"],
             json!({
                 "kind": "timeZone",
-                "none": { "shown": "None", "hint": "takes the zone off" }
+                "none": { "shown": "None", "hint": "naive Datetime, with the time zone unset" }
             })
         );
         assert_eq!(
