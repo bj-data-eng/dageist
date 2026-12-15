@@ -20,7 +20,7 @@ use dageist_engine_contract::{
 };
 use std::borrow::Cow;
 
-/// The word of a flag or a choice, as the option table writes it.
+/// The word of a Boolean or a choice, as the option table writes it.
 fn option_word(value: &Value) -> Option<String> {
     match value {
         Value::Flag(Some(true)) => Some("true".to_owned()),
@@ -32,9 +32,9 @@ fn option_word(value: &Value) -> Option<String> {
 }
 
 /// The options `call` was given, each by the parameter and its word as the option table writes
-/// it: a flag, a choice, and a dtype, which the table writes as the name of its class, such as
+/// it: a Boolean, a choice, and a dtype, which the table writes as the name of its class, such as
 /// `Int64`. A dtype that is none of the classes has no word, and is reported apart: what the
-/// call gives depends on it, and the tables say nothing of it.
+/// call gives depends on it, and the tables do not cover it.
 pub(super) fn option_words(call: &Call, entry: &Entry) -> (Vec<(String, String)>, bool) {
     let mut unknown = false;
     let mut words = Vec::new();
@@ -79,7 +79,7 @@ impl Walker<'_> {
         matches!(self.inputs.literal(name), Some(InputLiteral::List(_)))
     }
 
-    /// Whether `value` is, or holds, an expression that starts from a connected list.
+    /// Whether `value` is, or holds, an expression that begins with a connected list.
     fn starts_from_a_list(&self, value: &Value) -> bool {
         match value {
             Value::Expression(expression) => {
@@ -90,7 +90,7 @@ impl Walker<'_> {
         }
     }
 
-    /// Whether `call` is given, as an argument that gives a count of values, a chain from a
+    /// Whether `call` is given, as an argument that gives a count of values, an expression from a
     /// connected list.
     pub(super) fn is_given_a_list(&self, call: &Call, arguments: &[(String, Operand)]) -> bool {
         arguments.iter().any(|(name, operand)| {
@@ -103,7 +103,7 @@ impl Walker<'_> {
 
     /// Walks the arguments of `call`, and gives what each expression it holds
     /// has, by the parameter that holds it. `values_end` says whether the values
-    /// of a condition that `call` is a link of end the predicate: the condition
+    /// of a condition that `call` is a method of end the predicate: the condition
     /// is all the expression is.
     pub(super) fn arguments(
         &mut self,
@@ -112,7 +112,8 @@ impl Walker<'_> {
     ) -> Result<Vec<(String, Operand)>, EngineError> {
         let entry = call.entry_id();
         let mut found = Vec::new();
-        // The flags given for each key are refused as Python refuses them, before Polars is asked.
+        // The Booleans given for each key are refused as Python refuses them, before Polars is
+        // asked.
         let flags_refused = key_flags_refused(call, admitted_entry(call))
             .or_else(|| unique_keys_refused(call, admitted_entry(call)))
             .or_else(|| {
@@ -128,7 +129,7 @@ impl Walker<'_> {
                     .and_then(|(parameter, rule, said)| Some((parameter?, rule, said)))
             });
         // What `fill_null` and `reinterpret` are given is refused as Python refuses it, at the
-        // argument it names or, where they are given nothing, at the call.
+        // argument it names or, where they are given no argument, at the call.
         if let Some((None, rule, said)) = fill_given_refused(call, admitted_entry(call))
             .or_else(|| reinterpret_given_refused(call, admitted_entry(call)))
         {
@@ -178,7 +179,7 @@ impl Walker<'_> {
             }
             // `on` is the keys of both tables: Polars evaluates it against the other
             // one as well, so what the tables say of it there is asked too. Its
-            // expressions are the left's first, at the same places.
+            // expressions are the left's first, at the same `Place`s.
             if slot == Some(Slot::Outer(Outer::JoinLeft)) && given.parameter() == "on" {
                 self.slots.pop();
                 self.slots.push(Slot::Outer(Outer::JoinRight));
@@ -265,7 +266,7 @@ impl Walker<'_> {
 
     /// The schema of the table the expression being walked reads its columns
     /// from: the other table's for a join's `right_on`, and for `on`, which is
-    /// read against it as well, and the table the step starts from otherwise.
+    /// read against it as well, and the table the step begins with otherwise.
     /// `None` where it is the other table and that is not known.
     pub(super) fn read_against(&self) -> Option<&Schema> {
         if self.slots.first() == Some(&Slot::Outer(Outer::JoinRight)) {
@@ -323,8 +324,8 @@ impl Walker<'_> {
         }
     }
 
-    /// Whether the expression being walked stands in the aggregate of a pivot, where a start that
-    /// reads the table by place reads what the pivot aggregates.
+    /// Whether the expression being walked stands in the aggregate of a pivot, where a function
+    /// that selects columns by index reads what the pivot aggregates.
     pub(super) fn in_a_pivot_aggregate(&self) -> bool {
         self.step.entry_id() == "LazyFrame.pivot"
             && self.slots.first() == Some(&Slot::Outer(Outer::PivotAggregate))
@@ -346,8 +347,8 @@ impl Walker<'_> {
         Representative::of(self.source.get(name)?)
     }
 
-    /// The dtype a start gives, where its arguments decide it: that of the column it reads, or of
-    /// the dtype a literal is given.
+    /// The dtype a first call gives, where its arguments decide it: that of the column it reads, or
+    /// of the dtype a literal is given.
     pub(super) fn start_dtype<'dtype>(
         &'dtype self,
         start: &'dtype Call,
@@ -362,7 +363,7 @@ impl Walker<'_> {
                 }
                 self.read_against()?.get(names.first()?).map(Cow::Borrowed)
             }
-            // The column a place picks, where it is one and the table is known, and what a pivot's
+            // The column an index picks, where it is one and the table is known, and what a pivot's
             // aggregate reads as `element()`.
             "polars.first" | "polars.last" | "polars.nth" => {
                 match picked(start, self.read_against(), self.in_a_pivot_aggregate())? {
@@ -386,8 +387,8 @@ impl Walker<'_> {
         }
     }
 
-    /// Whether a start that reads the table by place picks no column, or several, or the columns it
-    /// picks are not known: the walk then gives no dtype, as it gives none to a `col` of several
+    /// Whether a function that selects columns by index picks no column, or several, or the columns
+    /// it picks are not known: the walk then gives no dtype, as it gives none to a `col` of several
     /// names.
     pub(super) fn picks_other_than_one(&self, start: &Call) -> bool {
         match picked(start, self.read_against(), self.in_a_pivot_aggregate()) {
@@ -397,7 +398,7 @@ impl Walker<'_> {
         }
     }
 
-    /// The class a start gives, where its arguments decide it.
+    /// The class a first call gives, where its arguments decide it.
     pub(super) fn start_class(&self, start: &Call) -> Result<Option<Representative>, EngineError> {
         Ok(match start.entry_id() {
             "polars.col" => self.column_of(start),

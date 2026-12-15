@@ -33,12 +33,12 @@ pub(super) fn has_a_part(dtype: &Dtype) -> bool {
     }
 }
 
-/// Whether two elements differ in the unit of a moment, at the depth it stands: the elements of two
-/// arrays of moments, and the moments in the lists that two arrays hold, which the class of a dtype
-/// leaves open. The other parts that a dtype has, the lengths of time, the decimals, the zones and
-/// the arrays in arrays, are in arrays and lists that the tables do not measure or give no class,
-/// which the rule `element-dtype-is-measured` refuses or the walk says it cannot tell (#237) before
-/// this is asked.
+/// Whether two elements differ in the unit of a `Datetime`, at the depth it stands: the elements of
+/// two arrays of `Datetime` values, and the `Datetime` values in the lists that two arrays hold,
+/// which the class of a dtype leaves open. The other parts that a dtype has, the `Duration` values,
+/// the decimals, the zones and the arrays in arrays, are in arrays and lists that the tables do not
+/// measure or give no class, which the rule `element-dtype-is-measured` refuses or the walk says it
+/// cannot tell (#237) before this is asked.
 fn differ_in_a_unit(first: &Dtype, second: &Dtype) -> bool {
     match (first, second) {
         (Dtype::Datetime(one, _), Dtype::Datetime(other, _)) => one != other,
@@ -48,7 +48,8 @@ fn differ_in_a_unit(first: &Dtype, second: &Dtype) -> bool {
 }
 
 /// The dtype Polars meets two elements in, where they are of one dtype but for a unit: the coarser
-/// unit of two moments or two lengths of time, at every depth of the lists and the arrays of them.
+/// unit of two `Datetime` values or two `Duration` values, at every depth of the lists and the
+/// arrays of them.
 fn met(first: &Dtype, second: &Dtype) -> Option<Dtype> {
     match (first, second) {
         (Dtype::Datetime(one, first_zone), Dtype::Datetime(other, second_zone))
@@ -59,7 +60,7 @@ fn met(first: &Dtype, second: &Dtype) -> Option<Dtype> {
         (Dtype::Duration(one), Dtype::Duration(other)) => {
             Some(Dtype::Duration(coarser(*one, *other)))
         }
-        // A date is met with a moment as the moment of its own unit.
+        // A date is met with a `Datetime` as the `Datetime` of its own unit.
         (Dtype::Date, Dtype::Datetime(unit, None)) | (Dtype::Datetime(unit, None), Dtype::Date) => {
             Some(Dtype::Datetime(*unit, None))
         }
@@ -112,8 +113,9 @@ impl Walker<'_> {
             .collect()
     }
 
-    /// Whether two of the values an array gathers are moments of two units, once the arrays among
-    /// them are read as what they hold, which Polars refuses as it refuses two dtypes that differ.
+    /// Whether two of the values an array gathers are `Datetime` values of two units, once the
+    /// arrays among them are read as what they hold, which Polars refuses as it refuses two dtypes
+    /// that differ.
     pub(super) fn gathers_other_parts(&self, arguments: &[(String, Operand)]) -> bool {
         let known: Vec<&Dtype> = arguments
             .iter()

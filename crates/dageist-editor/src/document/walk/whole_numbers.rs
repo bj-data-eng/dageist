@@ -1,4 +1,4 @@
-//! Comparisons of missing values with whole numbers, which Polars decides from the dtype
+//! Comparisons of missing values with integers, which Polars decides from the dtype
 //! of the column.
 
 use super::counts::operands;
@@ -27,9 +27,9 @@ const WHOLE_NUMBERS: [Representative; 10] = [
     Representative::UInt128,
 ];
 
-/// Whether a dtype of whole numbers holds `number`: it casts to the dtype and keeps its value.
-/// `Int128` holds every whole number that fits 128 signed bits, and `UInt128` every one from zero
-/// up to that, the ones above it being [`Typed::AboveSigned`], which a text or a float given the
+/// Whether a dtype of integers holds `number`: it casts to the dtype and keeps its value.
+/// `Int128` holds every integer that fits 128 signed bits, and `UInt128` every one from zero
+/// up to that, the ones above it being [`Typed::AboveSigned`], which a string or a float given the
 /// dtype of `UInt128` can be.
 const fn holds_strictly(dtype: Representative, number: i128) -> bool {
     match dtype {
@@ -49,23 +49,23 @@ const fn holds_strictly(dtype: Representative, number: i128) -> bool {
 /// A literal of a comparison of missing values, as the step engine makes it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum Typed {
-    /// A whole number given no dtype, which adapts to what it meets.
+    /// An integer given no dtype, which adapts to what it meets.
     UntypedWhole(i64),
     /// A float given no dtype: a 64 bit float.
     UntypedFloat(f64),
     /// A 32 or 64 bit float, which is 32 bit where `narrow`.
     Float { value: f64, narrow: bool },
-    /// A whole number of a dtype of its own.
+    /// An integer of a dtype of its own.
     Whole { dtype: Representative, value: i128 },
-    /// A whole number of `UInt128` above what `Int128` holds, which no signed dtype holds.
+    /// An integer of `UInt128` above what `Int128` holds, which no signed dtype holds.
     AboveSigned,
-    /// Any other: 16 bit floats, `Boolean`, text, or a value that does not cast to its dtype.
+    /// Any other: 16 bit floats, `Boolean`, a string, or a value that does not cast to its dtype.
     Other,
 }
 
 /// The literal that `call` makes, if it is `lit`. Given a dtype it is what the step engine makes,
 /// which is `typed_literal`: the value cast strictly to the dtype, so a float given a dtype of
-/// whole numbers is a whole number, and a text given a number's dtype is that number.
+/// integers is an integer, and a string given a number's dtype is that number.
 fn literal_of(call: &Call, questions: QuestionContext<'_>) -> Result<Option<Typed>, EngineError> {
     if call.entry_id() != "polars.lit" {
         return Ok(None);
@@ -109,7 +109,7 @@ fn literal_of(call: &Call, questions: QuestionContext<'_>) -> Result<Option<Type
     })
 }
 
-/// The whole number a cast scalar holds, where it fits in a signed 128-bit integer.
+/// The integer a cast scalar holds, where it fits in a signed 128-bit integer.
 pub(super) fn whole_value(value: &ScalarValue) -> Option<i128> {
     match *value {
         ScalarValue::Integer(value) => Some(value),
@@ -124,23 +124,23 @@ pub(super) fn whole_value(value: &ScalarValue) -> Option<i128> {
 ///
 /// - A literal of 32 or 64 bit floats is read as the number it is, where that number casts to the
 ///   float exactly: below 2^24 for 32 bit floats where the column meets them as 32 bit floats, which
-///   the 8 and 16 bit whole numbers do, and below 2^53 otherwise. A number with a fraction, or a
-///   whole number the column cannot hold, is decided. A number that casts inexactly is kept.
+///   the 8 and 16 bit integers do, and below 2^53 otherwise. A number with a fractional part, or
+///   an integer the column cannot hold, is decided. A number that casts inexactly is kept.
 /// - A literal of 16 bit floats or of `Boolean`, or of any dtype that is not a number, is kept.
-/// - A literal of whole numbers is decided where the column cannot hold it. It is never for a
+/// - A literal of integers is decided where the column cannot hold it. It is never for a
 ///   column of `UInt128`, which no signed literal meets, and not where it has the dtype of the
 ///   column.
-/// - A literal that is no dtype of its own is the number it is: a whole number of a dtype that
+/// - A literal that is no dtype of its own is the number it is: an integer of a dtype that
 ///   adapts to the column, or a float that is a 64 bit float.
 ///
-/// A comparison with `UInt128` of a whole number typed as a float is decided where the number is
-/// below zero, as it is not where the number is typed as a whole number.
+/// A comparison with `UInt128` of an integer typed as a float is decided where the number is
+/// below zero, as it is not where the number is typed as an integer.
 pub(super) fn decides(column: Representative, literal: Typed) -> bool {
     if !is_a_whole_number(column) {
         return false;
     }
-    // The floats that Polars rounds to whole numbers: the value as the float holds it, and the
-    // number below which a whole number casts to the float exactly.
+    // The floats that Polars rounds to integers: the value as the float holds it, and the
+    // number below which an integer casts to the float exactly.
     let rounded = |value: f64, exact_below: f64| {
         if value.is_nan() || value.abs() >= exact_below {
             return false;
@@ -192,20 +192,20 @@ pub(super) fn decides(column: Representative, literal: Typed) -> bool {
 pub(super) enum Fold {
     /// Polars keeps the comparison, or it holds no number that Polars decides it for.
     Kept,
-    /// Polars decides the comparison for a value in each row of a column of whole numbers, none of
+    /// Polars decides the comparison for a value in each row of a column of integers, none of
     /// which is the number: the number has a fraction, or the dtype of the column cannot hold it.
     Repeats,
-    /// A whole number that some dtype cannot hold, or a number with a fraction, where what is
+    /// An integer that some dtype cannot hold, or a number with a fractional part, where what is
     /// compared is not a value for each row of a dtype that is known: if it is one value, the dtype
     /// of the value decides whether Polars keeps the comparison or leaves a plain constant, which the
     /// walk does not follow, and a limit of the fuzz tests covers it.
     Undecided,
 }
 
-/// What Polars makes of the comparison of missing values that is the link `at` of `expression`,
-/// where `receiver` is what the chain gives before it and `arguments` are what the link is given.
-/// The number is the operand of the link or, where the chain starts from the number, the start, and
-/// what is compared with it is the other of the two.
+/// What Polars makes of the comparison of missing values that is the method `at` of `expression`,
+/// where `receiver` is what the expression gives before it and `arguments` are what the method is
+/// given. The number is the operand of the method or, where the expression begins with the number,
+/// the first call, and what is compared with it is the other of the two.
 pub(super) fn fold_of_a_missing_comparison(
     expression: &Expression,
     at: usize,
@@ -217,9 +217,9 @@ pub(super) fn fold_of_a_missing_comparison(
     if !is_a_comparison_of_missing_values(link) {
         return Ok(Fold::Kept);
     }
-    // What is compared, and the literals it is compared with: the value the chain has come to with
-    // the operands of the link, and, where the chain starts from a literal, the operand it is given
-    // with the start.
+    // What is compared, and the literals it is compared with: the value the expression has come to
+    // with the operands of the method, and, where the expression begins with a literal, the operand
+    // it is given with the first call.
     let mut compared: Vec<(Option<Representative>, Shape, Vec<Typed>)> = Vec::new();
     if let Cur::Value { dtype, shape, .. } = receiver {
         let literals = operands(link)
@@ -239,7 +239,7 @@ pub(super) fn fold_of_a_missing_comparison(
     {
         compared.push((other.dtype, other.shape, vec![literal]));
     }
-    // A literal that some dtype of whole numbers is decided for.
+    // A literal that some dtype of integers is decided for.
     let is_decided_for_some_dtype =
         |literal: Typed| WHOLE_NUMBERS.iter().any(|dtype| decides(*dtype, literal));
     let mut fold = Fold::Kept;
@@ -259,8 +259,8 @@ pub(super) fn fold_of_a_missing_comparison(
             }
         }
     }
-    // A literal that leads a chain which calls that leave it as it was follow: what is compared
-    // with it is not the first operand, and the dtype of it is not asked.
+    // A literal that leads an expression which calls that leave it as it was follow: what is
+    // compared with it is not the first operand, and the dtype of it is not asked.
     if fold == Fold::Kept
         && at > 0
         && matches!(expression.start(), Start::Call(start)
@@ -272,8 +272,8 @@ pub(super) fn fold_of_a_missing_comparison(
     Ok(fold)
 }
 
-/// Whether the value a chain has is a whole number of a dtype other than `Int32`, the dtype that
-/// numbers typed in without one fall back to.
+/// Whether the value an expression has is an integer of a dtype other than `Int32`, the dtype that
+/// numeric literals without one fall back to.
 pub(super) fn reads_another_whole_number(cur: &Cur) -> bool {
     matches!(
         cur,
@@ -282,7 +282,7 @@ pub(super) fn reads_another_whole_number(cur: &Cur) -> bool {
     )
 }
 
-/// Whether a dtype holds whole numbers only.
+/// Whether a dtype holds integers only.
 const fn is_a_whole_number(dtype: Representative) -> bool {
     matches!(
         dtype,
@@ -299,7 +299,7 @@ const fn is_a_whole_number(dtype: Representative) -> bool {
     )
 }
 
-/// Whether an expression is a whole number below zero and no more.
+/// Whether an expression is an integer below zero and no more.
 pub(super) fn is_a_negative_whole_number(expression: &Expression) -> bool {
     expression.links().is_empty()
         && matches!(expression.start(), Start::Call(start)
