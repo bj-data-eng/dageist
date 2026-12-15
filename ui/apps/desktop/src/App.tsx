@@ -28,10 +28,10 @@ interface WorkspaceTab {
 }
 
 const WORKSPACES: readonly WorkspaceTab[] = [
-  { id: 'flow', label: 'Flow', mark: '⌗' },
+  { id: 'flow', label: 'Graph', mark: '⌗' },
   { id: 'steps', label: 'Transform', mark: 'ƒx' },
-  { id: 'table', label: 'Table', mark: '▦' },
-  { id: 'pieces', label: 'Pieces', mark: '◇' },
+  { id: 'table', label: 'Sample table', mark: '▦' },
+  { id: 'pieces', label: 'Step editor prototypes', mark: '◇' },
 ];
 
 /**
@@ -131,7 +131,7 @@ function readEditing(message: unknown): Editing | null | undefined {
 export function App(): React.JSX.Element {
   const [host, setHost] = useState<Host | null>(null);
   const [status, setStatus] = useState<HostStatus>({
-    text: 'Connecting to core…',
+    text: 'Connecting to the host…',
     tone: 'pending',
   });
   const [workspace, setWorkspace] = useState<Workspace>(startingWorkspace);
@@ -185,7 +185,7 @@ export function App(): React.JSX.Element {
       } catch (error) {
         if (live) {
           const reason = error instanceof Error ? error.message : String(error);
-          setStatus({ text: `Core unavailable: ${reason}`, tone: 'failed' });
+          setStatus({ text: `Host unavailable: ${reason}`, tone: 'failed' });
         }
       }
     };
@@ -380,7 +380,7 @@ export function App(): React.JSX.Element {
           {visited.includes('table') && (
             <div className={frame('table')} inert={workspace !== 'table'}>
               {host === null || status.tone !== 'ready' ? (
-                <Panel mark="▦" title="The table needs the core" details={[status.text]}>
+                <Panel mark="▦" title="Host not connected" details={[status.text]}>
                   {null}
                 </Panel>
               ) : (
@@ -390,10 +390,10 @@ export function App(): React.JSX.Element {
           )}
           {visited.includes('pieces') && (
             <div className={frame('pieces')} inert={workspace !== 'pieces'}>
-              {/* The pieces are plain HTML and CSS, tried out apart from the features. */}
+              {/* The prototypes are plain HTML and CSS, tried out apart from the features. */}
               {/* oxlint-disable-next-line react/iframe-missing-sandbox -- the frame shows a page of this application, from its own origin */}
               <iframe
-                title="Pieces"
+                title="Design prototypes of the step editor's controls"
                 src="pieces/index.html"
                 className="h-full flex-1 rounded-xl border border-line bg-panel"
               />
