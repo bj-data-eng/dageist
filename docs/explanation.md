@@ -2609,90 +2609,93 @@ What Polars resolves as the dtype of each column:
 
 ### The Pattern Kind
 
-The methods of text that look for or replace what matches a regular expression take their pattern as a
-parameter of a kind of its own, so that the editor knows which parameters hold one, as the designer
-of patterns will ([issue 96](https://github.com/bj-data-eng/dageist/issues/96)). Polars takes a pattern as an
-expression, which may be a column of them, and the catalogue holds one that is typed in: a column of
+The string methods that look for or replace what matches a regular expression take their pattern as a
+parameter of a kind of its own, so that the editor knows which parameters hold one, as the designer of
+patterns will ([issue 96](https://github.com/bj-data-eng/dageist/issues/96)). Polars takes a pattern as an
+expression, which may be a column of them, and the catalogue holds one given as a string literal: a column of
 patterns is not offered. The pattern is Polars' own regex: Rust's `regex` crate, compiled with the settings
 Polars compiles it with, which the engine does not repeat.
 
 How the engine knows a pattern is valid is to ask Polars. `str.extract_groups` is the one method
 that compiles its pattern when it is built, and not when rows run, for the groups of the pattern name
-the fields of the struct it gives. `check_pattern` builds that call on the text and gives Polars'
-reason where it refuses, in Polars' words, which place the error in the pattern: an unclosed group,
-an unclosed class, a repetition whose end comes before its start, a group named twice, a flag or a
-property that does not exist, an escape with nothing after it, or a regex that compiles to more than
-Polars' size limit. The same compile is what a method of text that takes a pattern runs when it meets the
-rows, so what it refuses is, nearly always, what each would refuse, and the dtypes and the rows are not
-asked. Not always: `contains` takes a fast path for a pattern that is a chain of literals, which it never
-compiles, so a very large chain written with a flag such as `(?s)` that Polars accepts there is refused here
-for the size limit of the compile it does not make. A dependency on `regex` or `regex-syntax` was not needed.
+the fields of the struct it gives. `check_pattern` builds that call on the string and gives Polars'
+reason where it refuses, in Polars' words, which locate the error in the pattern: an unclosed group, an
+unclosed class, a repetition whose end comes before its start, a group named twice, a flag or a property
+that does not exist, an escape with nothing after it, or a regex that compiles to more than Polars' size
+limit. The same compile is what a string method that takes a pattern runs at execution, so what it
+refuses is, nearly always, what each would refuse, and the dtypes and the rows are not asked. Not always:
+`contains` takes a fast path for a pattern that is a literal sequence, which it never compiles, so a very
+large literal sequence written with a flag such as `(?s)` that Polars accepts there is refused here for
+the size limit of the compile it does not make. A dependency on `regex` or `regex-syntax` was not needed.
 
 - A pattern is refused where it is built, at the parameter that holds it, with Polars' reason, and
   where the walk asks, by the named rule `pattern-is-valid`, which says it in its own words followed by
   Polars': a step that holds a half-typed pattern is a document, and is reported as refused at the
-  pattern, whatever follows it. A pattern is refused whatever `strict` says: that flag is for a
-  column of patterns, where a row's may be none, and a typed one is held to what Polars accepts. The `strict` of `str.contains` and `str.find` is
-  therefore kept in the catalogue for Python's signature and not offered, which a parameter's `offered` says, and
+  pattern, whatever follows it. A pattern is refused whatever `strict` says: that parameter is for a column of patterns,
+  where a row's may be no pattern, and a literal one is held to what Polars accepts. The `strict` of `str.contains` and
+  `str.find` is therefore kept in the catalogue for Python's signature and not offered, which a parameter's `offered`
+  says, and
   the editor does not list it; that of `str.split` is offered, for a separator that is a column.
-- The flag `literal`, where Polars has one (`str.contains`, `str.count_matches`, `str.find`,
-  `str.replace` and `str.replace_all`), makes the pattern plain text. The catalogue names it as the
-  pattern parameter's plain-text flag, the build reads the pattern as a regular expression only
-  where the flag is not true, and the walk tells `offer` a pattern only where it is one. A pattern
-  that no flag makes plain text, as that of `str.extract`, is always a regular expression.
-- The kind is read from a typed text as the text typed, with no dtype. Whether it is a regular
-  expression depends on the flag, which the step knows and the slot does not, so the step says
-  it, with its reason, where it is built.
+- The Boolean `literal`, where Polars has one (`str.contains`, `str.count_matches`, `str.find`,
+  `str.replace` and `str.replace_all`), makes the pattern a literal string. The catalogue names it
+  as the pattern parameter's `plain_text_flag`, the build parses the pattern as a regular
+  expression only where `literal` is not true, and the walk tells `offer` a pattern only where it
+  is one. A pattern that no parameter makes a literal string, as that of `str.extract`, is always a
+  regular expression.
+- The kind is read from an entered string as the string entered, with no dtype. Whether it is
+  a regular expression depends on `literal`, which the step knows and the slot does not, so
+  the step says it, with its reason, where it is built.
 - `str.split` takes its separator as an expression, which may be a column of patterns, so the
-  separator is not of the pattern kind. Text typed in as the separator is held to a pattern where
-  `literal` is false, as one is; a column of them is Polars' to check when the rows run.
+  separator is not of the pattern kind. A string literal as the separator is held to a pattern
+  where `literal` is false, as one is; a column of them is Polars' to check at execution.
 
 What the methods are, and the families that hold them. Each is Polars' own name with `str.` in front of it.
-`str.contains` and `str.contains_any`, tests that give true or false, stand in Comparison with `str.starts_with`,
+`str.contains` and `str.contains_any`, tests that give a `Boolean`, stand in Comparison with `str.starts_with`,
 where a person who wants a filter looks first. `str.find`, `str.find_many`, `str.count_matches`, `str.extract`,
 `str.extract_all`, `str.extract_many` and `str.extract_groups` are a family of their own, Search, since each takes
-the pattern and gives what it found, a place, the places, a count, a piece, the pieces or the groups, and a method
-is swapped for another of its family that takes the same arguments, so the pattern stays when what is wanted of it
-changes. `str.replace`, `str.replace_all`, `str.replace_many` and `str.escape_regex` give text, so they are in Text,
-which has seventeen methods, two more than Trigonometry, and fewer than the longest list one family of all the
-methods of text would be.
+the pattern and gives what it found, an index, the indices, a count, a substring, the substrings or the groups, and
+a method is swapped for another of its family that takes the same arguments, so the pattern stays when what is
+wanted of it changes. `str.replace`, `str.replace_all`, `str.replace_many` and `str.escape_regex` give a string, so
+they are in `Text`, which has seventeen methods, two more than Trigonometry, and fewer than the longest list one
+family of all the string methods would be.
 
 What Polars does with each is what the tables say, and some of it is not what a name suggests:
 
-- `str.find` gives the place in characters from the start, as Polars does,
-  and nothing where there is no match. `str.count_matches` gives a
-  `UInt32`, and every method of text refuses what is no text, a `Null` among them, at the stage the tables show.
+- `str.find` gives the index in characters from the start of the string, as
+  Polars does, and a null where there is no match. `str.count_matches` gives a
+  `UInt32`, and every string method refuses what is no `String`, a `Null` among
+  them, at the stage the tables show.
 - `str.extract` takes a group number, `group_index`, whose default is 1, 0 the whole match and a group
-  the pattern lacks a null. Python's binding takes it as an unsigned whole number, so a negative one is refused by the build.
+  the pattern lacks a null. Python's binding takes it as an unsigned integer, so a negative one is refused by the build.
 - `str.replace` replaces the first `n` matches and `str.replace_all` every one. Where the pattern is a regular
-  expression, `$1` and `${name}` in what replaces stand for the text of a group of the match and `$$` for a
-  dollar sign; given as plain text, by `literal`, the text means what it says.
-  `n` is a whole number; below zero Polars replaces them all. Polars refuses a count above one of a pattern
-  that has an ASCII punctuation mark, which it takes for a regular expression (one with none is taken as plain
-  text, as `literal` makes it), or of a value that is many values, and the tables measured the first match, so a
-  limit holds it.
-- What replaces is an expression, and Polars meets a text of one value that is an aggregate with each of the
-  many values of it in a select, as it does the operand of any other method of text, but not in the order key of
-  a window or a key inside it, where its streaming engine refuses the lengths at every thread count, which a limit
-  holds. A literal text beside many is refused by Polars for a table with no rows, and for the rows where a piece of them
-  has more rows than the literal's one (see the limit below), which the tables count as refused where they
-  measure a column beside a literal, so the broadcast test measures the value with an aggregate of the column as the receiver.
-  `str.replace_all` refuses a value that is null where Polars reads the value as
-  one value, a literal, and in a piece of one row where the streaming engine splits the rows into pieces, which
-  depends on how many threads share them and how many rows there are; a limit holds it.
-- `str.extract_groups` gives a struct whose fields are named by the groups of the pattern, the name a group has or its number where it has none, each of
-  text. What it gives depends on the pattern and not on the dtype it follows alone, so
-  the dtype table, measured with one pattern, does not say it: `offer` gives no dtype until it is told the
-  pattern, and then the dtype Polars works out from the schema of the call with that pattern, such as
-  `Struct(year: String, 2: String)`, so the report, the walk and the offers name the fields. A pattern with no
+  expression, `$1` and `${name}` in what replaces stand for the substring a group of the match matched and `$$`
+  for a dollar sign; given as a literal string, by `literal`, the string means what it says. `n` is an integer;
+  where it is negative Polars replaces them all. Polars refuses a count above one of a pattern that has an ASCII
+  punctuation mark, which it takes for a regular expression (one with none is taken as a literal string, as
+  `literal` makes it), or of a value that is many values, and the tables measured the first match, so a limit
+  holds it.
+- What replaces is an expression, and Polars meets a string of one value that is an aggregate with each of the many
+  values of it in a select, as it does the operand of any other string method, but not in the order key of a window or a
+  key inside it, where its streaming engine refuses the lengths at every thread count, which a limit holds. A string
+  literal beside many is refused by Polars for a table with no rows, and for the rows where a morsel of them has more
+  rows than the literal's one (see the limit below), which the tables count as refused where they measure a column
+  beside a literal, so the broadcast test measures the value with an aggregate of the column as the receiver.
+  `str.replace_all` refuses a value that is null where Polars takes the value as one value, a literal, and in a morsel
+  of one row where the streaming engine splits the rows into morsels, which depends on how many threads share them and
+  how many rows there are; a limit holds it.
+- `str.extract_groups` gives a struct whose fields are named by the groups of the pattern, the name a group has or its
+  number where it has none, each a `String`. What it gives depends on the pattern and not on the dtype it follows alone,
+  so the dtype table, measured with one pattern, does not say it: `offer` gives no dtype until it is told the pattern,
+  and then the dtype Polars resolves from the schema of the call with that pattern, such as `Struct(year: String, 2:
+  String)`, so the report, the walk and the offers name the fields. A pattern with no
   groups gives a struct with no fields, which Polars 2.2.0 takes in a test for a value that is unique or
   duplicated and in the first and the last, as it takes a struct of two. The fields are
   read with `struct.field`: the walk carries them, as [the explanation of structs](#structs) says.
 - `str.escape_regex` puts a backslash before each character that has a meaning in a pattern. Python's
-  `polars.escape_regex` gives a Python string, and not an expression, so it is no start the catalogue has, and
-  is left out as never offered: `literal` and the method give a step what it needs.
-- `str.contains_any`, `str.extract_many`, `str.find_many` and `str.replace_many` match a list of literal texts all
-  at once, which [the next section](#the-methods-that-match-many-patterns) describes.
+  `polars.escape_regex` gives a Python string, and not an expression, so it is no function the catalogue has,
+  and is left out as never offered: `literal` and the method give a step what it needs.
+- `str.contains_any`, `str.extract_many`, `str.find_many` and `str.replace_many` match a list of literal strings
+  all at once, which [the next section](#the-methods-that-match-many-patterns) describes.
 
 #### The Methods That Match Many Patterns
 
@@ -2700,8 +2703,9 @@ What Polars does with each is what the tables say, and some of it is not what a 
 overlapping, leftmost)`, `str.find_many(...)` with the same parameters and `str.replace_many(patterns, replace_with,
 *, ascii_case_insensitive, leftmost)` are built as Python Polars 2.2.0 builds them. `contains_any` is in Comparison
 with `str.contains`, `extract_many` and `find_many` in Search and `replace_many` in Text. The patterns are literal
-texts: no pattern is read as a regular expression, so none is held to the pattern kind. `ascii_case_insensitive`
-makes the letters of the ASCII range match either case, `leftmost` takes the match that starts first and not the one
+strings: no pattern is parsed as a regular expression, so none is held to the pattern kind.
+`ascii_case_insensitive` makes the letters of the ASCII range match either case, `leftmost` takes the match that
+starts first and not the one
 that ends first (`["ab", "a"]` finds `"a"` in `"abc"`, and `"ab"` where `leftmost` is set), and `overlapping`
 keeps the matches that overlap. Python takes a mapping of patterns to what replaces them as the first argument of
 `replace_many`, as sugar for the two lists; a step holds no mapping, so it gives the two lists and Python's
@@ -2711,58 +2715,60 @@ unstable in Python, which the catalogue does not model. `Expr.bin.find_many` wai
 
 What Polars does with each, as the grids of `text_many.rs` hold it:
 
-- Only text is a receiver. Polars refuses every other class at the schema, a categorical, an enum, a binary, a list
-  of text, an array and a struct among them; the tables have no class for the first three, so the walk cannot tell
-  and does not offer the call there (issue [237](https://github.com/bj-data-eng/dageist/issues/237)).
-- The patterns are a list of text: a list typed in with `lit`, a list with a null among its elements,
-  `lit(None, dtype=List(String))`, or a column imploded once. A list of nothing, `lit([])`, is a `List(Null)`,
-  which Polars refuses, as it does a list of another dtype, and a text given in place of a list, which it asks to
-  be wrapped by `implode`; `lit([], dtype=List(String))` is a list of no text, which it takes. `contains_any` and
+- Only a `String` is a receiver. Polars refuses every other class at schema resolution, a categorical, an enum, a
+  binary, a `List` of `String`, an array and a struct among them; the tables have no class for the first three, so
+  the walk cannot tell and does not offer the call there (issue
+  [237](https://github.com/bj-data-eng/dageist/issues/237)).
+- The patterns are a list of strings: a list literal with `lit`, a list with a null among its elements, `lit(None,
+  dtype=List(String))`, or a column imploded once. An empty list, `lit([])`, is a `List(Null)`, which Polars
+  refuses, as it does a list of another dtype, and a string given in place of a list, which it asks to be wrapped by
+  `implode`; `lit([], dtype=List(String))` is an empty list of `String`, which it takes. `contains_any` and
   `replace_many` read the patterns, and `replace_many` what replaces them, as one list for the whole column: a list
-  for each row, made by `concat_list`, is refused at the schema with "must be a scalar value", which is
+  for each row, made by `concat_list`, is refused at schema resolution with "must be a scalar value", which is
   `parameter-takes-one-value`. `extract_many` and `find_many` take a list for each row as well, and refuse one of as
-  many rows as the table does not hold when the rows run, which the data decide.
-- What each gives: `contains_any` a `Boolean`, `find_many` a list of `UInt32`, the places in characters,
-  `extract_many` a list of text and `replace_many` text. A null receiver gives a null, and `contains_any` of a
-  receiver with no pattern in it gives false.
+  many rows as the table does not hold at execution, which the data decide.
+- What each gives: `contains_any` a `Boolean`, `find_many` a list of `UInt32`, the indices in characters,
+  `extract_many` a list of strings and `replace_many` a string. A null receiver gives a null, and
+  `contains_any` of a receiver with no pattern in it gives false.
 - `overlapping` and `leftmost` together are refused by Python before it asks Polars, with "can not match overlapping
-  patterns when leftmost == True", whatever the texts: the rule `overlapping-is-not-leftmost`, for `extract_many` and
-  `find_many`. The other methods take no such flag.
-- `replace_many` meets its two lists in an order of its own. A null list typed in, `lit(None, dtype=List(String))`,
-  as either list gives nulls whatever the other holds, and is read no further. Otherwise what replaces is one text
-  or as many as the patterns, which Polars refuses otherwise when the step runs, with "can't broadcast", on a table
-  with rows or none, in both its engines: the rule `replacement-list-meets-the-patterns`. Then no null is among
-  them, refused with "should not have nulls": the rule `replacement-lists-hold-no-null`, except that the one null
-  of a list of replacements beside a list of no patterns is broadcast to nothing, and Polars takes it. Both rules
-  judge a pair of lists typed in and no other. Where one is an expression of the table's columns, the rows decide
-  what it gives: it may be empty, a null list, of any length, and hold a null, and Polars takes the pair for some
-  rows whatever the other list holds, as it takes an empty list of patterns beside `[null]` and a null list beside
-  anything. Where one is an expression that gives the same list on every table, a list typed in taken as its first
-  value or a column filtered to no rows and imploded, the rows decide nothing, and Polars refuses or takes the pair
-  on every table that has rows as it does the same pair typed in; the rules could judge those and do not, a gap of
-  the walk ([#258](https://github.com/bj-data-eng/dageist/issues/258)). So the walk refuses nothing of a pair of
-  which one is an expression, and leaves it to Polars, which refuses it when it runs where the list does not fit or
-  holds a null. A replacement of a text, or of a dtype that is no list of text, is refused at the schema.
+  patterns when leftmost == True", whatever the strings: the rule `overlapping-is-not-leftmost`, for `extract_many`
+  and `find_many`. The other methods take no such parameter.
+- `replace_many` meets its two lists in an order of its own. A null list literal, `lit(None, dtype=List(String))`,
+  as either list gives nulls whatever the other holds, and is read no further. Otherwise what replaces is one
+  string or as many as the patterns, which Polars refuses otherwise at execution, with "can't broadcast", on a
+  table with rows or none, in its in-memory and streaming engines: the rule `replacement-list-meets-the-patterns`.
+  Then no null is among them, refused with "should not have nulls": the rule `replacement-lists-hold-no-null`,
+  except that the one null of a list of replacements beside a list of no patterns is broadcast to no value, and
+  Polars takes it. Both rules judge a pair of list literals and no other. Where one is an expression of the table's
+  columns, the rows decide what it gives: it may be empty, a null list, of any length, and hold a null, and Polars
+  takes the pair for some rows whatever the other list holds, as it takes an empty list of patterns beside `[null]`
+  and a null list beside anything. Where one is an expression that gives the same list on every table, a list
+  literal taken as its first value or a column filtered to no rows and imploded, the rows decide nothing, and
+  Polars refuses or takes the pair on every table that has rows as it does the same pair of list literals; the
+  rules could judge those and do not, a gap of the walk
+  ([#258](https://github.com/bj-data-eng/dageist/issues/258)). So the walk refuses nothing of a pair of which one
+  is an expression, and leaves it to Polars, which refuses it at execution where the list does not fit or holds a
+  null. A replacement of a string, or of a dtype that is no `List` of `String`, is refused at schema resolution.
 - What the data decide is left to Polars, with a control that runs it: an imploded column holds a null in the rows
   of the world, which `replace_many` refuses, the length of what a column of lists or an implode gives is the rows',
   which `replace_many` refuses when it is neither one nor the number of patterns, and where it differs on a table
   of no rows the in-memory engine refuses and the streaming engine does not. A column filtered to no rows and
-  imploded is a list of no text on any table, and a list typed in taken as the first value of an expression is
-  that list on any table: the rows decide neither, and the walk does not read them, for it reads only a list typed
-  in ([#258](https://github.com/bj-data-eng/dageist/issues/258)). The grids cross them with every list typed in on
-  both sides, and name what Polars refuses of them for that gap. On a table of no rows the in-memory engine refuses
-  such a pair and the streaming engine does not run it.
-- Polars panics in `extract_many` with an empty text among the patterns over a text of characters of more than one
-  byte, cutting inside one ("start byte index 1 is not a char boundary"). The call is meant to be accepted, so the
-  walk allows it, and the grid names the cells as a Polars bug candidate (issue
+  imploded is an empty list of `String` on any table, and a list literal taken as the first value of an expression
+  is that list on any table: the rows decide neither, and the walk does not read them, for it reads only a list
+  literal ([#258](https://github.com/bj-data-eng/dageist/issues/258)). The grids cross them with every list
+  literal on both sides, and name what Polars refuses of them for that gap. On a table of no rows the in-memory
+  engine refuses such a pair and the streaming engine does not run it.
+- Polars panics in `extract_many` with an empty string among the patterns over a string of characters of more than
+  one byte, cutting inside one ("start byte index 1 is not a char boundary"). The call is meant to be accepted, so
+  the walk allows it, and the grid names the cells as a Polars bug candidate (issue
   [292](https://github.com/bj-data-eng/dageist/issues/292)); the worker reports "Polars panicked".
 
 The catalogue holds the 45 steps, the expression methods the storyboard
 uses, the aggregates `sum`, `min`, `max` and `len`, the six comparisons and the six
 others that compare, the arithmetic of `add`, `sub`, `mul`, `truediv`, `floordiv`, `mod`,
 `pow`, `neg`, `abs`, `sign` and `clip`, the maths, trigonometry and rounding above, the nulls,
-checks and conversions above, the methods of text above, `alias` and the methods of `name`, the logic of `and_`, `or_`, `xor` and `not_`, `col`, `lit`,
-`element`, and the links of `when`, `then` and `otherwise`.
+checks and conversions above, the string methods above, `alias` and the methods of `name`, the logic of `and_`, `or_`,
+`xor` and `not_`, `col`, `lit`, `element`, and `when`, `then` and `otherwise`.
 
 The host serves the catalogue with its English words to the view through the
 `operation_catalogue` command. The step editor takes its method lists,
@@ -2780,10 +2786,10 @@ until it is picked, so the engine walks the step up to it; one that takes a lite
 it in the document, so the step waits, with the reason, until it is given. A parameter that has a default, or that
 Python leaves to `None`, stays an option to add. A step's own parameters are drawn by kind too: sort's keys and
 their per-item `descending`, select's expressions, join's table, keys and
-`how`, a rename's pairs, and a pivot's aggregate, which is a chain from
-`pl.element()`. A new
-column's name and chain and a filter's conditions keep the lines the
-storyboard settled, which lay out an expression list one item to a line. A
+`how`, a rename's pairs, and a pivot's aggregate, which is an expression on
+`pl.element()`. A new column's name and expression and a filter's conditions
+keep the lines the storyboard settled, which lay out an expression list one item
+to a line. A
 pivot takes its output columns from a connected table, its `on_columns`.
 
 The host holds the node's step document and its revision, and the editor draws
@@ -2793,15 +2799,16 @@ the document, which comes with the report of running it, and says what the
 person did as one or more edits made against the revision it drew. One command takes a
 list of edits, each tagged by its kind, so that the check of the revision, the run of the edited
 document and the answer are written once and not for each of the engine's
-nineteen edits. The host refuses an edit made against another revision, so a place
-taken from an earlier document never lands on a step that has since taken its
-identifier; the window then asks for the document again and the person does it
-again against what is there. An edit the engine refuses is an answer, not a
-failure: the place, a kind of problem from a closed list the editor can decide on,
-and the engine's words. The editor never builds or changes a document, and keeps no
-copy of the rules for one; a new step, link, option or test starts as the engine
-starts it. What the engine says the document is arrives as a tree of calls whose
-numbers are the words the engine shows them as, which `ui/packages/host` decodes
+nineteen edits. The host refuses an edit made against another revision, so a
+location taken from an earlier document never lands on a step that has since
+taken its identifier; the window then asks for the document again and the person
+does it again against what is there. An edit the engine refuses is an answer,
+not a failure: the location, a kind of problem from a closed list the editor can
+decide on, and the engine's words. The editor never builds or changes a
+document, and keeps no copy of the rules for one; a new step, method, option or
+test starts as the engine starts it. What the engine says the document is
+arrives as a tree of calls whose numbers are the words the engine shows them as,
+which `ui/packages/host` decodes
 and refuses where it has the wrong shape.
 
 What the steps run on is what the graph binds to them, so the state of the document, as
@@ -2815,14 +2822,15 @@ for a host, since it never changes while the host runs, and the transform's inpu
 each revision of the graph.
 
 An edit is made against the revision of the document the person saw when they did it,
-not the newest one the window holds, because the places in it are built from what was
+not the newest one the window holds, because the locations in it are built from what was
 drawn: against a newer document they would land on a step the person never saw, and the
 host answers it as stale. An action that is several edits, such as a join's table and then
 its right keys, is one request: the list is sent together, and the host makes the edits in
 order on a copy of the document, each on the document the one before gave, and keeps the
 copy only if every one is made, so the revision moves once. The edit that is refused is
-answered with its place, its problem and its index in the list, and nothing of the list is
-kept, so a document is never left with half of what the person did. The queue, the revisions and the loading of the
+answered with its location, its problem and its index in the list, and nothing of the list
+is kept, so a document is never left with half of what the person did. The queue, the
+revisions and the loading of the
 document are plain TypeScript in
 [ui/packages/steps/src/editSession.ts](../ui/packages/steps/src/editSession.ts), tested
 with a stand-in for the host. The document the host gives on being asked is the window's
@@ -2853,57 +2861,63 @@ What the editor shows of a run it reads off the report and works out none of it:
 the columns a step added or replaced, the rows a filter keeps of those it was
 given, the first values of a column a step added, and for each connected input
 what supplies it and the value or values it holds. The view only lays the
-engine's text out as a line, with a dash for a null and an ellipsis where more
-values follow.
+engine's strings out as a line, with a dash for a null and an ellipsis where
+more values follow.
 
-Where an expression is still to be picked, a value, the field or input a chain
-starts from, a method's argument or a comparison's field, the document holds a
-hole, which it reads as an expression that starts from nothing. The engine walks
-the step up to the hole, so it reports the places before it, and does not build
-it: the step is incomplete at the hole's place, and the steps after it are not
-run, naming it. The steps after an incomplete step have no walk, so their chains
-have no lists of methods until the step before is finished. A new add-column step
-holds a hole, so its chain starts from nothing and has no methods to list until a
-field is picked. What the engine cannot hold yet is not offered: a comparison with
-`is_in`, a condition of which any line is enough, nested groups of conditions, a
+Where an expression is still to be picked, a literal, the column or input an
+expression starts with, a method's argument or a comparison's column, the
+document holds a hole, which it reads as an empty expression. The engine walks
+the step up to the hole, so it reports the locations before it, and does not
+build it: the step is incomplete at the hole's location, and the steps after it
+are not run, naming it. The steps after an incomplete step have no walk, so
+their expressions have no lists of methods until the step before is finished. A
+new add-column step holds a hole, so its expression is empty and has no methods
+to list until a column is picked. What the engine cannot hold yet is not
+offered: a comparison with `is_in`, a condition of which any line is enough,
+nested groups of conditions, a
 literal `None` and a `when` of more than one case have no place in the editor
 until the catalogue has them.
 
-The report is the host's of the very document, so a place in it is a place in the
-document the editor draws, and a report is never shown for a document that is not
-the one drawn. A window asks for the rows after a step with the revision it drew,
-and the answer to a request that a newer document has replaced is dropped. A
-request that failed because the host was not there, as a bridge that is not yet
-running, is asked again after two seconds while it is still the newest; an answer
-of the engine's, such as a refusal, is the same each time and is not. A refusal
-carries the place it is at, which the editor maps back to the word it marks.
+The report is the host's of the very document, so a location in it is a location
+in the document the editor draws, and a report is never shown for a document
+that is not the one drawn. A window asks for the rows after a step with the
+revision it drew, and the answer to a request that a newer document has replaced
+is dropped. A request that failed because the host was not there, as a bridge
+that is not yet running, is asked again after two seconds while it is still the
+newest; an answer of the engine's, such as a refusal, is the same each time and
+is not. A refusal carries the location it is at, which the editor maps back to
+the word it marks.
 
 The editor's lists offer what the engine allows and nothing of their own. A list
 asks the engine only while it is open, through a scheduler of its own that sends
 the newest request after a short wait, drops the answer to one that a newer
 request replaced and asks again only a failure that may pass, as the runs do. A
-list says that it is waiting, or that the engine has not reported on the place,
-and never shows what was answered for another place. Five commands answer:
+list says that it is waiting, or that the engine has not reported on the
+location, and never shows what was answered for another location. Five commands
+answer:
 
 - `offers_at` says which calls may stand where an expression has what it has so
-  far, each with the engine's verdict, whether the chain may end there and the
-  argument a method starts with. A method's place is the one the engine's walk
-  reported for its link, which a chain's prepared dtypes carry; a chain's start
-  is the positions that hold it and nothing yet.
-- `candidate_fits` says which fields and connected inputs fit a slot, as the
-  start of an expression, as the argument of a method or both. A start is offered
-  a connected input where the engine allows a literal of its dtype, which is what
+  far, each with the engine's verdict, whether the expression may end there and
+  the argument a method starts with. A method's location is the one the engine's
+  walk reported for it, which an expression's prepared dtypes carry; the
+  location of an expression's first call is the positions that hold it and
+  nothing yet.
+- `candidate_fits` says which columns and connected inputs fit a slot, as an
+  expression's `start`, as a method's `argument` or both. A `start` is offered a
+  connected input where the engine allows a literal of its dtype, which is what
   a run makes of an input.
-- `read_typed` says how a text typed into a slot reads, which is the engine's
-  to say and not the view's; see [How a typed text is read](#how-a-typed-text-is-read).
-- `option_offers` says what the flags and choices of an entry may be set to
-  beside those already chosen, and the word each starts with when it is added,
+- `read_typed` says how a string entered into a slot reads, which is the
+  engine's to say and not the view's; see [How an entered string is
+  read](#how-an-entered-string-is-read).
+- `option_offers` says what the Boolean and choice parameters of an entry may be
+  set to beside those already chosen, and the word each starts with when it is
+  added,
   so that an option is added with a word Polars allows, or not at all.
 - `step_starts` says which steps of the list can be added to a table: the
   list of steps asks it while it is open, so a step cannot be picked until the
   engine has said. What a new step holds, a filter's comparison for equality of
-  a field and a value still to be given among it, is the engine's to say when the
-  step is added as an edit.
+  a column and a literal still to be given among it, is the engine's to say when
+  the step is added as an edit.
 
 What a parameter holds when it is not given, what it is first set to and
 whether an option is at its default are rules about Polars, so the engine
@@ -2925,12 +2939,13 @@ it, so the editor says where a slot stands and the engine works out the context.
 The offers are prepared for display by plain functions in
 [model/offers.ts](../ui/packages/steps/src/model/offers.ts), tested against
 snapshots written from Rust: calls grouped by family, the shortest group first,
-with hints, reasons and where a chain may end.
+with hints, reasons and where an expression may end.
 
 A method that is swapped keeps its argument, and the engine refuses it when the
-steps run if the new method does not take it, with its reason. A flag or a
-choice that is already set shows a word Polars refuses beside the other options
-as a refusal when the steps run, not in its list; only the list that adds an
+steps run if the new method does not take it, with its reason. A Boolean or a
+choice parameter that is already set shows a word Polars refuses beside the
+other options as a refusal when the steps run, not in its list; only the list
+that adds an
 option asks. The values of `is_in` are connected lists the engine has no entry
 to judge yet, so that list offers them unjudged.
 
