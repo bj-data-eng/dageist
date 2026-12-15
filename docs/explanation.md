@@ -1332,9 +1332,10 @@ it:
   microseconds or milliseconds holds the year 1, so that the rule leaves them to the other rules. It is the format and
   the unit that decide it, and not the rows.
 
-Ten methods that give a value of their own are in the families that fit them: `str.normalize` (Text), `str.encode`
-and `str.from_code_point` (Conversion), `str.json_path_match` (Pieces), `log10` and `x_log_y` (Maths), `truncdiv`
-(Arithmetic), `peak_max` and `peak_min` (Checks) and `hash` (Conversion). Each has Python's parameters and defaults,
+Ten methods that give a value of their own are in the families that fit them: `str.normalize` (`Text`),
+`str.encode` and `str.from_code_point` (Conversion), `str.json_path_match` (`Pieces`), `log10` and `x_log_y`
+(Maths), `truncdiv` (Arithmetic), `peak_max` and `peak_min` (Checks) and `hash` (Conversion). Each has Python's
+parameters and defaults,
 and the grids of `value_methods.rs` hold them to Polars and to Python's own checks. What they do:
 
 - `str.normalize` takes a `form` that is a choice of `NFC`, `NFKC`, `NFD` and `NFKD`, `NFC` unless it is told, and
@@ -1649,8 +1650,8 @@ they do:
 `implode` is an aggregate unlike the others: it gathers the values into one list of their dtype, and gives that
 one value for every dtype, a list and a struct included, whose own dtype has no class of its own, so the value
 that
-follows one of lists is read as no class. A join's key may hold it alone and not beside a column, unless it gathers the
-values of a literal, which Polars folds into a literal: the key `a.is_in(lit(1).implode())` is elementwise, and
+follows one of lists has no class. A join's key may hold it alone and not beside a column, unless it gathers the values
+of a literal, which Polars folds into a literal: the key `a.is_in(lit(1).implode())` is elementwise, and
 `a.is_in(a.implode())` is not. `maintain_order` is true unless it is told, as in Python, and keeps the order of the
 values. It is what `is_in` is given where the values to look up in are a column's own: the column imploded.
 
@@ -1681,7 +1682,7 @@ What Polars does with each is what the tables say, and some of it is not what a 
   and a value outside 0 to 1 or a null at execution, so the tables measure it as the number 1 of the dtype it has,
   as they do `shift`'s rows, and the fuzz target draws it so. A numeric literal as the share is the number it is,
   whatever the value the method follows is, so the share has a role of its own. The share takes the numeric dtypes
-  only: Polars casts a string or a `Datetime` to the share it writes in a select, and refuses it where a window or
+  only: Polars takes a string or a `Datetime` as the share it writes in a select, and refuses it where a window or
   a pivot's aggregate evaluates the values of a group, which the tables do not measure, so the editor offers a
   number and the fuzz target draws one. The value the quantile follows takes numbers and the temporal dtypes, and
   the quantile gives a `Float64` or the narrow float it follows, and a `Datetime`, a `Time` or a `Duration` for one
@@ -1720,8 +1721,9 @@ arguments, written in the text form as the list Python takes. The list is one va
 `List(T)`, a one-value shape, whatever it holds. Python types it as the constructor of a series does, and the engine
 holds that to the released Python, element by element:
 
-- Without a dtype the first element that is not null types the list. An integer or a Boolean after a float is cast
-  to a float, and a Boolean after an integer to an integer; a string beside numbers or Booleans, a float after an
+- Without an explicit dtype the first element that is not null types the list. An integer or a Boolean after a
+  float is cast to a float, and a Boolean after an integer to an integer; a string beside numbers or Booleans, a
+  float after an
   integer, any element after a Boolean but a Boolean, and elements of different dtypes beside a null are refused,
   by the rule `typed-list-meets-one-dtype`. An empty list, or a list of nulls, is a list of nulls.
 - The dtype given is a `List` dtype, `List(Int8)`, and the elements are cast to its inner dtype. A dtype that is no
@@ -1928,8 +1930,8 @@ aggregate or any other expression is not, and the count is then not known.
 
 - `int_range` counts from the bounds and the step with integers wider than an `i64`: from `start` up to but not
   including `end`, by `step`, so `0` to `10` by 2 is five, a step down counts down, a range that goes the other way from
-  its step is empty, and a step past the end is one. A step of zero is refused, and so is a bound that the dtype does
-  not hold: 300 is no `UInt8`, and Polars refuses it of a range that is empty too.
+  its step is empty, and a step longer than the range gives one. A step of zero is refused, and so is a bound that
+  the dtype does not hold: 300 is no `UInt8`, and Polars refuses it of a range that is empty too.
 - `linear_space` and `repeat` give as many values as the number of samples and the number of times: none for 0, and a
   negative number is refused.
 - No value is taken by `head`, `tail`, `limit` or the length of a slice given a negative number: Polars casts the length
@@ -2702,8 +2704,8 @@ What Polars does with each is what the tables say, and some of it is not what a 
 `str.contains_any(patterns, *, ascii_case_insensitive)`, `str.extract_many(patterns, *, ascii_case_insensitive,
 overlapping, leftmost)`, `str.find_many(...)` with the same parameters and `str.replace_many(patterns, replace_with,
 *, ascii_case_insensitive, leftmost)` are built as Python Polars 2.2.0 builds them. `contains_any` is in Comparison
-with `str.contains`, `extract_many` and `find_many` in Search and `replace_many` in Text. The patterns are literal
-strings: no pattern is parsed as a regular expression, so none is held to the pattern kind.
+with `str.contains`, `extract_many` and `find_many` in `Search` and `replace_many` in `Text`. The patterns are
+literal strings: no pattern is parsed as a regular expression, so none is held to the pattern kind.
 `ascii_case_insensitive` makes the letters of the ASCII range match either case, `leftmost` takes the match that
 starts first and not the one
 that ends first (`["ab", "a"]` finds `"a"` in `"abc"`, and `"ab"` where `leftmost` is set), and `overlapping`
@@ -3111,7 +3113,8 @@ is](#how-an-entered-string-is-read).
   the strings of the sample's rows, which is `1d` and `2d`. The target gives a duration that is a
   column only that column, for the strings of the others are no duration, which is the person's to
   give and not a mistake of the tables.
-- The parameter of the move is `by`; that of the cut and the round is `every`.
+- The parameter of the move is `by`; that of the truncation and the round is
+  `every`.
 
 The window of the rolling methods of `_by`, such as `rolling_mean_by`, is a duration string too, and the
 parameter that holds it is a duration in the catalogue. It is read with the key it follows, which decides what the
@@ -3160,7 +3163,7 @@ readings.
   string. Only an expression and the value of `lit` read a list; where a
   parameter takes a list of integers itself, as the indices of a gather do, the
   edit that gives it a list literal holds the list and not the literal.
-- **A duration** is read as Polars reads a duration string, such as `1mo` or
+- **A duration** is read as Polars parses a duration string, such as `1mo` or
   `2d12h`, by the parser that `dt.offset_by` uses. Given to an expression, as
   `dt.offset_by`'s `by`, `"1d"` is a `String` literal like any other, which the
   tables allow there and Polars parses at execution, and which the step holds to
@@ -3182,7 +3185,7 @@ readings.
   literal the document holds, so a date reading has the dtype `Date` and its
   `fit` is that of the `String` that carries it; this changes when the document
   holds a date.
-- **A pattern** is read as typed, with no dtype, whatever it holds: whether it is a regular expression
+- **A pattern** is read as entered, with no dtype, whatever it holds: whether it is a regular expression
   depends on a Boolean parameter the slot does not know, and a pattern partly entered is the person's to
   finish. The step says, with Polars' reason and at the pattern, where one is no pattern.
 - **A string** is read as entered, with the dtype `String`, or with none for a
