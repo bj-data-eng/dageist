@@ -1,5 +1,5 @@
 //! The refusals that need no table: where the call may stand at all, what a rule forbids of it,
-//! and what Polars says of the texts it is given.
+//! and what Polars says of the strings it is given.
 
 use dageist_catalog::Applies;
 use dageist_catalog::Entry;
@@ -95,11 +95,12 @@ pub(super) fn by_rules(
             &format!("`length={}`", asked.requested()),
         ));
     }
-    // A week mask that is not seven flags, or has no day on, is refused whatever the dates are.
+    // A week mask that is not seven Booleans, or has no day `True`, is refused whatever the dates
+    // are.
     if let Some((rule, said)) = chosen.week_mask {
         return Some(rule_refusal_because(*rule, said));
     }
-    // The lists of texts `replace_many` is given are checked as they are typed in, before Polars.
+    // The lists of strings `replace_many` is given are checked as list literals, before Polars.
     if let Some((rule, said)) = chosen.replacement_lists {
         return Some(rule_refusal_because(*rule, said));
     }
@@ -107,19 +108,21 @@ pub(super) fn by_rules(
     if let Some((rule, said)) = forbids_match_flags(id, chosen.options) {
         return Some(rule_refusal_because(rule, &said));
     }
-    // An array cut as an array needs constants, which Polars refuses when it builds the cut, and a
-    // place typed in is within the array's width, which it refuses where it reads the schema.
+    // An `Array` sliced as an `Array` needs constants, which Polars refuses when it builds the
+    // slice, and an index literal is within the `Array`'s width, which it refuses at schema
+    // resolution.
     if let Some((rule, said)) =
         forbids_constants(id, chosen.constants, chosen.options, chosen.width)
     {
         return Some(rule_refusal_because(rule, &said));
     }
-    // Python refuses a decay that is none, more than one or out of its range before it asks Polars.
+    // Python refuses a decay that is not given, more than one or out of its range before it asks
+    // Polars.
     if let Some((rule, said)) = forbids_decay(id, chosen.floats) {
         return Some(rule_refusal_because(rule, &said));
     }
     // A format Polars cannot compile, a dtype `strptime` does not make, a scale or a base out of
-    // range, are refused whatever the text is, in the words of the rule.
+    // range, are refused whatever the string is, in the words of the rule.
     if let Some((rule, said)) = forbids_conversion(
         id,
         chosen.names,
@@ -135,14 +138,15 @@ pub(super) fn by_rules(
     if let Some((rule, said)) = forbids_numbers(id, chosen.numbers) {
         return Some(rule_refusal_because(rule, &said));
     }
-    // An array of an element stored as another dtype is not cut as an array.
+    // An `Array` of an inner dtype stored as another dtype is not sliced as an `Array`.
     if let After::Value { dtype, .. } = place.after
         && let Some((rule, _)) = forbids_an_array_cut_of(id, chosen.options, &dtype.example_dtype())
     {
         // The inner dtype at fault is the receiver's, which the case shows.
         return Some(rule_refusal(rule));
     }
-    // What Polars panics on is refused before it is asked, in words that say what the element lacks.
+    // What Polars panics on is refused before it is asked, in words that say what the inner dtype
+    // lacks.
     if let After::Value { dtype, .. } = place.after
         && let Some((rule, _)) = forbids_receiver(id, &dtype.example_dtype())
     {
@@ -151,8 +155,8 @@ pub(super) fn by_rules(
     }
     // What Polars deprecates in an argument is refused before it is asked, in the words of its rule:
     // a collection nested as deeply as the value `is_in` follows.
-    // A number typed in without a dtype is a scalar of the dtype it adapts to, so it is nested as a
-    // value that is no list is.
+    // A numeric literal without an explicit dtype is a scalar of the dtype it adapts to, so it is
+    // nested as a value that is no list is.
     if let After::Value { dtype, .. } = place.after {
         let numbers = chosen
             .open_numbers
@@ -169,9 +173,9 @@ pub(super) fn by_rules(
     None
 }
 
-/// What the key a window follows is, by the class of the argument `by`, or none where no length of
-/// time is asked of it: the tables refuse every key that is no whole number of 32 or 64 bits, no
-/// date and no moment, whatever the length. A key that is not known is read by any of them.
+/// What the key a window follows is, by the class of the argument `by`, or `None` where no
+/// duration is asked of it: the tables refuse every key that is no `Int32` or `Int64`, no `Date`
+/// and no `Datetime`, whatever the duration. A key that is not known is read by any of them.
 fn key_of_a_window(chosen: &Chosen<'_>) -> Option<MomentDtype> {
     let key = chosen
         .arguments
@@ -181,8 +185,8 @@ fn key_of_a_window(chosen: &Chosen<'_>) -> Option<MomentDtype> {
     MomentDtype::of_a_window_key(key.as_ref())
 }
 
-/// The refusal of a call that is given a pattern, a length of time or a time zone that Polars does
-/// not read, in Polars' words, or of moments in two zones, where it is one.
+/// The refusal of a call that is given a pattern, a duration or a time zone that Polars does not
+/// read, in Polars' words, or of `Datetime` values in two time zones, where it is one.
 pub(super) fn in_polars_words(
     place: &OfferPlace,
     chosen: &Chosen<'_>,
@@ -230,8 +234,9 @@ pub(super) fn in_polars_words(
             After::Value { .. } => MomentDtype::Datetime(unit, None),
             _ => MomentDtype::Unknown,
         };
-        // A round of a moment with no zone, or in UTC, divides by its length in the unit of the
-        // moment and panics where it is none, which a length read from the rows may be.
+        // A round of a naive `Datetime`, or one in UTC, divides by its `every` in the time unit
+        // of the `Datetime` and panics where it is zero, which an `every` read from the data may
+        // be.
         let no_zone_or_utc = matches!(&moment, MomentDtype::Datetime(_, None))
             || matches!(&moment, MomentDtype::Datetime(_, Some(zone)) if zone == "UTC");
         if chosen.unread_rounds && no_zone_or_utc {
@@ -241,7 +246,7 @@ pub(super) fn in_polars_words(
             )));
         }
         for (_, text, using) in chosen.durations {
-            // The length of a window follows the key it is given, not the value the call follows.
+            // The duration of a window follows the key it is given, not the value the call follows.
             let on = if using.follows_a_key() {
                 match key_of_a_window(chosen) {
                     Some(key) => key,
@@ -270,7 +275,7 @@ pub(super) fn in_polars_words(
             return Ok(Some(rule_refusal_because(Rule::TimeZoneIsValid, &said)));
         }
     }
-    // Moments in two zones are no operands of one another, whatever follows.
+    // `Datetime` values in two time zones are no operands of one another, whatever follows.
     if let Some((first, second)) = chosen.zone_clash {
         return Ok(Some(rule_refusal_because(
             Rule::MomentsShareAZone,

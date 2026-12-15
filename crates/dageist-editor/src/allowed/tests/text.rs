@@ -1,4 +1,4 @@
-//! What the tables and the offers say of the methods of text, against what Polars does when its
+//! What the tables and the offers say of the `str` methods, against what Polars does when its
 //! own API is called straight, which is the oracle of each test.
 
 use super::local::{fit, offer};
@@ -45,7 +45,7 @@ fn a_split_gives_many_lists_of_text_and_a_join_gives_one_text() {
     );
     let join = offer(entry("Expr.str.join"), &place, &Chosen::default());
     assert_eq!(result_of(&join).as_deref(), Some("String"), "{join:?}");
-    // One value for the rows: an aggregate, which Polars may hold beside a column in a select and
+    // One value for the rows: an aggregation, which Polars may hold beside a column in a select and
     // not in a join's own key.
     assert_eq!(
         join.allowance().map(crate::allowed::Allowance::shape),
@@ -79,7 +79,7 @@ fn text_a_join_makes_may_stand_in_a_select_beside_a_column_and_not_as_a_joins_ow
         ),
         &Chosen::default(),
     );
-    // A join key is elementwise, and a join of the values is an aggregate: the walk holds the
+    // A join key is elementwise, and a join of the values is an aggregation: the walk holds the
     // key to it; the entry itself may stand, as `sum` may.
     let sum = offer(
         entry("Expr.sum"),
@@ -93,7 +93,8 @@ fn text_a_join_makes_may_stand_in_a_select_beside_a_column_and_not_as_a_joins_ow
     assert_eq!(key.is_allowed(), sum.is_allowed(), "{key:?} {sum:?}");
 }
 
-/// What a literal given as the argument `parameter` of `id` after text gives, as the offers say.
+/// What a literal given as the argument `parameter` of `id` after a string gives, as the offers
+/// say.
 fn given_a_literal(id: &str, parameter: &'static str, literal: Literal) -> Option<String> {
     let place = OfferPlace::new(
         Context::step(Outer::Select),

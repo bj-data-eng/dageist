@@ -1,4 +1,4 @@
-//! What the tables say of a number typed without a dtype for every dtype it may take.
+//! What the tables say of a numeric literal without an explicit dtype for every dtype it may take.
 
 use super::chosen::Chosen;
 use super::offer;
@@ -13,13 +13,13 @@ use dageist_catalog::allowed::{
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{EngineError, Refusal, RefusalSource, Stage};
 
-/// What a method gives, and whether one value, when its argument `parameter` is a number
-/// typed without a dtype that the tables cannot give a dtype, and the arguments and options
+/// What a method gives, and whether one value, when its argument `parameter` is a numeric literal
+/// without an explicit dtype that the tables cannot give a dtype, and the arguments and options
 /// `chosen` are given besides: what it gives for every dtype the number could take that the
 /// tables allow, where that is the same for them all. A comparison is a `Boolean` whatever the
 /// number is. `None` where the dtypes give different results or none allows the call.
 ///
-/// The number could take any whole number or float dtype, or a `Decimal` that it adapts to, and
+/// The number could take any integer or float dtype, or a `Decimal` that it adapts to, and
 /// no other: that a `Time` is subtracted from a `Time` is no word on a number.
 pub(crate) fn same_for_any_number(
     entry: &'static Entry,
@@ -53,13 +53,14 @@ pub(crate) fn same_for_any_number(
     Ok(found)
 }
 
-/// Why Polars refuses a call whose argument `parameter` is a number typed without a dtype, where no
-/// dtype the number could take lets the call stand: the number adapts to a number the call meets
-/// and to nothing else, so beside a date, a moment, a length of time, a time of day or a text it
-/// has no dtype, and the call is refused whatever the number is. The words are the tables' for the
-/// dtype the number has alone, a whole number's `Int64` and a number with a fraction's `Float64`, or
-/// for the first dtype that fits where the tables say nothing of them. `None` where some dtype
-/// lets the call stand or one is refused only when the rows run, or none fits.
+/// Why Polars refuses a call whose argument `parameter` is a numeric literal without an explicit
+/// dtype, where no dtype the number could take lets the call stand: the number adapts to a number
+/// the call is combined with and to no other dtype, so beside a `Date`, a `Datetime`, a
+/// `Duration`, a `Time` or a `String` it has no dtype, and the call is refused whatever the number
+/// is. The words are the tables' for the dtype the number has alone, an integer literal's `Int64`
+/// and a float literal's `Float64`, or for the first dtype that fits where the tables say nothing
+/// of them. `None` where some dtype lets the call stand or one is refused only at execution, or
+/// none fits.
 pub(crate) fn refused_for_every_number(
     entry: &'static Entry,
     place: &OfferPlace,
@@ -78,12 +79,12 @@ pub(crate) fn refused_for_every_number(
     })
 }
 
-/// Why Polars refuses a call that follows a number typed without a dtype and is given a date, a
-/// moment, a length of time or a time of day as `argument`, where no dtype the number could take
-/// lets the call stand: the number is the other side of the arithmetic of a moment, and has no
+/// Why Polars refuses a call that follows a numeric literal without an explicit dtype and is given
+/// a `Date`, a `Datetime`, a `Duration` or a `Time` as `argument`, where no dtype the number could
+/// take lets the call stand: the number is the other operand of temporal arithmetic, and has no
 /// dtype beside it, whichever of the two the other is given to. As [`refused_for_every_number`]
 /// says it for the number that is given, this says it for the number that is followed. `None`
-/// where some dtype lets the call stand, as a length of time multiplied by a number does.
+/// where some dtype lets the call stand, as a `Duration` multiplied by a number does.
 pub(crate) fn refused_for_every_receiver_number(
     entry: &'static Entry,
     context: Context,
@@ -112,10 +113,10 @@ pub(crate) fn refused_for_every_receiver_number(
     })
 }
 
-/// The refusal for the dtype a number typed without a dtype has alone, where the tables refuse the
-/// call for every dtype it could take, and only for what Polars refuses when it works out the
-/// schema: what it refuses when the rows run is the table of rows' to say, as it is for a number of a
-/// dtype. `None` where some dtype lets the call stand.
+/// The refusal for the dtype a numeric literal without an explicit dtype has alone, where the
+/// tables refuse the call for every dtype it could take, and only for what Polars refuses at
+/// schema resolution: what it refuses at execution is the table of rows' to say, as it is for a
+/// number of a dtype. `None` where some dtype lets the call stand.
 fn refused_for_every_dtype(
     number: Loose,
     mut offered: impl FnMut(Representative) -> Result<Verdict, EngineError>,
@@ -148,7 +149,7 @@ fn refused_for_every_dtype(
     Ok(refusals.into_iter().nth(at).map(|(_, refusal)| refusal))
 }
 
-/// Whether the dtype is a date, a moment, a length of time or a time of day.
+/// Whether the dtype is a `Date`, a `Datetime`, a `Duration` or a `Time`.
 pub(super) const fn is_a_moment(dtype: Representative) -> bool {
     matches!(
         dtype,
@@ -160,17 +161,18 @@ pub(super) const fn is_a_moment(dtype: Representative) -> bool {
     )
 }
 
-/// Whether the call follows a date, a moment, a length of time or a time of day, which a number
-/// typed without a dtype has no dtype beside, where it has one beside every other number.
+/// Whether the call follows a `Date`, a `Datetime`, a `Duration` or a `Time`, which a numeric
+/// literal without an explicit dtype has no dtype beside, where it has one beside every other
+/// number.
 fn follows_a_moment(place: &OfferPlace) -> bool {
     matches!(place.after(), After::Value { dtype, .. } if is_a_moment(dtype))
 }
 
-/// Why Polars refuses the value `fill_null` fills with, where it is a number typed without a
-/// dtype and the call follows a date, a moment, a length of time or a time of day: the number has
-/// the dtype of a number it follows and none beside these, so Polars finds the dtypes ambiguous
-/// where a number of a dtype is taken. `None` where the call follows another dtype, and for the
-/// other methods that fill, of which `shift` takes such a number as it takes any other.
+/// Why Polars refuses the value `fill_null` fills with, where it is a numeric literal without an
+/// explicit dtype and the call follows a `Date`, a `Datetime`, a `Duration` or a `Time`: the
+/// number has the dtype of a number it follows and none beside these, so Polars finds the dtypes
+/// ambiguous where a number of a dtype is taken. `None` where the call follows another dtype, and
+/// for the other methods that fill, of which `shift` takes such a number as it takes any other.
 pub(crate) fn refused_as_ambiguous(
     entry: &'static Entry,
     place: &OfferPlace,

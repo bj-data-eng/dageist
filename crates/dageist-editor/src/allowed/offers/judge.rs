@@ -1,4 +1,5 @@
-//! The judgment of a call at a place: the rules first, then the tables, then how it may end.
+//! The judgment of a call at an `OfferPlace`: the rules first, then the tables, then how it may
+//! end.
 
 mod refusals;
 
@@ -20,7 +21,7 @@ use dageist_catalog::{Applies, Entry, Kind};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{Dtype, EngineError, Refusal, Rule, TimeUnit, resolve_time_zone};
 
-/// The result that is a moment counted in `unit`, in the time zone `zone` or in none.
+/// The result that is a `Datetime` in the time unit `unit`, in the time zone `zone` or naive.
 pub(super) fn moment(unit: TimeUnit, zone: Option<&str>) -> ResultDtype {
     ResultDtype::of_dtype(Dtype::Datetime(unit, zone.map(str::to_owned)))
 }
@@ -46,8 +47,8 @@ fn form_of(entry: &Entry, chosen: &Chosen<'_>) -> Vec<(&'static str, String)> {
 
 /// What the option table says the options chosen give.
 enum OptionsGive {
-    /// They change nothing the table records: no option is set to other than its
-    /// default.
+    /// They change no result the table records: no option is set to other than
+    /// its default.
     Nothing,
     /// The lines that bear on them agree on this.
     Gives(Produces),
@@ -55,13 +56,14 @@ enum OptionsGive {
     Unknown,
 }
 
-/// What a function that meets its expressions and fills their nulls gives where it is told not to:
-/// the tables measured each pair of dtypes with the fill, which Polars refuses for a list, an array
-/// and a struct, so that a refusal by the fill says nothing of a call that does not make it. Polars
-/// then adds the values as they are, which it does for a list or an array of numbers or Booleans and
-/// refuses for one of any other element, so that a refusal stands where one of the expressions is
-/// such a list or array. What the option table says of the one dtype that the expressions share is
-/// what they give then; of expressions of more than one class, the walk does not know the dtype.
+/// What a function that combines its expressions in their supertype and fills their nulls gives
+/// where it is told not to: the tables measured each pair of dtypes with the fill, which Polars
+/// refuses for a `List`, an `Array` and a `Struct`, so that a refusal by the fill says nothing of
+/// a call that does not make it. Polars then adds the values as they are, which it does for a
+/// `List` or an `Array` of numeric or `Boolean` values and refuses for one of any other inner
+/// dtype, so that a refusal stands where one of the expressions is such a `List` or `Array`. What
+/// the option table says of the one dtype that the expressions share is what they give then; of
+/// expressions of more than one class, the walk does not know the dtype.
 fn skipped_fill(
     entry: &Entry,
     lines: &[(&str, Representative)],
@@ -88,7 +90,7 @@ fn skipped_fill(
 }
 
 /// Whether Polars adds a value of `class` as it is, where it does not fill its nulls first: all but
-/// a list or an array whose element is not a number or a Boolean.
+/// a `List` or an `Array` whose inner dtype is not numeric or `Boolean`.
 const fn is_added_as_it_is(class: Representative) -> bool {
     match class {
         Representative::List(element) | Representative::Array(element) => matches!(
@@ -181,7 +183,7 @@ fn read_options(
 }
 
 /// The expression parameters of which a call has to be given one for Polars to
-/// run it, and for the option table to be read: a window is grouped by
+/// execute it, and for the option table to be read: a window is grouped by
 /// `partition_by` or ordered by `order_by`, and Polars refuses one given
 /// neither, whatever its options. The table was measured with both, and Polars
 /// gives a window the same result with either alone.
@@ -224,7 +226,8 @@ pub(super) fn judge(
     if let Some(refusal) = refusals::by_rules(entry, place, chosen) {
         return refuse(refusal);
     }
-    // What the call says of a struct: a field that is none, names that do not fit, or fields made.
+    // What the call says of a struct: a field that does not exist, names that do not fit, or
+    // fields made.
     let receiver_class = match place.after {
         After::Value { dtype, .. } => Some(dtype),
         _ => None,
@@ -235,9 +238,9 @@ pub(super) fn judge(
         fields::gives(entry, receiver_class, chosen)
             .map_err(|(rule, said)| rule_refusal_because(rule, &said))?
     };
-    // A filter's predicate is one column. The tables measured an unnest on a struct of two fields, so
-    // a struct of one, which is one column, is judged as the field it is, and one of none, which
-    // Polars expands to no expression, is refused.
+    // A filter's predicate is one column. The tables measured an unnest on a struct of two fields,
+    // so a struct of one, which is one column, is judged as the field it is, and one of no field,
+    // which Polars expands to no expression, is refused.
     if struct_gives
         .columns()
         .is_some_and(|columns| columns.len() != 1)
@@ -247,10 +250,10 @@ pub(super) fn judge(
     {
         return refuse(rule_refusal(Rule::OneColumnIsNeeded));
     }
-    // Arithmetic on a struct is done field by field, each by its own dtype and that of what meets it,
-    // and differs for each call: a struct of numbers is added to a number, a field of text refuses
-    // it, a list field is added as a list. The tables measured one struct, of a whole number and
-    // text, so they say nothing of the others.
+    // Arithmetic on a struct is done field by field, each by its own dtype and that of the other
+    // operand, and differs for each call: a struct of numbers is added to a number, a `String`
+    // field refuses it, a `List` field is added as a list. The tables measured one struct, of an
+    // integer and a string, so they say nothing of the others.
     let struct_arithmetic = is_method(entry)
         && entry.family() == dageist_catalog::Family::Arithmetic
         && (receiver_class == Some(Representative::Struct)
@@ -258,8 +261,8 @@ pub(super) fn judge(
                 .arguments
                 .iter()
                 .any(|(_, class)| *class == Representative::Struct));
-    // A struct met by a struct whose fields differ is cast field by field, and Polars refuses or
-    // not by what the fields are, which the tables, measured on one struct, do not say.
+    // A struct combined with a struct whose fields differ is cast field by field, and Polars
+    // refuses or not by what the fields are, which the tables, measured on one struct, do not say.
     let meets_other_fields = is_method(entry)
         && receiver_class == Some(Representative::Struct)
         && chosen.fields.is_some_and(|receiver| {
@@ -304,10 +307,10 @@ pub(super) fn judge(
         check_options(entry, receiver, chosen.options)?;
         check_conversions(entry, chosen.arguments, chosen.unclassed, chosen.options)?;
     }
-    // What the tables say of a function that starts an expression and takes expressions: it has no
+    // What the tables say of a function that begins an expression and takes expressions: it has no
     // receiver, so each argument is judged by its own line, and its options by the lines of the
     // dtype of its first expression. An option decides what the first accepts where one is set, as
-    // a count of days is read of a date that a count of seconds refuses, so the line of the dtype
+    // a count of days is read of a `Date` that a count of seconds refuses, so the line of the dtype
     // table, measured with the options at their defaults, is not asked of that argument then.
     let mut function_gives: Option<(Option<ResultDtype>, Shape)> = None;
     if let Some(subject) = subject_of(entry) {
@@ -330,11 +333,11 @@ pub(super) fn judge(
             },
         };
         if id == "polars.datetime" && chosen.options.contains(&("time_unit", "ns")) {
-            // The table measured the constructor in nanoseconds with a moment they do not hold, which
-            // Polars panics on for every class and every choice of its options, so that it says
-            // nothing of one they hold. A moment is judged by its parts: of constants, it is held
-            // where Polars makes it; of anything the rows decide, it is refused, for they may hold
-            // a moment Polars panics on.
+            // The table measured the constructor in nanoseconds with a `Datetime` they do not hold,
+            // which Polars panics on for every class and every choice of its options, so that it
+            // says no word of one they hold. A `Datetime` is judged by its components: of
+            // constants, it is held where Polars makes it; of anything the data decide, it is
+            // refused, for they may hold a `Datetime` Polars panics on.
             let refusal = chosen
                 .moment
                 .as_ref()
@@ -355,9 +358,9 @@ pub(super) fn judge(
             }
         }
         let (mut result, mut shape) = (fit.result.clone(), fit.shape);
-        // What a function that meets its expressions gives is what they meet in: its flags were
-        // measured beside one expression of one dtype, which say nothing of the dtype of what two
-        // of them meet in.
+        // What a function that combines its expressions gives is their supertype: its Boolean
+        // options were measured beside one expression of one dtype, which say nothing of the
+        // supertype of two of them.
         match read_options(entry, subject_class, chosen.options) {
             _ if meets(id) => {}
             OptionsGive::Nothing => {}
@@ -367,7 +370,7 @@ pub(super) fn judge(
                 shape = produces.shape;
             }
         }
-        // A moment is in the zone it is given, and in none where it is given none.
+        // A `Datetime` is in the time zone it is given, and naive where it is given none.
         if entry
             .parameters()
             .iter()
@@ -421,16 +424,17 @@ pub(super) fn judge(
                 shape = produces.shape;
             }
         }
-        // Polars gives a column that is no list or array as it is by `explode` and `list.explode`, whatever the
-        // flags, which the tables measured as the elements it gives of a list: as many values, or
-        // one, in the shape of what it follows. The elements of a list or an array are a count.
+        // Polars gives a column that is no `List` or `Array` as it is by `explode` and
+        // `list.explode`, whatever the Boolean options, which the tables measured as the elements
+        // it gives of a list: as many values, or one, in the shape of what it follows. The elements
+        // of a `List` or an `Array` are a count.
         if dageist_catalog::Counting::of(entry, chosen.options)
             == Some(dageist_catalog::Counting::TheElements)
             && !dtype.is_nested()
         {
             shape = receiver_shape;
         }
-        // The dtype that values are converted to is what the call gives.
+        // The dtype that values are cast to is what the call gives.
         for parameter in entry.parameters() {
             if let Some((_, word)) = chosen
                 .options
@@ -440,8 +444,8 @@ pub(super) fn judge(
                 result = Representative::from_name(word).map(ResultDtype::of_class);
             }
         }
-        // A call that is given the dtype it gives, as a cast is, gives nothing until it is told
-        // one: the dtype table measured it converting to the dtype it follows.
+        // A call that is given the dtype it gives, as a cast is, gives no dtype until it is told
+        // one: the dtype table measured it casting to the dtype it follows.
         let needs_a_dtype = entry.parameters().iter().any(|parameter| {
             parameter.kind() == Kind::Dtype
                 && parameter.default() == dageist_catalog::ParameterDefault::Required
@@ -453,9 +457,10 @@ pub(super) fn judge(
         if needs_a_dtype {
             result = None;
         }
-        // A call that is given a time zone gives a moment in it, and one given none a moment of no
-        // zone, where the tables, measured with the zone UTC, say only that a moment is given: it
-        // gives nothing until it is told the zone, where a call may be given none.
+        // A call that is given a time zone gives a `Datetime` in it, and one given none a naive
+        // `Datetime`, where the tables, measured with the time zone UTC, say only that a
+        // `Datetime` is given: it gives no dtype until it is told the time zone, where a call may
+        // be given none.
         if let Some(parameter) = entry
             .parameters()
             .iter()
@@ -463,8 +468,8 @@ pub(super) fn judge(
             && result.as_ref().is_some_and(ResultDtype::is_a_moment)
         {
             let unit = chosen.unit.unwrap_or(TimeUnit::Microseconds);
-            // Polars reads the empty text as no zone: a moment given it has none where the call
-            // takes a zone off, and the zone UTC where the call converts, which takes none.
+            // Polars reads the empty string as no time zone: a `Datetime` given it is naive where
+            // the call removes a time zone, and in UTC where the call converts, which takes none.
             let zoned = |zone: &str| moment(unit, Some(zone));
             let unzoned = || moment(unit, None);
             result = match chosen
@@ -499,14 +504,15 @@ pub(super) fn judge(
                 })
                 .and_then(ResultDtype::dtype)
         {
-            // A method of the `dt` namespace keeps the unit of the moment it follows, which the
-            // tables, measured on microseconds, give as they were measured.
+            // A method of the `dt` namespace keeps the time unit of the `Datetime` it follows,
+            // which the tables, measured on microseconds, give as they were measured.
             result = Some(ResultDtype::of_dtype(Dtype::Datetime(known, zone.clone())));
         }
         // A ranking that follows a column gives the dtype of the column. The tables measured it on
-        // one unit, zone and precision, so the walk claims an exact dtype only where it knows both
-        // the unit and the zone of the column, and the class alone where the column may hold a part
-        // that the chain does not follow: another zone, a precision, or a part of its elements.
+        // one time unit, time zone and precision, so the walk claims an exact dtype only where it
+        // knows both the time unit and the time zone of the column, and the class alone where the
+        // column may hold a parameter of its dtype that the expression does not follow: another
+        // time zone, a precision, or one of its inner dtype.
         if matches!(entry.id().as_str(), "Expr.top_k_by" | "Expr.bottom_k_by")
             && let Some(class) = result.as_ref().and_then(ResultDtype::class)
             && class.holds_a_part_the_class_does_not_say()
@@ -517,14 +523,15 @@ pub(super) fn judge(
                 _ => ResultDtype::of_class_alone(class),
             });
         }
-        // A call that reads text as a time gives the date, the time of day or the moment it is told,
-        // in the unit and the zone it is given or its format sets, and one that reads it as a whole
-        // number gives the dtype it is given, which no table was measured for.
+        // A call that parses a string as a temporal value gives the `Date`, the `Time` or the
+        // `Datetime` it is told, in the time unit and the time zone it is given or its format
+        // sets, and one that parses it as an integer gives the dtype it is given, which no table
+        // was measured for.
         if let Some(made) = chosen.read_as {
             result = Some(ResultDtype::of_dtype(made.clone()));
         }
-        // A call that was not given what Polars needs to run it gives nothing
-        // whatever its options: Polars refuses a window given neither key.
+        // A call that was not given what Polars needs to execute it gives no
+        // dtype whatever its options: Polars refuses a window given neither key.
         let measured = measured_with(entry);
         if !measured.is_empty()
             && !measured
@@ -545,8 +552,8 @@ pub(super) fn judge(
         result = chosen.gives.map(ResultDtype::of_class);
     }
     // What the context table says of the entry where it stands.
-    // The entry stands there when the chain may go on from it: what Polars
-    // refuses of an entry that is continued is refused whatever follows.
+    // The entry stands there when the expression may continue after it: what
+    // Polars refuses of an entry that is continued is refused whatever follows.
     let mut ends = Outcome::Allowed(None);
     // An option given in place of a parameter makes the method another form, which the table
     // measured apart where it differs: a fill by a strategy is not a fill by a value.
@@ -563,11 +570,11 @@ pub(super) fn judge(
     // by what the document says: where it is a join's key, they do not say.
     let unnested_in_key = id == "Expr.struct.unnest"
         && matches!(place.context.outer(), Outer::JoinLeft | Outer::JoinRight);
-    // Inside a value of the key, as of a condition, the tables are asked what they say of the place,
-    // and what they allow is not told, for the key's names are no better known there.
+    // Inside a value of the key, as of a condition, the tables are asked what they say of the
+    // context, and what they allow is not told, for the key's names are no better known there.
     let unnested_key = unnested_in_key && place.context.nested().is_none();
     // An unnest of a struct that has no field gives no expression, which the tables, measured on a
-    // struct of two fields, do not say of any place.
+    // struct of two fields, do not say of any context.
     let unnested_nothing = id == "Expr.struct.unnest"
         && struct_gives
             .columns()
@@ -578,7 +585,7 @@ pub(super) fn judge(
         && place.context.outer() == Outer::Filter
         && place.context.nested().is_none()
         && chosen.among_others > 0;
-    // Each field is a predicate then, which must be a flag.
+    // Each field is a predicate then, which must be a `Boolean`.
     if unnested_among_predicates
         && matches!(
             place.after,
@@ -625,8 +632,9 @@ pub(super) fn judge(
         ends = cell.ends.clone();
         // A having needs one value for each group, which the table measured of an entry that gives
         // one value for each row of a group as refused, whatever the receiver is: where what the
-        // entry follows is one value it gives one, and the rules of how the chain ends say what a
-        // predicate may be. What the entry may stand after is the line of the chain that continues.
+        // entry follows is one value it gives one, and the rules of how the expression ends say
+        // what a predicate may be. What the entry may stand after is the line of the expression
+        // that continues.
         if place.context.outer() == Outer::Having {
             ends = Outcome::Allowed(None);
         }
@@ -677,11 +685,12 @@ pub(super) fn judge(
     {
         ends = Outcome::Allowed(None);
     }
-    // Whether it may also end the chain there: a rule first, so that its words
-    // explain the refusal, then what Polars said of an entry that ends.
+    // Whether it may also end the expression there: a rule first, so that its
+    // words explain the refusal, then what Polars said of an entry that ends.
     let boolean_needed = boolean_needed(place.context);
     // A field that is read is a value of its own dtype, which the tables measured as a number: it
-    // ends where a value of that dtype does, as a start of it does, which the rules judge.
+    // ends where a value of that dtype does, as an expression that begins with one does, which the
+    // rules judge.
     let read = matches!(struct_gives, Gives::Field(Some(_)))
         .then(|| struct_gives.result())
         .flatten()
@@ -720,13 +729,13 @@ pub(super) fn judge(
             Ending::Allowed
         }
     } else if entry.applies() == Applies::Function {
-        // The table measured a start with one argument, and what its arguments
-        // decide is the dtype of the value: a column's own, a literal's. Told
-        // it, the rules above have judged it; not told, the table speaks only
-        // where the dtype does not matter, and a refusal it recorded may be one
-        // that another argument does not meet.
-        // What a function that meets its expressions gives is what the tables say of them, a class
-        // of its own that the rules have judged.
+        // The table measured a function that begins an expression with one
+        // argument, and what its arguments decide is the dtype of the value: a
+        // column's own, a literal's. Told it, the rules above have judged it; not
+        // told, the table speaks only where the dtype does not matter, and a
+        // refusal it recorded may be one that another argument does not meet.
+        // What a function that combines its expressions gives is what the tables say of them, a
+        // class of its own that the rules have judged.
         if chosen.gives.is_some()
             || (meets(id) && result.as_ref().is_some_and(|given| given.class().is_some()))
         {
@@ -744,8 +753,8 @@ pub(super) fn judge(
             Outcome::Allowed(_) => Ending::Allowed,
         }
     };
-    // A struct is written with the fields the chain carries, and the call that reads, names or makes
-    // fields gives what it says of them: not what the tables measured on a struct of two.
+    // A struct is written with the fields the expression carries, and the call that reads, names or
+    // makes fields gives what it says of them: not what the tables measured on a struct of two.
     let mut fields = None;
     match &struct_gives {
         Gives::Nothing => {
@@ -760,9 +769,9 @@ pub(super) fn judge(
             (result, fields) = decided.result().unwrap_or((None, None));
         }
     }
-    // Names read, dropped or given to a struct whose fields the chain does not know are refused or
-    // not by what the fields are, which Polars says and the walk cannot: where the struct is the
-    // values of a pivot's group, or comes of a call that did not say its fields.
+    // Names read, dropped or given to a struct whose fields the expression does not know are
+    // refused or not by what the fields are, which Polars says and the walk cannot: where the
+    // struct is the values of a pivot's group, or comes of a call that did not say its fields.
     if struct_gives.is_undecided() {
         ending = Ending::NotKnown(Unknown::TheFieldsOfAStruct);
     }
@@ -783,11 +792,12 @@ pub(super) fn judge(
     {
         ending = Ending::NotKnown(Unknown::AnUnnestAmongPredicates);
     }
-    // Polars keeps a number typed without a dtype open in a struct that is a join's key, as `dyn
-    // float` in its dtype, so the key does not match the other table's key that the number resolves
-    // to, though both are one dtype: a key made of such a struct, or of a field read from one, is
-    // not told. What follows such a struct and is no struct, as the text it is encoded as, is
-    // settled. The walk tells the same of a number that a chain keeps open outside a struct.
+    // Polars keeps a numeric literal without an explicit dtype open in a struct that is a join's
+    // key, as `dyn float` in its dtype, so the key does not match the other table's key that the
+    // number resolves to, though both are one dtype: a key made of such a struct, or of a field
+    // read from one, is not told. What follows such a struct and is no struct, as the string it is
+    // encoded as, is settled. The walk tells the same of a number that an expression keeps open
+    // outside a struct.
     let in_a_key = matches!(place.context.outer(), Outer::JoinLeft | Outer::JoinRight)
         && place.context.nested().is_none();
     if in_a_key
@@ -799,7 +809,7 @@ pub(super) fn judge(
         ending = Ending::NotKnown(Unknown::AnOpenNumberInAKey);
     }
     // Several columns of a field read with several names are no dtype of one value, and the tables
-    // measured one name: where the place is no item of a select or a sort key, they do not say.
+    // measured one name: where the context is no item of a select or a sort key, they do not say.
     let columns = struct_gives.columns().cloned();
     if id == "Expr.struct.field"
         && columns.as_ref().is_some_and(|columns| columns.len() >= 2)
@@ -807,14 +817,14 @@ pub(super) fn judge(
     {
         ending = Ending::NotKnown(Unknown::SeveralColumnsOfAFieldRead);
     }
-    // An array is written at the width it has, where the chain knows it.
+    // An `Array` is written at the width it has, where the expression knows it.
     if let (Some(width), Some(found)) = (chosen.width, &result)
         && matches!(found.class(), Some(Representative::Array(_)))
     {
         result = Some(found.of_width(width));
     }
-    // `list.to_array` makes an array of the width it is given, as no list has one: it is written at
-    // that width, and a chain that goes on from it holds that width.
+    // `list.to_array` makes an `Array` of the width it is given, as no list has one: it is written
+    // at that width, and an expression that continues after it holds that width.
     let made_width = (id == "Expr.list.to_array")
         .then(|| {
             chosen
@@ -829,9 +839,9 @@ pub(super) fn judge(
     {
         result = Some(found.of_width(width));
     }
-    // A cut of an array that makes an array is written at the width Polars gives it, from the
-    // constants it is cut by and the width of the array; where the chain does not know them, the
-    // array it makes is of no dtype the walk can write.
+    // A slice of an `Array` that makes an `Array` is written at the width Polars gives it, from the
+    // constants it is sliced by and the width of the `Array`; where the expression does not know
+    // them, the `Array` it makes is of no dtype the walk can write.
     let cut_as_an_array = chosen
         .options
         .iter()

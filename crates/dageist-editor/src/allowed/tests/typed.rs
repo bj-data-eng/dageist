@@ -1,6 +1,6 @@
-//! What a typed text reads as, against independent authorities: the grammar of
-//! a JSON number (RFC 8259), the formats Polars lists for reading a date and the
-//! units it lists for a duration, and Polars run on the same text.
+//! What an entered string reads as, against independent authorities: the grammar
+//! of a JSON number (RFC 8259), the formats Polars lists for parsing a date and
+//! the units it lists for a duration, and Polars executed on the same string.
 
 use super::local::read_typed;
 
@@ -8,7 +8,7 @@ use crate::allowed::{Literal, Read, Typed, Unread};
 use dageist_catalog::ValueType;
 use dageist_catalog::allowed::Representative;
 
-/// The readings of `text` typed into `typed`, each by its literal and the name of its dtype, or
+/// The readings of `text` entered for `typed`, each by its literal and the name of its dtype, or
 /// by why it is not read.
 fn readings(text: &str, typed: Typed) -> Vec<Result<(Literal, Option<&'static str>), Unread>> {
     read_typed(text, typed)
@@ -38,8 +38,8 @@ fn float(value: f64) -> Result<(Literal, Option<&'static str>), Unread> {
 
 #[test]
 fn a_number_typed_into_an_expression_reads_as_the_document_writes_it_and_as_text() {
-    // A whole number is the narrowest integer it fits, a number with a fraction or an exponent
-    // is a float, and the text itself is always a reading.
+    // An integer is the narrowest integer dtype it fits, a number with a decimal point or an
+    // exponent is a float, and the string itself is always a reading.
     for (typed, number) in [
         ("12", integer(12, "Int32")),
         ("-5", integer(-5, "Int32")),
@@ -69,7 +69,7 @@ fn white_space_around_a_number_is_not_part_of_it_and_the_text_is_kept_as_typed()
 
 #[test]
 fn what_json_does_not_write_as_a_number_is_only_text() {
-    // A leading zero, a plus, a bare fraction or exponent, a number that is more than one, and
+    // A leading zero, a plus, a bare fractional part or exponent, more than one number, and
     // what is no number at all.
     for typed in [
         "01", "+1", ".5", "1.", "1e", "1 2", "1,5", "0x10", "abc", "NaN", "inf", "1_000", "--1",
@@ -85,7 +85,7 @@ fn what_json_does_not_write_as_a_number_is_only_text() {
 
 #[test]
 fn a_whole_number_past_what_a_json_number_carries_exactly_reads_as_a_number_with_a_fraction() {
-    // 2^53 - 1 is the largest whole number every one of whose predecessors an f64 holds.
+    // 2^53 - 1 is the largest integer every one of whose predecessors an f64 holds.
     assert_eq!(
         readings("9007199254740991", Typed::Expression)[0],
         integer(9_007_199_254_740_991, "Int64")
@@ -188,9 +188,9 @@ fn a_path_is_text_that_has_no_dtype() {
 
 #[test]
 fn a_pattern_is_read_as_typed_and_has_no_dtype_even_where_it_is_no_regular_expression_yet() {
-    // The slot reads what is typed as the pattern it is. Whether it is a regular expression
-    // is for the step to say where it is built: a flag may make it plain text, and a pattern
-    // typed halfway is the person's to finish.
+    // The parameter reads what is entered as the pattern it is. Whether it is a regular
+    // expression is for the step to say where it is built: a Boolean may make it a literal
+    // string, and a pattern entered halfway is the person's to finish.
     for typed in [r"\d+", "(?<year>\\d{4})", "(Comp", " ", "12"] {
         assert_eq!(
             readings(typed, Typed::Pattern),
@@ -227,9 +227,9 @@ fn the_words_that_say_why_a_text_is_not_read_are_those_a_person_reads() {
 
 #[test]
 fn the_smallest_and_largest_whole_numbers_an_i64_holds_are_read_without_overflowing() {
-    // 2^53 - 1 is the largest whole number read as one, on either side of zero; the numbers
-    // beyond it, up to and including the ends of an i64, read as the number with a fraction
-    // nearest to them, and a slot that takes a whole number refuses them.
+    // 2^53 - 1 is the largest integer read as one, on either side of zero; the numbers
+    // beyond it, up to and including the ends of an i64, read as the float nearest to them,
+    // and a parameter that takes an integer refuses them.
     let whole = Typed::Value(ValueType::Integer);
     for (typed, nearest) in [
         ("9007199254740991", None),
@@ -267,7 +267,7 @@ fn the_smallest_and_largest_whole_numbers_an_i64_holds_are_read_without_overflow
             }
         }
     }
-    // One past either end of an i64 is a whole number no i64 holds, and reads the same way.
+    // One past either end of an i64 is an integer no i64 holds, and reads the same way.
     assert_eq!(
         readings("-9223372036854775809", Typed::Expression)[0],
         float(-9_223_372_036_854_775_808.0)

@@ -1,5 +1,5 @@
-//! Which entries may stand at a place, answered from the committed tables
-//! and the named rules.
+//! Which entries may stand at an [`OfferPlace`], answered from the committed
+//! tables and the named rules.
 
 pub(super) mod chosen;
 mod judge;
@@ -27,21 +27,22 @@ use place::{After, OfferPlace};
 /// words explain the refusal. A method is then judged by the dtype table for
 /// the receiver it follows and for each argument given, one parameter at a
 /// time, and by the context table for where it stands: the entry may stand
-/// where the chain may go on from it, which the table measured with the
-/// neutral continuation the context needs. When it takes an expression it
+/// where the expression may continue after it, which the table measured with
+/// the neutral continuation the context needs. When it takes an expression it
 /// needs and none is given, it may stand if some dtype fits, and gives a dtype
-/// when every dtype that fits gives the same. Last, whether the chain may end
-/// at the entry is worked out: the rules of how a chain ends are applied to
-/// what it gives, and what the table says of an entry that ends there. A chain
-/// that may not end does not refuse the entry, which may be continued; that is
-/// what [`Allowance::can_end`] reports. Where what decides it is not known, it
-/// says so: a start whose arguments decide, and was not told the dtype it gives
-/// (see [`Chosen::giving`]), or a method whose result an argument decides in a
-/// place that needs a `Boolean`.
+/// when every dtype that fits gives the same. Last, whether the expression may
+/// end at the entry is worked out: the rules of how an expression ends are
+/// applied to what it gives, and what the table says of an entry that ends
+/// there. An expression that may not end does not refuse the entry, which may
+/// be continued; that is what [`Allowance::can_end`] reports. Where what
+/// decides it is not known, it says so: a function that begins an expression
+/// whose arguments decide, and was not told the dtype it gives (see
+/// [`Chosen::giving`]), or a method whose result an argument decides in a
+/// context that needs a `Boolean`.
 ///
 /// The context table was measured at the receiver that best fits each entry,
 /// so where the context cares about the receiver, as a predicate cares that it
-/// is `Boolean`, the rules of how a chain ends carry what the table cannot. A
+/// is `Boolean`, the rules of how an expression ends carry what the table cannot. A
 /// result whose dtype is not known, which the argument will decide, does not
 /// break a rule that is about a dtype: it is not refused for what is not known.
 ///
@@ -62,14 +63,15 @@ pub fn offer(
 }
 
 /// Whether a connected value, or a connected list of values, of the dtype
-/// class `dtype` may start an expression at `place`.
+/// class `dtype` may begin an expression at `place`.
 ///
-/// The run makes a connected input a literal of its dtype, so the tables' lines
-/// of `polars.lit` judge it, as they judge a literal given a dtype: where a
-/// literal may stand and may end, so may the input. A value gives one value, and a list gives a
+/// Execution makes a connected input a literal of its dtype, so the tables'
+/// lines of `polars.lit` judge it, as they judge a literal given a dtype: where
+/// a literal may stand and may end, so may the input. A value gives one value, and a list gives a
 /// count of values of its own, [`Shape::Counted`]: the values of another table, as many as it
 /// has, which are not the rows of the table the expression is read against. `shape` says which;
-/// [`Shape::Many`] makes it as many values as a column has. A place that is not a start refuses it.
+/// [`Shape::Many`] makes it as many values as a column has. A `place` that is not the beginning of
+/// an expression refuses it.
 ///
 /// # Errors
 ///
@@ -123,9 +125,9 @@ pub fn offers(
         .collect()
 }
 
-/// The parameter of the function `entry` that holds a chain put inside it: the first, in the
-/// catalogue's order, that the editor offers and that takes an expression, a list of them
-/// included. `None` where the function has none, so that no chain can be its first value.
+/// The parameter of the function `entry` that holds an expression wrapped in it: the first, in
+/// the catalogue's order, that the editor offers and that takes an expression, a list of them
+/// included. `None` where the function has none, so that no expression can be its first argument.
 #[must_use]
 pub fn wrapped_parameter(entry: &'static Entry) -> Option<&'static Parameter> {
     entry
@@ -134,11 +136,11 @@ pub fn wrapped_parameter(entry: &'static Entry) -> Option<&'static Parameter> {
         .find(|parameter| parameter.offered() && matches!(parameter.kind(), Kind::Expression(_)))
 }
 
-/// Whether the function `entry` may start an expression that holds, as its first value, the chain
-/// that has come to `chain`: the function stands where the chain starts and is given a value of
-/// what the chain has so far, for the parameter [`wrapped_parameter`] names. Where the function holds
-/// that parameter in a position of its own, as `polars.when` holds its test, the chain is also judged
-/// as an expression that ends there.
+/// Whether the function `entry` may begin an expression that holds, as its first argument, the
+/// expression so far, `chain`: the function stands where that expression begins and is given a
+/// value of what the expression gives so far, for the parameter [`wrapped_parameter`] names. Where
+/// the function holds that parameter in a position of its own, as `polars.when` holds its
+/// predicate, the expression is also judged as an expression that ends there.
 ///
 /// # Errors
 ///
@@ -175,8 +177,8 @@ pub fn wrap(
     if !verdict.is_allowed() {
         return Ok(verdict);
     }
-    // The chain is all the parameter holds, so it ends there: a condition's test must give a
-    // `Boolean`, which the tables say of a value of its dtype in that position.
+    // The expression is all the parameter holds, so it ends there: a condition's predicate must
+    // give a `Boolean`, which the tables say of a value of its dtype in that position.
     let inside = OfferPlace::new(
         Context::inside(chain.context().outer(), nested),
         After::Start,
@@ -199,9 +201,9 @@ pub fn wrap(
     })
 }
 
-/// Every function that starts an expression, offered or refused as the one that holds the chain
-/// that has come to `chain` as its first value. A step and a method are not offered: they stand
-/// elsewhere.
+/// Every function that begins an expression, offered or refused as the one that holds the
+/// expression so far, `chain`, as its first argument. A step and a method are not offered: they
+/// stand elsewhere.
 ///
 /// # Errors
 ///

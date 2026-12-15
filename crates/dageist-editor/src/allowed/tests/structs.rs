@@ -1,5 +1,5 @@
-//! What the tables and the rules say of a struct whose fields the chain does not know, and of a
-//! struct made of the columns of the other table, against Polars' own refusals.
+//! What the tables and the rules say of a struct whose fields the expression does not know, and of
+//! a struct made of the columns of the other table, against Polars' own refusals.
 
 use super::local::offer;
 
@@ -38,7 +38,8 @@ fn allowed(verdict: &Verdict) -> &crate::allowed::Allowance {
 #[test]
 fn a_call_that_reads_drops_or_renames_the_fields_of_a_struct_whose_fields_are_not_known_cannot_say_whether_it_ends_there()
  {
-    // What Polars says of a name depends on the fields, which a pivot's values hide from the chain.
+    // What Polars says of a name depends on the fields, which a pivot's values hide from the
+    // expression.
     for (id, names) in [
         ("Expr.struct.field", vec![("name", "zz")]),
         ("Expr.struct.drop", vec![("names", "zz")]),
@@ -138,7 +139,8 @@ fn a_struct_of(fields: &[(&str, Dtype)]) -> Fields {
 
 #[test]
 fn a_field_read_of_a_boolean_may_end_a_filters_predicate_and_one_of_a_number_may_not() {
-    // The tables measured a read of a number, which a predicate refuses; what is read is the field.
+    // The tables measured a read of a numeric field, which a predicate refuses; what is read is the
+    // field.
     let fields = a_struct_of(&[("s", Dtype::Boolean), ("n", Dtype::Int64)]);
     let place = OfferPlace::new(
         Context::step(Outer::Filter),
@@ -195,7 +197,7 @@ fn a_field_read_of_a_boolean_may_end_a_conditions_predicate() {
 #[test]
 fn a_count_given_a_name_where_the_name_of_the_values_is_not_known_cannot_say_whether_it_clashes() {
     // In a pivot's group the values are named by the column the pivot takes them from, which the
-    // chain does not know, and a count named as they are is refused by Polars.
+    // expression does not know, and a count named as they are is refused by Polars.
     let named = offer(
         entry("Expr.value_counts"),
         &after_a_struct(),
@@ -229,7 +231,7 @@ fn a_count_given_a_name_where_the_name_of_the_values_is_not_known_cannot_say_whe
 
 #[test]
 fn names_given_to_an_array_of_no_known_width_are_not_judged_and_fields_are_not_made_of_them() {
-    // Polars counts the names against the width of the array, which the chain may not know.
+    // Polars counts the names against the width of the `Array`, which the expression may not know.
     let place = OfferPlace::new(
         Context::step(Outer::Select),
         After::Value {
@@ -265,7 +267,7 @@ fn names_given_to_an_array_of_no_known_width_are_not_judged_and_fields_are_not_m
 
 #[test]
 fn arithmetic_on_a_struct_is_refused_where_the_context_refuses_every_method() {
-    // The tables say nothing of arithmetic on a struct, but a context that refuses methods whatever
+    // The tables say no word of arithmetic on a struct, but a context that refuses methods whatever
     // they follow refuses this one too.
     let context = Context::inside(Outer::JoinLeft, Nested::PartitionBy);
     let after = |dtype| {
@@ -339,7 +341,7 @@ fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
         )),
         "`struct.unnest` of a `Struct` with no fields gives no expression"
     );
-    // A struct of an open number as a join's key.
+    // A struct of a numeric literal without an explicit dtype as a join's key.
     let open = [Input::new(Some("literal"), Some(Representative::Float64), None).loose_if(true)];
     assert_eq!(
         cannot_tell(&offer(
@@ -383,7 +385,7 @@ fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
         )),
         "`struct.unnest` among the predicates of `filter` gives a predicate for each field, or no predicate"
     );
-    // A struct met by a struct whose fields differ.
+    // A struct combined with a struct whose fields differ.
     assert_eq!(
         cannot_tell(&offer(
             entry("Expr.eq"),
@@ -395,7 +397,7 @@ fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
         )),
         "`Struct`s with different fields are cast field by field to a supertype, which depends on the dtype of each field"
     );
-    // A struct met by a struct, which Polars does field by field.
+    // A struct combined with a struct, which Polars does field by field.
     assert_eq!(
         cannot_tell(&offer(
             entry("Expr.add"),
@@ -460,7 +462,8 @@ fn rle_gives_the_length_of_each_run_before_its_value_as_a_struct_of_the_count_th
 #[test]
 fn the_value_of_a_run_is_of_the_dtype_in_full_only_where_the_chain_knows_it() {
     use dageist_engine_contract::TimeUnit;
-    // A moment's unit is told by the chain, or its dtype is not claimed, as the unit may be any.
+    // A `Datetime`'s time unit is told by the expression, or its dtype is not claimed, as the time
+    // unit may be any.
     let moment = after(Representative::Datetime);
     assert_eq!(
         rle_fields(&moment, &Chosen::default()),
@@ -473,7 +476,8 @@ fn the_value_of_a_run_is_of_the_dtype_in_full_only_where_the_chain_knows_it() {
         ),
         pairs(&[("len", "UInt32"), ("value", "Datetime(ns)")])
     );
-    // A moment in a zone is told by its unit and its zone, and by none alone.
+    // A time-zone-aware `Datetime` is told by its time unit and its time zone, and by neither
+    // alone.
     let zoned = after(Representative::DatetimeZoned);
     assert_eq!(
         rle_fields(
@@ -491,7 +495,7 @@ fn the_value_of_a_run_is_of_the_dtype_in_full_only_where_the_chain_knows_it() {
         ),
         pairs(&[("len", "UInt32"), ("value", "Datetime(ms, Asia/Tokyo)")])
     );
-    // A length of time, a decimal and a list of them are never told in full.
+    // A `Duration`, a `Decimal` and a list of them are never told in full.
     for class in [Representative::Duration, Representative::Decimal] {
         assert_eq!(
             rle_fields(&after(class), &Chosen::default()),
@@ -511,12 +515,12 @@ fn the_value_of_a_run_is_the_struct_or_the_array_it_follows_where_the_chain_know
         ),
         pairs(&[("len", "UInt32"), ("value", "Struct(x: Int64, y: String)")])
     );
-    // A struct whose fields the chain lost is no struct the walk writes.
+    // A struct whose fields the expression lost is no struct the walk writes.
     assert_eq!(
         rle_fields(&after_a_struct(), &Chosen::default()),
         pairs(&[("len", "UInt32"), ("value", "?")])
     );
-    // An array is written at the width it has.
+    // An `Array` is written at the width it has.
     let array = after(Representative::Array(
         dageist_catalog::allowed::Inner::Int64,
     ));
@@ -624,7 +628,7 @@ fn a_struct_stored_physically_says_nothing_of_a_field_whose_storage_the_tables_h
     assert_eq!(stored[0], ("d".to_owned(), "Int32".to_owned()));
     assert_eq!(stored[1], ("c".to_owned(), "?".to_owned()));
     assert_eq!(stored[2], ("b".to_owned(), "Binary".to_owned()));
-    // A struct whose fields the chain lost is stored as a struct whose fields it does not say.
+    // A struct whose fields the expression lost is stored as a struct whose fields it does not say.
     let verdict = offer(
         entry("Expr.to_physical"),
         &after_a_struct(),

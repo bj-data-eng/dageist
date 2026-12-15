@@ -1,12 +1,12 @@
 //! What may be given where an expression, or the argument of a method, is
-//! picked: a column of a table, a connected input, a number or text typed in.
+//! picked: a column of a table, a connected input, a numeric or string literal.
 //!
 //! The editor picks such a value from a list and needs to know which of them
 //! the tables allow there. The dtype of each is the engine's to decide, not the
-//! caller's: a column and an input have the class of their dtype, and a typed
+//! caller's: a column and an input have the class of their dtype, and a
 //! literal has the dtype Polars gives it when it is built, which is not always
-//! the widest: a whole number is the narrowest integer it fits, a number with a
-//! fraction is a float.
+//! the widest: an integer literal is the narrowest integer dtype it fits, a
+//! float literal is a float.
 
 use crate::catalog::starts_left_out;
 use dageist_catalog::{DefaultValue, Entry, Kind, ParameterDefault};
@@ -41,7 +41,7 @@ pub enum Candidate {
         /// How many values it gives: one for a value, many for a list.
         shape: Shape,
     },
-    /// A number or text typed in.
+    /// A numeric or string literal.
     Literal(Literal),
 }
 
@@ -64,7 +64,7 @@ impl Candidate {
 }
 
 /// The argument a candidate would be given: a parameter of a method that
-/// follows what the place says.
+/// follows what the [`OfferPlace`] says.
 #[derive(Debug, Clone, Copy)]
 pub struct ArgumentSlot<'a> {
     entry: &'static Entry,
@@ -85,8 +85,8 @@ impl<'a> ArgumentSlot<'a> {
     }
 }
 
-/// Where a candidate would be given: as an expression that stands in a context,
-/// as the argument of a method, or as both, as `over`'s key is.
+/// Where a candidate would be given: as an expression in a context, as the
+/// argument of a method, or as both, as `over`'s key is.
 #[derive(Debug, Clone, Copy)]
 pub struct Slot<'a> {
     context: Option<Context>,
@@ -94,9 +94,9 @@ pub struct Slot<'a> {
 }
 
 impl<'a> Slot<'a> {
-    /// The slot for an expression that stands in `context`, which is the
-    /// argument `argument` of a method when it is given. `None` when neither is
-    /// given: no place is then asked about.
+    /// The `Slot` for an expression in `context`, which is the argument
+    /// `argument` of a method when it is given. `None` when neither is given:
+    /// no `OfferPlace` is then asked about.
     #[must_use]
     pub const fn new(context: Option<Context>, argument: Option<ArgumentSlot<'a>>) -> Option<Self> {
         if context.is_none() && argument.is_none() {
@@ -106,7 +106,7 @@ impl<'a> Slot<'a> {
     }
 }
 
-/// What the tables say of a candidate in a slot.
+/// What the tables say of a candidate in a `Slot`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Fit {
     dtype: Representative,
@@ -121,13 +121,13 @@ impl Fit {
     }
 
     /// Whether the candidate may be given there, or why not. A candidate
-    /// that stands as an expression is judged as the start of one: a column as
-    /// `polars.col` of its dtype, a typed literal and a connected input as a
+    /// given as an expression is judged as what one begins with: a column as
+    /// `polars.col` of its dtype, a literal and a connected input as a
     /// literal, and the verdict says whether the expression may end there.
-    /// Where the slot is only an argument, the verdict is the method's. Where it
-    /// is both, the candidate is refused where either refuses it, and otherwise
-    /// the verdict has the result and the shape of the method's and, as its
-    /// ending, whether the expression the candidate starts may end there.
+    /// Where the `Slot` is only an argument, the verdict is the method's. Where
+    /// it is both, the candidate is refused where either refuses it, and
+    /// otherwise the verdict has the result and the shape of the method's and,
+    /// as its ending, whether the expression the candidate begins may end there.
     #[must_use]
     pub const fn verdict(&self) -> &Verdict {
         &self.verdict
@@ -135,8 +135,8 @@ impl Fit {
 }
 
 /// Whether `candidate` may be given in `slot`: first as the argument of the
-/// method, when it is one, and then as an expression that starts in the
-/// context, when it stands in one. `None` where the candidate has no class, so
+/// method, when it is one, and then as the expression it begins in the
+/// context, when it is in one. `None` where the candidate has no class, so
 /// that the tables cannot judge it.
 ///
 /// # Errors
@@ -158,8 +158,8 @@ pub fn fit(
             _ => None,
         };
         let place = argument.method_place;
-        // A number typed without a dtype adapts to what the method follows where it fits it, so
-        // the tables are asked of it as that dtype.
+        // A numeric literal without an explicit dtype adapts to what the method follows where it
+        // fits it, so the tables are asked of it as that dtype.
         let adapted = match (loose, place.after()) {
             (Some(number), After::Value { dtype, .. })
                 if operand_adapts(argument.entry, argument.parameter)
@@ -169,8 +169,8 @@ pub fn fit(
             }
             _ => None,
         };
-        // A list of whole numbers typed in is the list a parameter that takes one holds itself,
-        // so the tables are asked of it as the whole numbers it holds.
+        // A list literal of integers is the list a parameter that takes one holds itself, so the
+        // tables are asked of it as the integers it holds.
         let own_list = matches!(candidate, Candidate::Literal(Literal::List(items))
             if !items.is_empty() && items.iter().all(|item| matches!(item, Literal::Integer(_))))
             && argument.entry.parameters().iter().any(|known| {
@@ -210,9 +210,9 @@ pub fn fit(
                     questions,
                 )?
             {
-                // A number that does not adapt takes a dtype the tables cannot say, so the call gives
-                // what it gives for every dtype it could take, where that is one: a comparison is a
-                // `Boolean`.
+                // A numeric literal that does not adapt takes a dtype the tables cannot say, so the
+                // call gives what it gives for every dtype it could take, where that is one: a
+                // comparison is a `Boolean`.
                 allowance.with_result(result, shape)
             } else {
                 allowance.without_result()
@@ -233,8 +233,9 @@ pub fn fit(
         };
         // Either side may refuse it. Where both allow it, what the call it is given to gives, its
         // result and its shape, is the argument's, and whether the expression the candidate
-        // starts may end there is the start's: the argument's ending says whether the result of
-        // the call may end the expression the call stands in, which is not the candidate's chain.
+        // begins may end there is that expression's: the argument's ending says whether the
+        // result of the call may end the expression the call is in, which is not the candidate's
+        // expression.
         verdict = match (verdict, found) {
             (_, refused @ Verdict::Refused(_)) => Some(refused),
             (Some(Verdict::Allowed(argument)), Verdict::Allowed(start)) => Some(Verdict::Allowed(
@@ -247,8 +248,8 @@ pub fn fit(
 }
 
 /// What an argument is given when a method is added, if its first parameter
-/// takes an expression: Polars' default for it, when that is a number or text
-/// that the tables allow there.
+/// takes an expression: Polars' default for it, when that is a numeric or
+/// string literal that the tables allow there.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DefaultArgument {
     parameter: &'static str,
@@ -262,16 +263,16 @@ impl DefaultArgument {
         self.parameter
     }
 
-    /// The number or text it is given.
+    /// The numeric or string literal it is given.
     #[must_use]
     pub const fn literal(&self) -> &Literal {
         &self.literal
     }
 }
 
-/// The first parameter of the method `entry` that it starts without giving, because a step need
-/// not give it and Polars leaves it to its default, when the first parameter is one: the
-/// characters a trim takes off, which are then whitespace. `None` where the method takes no
+/// The first parameter of the method `entry` that it is added without, because a step need not
+/// give it and Polars leaves it to its default, when the first parameter is one: the `characters`
+/// of `str.strip_chars`, which then default to whitespace. `None` where the method takes no
 /// expression first, or its first parameter must be given or has a value of its own by default.
 #[must_use]
 pub fn left_out_at_start(entry: &'static Entry) -> Option<&'static str> {
@@ -279,11 +280,12 @@ pub fn left_out_at_start(entry: &'static Entry) -> Option<&'static str> {
     starts_left_out(parameter).then(|| parameter.name())
 }
 
-/// The parameters of the method `entry` that it starts with as slots to fill: those Python requires
-/// and gives no default, so that a step always gives them, besides the first parameter when that is
-/// an expression, which is the argument and is drawn where the method is. A pattern, what replaces
-/// a match, and the dtype a cast gives are such. A parameter that has a default, or that Python
-/// leaves to `None`, is an option to add, and is not among them. Empty for what is no method.
+/// The parameters of the method `entry` that it is added with as arguments to give: those Python
+/// requires and gives no default, so that a step always gives them, besides the first parameter
+/// when that is an expression, which is the argument and is drawn where the method is. A pattern,
+/// the replacement of a match, and the dtype of a cast are such. A parameter that has a default,
+/// or that Python leaves to `None`, is an option to add, and is not among them. Empty for what is
+/// no method.
 #[must_use]
 pub fn slots_at_start(entry: &'static Entry) -> Vec<&'static str> {
     if entry.applies() != dageist_catalog::Applies::Expression {
@@ -301,9 +303,9 @@ pub fn slots_at_start(entry: &'static Entry) -> Vec<&'static str> {
         .collect()
 }
 
-/// The argument the method `entry` starts with where it stands at `place`:
+/// The argument the method `entry` is added with where it stands at `place`:
 /// Polars' default for its first parameter, when that takes an expression and
-/// the default is a number or text that the tables allow as its argument there.
+/// the default is a numeric or string literal that the tables allow as its argument there.
 /// `None` where the first parameter has no such default, which is then left to be
 /// picked.
 ///
@@ -367,7 +369,7 @@ impl OptionWord {
     }
 }
 
-/// An option of an entry, a flag or a choice, with its default and the words it
+/// An option of an entry, a Boolean or a choice, with its default and the words it
 /// may be set to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OptionOffer {
@@ -384,20 +386,20 @@ impl OptionOffer {
     }
 
     /// The word the option has when it is not set, as the option table writes
-    /// it; `unset` for a flag Polars leaves to decide.
+    /// it; `unset` for a Boolean Polars leaves to decide.
     #[must_use]
     pub fn default_word(&self) -> Option<&str> {
         self.default.as_deref()
     }
 
     /// The words it may be set to, in the order of the choice, `true` before
-    /// `false` for a flag.
+    /// `false` for a Boolean.
     #[must_use]
     pub fn words(&self) -> &[OptionWord] {
         &self.words
     }
 
-    /// The word the option starts with when it is added: the first word, in the
+    /// The word the option is set to when it is added: the first word, in the
     /// order of [`words`](Self::words), that is not its default and that Polars
     /// allows beside the options it was asked with. `None` where Polars refuses
     /// every word but the default, so that adding the option would change nothing
@@ -434,7 +436,7 @@ impl OptionOffer {
     }
 }
 
-/// The options of `entry`, its flags and its choices, each with its default
+/// The options of `entry`, its Booleans and its choices, each with its default
 /// and, for each word it may be set to, what the option table says of it set
 /// beside the options `chosen`, each by the parameter's name and its word as
 /// the table writes it. The option being judged is not held to its own chosen

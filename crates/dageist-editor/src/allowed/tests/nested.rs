@@ -1,4 +1,4 @@
-//! The classes of lists and arrays: one for each scalar element dtype the tables cover.
+//! The classes of lists and arrays: one for each scalar inner dtype the tables cover.
 
 use super::local::offer;
 
@@ -13,8 +13,8 @@ fn a_method_that_depends_on_the_element_is_refused_by_a_rule_after_a_class_it_is
     let mut allowed = Vec::new();
     for id in SENSITIVE {
         let entry = dageist_catalog::entry(id).expect("an entry");
-        // A function starts an expression and follows no value: what it meets is judged by the
-        // class of each expression it is given, which the walk reads.
+        // A function begins an expression and follows no value: what it combines is judged by
+        // the class of each expression it is given, which the walk reads.
         if entry.applies() != dageist_catalog::Applies::Expression {
             continue;
         }
@@ -30,7 +30,7 @@ fn a_method_that_depends_on_the_element_is_refused_by_a_rule_after_a_class_it_is
                 },
             );
             // Polars is not asked of what the tables do not measure, and may panic on it: the
-            // call is refused, and not allowed with nothing said of it.
+            // call is refused, and not allowed with no reason given.
             let by_a_rule = matches!(
                 offer(entry, &place, &Chosen::default()),
                 Verdict::Refused(refusal) if matches!(refusal.source(), RefusalSource::Rule(_))
@@ -84,10 +84,10 @@ fn a_fill_by_a_strategy_is_refused_after_a_class_it_is_not_measured_on() {
     }
 }
 
-/// `explode` and `list.explode` are offered after a list or an array as its elements, a count of
-/// values, and after a column that is neither as that column, which Polars gives as it is: as many
-/// values, and one where it follows one. `arr.explode` follows arrays only, and is offered as their
-/// elements.
+/// `explode` and `list.explode` are offered after a `List` or an `Array` as its elements, a count
+/// of values, and after a column that is neither as that column, which Polars gives as it is: as
+/// many values, and one where it follows one. `arr.explode` follows arrays only, and is offered as
+/// their elements.
 #[test]
 fn explode_is_offered_as_the_elements_of_a_list_and_as_the_column_it_follows_that_is_no_list() {
     use crate::allowed::{After, Chosen, OfferPlace, Verdict};

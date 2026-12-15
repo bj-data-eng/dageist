@@ -1,4 +1,4 @@
-//! Where a call stands: what it follows and the place that holds the expression.
+//! Where a call stands: what it follows and the context that holds the expression.
 
 use dageist_catalog::allowed::table::Shape;
 use dageist_catalog::allowed::{Context, Representative};
@@ -6,18 +6,18 @@ use dageist_catalog::allowed::{Context, Representative};
 /// What an expression has so far, where an entry would follow it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum After {
-    /// Nothing: the entry would start an expression.
+    /// No call yet: the entry would begin an expression.
     Start,
     /// A value of a dtype, and of a shape: an expression method follows it.
     Value {
         /// The dtype of the value. It is the dtype of the column an
-        /// expression that starts from `polars.col` reads, and the dtype of
-        /// what a pivot's group holds where it starts from `polars.element`.
+        /// expression that begins with `polars.col` reads, and the dtype of
+        /// what a pivot's group holds where it begins with `polars.element`.
         dtype: Representative,
-        /// Whether the chain so far gives one value, as an aggregate does.
+        /// Whether the expression so far gives one value, as an aggregation does.
         shape: Shape,
     },
-    /// A condition that is not finished: the links that may follow it.
+    /// A condition that is not finished: the methods that may follow it.
     Condition(ConditionState),
 }
 
@@ -47,7 +47,7 @@ impl ConditionState {
         }
     }
 
-    /// The state an entry that is a link of a condition continues.
+    /// The state an entry that is a method of a condition continues.
     pub(super) fn needed_by(entry: &str) -> Option<Self> {
         Some(match entry {
             "When.then" => Self::When,
@@ -67,7 +67,7 @@ pub struct OfferPlace {
 }
 
 impl OfferPlace {
-    /// The place after `after`, in `context`.
+    /// The `OfferPlace` after `after`, in `context`.
     #[must_use]
     pub const fn new(context: Context, after: After) -> Self {
         Self { context, after }

@@ -11,15 +11,15 @@ use std::fmt;
 /// Why whether an expression may end is not known.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Unknown {
-    /// A start takes the dtype of a column or of a literal, which its arguments
-    /// decide, and the table measured it with one argument. The dtype of what
-    /// it gives was not told to [`offer`].
+    /// A function that begins an expression takes the dtype of a column or of
+    /// a literal, which its arguments decide, and the table measured it with one
+    /// argument. The dtype of what it gives was not told to [`offer`].
     TheStartsDtype,
     /// A dtype that is needed is not known: the argument that decides what a
     /// method gives is not chosen.
     TheResultsDtype,
     /// The fields of a struct that a method reads, drops or renames are not known, as where the
-    /// chain lost them, so whether the names are fields of it is not.
+    /// expression lost them, so whether the names are fields of it is not.
     TheFieldsOfAStruct,
     /// An unnest as a join's key writes a column for each field, and how many keys the other
     /// table expands to is not known.
@@ -27,20 +27,20 @@ pub enum Unknown {
     /// An unnest of a struct that has no field expands to no expression, which Polars leaves out of
     /// what holds it or decides by its siblings.
     AnUnnestOfNoField,
-    /// A number typed without a dtype stays open in a join's key, through the calls that keep it
-    /// so or as the field of a struct, and Polars does not match it with the other table's key as
-    /// its dtype resolves.
+    /// A numeric literal without an explicit dtype stays open in a join's key, through the calls
+    /// that keep it so or as the field of a struct, and Polars does not match it with the other
+    /// table's key as its dtype resolves.
     AnOpenNumberInAKey,
     /// A field read by several names gives several columns, which are no value of one dtype outside
     /// a select or a sort.
     SeveralColumnsOfAFieldRead,
-    /// An unnest that is one of several predicates of a filter expands to a predicate for each field,
-    /// or to none, which Polars takes as they come.
+    /// An unnest that is one of several predicates of a filter expands to a predicate for each
+    /// field, or to no predicate, which Polars takes as they come.
     AnUnnestAmongPredicates,
     /// Arithmetic on a struct is done field by field, and Polars does it irregularly.
     ArithmeticOnAStruct,
-    /// Structs whose fields differ meet, which Polars casts field by field and refuses or not by
-    /// what the fields are.
+    /// Structs whose fields differ are combined, which Polars casts field by field and refuses or
+    /// not by what the fields are.
     StructsOfOtherFieldsMeet,
 }
 
@@ -122,7 +122,7 @@ impl Ending {
     }
 }
 
-/// What an entry that may stand at a place gives.
+/// What an entry that may stand at an `OfferPlace` gives.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Allowance {
     pub(super) result: Option<ResultDtype>,
@@ -159,62 +159,63 @@ impl Allowance {
     }
 
     /// The same allowance with `ending` as whether the expression may end after the entry,
-    /// where another place than the entry's own is the one the expression ends in.
+    /// where another context than the entry's own is the one the expression ends in.
     pub(in crate::allowed) fn ending_as(mut self, ending: Ending) -> Self {
         self.ending = ending;
         self
     }
 
-    /// The dtype the chain has after the entry. `None` where it is not known
-    /// from the entry: a start takes the dtype of a column or of a group, and
-    /// a method that takes an argument gives a dtype the argument decides.
+    /// The dtype the expression has after the entry. `None` where it is not
+    /// known from the entry: a function that begins an expression takes the
+    /// dtype of a column or of a group, and a method that takes an argument
+    /// gives a dtype the argument decides.
     #[must_use]
     pub const fn result(&self) -> Option<&ResultDtype> {
         self.result.as_ref()
     }
 
-    /// The fields of the struct the chain has after the entry, where it is one whose fields are
-    /// known: the struct a call makes, the one it keeps, or the one a field read holds.
+    /// The fields of the struct the expression has after the entry, where it is one whose fields
+    /// are known: the struct a call makes, the one it keeps, or the one a field read holds.
     #[must_use]
     pub const fn fields(&self) -> Option<&Fields> {
         self.fields.as_ref()
     }
 
-    /// The width of the array the chain has after the entry where the entry decides it: the array a
-    /// field read holds.
+    /// The width of the `Array` the expression has after the entry where the entry decides it: the
+    /// `Array` a field read holds.
     #[must_use]
     pub const fn width(&self) -> Option<usize> {
         self.width
     }
 
     /// The columns the entry writes where it writes several, one for each field of a struct it
-    /// unnests, and the fields are known: the chain has no dtype of one value then.
+    /// unnests, and the fields are known: the expression has no dtype of one value then.
     #[must_use]
     pub const fn columns(&self) -> Option<&Fields> {
         self.columns.as_ref()
     }
 
-    /// Whether the chain gives one value after the entry.
+    /// Whether the expression gives one value after the entry.
     #[must_use]
     pub const fn shape(&self) -> Shape {
         self.shape
     }
 
     /// Whether the expression may end after the entry, in the context it
-    /// stands in. A chain that is only to be continued is fine, and an entry
-    /// that cannot end it may be followed by one that can: an entry that may
-    /// not end a chain may still stand.
+    /// stands in. An expression that is only to be continued is fine, and an
+    /// entry that cannot end it may be followed by one that can: an entry that
+    /// may not end an expression may still stand.
     ///
     /// A refusal is the rule that the expression, ended here, would break, or
-    /// else the reason Polars refused the entry ending a chain in this context,
-    /// as the table of contexts recorded it.
+    /// else the reason Polars refused the entry ending an expression in this
+    /// context, as the table of contexts recorded it.
     #[must_use]
     pub const fn can_end(&self) -> &Ending {
         &self.ending
     }
 }
 
-/// Whether an entry may stand at a place.
+/// Whether an entry may stand at an `OfferPlace`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Verdict {
     /// It may, and gives this.
@@ -249,7 +250,7 @@ impl Verdict {
     }
 }
 
-/// An entry and whether it may stand at a place.
+/// An entry and whether it may stand at an `OfferPlace`.
 #[derive(Debug, Clone)]
 pub struct Offer {
     pub(super) entry: &'static Entry,
