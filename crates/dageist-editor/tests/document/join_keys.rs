@@ -584,10 +584,10 @@ fn key_that_gives(value: Value) -> Value {
 }
 
 #[test]
-fn the_bound_of_a_dtype_beside_a_column_is_no_aggregate_of_a_key_as_polars_plans_it() {
-    // Python Polars 2.2.0 plans `lower_bound` and `upper_bound` as a literal of the dtype and drops
-    // the value they follow, so a join may key on one beside a column, where an aggregate that
-    // another call gives, as `min_by`, is not elementwise.
+fn the_bound_of_a_dtype_beside_a_column_is_no_aggregate_of_a_key_at_schema_resolution() {
+    // Python Polars 2.2.0 resolves `lower_bound` and `upper_bound` to a literal of the dtype at
+    // schema resolution and drops the value they follow, so a join may key on one beside a column,
+    // where an aggregate that another call gives, as `min_by`, is not elementwise.
     for bound in ["Expr.lower_bound", "Expr.upper_bound"] {
         for follows in [
             field_then("a", vec![call(bound, json!({}))]),
@@ -674,11 +674,11 @@ fn a_key_that_meets_expressions_is_named_by_the_first_of_them() {
 
 #[test]
 fn a_key_of_on_is_named_on_each_table_for_what_it_gives_there() {
-    // Python Polars 2.2.0: on a left table of `n` and `m` and a right table of `n`, `a`, `b`, `c`, `d` and
-    // `e`, `coalesce(nth(5, strict=False), n)` plans `n` on the left, where the index is not held,
-    // and `e` on the right, and `join(on=[that key, n])` is taken. The walk names each side for
-    // what the key gives on that table, and does not refuse the join for a pair of names that the
-    // two tables do not make.
+    // Python Polars 2.2.0: on a left table of `n` and `m` and a right table of `n`, `a`, `b`, `c`,
+    // `d` and `e`, `coalesce(nth(5, strict=False), n)` resolves to `n` on the left, where the index
+    // is not held, and `e` on the right, and `join(on=[that key, n])` is taken. The walk names each
+    // side for what the key gives on that table, and does not refuse the join for a pair of names
+    // that the two tables do not make.
     let key = || {
         chain(
             call(
@@ -757,11 +757,13 @@ fn coalesce_of(first: Value) -> Value {
 
 #[test]
 fn a_condition_that_is_the_first_value_of_a_condition_is_named_for_it_on_each_table() {
-    // Python Polars 2.2.0: `when(f).then(when(f).then(coalesce(n.fill_null(nth()), m)).otherwise(m))
-    // .otherwise(m)` plans the name `m`, so that on two tables of `n`, `m` and `f` the join on that key
-    // beside `n` is taken. And on a left table of `n`, `m` and `f` and a right table of `n`, `m`, `f`, `a`,
-    // `b` and `c`, the key with `n + nth(5, strict=False)` for `n.fill_null(nth())` plans `m` on the left
-    // and `n` on the right, and the join on that key beside `m` is taken.
+    // Python Polars 2.2.0:
+    // `when(f).then(when(f).then(coalesce(n.fill_null(nth()), m)).otherwise(m)).otherwise(m)`
+    // resolves to the name `m`, so that on two tables of `n`, `m` and `f` the join on that key
+    // beside `n` is taken. And on a left table of `n`, `m` and `f` and a right table of `n`, `m`,
+    // `f`, `a`, `b` and `c`, the key with `n + nth(5, strict=False)` for `n.fill_null(nth())`
+    // resolves to `m` on the left and `n` on the right, and the join on that key beside `m` is
+    // taken.
     let nothing = |at: i64| {
         chain(
             call(
@@ -828,9 +830,11 @@ fn a_condition_that_is_the_first_value_of_a_condition_is_named_for_it_on_each_ta
 
 #[test]
 fn a_condition_with_no_otherwise_that_is_the_first_value_of_a_condition_is_named_for_it() {
-    // Python Polars 2.2.0: `when(f).then(when(f).then(coalesce(n.fill_null(nth()), m))).otherwise(m)` plans
-    // the name `m`, and the join on that key beside `n` is taken, where the key with `n + nth(5,
-    // strict=False)` plans `m` on a table of `n`, `m` and `f` and `n` on one that has a sixth column.
+    // Python Polars 2.2.0:
+    // `when(f).then(when(f).then(coalesce(n.fill_null(nth()), m))).otherwise(m)` resolves to the
+    // name `m`, and the join on that key beside `n` is taken, where the key with
+    // `n + nth(5, strict=False)` resolves to `m` on a table of `n`, `m` and `f` and `n` on one that
+    // has a sixth column.
     let nothing = |at: i64| {
         chain(
             call(

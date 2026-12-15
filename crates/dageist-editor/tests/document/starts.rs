@@ -30,7 +30,7 @@ fn source() -> Schema {
 }
 
 /// An engine that counts a repeat as the engine does: the numeric literal, or no count where it is
-/// below zero.
+/// negative.
 fn counting() -> FixtureEngine {
     FixtureEngine::with_range(|request| match request {
         RangeRequest::Repeat {
@@ -328,7 +328,7 @@ fn a_dtype_python_has_no_one_or_zero_of_is_refused_by_its_rule() {
 
 #[test]
 fn the_count_of_ones_and_zeros_is_read_as_the_count_of_a_repeat() {
-    // A count below zero, a column and more than one value are refused as `repeat`'s are.
+    // A negative count, a column and more than one value are refused as `repeat`'s are.
     let below = selecting(made("polars.ones", whole(-1), None));
     assert_eq!(rule_of(&below), Some("range-is-valid"));
     let rows = selecting(made("polars.zeros", field("a"), None));
@@ -476,10 +476,10 @@ fn name_keep_after_an_index_keeps_the_name_of_the_column_it_picks() {
 #[test]
 fn a_call_given_what_gives_no_expression_gives_none_unless_it_joins_or_flattens_its_inputs() {
     // Python Polars 2.2.0: `when(nth()).then(a).otherwise(a)`, and the same with an index that
-    // `strict` set to false leaves out, plans no column. Where the condition is given more than one
-    // predicate, or a constraint beside one, Python joins them with `all_horizontal`, which leaves
-    // out a predicate that picks no column, so the condition gives its value, also where every
-    // predicate picks none.
+    // `strict` set to false leaves out, resolves to no column. Where the condition is given more
+    // than one predicate, or a constraint beside one, Python joins them with `all_horizontal`,
+    // which leaves out a predicate that picks no column, so the condition gives its value, also
+    // where every predicate picks none.
     let gives = |walk: &Walk| {
         walk.expressions().iter().any(|walked| {
             walked.place().path() == [Segment::Parameter("exprs".to_owned()), Segment::Item(0)]
@@ -604,10 +604,10 @@ fn number(name: &str) -> Value {
 
 #[test]
 fn what_flattens_its_inputs_is_named_by_the_first_input_that_gives_an_expression() {
-    // Python Polars 2.2.0: each of these plans one column, named for the first input that gives an
-    // expression, which is `m` in all but `coalesce(nth(), n)` and `concat_str(nth(), n, m)`, where it is
-    // `n`, whether the input left out is a function of no column or a call given one, nested or
-    // not.
+    // Python Polars 2.2.0: each of these resolves to one column, named for the first input that
+    // gives an expression, which is `m` in all but `coalesce(nth(), n)` and
+    // `concat_str(nth(), n, m)`, where it is `n`, whether the input left out is a function of no
+    // column or a call given one, nested or not.
     let nothing = || chain(nth(&[], None), vec![]);
     let given_none = |link: Value| {
         chain(
@@ -713,11 +713,12 @@ fn what_flattens_its_inputs_is_named_by_the_first_input_that_gives_an_expression
 
 #[test]
 fn a_struct_pairs_what_it_is_given_with_its_inputs_where_one_is_left_out() {
-    // Python Polars 2.2.0: `struct(nth(), a=n)` plans `{'a': Struct({'a': Int64})}`; `struct(nth(), a=n, b=m)`
-    // plans the name `a` and the fields `a` and `b`, so that `.struct.field('b')` after it plans `{'b':
-    // Int64}`; `struct(a=nth(), b=n)` plans `{'b': Struct({'b': Int64})}`; `struct(nth(), a=n, n=m)` is taken.
-    // The tables hold no line for a struct given a named input (#211), so the walk refuses each by its
-    // structure; what it says of the names and of the fields is what these hold.
+    // Python Polars 2.2.0: `struct(nth(), a=n)` resolves to `{'a': Struct({'a': Int64})}`;
+    // `struct(nth(), a=n, b=m)` resolves to the name `a` and the fields `a` and `b`, so that
+    // `.struct.field('b')` after it resolves to `{'b': Int64}`; `struct(a=nth(), b=n)` resolves to
+    // `{'b': Struct({'b': Int64})}`; `struct(nth(), a=n, n=m)` is taken. The tables hold no line
+    // for a struct given a named input (#211), so the walk refuses each by its structure; what it
+    // says of the names and of the fields is what these hold.
     let nothing = || chain(nth(&[], None), vec![]);
     let named_inputs = |pairs: Vec<(&str, Value)>| {
         let pairs: Vec<Value> = pairs
@@ -968,8 +969,8 @@ fn a_condition_is_named_for_its_first_value_as_that_value_is_walked_whatever_fol
 
 #[test]
 fn a_struct_made_of_a_condition_with_no_otherwise_has_the_name_of_the_condition_for_a_field() {
-    // Python Polars 2.2.0: `struct(when(f).then(n), m)` plans `{'n': Struct({'n', 'm'})}`, and
-    // `struct(when(f).then(n), n)` is refused for the field `n` that it has twice.
+    // Python Polars 2.2.0: `struct(when(f).then(n), m)` resolves to `{'n': Struct({'n', 'm'})}`,
+    // and `struct(when(f).then(n), n)` is refused for the field `n` that it has twice.
     let schema = schema([
         ("n", Dtype::Int64),
         ("m", Dtype::Int64),

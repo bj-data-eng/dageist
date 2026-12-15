@@ -126,7 +126,7 @@ fn field_of_the_struct(name: &str) -> Value {
 }
 
 #[test]
-fn the_days_between_two_dates_are_named_as_the_start_is() {
+fn the_days_between_two_dates_are_named_as_the_start_argument_is() {
     // Python Polars 2.2.0: `pl.business_day_count("d", "e")` is the column `d`, so a field of a
     // struct of that name beside it is a name written twice, which the walk refuses where a field
     // read writes it, and a field of another name is not.

@@ -237,7 +237,7 @@ fn an_array_gathered_is_as_wide_as_all_that_is_gathered_into_it() {
 
 #[test]
 fn an_array_is_gathered_of_one_dtype_to_the_unit_and_a_number_beside_a_float_is_refused() {
-    // Python Polars 2.2.0: `pl.concat_arr("a", "x")` is refused for the dtypes it does not meet in,
+    // Python Polars 2.2.0: `pl.concat_arr("a", "x")` is refused for dtypes with no supertype,
     // and so are `Datetime` values of two units, which the classes of the tables do not tell apart.
     // Of two classes the tables measured the refusal, which Polars gives; of one class of two
     // units the rule is the walk's own.

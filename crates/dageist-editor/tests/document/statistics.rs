@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use crate::order::{gives, join_walk, method, select_after, select_walk};
 use crate::support::{call, chain, field, field_then};
 
-/// The expression argument `polars.lit(number)` of a number with a fractional part.
+/// The expression argument `polars.lit(number)` of a float.
 fn float(number: f64) -> Value {
     chain(
         call("polars.lit", json!({ "value": { "float": number } })),

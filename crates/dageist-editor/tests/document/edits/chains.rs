@@ -749,7 +749,7 @@ fn only_a_method_or_a_first_call_is_wrapped_and_a_method_that_is_not_there_is_no
 }
 
 #[test]
-fn a_condition_truncated_before_its_otherwise_is_no_expression_to_wrap() {
+fn a_condition_without_its_otherwise_is_no_expression_to_wrap() {
     let (start_call, links) = started_condition();
     let document = read(vec![select(chain(start_call, links))]);
     // The `then` alone leaves the condition without its `otherwise`.

@@ -140,7 +140,7 @@ fn a_new_value_and_a_default_of_other_dtypes_are_not_known_to_have_a_supertype()
 
 #[test]
 fn the_bounds_of_an_interval_of_other_dtypes_are_not_known_to_have_a_supertype() {
-    // The receiver and both bounds meet in one dtype, so a bound of another dtype than the other
+    // The receiver and both bounds have one supertype, so a bound of another dtype than the other
     // is not judged beside the receiver alone: an integer and a truth value find none beside a
     // decimal, where each finds one beside it apart. No call is refused, and what follows is not
     // known.
@@ -329,8 +329,8 @@ fn a_missing_comparison_of_a_column_whose_dtype_is_not_known_is_not_judged_in_a_
 
 #[test]
 fn a_null_literal_of_another_dtype_given_to_a_fill_leaves_what_it_gives_not_known() {
-    // Polars gives the supertype of the two in its plan, and the dtype of what it fills in the
-    // rows where the null is folded away, for a list, so the walk does not say which.
+    // Polars gives the supertype of the two at schema resolution, and the dtype of what it fills
+    // at execution, where the null is folded away, for a list, so the walk does not say which.
     let filler = chain(
         json!({
             "entry": "polars.lit",

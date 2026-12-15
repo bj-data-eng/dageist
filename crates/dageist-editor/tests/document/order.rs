@@ -247,7 +247,7 @@ fn a_count_beside_a_column_is_refused_in_a_join_key_as_any_aggregate_is() {
 }
 
 /// A claim of an order is no key that Polars refuses: it is the column it follows, as many values,
-/// so a join may hold it, as Polars plans it.
+/// so a join may hold it, as Polars resolves it at schema resolution.
 #[test]
 fn a_claim_of_an_order_is_an_elementwise_join_key() {
     for arguments in [json!({}), json!({ "descending": { "flag": true } })] {
@@ -259,8 +259,8 @@ fn a_claim_of_an_order_is_an_elementwise_join_key() {
     }
 }
 
-/// The seed of every method that takes one is an integer from zero up, which Python passes to
-/// Polars as an unsigned one: the rule `seed-is-unsigned` refuses one below zero in each of
+/// The seed of every method that takes one is a non-negative integer, which Python passes to
+/// Polars as an unsigned one: the rule `seed-is-unsigned` refuses a negative one in each of
 /// them, whatever the method of a rank, and takes no seed, zero and the largest a document holds.
 #[test]
 fn a_seed_below_zero_is_refused_by_one_rule_in_every_method_that_takes_one() {

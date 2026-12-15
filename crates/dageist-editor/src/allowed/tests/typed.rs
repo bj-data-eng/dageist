@@ -155,7 +155,7 @@ fn a_parameter_that_takes_a_float_reads_an_integer_as_one() {
 }
 
 #[test]
-fn an_expression_that_takes_a_number_or_a_string_reads_a_number_and_then_a_string() {
+fn a_parameter_that_takes_a_number_or_a_string_reads_a_number_and_then_a_string() {
     assert_eq!(
         readings("7", Typed::Value(ValueType::Any)),
         [integer(7, "Int32"), text("7")]
@@ -445,7 +445,7 @@ fn what_is_in_square_brackets_but_no_list_of_numbers_strings_and_booleans_is_onl
 }
 
 #[test]
-fn only_an_argument_that_takes_a_list_reads_one() {
+fn only_a_parameter_that_takes_a_list_reads_one() {
     let written = "[1, 2]";
     assert!(matches!(
         readings(written, Typed::Value(ValueType::AnyOrList))[0],

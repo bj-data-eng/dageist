@@ -334,7 +334,7 @@ fn a_fill_null_is_given_a_value_or_a_strategy_and_a_limit_only_beside_a_directio
 }
 
 #[test]
-fn a_shift_of_a_nested_or_unclassified_column_is_filled_with_text_or_nothing() {
+fn a_shift_of_a_nested_or_unclassified_column_refuses_a_numeric_fill() {
     let nested = [
         ("a list", Dtype::List(Box::new(Dtype::Int64))),
         ("an array", Dtype::Array(Box::new(Dtype::Int64), 2)),
@@ -576,7 +576,7 @@ fn a_cast_is_judged_for_each_pair_by_the_cast_of_its_column() {
     }
     // A column the table does not have is no pair the walk judges, as it checks no name of a step.
     assert!(cast(pairs_of(&[("nope", "Boolean")])).refusal().is_none());
-    // Every pair casts a column.
+    // An empty list of pairs casts no column and is not refused.
     assert!(cast(json!({ "pairs": [] })).refusal().is_none());
 }
 
@@ -761,13 +761,14 @@ fn an_unpivot_is_judged_by_what_its_columns_are_together() {
     assert_eq!(refusal.place().to_string(), "step \"s\", on");
 }
 
-/// Where the tables give the dtype two unequal columns meet in, an unpivot of them is known, with or
-/// without a column after them: the walk marks the step not known only where the tables cannot say what
-/// the two meet in. The expectations are what Python Polars 2.2.0 plans for the same dtypes (`unpivot`
-/// of columns of no rows): the dtype of the values of each is exact, a float, the `Datetime` that a
-/// date meets, the decimal of the wider precision and scale, and an integer of 128 bits.
+/// Where the tables give the supertype of two unequal columns, an unpivot of them is known, with or
+/// without a column after them: the walk marks the step not known only where the tables cannot say
+/// their supertype. The expectations are what Python Polars 2.2.0 resolves for the same dtypes at
+/// schema resolution (`unpivot` of columns of no rows): the dtype of the values of each is exact, a
+/// float, the `Datetime` that is the supertype of a date and a `Datetime`, the decimal of the wider
+/// precision and scale, and an integer of 128 bits.
 #[test]
-fn an_unpivot_of_unequal_columns_the_tables_meet_is_known_wherever_it_stands() {
+fn an_unpivot_of_unequal_columns_with_a_known_supertype_is_known_wherever_it_stands() {
     let table = schema([
         ("k", Dtype::Int64),
         ("i", Dtype::Int64),
@@ -983,7 +984,8 @@ fn an_unpivot_of_a_binary_a_categorical_or_an_enum_is_refused_where_polars_finds
 /// step names them, with what it found for the columns before it, whatever their number: three columns
 /// that every two have a dtype in common may have none all three, and the order decides some, which the
 /// walk follows by folding the pairs through what the tables say of two columns met. The expectations
-/// are what Python Polars 2.2.0 plans for the same dtypes (`unpivot` of columns of no rows).
+/// are what Python Polars 2.2.0 resolves for the same dtypes at schema resolution (`unpivot` of
+/// columns of no rows).
 #[test]
 fn an_unpivot_of_any_number_of_columns_is_refused_where_polars_folds_their_dtypes_to_none() {
     let opaque = |name: &str, display: &str| Dtype::Unclassified {
@@ -1073,12 +1075,13 @@ fn an_unpivot_of_any_number_of_columns_is_refused_where_polars_folds_their_dtype
     assert!(!refuses(&["i", "s", "s", "b", "s"]));
 }
 
-/// What two arrays of other widths, or two structs of other fields, meet in is not known to the tables,
-/// so an unpivot of them is neither refused nor allowed as known: the walk says the step is not known,
-/// with the words the coalesce of the same two gives, wherever they stand among the columns, and a
-/// column after them is not judged against a dtype the walk does not have. Polars 2.2.0 plans the
-/// arrays and panics at the plan of the structs of fields that have no dtype in common, with a date or
-/// an integer after either, and of an integer and a decimal with a date after them.
+/// The supertype of two arrays of other widths, or two structs of other fields, is not known to the
+/// tables, so an unpivot of them is neither refused nor allowed as known: the walk says the step is
+/// not known, with the words the coalesce of the same two gives, wherever they stand among the
+/// columns, and a column after them is not judged against a dtype the walk does not have. Polars
+/// 2.2.0 resolves the schema of the arrays and panics at schema resolution of the structs of fields
+/// that have no dtype in common, with a date or an integer after either, and of an integer and a
+/// decimal with a date after them.
 #[test]
 fn an_unpivot_of_arrays_of_other_widths_or_structs_of_other_fields_is_not_known() {
     let table = schema([
@@ -1109,9 +1112,9 @@ fn an_unpivot_of_arrays_of_other_widths_or_structs_of_other_fields_is_not_known(
         (vec!["a2", "a3", "i"], "width"),
         (vec!["s1", "s2"], "fields"),
         (vec!["s1", "s2", "i"], "fields"),
-        // An integer beside a decimal meets in a decimal of a precision the tables do not say:
-        // Polars gives 38 digits for a number of 64 bits and the decimal's own for one of 8, and
-        // plans no dtype for it and a date after it.
+        // The supertype of an integer and a decimal is a decimal of a precision the tables do not
+        // say: Polars gives 38 digits for an integer of 64 bits and the decimal's own for one of 8,
+        // and resolves no dtype for it and a date after it.
         (vec!["i", "m"], "`unpivot` combines"),
         (vec!["i", "m", "d"], "`unpivot` combines"),
     ] {
@@ -1123,7 +1126,7 @@ fn an_unpivot_of_arrays_of_other_widths_or_structs_of_other_fields_is_not_known(
             walk.not_known()
         );
     }
-    // The same width and the same fields meet in themselves, which the walk knows.
+    // The same width and the same fields are their own supertype, which the walk knows.
     for on in [vec!["a2", "a2", "a2"], vec!["s1", "s1", "s1"]] {
         let walk = unpivoted(&on);
         assert_eq!(walk.refusal(), None, "{on:?}");

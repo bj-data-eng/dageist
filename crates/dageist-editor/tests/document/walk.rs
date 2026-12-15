@@ -512,7 +512,7 @@ fn element_has_no_dtype_where_a_pivot_takes_values_from_several_columns() {
 
 #[test]
 fn an_integer_literal_without_an_explicit_dtype_is_the_dtype_polars_gives_it_and_is_no_predicate() {
-    // `lit(1)` is an `Int32` by itself, which Polars refuses as a filter predicate when it runs.
+    // `lit(1)` is an `Int32` by itself, which Polars refuses as a filter predicate at execution.
     let walk = walk_of(
         "LazyFrame.filter",
         json!({ "predicates": many(vec![chain(

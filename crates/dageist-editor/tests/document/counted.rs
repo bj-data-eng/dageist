@@ -1187,9 +1187,9 @@ fn a_method_that_is_not_told_how_many_takes_what_python_takes_of_the_rows() {
 
 #[test]
 fn the_least_and_the_greatest_value_a_dtype_holds_are_one_value_of_the_dtype() {
-    // Python Polars 2.2.0 plans `lower_bound` and `upper_bound` as a literal of the dtype, which is
-    // one value whatever the rows are: `pl.select(pl.col("a").upper_bound())` of three rows gives
-    // one row.
+    // Python Polars 2.2.0 resolves `lower_bound` and `upper_bound` to a literal of the dtype at
+    // schema resolution, which is one value whatever the rows are:
+    // `pl.select(pl.col("a").upper_bound())` of three rows gives one row.
     for bound in ["lower_bound", "upper_bound"] {
         let walk = select_of(vec![on(
             "a",
@@ -1243,12 +1243,12 @@ fn refused_by_the_bound_rule(walk: &Walk) -> bool {
     })
 }
 
-/// Polars 2.2.0 keeps a numeric literal without an explicit dtype as `dyn int` or `dyn float` as it
-/// plans a call that asks for the dtype, and cannot name the least or the greatest value of it:
-/// "cannot determine lower bound for dtype `dyn int`", at the schema, in the in-memory and the
-/// streaming engine and on a table of no rows. It does the same through the calls that keep the
-/// number open and through a condition whose values are such numbers, which the walk's tracker of
-/// an untyped number follows: `abs` keeps it open.
+/// Polars 2.2.0 keeps a numeric literal without an explicit dtype as `dyn int` or `dyn float` at
+/// schema resolution of a call that asks for the dtype, and cannot name the least or the greatest
+/// value of it: "cannot determine lower bound for dtype `dyn int`", at the schema, in the in-memory
+/// and the streaming engine and on a table of no rows. It does the same through the calls that keep
+/// the number open and through a condition whose values are such numbers, which the walk's tracker
+/// of an untyped number follows: `abs` keeps it open.
 #[test]
 fn the_bound_of_a_numeric_literal_without_an_explicit_dtype_is_refused_by_its_own_rule() {
     let numbers = [json!({ "integer": 1 }), json!({ "float": 1.5 })];
@@ -1609,7 +1609,7 @@ fn list_explode_is_taken_after_what_polars_takes_it_after_and_arr_explode_after_
             }
         }
     }
-    // One value of such a column, and a numeric literal, stay one value, of the dtype they have: a
+    // One value of such a column, and a numeric literal, stay one value, of the dtype they have: an
     // integer literal without an explicit dtype is a 32-bit one.
     let literal = call("polars.lit", json!({ "value": { "integer": 1 } }));
     for (what, dtype, walk) in [

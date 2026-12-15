@@ -195,11 +195,11 @@ fn claimed_after(walk: &Walk, before: usize) -> (Option<Dtype>, Option<Represent
 
 #[test]
 fn a_ranking_claims_the_datetime_of_its_column_with_the_unit_and_the_zone_the_column_has() {
-    // Python Polars 2.2.0, `top_k_by(["b"], 1)` and `bottom_k_by(["b"], 1)` plan the dtype of the
-    // column in the unit and the zone it has: `Datetime('us', 'Asia/Tokyo')` of a column in Tokyo,
-    // `Datetime('ms', 'UTC')`, `Datetime('ns', None)`, and a list of `Datetime` values in Tokyo
-    // `List(Datetime('us', 'Asia/Tokyo'))`, of which the walk knows the class and no zone. The
-    // tables measured the `Datetime` values in microseconds and in UTC alone.
+    // Python Polars 2.2.0, `top_k_by(["b"], 1)` and `bottom_k_by(["b"], 1)` resolve the dtype of
+    // the column in the unit and the zone it has: `Datetime('us', 'Asia/Tokyo')` of a column in
+    // Tokyo, `Datetime('ms', 'UTC')`, `Datetime('ns', None)`, and a list of `Datetime` values in
+    // Tokyo `List(Datetime('us', 'Asia/Tokyo'))`, of which the walk knows the class and no zone.
+    // The tables measured the `Datetime` values in microseconds and in UTC alone.
     let tokyo = || Some("Asia/Tokyo".to_owned());
     let table = schema([
         ("b", Dtype::Int64),
@@ -255,7 +255,7 @@ fn a_ranking_claims_the_datetime_of_its_column_with_the_unit_and_the_zone_the_co
             assert!(class.is_some(), "{id} {column}");
         }
         // The first of a list of `Datetime` values in Tokyo is a `Datetime` in a zone that the
-        // expression does not follow: Python plans `Datetime('us', 'Asia/Tokyo')`, and the walk
+        // expression does not follow: Python resolves `Datetime('us', 'Asia/Tokyo')`, and the walk
         // claims the class alone, not the zone the tables measured.
         let (dtype, class) = claimed_after(
             &ranked("tokyo_list", vec![call("Expr.list.first", json!({}))]),

@@ -350,14 +350,13 @@ fn extend_constant_reads_its_count_as_an_unsigned_integer() {
         .1
     };
     let rule = Some(Rule::RangeIsValid.name());
-    // An integer from zero up, and a number with a fractional part above minus one, truncated
-    // toward zero.
+    // A non-negative integer, and a float above -1, truncated toward zero.
     assert_eq!(counted(whole(0)), None);
     assert_eq!(counted(whole(2)), None);
     assert_eq!(counted(number(1.5)), None);
     assert_eq!(counted(number(-0.5)), None);
     assert_eq!(counted(text("2")), None);
-    // Below zero, and a float beyond minus one.
+    // A negative integer, and a float of -1 or below.
     assert_eq!(counted(whole(-1)), rule);
     assert_eq!(counted(number(-1.0)), rule);
     // A float from 2^64 up, which Polars casts to null: Python reads 2^64 as the float 1.8446744073709552e19.

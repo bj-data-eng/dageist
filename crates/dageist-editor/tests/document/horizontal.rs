@@ -342,7 +342,7 @@ fn truncating() -> Value {
 #[test]
 fn what_a_call_gives_is_the_unit_the_zone_and_the_width_its_expressions_share() {
     let engine = FixtureEngine::with_duration(receiver_is_told);
-    // `Datetime` values in nanoseconds are met in nanoseconds, and those with no zone in none.
+    // The supertype of `Datetime` values in nanoseconds is in nanoseconds, and of naive ones naive.
     let nanoseconds = selecting_then(
         &engine,
         "polars.min_horizontal",
@@ -359,8 +359,8 @@ fn what_a_call_gives_is_the_unit_the_zone_and_the_width_its_expressions_share() 
         "{}",
         said.refusal().reason()
     );
-    // `Datetime` values in the zone Europe/Berlin are met in it, and in microseconds as they are
-    // typed.
+    // The supertype of `Datetime` values in the zone Europe/Berlin is in it, and in microseconds as
+    // they are typed.
     let berlin = selecting_then(
         &engine,
         "polars.coalesce",
@@ -398,7 +398,7 @@ fn what_a_call_gives_is_the_unit_the_zone_and_the_width_its_expressions_share() 
 }
 
 #[test]
-fn arrays_of_two_widths_and_structs_of_two_sets_of_fields_are_met_in_none_that_is_known() {
+fn arrays_of_two_widths_and_structs_of_other_fields_have_no_known_supertype() {
     let widths = selecting("polars.coalesce", vec![field("r3"), field("r4")]);
     assert_eq!(widths.refusal(), None);
     assert!(
@@ -417,7 +417,7 @@ fn arrays_of_two_widths_and_structs_of_two_sets_of_fields_are_met_in_none_that_i
         "{:?}",
         fields.not_known()
     );
-    // The same width and the same fields are met in themselves.
+    // The same width and the same fields are their own supertype.
     for same in ["r3", "s1"] {
         let alike = selecting("polars.coalesce", vec![field(same), field(same)]);
         assert_eq!(alike.refusal(), None, "{same}");
@@ -426,9 +426,9 @@ fn arrays_of_two_widths_and_structs_of_two_sets_of_fields_are_met_in_none_that_i
 }
 
 #[test]
-fn a_datetime_with_no_zone_met_in_none_is_one_of_the_two_ends_of_a_range_in_one_zone() {
-    // The range of a `Datetime` with no zone to one in UTC is refused, as the ends of a range are
-    // in one zone, where a call that meets `Datetime` values gives the first.
+fn a_naive_supertype_and_a_datetime_in_utc_are_refused_as_the_ends_of_a_range() {
+    // The range from a naive `Datetime` to one in UTC is refused, as the ends of a range are in
+    // one zone, where `min_horizontal` of naive `Datetime` values gives the start.
     let engine = FixtureEngine::with_range(|_| Ok(RangeCount::Exact(3)));
     let walk = walked_by(
         &engine,
@@ -552,7 +552,7 @@ fn what_a_call_gives_of_datetimes_and_durations_of_two_units_is_the_coarsest() {
         dtype_given(&sum),
         Some(Dtype::Duration(TimeUnit::Milliseconds))
     );
-    // One expression is met in its own unit.
+    // The supertype of one expression is in its own unit.
     let one = selecting("polars.min_horizontal", vec![field("t_ns")]);
     assert_eq!(dtype_given(&one), Some(moment(TimeUnit::Nanoseconds, None)));
 }
@@ -627,8 +627,8 @@ fn what_a_call_gives_of_decimals_is_the_precision_and_the_scale_polars_gives() {
 
 #[test]
 fn what_a_call_gives_of_datetimes_in_a_zone_is_the_datetime_in_that_zone() {
-    // Python Polars 2.2.0: `Datetime` values of one zone are met in it, whichever zone it is, and
-    // in the coarser unit.
+    // Python Polars 2.2.0: the supertype of `Datetime` values of one zone is in it, whichever zone
+    // it is, and in the coarser unit.
     let berlin = |unit| Dtype::Datetime(unit, Some("Europe/Berlin".to_owned()));
     for function in [
         "polars.min_horizontal",
@@ -653,9 +653,9 @@ fn what_a_call_gives_of_datetimes_in_a_zone_is_the_datetime_in_that_zone() {
 }
 
 #[test]
-fn a_call_gives_no_dtype_in_full_where_what_it_meets_in_is_not_known() {
+fn a_call_gives_no_dtype_in_full_where_the_supertype_is_not_known() {
     // Three expressions of more than one class, and a numeric literal without an explicit dtype,
-    // are met in a dtype the walk does not say, whatever the units of the `Datetime` values among
+    // have a supertype the walk does not say, whatever the units of the `Datetime` values among
     // them are.
     let mixed = selecting(
         "polars.min_horizontal",

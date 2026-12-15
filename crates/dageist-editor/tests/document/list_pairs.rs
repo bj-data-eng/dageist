@@ -116,7 +116,7 @@ fn arrays_of_two_widths_are_not_joined_into_lists() {
 
 #[test]
 fn an_array_of_nulls_that_concat_follows_is_the_width_it_is() {
-    // Polars refuses it beside an array of another width when the rows run: only an array of nulls
+    // Polars refuses it beside an array of another width at execution: only an array of nulls
     // given as an operand is free of the width.
     let other = |name: &str| many(vec![field(name)]);
     assert_eq!(
