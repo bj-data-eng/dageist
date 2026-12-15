@@ -625,7 +625,7 @@ pub fn fits_view(
     Ok(FitsView { fits })
 }
 
-/// How `text` parses typed into `typed`, each way the engine parses it, and for each that reads,
+/// How `text` parses typed into `typed`, each way the engine parses it, and for each that parses,
 /// what the tables say of it in the slot an expression found by following `start` and the
 /// argument `argument` name, when either is given.
 pub fn read_view(

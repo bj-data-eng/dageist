@@ -102,8 +102,8 @@ pub struct Workspace {
     /// The workspace on disk, when the session is kept in one. Commands that need both locks
     /// take the session lock first, so that saves are made in the order of the edits.
     kept: Mutex<Keeping>,
-    /// The thread of each piece of slow work asked of the workspace, a question of the engine or
-    /// a save to disk, which a test of scheduling reads.
+    /// The thread of each slow task asked of the workspace, a question of the engine or a save to
+    /// disk, which a test of scheduling reads.
     #[cfg(test)]
     slow_work_on: Arc<Mutex<Vec<std::thread::ThreadId>>>,
 }

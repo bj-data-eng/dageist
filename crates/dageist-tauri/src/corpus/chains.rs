@@ -735,7 +735,7 @@ pub(super) fn context_method_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     cases
 }
 
-/// The documents that give an entry the parameters no chain has given it: the method after a
+/// The documents that give an entry the parameters no expression has given it: the method after a
 /// value it is allowed after, or the function that begins an expression, with every parameter the
 /// engine offers.
 pub(super) fn parameter_cases(planner: &mut Planner<'_>, coverage: &mut Coverage) -> Vec<Case> {

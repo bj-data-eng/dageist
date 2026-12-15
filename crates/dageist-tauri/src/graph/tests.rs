@@ -1460,7 +1460,7 @@ fn a_sample_folder_with_files_but_no_workspace_is_not_overwritten() {
 fn two_starts_that_unpack_the_sample_at_once_leave_one_whole_sample() {
     let data = folder();
     let root = crate::sample_workspace::sample_root(&data);
-    // An empty folder in the sample's place is no sample.
+    // An empty folder at the sample's destination is no sample.
     std::fs::create_dir_all(&root).expect("a folder");
     let ready = std::sync::Barrier::new(4);
     std::thread::scope(|scope| {

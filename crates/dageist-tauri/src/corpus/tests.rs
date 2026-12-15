@@ -41,7 +41,7 @@ fn documents() -> Vec<&'static Reported> {
 }
 
 /// Every call of every expression in the corpus.
-/// The numbers an argument writes, a text of one included.
+/// The numbers an argument writes, one written as a string included.
 fn numbers_written(value: &Value) -> Vec<f64> {
     match value {
         Value::Integer(number) => vec![*number as f64],
