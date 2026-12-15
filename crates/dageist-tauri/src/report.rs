@@ -600,12 +600,13 @@ fn walk_refusal_view(
     refusal: &WalkRefusal,
     step: &StepReport,
     document: &Document,
+    received: &[ColumnDescription],
 ) -> WalkRefusalView {
     WalkRefusalView {
         place: place_view(refusal.place()),
         refusal: refusal_view(refusal.refusal()),
         at_end: refusal.at_end(),
-        case: case_of(document, step, refusal.place(), refusal.at_end()),
+        case: case_of(document, step, received, refusal.place(), refusal.at_end()),
     }
 }
 
@@ -619,7 +620,12 @@ struct WalkView {
     not_known: Option<String>,
 }
 
-fn walk_view(walk: &Walk, step: &StepReport, document: &Document) -> WalkView {
+fn walk_view(
+    walk: &Walk,
+    step: &StepReport,
+    document: &Document,
+    received: &[ColumnDescription],
+) -> WalkView {
     WalkView {
         expressions: walk
             .expressions()
@@ -628,7 +634,7 @@ fn walk_view(walk: &Walk, step: &StepReport, document: &Document) -> WalkView {
             .collect(),
         refusal: walk
             .refusal()
-            .map(|refusal| walk_refusal_view(refusal, step, document)),
+            .map(|refusal| walk_refusal_view(refusal, step, document, received)),
         not_known: walk.not_known().map(str::to_owned),
     }
 }
@@ -693,7 +699,11 @@ enum OutcomeView {
     NotRun { blocked_by: String },
 }
 
-fn outcome_view(step: &StepReport, document: &Document) -> OutcomeView {
+fn outcome_view(
+    step: &StepReport,
+    document: &Document,
+    received: &[ColumnDescription],
+) -> OutcomeView {
     match step.outcome() {
         Outcome::Valid { schema, changes } => OutcomeView::Valid {
             columns: FieldView::of_columns(&dageist_catalog::allowed::describe_columns(schema)),
@@ -708,7 +718,7 @@ fn outcome_view(step: &StepReport, document: &Document) -> OutcomeView {
             OutcomeView::Refused {
                 place: place_view(refusal.place()),
                 cause: cause_view(refusal.cause()),
-                case: case_of(document, step, refusal.place(), at_end),
+                case: case_of(document, step, received, refusal.place(), at_end),
             }
         }
         Outcome::Incomplete { place } => OutcomeView::Incomplete {
@@ -743,19 +753,24 @@ pub struct StepReportView {
     at_default: Vec<PlaceView>,
 }
 
-fn step_report_view(step: &StepReport, document: &Document) -> StepReportView {
+/// The view of `step` of `document`, which receives a table of the columns `received`.
+fn step_report_view(
+    step: &StepReport,
+    document: &Document,
+    received: &[ColumnDescription],
+) -> StepReportView {
     StepReportView {
         id: step.id().as_str().to_owned(),
         summary: step.summary().to_owned(),
         lazy: matches!(step.laziness(), Laziness::Lazy),
-        outcome: outcome_view(step, document),
+        outcome: outcome_view(step, document, received),
         count: count_view(step.rows()),
         expressions: step
             .expressions()
             .iter()
             .map(expression_dtypes_view)
             .collect(),
-        walk: walk_view(step.walk(), step, document),
+        walk: walk_view(step.walk(), step, document, received),
         at_default: step.at_default().iter().map(place_view).collect(),
     }
 }
@@ -772,15 +787,20 @@ pub struct RunView {
 impl RunView {
     /// The view of what running `document` reported, whose places are places in it.
     pub fn of_report(report: &Report, document: &Document) -> Self {
+        let source = dageist_catalog::allowed::describe_columns(report.source());
+        // Each step receives the table of the last step before it that is valid, and the first
+        // the source.
+        let mut received = source.clone();
+        let mut steps = Vec::with_capacity(report.steps().len());
+        for step in report.steps() {
+            steps.push(step_report_view(step, document, &received));
+            if let Outcome::Valid { schema, .. } = step.outcome() {
+                received = dageist_catalog::allowed::describe_columns(schema);
+            }
+        }
         Self {
-            source: FieldView::of_columns(&dageist_catalog::allowed::describe_columns(
-                report.source(),
-            )),
-            steps: report
-                .steps()
-                .iter()
-                .map(|step| step_report_view(step, document))
-                .collect(),
+            source: FieldView::of_columns(&source),
+            steps,
         }
     }
 }
