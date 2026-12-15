@@ -169,6 +169,23 @@ function takesWords(takes: Takes): string {
   }
 }
 
+/**
+ * What a slot takes, in a word or two for its line. It is not styled as a dtype,
+ * since `list` here means the values of a column, not Polars' List dtype.
+ */
+function takesShort(takes: Takes): string {
+  switch (takes) {
+    case 'table':
+      return 'table';
+    case 'value':
+      return 'value';
+    case 'list':
+      return 'column values';
+    default:
+      return takes satisfies never;
+  }
+}
+
 /** What a slot's pin is called: the table it takes, or the input and what it takes. */
 function slotTitle(slot: BoxSlot): string {
   switch (slot.slot.kind) {
@@ -263,7 +280,12 @@ function SlotLine({
       labelClassName="flex flex-1 min-w-0 items-center gap-2 pr-3"
       label={
         <>
-          <Field name={slot.label} dtype={slot.takes} ink="text-input-ink" />
+          <span className="flex min-w-0 items-baseline gap-2 font-mono text-[12px]">
+            <span className="truncate text-input-ink">{slot.label}</span>
+            <span className="shrink-0 font-sans text-[11px] text-muted">
+              {takesShort(slot.takes)}
+            </span>
+          </span>
           <span
             className={cn(
               'min-w-0 flex-1 truncate text-right text-[11px]',
