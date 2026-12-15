@@ -1335,7 +1335,7 @@ and the grids of `value_methods.rs` hold them to Polars and to Python's own chec
   it, and take what the rolling extremes take.
 - `hash` takes a `seed`, a whole number from nothing, which Python passes on as an unsigned whole number of 64 bits
   and refuses below nothing before it asks Polars, and gives a `UInt64` for every dtype. The same holds of the seed of
-  `rank`, `rolling_rank`, `rolling_rank_by` and `shuffle`, which Python converts before it asks Polars, so one rule,
+  `rank`, `rolling_rank`, `rolling_rank_by`, `sample`, `list.sample` and `shuffle`, which Python converts before it asks Polars, so one rule,
   `seed-is-unsigned`, refuses a seed below nothing wherever a catalogued method takes one, and a `rolling_rank` given
   both such a seed and a `min_samples` above its `window_size` is refused for the seed. A document writes a whole
   number of 64 bits with a sign, so the seed it holds reaches `9223372036854775807` and no further, though Python and
@@ -1388,6 +1388,20 @@ and the grids of `value_methods.rs` hold them to Polars and to Python's own chec
   ([#426](https://github.com/bj-data-eng/dageist/issues/426)); as the key that partitions such a window it is refused
   by both. With a seed the order is the same in each run and in each engine; without one it differs from run to run,
   which the grids do not see.
+- `sample` takes some of the values it follows, `n` of them or a `fraction` of them, at random, with or without
+  replacement; `list.sample` does the same for the values of each list. Python refuses a call that gives both `n` and a
+  `fraction` before it asks Polars, whatever the values, the receiver, the table and the engine, so the rule
+  `sample-takes-n-or-a-fraction` refuses it at the `fraction` in either method, a null typed in counting as given; a call
+  that gives neither takes one value. The catalogue marks `fraction` as given in place of `n`, so a grid that gives a
+  call its parameters one at a time never gives both. `sample` reads `n` and `fraction` as one value, which the rule
+  `parameter-takes-one-value` holds, and `list.sample` may be given a column, a count for each list. The count of
+  `sample` is its own way of counting, `Sampled`: as many values as `n` says where it is a whole number typed in, one where
+  neither is given, and not known for a fraction or any other `n`. Without replacement Polars refuses a sample of more
+  values than it follows, which the rows decide, and on a table of no rows the default of one value too, so the tables
+  measure a sample with replacement, as they measure a gather that gives a null for a place beyond the rows, and the walk
+  allows the rest; the grids name the cells the rows decide, and those where the arguments fix the count, in lines of
+  their own. With a seed the draw is the same in each run and in each engine; without one it differs from run to run,
+  which the grids do not see, and the corpus gives every sample it plans a seed.
 - `reinterpret` reads the bits of a number as another number of the same width. It takes `signed` or a `dtype`, one of
   the two: Python refuses a call that gives neither and one that gives both,
   ``reinterpret requires exactly one of `signed` or `dtype` to be specified``, before it asks Polars, and a `signed`
@@ -2059,8 +2073,9 @@ each through the real process and hold that the refusal is typed and the worker 
 
 These refusals are about what Polars panics on, not about how much a call may make. The memory a query may take, and the
 threads it may use, are settings the worker is started with (issue #343) and are Polars' own to bound, so the engine
-estimates no memory of a call and refuses no range, repeat, padding or split for its size. What follows from that for a
-probe is in [the how-to](how-to.md#ask-polars-only-a-size-you-have-counted).
+estimates no memory of a call and refuses no range, repeat, padding, split or sample with replacement for its size, `str.zfill`
+alone holding its width to the 65,535 characters Polars writes the zeros of, as it panics past them. What follows from that
+for a probe is in [the how-to](how-to.md#ask-polars-only-a-size-you-have-counted).
 
 ### The Names An Expression Is Written Under
 
@@ -3227,7 +3242,7 @@ The census holds:
 - The 67 classes of dtype, the 3 shapes of a value, the 3 kinds of place and the
   4 states of a condition.
 - The 5 causes of a refusal, the 3 sources it comes from, its 3 stages and the
-  93 rules the engine holds that Polars does not, each with what it says.
+  94 rules the engine holds that Polars does not, each with what it says.
 - The 4 outcomes of a step, the 4 states of its rows, which are not counted, not
   reached, counted and failed, and the 19 states a step can be reported in: its
   outcome, the cause where it was refused, its rows, and what came before it,
@@ -3303,7 +3318,7 @@ report it gives of it, and the view rebuilds every piece of every one.
 
 **What it holds.** The corpus is five files of
 `ui/packages/host/fixtures/`, `corpus-methods.json`, `corpus-starts.json`,
-`corpus-parameters.json`, `corpus-steps.json` and `corpus-refused.json`, 1044
+`corpus-parameters.json`, `corpus-steps.json` and `corpus-refused.json`, 1048
 documents in all and about 3.3 MB, written one document to a line and left alone by
 the formatter. Each document has a name that says what it is for, the document as
 the host sends it and the report of running it, which the view decodes with the
@@ -3952,7 +3967,8 @@ and referenced from the lines of the context table they govern:
 | `time-format-is-readable` | The format given to a method that reads text as a date or a moment, where it is exact, is one Polars can compile: it refuses a format with the hours or the minutes without the other, with the seconds and no hours, or with a 12-hour clock without a meridiem or a meridiem without a 12-hour clock, whatever the text, in both its engines, on a table with rows or none. It compiles no such format for a time of day, nor for a method that is not exact, which reads the text the rows hold. |
 | `decimal-scale-is-in-range` | The scale `to_decimal` is given, where it is typed in, is a whole number from nothing to 38. Python cannot pass a scale below nothing to Polars as the unsigned whole number it takes, and Polars refuses one past the 38 digits of the decimal it makes, whatever the text, in both its engines, on a table with rows or none. |
 | `integer-base-fits-thirty-two-bits` | The base `to_integer` is given, where it is typed in, is a whole number that an unsigned whole number of 32 bits holds, from nothing to 4294967295: Polars casts it to one, strictly, and refuses a base below nothing or past that, whatever the text, in both its engines, on a table with rows or none; a base that is no base of a number, as 0, 1 and one above 36 are, it refuses only where it reads a text, which the rows decide. |
-| `seed-is-unsigned` | The seed of `hash`, `rank`, `rolling_rank`, `rolling_rank_by` and `shuffle`, where it is typed in, is a whole number from nothing: Python passes it to Polars as an unsigned whole number of 64 bits and refuses a seed below nothing before it asks Polars, whatever the values, the method of a rank and the engine, on a table with rows or none. |
+| `sample-takes-n-or-a-fraction` | `sample` is given `n` or a `fraction`, and not both: Python refuses both with `cannot specify both `n` and `fraction`` before it asks Polars, whatever the values, the receiver, the table and the engine, on a table with rows or none, even where both are 0, in the method of an expression and in the method of a list alike; a call given neither takes one value, as `n` is 1 unless it is given; and a null typed in is given, as it is no `None` of Python's. |
+| `seed-is-unsigned` | The seed of `hash`, `rank`, `rolling_rank`, `rolling_rank_by`, `sample`, `list.sample` and `shuffle`, where it is typed in, is a whole number from nothing: Python passes it to Polars as an unsigned whole number of 64 bits and refuses a seed below nothing before it asks Polars, whatever the values, the method of a rank and the engine, on a table with rows or none. |
 | `json-path-is-valid` | A JSON path typed in is one Polars can compile, as `$.a` and `$[0]` are and `a`, an empty text and `$.` are not. Polars compiles the path before it reads a row and refuses one it cannot, whatever the values, on a table with rows or none, in both its engines; a text that is no JSON, or holds nothing at a path that compiles, gives a null where the rows are read. |
 | `place-is-not-a-struct` | The place `get` reads of each list or array is a whole number. Polars casts what it is given, and panics, where the rows run, on a struct, by an unwrap of the cast that failed. |
 | `element-only-in-pivot-aggregate` | `polars.element` stands only in a pivot's aggregate. Polars refuses it elsewhere, but as a panic when the table is sorted. |
