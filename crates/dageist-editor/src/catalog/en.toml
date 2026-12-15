@@ -266,7 +266,7 @@ hint = "angle in degrees, from radians"
 
 [entries."Expr.dt.add_business_days"]
 name = "dt.add_business_days"
-hint = "offset by n business days"
+hint = "Date or Datetime offset by n business days"
 
 [entries."Expr.dt.add_business_days".parameters.n]
 name = "n"
@@ -341,11 +341,11 @@ hint = "Date part of the Date or Datetime"
 
 [entries."Expr.dt.day"]
 name = "dt.day"
-hint = "day of the month"
+hint = "day of the month, 1 to 31"
 
 [entries."Expr.dt.days_in_month"]
 name = "dt.days_in_month"
-hint = "number of days in the month"
+hint = "number of days in the month, 28 to 31"
 
 [entries."Expr.dt.dst_offset"]
 name = "dt.dst_offset"
@@ -368,7 +368,7 @@ d = "d"
 
 [entries."Expr.dt.hour"]
 name = "dt.hour"
-hint = "hour number"
+hint = "hour number, 0 to 23"
 
 [entries."Expr.dt.is_business_day"]
 name = "dt.is_business_day"
@@ -404,11 +404,11 @@ hint = "milliseconds"
 
 [entries."Expr.dt.minute"]
 name = "dt.minute"
-hint = "minute number"
+hint = "minute number, 0 to 59"
 
 [entries."Expr.dt.month"]
 name = "dt.month"
-hint = "month number"
+hint = "month number, 1 to 12"
 
 [entries."Expr.dt.month_end"]
 name = "dt.month_end"
@@ -432,11 +432,11 @@ hint = "relative offset in the duration string language, such as 1d or 1mo"
 
 [entries."Expr.dt.ordinal_day"]
 name = "dt.ordinal_day"
-hint = "day of the year"
+hint = "day of the year, 1 to 366"
 
 [entries."Expr.dt.quarter"]
 name = "dt.quarter"
-hint = "quarter number"
+hint = "quarter, 1 to 4"
 
 [entries."Expr.dt.replace"]
 name = "dt.replace"
@@ -4102,7 +4102,7 @@ hint = "delta degrees of freedom: the divisor is N - ddof"
 
 [entries."Expr.struct.field"]
 name = "struct.field"
-hint = "one or more Struct fields retrieved as new columns"
+hint = "Struct field retrieved as a new column"
 
 [entries."Expr.struct.field".parameters.name]
 name = "name"
