@@ -124,15 +124,15 @@ fn argument_for(entry: &Entry, parameter: &str, value: Expr) -> Argument {
 /// columns hold the numbers 1 and 3, which are no share, so what Polars does with a column of them
 /// says nothing of the dtype, and the number 1 is the share that is the largest value.
 ///
-/// So are the counts that cut a column: the values `head`, `tail`, `limit` and `slice` take, and
-/// the `k` of `top_k`, `bottom_k`, `top_k_by` and `bottom_k_by`, which Polars reads as the first value
-/// it is given or refuses many values of.
+/// So are the counts that slice a column: the values `head`, `tail`, `limit` and `slice` take, and
+/// the `k` of `top_k`, `bottom_k`, `top_k_by` and `bottom_k_by`, which Polars reads as the first
+/// value it is given or refuses many values of.
 ///
 /// So is the element `index_of` looks for, which Polars refuses a column of, "'element' must be a
 /// scalar value in `index_of`".
 ///
-/// So is the place `get` reads, which Polars refuses a column of when it plans the step: "'index' must
-/// be a scalar value in `get`".
+/// So is the index `get` reads, which Polars refuses a column of at schema resolution: "'index'
+/// must be a scalar value in `get`".
 ///
 /// So is the element that `count_matches` of a list or of an array counts, which Polars reads as the
 /// first value it is given and refuses a column of, with "invalid series dtype".
@@ -277,7 +277,7 @@ fn argument_expression(
             | ("Expr.str.replace_many", "patterns" | "replace_with")
     ) && dtype == Representative::List(Inner::String)
     {
-        // The list of texts is typed in, which is how a document gives one list for the whole
+        // The list of strings is a literal, which is how a document gives one list for the whole
         // column: the first value of a column of lists is a calculation of the rows, which no
         // join's key or window's partition may be.
         text_list(&["a", "b"])
@@ -298,8 +298,8 @@ fn argument_expression(
             Vec::new(),
         )
     } else if (entry, parameter) == ("Expr.str.to_integer", "base") {
-        // The base 10, which is one value of a base, where a column of the sample holds the number 1,
-        // which is no base, and Polars refuses it where it reads a text.
+        // The base 10, which is one value of a base, where a column of the sample holds the number
+        // 1, which is no base, and Polars refuses it where it parses a string.
         number_of(10, &polars_example_dtype(dtype))
     } else if SCALAR_ONLY.contains(&(entry, parameter))
         || (scope.literals && LITERAL_IN_CONTEXTS.contains(&(entry, parameter)))
@@ -310,9 +310,8 @@ fn argument_expression(
     }
 }
 
-/// A window of two values of a key of the class: counted in rows where the key is a whole number
-/// of 32 or 64 bits, the only whole numbers Polars reads a window of rows of, and a length of time
-/// otherwise.
+/// A window of two values of a key of the class: counted in rows where the key is an integer of 32
+/// or 64 bits, the only integers Polars reads a window of rows of, and a `Duration` otherwise.
 fn window_over(key: Representative) -> &'static str {
     match key {
         Representative::Int32
@@ -352,9 +351,9 @@ fn companions(
         }
     };
     // What replaces, where what is replaced is tested: one value for a `Boolean`, which Polars
-    // replaces by without the join it makes of many. That join meets the values of what is
-    // replaced cast to the `Boolean` twice where they are the same there, as whole numbers are,
-    // and refuses for it, which no value that is listed shows.
+    // replaces by without the join it makes of many. That join meets the values of what is replaced
+    // cast to the `Boolean` twice where they are the same there, as integers are, and refuses for
+    // it, which no value that is listed shows.
     let replacing = || {
         if receiver == Representative::Boolean {
             one_of(&polars_example_dtype(receiver)).map_or_else(|_| value(), expression)
@@ -363,8 +362,8 @@ fn companions(
         }
     };
     let mut given: Vec<(&'static str, Argument)> = match (entry, parameter) {
-        // A date or a moment needs the three parts that a calendar has, the one that is not tested
-        // being a day that every year has.
+        // A `Date` or a `Datetime` needs the three parts that a calendar has, the one that is not
+        // tested being a day that every year has.
         ("polars.date" | "polars.datetime", tested) => ["year", "month", "day"]
             .into_iter()
             .filter(|part| Some(*part) != tested)
@@ -414,13 +413,13 @@ fn companions(
         // The default and what replaces meet in one dtype, so each is tested with the other of
         // the dtype the argument has.
         ("Expr.replace_strict", Some("default")) => vec![("old", own())],
-        // A slice that is tested for its length starts at a place: the second character.
+        // A slice that is tested for its length begins at an offset: the second character.
         ("Expr.str.slice", Some("length")) => vec![("offset", expression(integer(1)))],
         ("Expr.slice" | "Expr.list.slice" | "Expr.arr.slice", Some("length")) => {
             vec![("offset", expression(integer(1)))]
         }
-        // The text of the sample reads as no date, moment or time of day, and as no whole number:
-        // it is given a format that reads none of it and told that text that does not read is a
+        // The string of the sample parses as no `Date`, `Datetime` or `Time`, and as no integer: it
+        // is given a format that parses none of it and told that a string that does not parse is a
         // null, as the rows decide whether it is, so that the tables say what the method makes.
         ("Expr.str.to_date" | "Expr.str.to_datetime" | "Expr.str.to_time", _) => vec![
             ("format", Argument::String("%d".to_owned())),
@@ -432,7 +431,7 @@ fn companions(
             ("strict", Argument::Flag(Some(false))),
         ],
         ("Expr.str.to_integer", _) => vec![("strict", Argument::Flag(Some(false)))],
-        // A time zone every moment is given, or converted to: one that has no gap or repeat.
+        // A time zone every `Datetime` is given, or converted to: one that has no gap or repeat.
         ("Expr.dt.replace_time_zone" | "Expr.dt.convert_time_zone", _) => {
             vec![("time_zone", Argument::TimeZone(Some("UTC".to_owned())))]
         }
@@ -444,8 +443,8 @@ fn companions(
         ("Expr.top_k_by" | "Expr.bottom_k_by", Some("k")) => {
             vec![("by", expressions(vec![scope.start()]))]
         }
-        // A place past the end is a null, where Polars refuses it as the data decide: a table of no
-        // rows has no place at all, so a call that refuses one runs on none of them.
+        // An index out of bounds is a null, where Polars refuses it as the data decide: a table of
+        // no rows has no index at all, so a call that refuses one is executed on none of them.
         ("Expr.gather" | "Expr.get", _) => vec![("null_on_oob", Argument::Flag(Some(true)))],
         // A sample is drawn with replacement, which a table of no rows does not refuse: without it
         // Polars refuses a sample larger than what it follows, as the rows decide, and the default of
@@ -453,17 +452,17 @@ fn companions(
         ("Expr.sample" | "Expr.list.sample", _) => {
             vec![("with_replacement", Argument::Flag(Some(true)))]
         }
-        // Every second value: the count that the method takes is a number typed in.
+        // Every second value: the count that the method takes is an integer literal.
         ("Expr.gather_every", _) => vec![("n", Argument::Integer(2))],
         // The same for a list, whose count is an expression, where the offset is tested.
         ("Expr.list.gather_every", Some("offset")) => vec![("n", expression(integer(2)))],
-        // A place past the end of a list or an array is a null, as it is of `gather`: the lists of
-        // the sample have no third value, and the data decide whether a place is past the end.
+        // An index out of bounds of a list or an array is a null, as it is of `gather`: the lists
+        // of the sample have no third value, and the data decide whether an index is out of bounds.
         ("Expr.list.get" | "Expr.arr.get" | "Expr.list.gather", _) => {
             vec![("null_on_oob", Argument::Flag(Some(true)))]
         }
-        // A window of a length of time is of the unit its key counts in: two rows of a whole
-        // number of 32 or 64 bits, and two days of a date or a moment.
+        // A window of a `Duration` is of the unit its key counts in: two rows of an integer of 32
+        // or 64 bits, and two days of a `Date` or a `Datetime`.
         (rolling, _) if rolling.starts_with("Expr.rolling_") && rolling.ends_with("_by") => {
             vec![(
                 "window_size",
@@ -506,8 +505,8 @@ fn companions(
         ("Expr.dt.add_business_days", _) => {
             vec![("roll", Argument::Choice("forward".to_owned()))]
         }
-        // The start and the end of a count are dates, each beside one of its own dtype where one is
-        // tested, and dates made of the whole numbers of the sample where the holidays are.
+        // The `start` and the `end` of a count are dates, each beside one of its own dtype where
+        // one is tested, and dates made of the integers of the sample where the holidays are.
         ("polars.business_day_count", Some(tested @ ("start" | "end"))) => {
             let other = if tested == "start" { "end" } else { "start" };
             stands_in(other)
@@ -530,8 +529,8 @@ fn companions(
                 .filter_map(|name| days().map(|held| (name, held)))
                 .collect()
         }
-        // A key that a sort of places must be given beside the further keys that are tested, and a
-        // template of one place beside the one value that is tested, which writes it, as the
+        // A key that a sort of indices must be given beside the further keys that are tested, and a
+        // template of one placeholder beside the one value that is tested, which writes it, as the
         // template of no value is none.
         ("polars.arg_sort_by", Some("more_exprs")) => {
             vec![("exprs", expression(scope.start()))]
@@ -549,9 +548,9 @@ fn companions(
         .ok()
         .map(|held| vec![("value", expression(held))])
         .unwrap_or_default(),
-        // What a text matching many patterns is given beside the one that is tested: a list of two
-        // texts, as many as the first list of the sample's lists of text holds, which Polars meets
-        // with the other, or one text for each.
+        // What a string matching many patterns is given beside the one that is tested: a list of
+        // two strings, as many as the first list of the sample's lists of strings holds, which
+        // Polars meets with the other, or one string for each.
         ("Expr.str.replace_many", Some("patterns")) => text_list(&["1", "2"])
             .ok()
             .map(|held| vec![("replace_with", expression(held))])
@@ -596,13 +595,13 @@ fn companions(
 pub(super) struct DtypeJob {
     pub(super) entry: &'static Entry,
     pub(super) parameter: Option<&'static str>,
-    /// The dtype of the value a method follows; none for a function that starts an expression.
+    /// The dtype of the value a method follows; `None` for a function that begins an expression.
     pub(super) receiver: Option<Representative>,
     pub(super) argument: Option<Representative>,
 }
 
-/// Whether the entry is one the dtype table has lines for: a method, and a function that starts
-/// an expression and takes expressions.
+/// Whether the entry is one the dtype table has lines for: a method, and a function that begins an
+/// expression and takes expressions.
 fn has_dtype_lines(entry: &'static Entry) -> bool {
     match entry.applies() {
         Applies::Expression => true,
@@ -818,8 +817,8 @@ pub(super) fn dtype_line(job: &DtypeJob) -> DtypeLine {
             outcome,
         };
     }
-    // A function that starts an expression is measured on columns of the dtype of its argument,
-    // beside a column of whole numbers.
+    // A function that begins an expression is measured on columns of the dtype of its argument,
+    // beside an integer column.
     let receiver = job.receiver.unwrap_or(Representative::Int64);
     let argument = job.argument.unwrap_or(receiver);
     let frames = Frames::new(receiver, argument, &DataType::Int64);
@@ -1042,8 +1041,8 @@ struct Scope {
     argument: &'static str,
     boolean: &'static str,
     key: &'static str,
-    /// The expression starts from `element()`, and its arguments are nulls of
-    /// their dtype, as a group has no other column.
+    /// The expression begins with `element()`, and its arguments are nulls of their dtype, as a
+    /// group has no other column.
     group: bool,
     /// The values of a replacement are literals, which a context is measured with.
     literals: bool,
@@ -1089,8 +1088,7 @@ impl Scope {
     }
 }
 
-/// The method of `candidate` applied to what `scope` starts from, with
-/// `extra` arguments.
+/// The method of `candidate` applied to what `scope` begins with, with `extra` arguments.
 fn method_on(
     entry: &'static Entry,
     candidate: &Candidate,
@@ -1153,14 +1151,13 @@ fn needs_boolean(context: Context) -> bool {
         .any(|rule| rule_needs_boolean_end(rule, context))
 }
 
-/// The dtype a join key is cast to, where the chain goes on from an entry in
-/// a join key: the dtype of the other table's key, which the sample tables
-/// give as `key`.
+/// The dtype a join key is cast to, where the expression goes on from an entry in a join key: the
+/// dtype of the other table's key, which the sample tables give as `key`.
 const KEY: DataType = DataType::Int64;
 
-/// What follows the expression under test where the chain goes on from it,
-/// so that the context does not refuse it for how it ends: a test for a value
-/// where a `Boolean` is required, which any dtype can be given.
+/// What follows the expression under test where the expression goes on from it, so that the context
+/// does not refuse it for how it ends: a test for a value where a `Boolean` is required, which any
+/// dtype can be given.
 fn continued_subject(
     context: Context,
     subject: Expr,
@@ -1171,9 +1168,9 @@ fn continued_subject(
     } else {
         subject
     };
-    // What gives a count of values that the data or the arguments decide goes on to one value, as
-    // a count of its values or whether all of them are: no place takes the count itself, and what
-    // is measured is whether the method may stand in the place at all.
+    // What gives a count of values that the data or the arguments decide goes on to one value, as a
+    // count of its values or whether all of them are: no context takes the count itself, and what
+    // is measured is whether the method may stand in the context at all.
     // A predicate of a `having` is one value for each group, whatever the group gives.
     // The key of a window is not a predicate, and is no aggregate: a window groups by the rows of
     // its group, which an aggregate is not.
@@ -1190,10 +1187,9 @@ fn continued_subject(
     }
 }
 
-/// What follows the whole expression that stands at a position of a step,
-/// where the chain goes on from the entry under test: a cast to the key's
-/// dtype in a join key, which the catalogue has no entry for yet, and the
-/// first value of a group in a pivot's aggregate.
+/// What follows the whole expression that stands at a position of a step, where the expression goes
+/// on from the entry under test: a cast to the key's dtype in a join key, which the catalogue has
+/// no entry for yet, and the first value of a group in a pivot's aggregate.
 fn continued_held(outer: Outer, held: Expr) -> Result<Expr, BuildError> {
     match outer {
         Outer::JoinLeft | Outer::JoinRight => Ok(held.cast(KEY)),
@@ -1352,8 +1348,8 @@ type Maker = Box<dyn Fn(Scope) -> Result<Expr, BuildError> + Sync>;
 /// Builds the expression under test in a scope.
 type Subject<'a> = &'a (dyn Fn(Scope) -> Result<Expr, BuildError> + Sync);
 
-/// The plan of the expression `subject` standing in `context`, with the chain
-/// ending at it, or going on from it.
+/// The query plan of the expression `subject` standing in `context`, with the expression ending at
+/// it, or going on from it.
 fn context_plan(
     context: Context,
     chain: Chain,
@@ -1459,11 +1455,11 @@ fn forms(entry: &'static Entry) -> Vec<Form> {
             continue;
         }
         // A dtype given in place of another parameter is no form of its own: `reinterpret` is
-        // elementwise whatever it is given, so `signed` and `dtype` stand alike in every place and
-        // the plain cell stands for the dtype form. The grid of the places holds that claim.
+        // elementwise whatever it is given, so `signed` and `dtype` stand alike in every context
+        // and the plain cell stands for the dtype form. The grid of the contexts holds that claim.
         // So is an expression given in place of another: `sample`'s `fraction` stands for its `n`,
-        // both are counted and a place does not read one differently. The grid of the places holds
-        // that claim.
+        // both are counted and a context does not read one differently. The grid of the contexts
+        // holds that claim.
         if parameter.kind() == Kind::Dtype || matches!(parameter.kind(), Kind::Expression(_)) {
             continue;
         }
@@ -1517,7 +1513,7 @@ fn drops_values(entry: &Entry) -> bool {
 }
 
 /// The column of the sample that has no null in it and is of the dtype `class`, if it has one: `u`
-/// holds whole numbers and `f` and its twin on the other table booleans.
+/// holds integers and `f` and its twin on the other table booleans.
 fn without_nulls(scope: Scope, class: Representative) -> Option<&'static str> {
     match class {
         Representative::Int64 => Some("u"),
@@ -1596,7 +1592,7 @@ fn context_line(
     let id = entry.id().as_str();
     let form_words: Vec<(&str, &str)> = form.into_iter().collect();
     // A method that gives a count of values that the data or the arguments decide stands in a
-    // place when what it goes on to, one value, may; the three rows of a sample cannot measure
+    // context when what it goes on to, one value, may; the three rows of a sample cannot measure
     // the count itself, which the table of counts does.
     let counted = matches!(entry.applies(), Applies::Expression | Applies::Function)
         && declared_counted(entry, &form_words);
@@ -1611,9 +1607,9 @@ fn context_line(
                 Some(form) => &form_candidates[&(id, form)],
                 None => &candidates[id],
             };
-            // Where the chain ends, a context that needs a `Boolean` is given
-            // a method that gives one. Where it goes on, a test for a value
-            // follows, so the method that fits best is measured.
+            // Where the expression ends, a context that needs a `Boolean` is given a method that
+            // gives one. Where it goes on, a test for a value follows, so the method that fits best
+            // is measured.
             let chosen = if chain == Chain::Ends && needs_boolean(context) {
                 all.iter()
                     .find(|candidate| {
@@ -1672,7 +1668,7 @@ fn context_line(
                 "polars.lit" if chain == Chain::Ends && needs_boolean(context) => Ok(flag(true)),
                 "polars.lit" => Ok(integer(1)),
                 "polars.element" => Ok(element()),
-                // A function that makes a moment is measured on the column, or the values of a
+                // A function that makes a `Datetime` is measured on the column, or the values of a
                 // group, that its subject is given, beside the parts that complete it.
                 "polars.date" | "polars.datetime" => function(
                     id,
@@ -1702,7 +1698,7 @@ fn context_line(
                 | "polars.concat_arr" | "polars.arg_sort_by" => {
                     function(id, vec![("exprs", expression(scope.start()))])
                 }
-                // A text written of the column, from a template of one place.
+                // A string formatted of the column, from a template of one placeholder.
                 "polars.format" => function(
                     id,
                     vec![
@@ -1710,16 +1706,16 @@ fn context_line(
                         ("args", expressions(vec![scope.start()])),
                     ],
                 ),
-                // The places where a condition holds, which stands where a count may: the condition
-                // is whether the column, or the values of a group, hold a value.
+                // The indices where a condition holds, which stands where a count may: the
+                // condition is whether the column, or the values of a group, hold a value.
                 "polars.arg_where" => function(
                     id,
                     vec![("condition", expression(scope.start().is_not_null()))],
                 ),
                 // The number of rows, which takes nothing.
                 "polars.len" => function(id, Vec::new()),
-                // The place of each row, and the columns of the table that a place picks: the first
-                // is the column the receiver stands in, the last the whole numbers of the key.
+                // The index of each row, and the columns of the table that an index picks: the
+                // first is the column the receiver stands in, the last the integers of the key.
                 "polars.row_index" | "polars.first" | "polars.last" => function(id, Vec::new()),
                 "polars.nth" => function(
                     id,
@@ -1766,8 +1762,8 @@ fn context_line(
                         ("window_size", Argument::Integer(2)),
                     ],
                 ),
-                // A range or a repeat gives a count, which a place takes where what it goes on
-                // to, one value, may: it is measured with arguments typed in, and one value of the
+                // A range or a repeat gives a count, which a context takes where what it goes on
+                // to, one value, may: it is measured with literal arguments, and one value of the
                 // dtype of a bound where the dtype is one of the bounds.
                 "polars.int_range" => function(
                     id,
@@ -1834,10 +1830,10 @@ fn context_line(
         argument.unwrap_or_else(|| receiver.unwrap_or(Representative::Int64)),
     );
     let probe = Frames::new(receiver_dtype, argument_dtype, &DataType::Int64);
-    // Where the chain ends in a join key, the other table's key has the dtype
-    // the key has. Where it goes on, the key is cast to the dtype of the other, which a list, an
-    // array or a struct cannot be: such a key is no whole number, and the call is measured as the
-    // end of the chain, with the other table's key the dtype the key has, as Polars joins on one.
+    // Where the expression ends in a join key, the other table's key has the dtype the key has.
+    // Where it goes on, the key is cast to the dtype of the other, which a list, an array or a
+    // struct cannot be: such a key is no integer, and the call is measured as the end of the
+    // expression, with the other table's key the dtype the key has, as Polars joins on one.
     let in_a_join_key = matches!(context.outer(), Outer::JoinLeft | Outer::JoinRight);
     let held = in_a_join_key.then(|| held_dtype(context, &*subject, &probe));
     let measured = match &held {
@@ -1858,7 +1854,7 @@ fn context_line(
         counted && chain == Chain::Ends,
         counts.get(&(context, Shape::Counted)),
     ) {
-        // Where a chain that ends is a count, the table of counts says what Polars does.
+        // Where an expression that ends is a count, the table of counts says what Polars does.
         (true, Some(Outcome::Refused(reason))) => Outcome::Refused(reason.clone()),
         (true, _) => Outcome::Allowed(
             candidate
@@ -1911,7 +1907,7 @@ fn standalone(subject: Subject<'_>, frames: &Frames) -> Option<Produces> {
 // ---------------------------------------------------------------------------
 // The table of counts
 
-/// The expression that gives `shape` where `boolean` says the place needs a `Boolean`, read from
+/// The expression that gives `shape` where `boolean` says the context needs a `Boolean`, read from
 /// the values of a column in the scope: the column, one value of it, or the first two.
 fn counted_subject(shape: Shape, boolean: bool, scope: Scope) -> Result<Expr, BuildError> {
     let values = match (boolean, scope.group) {
@@ -1943,9 +1939,9 @@ fn count_lines() -> Vec<CountLine> {
     in_parallel(&jobs, |(context, shape)| count_line(*context, *shape))
 }
 
-/// What Polars does with a chain of `shape` that ends in `context`: of the values of a column of
-/// whole numbers, or of `Boolean`s where the place needs them, as many as the table has rows, one
-/// of them, or the first two.
+/// What Polars does with an expression of `shape` that ends in `context`: of the values of an
+/// integer column, or of `Boolean`s where the context needs them, as many as the table has rows,
+/// one of them, or the first two.
 fn count_line(context: Context, shape: Shape) -> CountLine {
     let boolean = needs_boolean(context);
     let subject: Maker = Box::new(move |scope| counted_subject(shape, boolean, scope));
@@ -1954,7 +1950,7 @@ fn count_line(context: Context, shape: Shape) -> CountLine {
         Representative::Int64,
         &DataType::Int64,
     );
-    // Where the chain ends in a join key, the other table's key has the dtype the key has.
+    // Where the expression ends in a join key, the other table's key has the dtype the key has.
     let in_a_join_key = matches!(context.outer(), Outer::JoinLeft | Outer::JoinRight);
     let key = if in_a_join_key {
         held_dtype(context, &*subject, &probe)
@@ -2006,7 +2002,7 @@ fn dtype_classes() -> Vec<Representative> {
 }
 
 pub(super) fn option_parameters(entry: &'static Entry) -> Vec<OptionParameter> {
-    // A flag that another parameter is given in place of is always given by a call, so it has no
+    // A Boolean that another parameter is given in place of is always given by a call, so it has no
     // word for not being given.
     let stood_in_for = |name: &str| {
         entry
@@ -2195,9 +2191,8 @@ fn option_step(
         "LazyFrame.fill_null" if options.iter().any(|(name, _)| *name == "strategy") => Vec::new(),
         "LazyFrame.fill_null" => vec![("value", Argument::Expression(polars::prelude::lit(0_i64)))],
         "LazyFrame.unique" => Vec::new(),
-        // A cast is given the pair of a column of whole numbers and the dtype of numbers with a
-        // fraction, and an explode a column of lists, which the sample has none of: the column `a`
-        // imploded to one.
+        // A cast is given the pair of an integer column and a float dtype, and an explode a column
+        // of lists, which the sample has none of: the column `a` imploded to one.
         "LazyFrame.cast" => vec![(
             "dtypes",
             Argument::Pairs(vec![(
@@ -2206,10 +2201,10 @@ fn option_step(
             )]),
         )],
         "LazyFrame.explode" => vec![("columns", Argument::Columns(vec!["a".to_owned()]))],
-        // A gather is given no place. Whether a place is past the rows is what the rows decide, and the
-        // option table is measured on a table with rows and on one with none, so a place would be
-        // refused on the one and taken on the other, which no option decides: the option is
-        // measured as Polars takes its words, and the grids hold what the places do.
+        // A gather is given no index. Whether an index is out of bounds is what the rows decide,
+        // and the option table is measured on a table with rows and on one with none, so an index
+        // would be refused on the one and taken on the other, which no option decides: the option
+        // is measured as Polars takes its words, and the grids hold what the indices do.
         "LazyFrame.gather" => vec![("indices", Argument::Many(Vec::new()))],
         other => panic!("teach the generator what {other} needs to run, as it has options"),
     };
@@ -2366,9 +2361,9 @@ fn option_lines(index: &DtypeIndex) -> Vec<OptionLine> {
         }
         let sets = option_sets(&parameters);
         // A method is measured on each dtype, for what an option allows depends on it, as the
-        // strategy of a fill and the dtype of a cast do; a step follows none. A function that
-        // takes expressions is measured on each dtype of its subject, as a count since 1970 is
-        // read as a date for days and refused for a date in seconds.
+        // strategy of a fill and the dtype of a cast do; a step follows none. A function that takes
+        // expressions is measured on each dtype of its subject, as a count since the Unix epoch is
+        // taken as a date for days and refused for a date in seconds.
         let candidates: Vec<Option<Candidate>> = if entry.applies() == Applies::Expression {
             measured_classes(entry.id().as_str())
                 .iter()

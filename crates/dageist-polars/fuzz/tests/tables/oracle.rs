@@ -6,7 +6,7 @@ use polars::prelude::{DataFrame, DataType, IntoLazy, LazyFrame};
 
 use dageist_engine_contract::Stage;
 
-/// What Polars did with a plan on the sample tables.
+/// What Polars did with a query plan on the sample tables.
 #[derive(Debug, PartialEq)]
 pub(crate) enum Seen {
     /// The schema resolved, the rows ran and so did an empty table: the
@@ -16,8 +16,8 @@ pub(crate) enum Seen {
     Refused(Stage),
 }
 
-/// Runs `plan` as Polars does: the schema, then three rows, then none. A
-/// panic of Polars is its refusing the rows.
+/// Runs the query plan `plan` as Polars does: the schema, then three rows, then none. A panic of
+/// Polars is its refusing the rows.
 pub(crate) fn see(
     rows: &DataFrame,
     empty: &DataFrame,
