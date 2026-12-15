@@ -354,7 +354,7 @@ fn an_array_may_be_replaced_by_an_array_given_what_replaces_it_that_polars_meets
 }
 
 #[test]
-fn a_strict_replacement_casts_what_replaces_leniently_beside_a_default_and_strictly_without_one()
+fn a_strict_replacement_casts_its_replacements_leniently_beside_a_default_and_strictly_without_one()
 {
     let replace = |default: bool| {
         let values = col("a").replace_strict(

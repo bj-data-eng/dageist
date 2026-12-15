@@ -291,7 +291,7 @@ fn an_item_the_walk_gives_no_expression_is_held_to_what_polars_resolves_for_it()
 }
 
 #[test]
-fn the_other_names_of_a_step_are_held_where_an_item_gives_no_expression_and_polars_resolves_no_column() {
+fn the_other_names_of_a_step_are_held_where_an_item_gives_no_expression_and_polars_resolves_none() {
     let nothing = || {
         chain(
             call("polars.nth", json!({ "indices": many(Vec::new()) })),

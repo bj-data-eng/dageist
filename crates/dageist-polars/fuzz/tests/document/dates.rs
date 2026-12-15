@@ -226,7 +226,7 @@ fn hour() -> Value {
 }
 
 #[test]
-fn the_wall_time_of_a_datetime_is_kept_by_a_replaced_time_zone_and_its_instant_by_a_converted_one() {
+fn the_wall_time_of_a_datetime_is_kept_by_a_replaced_time_zone_its_instant_by_a_converted_one() {
     // 13:30 on the 2nd of March 2026 is 18:30 in UTC where it was read in New York, which keeps
     // to the standard time, five hours behind UTC, until the second Sunday of March, the 8th, and
     // four behind after it.

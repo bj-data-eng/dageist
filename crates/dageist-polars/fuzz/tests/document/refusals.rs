@@ -154,7 +154,7 @@ fn taking_a_string_from_a_timestamp_is_refused_at_its_method_with_polars_reason(
 }
 
 #[test]
-fn a_step_the_walk_refuses_has_no_schema_resolved_so_it_reports_no_dtype_but_says_where_it_is_refused() {
+fn a_step_the_walk_refuses_has_no_schema_so_it_reports_no_dtype_but_says_where_it_is_refused() {
     let report = run(vec![step(
         "bad",
         "LazyFrame.with_columns",

@@ -251,7 +251,7 @@ fn a_quantile_is_a_float_and_the_interpolation_says_where_between_two_values_it_
 }
 
 #[test]
-fn a_quantile_of_datetimes_is_a_datetime_one_of_a_boolean_is_a_float_and_one_of_strings_is_refused() {
+fn a_quantile_of_datetimes_is_a_datetime_of_booleans_a_float_and_one_of_strings_is_refused() {
     let written = selecting(after(
         &field("timestamp"),
         vec![call("Expr.quantile", json!({ "quantile": float(0.5) }))],
