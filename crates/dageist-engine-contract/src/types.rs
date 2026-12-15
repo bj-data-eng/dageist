@@ -210,20 +210,20 @@ impl fmt::Display for DuplicateField {
 
 impl Error for DuplicateField {}
 
-/// An ordered set of fields with exact names.
+/// An ordered set of columns with exact names.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Schema {
     fields: Vec<Field>,
-    // Field indices in name order, for exact binary search without copying names.
+    // Column indices in name order, for exact binary search without copying names.
     by_name: Vec<usize>,
 }
 
 impl Schema {
-    /// Creates a schema in the supplied field order.
+    /// Creates a schema in the supplied column order.
     ///
     /// # Errors
     ///
-    /// Returns the repeated name if two fields have exactly the same name.
+    /// Returns the repeated name if two columns have exactly the same name.
     pub fn try_from_fields(fields: Vec<Field>) -> Result<Self, DuplicateField> {
         let mut by_name: Vec<_> = (0..fields.len()).collect();
         by_name.sort_unstable_by_key(|&index| fields[index].name());
@@ -236,7 +236,7 @@ impl Schema {
         Ok(Self { fields, by_name })
     }
 
-    /// Finds the field with exactly this name.
+    /// Finds the `Field` of the column with exactly this name.
     #[must_use]
     pub fn field(&self, name: &str) -> Option<&Field> {
         let position = self
@@ -246,30 +246,30 @@ impl Schema {
         Some(&self.fields[self.by_name[position]])
     }
 
-    /// Finds the dtype of the field with exactly this name.
+    /// Finds the dtype of the column with exactly this name.
     #[must_use]
     pub fn get(&self, name: &str) -> Option<&Dtype> {
         self.field(name).map(Field::dtype)
     }
 
-    /// The fields in their supplied order.
+    /// The `Field` of each column, in their supplied order.
     #[must_use]
     pub fn fields(&self) -> &[Field] {
         &self.fields
     }
 
-    /// Iterates over the fields in their supplied order.
+    /// Iterates over the `Field` of each column, in their supplied order.
     pub fn iter(&self) -> slice::Iter<'_, Field> {
         self.fields.iter()
     }
 
-    /// The number of fields.
+    /// The number of columns.
     #[must_use]
     pub const fn len(&self) -> usize {
         self.fields.len()
     }
 
-    /// Whether the schema has no fields.
+    /// Whether the schema has no columns.
     #[must_use]
     pub const fn is_empty(&self) -> bool {
         self.fields.is_empty()

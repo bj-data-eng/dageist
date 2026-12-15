@@ -71,7 +71,7 @@ impl std::error::Error for DurationError {}
 pub enum DurationUse {
     /// `dt.offset_by`: the offset a `Date` or `Datetime` is shifted by.
     Offset,
-    /// `dt.truncate`: the periods a `Date` or `Datetime` is truncated to the start of.
+    /// `dt.truncate`: the length of the periods whose start a `Date` or `Datetime` is truncated to.
     Cut,
     /// `dt.round`: the length of the periods a `Date` or `Datetime` is rounded to the nearest of.
     Round,
