@@ -983,14 +983,14 @@ define_operations! {
         /// The requested maximum row count.
         rows: u64,
     }
-    => /// Collected rows, or none when the collection was cooperatively stopped.
+    => /// Collected rows, or `None` when the collection was cooperatively stopped.
         WireResult<Option<WireWorkingRows>, WireEngineError>,
     capability: Frames,
     deadline: engine;
 
     /// Start a whole document transaction.
     Document(WireDocumentRequest)
-    => /// Document completion, or none when the transaction was cooperatively stopped.
+    => /// Document completion, or `None` when the transaction was cooperatively stopped.
         WireResult<Option<WireDocumentExecution>, WireEngineError>,
     capability: Documents,
     deadline: engine;

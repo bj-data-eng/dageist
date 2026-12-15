@@ -15,7 +15,7 @@ pub enum Resolution {
     Several(Vec<Dtype>),
     /// A condition that still lacks its `then`, which has no dtype yet.
     Unfinished,
-    /// An expression that starts from `element`, whose dtype is that of what
+    /// An expression that begins with `element`, whose dtype is that of what
     /// the context that evaluates it supplies.
     NoContext,
     /// Polars refuses the expression up to here, with this reason.
@@ -67,7 +67,7 @@ impl ExpressionDtypes {
 pub enum RunCause {
     /// The step names a table that is not connected.
     UnknownTable(String),
-    /// An expression starts from an input that is not a connected value or
+    /// An expression begins with an input that is not a connected value or
     /// list.
     UnknownInput(String),
     /// The catalogue could not build the call: an argument is missing, or
