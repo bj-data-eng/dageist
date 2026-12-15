@@ -47,9 +47,9 @@ impl Column {
         depth(&self.dtype)
     }
 
-    /// The kind of the column a quick run keeps one of: the kind of its class, as
-    /// [`kind_of_run`](crate::axes::kind_of_run) says, that of a list or an array by the kind of
-    /// class of its elements, and its own label where the tables have no class of its dtype.
+    /// The group of the column a quick run keeps one of: the dtype group of its class, as
+    /// [`kind_of_run`](crate::axes::kind_of_run) says, that of a list or an array by the dtype
+    /// group of its inner dtype, and its own label where the tables have no class of its dtype.
     #[must_use]
     pub fn kind(&self) -> String {
         match self.class {
@@ -81,8 +81,8 @@ pub fn name_of(label: &str) -> String {
 }
 
 /// Three values of the dtype of `class`, named `name`: one, a null and another, where they can be
-/// made of whole numbers. A list or an array holds `[1, 3]`, a null and `[3]` (an array `[3, 1]`),
-/// and a struct `{x: 1, y: "a"}`, a null and `{x: 3, y: "c"}`.
+/// made of integers. A list or an array holds `[1, 3]`, a null and `[3]` (an array `[3, 1]`), and a
+/// struct `{x: 1, y: "a"}`, a null and `{x: 3, y: "c"}`.
 #[must_use]
 pub fn values_of(class: Representative, name: &str) -> Option<Series> {
     if let Some(inner) = class.element() {
@@ -123,9 +123,9 @@ pub fn values_of(class: Representative, name: &str) -> Option<Series> {
 }
 
 /// The dtypes the tables have no class of, or have one class of for several units and zones: a
-/// moment and a length of time in every unit, with and without a zone, a decimal of the widest
-/// precision, a binary, a categorical and an enum. The walk reads each as the class that stands
-/// for it, or does not judge it.
+/// `Datetime` and a `Duration` in every time unit, the `Datetime` with and without a time zone, a
+/// decimal of the widest precision, a binary, a categorical and an enum. The walk reads each as the
+/// class that stands for it, or does not judge it.
 #[must_use]
 pub fn dtypes_without_a_class() -> Vec<(String, DataType)> {
     let mut dtypes = Vec::new();
@@ -169,10 +169,10 @@ pub fn dtypes_without_a_class() -> Vec<(String, DataType)> {
     dtypes
 }
 
-/// The lists and the arrays of two of the moments, the lengths of time and the decimals of every
-/// unit, zone and precision, which the classes of the tables read as the one class of their
-/// element: a column of each is stored in the world, as a column of a table is, where a call that
-/// gathers a list or an array makes it of what it is given.
+/// The lists and the arrays of the naive and the time-zone-aware `Datetime`, the `Duration` and the
+/// `Decimal` dtypes of every time unit, time zone and precision, which the classes of the tables
+/// read as the one class of their inner dtype: a column of each is stored in the world, as a column
+/// of a table is, where a call that gathers a list or an array makes it of what it is given.
 #[must_use]
 pub fn nested_units() -> Vec<(String, DataType)> {
     let mut inner = Vec::new();
@@ -204,7 +204,7 @@ pub fn nested_units() -> Vec<(String, DataType)> {
     dtypes
 }
 
-/// A list or an array of whole numbers cast to `dtype`: `[1, 3]`, a null and `[3]` (an array `[3, 1]`).
+/// A list or an array of integers cast to `dtype`: `[1, 3]`, a null and `[3]` (an array `[3, 1]`).
 fn nested_values(dtype: &DataType, name: &str) -> Option<Series> {
     let is_array = matches!(dtype, DataType::Array(..));
     let rows: [Option<Vec<i64>>; 3] = [
@@ -219,8 +219,8 @@ fn nested_values(dtype: &DataType, name: &str) -> Option<Series> {
         .ok()
 }
 
-/// The columns besides those of the classes, which group, key and test: `k`, text with a repeat;
-/// `n`, whole numbers with a repeat; `m`, whole numbers all different; `f`, flags with a null.
+/// The columns besides those of the classes, which group, key and test: `k`, strings with a repeat;
+/// `n`, integers with a repeat; `m`, integers all different; `f`, Booleans with a null.
 const HELPERS: [&str; 4] = ["k", "n", "m", "f"];
 
 fn helpers(prefix: &str) -> Vec<Series> {
@@ -438,7 +438,7 @@ impl World {
     }
 
     /// A list of the values of `class` connected as an input, as the run builds it, named
-    /// `list_of_` and the name of its column: none for a struct, which no list is connected of,
+    /// `list_of_` and the name of its column: `None` for a struct, which no list is connected of,
     /// or a class whose values cannot be made.
     #[must_use]
     pub fn list_of(&self, class: Representative) -> Option<(String, Series)> {

@@ -5,7 +5,7 @@
 //! the process, from the hook it installs, on any other panic: one in dageist's own code, and one
 //! raised on a thread the worker does not run a question on. It exits with a status of its own and
 //! the panic on its standard error. An abort, a fault and the end of the memory it is allowed leave
-//! no panic. A panic is of Polars only where the place it names is in the source of Polars that
+//! no panic. A panic is of Polars only where the location it names is in the source of Polars that
 //! dageist builds, `vendor/polars`, and an end of any other kind is not told as one.
 
 use std::fmt;
@@ -20,7 +20,7 @@ const PANIC_STATUS: i32 = 70;
 /// opens with, which name where it happened.
 const PANIC_MARK: &str = "panic: ";
 const PANIC_AT: &str = "panicked at ";
-/// The source of Polars that dageist builds, the place a panic of Polars names.
+/// The source of Polars that dageist builds, which the location of a panic of Polars names.
 const POLARS_SOURCE: &str = "vendor/polars/";
 /// How many lines of the panic's message are kept.
 const MESSAGE_LINES: usize = 3;
@@ -30,9 +30,9 @@ const STDERR_CHARS: usize = 300;
 /// How a worker ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Ending {
-    /// It ended on a panic whose place is in the source of Polars.
+    /// It ended on a panic whose location is in the source of Polars.
     PolarsPanic { location: String, message: String },
-    /// It ended on a panic whose place is not: dageist's own code, or the language's.
+    /// It ended on a panic whose location is not: dageist's own code, or the language's.
     OtherPanic { location: String, message: String },
     /// It ended with another status, or with none, or with no panic printed.
     Other { status: Option<i32>, said: String },
@@ -71,8 +71,8 @@ impl Ending {
         }
     }
 
-    /// How the worker ended that an engine error says ended it, or nothing where it says that of
-    /// no worker that exited.
+    /// How the worker ended that an engine error says ended it, or `None` where it says that of no
+    /// worker that exited.
     pub(super) fn of_error(error: &EngineError) -> Option<Self> {
         let failure = std::error::Error::source(error)?.downcast_ref::<Arc<WorkerFailure>>()?;
         let WorkerFailure::Exited { status, stderr } = failure.underlying() else {

@@ -1,12 +1,12 @@
-//! Every place an expression stands, as the tables of contexts name them, and the case of a step
-//! that holds an expression there.
+//! Every context an expression stands in, as the tables of contexts name them, and the case of a
+//! step that holds an expression there.
 //!
 //! An expression stands at a position of a step, and may stand inside another expression there:
-//! what a window groups or orders by, a condition's predicate or value. A nested place is built
-//! around the expression by a host of the world's columns that fits the position: a flag where the
-//! position takes a predicate (a filter, a group's `having`), a whole number elsewhere. The branches
-//! of a condition always differ, for Polars drops the predicate of one whose branches are the same
-//! without reading it.
+//! what a window groups or orders by, a condition's predicate or value. A nested context is built
+//! around the expression by a host of the world's columns that fits the position: a Boolean column
+//! where the position takes a predicate (a filter, a group's `having`), an integer column
+//! elsewhere. The branches of a condition always differ, for Polars drops the predicate of one
+//! whose branches are the same without reading it.
 
 use dageist_catalog::allowed::{Context, Nested, Outer};
 use dageist_fuzz::grid::Choices;
@@ -17,9 +17,9 @@ use crate::doc::{call, chain, column, column_then, many, named};
 use crate::judge::{Case, Connections};
 use crate::world::World;
 
-/// Every place the tables measure, as an axis named `name`. A right key of a join is left out, for
-/// the case of a left key holds the same key on the right too, and a pivot's aggregate is left out,
-/// for it starts from `element()`, which an expression of the world's columns does not.
+/// Every context the tables measure, as an axis named `name`. A right key of a join is left out,
+/// for the case of a left key holds the same key on the right too, and a pivot's aggregate is left
+/// out, for it begins with `element()`, which an expression of the world's columns does not.
 #[must_use]
 pub fn places(name: &'static str) -> Choices<Context> {
     let mut axis = Choices::new(name);
@@ -45,7 +45,7 @@ pub fn places(name: &'static str) -> Choices<Context> {
     axis
 }
 
-/// The places of a step only, with no expression around the one judged, as an axis named `name`.
+/// The contexts of a step only, with no expression around the one judged, as an axis named `name`.
 #[must_use]
 pub fn step_places(name: &'static str) -> Choices<Context> {
     places(name).keep_unless(|_, context| {
@@ -55,8 +55,8 @@ pub fn step_places(name: &'static str) -> Choices<Context> {
     })
 }
 
-/// The column of the world a host built around a nested place reads: a flag where the position
-/// of the step takes a predicate, and a whole number elsewhere.
+/// The column of the world a host built around a nested context reads: a Boolean column where the
+/// position of the step takes a predicate, and an integer column elsewhere.
 const fn host_column(outer: Outer) -> &'static str {
     match outer {
         Outer::Filter | Outer::Having => "f",
@@ -64,7 +64,7 @@ const fn host_column(outer: Outer) -> &'static str {
     }
 }
 
-/// The other branch of a condition whose predicate is judged: another column of the host's kind,
+/// The other branch of a condition whose predicate is judged: another column of the host's dtype,
 /// so that the branches differ.
 fn other_branch(outer: Outer) -> Value {
     match outer {
@@ -73,7 +73,7 @@ fn other_branch(outer: Outer) -> Value {
     }
 }
 
-/// The expression that holds `expression` at the nested place `nested`.
+/// The expression that holds `expression` at the nested context `nested`.
 fn host(nested: Nested, outer: Outer, expression: Value) -> Value {
     let hosted = host_column(outer);
     match nested {
@@ -167,8 +167,8 @@ pub fn at(context: Context, expression: Value, working: DataFrame) -> Result<Cas
 
 /// The case of a step that holds `expression` at `context`, run on `working`, with `other` connected
 /// for a join to take, whose columns are those of `working` under the names
-/// [`on_the_other_table`] gives them: a start that reads the table by place reads the same place
-/// of each.
+/// [`on_the_other_table`] gives them: an expression that begins by reading the table by index reads
+/// the same index of each.
 ///
 /// # Errors
 ///

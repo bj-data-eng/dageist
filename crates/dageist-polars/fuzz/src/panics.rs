@@ -8,7 +8,7 @@
 //!
 //! # What the hook records
 //!
-//! Only panics raised in what Polars is built from or calls: a place in this repository's own
+//! Only panics raised in what Polars is built from or calls: a location in this repository's own
 //! source is a fault of the harness or of the walk, which no cell's outcome says, and which the
 //! default report is for. Two panics Polars raises on purpose and recovers from itself are not
 //! Polars' panics: its lazy engine's `todo!` that it answers by running the plan in memory, and
@@ -18,7 +18,7 @@
 //! # Whose panic it was
 //!
 //! A panic raised on the thread that asked is that cell's. A panic raised on any other thread,
-//! one of Polars' own, may be that of any cell that was asking at that moment, or of a use of
+//! one of Polars' own, may be that of any cell that was asking at that time, or of a use of
 //! Polars that no ask names, such as the walk of a cell judged beside it: the cell that finds one
 //! it may not own asks again with no other cell asking, and is held to the panic only where it
 //! comes again on the second time too. A grid's judge asks Polars through [`watch`], which holds
@@ -31,8 +31,8 @@
 //! Polars, so after a cell on which Polars panicked, [`watch`] asks each engine a fixed small
 //! question whose answer is written here, and a differing answer stops the run: the judge panics,
 //! and the framework names the cell, so no later cell is judged on a broken Polars. The engines
-//! are Polars, in the memory engine and the streaming one that a plan may be run by, and the
-//! engine of this repository's own questions about literals and dates.
+//! are Polars, in the in-memory engine and the streaming engine that a query may be executed by,
+//! and the engine of this repository's own questions about literals and dates.
 
 use std::any::Any;
 use std::fmt;
@@ -49,7 +49,7 @@ use polars_core::query_result::QueryResult;
 
 use crate::fixture_engine;
 
-/// The places in this repository a source path begins with, as the compiler writes it for a
+/// The prefixes in this repository that a source path begins with, as the compiler writes it for a
 /// package of the workspace or for its tests; the source of anything else is a dependency's, the
 /// language's or Polars'.
 const OWN_SOURCES: [&str; 3] = ["crates/dageist-", "src/", "tests/"];
@@ -58,7 +58,7 @@ const OWN_SOURCES: [&str; 3] = ["crates/dageist-", "src/", "tests/"];
 const RECOVERED: &str = "not yet implemented";
 /// What the message of a query abort holds, which Polars raises to stop a query and catches.
 const ABORT: &str = "__POLARS_ABORT_";
-/// What a panic that carries no text says.
+/// What a panic that carries no message says.
 const NO_TEXT: &str = "a panic with no text";
 
 /// A panic of Polars: what it said, and where it was raised where that is known.
@@ -75,7 +75,7 @@ impl PolarsPanic {
         &self.message
     }
 
-    /// The place the panic was raised, as the compiler writes it.
+    /// The location the panic was raised at, as the compiler writes it.
     #[must_use]
     pub fn location(&self) -> Option<&str> {
         self.location.as_deref()
@@ -261,7 +261,8 @@ fn panicked<T>(asked: Asked<T>) -> Result<T, PolarsPanic> {
 }
 
 /// Runs `use_of_polars`, a use of Polars that no ask names, such as the walk of a cell, beside the
-/// asks: an ask that is asked again alone is asked when none is going on, so that a panic of it is
+/// asks: an ask that is asked again alone is asked when no ask is going on, so that a panic of it
+/// is
 /// not taken for the ask's. Where it is called inside an ask, or inside another, it only runs.
 pub fn beside<T>(use_of_polars: impl FnOnce() -> T) -> T {
     if BESIDE.with(std::cell::Cell::get) || WATCHING.with(std::cell::Cell::get) {

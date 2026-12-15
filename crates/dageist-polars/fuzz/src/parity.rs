@@ -36,11 +36,11 @@
 //!
 //! # Cells that panic, end or hang the worker
 //!
-//! The walk refuses a chain that makes Polars panic or crash whatever its values, by a rule, and
-//! does not refuse a value that makes an otherwise valid chain fail: a moment past the calendar, an
-//! overflow, a size, a count against the row count. What such a value does in the worker is what
-//! the application meets, and is the cell's outcome, which a grid names with a `Known` line whose
-//! reason is true of the value, and which the tally counts.
+//! The walk refuses an expression that makes Polars panic or crash whatever its values, by a rule,
+//! and does not refuse a value that makes an otherwise valid expression fail: a `Datetime` beyond
+//! the calendar's range, an overflow, a size, a count against the row count. What such a value does
+//! in the worker is what the application meets, and is the cell's outcome, which a grid names with
+//! a `Known` line whose reason is true of the value, and which the tally counts.
 //!
 //! - The worker catches a panic of Polars at the question that set it off and answers it, "Polars
 //!   panicked", with the panic's message and where it was raised, and finishes. The cell is the
@@ -49,8 +49,8 @@
 //! - An abort, a fault, the end of the memory the worker is allowed and a panic it cannot answer
 //!   end the worker, which the client sees as its exit. The cell is the
 //!   [`WorkerEnded`](crate::judge::Outcome::WorkerEnded) outcome, with the way it ended kept: the
-//!   status, the place of a panic and what the worker printed, which `ending` reads. A panic is of
-//!   Polars only where the place it names is inside `vendor/polars`; a panic of dageist or any
+//! status, the location of a panic and what the worker printed, which `ending` reads. A panic is of
+//! Polars only where the location it names is inside `vendor/polars`; a panic of dageist or any
 //!   other end is not told as one, and a panic of dageist's own code is a plain difference.
 //! - A worker that does not answer a request in time is retired by the client, and the cell is the
 //!   [`NotAnswered`](crate::judge::Outcome::NotAnswered) outcome, "Polars did not answer in N
@@ -58,13 +58,13 @@
 //!
 //! A cell on which Polars or the walk panicked in this process is asked of the worker alone, since
 //! the worker may end on it, and only to say what it does. The threads of a grid share one worker,
-//! so a cell that ends it takes the cells being answered at that moment with it: each of them is
+//! so a cell that ends it takes the cells being answered at that time with it: each of them is
 //! given again, to the worker that replaces it, with no other cell beside it. A cell the first judge
 //! saw panic keeps the outcome it has, and the tally says what the worker did of it: answered that
 //! Polars panicked ([`CRASHED_PANICKS_TOO`]), ended on a panic of Polars
 //! ([`CRASHED_ENDS_ON_POLARS`]) or answered ([`CRASHED_ANSWERS`]). An end in any other way is
 //! [`Difference::Ended`], and one that is a panic of dageist's own code is a difference that keeps
-//! the status, the place of the panic and what the worker printed. The tally also counts the
+//! the status, the location of the panic and what the worker printed. The tally also counts the
 //! workers started again.
 //!
 //! The framework has no hook at the end of a run, so the worker of a run is not shut down by the
@@ -367,8 +367,8 @@ struct Cache {
 struct Slot {
     list: bool,
     data: DataFrame,
-    /// What preparing it came to, or nothing before it is prepared. A table that does not come
-    /// back from Parquet as it went is prepared as nothing.
+    /// What preparing it came to, or `None` before it is prepared. A table that does not come back
+    /// from Parquet as it went is prepared as `None`.
     held: Mutex<Option<Option<Arc<Held>>>>,
 }
 
@@ -566,8 +566,8 @@ fn settle(result: Result<Compared, Failure>) -> Result<Compared, Difference> {
 /// worker answered it, answered that Polars panicked, or ended on a panic of Polars, which the
 /// tally counts and a grid does not name, since the cell keeps the outcome it has. Any other end of
 /// the worker is as it is for a cell that did not panic: a [`Difference::Ended`] that says how it
-/// ended, or a difference where it was a panic of dageist's own code, with the status, the place of
-/// the panic and what the worker printed; and a worker that does not answer in time is
+/// ended, or a difference where it was a panic of dageist's own code, with the status, the location
+/// of the panic and what the worker printed; and a worker that does not answer in time is
 /// [`Difference::NotAnswered`].
 fn settle_crashed(result: Result<Compared, Failure>) -> Result<Compared, Difference> {
     match result {
@@ -762,7 +762,7 @@ impl Worker {
         Ok(())
     }
 
-    /// The table or list of `data`, prepared once for every cell that holds it, or nothing where it
+    /// The table or list of `data`, prepared once for every cell that holds it, or `None` where it
     /// does not come back from Parquet as it went.
     fn prepared(&self, list: bool, data: &DataFrame) -> Result<Option<Arc<Held>>, Failure> {
         let key = format!("{list} {:?}", data.schema());
@@ -849,8 +849,8 @@ impl Worker {
         Ok(Some(Held::List { native, worker }))
     }
 
-    /// The inputs of the case's connections as each engine holds them, or nothing where one is
-    /// not a table the worker can be held to.
+    /// The inputs of the case's connections as each engine holds them, or `None` where one is not a
+    /// table the worker can be held to.
     fn inputs(&self, case: &Case) -> Result<Option<(Inputs, Inputs)>, Failure> {
         let mut native = Inputs::new();
         let mut worker = Inputs::new();

@@ -1,7 +1,7 @@
 //! Asks Polars about a step directly, without the step engine.
 //!
-//! The step engine does not run a step whose walk is refused: it reports the walk's words and
-//! neither plans the step nor collects its rows. A test that checks the tables against what
+//! The step engine does not execute a step whose walk is refused: it reports the walk's refusal and
+//! neither resolves the step's schema nor collects it. A test that checks the tables against what
 //! Polars does with a step the tables refuse needs Polars' own answer, or it could never find a
 //! table that is stricter than Polars. So the step is built here, through the catalogue's own
 //! build functions and without any of the engine's refusals, and Polars is asked for its schema
@@ -9,9 +9,9 @@
 //!
 //! What the step engine adds to Polars' answer is not asked here: its own refusals of what Polars
 //! panics on, except that `element` stands only in a pivot's aggregate, which Polars panics on
-//! everywhere else, and the names of the columns a step writes. A pattern and a duration typed in are
-//! asked of Polars before the step is built, as the engine asks them, for Polars refuses them only
-//! when the rows run, or panics. A step that holds a hole cannot be asked.
+//! everywhere else, and the names of the columns a step writes. A pattern literal and a duration
+//! literal are asked of Polars before the step is built, as the engine asks them, for Polars
+//! refuses them only at execution, or panics. A step that holds a hole cannot be asked.
 //!
 //! Polars panics on some of what the tables refuse, and a panic that reaches the caller is
 //! Polars' answer: the callers run these under `catch_unwind`. A panic on a thread of Polars' own
@@ -42,8 +42,8 @@ fn check_pattern(text: &str) -> Result<(), PatternError> {
         .map_err(|error| PatternError::new(error.to_string()))
 }
 
-/// What is connected to the step, by name: its tables, and the values and lists that start an
-/// expression, as the literals they are.
+/// What is connected to the step, by name: its tables, and the values and lists an expression
+/// begins with, as the literals they are.
 #[derive(Clone, Copy)]
 pub struct Connected<'a> {
     tables: &'a dyn Fn(&str) -> Option<LazyFrame>,
@@ -76,7 +76,8 @@ pub(crate) enum Named {
 
 impl Connected<'_> {
     /// What the name `name` is connected as: a table, or the one value or list that a literal
-    /// makes. `None` where nothing is connected as it, or Polars cannot give what it is.
+    /// makes. `None` where no table, value or list is connected as it, or Polars cannot give what
+    /// it is.
     pub(crate) fn named(&self, name: &str) -> Option<Named> {
         if let Some(table) = (self.tables)(name) {
             return table.collect().ok().map(Named::Table);
@@ -90,7 +91,7 @@ impl Connected<'_> {
 
 type Tables<'a> = Connected<'a>;
 
-/// What an expression has, up to one of its links, as Polars works it out.
+/// What an expression has, up to one of its methods, as Polars resolves it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Said {
     /// A single column of this dtype, its name as the tables write it, and the class it is of.
@@ -113,18 +114,18 @@ impl Said {
     }
 }
 
-/// What Polars said of an expression of the step: where it is, and what it had at its start and
-/// after each link that Polars could work out.
+/// What Polars said of an expression of the step: where it is, and what it had after its first call
+/// and after each method whose dtype Polars could resolve.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Traced {
     pub place: Place,
     pub start: Said,
     pub links: Vec<Said>,
-    /// The names of the columns the expression gives at its start, as Polars works its schema
-    /// out: none where it is asked in the groups of a group by, where a name that the keys hold
-    /// is not the expression's, or from an element, which gives no schema of its own.
+    /// The names of the columns the expression gives after its first call, as Polars resolves its
+    /// schema: `None` where it is asked in the groups of a group by, where a name that the keys
+    /// hold is not the expression's, or from `element()`, which gives no schema of its own.
     pub start_names: Option<Vec<String>>,
-    /// The same after each link, in the order of `links`.
+    /// The same after each method, in the order of `links`.
     pub link_names: Vec<Option<Vec<String>>>,
 }
 
@@ -138,7 +139,7 @@ pub struct Refused {
     pub at_build: bool,
 }
 
-/// What Polars did when the step was planned.
+/// What Polars did at the schema resolution of the step.
 #[derive(Debug, Clone)]
 pub struct Planned {
     /// The schema of the table the step gives, or why Polars refused to work it out.
@@ -219,8 +220,8 @@ pub fn expression_at<'a>(step: &'a Step, place: &Place) -> Option<&'a Expression
     }
 }
 
-/// Whether `expression` starts from a number typed without a dtype: a literal of a whole number
-/// or of a number with a fraction that is given none.
+/// Whether `expression` begins with a numeric literal without an explicit dtype: an integer or a
+/// float literal that is given no dtype.
 pub fn starts_from_an_open_number(expression: &Expression) -> bool {
     matches!(expression.start(), Start::Call(call)
         if call.entry_id() == "polars.lit"
@@ -228,16 +229,17 @@ pub fn starts_from_an_open_number(expression: &Expression) -> bool {
             && matches!(call.argument("value"), Some(Value::Integer(_) | Value::Float(_))))
 }
 
-/// The class the tables are held to at the start of `expression`, given `followed`, the class of
-/// the place the first call of it follows, which is where the tables are asked of that call.
+/// The class the tables are held to after the first call of `expression`, given `followed`, the
+/// class of the location the first call of it follows, which is where the tables are asked of that
+/// call.
 ///
-/// Where the start is a number typed without a dtype and the call is given an operand, the walk
-/// adapts the number to the operand there, as Polars does when it coerces the two, so `followed`
-/// is the dtype the number takes beside the operand, which no schema of the start alone gives:
-/// Polars gives the start alone the dtype the number falls back to. The start of such an expression
-/// is held to what the walk says the start gives itself, where that differs from `followed`; any
-/// other start is held to `followed`, for what a function says it gives is not what its arguments
-/// make of it.
+/// Where the first call is a numeric literal without an explicit dtype and the call is given an
+/// operand, the walk adapts the literal to the operand there, as Polars does when it coerces the
+/// two, so `followed` is the dtype the literal takes beside the operand, which no schema of the
+/// literal alone gives: Polars gives the literal alone the dtype it falls back to. The first call
+/// of such an expression is held to what the walk says the call gives itself, where that differs
+/// from `followed`; any other first call is held to `followed`, for what a function says it gives
+/// is not what its arguments make of it.
 pub fn class_at_start(
     step: &Step,
     expression: &WalkedExpression,
@@ -258,7 +260,7 @@ pub fn class_at_start(
     }
 }
 
-/// The class of what a place follows, when it follows a value of one. Where the values are
+/// The class of what `place` follows, when it follows a value of one. Where the values are
 /// evaluated on the rows of each group, which an aggregate and a predicate of a group by are, what
 /// is many values is a list of them for each group: a list of the scalar dtype the tables measured,
 /// and no class for a list of a dtype that is no scalar.
@@ -275,11 +277,11 @@ pub fn claimed_class(place: Option<allowed::OfferPlace>, by_group: bool) -> Opti
     }
 }
 
-/// The class the walk says `expression`, the expression of `step` at its place, has at its start
-/// and after each of its links, as Polars is held to it: in an aggregate and a predicate of a group
-/// by, what is many values is a list of them for each group, and the start is held to what
-/// [`class_at_start`] says there as elsewhere, for a number typed without a dtype is one value, of
-/// which no group makes a list.
+/// The class the walk says `expression`, the expression of `step` at its location, has after its
+/// first call and after each of its methods, as Polars is held to it: in an aggregate and a
+/// predicate of a group by, what is many values is a list of them for each group, and the first
+/// call is held to what [`class_at_start`] says there as elsewhere, for a numeric literal without
+/// an explicit dtype is one value, of which no group makes a list.
 #[must_use]
 pub fn claimed_classes(
     step: &Step,
@@ -316,7 +318,7 @@ fn held_back_sample(step: &Step, index: usize) -> Refused {
     }
 }
 
-/// Plans `step`, the `index`th of a document, on `source`, and works out the dtypes of its
+/// Resolves the schema of `step`, the `index`th of a document, on `source`, and the dtypes of its
 /// expressions; `None` for a step that cannot be asked.
 pub fn plan(step: &Step, index: usize, source: &DataFrame, tables: Tables) -> Option<Planned> {
     if crate::sample::past_what_is_asked_of_step(step, source, tables) {
@@ -346,9 +348,9 @@ pub fn plan(step: &Step, index: usize, source: &DataFrame, tables: Tables) -> Op
     })
 }
 
-/// Whether Polars accepts `step`, the `index`th of a document, on the schema of `source` when it
-/// works out the schema: nothing is traced and no row is read, so a grid of many cells asks it
-/// cheaply. `None` for a step that cannot be asked.
+/// Whether Polars accepts `step`, the `index`th of a document, on the schema of `source` at schema
+/// resolution: no expression is traced and no row is read, so a grid of many cells asks it cheaply.
+/// `None` for a step that cannot be asked.
 pub fn schema_of(
     step: &Step,
     index: usize,
@@ -412,9 +414,9 @@ pub fn collect_on(
         .map_err(|error| first_line(&error.to_string()))
 }
 
-/// What Polars said when it refused `step`, the `index`th of a document, on `working`: where it
-/// worked out the schema, or when it ran the first rows of the table; `None` where it did neither.
-/// A step that cannot be asked is none that Polars refused.
+/// What Polars said when it refused `step`, the `index`th of a document, on `working`: at schema
+/// resolution, or at the execution of the first rows of the table; `None` where it did neither. A
+/// step that cannot be asked is not one that Polars refused.
 pub fn refusal_of(
     step: &Step,
     index: usize,
@@ -435,7 +437,7 @@ enum Stop {
     CannotAsk,
 }
 
-/// An expression partway built: an expression, or a condition that waits for its next link.
+/// An expression partway built: an expression, or a condition that waits for its next method.
 enum Built {
     Expr(Expr),
     Condition(Conditional),
@@ -522,8 +524,8 @@ impl<'a> Asking<'a> {
         })
     }
 
-    /// The refusal for a step Polars refused when it worked out the schema: at the first link of
-    /// an expression Polars refused on its own if there is one, and at the step otherwise.
+    /// The refusal for a step Polars refused at schema resolution: at the first method of an
+    /// expression Polars refused on its own if there is one, and at the step otherwise.
     fn polars_refusal(&self, error: &PolarsError) -> Refused {
         for trace in &self.traces {
             let refused = std::iter::once((Segment::Start, &trace.start))
@@ -553,7 +555,7 @@ impl<'a> Asking<'a> {
         }
     }
 
-    /// Whether the function that starts an expression may stand in the named positions that hold
+    /// Whether the function an expression begins with may stand in the named positions that hold
     /// the expression: `element` stands only in a pivot's aggregate, and Polars panics where it
     /// stands anywhere else.
     fn stands_here(&self, call: &Call) -> Result<(), Stop> {
@@ -652,8 +654,8 @@ impl<'a> Asking<'a> {
             self.path.pop();
         }
         self.given = dtypes_given;
-        // A separator typed in is a pattern where the call takes it so, and is asked of Polars as
-        // one: Polars would refuse it only when the rows run.
+        // A separator literal is a pattern where the call takes it so, and is asked of Polars as
+        // one: Polars would refuse it only at execution.
         for (parameter, text) in patterns_of(call) {
             let typed_expression = entry_of(call).parameters().iter().any(|known| {
                 known.name() == parameter && matches!(known.kind(), Kind::Expression(_))
@@ -720,7 +722,7 @@ impl<'a> Asking<'a> {
         })
     }
 
-    /// Builds `expression` link by link and, when the dtypes are wanted, works out the dtype of
+    /// Builds `expression` method by method and, when the dtypes are wanted, resolves the dtype of
     /// each prefix of it.
     fn expression(&mut self, expression: &Expression) -> Result<Expr, Stop> {
         let place = self.here();
@@ -759,8 +761,8 @@ impl<'a> Asking<'a> {
         let mut link_names = Vec::with_capacity(expression.links().len());
         for (at, link) in expression.links().iter().enumerate() {
             self.path.push(Segment::Link(at));
-            // A duration typed in is a duration string where the call takes it so, and is asked
-            // of Polars for the moment it is given to.
+            // A duration literal is a duration string where the call takes it so, and is asked of
+            // Polars for the `Datetime` or `Date` it is applied to.
             let durations = durations_of(link);
             if durations.iter().any(|(.., using)| !using.follows_a_key()) {
                 let moment = match self.resolve(&state, from_element) {
@@ -782,8 +784,8 @@ impl<'a> Asking<'a> {
                 }
             }
             let arguments = self.arguments(link)?;
-            // The length of a window follows the key it is given, which is no matter of its length
-            // unless it is a whole number, a date or a moment.
+            // The length of a window follows the key it is given, which constrains it only where
+            // the key is an integer, a `Date` or a `Datetime`.
             for &(parameter, text, using) in &durations {
                 if !using.follows_a_key() {
                     continue;
@@ -799,10 +801,11 @@ impl<'a> Asking<'a> {
                 ) {
                     (_, None) => continue,
                     (_, Some(MomentDtype::Counted)) => counted_key(),
-                    // A date or a moment is asked as it is given.
+                    // A `Date` or `Datetime` key is asked as it is given.
                     (Some(dtype), Some(_)) => dtype.clone(),
                     (None, Some(_)) => {
-                        // The key is not known: the text is refused only where none reads it.
+                        // The key's dtype is not known: the string is refused only where no key
+                        // dtype reads it.
                         if check_duration(text, using, &counted_key()).is_ok() {
                             continue;
                         }
@@ -861,7 +864,7 @@ impl<'a> Asking<'a> {
     }
 
     /// What `state` has where a report says it: what it gives where it stands, which in an aggregate
-    /// or a predicate of a group by is what it gives for each group, a value for a chain that
+    /// or a predicate of a group by is what it gives for each group, a value for an expression that
     /// aggregates and a list of the values of the group for one that does not.
     fn traced(&self, state: &Built, from_element: bool) -> Option<Said> {
         let in_a_group = matches!(
@@ -906,8 +909,9 @@ impl<'a> Asking<'a> {
         })
     }
 
-    /// The names of the columns `state` gives when Polars works out its schema, where the dtypes are
-    /// wanted and Polars does: none for an element, and where Polars refuses it. An expression asked
+    /// The names of the columns `state` gives when Polars resolves its schema, where the dtypes are
+    /// wanted and Polars does: `None` for `element()`, and where Polars refuses it. An expression
+    /// asked
     /// in the groups of a group by is given the prefix `traced ` apart from the keys, as its dtype
     /// is, so that no key it reads names it as the key is named, and the prefix is taken off the
     /// names it gives.
@@ -980,8 +984,8 @@ fn probe_of(table: LazyFrame) -> Option<LazyFrame> {
     Some(DataFrame::empty_with_schema(&schema).lazy())
 }
 
-/// The text `expression` is when it is a text typed in and nothing more: a literal with no dtype
-/// and no methods after it.
+/// The string `expression` holds when it is a string literal alone: a literal with no dtype and no
+/// methods after it.
 fn typed_text(expression: &Expression) -> Option<&String> {
     if !expression.links().is_empty() {
         return None;
@@ -999,8 +1003,9 @@ fn typed_text(expression: &Expression) -> Option<&String> {
 }
 
 /// The patterns `call` was given that are regular expressions, each by its parameter's name and as
-/// typed: a value of the pattern kind, and the separator of a split, which is an expression, where
-/// it is text typed in and nothing more, unless a flag makes it plain text.
+/// written: a value of `Kind::Pattern`, and the separator of a split, which is an expression, where
+/// it is a string literal alone, unless the Boolean parameter that `plain_text_flag` names makes it
+/// a literal string.
 fn patterns_of(call: &Call) -> Vec<(&'static str, &str)> {
     let entry = entry_of(call);
     entry
@@ -1030,8 +1035,8 @@ fn patterns_of(call: &Call) -> Vec<(&'static str, &str)> {
 }
 
 /// The durations `call` was given that are duration strings, each by its parameter's name and as
-/// typed: the parameters that hold a duration string where an expression is text typed in and
-/// nothing more.
+/// written: the parameters that hold a duration string where an expression is a string literal
+/// alone.
 fn durations_of(call: &Call) -> Vec<(&'static str, &str, DurationUse)> {
     entry_of(call)
         .parameters()

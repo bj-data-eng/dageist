@@ -20,20 +20,20 @@ use serde_json::Value;
 /// What asks a call for its order, where it has a parameter that does.
 #[derive(Clone, Copy)]
 enum Asks {
-    /// A flag, which asks for it when it is true.
+    /// A Boolean parameter, which asks for it when it is `true`.
     Flag(&'static str),
     /// A choice, which asks for it when it is anything but `none`.
     Choice(&'static str),
-    /// A whole number, which asks for it when it is given: the call draws the order of its values
+    /// An integer seed, which asks for it when it is given: the call draws the order of its values
     /// at random unless a seed fixes it.
     Seed(&'static str),
-    /// Nothing: the call gives its values in no order that is kept, and says so.
+    /// No parameter: the call gives its values in no order that is kept, and says so.
     Nothing,
 }
 
-/// The calls that give their values in no order Polars keeps unless asked, each with what asks
-/// for it. `top_k` and `bottom_k` say in Polars' documentation that their values are in no
-/// particular order, so that nothing asks for one.
+/// The calls that give their values in no order Polars keeps unless asked, each with what asks for
+/// it. `top_k` and `bottom_k` say in Polars' documentation that their values are in no particular
+/// order, so that no parameter asks for one.
 const UNORDERED_VALUES: [(&str, Asks); 8] = [
     ("Expr.mode", Asks::Flag("maintain_order")),
     ("Expr.unique", Asks::Flag("maintain_order")),
@@ -76,7 +76,7 @@ pub(super) enum Columns {
     /// These columns, by name, each with whether a call follows the free call in its expression,
     /// so that what it picks of the values the free call gives is as free as their order.
     Named(BTreeMap<String, bool>),
-    /// Any column: the call feeds a place that does not name one.
+    /// Any column: the call feeds a context that does not name one.
     All,
 }
 
@@ -131,7 +131,7 @@ pub(super) struct Freedom {
 }
 
 impl Freedom {
-    /// What every step of the document, as its text writes it, leaves free. A step does not take
+    /// What every step of the document, as its JSON writes it, leaves free. A step does not take
     /// the freedom of the step before it: what follows a group by is held to an order.
     pub(super) fn of_steps(document: &str) -> Vec<Self> {
         let document: Value = serde_json::from_str(document).expect("a document is JSON");
@@ -218,8 +218,9 @@ fn is_free(call: &Value, calls: &[(&str, Asks)]) -> bool {
                 Asks::Choice(choice) => call["arguments"]
                     .get(*choice)
                     .is_none_or(|held| *held == serde_json::json!({ "choice": "none" })),
-                // A seed that is not given leaves the draw to chance; a document holds no other
-                // writing of none, and any seed it holds is taken to fix the order.
+                // A seed that is not given leaves the draw to chance; a document holds no other way
+                // of writing a seed that is not given, and any seed it holds is taken to fix the
+                // order.
                 Asks::Seed(seed) => call["arguments"].get(*seed).is_none(),
             }
     })
@@ -278,10 +279,10 @@ fn names_of(columns: &Value, made: Columns) -> Columns {
     }
 }
 
-/// The column an expression makes: the one it starts on, or any where it starts on anything else,
-/// which the catalogue does not let a call rename. Whether a call follows the free call is for
-/// the links of the expression: where the free call is its last, the values it makes are the ones
-/// it gives.
+/// The column an expression makes: the column it begins with, or any where it begins with anything
+/// else, which the catalogue does not let a call rename. Whether a call follows the free call is
+/// for the methods of the expression: where the free call is its last, the values it makes are the
+/// ones it gives.
 fn column_of(expression: &Value) -> Columns {
     let chain = &expression["expression"];
     let start = &chain["start"];
@@ -311,10 +312,10 @@ fn column_of(expression: &Value) -> Columns {
     Columns::All
 }
 
-/// How two answers that are not the same differ in nothing but what the document leaves free.
+/// How two answers that are not the same differ only in what the document leaves free.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Same {
-    /// Every value in the place the other has it.
+    /// Every value at the index the other has it at.
     Exactly,
     /// Every row there, in another order, which a group by or a join that keeps none gives. Where
     /// a column of a call that gives its values in no order differs too, its values are held as
@@ -445,7 +446,8 @@ pub(super) fn compare(
 
 /// Whether the rows that tie on the key columns `keys` are the same rows in each answer, in any
 /// order within a run of rows that tie. The key columns are the same in both, so the runs are. Where
-/// only some of the rows are shown, the last run may be cut where the other cut it, and is not held.
+/// only some of the rows are shown, the last run may be truncated where the other truncated it, and
+/// is not held.
 fn tied_rows_agree(
     expected: &[Column<'_>],
     found: &[Column<'_>],
@@ -508,7 +510,7 @@ fn elements_sorted(column: Column<'_>) -> Vec<Option<String>> {
     values
 }
 
-/// A value as text with the elements of every list in it in a fixed order. The text of a list
+/// A value as a string with the elements of every list in it in a fixed order. The string of a list
 /// is `[` and `]` round elements that `, ` sets apart, and that of a struct is `{` and `}` round
 /// fields that `,` sets apart, in the order they have.
 fn canonical(text: &str) -> String {
