@@ -7388,7 +7388,7 @@
       "grouped": null,
       "family": "names",
       "name": "name.keep",
-      "hint": "call the column the name of the column it was read from, undoing an alias",
+      "hint": "original root column name",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -7399,14 +7399,14 @@
       "grouped": null,
       "family": "names",
       "name": "name.prefix",
-      "hint": "put a text before the name of the column",
+      "hint": "root column name with prefix added",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "prefix",
           "shown": "prefix",
-          "hint": "prefix",
+          "hint": "prefix to add to the root column name",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -7429,14 +7429,14 @@
       "grouped": null,
       "family": "structs",
       "name": "name.prefix_fields",
-      "hint": "put a text before the name of each field of the struct",
+      "hint": "each Struct field name with prefix added",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "prefix",
           "shown": "prefix",
-          "hint": "prefix",
+          "hint": "prefix to add to each field name",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -7459,14 +7459,14 @@
       "grouped": null,
       "family": "names",
       "name": "name.replace",
-      "hint": "replace what a pattern matches in the name of the column by a text where $1 and ${name} stand for what a group matched",
+      "hint": "root column name with the matches of pattern replaced by value",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "pattern",
           "shown": "pattern",
-          "hint": "pattern",
+          "hint": "regular expression to match",
           "kind": {
             "kind": "pattern",
             "plainTextFlag": "literal"
@@ -7484,7 +7484,7 @@
         {
           "name": "value",
           "shown": "value",
-          "hint": "with",
+          "hint": "string that replaces the match",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -7502,7 +7502,7 @@
         {
           "name": "literal",
           "shown": "literal",
-          "hint": "as plain text",
+          "hint": "treat pattern as a literal string, not a regular expression",
           "kind": {
             "kind": "flag"
           },
@@ -7528,14 +7528,14 @@
       "grouped": null,
       "family": "names",
       "name": "name.strip_prefix",
-      "hint": "take a text off the start of the name of the column, once, where the name starts with it",
+      "hint": "root column name with prefix removed",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "prefix",
           "shown": "prefix",
-          "hint": "prefix",
+          "hint": "prefix to remove from the root column name",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -7558,14 +7558,14 @@
       "grouped": null,
       "family": "names",
       "name": "name.strip_suffix",
-      "hint": "take a text off the end of the name of the column, once, where the name ends with it",
+      "hint": "root column name with suffix removed",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "suffix",
           "shown": "suffix",
-          "hint": "suffix",
+          "hint": "suffix to remove from the root column name",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -7588,14 +7588,14 @@
       "grouped": null,
       "family": "names",
       "name": "name.suffix",
-      "hint": "put a text after the name of the column",
+      "hint": "root column name with suffix added",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "suffix",
           "shown": "suffix",
-          "hint": "suffix",
+          "hint": "suffix to add to the root column name",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -7618,14 +7618,14 @@
       "grouped": null,
       "family": "structs",
       "name": "name.suffix_fields",
-      "hint": "put a text after the name of each field of the struct",
+      "hint": "each Struct field name with suffix added",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "suffix",
           "shown": "suffix",
-          "hint": "suffix",
+          "hint": "suffix to add to each field name",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -7648,7 +7648,7 @@
       "grouped": null,
       "family": "names",
       "name": "name.to_lowercase",
-      "hint": "write the name of the column in lower case",
+      "hint": "root column name in lowercase",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -7659,7 +7659,7 @@
       "grouped": null,
       "family": "names",
       "name": "name.to_uppercase",
-      "hint": "write the name of the column in upper case",
+      "hint": "root column name in uppercase",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -11496,14 +11496,14 @@
       "grouped": null,
       "family": "compare",
       "name": "str.contains",
-      "hint": "true where the text has a match for a pattern",
+      "hint": "true where the string contains a match of pattern",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "pattern",
           "shown": "pattern",
-          "hint": "matches",
+          "hint": "regular expression to match",
           "kind": {
             "kind": "pattern",
             "plainTextFlag": "literal"
@@ -11521,7 +11521,7 @@
         {
           "name": "literal",
           "shown": "literal",
-          "hint": "as plain text",
+          "hint": "treat pattern as a literal string, not a regular expression",
           "kind": {
             "kind": "flag"
           },
@@ -11542,7 +11542,7 @@
         {
           "name": "strict",
           "shown": "strict",
-          "hint": "refuse a bad pattern",
+          "hint": "raise an error if pattern is not a valid regular expression, instead of a null",
           "kind": {
             "kind": "flag"
           },
@@ -11568,14 +11568,14 @@
       "grouped": null,
       "family": "compare",
       "name": "str.contains_any",
-      "hint": "true where the text holds any of a list of texts",
+      "hint": "true where the string contains any of patterns",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "patterns",
           "shown": "patterns",
-          "hint": "holds any of",
+          "hint": "string patterns to search for",
           "kind": {
             "kind": "expression"
           },
@@ -11592,7 +11592,7 @@
         {
           "name": "ascii_case_insensitive",
           "shown": "ascii_case_insensitive",
-          "hint": "ignore the case of ASCII letters",
+          "hint": "match ASCII letters a-z and A-Z without regard to case",
           "kind": {
             "kind": "flag"
           },
@@ -11618,14 +11618,14 @@
       "grouped": null,
       "family": "search",
       "name": "str.count_matches",
-      "hint": "how many times a pattern matches in the text",
+      "hint": "number of non-overlapping matches of pattern in each string",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "pattern",
           "shown": "pattern",
-          "hint": "pattern",
+          "hint": "regular expression to match",
           "kind": {
             "kind": "pattern",
             "plainTextFlag": "literal"
@@ -11643,7 +11643,7 @@
         {
           "name": "literal",
           "shown": "literal",
-          "hint": "as plain text",
+          "hint": "treat pattern as a literal string, not a regular expression",
           "kind": {
             "kind": "flag"
           },
@@ -11669,14 +11669,14 @@
       "grouped": null,
       "family": "conversion",
       "name": "str.encode",
-      "hint": "text written in hexadecimal or base64",
+      "hint": "each string encoded as hex or base64",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "encoding",
           "shown": "encoding",
-          "hint": "written in",
+          "hint": "encoding to apply, hex or base64",
           "kind": {
             "kind": "choice",
             "words": [
@@ -11708,14 +11708,14 @@
       "grouped": null,
       "family": "compare",
       "name": "str.ends_with",
-      "hint": "true where the text ends with a suffix",
+      "hint": "true where the string ends with suffix",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "suffix",
           "shown": "suffix",
-          "hint": "ends with",
+          "hint": "suffix substring to check for",
           "kind": {
             "kind": "expression"
           },
@@ -11737,7 +11737,7 @@
       "grouped": null,
       "family": "text",
       "name": "str.escape_regex",
-      "hint": "put a backslash before each character that has a meaning in a pattern",
+      "hint": "each string with all regular expression meta characters escaped",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -11748,14 +11748,14 @@
       "grouped": null,
       "family": "search",
       "name": "str.extract",
-      "hint": "the text one group of the first match holds, nothing where there is none",
+      "hint": "capture group group_index of pattern in each string",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "pattern",
           "shown": "pattern",
-          "hint": "pattern",
+          "hint": "regular expression with at least one capture group",
           "kind": {
             "kind": "pattern",
             "plainTextFlag": null
@@ -11773,7 +11773,7 @@
         {
           "name": "group_index",
           "shown": "group_index",
-          "hint": "group number",
+          "hint": "index of the capture group; 0 is the whole pattern, the first group is 1",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -11801,14 +11801,14 @@
       "grouped": null,
       "family": "search",
       "name": "str.extract_all",
-      "hint": "a list of every match of a pattern",
+      "hint": "List of every non-overlapping match of pattern in each string",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "pattern",
           "shown": "pattern",
-          "hint": "pattern",
+          "hint": "regular expression to match",
           "kind": {
             "kind": "pattern",
             "plainTextFlag": null
@@ -11831,14 +11831,14 @@
       "grouped": null,
       "family": "search",
       "name": "str.extract_groups",
-      "hint": "a struct of the text each group of a pattern matched, its fields named as the groups are",
+      "hint": "Struct with a String field for each capture group of pattern",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "pattern",
           "shown": "pattern",
-          "hint": "pattern",
+          "hint": "regular expression with at least one capture group",
           "kind": {
             "kind": "pattern",
             "plainTextFlag": null
@@ -11861,14 +11861,14 @@
       "grouped": null,
       "family": "search",
       "name": "str.extract_many",
-      "hint": "the texts of a list that the text holds, in the order they are found",
+      "hint": "List of the matches of patterns in each string",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "patterns",
           "shown": "patterns",
-          "hint": "texts to find",
+          "hint": "string patterns to search for",
           "kind": {
             "kind": "expression"
           },
@@ -11885,7 +11885,7 @@
         {
           "name": "ascii_case_insensitive",
           "shown": "ascii_case_insensitive",
-          "hint": "ignore the case of ASCII letters",
+          "hint": "match ASCII letters a-z and A-Z without regard to case",
           "kind": {
             "kind": "flag"
           },
@@ -11906,7 +11906,7 @@
         {
           "name": "overlapping",
           "shown": "overlapping",
-          "hint": "keep matches that overlap",
+          "hint": "allow matches to overlap",
           "kind": {
             "kind": "flag"
           },
@@ -11927,7 +11927,7 @@
         {
           "name": "leftmost",
           "shown": "leftmost",
-          "hint": "take the match that starts first",
+          "hint": "use the leftmost match where matches overlap",
           "kind": {
             "kind": "flag"
           },
@@ -11953,14 +11953,14 @@
       "grouped": null,
       "family": "search",
       "name": "str.find",
-      "hint": "where a pattern first matches, in characters from the start, nothing where it does not",
+      "hint": "character offset of the first match of pattern, null if it is not found",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "pattern",
           "shown": "pattern",
-          "hint": "pattern",
+          "hint": "regular expression to match",
           "kind": {
             "kind": "pattern",
             "plainTextFlag": "literal"
@@ -11978,7 +11978,7 @@
         {
           "name": "literal",
           "shown": "literal",
-          "hint": "as plain text",
+          "hint": "treat pattern as a literal string, not a regular expression",
           "kind": {
             "kind": "flag"
           },
@@ -11999,7 +11999,7 @@
         {
           "name": "strict",
           "shown": "strict",
-          "hint": "refuse a bad pattern",
+          "hint": "raise an error if pattern is not a valid regular expression, instead of a null",
           "kind": {
             "kind": "flag"
           },
@@ -12025,14 +12025,14 @@
       "grouped": null,
       "family": "search",
       "name": "str.find_many",
-      "hint": "the places, in characters, where the texts of a list are found",
+      "hint": "List of the character offsets at which each match of patterns starts",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "patterns",
           "shown": "patterns",
-          "hint": "texts to find",
+          "hint": "string patterns to search for",
           "kind": {
             "kind": "expression"
           },
@@ -12049,7 +12049,7 @@
         {
           "name": "ascii_case_insensitive",
           "shown": "ascii_case_insensitive",
-          "hint": "ignore the case of ASCII letters",
+          "hint": "match ASCII letters a-z and A-Z without regard to case",
           "kind": {
             "kind": "flag"
           },
@@ -12070,7 +12070,7 @@
         {
           "name": "overlapping",
           "shown": "overlapping",
-          "hint": "keep matches that overlap",
+          "hint": "allow matches to overlap",
           "kind": {
             "kind": "flag"
           },
@@ -12091,7 +12091,7 @@
         {
           "name": "leftmost",
           "shown": "leftmost",
-          "hint": "take the match that starts first",
+          "hint": "use the leftmost match where matches overlap",
           "kind": {
             "kind": "flag"
           },
@@ -12117,7 +12117,7 @@
       "grouped": null,
       "family": "conversion",
       "name": "str.from_code_point",
-      "hint": "the character of each Unicode code point",
+      "hint": "string of one character for each integer Unicode code point",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -12128,14 +12128,14 @@
       "grouped": null,
       "family": "pieces",
       "name": "str.head",
-      "hint": "the first characters",
+      "hint": "first n characters of each string",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "n",
           "shown": "n",
-          "hint": "how many",
+          "hint": "length of the slice in characters; negative indexing is supported",
           "kind": {
             "kind": "expression"
           },
@@ -12157,14 +12157,14 @@
       "grouped": null,
       "family": "pieces",
       "name": "str.join",
-      "hint": "all the text of the column as one, with a delimiter between",
+      "hint": "all strings of the column concatenated into one, with delimiter between",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "delimiter",
           "shown": "delimiter",
-          "hint": "between them",
+          "hint": "delimiter to insert between consecutive string values",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -12187,7 +12187,7 @@
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "hint": "skip missing text",
+          "hint": "ignore null values instead of propagating them",
           "kind": {
             "kind": "flag"
           },
@@ -12213,14 +12213,14 @@
       "grouped": null,
       "family": "pieces",
       "name": "str.json_path_match",
-      "hint": "the value at a JSON path in text",
+      "hint": "first match of json_path in each JSON string, cast to String",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "json_path",
           "shown": "json_path",
-          "hint": "path",
+          "hint": "JSONPath query string",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -12243,7 +12243,7 @@
       "grouped": null,
       "family": "pieces",
       "name": "str.len_bytes",
-      "hint": "length in bytes",
+      "hint": "length of each string in bytes",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -12254,7 +12254,7 @@
       "grouped": null,
       "family": "pieces",
       "name": "str.len_chars",
-      "hint": "length in characters",
+      "hint": "length of each string in characters",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -12265,14 +12265,14 @@
       "grouped": null,
       "family": "text",
       "name": "str.normalize",
-      "hint": "text in a Unicode normal form",
+      "hint": "Unicode normal form of each string",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "form",
           "shown": "form",
-          "hint": "form",
+          "hint": "Unicode normal form to use",
           "kind": {
             "kind": "choice",
             "words": [
@@ -12316,14 +12316,14 @@
       "grouped": null,
       "family": "text",
       "name": "str.pad_end",
-      "hint": "add characters at the end up to a length",
+      "hint": "each string padded at the end with fill_char to length",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "length",
           "shown": "length",
-          "hint": "up to",
+          "hint": "length to pad the string to",
           "kind": {
             "kind": "expression"
           },
@@ -12340,7 +12340,7 @@
         {
           "name": "fill_char",
           "shown": "fill_char",
-          "hint": "with",
+          "hint": "character to pad the string with",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -12368,14 +12368,14 @@
       "grouped": null,
       "family": "text",
       "name": "str.pad_start",
-      "hint": "add characters at the start up to a length",
+      "hint": "each string padded at the start with fill_char to length",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "length",
           "shown": "length",
-          "hint": "up to",
+          "hint": "length to pad the string to",
           "kind": {
             "kind": "expression"
           },
@@ -12392,7 +12392,7 @@
         {
           "name": "fill_char",
           "shown": "fill_char",
-          "hint": "with",
+          "hint": "character to pad the string with",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -12420,14 +12420,14 @@
       "grouped": null,
       "family": "text",
       "name": "str.replace",
-      "hint": "replace the first match of a pattern, or the first n, by a text where $1 and ${name} stand for what a group matched",
+      "hint": "first n matches of pattern replaced by value",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "pattern",
           "shown": "pattern",
-          "hint": "pattern",
+          "hint": "regular expression to match",
           "kind": {
             "kind": "pattern",
             "plainTextFlag": "literal"
@@ -12445,7 +12445,7 @@
         {
           "name": "value",
           "shown": "value",
-          "hint": "with",
+          "hint": "string that replaces the match",
           "kind": {
             "kind": "expression"
           },
@@ -12462,7 +12462,7 @@
         {
           "name": "literal",
           "shown": "literal",
-          "hint": "as plain text",
+          "hint": "treat pattern as a literal string, not a regular expression",
           "kind": {
             "kind": "flag"
           },
@@ -12483,7 +12483,7 @@
         {
           "name": "n",
           "shown": "n",
-          "hint": "how many",
+          "hint": "number of matches to replace",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -12511,14 +12511,14 @@
       "grouped": null,
       "family": "text",
       "name": "str.replace_all",
-      "hint": "replace every match of a pattern by a text where $1 and ${name} stand for what a group matched",
+      "hint": "all matches of pattern replaced by value",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "pattern",
           "shown": "pattern",
-          "hint": "pattern",
+          "hint": "regular expression to match",
           "kind": {
             "kind": "pattern",
             "plainTextFlag": "literal"
@@ -12536,7 +12536,7 @@
         {
           "name": "value",
           "shown": "value",
-          "hint": "with",
+          "hint": "string that replaces the match",
           "kind": {
             "kind": "expression"
           },
@@ -12553,7 +12553,7 @@
         {
           "name": "literal",
           "shown": "literal",
-          "hint": "as plain text",
+          "hint": "treat pattern as a literal string, not a regular expression",
           "kind": {
             "kind": "flag"
           },
@@ -12579,14 +12579,14 @@
       "grouped": null,
       "family": "text",
       "name": "str.replace_many",
-      "hint": "replace each text of a list that is found by the text of the same place in another",
+      "hint": "matches of patterns replaced by the strings of replace_with",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "patterns",
           "shown": "patterns",
-          "hint": "texts to replace",
+          "hint": "string patterns to search for and replace",
           "kind": {
             "kind": "expression"
           },
@@ -12603,7 +12603,7 @@
         {
           "name": "replace_with",
           "shown": "replace_with",
-          "hint": "replaced by",
+          "hint": "strings that replace the matches, as many as patterns or 1",
           "kind": {
             "kind": "expression"
           },
@@ -12620,7 +12620,7 @@
         {
           "name": "ascii_case_insensitive",
           "shown": "ascii_case_insensitive",
-          "hint": "ignore the case of ASCII letters",
+          "hint": "match ASCII letters a-z and A-Z without regard to case",
           "kind": {
             "kind": "flag"
           },
@@ -12641,7 +12641,7 @@
         {
           "name": "leftmost",
           "shown": "leftmost",
-          "hint": "take the match that starts first",
+          "hint": "use the leftmost match where matches overlap",
           "kind": {
             "kind": "flag"
           },
@@ -12667,7 +12667,7 @@
       "grouped": null,
       "family": "text",
       "name": "str.reverse",
-      "hint": "the text backwards",
+      "hint": "each string reversed",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -12678,14 +12678,14 @@
       "grouped": null,
       "family": "pieces",
       "name": "str.slice",
-      "hint": "part of the text from a position",
+      "hint": "substring of each string from offset",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "offset",
           "shown": "offset",
-          "hint": "from",
+          "hint": "start index; negative indexing is supported",
           "kind": {
             "kind": "expression"
           },
@@ -12702,7 +12702,7 @@
         {
           "name": "length",
           "shown": "length",
-          "hint": "characters",
+          "hint": "length of the slice in characters",
           "kind": {
             "kind": "expression"
           },
@@ -12724,14 +12724,14 @@
       "grouped": null,
       "family": "pieces",
       "name": "str.split",
-      "hint": "a list of the pieces between a separator",
+      "hint": "List of the substrings of each string, split at each match of by",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "by",
           "shown": "by",
-          "hint": "at",
+          "hint": "substring to split by",
           "kind": {
             "kind": "expression"
           },
@@ -12748,7 +12748,7 @@
         {
           "name": "inclusive",
           "shown": "inclusive",
-          "hint": "keep the separator",
+          "hint": "include the split string, by, in the results",
           "kind": {
             "kind": "flag"
           },
@@ -12769,7 +12769,7 @@
         {
           "name": "literal",
           "shown": "literal",
-          "hint": "as plain text",
+          "hint": "treat by as a literal string, not a regular expression",
           "kind": {
             "kind": "flag"
           },
@@ -12790,7 +12790,7 @@
         {
           "name": "strict",
           "shown": "strict",
-          "hint": "refuse a bad pattern",
+          "hint": "raise an error if by is not a valid regular expression, instead of a null",
           "kind": {
             "kind": "flag"
           },
@@ -12816,14 +12816,14 @@
       "grouped": null,
       "family": "pieces",
       "name": "str.split_exact",
-      "hint": "a struct of the pieces between a separator, one field more than the number of splits",
+      "hint": "Struct of n + 1 fields from each string, split at the first n matches of by",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "by",
           "shown": "by",
-          "hint": "at",
+          "hint": "substring to split by",
           "kind": {
             "kind": "expression"
           },
@@ -12840,7 +12840,7 @@
         {
           "name": "n",
           "shown": "n",
-          "hint": "splits",
+          "hint": "number of splits to make",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -12858,7 +12858,7 @@
         {
           "name": "inclusive",
           "shown": "inclusive",
-          "hint": "keep the separator",
+          "hint": "include the split string, by, in the results",
           "kind": {
             "kind": "flag"
           },
@@ -12884,14 +12884,14 @@
       "grouped": null,
       "family": "pieces",
       "name": "str.splitn",
-      "hint": "a struct of at most n pieces between a separator, the last holding the rest",
+      "hint": "Struct of at most n substrings of each string, split at matches of by, the last holding the remainder",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "by",
           "shown": "by",
-          "hint": "at",
+          "hint": "substring to split by",
           "kind": {
             "kind": "expression"
           },
@@ -12908,7 +12908,7 @@
         {
           "name": "n",
           "shown": "n",
-          "hint": "pieces",
+          "hint": "maximum number of items to return",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -12931,14 +12931,14 @@
       "grouped": null,
       "family": "compare",
       "name": "str.starts_with",
-      "hint": "true where the text starts with a prefix",
+      "hint": "true where the string starts with prefix",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "prefix",
           "shown": "prefix",
-          "hint": "starts with",
+          "hint": "prefix substring to check for",
           "kind": {
             "kind": "expression"
           },
@@ -12960,14 +12960,14 @@
       "grouped": null,
       "family": "text",
       "name": "str.strip_chars",
-      "hint": "remove characters from both ends, spaces if none are given",
+      "hint": "each string with leading and trailing characters removed",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "characters",
           "shown": "characters",
-          "hint": "characters",
+          "hint": "set of characters to remove from both ends",
           "kind": {
             "kind": "expression"
           },
@@ -12989,14 +12989,14 @@
       "grouped": null,
       "family": "text",
       "name": "str.strip_chars_end",
-      "hint": "remove characters from the end, spaces if none are given",
+      "hint": "each string with trailing characters removed",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "characters",
           "shown": "characters",
-          "hint": "characters",
+          "hint": "set of characters to remove from the end",
           "kind": {
             "kind": "expression"
           },
@@ -13018,14 +13018,14 @@
       "grouped": null,
       "family": "text",
       "name": "str.strip_chars_start",
-      "hint": "remove characters from the start, spaces if none are given",
+      "hint": "each string with leading characters removed",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "characters",
           "shown": "characters",
-          "hint": "characters",
+          "hint": "set of characters to remove from the start",
           "kind": {
             "kind": "expression"
           },
@@ -13047,14 +13047,14 @@
       "grouped": null,
       "family": "text",
       "name": "str.strip_prefix",
-      "hint": "remove a prefix where the text starts with it",
+      "hint": "each string with prefix removed",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "prefix",
           "shown": "prefix",
-          "hint": "prefix",
+          "hint": "prefix to remove",
           "kind": {
             "kind": "expression"
           },
@@ -13076,14 +13076,14 @@
       "grouped": null,
       "family": "text",
       "name": "str.strip_suffix",
-      "hint": "remove a suffix where the text ends with it",
+      "hint": "each string with suffix removed",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "suffix",
           "shown": "suffix",
-          "hint": "suffix",
+          "hint": "suffix to remove",
           "kind": {
             "kind": "expression"
           },
@@ -13105,14 +13105,14 @@
       "grouped": null,
       "family": "conversion",
       "name": "str.strptime",
-      "hint": "text read as a date, a moment or a time of day, by a format",
+      "hint": "String parsed into a Date, Datetime or Time by format",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "dtype",
           "shown": "dtype",
-          "hint": "as",
+          "hint": "Date, Datetime or Time dtype to parse into",
           "kind": {
             "kind": "dtype"
           },
@@ -13129,7 +13129,7 @@
         {
           "name": "format",
           "shown": "format",
-          "hint": "as formatted by",
+          "hint": "strftime format string to parse with, such as %Y-%m-%d",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -13147,7 +13147,7 @@
         {
           "name": "strict",
           "shown": "strict",
-          "hint": "refuse text that does not read",
+          "hint": "raise an error if a string fails to parse, instead of a null",
           "kind": {
             "kind": "flag"
           },
@@ -13168,7 +13168,7 @@
         {
           "name": "exact",
           "shown": "exact",
-          "hint": "the whole text must match",
+          "hint": "require the format to match the whole string, not anywhere in it",
           "kind": {
             "kind": "flag"
           },
@@ -13189,7 +13189,7 @@
         {
           "name": "cache",
           "shown": "cache",
-          "hint": "remember what it converted",
+          "hint": "use a cache of unique parsed values",
           "kind": {
             "kind": "flag"
           },
@@ -13210,7 +13210,7 @@
         {
           "name": "ambiguous",
           "shown": "ambiguous",
-          "hint": "a clock read twice is",
+          "hint": "how an ambiguous datetime at a DST transition is resolved",
           "kind": {
             "kind": "choice",
             "words": [
@@ -13254,14 +13254,14 @@
       "grouped": null,
       "family": "pieces",
       "name": "str.tail",
-      "hint": "the last characters",
+      "hint": "last n characters of each string",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "n",
           "shown": "n",
-          "hint": "how many",
+          "hint": "length of the slice in characters; negative indexing is supported",
           "kind": {
             "kind": "expression"
           },
@@ -13283,14 +13283,14 @@
       "grouped": null,
       "family": "conversion",
       "name": "str.to_date",
-      "hint": "text read as a date",
+      "hint": "String parsed into a Date",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "format",
           "shown": "format",
-          "hint": "as formatted by",
+          "hint": "strftime format string to parse with, such as %Y-%m-%d",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -13308,7 +13308,7 @@
         {
           "name": "strict",
           "shown": "strict",
-          "hint": "refuse text that does not read",
+          "hint": "raise an error if a string fails to parse, instead of a null",
           "kind": {
             "kind": "flag"
           },
@@ -13329,7 +13329,7 @@
         {
           "name": "exact",
           "shown": "exact",
-          "hint": "the whole text must match",
+          "hint": "require the format to match the whole string, not anywhere in it",
           "kind": {
             "kind": "flag"
           },
@@ -13350,7 +13350,7 @@
         {
           "name": "cache",
           "shown": "cache",
-          "hint": "remember what it converted",
+          "hint": "use a cache of unique parsed values",
           "kind": {
             "kind": "flag"
           },
@@ -13376,14 +13376,14 @@
       "grouped": null,
       "family": "conversion",
       "name": "str.to_datetime",
-      "hint": "text read as a moment",
+      "hint": "String parsed into a Datetime",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "format",
           "shown": "format",
-          "hint": "as formatted by",
+          "hint": "strftime format string to parse with, such as %Y-%m-%d",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -13401,7 +13401,7 @@
         {
           "name": "time_unit",
           "shown": "time_unit",
-          "hint": "unit",
+          "hint": "time unit of the resulting Datetime",
           "kind": {
             "kind": "choice",
             "words": [
@@ -13432,12 +13432,12 @@
         {
           "name": "time_zone",
           "shown": "time_zone",
-          "hint": "in",
+          "hint": "time zone of the resulting Datetime",
           "kind": {
             "kind": "timeZone",
             "none": {
               "shown": "None",
-              "hint": "reads the moments with no time zone, or in UTC where the format holds an offset"
+              "hint": "naive Datetime, or a UTC Datetime where the input is offset-aware"
             }
           },
           "shape": {
@@ -13453,7 +13453,7 @@
         {
           "name": "strict",
           "shown": "strict",
-          "hint": "refuse text that does not read",
+          "hint": "raise an error if a string fails to parse, instead of a null",
           "kind": {
             "kind": "flag"
           },
@@ -13474,7 +13474,7 @@
         {
           "name": "exact",
           "shown": "exact",
-          "hint": "the whole text must match",
+          "hint": "require the format to match the whole string, not anywhere in it",
           "kind": {
             "kind": "flag"
           },
@@ -13495,7 +13495,7 @@
         {
           "name": "cache",
           "shown": "cache",
-          "hint": "remember what it converted",
+          "hint": "use a cache of unique parsed values",
           "kind": {
             "kind": "flag"
           },
@@ -13516,7 +13516,7 @@
         {
           "name": "ambiguous",
           "shown": "ambiguous",
-          "hint": "a clock read twice is",
+          "hint": "how an ambiguous datetime at a DST transition is resolved",
           "kind": {
             "kind": "choice",
             "words": [
@@ -13560,14 +13560,14 @@
       "grouped": null,
       "family": "conversion",
       "name": "str.to_decimal",
-      "hint": "text read as a decimal of 38 digits",
+      "hint": "String parsed into a Decimal",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "scale",
           "shown": "scale",
-          "hint": "digits after the point",
+          "hint": "number of digits after the decimal point",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -13590,14 +13590,14 @@
       "grouped": null,
       "family": "conversion",
       "name": "str.to_integer",
-      "hint": "text read as a whole number in a base",
+      "hint": "String parsed into an integer in base",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "base",
           "shown": "base",
-          "hint": "in base",
+          "hint": "base of the integers being parsed, a positive integer",
           "kind": {
             "kind": "expression"
           },
@@ -13619,7 +13619,7 @@
         {
           "name": "dtype",
           "shown": "dtype",
-          "hint": "as",
+          "hint": "integer dtype of the result",
           "kind": {
             "kind": "dtype"
           },
@@ -13636,7 +13636,7 @@
         {
           "name": "strict",
           "shown": "strict",
-          "hint": "refuse text that does not read",
+          "hint": "raise an error if a string fails to parse, instead of a null",
           "kind": {
             "kind": "flag"
           },
@@ -13662,7 +13662,7 @@
       "grouped": null,
       "family": "text",
       "name": "str.to_lowercase",
-      "hint": "all lowercase",
+      "hint": "each string in lowercase",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -13673,14 +13673,14 @@
       "grouped": null,
       "family": "conversion",
       "name": "str.to_time",
-      "hint": "text read as a time of day",
+      "hint": "String parsed into a Time",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "format",
           "shown": "format",
-          "hint": "as formatted by",
+          "hint": "strftime format string to parse with, such as %H:%M:%S",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -13698,7 +13698,7 @@
         {
           "name": "strict",
           "shown": "strict",
-          "hint": "refuse text that does not read",
+          "hint": "raise an error if a string fails to parse, instead of a null",
           "kind": {
             "kind": "flag"
           },
@@ -13719,7 +13719,7 @@
         {
           "name": "cache",
           "shown": "cache",
-          "hint": "remember what it converted",
+          "hint": "use a cache of unique parsed values",
           "kind": {
             "kind": "flag"
           },
@@ -13745,7 +13745,7 @@
       "grouped": null,
       "family": "text",
       "name": "str.to_titlecase",
-      "hint": "the first letter of each word capitalised",
+      "hint": "each string in titlecase: the first letter of each word capitalized",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -13756,7 +13756,7 @@
       "grouped": null,
       "family": "text",
       "name": "str.to_uppercase",
-      "hint": "all uppercase",
+      "hint": "each string in uppercase",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -13767,14 +13767,14 @@
       "grouped": null,
       "family": "text",
       "name": "str.zfill",
-      "hint": "add zeros at the start up to a length",
+      "hint": "each string padded at the start with zeros to length",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "length",
           "shown": "length",
-          "hint": "up to",
+          "hint": "length to pad the string to",
           "kind": {
             "kind": "expression"
           },
