@@ -3,11 +3,11 @@
 
 use dageist_engine_contract::{Dtype, Field, TimeUnit};
 
-/// A scalar dtype that a list or an array holds: the element of a nested class.
+/// A scalar dtype that a list or an array holds: the inner dtype of a nested class.
 ///
 /// It is the class of a scalar dtype of the tables, so a nested class of one level is made of
 /// each of these, and no list, array or struct is held by another: a nested class holds a scalar
-/// and nothing deeper.
+/// inner dtype and no deeper nesting.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Inner {
     /// `Int8`.
@@ -135,7 +135,7 @@ pub(super) const MEASURED_WIDTH: usize = 2;
 /// A dtype that has parameters stands for its whole class: a `Datetime` of any
 /// time unit and no zone is [`Representative::Datetime`], a `Decimal` of
 /// any precision is [`Representative::Decimal`], and an `Array` of any width is the array
-/// of its element. Polars treats the members of a class alike, and the tables were measured on
+/// of its inner dtype. Polars treats the members of a class alike, and the tables were measured on
 /// one of them, [`Representative::example_dtype`], which they write as [`Representative::name`].
 /// A list or an array of a list, an array or a struct has no class.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -195,8 +195,8 @@ pub enum Representative {
 impl Representative {
     /// The classes the tables hold lines for, in the order they list them: the scalar dtypes,
     /// the list of an integer and of `String`, `Struct`, an array of integers and `Decimal`.
-    /// A list or an array of another element is read as the one of these that stands for it,
-    /// where an ordinary method does not tell them apart.
+    /// A list or an array of another inner dtype is judged as the one of these that stands for
+    /// it, where an ordinary method does not tell them apart.
     pub const MEASURED: [Self; 26] = [
         Self::Int8,
         Self::Int16,
@@ -289,9 +289,9 @@ impl Representative {
         })
     }
 
-    /// Whether a dtype of this class holds a unit, a zone or a precision, in itself or in its
-    /// elements, that the class does not say: the tables measured it on one, and a column of the
-    /// class may hold another.
+    /// Whether a dtype of this class holds a time unit, a time zone or a precision, in itself or
+    /// in its inner dtype, that the class does not say: the tables measured it on one, and a
+    /// column of the class may hold another.
     #[must_use]
     pub const fn holds_a_part_the_class_does_not_say(self) -> bool {
         match self {
@@ -356,10 +356,10 @@ impl Representative {
         matches!(self, Self::List(_) | Self::Array(_))
     }
 
-    /// The class this one is read as where the tables hold no lines of its own and an ordinary
-    /// method judges it as it does another: a list of text is read as the list of `String`, any
-    /// other list as the list of `Int64`, and any array as the array of `Int64`. A class that has
-    /// lines of its own stands for itself.
+    /// The class this one is judged as where the tables hold no lines of its own and an ordinary
+    /// method judges it as it does another: a list of strings is judged as the list of `String`,
+    /// any other list as the list of `Int64`, and any array as the array of `Int64`. A class that
+    /// has lines of its own stands for itself.
     #[must_use]
     pub const fn sibling(self) -> Self {
         match self {
@@ -373,15 +373,15 @@ impl Representative {
 
 /// The dtype a result is, and its class if it has one.
 ///
-/// The dtype is structural: what the walk knows of a unit, a zone, a width or the fields of a
-/// struct is a part of it, and no word is read out of a name. Where the tables are the source,
-/// the dtype is the one they measured the class on, [`Representative::example_dtype`], and a
-/// call that is told more replaces that part. How the tables write a dtype is the business of
-/// [`table`](super::table), which reads and writes it.
+/// The dtype is structural: what the walk knows of a time unit, a time zone, a width or the
+/// fields of a struct is a part of it, and no word is read out of a name. Where the tables are
+/// the source, the dtype is the one they measured the class on,
+/// [`Representative::example_dtype`], and a call that is told more replaces that part. How the
+/// tables write a dtype is the business of [`table`](super::table), which reads and writes it.
 ///
-/// The class is that of the dtype, none for a dtype no class stands for, and none where the walk
-/// keeps the dtype open ([`without_class`](Self::without_class)). A struct whose fields the walk
-/// does not know has the class alone.
+/// The class is that of the dtype, `None` for a dtype no class stands for, and `None` where the
+/// walk keeps the dtype open ([`without_class`](Self::without_class)). A struct whose fields the
+/// walk does not know has the class alone.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResultDtype {
     form: Form,
@@ -390,11 +390,11 @@ pub struct ResultDtype {
 /// What a result holds of its dtype.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Form {
-    /// A dtype, read as its class unless it is open. It is open only where it has a class to
+    /// A dtype, judged as its class unless it is open. It is open only where it has a class to
     /// lose, so that two results that have none are equal when their dtypes are.
     Dtype { dtype: Dtype, open: bool },
-    /// A class and no dtype: a struct whose fields are not known, or a moment, a length of time
-    /// or a decimal whose unit, zone or precision the walk does not follow.
+    /// A class and no dtype: a struct whose fields are not known, or a `Datetime`, a `Duration`
+    /// or a `Decimal` whose time unit, time zone or precision the walk does not follow.
     OfClass(Representative),
 }
 
@@ -429,8 +429,8 @@ impl ResultDtype {
         }
     }
 
-    /// The same dtype with no class: where the walk holds a number typed without a dtype, which
-    /// Polars keeps open, so that what the tables say of the class is not said of it.
+    /// The same dtype with no class: where the walk holds a numeric literal without an explicit
+    /// dtype, which Polars keeps open, so that what the tables say of the class is not said of it.
     #[must_use]
     pub fn without_class(self) -> Self {
         match self.form {
@@ -445,7 +445,7 @@ impl ResultDtype {
         }
     }
 
-    /// The dtype, none where only its class is known.
+    /// The dtype, `None` where only its class is known.
     #[must_use]
     pub const fn dtype(&self) -> Option<&Dtype> {
         match &self.form {
@@ -454,7 +454,7 @@ impl ResultDtype {
         }
     }
 
-    /// The dtype held, none where only its class is known.
+    /// The dtype held, `None` where only its class is known.
     #[must_use]
     pub fn into_dtype(self) -> Option<Dtype> {
         match self.form {
@@ -479,8 +479,8 @@ impl ResultDtype {
         matches!(self.dtype(), Some(Dtype::Datetime(..)))
     }
 
-    /// The array of `width` that a cut of an array makes where it is told to make one, from the
-    /// list of the same elements that the tables measured it as; none where this is no list.
+    /// The array of `width` that a slice of an array makes where `as_array` is set, from the
+    /// list of the same inner dtype that the tables measured it as; `None` where this is no list.
     #[must_use]
     pub fn made_an_array_of_width(&self, width: usize) -> Option<Self> {
         match &self.form {

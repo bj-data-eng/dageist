@@ -26,18 +26,18 @@ pub const OPTIONS: &str = include_str!("../../../../api/catalogue/options.txt");
 /// The committed table of counts.
 pub const COUNTS: &str = include_str!("../../../../api/catalogue/counts.txt");
 
-/// How many values a chain gives for the values of one group, or of the whole
+/// How many values an expression gives for the values of one group, or of the whole
 /// table: measured on three rows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Shape {
-    /// One value: the chain reduces.
+    /// One value: the expression is an aggregation.
     One,
     /// A value for every row: as many values as the table, or the group, has rows.
     Many,
     /// Another number of values, which the data or the arguments decide: the rows that pass a
-    /// filter, the first `n` of them, the places of a range. It is neither one value nor the
-    /// table's rows, so a place that takes only those refuses it. [`Count`](super::Count) says what is known
-    /// of the number.
+    /// filter, the first `n` of them, the values of a range. It is neither one value nor the
+    /// table's rows, so a context that takes only those refuses it. [`Count`](super::Count) says
+    /// what is known of the number.
     Counted,
 }
 
@@ -76,7 +76,7 @@ pub struct Produces {
 pub struct Reason {
     /// Where Polars refused it.
     pub stage: Stage,
-    /// Polars' message, with its context cut off and the whitespace of its
+    /// Polars' message, with its context removed and the whitespace of its
     /// lines made single spaces.
     pub text: String,
 }
@@ -166,7 +166,7 @@ fn parameter_named(entry: &'static catalog::Entry, name: &str) -> Result<&'stati
         .ok_or_else(|| format!("{name:?} is not a parameter of {}", entry.id().as_str()))
 }
 
-/// The text that follows an entry on a line of the context table where it was measured in the
+/// What follows an entry on a line of the context table where it was measured in the
 /// form that an option gives, such as `[strategy=forward]`.
 fn render_form(form: &[OptionValue]) -> String {
     if form.is_empty() {
@@ -255,7 +255,7 @@ fn fields(line: &str, count: usize) -> Result<Vec<&str>, String> {
 
 /// One line of the dtype table: an expression entry with an expression
 /// parameter given an argument of one dtype (or none), on a receiver of one
-/// dtype. A function that starts an expression has no receiver, and the line
+/// dtype. A function an expression begins with has no receiver, and the line
 /// writes none.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DtypeLine {
@@ -296,12 +296,12 @@ impl DtypeLine {
 /// What a line of the context table measured of an entry in a context.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Chain {
-    /// The chain goes on from the entry, with the neutral continuation the
+    /// The expression goes on from the entry, with the neutral continuation the
     /// context needs: a test for a value where a `Boolean` is required, a
     /// cast to the key's dtype in a join key, the first value of a group in a
     /// pivot's aggregate. Whether the entry may stand there at all.
     Continues,
-    /// The chain ends at the entry, as it is. Whether the entry may end an
+    /// The expression ends at the entry, as it is. Whether the entry may end an
     /// expression there.
     Ends,
 }
@@ -327,7 +327,7 @@ impl Chain {
 }
 
 /// One line of the context table: an entry standing in a context, with the
-/// chain continued or ended there, on the receiver and with the arguments it
+/// expression continued or ended there, on the receiver and with the arguments it
 /// was measured with.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContextLine {
@@ -445,12 +445,13 @@ impl OptionLine {
 }
 
 /// One line of the table of counts: an expression of a [`Shape`] standing in a context, with the
-/// chain ending there.
+/// expression ending there.
 ///
-/// The context table measures each entry as the entry gives it. How many values a chain gives is
-/// not the entry's alone, since a method that follows a count keeps it, so this table measures
-/// the counts themselves: a chain of one value, of as many as the table has rows and of another
-/// number of them, in each context, where Polars takes one value or the rows and refuses the rest.
+/// The context table measures each entry as the entry gives it. How many values an expression
+/// gives is not the entry's alone, since a method that follows a count keeps it, so this table
+/// measures the counts themselves: an expression of one value, of as many as the table has rows
+/// and of another number of them, in each context, where Polars takes one value or the rows and
+/// refuses the rest.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CountLine {
     pub context: Context,
@@ -531,7 +532,7 @@ pub type DtypeKey = (
     Option<Representative>,
 );
 
-/// What the context table says of an entry in a context: whether the chain
+/// What the context table says of an entry in a context: whether the expression
 /// may go on from it, and whether it may end there.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContextCell {
@@ -609,7 +610,7 @@ fn cells(lines: Vec<(usize, ContextLine)>) -> Result<HashMap<ContextKey, Context
 }
 
 /// The key of a line of the option table: the entry, the dtype of the value a method
-/// follows (none for a step), and the options set.
+/// follows (`None` for a step), and the options set.
 pub type OptionKey = (&'static str, Option<Representative>, Vec<OptionValue>);
 
 /// The lines of the option table for one entry on one receiver: what each setting of its options
@@ -745,23 +746,22 @@ pub fn is_method(entry: &catalog::Entry) -> bool {
 }
 
 /// Whether the entry is measured on a dtype that its call is given: a method, on the value it
-/// follows, and a function that starts an expression and takes expressions, on the first of
+/// follows, and a function an expression begins with that takes expressions, on the first of
 /// them, which is its subject. The options of such an entry are measured on each dtype.
 pub fn has_a_subject(entry: &catalog::Entry) -> bool {
     is_method(entry) || subject_of(entry).is_some()
 }
 
-/// The methods whose answer depends on the element dtype of a list or an array, where Polars
-/// meets it with another operand or fills, orders or compares by it: arithmetic finds the
-/// supertype of the elements and the other operand, a comparison of lists compares elements that
-/// may have no common supertype, and a fill, a replacement, a search and a shift meet the
-/// elements with the value they are given. `to_physical` gives the elements of a list or an array the
-/// dtype Polars stores them as, which is another for a date or a moment than for a whole number. The
-/// business-day calls are here too: their holidays are
-/// a list of dates, and Polars refuses a list of any other element dtype. A test that runs Polars
-/// on every class holds this list to the methods that need it: a method that is not here judges a
-/// list or an array as the class that stands for it does, and one that is here is measured on
-/// [`CORE_NESTED`] as well.
+/// The methods whose answer depends on the inner dtype of a list or an array, where Polars meets it
+/// with another operand or fills, orders or compares by it: arithmetic finds the supertype of the
+/// inner dtype and the other operand, a comparison of lists compares elements that may have no
+/// common supertype, and a fill, a replacement, a search and a shift meet the elements with the
+/// value they are given. `to_physical` gives the elements of a list or an array the dtype Polars
+/// stores them as, which is another for a `Date` or a `Datetime` than for an integer. The
+/// business-day calls are here too: their holidays are a list of dates, and Polars refuses a list
+/// of any other inner dtype. A test that runs Polars on every class holds this list to the methods
+/// that need it: a method that is not here judges a list or an array as the class that stands for
+/// it does, and one that is here is measured on [`CORE_NESTED`] as well.
 pub const SENSITIVE: [&str; 48] = [
     "Expr.add",
     "Expr.and_",
@@ -813,15 +813,15 @@ pub const SENSITIVE: [&str; 48] = [
     "polars.sum_horizontal",
 ];
 
-/// The functions that start an expression from several expressions that Polars meets in one dtype
+/// The functions that begin an expression from several expressions that Polars meets in one dtype
 /// before it combines them: the values of a row of a table are compared, summed, joined, filled
-/// from one another, gathered into a list or an array, or summed up to each, and what comes of a pair of dtypes is
-/// not what each gives alone, as a whole number beside a float is a float and text beside a whole
-/// number is refused by a sum. The tables
-/// hold their lines for the first expression alone, with no receiver, and for each pair of dtypes,
-/// the dtype of the first as the receiver and that of the second as the argument. A call of more
-/// than two is judged only of expressions of one class, as a pair of it: Polars meets three or
-/// more by the supertype of one after another, to which it casts each, which the pairs do not say.
+/// from one another, gathered into a list or an array, or summed up to each, and what comes of a
+/// pair of dtypes is not what each gives alone, as an integer beside a float is a float and a
+/// string beside an integer is refused by a sum. The tables hold their lines for the first
+/// expression alone, with no receiver, and for each pair of dtypes, the dtype of the first as the
+/// receiver and that of the second as the argument. A call of more than two is judged only of
+/// expressions of one class, as a pair of it: Polars meets three or more by the supertype of one
+/// after another, to which it casts each, which the pairs do not say.
 pub const MEETING: [&str; 16] = [
     "polars.all_horizontal",
     "polars.any_horizontal",
@@ -847,13 +847,13 @@ pub fn meets(entry: &str) -> bool {
     MEETING.contains(&entry)
 }
 
-/// Whether the function `entry` that [meets](MEETING) its expressions finds no dtype that moments in
-/// two time zones have in common: the least, the greatest, the sum, the mean and the first value that
-/// is not null, the values gathered into a list, which Polars casts to the supertype of their dtypes,
-/// the rolling correlation and covariance of two expressions, which it casts to a supertype before it
-/// slides the window, and the values gathered into an array, which it takes of one dtype alone.
-/// `all_horizontal` and `any_horizontal` cast to `Boolean` and `concat_str` to text, and moments of
-/// any zones are cast to either as they are.
+/// Whether the function `entry` that [meets](MEETING) its expressions finds no supertype of
+/// `Datetime`s in two time zones: `min_horizontal`, `max_horizontal`, `sum_horizontal`,
+/// `mean_horizontal`, `coalesce` and `concat_list`, which Polars casts to the supertype of their
+/// dtypes, `rolling_corr` and `rolling_cov`, which it casts to a supertype before it slides the
+/// window, and `concat_arr`, which it takes of one dtype alone. `all_horizontal` and
+/// `any_horizontal` cast to `Boolean` and `concat_str` to `String`, and `Datetime`s of any time
+/// zones are cast to either as they are.
 #[must_use]
 pub fn meets_by_supertype(entry: &str) -> bool {
     matches!(
@@ -887,9 +887,9 @@ pub fn later_expressions_of(entry: &catalog::Entry) -> Option<&'static str> {
     Some(expressions.next().unwrap_or(first))
 }
 
-/// The lists and arrays of the core element dtypes besides those the tables hold lines for: a
-/// whole number, a float, text, a `Boolean`, a `Date` and a `Datetime`. A method that
-/// [depends on the element dtype](SENSITIVE) is measured on them, and a call that follows another
+/// The lists and arrays of the core inner dtypes besides those the tables hold lines for: an
+/// integer, a float, `String`, `Boolean`, `Date` and `Datetime`. A method that
+/// [depends on the inner dtype](SENSITIVE) is measured on them, and a call that follows another
 /// list or array is not judged.
 pub const CORE_NESTED: [Representative; 9] = [
     Representative::List(Inner::Float64),
@@ -903,7 +903,7 @@ pub const CORE_NESTED: [Representative; 9] = [
     Representative::Array(Inner::Datetime),
 ];
 
-/// The classes a method that [depends on the element dtype](SENSITIVE) is measured on.
+/// The classes a method that [depends on the inner dtype](SENSITIVE) is measured on.
 const MEASURED_AND_CORE: [Representative; 35] = {
     let mut all = [Representative::Int8; 35];
     let mut at = 0;
@@ -922,7 +922,7 @@ const MEASURED_AND_CORE: [Representative; 35] = {
 
 /// The classes the tables hold lines for `entry` on, as the receiver and as an argument.
 pub fn measured_classes(entry: &str) -> &'static [Representative] {
-    // `is_in` looks a value up in a list or an array of an element dtype that fits it, which each
+    // `is_in` looks a value up in a list or an array of an inner dtype that fits it, which each
     // class has its own of, so it is measured on every class beside the methods of lists.
     if is_of_nested_dtypes(entry) || entry == "Expr.is_in" {
         &Representative::ALL
@@ -934,10 +934,10 @@ pub fn measured_classes(entry: &str) -> &'static [Representative] {
 }
 
 /// How a class is read in the tables for an entry: the class whose lines say what the entry does
-/// of it, or none where the tables do not judge it.
+/// of it, or `None` where the tables do not judge it.
 ///
-/// An entry has lines for the classes it is measured on. A list or an array of another element
-/// dtype is read as the class that stands for it, [`Representative::sibling`], where the method
+/// An entry has lines for the classes it is measured on. A list or an array of another inner
+/// dtype is judged as the class that stands for it, [`Representative::sibling`], where the method
 /// does not tell them apart, and is not judged where it does.
 pub fn read_as(entry: &str, class: Representative) -> Option<Representative> {
     if measured_classes(entry).contains(&class) {
@@ -950,9 +950,9 @@ pub fn read_as(entry: &str, class: Representative) -> Option<Representative> {
 }
 
 /// Whether the entry is a method of the `list` or the `arr` namespace, or `Expr.explode`, which the
-/// tables measure on every class: what each does depends on the element dtype. `Expr.explode` is
+/// tables measure on every class: what each does depends on the inner dtype. `Expr.explode` is
 /// the native call that `Expr.list.explode` is, which gives the elements of a list or an array and
-/// a column that is neither as it is, so a class that stands for another element dtype would give
+/// a column that is neither as it is, so a class that stands for another inner dtype would give
 /// the wrong one.
 pub fn is_of_nested_dtypes(entry: &str) -> bool {
     entry.starts_with("Expr.list.") || entry.starts_with("Expr.arr.") || entry == "Expr.explode"
@@ -960,8 +960,8 @@ pub fn is_of_nested_dtypes(entry: &str) -> bool {
 
 /// What a line of a table says, written for the class that was read in place of the one asked.
 ///
-/// A result that is the class read is the class asked: a list of text that a method gives back is
-/// a list of `Float64` where the list that was asked is one.
+/// A result that is the class read is the class asked: a list of `Int64` that a method gives back
+/// is a list of `Float64` where the list that was asked is one.
 pub fn restored(
     outcome: &Outcome,
     asked: &[Option<Representative>],
@@ -1080,7 +1080,7 @@ impl Tables {
     }
 }
 
-/// The first expression parameter of a function that starts an expression, which what the
+/// The first expression parameter of a function an expression begins with, which what the
 /// options of the function are measured on, if it has one.
 pub fn subject_of(entry: &catalog::Entry) -> Option<&'static str> {
     (entry.applies() == Applies::Function)
@@ -1095,26 +1095,27 @@ pub fn subject_of(entry: &catalog::Entry) -> Option<&'static str> {
 }
 
 /// The options that no line of the option table is measured for, because what Polars does with
-/// them is for the data to say, or for the walk to refuse: `gather` and `get` refuse a place past the
-/// end of what it follows, which a table of no rows has for every place, unless it is told to give a null
-/// there, and so do the `get` of a list and of an array, for the lists of the sample are shorter
-/// than some places. `as_array` of the three cuts of an array makes an array of a width that the
-/// numbers typed in and the width of the array decide, which Polars reads from the expressions as
-/// typed, refuses a column for and panics on where one is a calculation, so the rule
-/// `array-cut-is-of-a-constant` refuses those. `strict` of the methods that read text as a time or
-/// a whole number is whether text that does not read is refused or is a null, which the text of the
-/// rows decides: the tables measure those methods with it unset, as they measure the text of the
-/// sample, which reads as none of them. `method` and `propagate_nans` of `corr` are read with the
-/// pair it is given: the tables measure an option of a function that meets its expressions beside
-/// the first's own dtype, which says nothing of a first beside another, so the walk reads the
-/// pairs, and for `spearman`, which ranks each expression, lifts what only a pair of `pearson`
-/// refuses. `week_mask` of the business-day calls is a list of seven flags, not one flag: it is no
-/// option of the table, and the walk reads it. `roll` of `add_business_days` is what a start that is
-/// no business day gives, and `raise` refuses it where the rows are read: a date of the sample is a
-/// Sunday, so the tables measure the call with `forward`, which the dates do not decide.
-/// `with_replacement` of `sample` and of the sample of a list is set where the tables measure the
-/// call, as a table of no rows has no value for a sample without replacement to take, which
-/// Polars refuses; the walk allows the call either way, and the rows decide which a count is.
+/// them is for the data to say, or for the walk to refuse: `gather` and `get` refuse an index out
+/// of bounds of what they follow, which a table of no rows has for every index, unless
+/// `null_on_oob` is set, and so do `list.gather`, `list.get` and `arr.get`, for the lists of the
+/// sample are shorter than some indices. `as_array` of `arr.head`, `arr.tail` and `arr.slice`
+/// makes an array of a width that the integer literals and the width of the array decide, which
+/// Polars takes from the expressions as written, refuses a column for and panics on where one is a
+/// calculation, so the rule `array-cut-is-of-a-constant` refuses those. `strict` of the methods
+/// that parse a string as a temporal value or an integer is whether a string that does not parse
+/// is refused or is a null, which the strings of the rows decide: the tables measure those methods
+/// with it unset, as they measure the strings of the sample, which parse as none of them. `method`
+/// and `propagate_nans` of `corr` are read with the pair it is given: the tables measure an option
+/// of a function that meets its expressions beside the first's own dtype, which says nothing of a
+/// first beside another, so the walk reads the pairs, and for `spearman`, which ranks each
+/// expression, lifts what only a pair of `pearson` refuses. `week_mask` of the business-day calls
+/// is a list of seven Booleans, not one Boolean: it is no option of the table, and the walk reads
+/// it. `roll` of `add_business_days` is what a `Date` that is no business day gives, and `raise`
+/// refuses it at execution: a date of the sample is a Sunday, so the tables measure the call with
+/// `forward`, which the dates do not decide. `with_replacement` of `sample` and of `list.sample`
+/// is set where the tables measure the call, as a table of no rows has no value for a sample
+/// without replacement to take, which Polars refuses; the walk allows the call either way, and the
+/// rows decide which a count is.
 pub const NOT_MEASURED: [(&str, &str); 21] = [
     ("Expr.sample", "with_replacement"),
     ("Expr.list.sample", "with_replacement"),
@@ -1285,7 +1286,7 @@ const STRUCT_OF_UNKNOWN_FIELDS: &str = "Struct";
 /// How the tables write a dtype the walk does not know.
 const UNKNOWN_DTYPE: &str = "?";
 
-/// The dtype a part of a struct is when the walk does not know it, which the tables write `?`.
+/// The dtype a field of a struct is when the walk does not know it, which the tables write `?`.
 #[must_use]
 pub fn unknown_dtype() -> Dtype {
     Dtype::Unclassified {
@@ -1364,7 +1365,7 @@ enum Words {
 /// walk's words are the catalogue's.
 ///
 /// What is read is what [`dtype_name`] writes of the dtype read: a name that no such dtype is
-/// written as is none.
+/// written as is `None`.
 fn read_dtype(text: &str) -> Option<Dtype> {
     read_dtype_of(text, Words::Measured)
 }
@@ -1388,13 +1389,13 @@ struct Reader<'a> {
 }
 
 impl<'a> Reader<'a> {
-    /// Takes `prefix` off what is left, where it starts it.
+    /// Takes `prefix` off what is left, where what is left begins with it.
     fn eat(&mut self, prefix: &str) -> Option<()> {
         self.rest = self.rest.strip_prefix(prefix)?;
         Some(())
     }
 
-    /// Takes the text up to, and not including, the first `end`, which must be there.
+    /// Takes the string up to, and not including, the first `end`, which must be there.
     fn up_to(&mut self, end: &str) -> Option<&'a str> {
         let at = self.rest.find(end)?;
         let (text, rest) = self.rest.split_at(at);
@@ -1402,7 +1403,7 @@ impl<'a> Reader<'a> {
         Some(text)
     }
 
-    /// Takes the letters and digits that start what is left.
+    /// Takes the letters and digits that begin what is left.
     fn word(&mut self) -> &'a str {
         let end = self
             .rest
@@ -1415,7 +1416,7 @@ impl<'a> Reader<'a> {
 
     fn number(&mut self) -> Option<usize> {
         let digits = self.word();
-        // A number is written as it is counted, with no sign and no leading zero.
+        // An integer is written as it is counted, with no sign and no leading zero.
         digits
             .bytes()
             .all(|digit| digit.is_ascii_digit())
@@ -1699,7 +1700,7 @@ mod tests {
             assert_eq!(read_named(&name), dtype, "{name}");
             assert_eq!(dtype_name(&read_named(&name)), name);
         }
-        // A word the classes have is read as the class, so that a name is the name of one dtype.
+        // A word the classes have is parsed as the class, so that a name is the name of one dtype.
         assert_eq!(read_named("Int64"), Dtype::Int64);
         // A name is written one way only.
         for text in [

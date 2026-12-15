@@ -91,7 +91,7 @@ impl ReasonParts {
         }
     }
 
-    /// The rule's statement, or the words of dageist's own that begin a reason of Polars; none
+    /// The rule's statement, or the words of dageist's own that begin a reason of Polars; `None`
     /// for a refusal of the shape of an expression, and for Polars' error alone.
     #[must_use]
     pub fn statement(&self) -> Option<&str> {
@@ -205,9 +205,9 @@ fn polars_reason_parts(listed: Option<&str>, rest: &str) -> ReasonParts {
     }
 }
 
-/// The refusal of a chain that gives a count of values other than one or the table's rows
+/// The refusal of an expression that gives a count of values other than one or the table's rows
 /// where `context` takes only those, in the words of the table of counts: what Polars says of
-/// such a chain there, after the count it is.
+/// such an expression there, after the count it is.
 pub fn count_refusal(context: Context, shape: Shape) -> Option<Refusal> {
     if shape != Shape::Counted {
         return None;
@@ -221,8 +221,8 @@ pub fn count_refusal(context: Context, shape: Shape) -> Option<Refusal> {
     ))
 }
 
-/// The class whose lines of the tables are read for `class` in the entry `id`: none for a call
-/// that follows no value, and the outer none where the tables do not judge the class.
+/// The class whose lines of the tables are read for `class` in the entry `id`: `None` for a call
+/// that follows no value, and the outer `None` where the tables do not judge the class.
 pub fn read_as_of(id: &str, class: Option<Representative>) -> Option<Option<Representative>> {
     match class {
         None => Some(None),
@@ -231,7 +231,7 @@ pub fn read_as_of(id: &str, class: Option<Representative>) -> Option<Option<Repr
 }
 
 /// The word the option table writes for the default of `parameter`, when it is
-/// a flag or a choice that has one.
+/// a Boolean or a choice that has one.
 pub fn default_word(parameter: &catalog::Parameter) -> Option<String> {
     match parameter.default().value() {
         DefaultValue::Flag(flag) => Some(flag.to_string()),
@@ -242,7 +242,7 @@ pub fn default_word(parameter: &catalog::Parameter) -> Option<String> {
 }
 
 /// The refusal of a rule that forbids the method `entry` to follow a value of the dtype
-/// `receiver`, if one does, without the tables: Polars panics on it where the rows run, so a
+/// `receiver`, if one does, without the tables: Polars panics on it at execution, so a
 /// document that holds it is refused before Polars is asked.
 ///
 /// # Errors
@@ -257,7 +257,7 @@ pub fn rule_forbids_a_receiver(entry: &Entry, receiver: &Dtype) -> Result<(), Re
 /// The refusal of a call that follows a value of the dtype `receiver`, where the tables are not
 /// asked of the call another way: the dtype of the value was not known before Polars built it, as
 /// where it follows a value of lists of lists, and the call is one that Polars panics on or that
-/// the tables do not measure. A method that depends on the element dtype is refused after a
+/// the tables do not measure. A method that depends on the inner dtype is refused after a
 /// list, an array or a value of a dtype with no class that it is not measured on, and a method of
 /// lists or arrays, or one that follows a list or an array, is refused after one where the tables
 /// record that its schema and its rows differ or that Polars panicked, whatever the call is given.
@@ -286,12 +286,12 @@ pub fn refuse_a_receiver_not_judged(
     Ok(())
 }
 
-/// The refusal of a method that depends on the element dtype of a list or an array, given an
+/// The refusal of a method that depends on the inner dtype of a list or an array, given an
 /// expression of the dtype `argument` that the tables do not judge: a list or an array of a list,
 /// an array or a struct has no class, and a class the method is not measured on is not judged.
 /// Polars panics on some of what it is given, as it does of a receiver of such a dtype. It does not
-/// matter whether the tables could follow the chain before the call: they say nothing of an
-/// argument of no class either way.
+/// matter whether the tables could follow the expression before the call: they say nothing of
+/// an argument of no class either way.
 ///
 /// # Errors
 /// The rule `element-dtype-is-measured`, with the dtype the method is not measured on.
@@ -317,7 +317,7 @@ pub fn refuse_an_argument_not_judged(
     }
 }
 
-/// The refusal of a rule that forbids `entry` to start or continue a chain in
+/// The refusal of a rule that forbids `entry` to begin or continue an expression in
 /// `context`, if one does, without the tables: the rules alone. Polars is left
 /// to decide the rest, as it builds.
 ///
@@ -360,9 +360,9 @@ pub fn rule_forbids_a_literal_beside_values_in_a_group(
     ))
 }
 
-/// The refusal of a moment or a length of time made of numbers typed in, which the caller has found,
-/// where `context` is a join's key or inside one, if the rule refuses it there. Polars makes a
-/// literal of such a call and names it by an alias, which a key may not hold anywhere.
+/// The refusal of a `Datetime` or a `Duration` made of numeric literals, which the caller has
+/// found, where `context` is a join's key or inside one, if the rule refuses it there. Polars
+/// makes a literal of such a call and names it by an alias, which a key may not hold anywhere.
 ///
 /// # Errors
 ///
@@ -372,7 +372,7 @@ pub fn rule_forbids_a_folded_function_in_a_join_key(context: Context) -> Result<
         .map_or(Ok(()), |rule| Err(rule_refusal(rule)))
 }
 
-/// The refusal of a parameter that Polars reads as one value and is given another, which the caller
+/// The refusal of a parameter that Polars takes as one value and is given another, which the caller
 /// has found: `given` says what it was given, as "an expression as long as the table", "an
 /// expression whose length depends on the data" or "a value selected by a method such as `head`
 /// or `filter`".
@@ -390,7 +390,7 @@ pub fn rule_forbids_a_parameter_given_more_than_one_value(
     ))
 }
 
-/// The refusal of a range or a repeat that no arguments typed in make, which the caller has found:
+/// The refusal of a range or a repeat that no literal arguments make, which the caller has found:
 /// `said` is why, in Polars' words where Polars says it.
 ///
 /// # Errors
@@ -404,11 +404,11 @@ pub fn rule_forbids_a_range_that_cannot_be_made(said: &str) -> Result<(), Refusa
 /// which Python refuses whatever the rows. `entry` is the function that is given it, and `dtype` the
 /// dtype given.
 ///
-/// Python makes the value of a whole number, a float, `Boolean`, text or a decimal that holds it as the number, and
-/// of a list or an array as a list of the value of its elements, which is a null where the elements
-/// have none, so a list of a date is the list of a null. It refuses every other dtype, at the top, with
-/// a `TypeError` before it asks Polars: a date, a time of day, a moment, a length of time, a null, a
-/// struct, and the dtypes the tables have no class of.
+/// Python makes the value of an integer, a float, `Boolean`, `String` or `Decimal` dtype as that
+/// number, and of a `List` or an `Array` as a list of the value of its inner dtype, which is a null
+/// where the inner dtype has none, so a list of `Date` is the list of a null. It refuses every
+/// other dtype, at the top level, with a `TypeError` before it asks Polars: `Date`, `Time`,
+/// `Datetime`, `Duration`, `Null`, `Struct`, and the dtypes the tables have no class of.
 ///
 /// # Errors
 ///
@@ -449,19 +449,19 @@ pub fn rule_forbids_a_dtype_with_no_one_or_zero(entry: &str, dtype: &Dtype) -> R
     ))
 }
 
-/// The refusal of a column read by its place that the table does not hold, which the caller has
-/// found: `said` is why, in Polars' words.
+/// The refusal of a column selected by its index that the table does not hold, which the caller
+/// has found: `said` is why, in Polars' words.
 ///
 /// # Errors
 ///
-/// The rule, as a refusal that says it in its words and which place is refused.
+/// The rule, as a refusal that says it in its words and which index is refused.
 pub fn rule_forbids_a_column_place_the_table_lacks(said: &str) -> Result<(), Refusal> {
     Err(rule_refusal_because(Rule::ColumnPlaceIsInTheTable, &said))
 }
 
-/// The refusal of a column read by its place or by its name in the aggregate of a pivot, which the
-/// caller has found: Polars takes `first()` and `nth(0)`, `strict` set or not, there as it takes
-/// `element()`, and refuses every other form of `first`, `last` and `nth`.
+/// The refusal of a column selected by its index or by its name in the aggregate of a pivot, which
+/// the caller has found: Polars takes `first()` and `nth(0)`, `strict` set or not, there as it
+/// takes `element()`, and refuses every other form of `first`, `last` and `nth`.
 ///
 /// # Errors
 ///
@@ -470,18 +470,19 @@ pub fn rule_forbids_a_column_read_in_a_pivot() -> Result<(), Refusal> {
     Err(rule_refusal(Rule::PivotAggregateReadsNoColumn))
 }
 
-/// The refusal of a moment made in nanoseconds that nanoseconds do not hold, or of a part that the
-/// rows decide, which Polars panics on, in the words of what it is refused for.
+/// The refusal of a `Datetime` made in nanoseconds that the nanosecond range does not hold, or of
+/// a component that the data decide, which Polars panics on, in the words of what it is refused
+/// for.
 ///
 /// # Errors
 ///
-/// The rule, as a refusal that says it in its words and what the moment is refused for.
+/// The rule, as a refusal that says it in its words and what the `Datetime` is refused for.
 pub fn rule_forbids_a_moment_nanoseconds_do_not_hold(said: &str) -> Result<(), Refusal> {
     Err(rule_refusal_because(Rule::NanosecondMomentIsHeld, &said))
 }
 
-/// Whether the refusal is about how many values a chain gives: the table of counts refused it,
-/// or a rule of counts did.
+/// Whether the refusal is about how many values an expression gives: the table of counts refused
+/// it, or a rule of counts did.
 fn is_about_counts(refusal: &Refusal) -> bool {
     match refusal.source() {
         RefusalSource::Rule(rule) => matches!(
@@ -497,9 +498,10 @@ fn is_about_counts(refusal: &Refusal) -> bool {
     }
 }
 
-/// `refusal` of a chain that is or meets a connected list, as it is said of such a chain: where it
-/// is about how many values the chain gives, the list is the values of another table, a count of
-/// its own and not the rows of this one. A refusal of anything else, a dtype for one, is as it was.
+/// `refusal` of an expression that is or meets a connected list, as it is said of such an
+/// expression: where it is about how many values the expression gives, the list is the values of
+/// another table, a count of its own and not the rows of this one. A refusal of anything else, a
+/// dtype for one, is as it was.
 #[must_use]
 pub fn refusal_of_a_connected_list(refusal: &Refusal) -> Refusal {
     if !is_about_counts(refusal) {
@@ -511,9 +513,9 @@ pub fn refusal_of_a_connected_list(refusal: &Refusal) -> Refusal {
     )
 }
 
-/// The refusal of a chain that gives a count of values that the data or the arguments decide, which
-/// the caller has found, where `context` takes only one value or the table's rows: a chain of
-/// another count may not end an expression there. Polars' own words follow the count's.
+/// The refusal of an expression that gives a count of values that the data or the arguments decide,
+/// which the caller has found, where `context` takes only one value or the table's rows: a method
+/// of another count may not end an expression there. Polars' own words follow the count's.
 ///
 /// # Errors
 ///
@@ -538,7 +540,7 @@ pub fn rule_forbids_a_repeated_pair_of_key_names(context: Context) -> Result<(),
 
 /// The refusal of a `name.keep` that the caller has found follows an expression that reads no
 /// column: Polars keeps the name of the first column it reads, and refuses an expression made of
-/// numbers or text typed in, the count of the rows or a range of typed numbers.
+/// numeric or string literals, the count of the rows or a range of integer literals.
 ///
 /// # Errors
 ///
@@ -611,7 +613,8 @@ pub fn argument_dtypes(
 /// of them, or for the one when only one is chosen. A method is measured on
 /// each dtype of the value it follows, which this does not know: the options
 /// are refused when Polars refuses them on every one of them, and allowed
-/// when it allows them on any. A call at a place is asked on its own dtype.
+/// when it allows them on any. A call in an expression, whose receiver dtype is known, is asked
+/// on its own dtype.
 ///
 /// # Errors
 ///
@@ -632,13 +635,13 @@ pub fn options(entry: &Entry, chosen: &[(&str, &str)]) -> Result<(), Refusal> {
     refusal.map_or(Ok(()), Err)
 }
 
-/// Whether the values that a method converts to the dtype it was given may be, as a cast of each
+/// Whether the values that a method casts to the dtype it was given may be, as a cast of each
 /// of them: the dtype table says what a cast does to each dtype, and the arguments chosen say what
 /// dtype each value has.
 ///
 /// # Errors
 ///
-/// When the measured cast for the selected conversion refuses.
+/// When the measured cast for the selected dtype refuses.
 pub fn check_conversions(
     entry: &Entry,
     arguments: &[(&str, Representative)],
@@ -653,8 +656,8 @@ pub fn check_conversions(
         else {
             continue;
         };
-        // Values of two dtypes meet in a supertype before they are converted, which the tables
-        // do not give, so what is converted is judged only where they have one dtype.
+        // Values of two dtypes meet in a supertype before they are cast, which the tables
+        // do not give, so what is cast is judged only where they have one dtype.
         let classes: Vec<Representative> = parameter
             .converts()
             .iter()
@@ -668,7 +671,7 @@ pub fn check_conversions(
         if classes.windows(2).any(|pair| pair[0] != pair[1]) {
             continue;
         }
-        // Beside the parameter that makes the conversion lenient, a value that does not convert
+        // Beside the parameter that makes the cast non-strict, a value that does not cast
         // is a null, as a cast that is not strict gives one.
         let lenient = parameter.lenient_beside().is_some_and(|other| {
             arguments.iter().any(|(name, _)| *name == other) || unclassed.contains(&other)
@@ -816,7 +819,7 @@ pub fn check_options(
             // An option that a call needs, as a cast needs its dtype, has a line of its own, which
             // options at their defaults beside it do not leave unasked. Another option that is not
             // at its default changes what it means, and its pair is asked; one that was not
-            // measured, as the strictness of a conversion of text, which the rows decide, is no
+            // measured, as `strict` of a cast of a string, which the data decide, is no
             // other option, for the lines were measured with it set.
             let changed: Vec<&(&'static str, String)> = many
                 .iter()
@@ -874,7 +877,7 @@ impl ReceiverFit {
 
 /// What the dtype table says of a method on a receiver, with the arguments
 /// given: what it gives, or the first refusal. What the arguments given decide
-/// is what it gives, as a `fill_value` of text makes a shift give text; where
+/// is what it gives, as a string `fill_value` makes a shift give a string; where
 /// two of them give different results, it is not known. A parameter that must
 /// be given and is not needs only some dtype of argument that fits.
 ///
@@ -890,8 +893,9 @@ pub fn on_receiver(
 ) -> Result<ReceiverFit, Refusal> {
     let tables = Tables::committed();
     let id = entry.id().as_str();
-    // A method that depends on the element is refused after a class it is not measured on, whether
-    // it is given an expression or an option in place of one, which no line of the dtype table says.
+    // A method that depends on the inner dtype is refused after a class it is not measured on,
+    // whether it is given an expression or an option in place of one, which no line of the dtype
+    // table says.
     if let Some(class) = receiver
         && read_as(id, class).is_none()
     {
@@ -928,8 +932,8 @@ pub fn on_receiver(
             return Err(rule_refusal_because(rule, &said));
         }
         // The line of the class that stands for one the tables hold none for. A method whose
-        // answer depends on the element is refused after a class it is not measured on: Polars is
-        // not asked of it, and may panic.
+        // answer depends on the inner dtype is refused after a class it is not measured on: Polars
+        // is not asked of it, and may panic.
         match tables.dtype(id, parameter, receiver, argument) {
             // The argument's dtype is not the case's, so it is named; the receiver's is the
             // case's, so the rule is raised alone.
@@ -964,8 +968,9 @@ pub fn on_receiver(
         .collect();
     // What the method is refused for with none of its arguments, which it is measured with where
     // it needs none. Where arguments are given, the lines of the calls that have them say what
-    // Polars does of the call, and which of two failures it meets first, as it converts a part it
-    // is given before it meets the value it follows, so the refusal of an argument is the one told.
+    // Polars does of the call, and which of two failures it meets first, as it casts an argument
+    // it is given before it meets the value it follows, so the refusal of an argument is the one
+    // told.
     // What `is_in` is given and the tables say nothing of is left to Polars, which no line of the
     // call with none of its arguments says.
     let left_to_polars = id == "Expr.is_in" && !unclassed.is_empty();
@@ -1128,8 +1133,8 @@ fn meet(
         // The correlation of ranks, which `spearman` takes of each expression, is of any dtype that
         // ranks: the dtype `pearson` does not take is not refused, and what it gives of it is not
         // known, where a cast of one to the other that fails is still refused. A list, an array, a
-        // struct and a duration rank, and Polars 2.2.0 takes them of every rows tried: none, one,
-        // nulls, ties, lists of other lengths, and the edges of their values.
+        // struct and a duration rank, and Polars 2.2.0 takes them on every set of rows tried: no
+        // rows, one, nulls, ties, lists of other lengths, and the edges of their values.
         Looked::Line(Outcome::Refused(reason))
             if id == "polars.corr"
                 && reason.stage == Stage::Rows
@@ -1147,9 +1152,10 @@ fn meet(
 }
 
 /// Whether the correlation of ranks of two expressions of the classes `met` and `class` casts one
-/// to the supertype of both, which Polars 2.2.0 cannot: a list, an array, a struct or a duration to
-/// text, a duration to a date or a moment, and a number to a struct. A number is cast to a struct of
-/// one field alone, which the class does not tell, so a struct beside one is refused.
+/// to the supertype of both, which Polars 2.2.0 cannot: a list, an array, a struct or a `Duration`
+/// to `String`, a `Duration` to `Date` or `Datetime`, and a numeric value to `Struct`. A numeric
+/// value is cast to a struct of one field alone, which the class does not tell, so a struct
+/// beside one is refused.
 fn the_ranks_are_of_a_cast_that_fails(met: Representative, class: Representative) -> bool {
     let a_cast_to_text_fails = |held: Representative| {
         held.is_nested() || matches!(held, Representative::Struct | Representative::Duration)

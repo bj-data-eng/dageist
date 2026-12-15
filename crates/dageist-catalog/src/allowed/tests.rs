@@ -106,8 +106,8 @@ fn every_position_names_the_entry_and_parameter_that_hold_it() {
     }
 }
 
-/// Polars plans a frame's `quantile` as the quantile of each column in a select, so its share is
-/// held where the share of `Expr.quantile` is, in a select, and no other parameter of it is held.
+/// Polars plans a frame's `quantile` as the quantile of each column in a select, so its `quantile`
+/// is held where that of `Expr.quantile` is, in a select, and no other parameter of it is held.
 #[test]
 fn the_share_of_the_frame_quantile_stands_in_a_select() {
     assert_eq!(
@@ -198,7 +198,7 @@ fn only_a_joins_own_keys_are_contexts_that_hold_a_key() {
 #[test]
 fn the_dtype_table_has_a_line_for_every_method_receiver_and_argument() {
     let mut expected = 0;
-    // A function that starts an expression has no receiver, so its lines are one set where a
+    // A function an expression begins with has no receiver, so its lines are one set where a
     // method has one for each dtype.
     for entry in catalog::entries().iter().filter(|entry| {
         entry.applies() == Applies::Expression
@@ -249,11 +249,12 @@ fn the_context_table_has_a_line_for_every_entry_that_is_not_a_step_in_every_cont
         .filter(|parameter| parameter.in_place_of().is_some())
         .map(|parameter| match parameter.kind() {
             Kind::Choice(words) => words.len(),
-            // A dtype given in place of a flag is not a form of its own: the plain cell stands for
-            // it, as `reinterpret` is elementwise whatever it is given.
+            // A dtype given in place of a Boolean is not a form of its own: the plain cell stands
+            // for it, as `reinterpret` is elementwise whatever it is given.
             Kind::Dtype => 0,
-            // An expression given in place of an expression, as `sample`'s `fraction` is of its `n`,
-            // is no form of its own either: both are counted, and the grids of the places hold it.
+            // An expression given in place of an expression, as `sample`'s `fraction` is of its
+            // `n`, is no form of its own either: both are counted, and the grids of the contexts
+            // hold it.
             Kind::Expression(_) => 0,
             other => panic!("{other:?} is given in place of a parameter and is no choice"),
         })
@@ -292,7 +293,8 @@ struct OptionCount {
 
 /// What each option of `entry` may be set to, by the words the table uses: how many, and whether
 /// the call needs it, as a cast needs the dtype it gives. A dtype is one word for each class a
-/// document can hold. A flag that another option is given in place of has no `unset` word.
+/// document can hold. A Boolean option that another option is given in place of has no `unset`
+/// word.
 fn option_values(entry: &catalog::Entry) -> Vec<OptionCount> {
     let classes = Representative::MEASURED
         .into_iter()
@@ -307,7 +309,7 @@ fn option_values(entry: &catalog::Entry) -> Vec<OptionCount> {
     entry
         .parameters()
         .iter()
-        // The dtype a method converts values to is measured by the cast.
+        // The dtype a method casts values to is measured by the cast.
         .filter(|parameter| parameter.converts().is_empty())
         .filter(|parameter| !table::NOT_MEASURED.contains(&(entry.id().as_str(), parameter.name())))
         .filter_map(|parameter| {
@@ -394,7 +396,7 @@ fn the_option_table_covers_each_option_of_one_and_each_pair_of_values_of_more_on
 
 #[test]
 fn the_mistakes_the_schema_does_not_show_are_refused_when_the_rows_ran() {
-    // Issue 44 reported that Polars gives these a schema and fails only on rows.
+    // Issue 44 reported that Polars gives these a schema and fails only at execution.
     let tables = Tables::committed();
     let stage = |entry: &'static str, parameter, receiver, argument| match tables.dtypes.get(&(
         entry,
@@ -416,7 +418,7 @@ fn the_mistakes_the_schema_does_not_show_are_refused_when_the_rows_ran() {
         stage("Expr.eq", Some("other"), text, Some(Representative::Int64)),
         Some(Stage::Rows)
     );
-    // And there are a great many more: every line that is refused only on rows.
+    // And there are a great many more: every line that is refused only at execution.
     let at_rows = tables
         .dtypes
         .values()
@@ -534,8 +536,8 @@ fn an_end_rule_about_a_dtype_does_not_refuse_what_it_does_not_know() {
             Some(rule)
         );
         assert_eq!(forbids_end(context, Some(&boolean), Shape::Many, 0), None);
-        // Not known: a start takes the dtype of a column, and an argument
-        // decides what some methods give.
+        // Not known: the function an expression begins with takes the dtype of a column, and an
+        // argument decides what some methods give.
         assert_eq!(forbids_end(context, None, Shape::Many, 0), None);
     }
     // The rule about how many values is not about a dtype.
@@ -553,7 +555,7 @@ fn a_having_predicate_gives_one_value_for_each_group_that_polars_casts_to_a_bool
     let value = |name: &str| {
         ResultDtype::of_class(Representative::from_name(name).expect("a class of the tables"))
     };
-    // Polars keeps a group by a number as it does by a Boolean, and by null none.
+    // Polars keeps a group by a numeric value as it does by a Boolean, and by null none.
     for kept in [
         "Boolean",
         "Int64",
@@ -568,7 +570,7 @@ fn a_having_predicate_gives_one_value_for_each_group_that_polars_casts_to_a_bool
             "{kept}"
         );
     }
-    // And refuses to cast the rest when it runs the rows.
+    // And refuses to cast the rest at execution.
     for refused in [
         "String",
         "Date",
@@ -607,7 +609,7 @@ fn a_having_predicate_gives_one_value_for_each_group_that_polars_casts_to_a_bool
         forbids_end(having, Some(&value("Boolean")), Shape::One, 1),
         None
     );
-    // An aggregate and a key stand in no such place: they end as a select's item does.
+    // An aggregate and a key stand in no such context: they end as a select's item does.
     for outer in [Outer::Aggregate, Outer::GroupKey] {
         let context = Context::step(outer);
         assert_eq!(
@@ -839,9 +841,9 @@ fn the_stages_are_the_words_the_tables_use() {
     assert_eq!(Stage::ALL.map(Stage::name), ["schema", "rows", "empty"]);
 }
 
-/// What Python Polars 2.2.0 does of a template as `pl.format` builds the call: a place for each
-/// expression and a doubled brace is read, and a count that differs or a brace that opens or closes
-/// nothing is refused.
+/// What Python Polars 2.2.0 does of a template as `pl.format` builds the call: a placeholder for
+/// each expression and a doubled brace is parsed, and a count that differs or an unmatched brace
+/// is refused.
 #[test]
 fn a_template_is_a_place_for_each_expression_and_no_other_brace() {
     use crate::allowed::rules::format_refusal;
@@ -936,8 +938,8 @@ fn list_of(element: Dtype) -> Dtype {
 fn a_set_of_lists_is_refused_the_structs_polars_makes_the_elements_of_both_of_and_panics_on() {
     use crate::allowed::rules::forbids_argument;
 
-    // Polars probed, 2.2.0, a table with rows: the pairs of elements it panics on, in both engines,
-    // and on a table with none it takes them.
+    // Polars probed, 2.2.0, a table with rows: the pairs of inner dtypes it panics on, in the
+    // in-memory and the streaming engine, and on a table with no rows it takes them.
     let one = records(&[("x", Dtype::Int64)]);
     let one_of_text = records(&[("x", Dtype::String)]);
     let two = records(&[("x", Dtype::Int64), ("y", Dtype::String)]);
@@ -966,7 +968,7 @@ fn a_set_of_lists_is_refused_the_structs_polars_makes_the_elements_of_both_of_an
             .is_none()
         })
     };
-    // A number beside a struct of one field, whatever the field, and either way round.
+    // A numeric value beside a struct of one field, whatever the field, and either way round.
     assert!(panics(Dtype::Int64, one.clone()));
     assert!(panics(Dtype::Float32, one.clone()));
     assert!(panics(Dtype::UInt8, one_of_text.clone()));
@@ -984,8 +986,9 @@ fn a_set_of_lists_is_refused_the_structs_polars_makes_the_elements_of_both_of_an
     assert!(panics(two.clone(), reordered.clone()));
     assert!(panics(reordered, two.clone()));
     assert!(panics(two.clone(), other_dtypes));
-    // A null beside nulls, lists and arrays, either way round: Polars has no kernel for the elements
-    // that meet a null in them, where the rows run, and takes a null beside numbers and text.
+    // A null beside nulls, lists and arrays, either way round: Polars has no kernel for the inner
+    // dtypes that meet a null in them, at execution, and takes a null beside numeric values and
+    // strings.
     for held in [
         Dtype::Null,
         list_of(Dtype::Int64),
@@ -997,20 +1000,20 @@ fn a_set_of_lists_is_refused_the_structs_polars_makes_the_elements_of_both_of_an
     assert!(passes(Dtype::Null, Dtype::Int64));
     assert!(passes(Dtype::String, Dtype::Null));
     assert!(passes(Dtype::Null, Dtype::Boolean));
-    // A number beside a struct of two fields is a refusal where the rows run, which Polars gives as
-    // an error, and text beside a struct is text.
+    // A numeric value beside a struct of two fields is a refusal at execution, which Polars gives
+    // as an error, and a string beside a struct is a string.
     assert!(passes(Dtype::Int64, two.clone()));
     assert!(passes(Dtype::String, one.clone()));
     assert!(passes(Dtype::String, two.clone()));
-    // Structs of other fields do not meet, which Polars refuses as an error, and nor do a moment, a
-    // flag or a list beside a struct.
+    // Structs of other fields do not meet, which Polars refuses as an error, and nor do a
+    // `Datetime`, a `Boolean` or a list beside a struct.
     assert!(passes(one.clone(), other_name));
     assert!(passes(one.clone(), two));
     assert!(passes(Dtype::Boolean, one.clone()));
     assert!(passes(Dtype::Date, one.clone()));
     assert!(passes(list_of(Dtype::Int64), one.clone()));
-    // A column of the dtype Null is met as a list of nulls, beside every element that has no kernel
-    // for a null.
+    // A column of the dtype Null is met as a list of nulls, beside every inner dtype that has no
+    // kernel for a null.
     for (receiver, refused) in [
         (list_of(Dtype::Null), true),
         (list_of(one.clone()), true),
@@ -1023,8 +1026,8 @@ fn a_set_of_lists_is_refused_the_structs_polars_makes_the_elements_of_both_of_an
             "{receiver:?}"
         );
     }
-    // An array is no receiver of a set, which Polars refuses at the schema ("expected List data type"),
-    // so it is no panic of the rule's.
+    // An array is no receiver of a set, which Polars refuses at schema resolution ("expected List
+    // data type"), so it is no panic of the rule's.
     for receiver in [
         Dtype::Array(Box::new(Dtype::Null), 2),
         Dtype::Array(Box::new(one.clone()), 1),
@@ -1091,10 +1094,10 @@ fn the_elements_of_a_set_of_lists_are_refused_what_the_rule_names_and_nothing_el
     assert!(forbids_argument("Expr.list.concat", "other", &numbers, &list_of(one)).is_none());
 }
 
-/// What a binary, a categorical, an enum and the dtype Null meet with another dtype in an unpivot's
-/// values, which Polars 2.2.0 finds by `get_supertype` of the dtype found so far and the next one: a
-/// binary with a text is a binary, a categorical or an enum with a text is a text, a dtype with the
-/// dtype Null is itself, and one with a dtype of another kind has none.
+/// What `Binary`, `Categorical`, `Enum` and `Null` meet with another dtype in an unpivot's values,
+/// which Polars 2.2.0 finds by `get_supertype` of the dtype found so far and the next one: `Binary`
+/// with `String` is `Binary`, `Categorical` or `Enum` with `String` is `String`, a dtype with
+/// `Null` is itself, and one with another dtype has no supertype.
 #[test]
 fn the_dtypes_an_unpivot_meets_without_a_class_meet_as_polars_finds() {
     use crate::allowed::rules::unpivot_opaque_meeting;
@@ -1110,7 +1113,7 @@ fn the_dtypes_an_unpivot_meets_without_a_class_meet_as_polars_finds() {
         assert_eq!(meet(&Dtype::Null, dtype), Some(Ok(dtype.clone())));
         assert_eq!(meet(dtype, &Dtype::Null), Some(Ok(dtype.clone())));
     }
-    // A text beside one of the three, whichever comes first.
+    // `String` beside one of the three, whichever comes first.
     assert_eq!(meet(&binary, &Dtype::String), Some(Ok(binary.clone())));
     assert_eq!(meet(&Dtype::String, &binary), Some(Ok(binary.clone())));
     for kind in [&categorical, &enumeration] {
@@ -1133,7 +1136,7 @@ fn the_dtypes_an_unpivot_meets_without_a_class_meet_as_polars_finds() {
             Rule::UnpivotValuesShareADtype
         );
     }
-    // A dtype of another kind, in either order, whatever it is.
+    // Another dtype, in either order, whatever it is.
     for other in [
         Dtype::Int64,
         Dtype::Boolean,

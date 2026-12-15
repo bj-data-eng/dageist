@@ -1,14 +1,14 @@
 //! The rules Polars does not hold, which the tables name.
 //!
 //! The tables record what Polars accepts, by running it. Some mistakes are not
-//! found by running Polars on a few rows, or not by the table of the place
+//! found by running Polars on a few rows, or not by the table of the context
 //! alone, so dageist holds them as named rules beside the catalogue. A line of
-//! the context table says which rules govern it. the editor
+//! the context table says which rules govern it. The editor
 //! applies a rule that forbids an entry before it reads the tables, so that the
-//! rule's words explain the refusal, and the rules of how a chain ends to what
-//! the tables say the chain gives. An end rule never stops an entry from
-//! standing, since more links may follow it; it only says whether the chain
-//! may end there.
+//! rule's words explain the refusal, and the rules of how an expression ends to what
+//! the tables say the expression gives. An end rule never stops an entry from
+//! standing, since more methods may follow it; it only says whether the
+//! expression may end there.
 
 use dageist_engine_contract::{Dtype, Rule};
 
@@ -31,7 +31,7 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::ConditionPredicateIsBoolean => {
             "The predicate of `when` must be `Boolean`. Cast it to `Boolean`, or compare it with a value."
         }
-        // Polars reads them as constants when it builds the expression, a difference within the
+        // Polars takes them as constants when it builds the expression, a difference within the
         // integer range among them: it refuses a column, a float literal without an integer dtype, a
         // String or a null, saying that the offset or the length must be a constant integer, and
         // panics where one applies another operator, or is a difference beyond the integer range.
@@ -69,15 +69,15 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::ElementOnlyInPivotAggregate => {
             "`pl.element()` is allowed only in a `pivot` aggregate. Read a column with `pl.col` elsewhere."
         }
-        // Python refuses none, several, or one out of range before Polars is asked, and converts
-        // the one given to `alpha`.
+        // Python refuses none, several, or one out of range before Polars is asked, and computes
+        // `alpha` from the one given.
         Rule::EwmDecayIsValid => {
             "`ewm_mean`, `ewm_std`, `ewm_sum` and `ewm_var` take exactly one of `com >= 0`, `span >= 1`, `half_life > 0` and `0 < alpha <= 1`. Set one and remove the others."
         }
-        // Polars refuses a key of one value beside many, of many beside one, and of none beside any
-        // as of another length, in the in-memory and the streaming engine, whether the table has
-        // rows or not, and takes a key of the expression's length. A key whose length depends on
-        // the data, not known to equal the expression's, is refused too.
+        // Polars refuses a key of one value beside many, of many beside one, and of zero values
+        // beside any as of another length, in the in-memory and the streaming engine, whether the
+        // table has rows or not, and takes a key of the expression's length. A key whose length
+        // depends on the data, not known to equal the expression's, is refused too.
         Rule::EwmKeyMatchesTheValues => {
             "`by` of `ewm_mean_by` and `ewm_sum_by` must be as long as the expression it follows. Use a column of the same table, or an expression of the same length."
         }
@@ -155,8 +155,8 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         }
         // Polars refuses a null in either list at execution, in the in-memory and the streaming
         // engine. It accepts a single null replacement beside empty patterns, which broadcasts to
-        // none, and gives null where either is a null list literal. Where either is an expression,
-        // the rows decide, and the rule leaves it to Polars.
+        // zero patterns, and gives null where either is a null list literal. Where either is an
+        // expression, the rows decide, and the rule leaves it to Polars.
         Rule::ReplacementListsHoldNoNull => {
             "Where `patterns` and `replace_with` of `str.replace_many` are list literals, they must hold no null. Remove the null, or replace it with a string."
         }
@@ -319,7 +319,7 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // An aggregation beside a column, a method whose length depends on the data, such as `head`
         // or `filter`, or `explode` and `list.explode`, are refused unless an aggregation follows.
         // Polars plans `lower_bound` and `upper_bound` as literals and drops what they follow, so
-        // they are no aggregation here. A literal is read as Polars reads it: a `Float16` or
+        // they are no aggregation here. A literal is taken as Polars takes it: a `Float16` or
         // `Boolean` literal, and a float that does not cast exactly, are kept.
         Rule::KeyIsElementwise => {
             "A join key, or the key of `over` in `agg` or `having`, must be elementwise, compare no column with null or a literal its dtype cannot hold, and `replace` with no column. Add the column with `with_columns` in a step before."
@@ -378,7 +378,7 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::MomentIsNotShiftedInAnOpenNumber => {
             "An integer or float literal, or an expression of such literals, given as `fill_value` of `shift` on a `Date`, `Datetime`, `Duration` or `Time` expression must have an explicit dtype. Give it one, or remove `fill_value`."
         }
-        // Polars reads the Struct as the bound of the literal through a kernel that borrows the
+        // Polars takes the Struct as the bound of the literal through a kernel that borrows the
         // literal's Series from it, and panics, in the in-memory and the streaming engine, where
         // the literal is numeric; it refuses the clip of a String, Boolean or null literal.
         Rule::StructIsNoBoundOfALiteral => {
@@ -476,12 +476,12 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // or Boolean dtype, an integer or a Boolean for String, and strings beside integers or
         // Booleans for Date, Datetime or Time, whatever the value, in the in-memory and the
         // streaming engine, whether the table has rows or not. A value of a fitting dtype, one too
-        // wide or a string that is no date, is for the value to decide. Python reads a string for
+        // wide or a string that is no date, is for the value to decide. Python takes a string for
         // Duration as a null, silently, which the rule refuses, stricter than Python there.
         Rule::TypedListElementsFitTheirDtype => {
             "The elements of a list literal with a `List` dtype must fit its inner dtype, and for `Date`, `Datetime` or `Time` be all strings or hold no string. Correct the elements, or set another inner dtype."
         }
-        // Python's Series constructor types the list by its first element that is not null, reads
+        // Python's Series constructor types the list by its first element that is not null, accepts
         // an integer or a Boolean after a float and a Boolean after an integer, and refuses any
         // other later element, and any element of another dtype beside a null, whatever the values,
         // in the in-memory and the streaming engine, whether the table has rows or not. An empty
@@ -543,7 +543,7 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::MomentsShareAZone => {
             "The `Datetime` operands of one operation, such as a comparison, difference, fill, `when`, list elements or range bounds, must have one time zone. Convert them with `dt.convert_time_zone` or `dt.replace_time_zone`."
         }
-        // Polars reads the parameter as one value, and cannot tell before execution that a value a
+        // Polars takes the parameter as one value, and cannot tell before execution that a value a
         // method such as `head` selects is one; an aggregation it can tell is one.
         Rule::ParameterTakesOneValue => {
             "The parameter must be one value, and not one selected by a method such as `head`, `filter` or `unique`. Write a literal, or an aggregation such as `sum` or `first`."
@@ -553,15 +553,15 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::PatternIsValid => {
             "A pattern must be a valid regular expression, such as `[0-9]+`. Correct it."
         }
-        // Polars builds the value with chrono and unwraps a conversion that Int64 nanoseconds
+        // Polars builds the value with chrono and unwraps a result that Int64 nanoseconds
         // cannot hold, so it panics at execution on a value out of those bounds, in every build;
-        // parts that are not integer or float literals without an explicit dtype may make one,
+        // components that are not integer or float literals without an explicit dtype may make one,
         // which the rule cannot read. Int64 nanoseconds hold values from
         // 1677-09-21 00:12:43.145224192 to 2262-04-11 23:47:16.854775807, which the clause names.
         Rule::NanosecondMomentIsHeld => {
             "With `time_unit=\"ns\"`, the parts of `pl.datetime` must be integer or float literals without an explicit dtype, and the values of it and `pl.datetime_range` must be in bounds for `ns`. Set `time_unit` to `us` or `ms`."
         }
-        // Polars reads such a format with its own parser, which starts at 1 January of the year 1
+        // Polars parses such a format with its own parser, which begins at 1 January of the year 1
         // and sets the year only for %Y and %y. Int64 nanoseconds cannot hold the year 1: a build
         // with overflow checks panics at execution and a release build wraps the value, in the in-
         // memory and the streaming engine. A format Polars hands to chrono, as one with %.f or %j,
@@ -604,7 +604,7 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
             "`rolling_mean`, `rolling_median`, `rolling_quantile`, `rolling_std` and `rolling_var`, and their `_by` forms, do not take a `Struct`. Apply it to a field, as `struct.field(\"<name>\")` does, or to another column."
         }
         // Where the expression holds values, Polars refuses a key of one value beside many, of many
-        // beside one, and of none beside any as of another length, in the in-memory and the
+        // beside one, and of zero values beside any as of another length, in the in-memory and the
         // streaming engine, whether the table has rows or not. Where it holds none, on a table
         // without rows or after a `filter` that keeps none, Polars takes a key of any length, which
         // it does not read. A key whose length depends on the data, not known to equal the
@@ -658,9 +658,9 @@ pub fn clause_quotes_polars(rule: Rule) -> bool {
     CLAUSES_QUOTING_POLARS.contains(&rule)
 }
 
-/// Whether the rule governs the entry `entry` standing in `context`, as a
-/// start or a link: it is the entry the rule is about, or the entry is the
-/// last of a chain in the context the rule is about.
+/// Whether the rule governs the entry `entry` standing in `context`, as the
+/// first function of an expression or a later method: it is the entry the rule is
+/// about, or the entry is the last method of an expression in the context the rule is about.
 #[must_use]
 pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
     match rule {
@@ -777,7 +777,7 @@ pub fn governing(entry: &str, context: Context) -> Vec<Rule> {
         .collect()
 }
 
-/// The rule that forbids `entry` to start or continue a chain in
+/// The rule that forbids `entry` to begin or continue an expression in
 /// `context`, if one does.
 #[must_use]
 pub fn forbids(entry: &str, context: Context) -> Option<Rule> {
@@ -788,8 +788,8 @@ pub fn forbids(entry: &str, context: Context) -> Option<Rule> {
         .then_some(Rule::AliasIsNoJoinKey)
 }
 
-/// Whether the entry is an `alias` or a start that Python makes with one: `row_index`, `ones` and
-/// `zeros` write the name they give it by an alias, which Polars refuses in a join's key.
+/// Whether the entry is an `alias` or a function that Python makes with one: `row_index`, `ones`
+/// and `zeros` write the name they give it by an alias, which Polars refuses in a join's key.
 fn is_made_with_an_alias(entry: &str) -> bool {
     matches!(
         entry,
@@ -797,10 +797,10 @@ fn is_made_with_an_alias(entry: &str) -> bool {
     )
 }
 
-/// The rule that forbids `entry` to follow a value of the dtype `receiver`, with what the
-/// element lacks, if one does: Polars panics where the rows run on the smallest and the largest
-/// of an array of anything but whole numbers and floats, on its values reversed, and on the
-/// mean of a list of `Float16`.
+/// The rule that forbids `entry` to follow a value of the dtype `receiver`, with the expression it
+/// is refused for, if one does: Polars panics at execution on `arr.min`, `arr.max` and `reverse` of
+/// an `Array` of any inner dtype but integers and floats, on `list.mean` of a `List` of `Float16`,
+/// and on the rolling mean, median, quantile, standard deviation and variance of a `Struct`.
 ///
 /// The tables never run what a rule refuses, and a document is refused before Polars is asked.
 #[must_use]
@@ -842,15 +842,15 @@ pub fn forbids_receiver(entry: &str, receiver: &Dtype) -> Option<(Rule, String)>
     Some((Rule::ElementDtypeIsImplemented, said))
 }
 
-/// The rule that forbids `entry` the whole numbers it is given, if one does, with the words that say
-/// why: a seed below nothing, which Python cannot convert to the unsigned whole number it passes
-/// to Polars, whichever method takes it, and a rolling window that needs more samples than
-/// it holds, which Polars refuses for the sum, the smallest, the largest, the mean, the median,
-/// the standard deviation, the variance, a quantile and a rank of a count of values, and the
-/// correlation and the covariance of two such windows. A quantile's window is 2 values where it is
-/// not given. The skew and the kurtosis are given nothing for it. The seed is judged first, for
-/// Python converts every argument before it asks Polars, so a rolling rank given a seed below
-/// nothing and more samples than its window holds is refused for the seed.
+/// The rule that forbids `entry` the integers it is given, if one does, with the words that say
+/// why: a negative seed, which Python cannot cast to the unsigned integer it passes to Polars,
+/// whichever method takes it, and a rolling window that needs more samples than it holds, which
+/// Polars refuses for `rolling_sum`, `rolling_min`, `rolling_max`, `rolling_mean`,
+/// `rolling_median`, `rolling_std`, `rolling_var`, `rolling_quantile` and `rolling_rank`, and
+/// `rolling_corr` and `rolling_cov`. A `rolling_quantile`'s window is 2 values where it is not
+/// given. `rolling_skew` and `rolling_kurtosis` give null for it. The seed is judged first, for
+/// Python checks every argument before it asks Polars, so a `rolling_rank` given a negative seed
+/// and more samples than its window holds is refused for the seed.
 #[must_use]
 pub fn forbids_numbers(entry: &str, numbers: &[(&str, i64)]) -> Option<(Rule, String)> {
     if let Some((_, seed)) = numbers.iter().find(|(name, _)| *name == "seed")
@@ -889,10 +889,10 @@ pub fn forbids_numbers(entry: &str, numbers: &[(&str, i64)]) -> Option<(Rule, St
 }
 
 /// The rule that forbids a call the week mask it is given, if one does, with Python's words or
-/// Polars' for it: `mask` is the flags as typed, each true, false or unset, and none for a call
-/// that is given no week mask, which takes Monday to Friday. A mask that is not seven flags, or has
-/// one that is unset, is refused by Python before Polars is asked; a mask of seven that are all off
-/// is refused by Polars when it collects the rows, whatever they are, and not before.
+/// Polars' for it: `mask` is the Booleans as written, each true, false or unset, and `None` for a
+/// call that is given no week mask, which takes Monday to Friday. A mask that is not seven
+/// Booleans, or has one that is unset, is refused by Python before Polars is asked; a mask of
+/// seven `False` is refused by Polars at execution, whatever the rows are, and not before.
 #[must_use]
 pub fn forbids_week_mask(mask: Option<&[Option<bool>]>) -> Option<(Rule, String)> {
     let mask = mask?;
@@ -916,8 +916,8 @@ pub fn forbids_week_mask(mask: Option<&[Option<bool>]>) -> Option<(Rule, String)
     })
 }
 
-/// The rule that forbids the step `unique` the keys it is given, if one does: a list of none, which
-/// Polars refuses when it collects the rows. `keys` is how many keys the list holds.
+/// The rule that forbids the step `unique` the keys it is given, if one does: an empty list, which
+/// Polars refuses at execution. `keys` is how many keys the list holds.
 #[must_use]
 pub fn forbids_unique_keys(keys: usize) -> Option<(Rule, String)> {
     (keys == 0).then(|| {
@@ -928,8 +928,8 @@ pub fn forbids_unique_keys(keys: usize) -> Option<(Rule, String)> {
     })
 }
 
-/// The rule that forbids the step `unique` a key that is a number or a flag written alone, which
-/// Python reads as no column, selector or expression. `kind` names its Python type, as Python's
+/// The rule that forbids the step `unique` a key that is a bare integer, float or Boolean, which
+/// Python takes as no column, selector or expression. `kind` names its Python type, as Python's
 /// words do: `int`, `float` or `bool`.
 #[must_use]
 pub fn forbids_unique_bare_key(kind: &str) -> (Rule, String) {
@@ -946,8 +946,8 @@ pub fn is_a_pattern(name: &str) -> bool {
     name.starts_with('^') && name.ends_with('$')
 }
 
-/// The rule that forbids the step `explode` no column at all: `columns` and `more_columns` name `names`
-/// columns in all, which Polars refuses where it plans the step.
+/// The rule that forbids the step `explode` no column at all: `columns` and `more_columns` name
+/// `names` columns in all, which Polars refuses at schema resolution.
 #[must_use]
 pub fn forbids_explode_of_none(names: usize) -> Option<(Rule, String)> {
     (names == 0).then(|| {
@@ -958,7 +958,7 @@ pub fn forbids_explode_of_none(names: usize) -> Option<(Rule, String)> {
     })
 }
 
-/// The rule that forbids the step `gather` indices of a class that is no whole number.
+/// The rule that forbids the step `gather` indices of a class that is not an integer dtype.
 #[must_use]
 pub fn forbids_gather_indices_of(class: Representative) -> Option<(Rule, String)> {
     let whole = matches!(
@@ -1033,22 +1033,23 @@ pub fn forbids_unpivot_name(name: &str) -> (Rule, String) {
     )
 }
 
-/// The dtype that the dtype `held` of the columns an unpivot has turned into rows so far and the dtype
-/// `next` of the column after them meet in, where one of them is the dtype Null, a binary, a categorical
-/// or an enum, which the tables have no class of; `None` where neither is, which the tables judge as
-/// `polars.coalesce` of the two. Polars finds the dtype of the one column of values by taking the dtype
-/// of each column, in the order the step names them, with the dtype it found for the columns before it,
-/// starting from the dtype Null, so that a step of any number of columns is judged one column at a time.
-/// The dtype Null meets any dtype in that dtype. A binary, a categorical and an enum meet only a text,
-/// the dtype Null and their own dtype: a text beside a binary gives the binary and a text beside a
-/// categorical or an enum gives the text, whichever comes first, and a number, a flag, a date, a moment,
-/// a decimal, a list, an array or a struct, or another of the three, has none with them. Two enums, and
-/// two categoricals, are left to Polars, which tells them apart by categories the walk does not read
-/// (#237). A dtype the walk does not know is judged by none: `None`.
+/// The dtype that the dtype `held` of the columns an unpivot has turned into rows so far and the
+/// dtype `next` of the column after them meet in, where one of them is `Null`, `Binary`,
+/// `Categorical` or `Enum`, which the tables have no class of; `None` where neither is, which the
+/// tables judge as `polars.coalesce` of the two. Polars finds the dtype of the one column of values
+/// by taking the dtype of each column, in the order the step names them, with the dtype it found
+/// for the columns before it, beginning with `Null`, so that a step of any number of columns is
+/// judged one column at a time. `Null` meets any dtype in that dtype. `Binary`, `Categorical` and
+/// `Enum` meet only `String`, `Null` and their own dtype: `String` beside `Binary` gives `Binary`
+/// and `String` beside `Categorical` or `Enum` gives `String`, whichever comes first, and a
+/// numeric, `Boolean`, `Date`, `Datetime`, `Decimal`, `List`, `Array` or `Struct` dtype, or another
+/// of the three, has no supertype with them. Two enums, and two categoricals, are left to Polars,
+/// which tells them apart by categories the walk does not read (#237). A dtype the walk does not
+/// know is judged by no rule: `None`.
 ///
 /// # Errors
 ///
-/// The rule that forbids the step and Polars' words, where the two dtypes have none in common.
+/// The rule that forbids the step and Polars' words, where the two dtypes have no supertype.
 #[must_use]
 pub fn unpivot_opaque_meeting(held: &Dtype, next: &Dtype) -> Option<Result<Dtype, (Rule, String)>> {
     if *next == Dtype::Null {
@@ -1120,11 +1121,11 @@ pub fn forbids_fill_given(given: FillGiven<'_>) -> Option<(Rule, String)> {
     })
 }
 
-/// What `reinterpret` is given: whether `signed` is, as a flag and not as none, and whether a dtype
-/// is, whether the tables have a class of it or not.
+/// What `reinterpret` is given: whether `signed` is, as a Boolean and not as `None`, and whether a
+/// dtype is, whether the tables have a class of it or not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ReinterpretGiven {
-    /// Whether `signed` is given a flag.
+    /// Whether `signed` is given a Boolean.
     pub signed: bool,
     /// Whether a `dtype` is given.
     pub dtype: bool,
@@ -1142,7 +1143,7 @@ pub fn forbids_reinterpret_given(given: ReinterpretGiven) -> Option<(Rule, Strin
     })
 }
 
-/// What `sample` is given: whether `n` is, and whether a `fraction` is, a null typed in counting as
+/// What `sample` is given: whether `n` is, and whether a `fraction` is, a null literal counting as
 /// given.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SampleGiven {
@@ -1164,8 +1165,9 @@ pub fn forbids_sample_given(given: SampleGiven) -> Option<(Rule, String)> {
     })
 }
 
-/// A dtype the tables have no class of that a shift meets: a binary, a categorical and an enum, which
-/// Polars fills with text and nulls and with a value of the same dtype, and with none other.
+/// A dtype the tables have no class of that a shift meets: `Binary`, `Categorical` and `Enum`,
+/// which Polars fills with strings and nulls and with a value of the same dtype, and with none
+/// other.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Opaque {
     /// `Binary`.
@@ -1204,7 +1206,7 @@ pub enum Shifted {
 /// What a shift is filled with, as far as the rule reads it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShiftFill {
-    /// A number typed without a dtype, which Polars keeps open.
+    /// A numeric literal without an explicit dtype, which Polars keeps open.
     OpenNumber,
     /// A value of a class of the tables, a null given a dtype among them.
     Class(Representative),
@@ -1212,18 +1214,17 @@ pub enum ShiftFill {
     Opaque(Opaque),
 }
 
-/// The rule that forbids `shift` the fill it is given beside what it shifts, if one does: the two have
-/// no dtype in common. Polars' development branch refuses such a pair when it plans the shift, all
-/// but a struct shifted with a number written without a dtype, an upcast it marks to raise an error
-/// in 3.0; Polars 2.2.0 does not refuse them when it plans them, and refuses some, panics on some and
-/// gives a column for others when it runs them. A list, an array or a struct has one with a
-/// value of a class of the tables, which the tables judge, and with none written without a dtype; a
-/// binary, a categorical or an enum has one with a text, the dtype Null and a value of its own dtype,
-/// and with no number, flag, decimal, date, time of day, moment, length of time, list, array or
-/// struct; and a value of such
-/// a dtype fills a text, the dtype Null and its own dtype, and no other, a nested one included. The
-/// tables judge the fills of a class beside a class, which are left to them where neither is a dtype
-/// of no class.
+/// The rule that forbids `shift` the fill it is given beside what it shifts, if one does: the two
+/// have no supertype. Polars' development branch refuses such a pair at schema resolution, all but
+/// a struct shifted with a literal without an explicit dtype, an upcast it marks to raise an error
+/// in 3.0; Polars 2.2.0 does not refuse them at schema resolution, and refuses some, panics on some
+/// and gives a column for others at execution. A list, an array or a struct has one with a value of
+/// a class of the tables, which the tables judge, and with no literal without an explicit dtype;
+/// `Binary`, `Categorical` or `Enum` has one with `String`, `Null` and a value of its own dtype,
+/// and with no numeric, `Boolean`, `Decimal`, `Date`, `Time`, `Datetime`, `Duration`, `List`,
+/// `Array` or `Struct` dtype; and a value of such a dtype fills `String`, `Null` and its own dtype,
+/// and no other, a nested one included. The tables judge the fills of a class beside a class, which
+/// are left to them where neither is a dtype of no class.
 #[must_use]
 pub fn forbids_shift_fill(shifted: Shifted, fill: ShiftFill) -> Option<(Rule, String)> {
     let nested_or_opaque = |shifted: Shifted| match shifted {
@@ -1266,11 +1267,11 @@ pub fn forbids_shift_fill(shifted: Shifted, fill: ShiftFill) -> Option<(Rule, St
     })
 }
 
-/// The rule that forbids a call the flags it is given for each key, if one does, with Python's
-/// words: `flags` are those typed in as a list, each true, false or unset, for `keys` keys, and
-/// `parameter` and `of` the names of the parameter of flags and of the parameter that holds the keys.
-/// A list of another length is refused by `extend_bool`, and one that holds a flag that is unset by
-/// the binding, before Polars is asked.
+/// The rule that forbids a call the Booleans it is given for each key, if one does, with Python's
+/// words: `flags` are those written as a list literal, each true, false or unset, for `keys` keys,
+/// and `parameter` and `of` the names of the parameter of Booleans and of the parameter that holds
+/// the keys. A list of another length is refused by `extend_bool`, and one that holds a Boolean
+/// that is unset by the binding, before Polars is asked.
 #[must_use]
 pub fn forbids_key_flags(
     parameter: &str,
@@ -1295,8 +1296,8 @@ pub fn forbids_key_flags(
     })
 }
 
-/// The rule that forbids `entry` the flags of a method that finds many texts at once, if one does:
-/// matches that overlap are not asked for together with the match that starts first, which Python
+/// The rule that forbids `entry` the options of a method that finds many patterns at once, if one
+/// does: matches that overlap are not asked for together with the leftmost match, which Python
 /// refuses before it asks Polars.
 #[must_use]
 pub fn forbids_match_flags(entry: &str, options: &[(&str, &str)]) -> Option<(Rule, String)> {
@@ -1312,8 +1313,8 @@ pub fn forbids_match_flags(entry: &str, options: &[(&str, &str)]) -> Option<(Rul
     })
 }
 
-/// A list of texts that `replace_many` is given, as the rules read it where it is typed in with
-/// `polars.lit`.
+/// A list of strings that `replace_many` is given, as the rules read it where it is a list literal
+/// written with `polars.lit`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TypedTexts {
     /// `lit(None, dtype=List(String))`, one null where a list is meant, which Polars answers with
@@ -1328,17 +1329,17 @@ pub enum TypedTexts {
     },
 }
 
-/// The rule that forbids `replace_many` the two lists of texts it is given, where both are typed in
-/// with `polars.lit`, in the order Polars checks them: a null list on either side gives nulls
-/// whatever the other holds and is checked no further; otherwise what replaces is one text or as many
-/// as the texts it replaces, and then no null is among them, where the single null of a list of one
-/// that replaces no pattern is broadcast to nothing. A list that an expression gives is no list
-/// typed in, and the rule reads none. For an expression of the table's columns the rows decide
-/// whether it is empty, a null list, how long it is and whether a null stands in it, and Polars
-/// accepts the pair for some rows whatever the other list is. An expression may also give the same
-/// list on every table, as a list typed in taken as its first value does, which the rule could read
-/// and does not, a gap of the walk (#258). The rule judges no pair of which one is an expression and
-/// leaves it to Polars.
+/// The rule that forbids `replace_many` the two lists of strings it is given, where both are list
+/// literals written with `polars.lit`, in the order Polars checks them: a null list on either side
+/// gives nulls whatever the other holds and is checked no further; otherwise what replaces is one
+/// string or as many as the patterns it replaces, and then no null is among them, where the single
+/// null of a list of one that replaces no pattern is broadcast to zero patterns. A list that an
+/// expression gives is no list literal, and the rule reads none. For an expression of the table's
+/// columns the rows decide whether it is empty, a null list, how long it is and whether a null
+/// stands in it, and Polars accepts the pair for some rows whatever the other list is. An
+/// expression may also give the same list on every table, as a list literal taken as its first
+/// value does, which the rule could read and does not, a gap of the walk (#258). The rule judges no
+/// pair of which one is an expression and leaves it to Polars.
 #[must_use]
 pub fn forbids_replacement_lists(
     patterns: TypedTexts,
@@ -1405,23 +1406,22 @@ pub fn forbids_decay(entry: &str, floats: Option<&[(&str, f64)]>) -> Option<(Rul
         .map(|said| (Rule::EwmDecayIsValid, said))
 }
 
-/// The rule that forbids `entry` what it is given to read text as a time, a decimal or a whole
-/// number, if one does, with the words that say why. Each holds whatever the text is, on a table
-/// with rows or none, or is Python's own, made before Polars is asked:
+/// The rule that forbids `entry` what it is given to parse a string as a temporal value, a
+/// `Decimal` or an integer, if one does, with the words that say why. Each holds whatever the
+/// string is, on a table with rows or none, or is Python's own, made before Polars is asked:
 ///
-/// - the format of a date or a moment that is exact, which Polars compiles before it reads a row;
+/// - an exact format of a `Date` or a `Datetime`, which Polars compiles before it reads a row;
 /// - the dtype `strptime` is given, which Python reads to choose the method it calls, and the format
 ///   it passes to that method;
-/// - the scale of a decimal, which Python passes on as an unsigned whole number and Polars holds to
-///   the 38 digits of the decimal it makes;
-/// - the base of a whole number, where it is typed in, which Polars casts to an unsigned whole number
-///   of 32 bits;
-/// - the selector `*` as the time zone of a moment read by a format that holds no offset, which Polars
-///   refuses, whatever the text, on a table with rows or none where the format is given, and
-///   where it reads a row if it infers the format.
+/// - the scale of a `Decimal`, which Python passes on as an unsigned integer and Polars holds to
+///   the 38 digits of the `Decimal` it makes;
+/// - the base of an integer, where it is a literal, which Polars casts to `UInt32`;
+/// - `*` as the time zone of a `Datetime` parsed with a format that holds no offset, which Polars
+///   refuses, whatever the string, at schema resolution where the format is given, and at
+///   execution where it infers the format.
 ///
-/// `options` are the words of the flags and of the dtype, by their parameters, as the walk reads them
-/// of the call, where a flag not given is its default.
+/// `options` are the words of the Boolean options and of the dtype, by their parameters, as the
+/// walk reads them of the call, where a Boolean option not given is its default.
 #[must_use]
 pub fn forbids_conversion(
     entry: &str,
@@ -1444,7 +1444,8 @@ pub fn forbids_conversion(
             .forbids_format(format, word("exact") != Some("false"))
             .map(|said| (Rule::TimeFormatIsReadable, said.to_owned()))
     };
-    // A moment in nanoseconds that a format with no year makes, which Polars reads as the year 1.
+    // A `Datetime` in nanoseconds that a format with no year makes, which Polars parses as the
+    // year 1.
     let in_nanoseconds = || {
         let format = names.iter().find(|(name, _)| *name == "format")?.1;
         forbids_nanoseconds_without_a_year(read_as?, format, word("exact") != Some("false"))
@@ -1523,16 +1524,16 @@ pub fn is_a_set_of_lists(entry: &str) -> bool {
 }
 
 /// Whether a set of two lists, which gives the list of the elements both are made of, meets its
-/// elements in a dtype that its kernel has no implementation for, so that it panics where the rows
-/// run: `first` and `second` are the dtypes of the elements of the two lists, and a null column is a
-/// list of nulls as it stands. Polars makes the elements of two lists of the dtype it finds a
-/// supertype of them in. The kernel has none for a struct, and one is met where a number meets a
-/// struct of one field, where a null meets any struct, and where two structs have the same names of
-/// fields, in the order of either and of any dtypes, for it merges structs by their names. Text
-/// meets a struct as text, and a moment, a `Boolean`, a binary or a list does not meet one, which
-/// Polars refuses with an error, as it refuses a number beside a struct of two fields or more, and
-/// two structs of other names, where the rows run. The kernel has none either for the elements
-/// `Null` where they meet a null, a list or an array, which it makes of them the dtype of the other.
+/// inner dtypes in a dtype that its kernel has no implementation for, so that it panics at
+/// execution: `first` and `second` are the inner dtypes of the two lists, and a null column is a
+/// list of nulls as it stands. Polars casts the inner dtypes of two lists to their supertype. The
+/// kernel has none for a struct, and one is met where a numeric value meets a struct of one field,
+/// where a null meets any struct, and where two structs have the same names of fields, in the order
+/// of either and of any dtypes, for it merges structs by their names. `String` meets a struct as
+/// `String`, and a `Datetime`, a `Boolean`, a binary or a list does not meet one, which Polars
+/// refuses with an error, as it refuses a numeric value beside a struct of two fields or more, and
+/// two structs of other names, at execution. The kernel has none either for the inner dtype `Null`
+/// where it meets a null, a list or an array, which it makes of them the dtype of the other.
 #[must_use]
 pub fn meets_without_a_kernel(first: &Dtype, second: &Dtype) -> bool {
     fn is_a_number(dtype: &Dtype) -> bool {
@@ -1569,7 +1570,7 @@ pub fn meets_without_a_kernel(first: &Dtype, second: &Dtype) -> bool {
     }
 }
 
-/// The dtype of the elements of a list or an array, none for another dtype, and a null column
+/// The inner dtype of a list or an array, `None` for another dtype, and a null column
 /// is met as the nulls it holds.
 const fn elements_of(dtype: &Dtype) -> Option<&Dtype> {
     match dtype {
@@ -1601,8 +1602,8 @@ pub fn forbids_argument(
             format!("`index` `{}`", dtype_name(argument)),
         ));
     }
-    // The kernel of the sets of two lists has no implementation for the elements `Null` and `Struct`:
-    // it panics where the rows run when the elements of the two lists meet in one.
+    // The kernel of the sets of two lists has no implementation for the inner dtypes `Null` and
+    // `Struct`: it panics at execution when the inner dtypes of the two lists meet in one.
     if is_a_set_of_lists(entry)
         && parameter == "other"
         && matches!(receiver, Dtype::List(_))
@@ -1650,10 +1651,10 @@ pub fn forbids_argument(
 }
 
 /// The rule that forbids `entry` the constants and the options it is given, if one does, with the
-/// words that say why: the three cuts of an array set to cut as an array are given an offset and a
-/// length Polars reads as constants, and `get` of an array is given no place beyond the width of the
-/// array that it reads, where it is not told to give a null there. `width` is that of the array the
-/// call follows, where the chain knows it. The tables hold no line for either.
+/// words that say why: `arr.head`, `arr.tail` and `arr.slice` with `as_array=True` are given an
+/// offset and a length Polars takes as constants, and `arr.get` is given no index out of bounds of
+/// the width of the array, where `null_on_oob` is not set. `width` is that of the array the call
+/// follows, where the expression knows it. The tables hold no line for either.
 #[must_use]
 pub fn forbids_constants(
     entry: &str,
@@ -1695,10 +1696,11 @@ pub fn forbids_constants(
     None
 }
 
-/// The width of the array that a cut of an array makes where `as_array` is set, from the constants
-/// the cut is given, as Polars gives it: the first `n` values, the last `n` or the part from an
-/// offset of a length, each cut to what the array holds, a length below nothing counting from the
-/// end of the array. `width` is that of the array it follows. None where a number is no constant.
+/// The width of the array that `arr.head`, `arr.tail` or `arr.slice` makes where `as_array` is
+/// set, from the constants it is given, as Polars gives it: the first `n` values, the last `n` or
+/// the slice from an `offset` of a `length`, each truncated to the width of the array, a negative
+/// offset counting from the end of the array. `width` is that of the array it follows. `None`
+/// where a value is no constant.
 #[must_use]
 pub fn width_of_an_array_cut(
     entry: &str,
@@ -1740,10 +1742,10 @@ pub fn width_of_an_array_cut(
     usize::try_from(end - start).ok()
 }
 
-/// The rule that forbids `entry`, with `options` chosen, to cut an array of `receiver` as an array,
-/// with the words that say why, if one does: where its elements are of a dtype that is stored as
-/// another, Polars gives the dtype in the schema of the cut and the dtype it is stored as in its
-/// rows. The tables hold no line for `as_array`.
+/// The rule that forbids `entry`, with `options` chosen, to slice an array of `receiver` with
+/// `as_array=True`, with the words that say why, if one does: where its inner dtype is stored as
+/// another dtype, Polars gives the inner dtype at schema resolution and the dtype it is stored as
+/// at execution. The tables hold no line for `as_array`.
 #[must_use]
 pub fn forbids_an_array_cut_of(
     entry: &str,
@@ -1784,9 +1786,9 @@ pub fn forbids_non_elementwise_key(context: Context) -> Option<Rule> {
     (context.is_join_key() || context.is_a_group_window_key()).then_some(Rule::KeyIsElementwise)
 }
 
-/// The rule that forbids a moment or a length of time made of numbers typed in, where
-/// `context` is a join's key or inside one, if it does. Whether the call is made of nothing else is a
-/// matter of its arguments, which the caller found.
+/// The rule that forbids a `Datetime` or a `Duration` made of numeric literals, where
+/// `context` is a join's key or inside one, if it does. Whether the call is made of literals alone
+/// is a matter of its arguments, which the caller found.
 #[must_use]
 pub fn forbids_a_folded_function_in_a_key(context: Context) -> Option<Rule> {
     matches!(context.outer(), Outer::JoinLeft | Outer::JoinRight)
@@ -1804,14 +1806,14 @@ pub fn forbids_repeated_key_names(context: Context) -> Option<Rule> {
         .then_some(Rule::JoinKeyNamesAreNotRepeated)
 }
 
-/// The rule that forbids a chain to end in `context` with a value of the
+/// The rule that forbids an expression to end in `context` with a value of the
 /// dtype `result` and the shape `shape`, if one does.
 ///
-/// `among_others` is how many other predicates stand beside the one the chain is, where it is an
-/// item of a list of them.
+/// `among_others` is how many other predicates stand beside the one the expression is, where it
+/// is an item of a list of them.
 ///
-/// `result` is `None` where the dtype is not known: a start takes the
-/// dtype of a column, and a method that takes an argument gives a dtype
+/// `result` is `None` where the dtype is not known: the function an expression begins with
+/// takes the dtype of a column, and a method that takes an argument gives a dtype
 /// the argument decides. An end rule that is about a dtype does not refuse
 /// what it does not know; the dtype is known to break it, or the rule is
 /// silent.
@@ -1828,7 +1830,8 @@ pub fn forbids_end(
         return Some(Rule::PivotAggregateGivesOneValue);
     }
     // A predicate of a `having` is one value for each group, which Polars casts to a `Boolean`
-    // as it can where it stands alone, so a number is kept and a dtype it cannot cast is not.
+    // as it can where it stands alone, so a numeric value is kept and a dtype it cannot cast is
+    // not.
     // Beside another predicate it is combined with it as a filter's are, which must be a
     // `Boolean`.
     // The value a condition gives is the predicate where the condition stands as it, so the
@@ -1863,14 +1866,14 @@ pub fn is_a_having_predicate(context: Context) -> bool {
         && matches!(context.nested(), None | Some(Nested::ConditionValue))
 }
 
-/// Whether some rule says a chain must end `Boolean` in `context`.
+/// Whether some rule says an expression must end `Boolean` in `context`.
 pub fn boolean_needed(context: Context) -> bool {
     Rule::ALL
         .into_iter()
         .any(|rule| rule_needs_boolean_end(rule, context))
 }
 
-/// Whether the rule says a chain must end `Boolean` in `context`. At most
+/// Whether the rule says an expression must end `Boolean` in `context`. At most
 /// one rule does, for no two of them govern the same context.
 pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
     match rule {
@@ -2004,12 +2007,12 @@ fn nesting_level(mut dtype: &Dtype) -> usize {
 }
 
 /// What is wrong with the template `format` writes where it is given `arguments` expressions, in
-/// words, or none where it is a template of the call: a `{}` place for each expression and no other
-/// place, a brace written as itself being doubled. Polars refuses a place that has no expression, an
-/// expression that has no place and a brace that opens or closes nothing when it builds the call. A
-/// place with anything between its braces is not offered: Polars reads and runs one that holds a
-/// number, a name or a specification, as `{0}`, `{name}` and `{:.2f}`, and refuses one that holds other
-/// text, as `{ }` and `{a b}`, which the words say alike.
+/// words, or `None` where it fits the call: a `{}` placeholder for each expression and no other
+/// placeholder, a brace written as itself being doubled. Polars refuses a placeholder that has no
+/// expression, an expression that has no placeholder and an unmatched brace when it builds the
+/// call. A placeholder with anything between its braces is not offered: Polars parses and executes
+/// one that holds an integer, a name or a format specification, as `{0}`, `{name}` and `{:.2f}`,
+/// and refuses one that holds another string, as `{ }` and `{a b}`, which the words say alike.
 #[must_use]
 pub fn format_refusal(template: &str, arguments: usize) -> Option<String> {
     let mut places = 0_usize;
@@ -2044,7 +2047,7 @@ pub fn format_refusal(template: &str, arguments: usize) -> Option<String> {
 }
 
 /// Whether Polars casts a value of the dtype `result` to a `Boolean`, as a `having` does to keep a
-/// group or not: a `Boolean`, a number, or null. A dtype with no class is not one of them.
+/// group or not: a `Boolean`, a numeric value, or null. A dtype with no class is not one of them.
 fn casts_to_boolean(result: &ResultDtype) -> bool {
     use Representative as R;
     matches!(
