@@ -16,7 +16,7 @@ export function InputsStrip(): React.JSX.Element {
     <Ground className="mb-3 flex flex-wrap items-center gap-1.5 text-xs">
       <span className="pr-1 font-semibold tracking-wide text-muted">Inputs</span>
       <Peek
-        describedAs={`Input ${node.source.name}: show what it holds`}
+        describedAs={`Input ${node.source.name}: show its columns`}
         lines={sourceLines(node)}
         code={false}
       >
@@ -28,7 +28,7 @@ export function InputsStrip(): React.JSX.Element {
       {node.inputs.map((input) => (
         <Peek
           key={input.name}
-          describedAs={`Input ${input.name}: show what it holds`}
+          describedAs={`Input ${input.name}: show ${input.kind === 'table' ? 'its columns' : 'its dtype and values'}`}
           lines={inputLines(input)}
           code={false}
         >

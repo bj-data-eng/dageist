@@ -367,7 +367,7 @@ describe('how a line of a condition is drawn', () => {
   });
 });
 
-describe('adding a method after the field of a comparison line', () => {
+describe('adding a method after the column of a comparison line', () => {
   const comparisons = catalogue.comparisons;
 
   /** The comparison `line` is drawn as, which the line must be. */
@@ -377,16 +377,16 @@ describe('adding a method after the field of a comparison line', () => {
     return drawing.test;
   };
 
-  it('is offered after the field, at the first link, worded as the start of a chain words it', () => {
+  it('is offered after the column, before the comparison, worded as the first part of an expression words it', () => {
     expect(fieldInsertion(testOf(chain(calls(col('document_id')), [bare('Expr.eq')])))).toEqual({
       label: 'Add a method after document_id',
       at: 0,
     });
   });
 
-  it('is offered where the field is not picked yet, saying so', () => {
+  it('is offered where the column is not set, saying so', () => {
     expect(fieldInsertion(testOf(chain(HOLE_START, [bare('Expr.eq')])))).toEqual({
-      label: 'Add a method after the field',
+      label: 'Add a method after the column',
       at: 0,
     });
   });

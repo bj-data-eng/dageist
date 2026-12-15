@@ -115,7 +115,7 @@ describe('the group of functions that may hold the chain so far', () => {
 
   it('has a row for each function the engine answered, with its reason where it may not hold the chain', () => {
     const [group] = wrapFunctions(catalogue, ready, true, '', () => undefined);
-    expect(group?.title).toBe('Put the chain in a function');
+    expect(group?.title).toBe('Pass the expression to a function');
     const row = (label: string) => group?.offers.find((offered) => offered.label === label);
     expect(row('coalesce')?.reason).toBeNull();
     expect(row('element')?.reason).toBe('polars.element takes no expression to put a chain in');
@@ -143,7 +143,7 @@ describe('the group of functions that may hold the chain so far', () => {
 
   it('says it is waiting for the engine under its own heading while the engine has not answered', () => {
     const [group] = wrapFunctions(catalogue, { state: 'waiting' }, true, '', () => undefined);
-    expect(group?.title).toBe('Put the chain in a function');
+    expect(group?.title).toBe('Pass the expression to a function');
     expect(group?.offers.map((offered) => offered.reason)).toEqual(['waiting for the engine']);
   });
 });

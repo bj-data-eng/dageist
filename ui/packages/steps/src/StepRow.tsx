@@ -110,7 +110,7 @@ function startReason(
     case 'failed':
       return starts.reason;
     case 'ready':
-      return starts.answer.has(entry) ? null : 'the engine gives this step no start';
+      return starts.answer.has(entry) ? null : 'the engine gives the step no initial arguments';
     default:
       return 'waiting for the engine';
   }
@@ -289,7 +289,7 @@ function NamedChain({
 /** The words of the new columns of an `Add column` step. */
 const NEW_COLUMN: NamedWords = {
   named: 'new column',
-  holds: (name) => `What ${name === '' ? 'the column' : name} holds`,
+  holds: (name) => `Expression of ${name === '' ? 'the new column' : name}`,
   dtype: false,
 };
 
@@ -411,14 +411,14 @@ function PivotHead({ call, frame }: HeadProps): React.JSX.Element {
 /** The words of the named keys of a step that groups. */
 const NAMED_KEY: NamedWords = {
   named: 'key',
-  holds: (name) => `What the key ${name === '' ? '' : `${name} `}holds`,
+  holds: (name) => (name === '' ? 'Expression of the key' : `Expression of the key ${name}`),
   dtype: false,
 };
 
 /** The words of the named aggregates of an `agg`. */
 const NAMED_AGGREGATE: NamedWords = {
   named: 'column',
-  holds: (name) => `What ${name === '' ? 'the column' : name} aggregates`,
+  holds: (name) => `Aggregation of ${name === '' ? 'the column' : name}`,
   dtype: true,
 };
 
@@ -481,6 +481,7 @@ function HavingLine({ call, at, frame }: HeadProps & { readonly at: number }): R
   const actions = actionsOf('step');
   const callPath = [linkSegment(at)];
   const entry = catalogue.entries.get(call.entry) ?? null;
+  const name = entry?.name ?? call.entry;
   // The parameter that holds the predicates, which the catalogue says by its position.
   const predicates =
     entry === null
@@ -492,7 +493,7 @@ function HavingLine({ call, at, frame }: HeadProps & { readonly at: number }): R
         remove={
           actions.remove
             ? {
-                label: 'Remove the having',
+                label: `Remove ${name}`,
                 onPress: () => {
                   void edits.removeGroupCall(callPath);
                 },
@@ -503,12 +504,12 @@ function HavingLine({ call, at, frame }: HeadProps & { readonly at: number }): R
       >
         {/* The word opens a list that has nothing to offer but what takes it away. */}
         <Slot
-          label={entry?.name ?? call.entry}
+          label={name}
           tone="verb"
           look="verb"
           names
-          describedAs="The predicates that keep groups. Take the having away"
-          placeholder="The having"
+          describedAs={`Method ${name}: keeps the groups for which its predicates are true`}
+          placeholder={`Remove ${name}`}
           offers={() => []}
           actionsOnly
         />
@@ -565,8 +566,8 @@ function FinishingLine({
           tone="verb"
           look="verb"
           names
-          describedAs={`The call that finishes the grouping: ${entry?.name ?? call.entry}. Change what it does`}
-          placeholder="Search the calls"
+          describedAs={`Method ${entry?.name ?? call.entry} of the group_by: swap it for another method, or set its parameters`}
+          placeholder="Search the methods"
           offers={(typed) =>
             listedGroups(
               { word: 'step', options: parameters.length > 0 },
@@ -574,7 +575,7 @@ function FinishingLine({
                 options: () => [optionOffers(parameters, given, typed, toggle, optionsAsked)],
                 steps: () => [
                   titled(
-                    'Finish with',
+                    'GroupBy methods',
                     finishingEntries(catalogue)
                       .filter((candidate) => matches(typed, candidate.name, candidate.hint))
                       .map((candidate) =>
@@ -673,7 +674,7 @@ function GroupHead({
             tone="ink"
             look="plain"
             waits
-            describedAs="Keep only the groups that a predicate keeps"
+            describedAs={`Add ${having.name}: keep the groups for which a predicate is true`}
             onPress={() => {
               // The having stands before the call that finishes the grouping, which is the last.
               void edits.insertGroupCall(0, having.id);
@@ -754,8 +755,10 @@ function Head({
   }
 }
 
-/** What the band above a step says when the engine collects the rows so far there. */
-const COLLECT_NOTE = 'The lazy query stops here. The rows so far are loaded into memory.';
+/** What the band above step `number` says when the engine collects the rows so far before it. */
+function collectNote(number: string): string {
+  return `The lazy query is collected before step ${number}: the rows so far are loaded into memory.`;
+}
 
 interface OutcomeProps {
   readonly call: CallView;
@@ -770,10 +773,10 @@ function Outcome({ call, result }: OutcomeProps): React.JSX.Element | null {
     case 'pivot':
       return (
         <Peek
-          describedAs="The columns the pivot returns"
+          describedAs="Columns the pivot returns: show the new ones"
           lines={[
             end.added.join(', '),
-            'These are the values of the connected table that give its columns.',
+            'The new columns are named by values of the connected table.',
           ]}
           code={false}
         >
@@ -943,15 +946,15 @@ function Row({
           <span className="rounded-sm bg-invalid px-1.5 font-mono font-semibold text-operator">
             collect
           </span>
-          {COLLECT_NOTE}
+          {collectNote(number)}
         </div>
       )}
       <div className="flex items-baseline gap-3 py-1 pr-4 pl-2">
         <button
           ref={handleRef}
           type="button"
-          title="Drag to reorder"
-          aria-label={`Step ${number}: drag to reorder`}
+          title={`Drag to move step ${number}`}
+          aria-label={`Drag step ${number} to another position`}
           className="w-6 shrink-0 cursor-grab touch-none text-right font-mono text-[11px] text-muted select-none active:cursor-grabbing"
         >
           {number}
@@ -1013,7 +1016,7 @@ function Row({
           />
           {missing && (
             <Line problem>
-              {`The catalogue has no entry ${call.entry}, so this step has no words to show.`}
+              {`The catalogue has no entry ${call.entry}, so step ${number} cannot be drawn.`}
             </Line>
           )}
           {saying.says === 'problem' &&

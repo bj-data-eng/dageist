@@ -159,7 +159,7 @@ function ValueLines({ list, call, callPath, frame }: ValueLinesProps): React.JSX
           tone="ink"
           look="plain"
           waits
-          describedAs={`Add one to ${rest.shown}`}
+          describedAs={`Add an item to ${rest.shown}`}
           onPress={() => {
             fresh.mark(freshKey(step.id, under(restPath, itemSegment(count))));
             if (held === undefined) void edits.setArgument(restPath, listArgument([HOLE]));

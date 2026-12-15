@@ -48,6 +48,6 @@ export const ChainDrawingContext = createContext<ChainDrawing | null>(null);
 /** Returns what draws a chain, which the steps' list supplies. */
 export function useChainDrawing(): ChainDrawing {
   const drawing = useContext(ChainDrawingContext);
-  if (drawing === null) throw new Error('A chain is drawn only within a list of steps.');
+  if (drawing === null) throw new Error('An expression is drawn only within a list of steps.');
   return drawing;
 }

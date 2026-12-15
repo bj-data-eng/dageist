@@ -297,15 +297,15 @@ describe('a refusal', () => {
     });
   });
 
-  it('shows the class before each link, which the walk gives where no dtype is built, worded as a class', () => {
+  it('shows the dtype the walk gives before each method where no dtype is built', () => {
     const refusedChain = stepOf(run, 'total').chains.get(pathKey(COLUMN));
 
-    // The sum of a text column: the walk puts the sum after a value of the class String.
+    // The sum of a string column: the walk puts the sum after a value of dtype String.
     expect(refusedChain?.places[0]).toEqual(selectAfter('String', 'many'));
-    expect(linkHint(refusedChain, 0)).toBe('after a value of the class String');
+    expect(linkHint(refusedChain, 0)).toBe('after a value of dtype String');
   });
 
-  it('says a struct by the fields the walk gives it, not by the class the tables measured', () => {
+  it('says a Struct by the fields the walk gives it, not by the dtype the tables measured', () => {
     const chain: ChainDtypes = {
       source: null,
       links: [],
@@ -321,10 +321,10 @@ describe('a refusal', () => {
       ],
     };
     expect(linkHint(chain, 0)).toBe(
-      'after a value of the class Struct(document_id: String, count: UInt32)',
+      'after a value of dtype Struct(document_id: String, count: UInt32)',
     );
     expect(linkHint({ ...chain, fields: [{ dtype: 'Struct', fields: null }] }, 0)).toBe(
-      'after a value of the class Struct',
+      'after a value of dtype Struct',
     );
   });
 
@@ -437,13 +437,13 @@ describe('the words for a step that has no rows', () => {
 
   it('follow the kind of the failure, not its text', () => {
     expect(rowsFailure('noSuchStep', 'there is no step "x"', null)).toBe(
-      'This step is not in the document yet.',
+      'The selected step is not in the step document yet.',
     );
     expect(rowsFailure('limit', 'a preview holds at most 1000 rows', null)).toBe(
-      'There are more rows than a preview holds.',
+      'There are more rows than the preview can show.',
     );
     expect(rowsFailure('stale', 'the document is at revision 3', null)).toBe(
-      'The steps changed; this will be asked again.',
+      'The steps changed; the rows are asked for again.',
     );
   });
 
@@ -452,7 +452,9 @@ describe('the words for a step that has no rows', () => {
 
     expect(rowsFailure('refused', 'previewing the rows: …', refusedStep)).toBe('the reason');
     expect(rowsFailure('notRun', 'previewing the rows: …', refusedStep)).toBe('the reason');
-    expect(rowsFailure('refused', 'previewing the rows: …', null)).toBe('This step was refused.');
+    expect(rowsFailure('refused', 'previewing the rows: …', null)).toBe(
+      'The selected step was refused.',
+    );
   });
 
   it('keep the message of a failure that has no kind of its own', () => {

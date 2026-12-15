@@ -116,7 +116,7 @@ function Body({
       mark="ƒx"
       title={`Transform · ${name}`}
       details={[
-        'The rows after the chosen step. Choose a step on the right to see how the table changes, and drag a step to another place. Open the editor to change the steps.',
+        'The rows after the selected step. Select a step on the right to see how the table changes, and drag a step to another position. Open the editor to change the steps.',
       ]}
     >
       <div className="flex min-h-0 flex-1">
@@ -142,7 +142,7 @@ function Body({
             <span className="font-mono text-[11px] text-muted">{steps.length}</span>
             <button
               type="button"
-              title="Opens every step as its blocks, in a window of its own. A double click on a step does the same."
+              title="Open the step editor in a window of its own. Double-clicking a step opens it too."
               className="ml-auto cursor-pointer rounded-md border border-line-strong px-2 py-0.5 text-xs font-semibold text-ink hover:border-accent hover:bg-hover"
               onClick={openSteps}
             >
@@ -186,7 +186,7 @@ function Body({
           )}
           {selection.stepsOpen && (
             <p className="m-0 border-t border-line px-3 py-2 text-xs text-muted">
-              The editor is open in its own window. What is changed there shows here.
+              The step editor is open in its own window. Edits made in it show in the list of steps.
             </p>
           )}
         </aside>

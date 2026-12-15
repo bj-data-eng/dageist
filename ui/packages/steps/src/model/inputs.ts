@@ -83,7 +83,7 @@ export function inputLines(input: InputView): string[] {
 /** Returns the lines that describe the table the steps start from. */
 export function sourceLines(node: NodeView): string[] {
   return [
-    `${node.source.name} · table · the steps start from its rows`,
+    `${node.source.name} · table · the first step is given its rows`,
     `from ${originWords(node.source.from)}`,
     ...node.source.columns.map((column) => `${column.name} · ${column.dtype}`),
   ];

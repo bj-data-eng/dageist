@@ -147,7 +147,7 @@ describe('an action made on the document a window drew', () => {
     expect(record.loads).toBe(1);
     expect(record.held).toEqual([2]);
     expect(record.notices).toEqual([
-      'The steps changed since you did this, so it was not done. Try again.',
+      'The steps changed before the edit was made, so it was not made. Try again.',
     ]);
   });
 

@@ -175,7 +175,7 @@ export function linkHint(dtypes: ChainDtypes | undefined, index: number): string
   if (after?.kind !== 'value') return null;
   // The tables measure one struct of two fields, so the dtype of a struct is the one the engine
   // writes for what the walk carries, and not its class.
-  return `after a value of the class ${dtypes.fields[index]?.dtype ?? after.dtype}`;
+  return `after a value of dtype ${dtypes.fields[index]?.dtype ?? after.dtype}`;
 }
 
 /** Returns the first paragraph of `reason`, which is what Polars says before it prints its plan. */
@@ -514,15 +514,15 @@ export type RowsDisplay =
 export function rowsFailure(kind: ErrorKind, message: string, step: PreparedStep | null): string {
   switch (kind) {
     case 'noSuchStep':
-      return 'This step is not in the document yet.';
+      return 'The selected step is not in the step document yet.';
     case 'notRun':
       return step?.problem ?? 'Not run: a step before it was refused.';
     case 'refused':
-      return step?.problem ?? 'This step was refused.';
+      return step?.problem ?? 'The selected step was refused.';
     case 'limit':
-      return 'There are more rows than a preview holds.';
+      return 'There are more rows than the preview can show.';
     case 'stale':
-      return 'The steps changed; this will be asked again.';
+      return 'The steps changed; the rows are asked for again.';
     case 'unknownName':
     case 'failed':
     case 'engineStopped':

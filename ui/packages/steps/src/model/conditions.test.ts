@@ -53,15 +53,15 @@ describe('the groups of a condition', () => {
     expect(groupWordOf('polars.max_horizontal')).toBeNull();
   });
 
-  it('are worded as the word over their lines and what it asks of them', () => {
+  it('are worded as the word over their predicates and what it asks of them', () => {
     expect(groupWording('all')).toEqual({
       text: 'all of',
-      hint: 'every line must hold',
+      hint: 'every predicate is true',
       joiner: 'and',
     });
     expect(groupWording('any')).toEqual({
       text: 'any of',
-      hint: 'one line is enough',
+      hint: 'at least one predicate is true',
       joiner: 'or',
     });
   });
@@ -156,9 +156,11 @@ describe('what the list that adds a line offers', () => {
     expect(lineChoices().map((choice) => choice.kind)).toEqual(['test', 'all', 'any', 'chain']);
   });
 
-  it('says of each group what it asks of its lines', () => {
+  it('says of each group what it asks of its predicates', () => {
     const notes = lineChoices().flatMap((choice) => (choice.kind === 'any' ? [choice.note] : []));
-    expect(notes).toEqual(['a group of lines of its own where one line is enough']);
+    expect(notes).toEqual([
+      'a group of predicates of its own where at least one predicate is true',
+    ]);
   });
 
   it('makes a group of a line of kind all or any, and no group of a comparison or a chain', () => {
