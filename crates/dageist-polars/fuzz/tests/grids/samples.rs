@@ -1347,6 +1347,62 @@ fn known_of_the_counts_it_refuses(context: &'static str, reason: &'static str) -
         .collect()
 }
 
+/// The sample of 2 given the dtype `Boolean` that stands first in the grid of the counts.
+const FIRST_AS_BOOLEAN: &str = "of 2 as Boolean, with replacement";
+
+/// The lines of the count typed as a Boolean, which Polars casts to 1 and the walk reads no number
+/// of: the walk refuses a count it does not know beside a column and as a column a step adds,
+/// where Polars takes one value as it takes the sample of one, and allows it beside any sample,
+/// where the in-memory engine of Polars refuses one value beside more.
+fn known_of_a_count_typed_as_a_boolean() -> Vec<Known<Kind>> {
+    // The samples of two or more values that stand beside it, with and without replacement.
+    let samples_of_more = || {
+        let mut labels = besides_where(|values, kind| kind == Beside2::Sample && values >= 2);
+        labels.push("a sample of 2");
+        labels
+    };
+    vec![
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("sample", FIRST_AS_BOOLEAN)
+                .one_of("in", ["select", "group keys"])
+                .is("beside", "a column"),
+            "a count typed as a Boolean is cast by Polars to 1, one value, which the streaming \
+             engine and the one it picks broadcast beside a column, and the walk reads no number of \
+             it and refuses a count it does not know beside a column: stricter by design (#232)",
+        )
+        .saying("rule values-meet-in-count"),
+        Known::new(
+            Kind::WalkRefusesOnly,
+            Pattern::new()
+                .is("sample", FIRST_AS_BOOLEAN)
+                .is("in", "with_columns")
+                .one_of(
+                    "beside",
+                    besides_where(|values, _| matches!(values, 1 | 3)),
+                ),
+            "a count typed as a Boolean is cast by Polars to 1, one value, which the streaming \
+             engine and the one it picks broadcast to the rows of a column `with_columns` adds, and \
+             the walk reads no number of it and refuses a count it does not know as such a column: \
+             stricter by design (#232)",
+        )
+        .saying("rule values-meet-in-count"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("sample", FIRST_AS_BOOLEAN)
+                .one_of("in", ["select", "group keys"])
+                .one_of("beside", samples_of_more()),
+            "a count typed as a Boolean is cast by Polars to 1, one value, which the in-memory \
+             engine refuses beside more values as it refuses any count of one value that is not \
+             the table's rows, and as a key of a group of more rows than it, and the walk reads no \
+             number of it and allows it beside any count (#229)",
+        )
+        .saying_one_of(&["lengths don't match"]),
+    ]
+}
+
 /// What the walk and Polars say apart in the grid of the counts.
 fn known_of_the_counts() -> Vec<Known<Kind>> {
     let mut known = known_shared(|pattern| {
@@ -1381,6 +1437,7 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
          is neither one value nor the table's rows, and refuses it beside another count or a \
          column: stricter by design (#232)",
     ));
+    known.extend(known_of_a_count_typed_as_a_boolean());
     known.extend([
         Known::new(
             Kind::PolarsRefusesOnly,
@@ -1431,7 +1488,7 @@ fn a_sample_is_what_polars_says_in_every_place() {
 
 #[test]
 fn the_count_of_a_sample_is_what_polars_says_beside_a_column_a_cut_and_another_sample() {
-    grid_of(counts_cells()).assert_agree(&known_of_the_counts(), 819);
+    grid_of(counts_cells()).assert_agree(&known_of_the_counts(), 864);
 }
 
 #[test]

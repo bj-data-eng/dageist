@@ -215,3 +215,48 @@ fn the_count_of_a_sample_meets_the_count_of_a_cut_and_of_another_sample_where_it
     let first = chain(column("n"), vec![call("Expr.first", json!({}))]);
     assert_eq!(the_rule_of(&walked(vec![one, first])), None);
 }
+
+#[test]
+fn a_count_given_a_dtype_of_whole_numbers_is_read_and_one_given_another_dtype_is_not() {
+    // `lit(2, Boolean)` is `true`, which Polars reads as a count of 1: the walk does not say it
+    // is 2, so it meets a sample of one value and a sample of three alike.
+    let typed = |dtype: &str| {
+        chain(
+            call(
+                "polars.lit",
+                json!({ "value": { "integer": 2 }, "dtype": { "dtype": dtype } }),
+            ),
+            Vec::new(),
+        )
+    };
+    let sample = |n: Value| sampled("n", "Expr.sample", json!({ "n": n }));
+    let pair = |first: Value, second: Value| {
+        the_rule_of(&walked(vec![first, second])).map(|(rule, _)| rule)
+    };
+    for beside in [1, 2, 3] {
+        assert_eq!(
+            pair(sample(typed("Boolean")), sample(whole(beside))),
+            None,
+            "Boolean beside {beside}"
+        );
+        assert_eq!(
+            pair(sample(typed("Float64")), sample(whole(beside))),
+            None,
+            "Float64 beside {beside}"
+        );
+    }
+    // A dtype of whole numbers keeps the number: 2 of `Int8` is a count of 2.
+    assert_eq!(
+        pair(sample(typed("Int8")), sample(whole(2))),
+        None,
+        "Int8 beside 2"
+    );
+    assert_eq!(
+        pair(sample(typed("Int8")), sample(whole(3))).as_deref(),
+        Some("values-meet-in-count")
+    );
+    assert_eq!(
+        pair(sample(typed("UInt64")), sample(whole(1))).as_deref(),
+        Some("values-meet-in-count")
+    );
+}

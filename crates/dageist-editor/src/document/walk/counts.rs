@@ -16,7 +16,7 @@ use dageist_catalog::allowed::{
 use dageist_catalog::{Applies, AsManyAs, Counting, Entry, Kind};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
-    Call, EngineError, Expression, Refusal, Rule, ScalarValue, Segment, Start, Value,
+    Call, Dtype, EngineError, Expression, Refusal, Rule, ScalarValue, Segment, Start, Value,
 };
 
 impl Walker<'_> {
@@ -615,6 +615,32 @@ fn whole_number(link: &Call, parameter: &str) -> Option<i64> {
     }
 }
 
+/// The whole number a sample is given as `n`, where it is the count of its values: typed in, with no
+/// dtype or one of whole numbers. A literal given another dtype is cast to it before it is read as a
+/// count, which gives another number or none: 2 given the dtype `Boolean` is `true`, a count of 1.
+fn sampled_whole_number(link: &Call) -> Option<i64> {
+    if let Some(Value::Expression(expression)) = link.argument("n")
+        && let Start::Call(start) = expression.start()
+        && let Some(Value::Dtype(dtype)) = start.argument("dtype")
+        && !matches!(
+            dtype.as_dtype(),
+            Dtype::Int8
+                | Dtype::Int16
+                | Dtype::Int32
+                | Dtype::Int64
+                | Dtype::Int128
+                | Dtype::UInt8
+                | Dtype::UInt16
+                | Dtype::UInt32
+                | Dtype::UInt64
+                | Dtype::UInt128
+        )
+    {
+        return None;
+    }
+    whole_number(link, "n")
+}
+
 /// How many values a method that takes some of the values it follows gives, from the whole numbers
 /// it is given and, where it follows a count, what that is.
 fn counted_by(link: &Call, counting: Counting, held: Option<Count>) -> Count {
@@ -695,16 +721,18 @@ fn counted_by(link: &Call, counting: Counting, held: Option<Count>) -> Count {
                 _ => at_most(None),
             }
         }
-        // As many as `n` says where it is a whole number typed in, and one where neither it nor a
-        // fraction is given; a fraction, a float, a text, the length of the table and an
-        // aggregate are a count the walk does not say.
+        // As many as `n` says where it is a whole number typed in with no dtype or one of whole
+        // numbers, and one where neither it nor a fraction is given; a fraction, a float, a text, a
+        // number given another dtype, the length of the table and an aggregate are a count the
+        // walk does not say. They are as many as that of the values it follows, which an empty one
+        // draws none from with replacement: the count is `n` from a receiver of at least one value.
         Counting::Sampled => {
             if link.argument("fraction").is_some() {
                 Count::NotKnown
             } else if link.argument("n").is_none() {
                 Count::Exactly(1)
             } else {
-                natural(whole_number(link, "n")).map_or(Count::NotKnown, Count::Exactly)
+                natural(sampled_whole_number(link)).map_or(Count::NotKnown, Count::Exactly)
             }
         }
         // Counted by what they are given, before this is asked.

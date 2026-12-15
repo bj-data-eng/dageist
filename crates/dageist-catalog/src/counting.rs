@@ -51,8 +51,10 @@ pub enum Counting {
     /// and `arr.explode`.
     TheElements,
     /// As many values as `n` says, or one where neither `n` nor a `fraction` is given, exactly,
-    /// with replacement or without it (without it, Polars refuses a count above what it follows):
-    /// `sample`. A fraction gives a count that the walk does not say.
+    /// from an expression of at least one value, with replacement or without it (without it,
+    /// Polars refuses a count above what it follows, and with it an empty expression gives no
+    /// value): `sample`. A fraction, and an `n` that is not a whole number typed in with no dtype
+    /// or a dtype of whole numbers, give a count that the walk does not say.
     Sampled,
     /// As many values as the arguments fix, where a function starts an expression: the bounds and
     /// the step or interval of a range, the number of samples of a linear space, the times a value
