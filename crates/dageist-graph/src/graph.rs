@@ -163,8 +163,8 @@ impl Graph {
     }
 
     /// What `id` still lacks before it can be worked out: its unconnected
-    /// slots, in order, and then a missing file. Nothing for a node the graph
-    /// lacks.
+    /// slots, in order, and then a missing file. An empty list for a node the
+    /// graph lacks.
     #[must_use]
     pub fn gaps(&self, id: &NodeId) -> Vec<Gap> {
         let Some(node) = self.nodes.get(id) else {

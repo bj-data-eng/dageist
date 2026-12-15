@@ -3,12 +3,12 @@
 
 use std::fmt;
 
-/// Text refused as a name, with why.
+/// A string refused as a name, with why.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NameError {
     /// What was being named: `node id`, `name`, `input name` or `parameter name`.
     pub what: &'static str,
-    /// The text that was refused.
+    /// The string that was refused.
     pub text: String,
     /// Why, in a few words.
     pub reason: &'static str,
@@ -60,7 +60,7 @@ impl NodeId {
         }
     }
 
-    /// The id as text.
+    /// The id as a string.
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
@@ -86,7 +86,7 @@ impl Name {
     ///
     /// # Errors
     ///
-    /// When nothing but spaces is left, when it is longer than 80 characters,
+    /// When it is empty once trimmed, when it is longer than 80 characters,
     /// or when it holds a control character.
     pub fn new(text: &str) -> Result<Self, NameError> {
         let trimmed = text.trim();
@@ -109,7 +109,7 @@ impl Name {
         Ok(Self(trimmed.to_owned()))
     }
 
-    /// The name as text.
+    /// The name as a string.
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
@@ -147,7 +147,7 @@ fn identifier(what: &'static str, text: String) -> Result<String, NameError> {
 
 /// Makes an identifier of `text`: its ASCII letters and digits, with an
 /// underscore for each run of anything else, an underscore before a leading
-/// digit, and `fallback` when nothing is left.
+/// digit, and `fallback` when the result is empty.
 fn identifier_of(text: &str, fallback: &str) -> String {
     let mut made = String::new();
     let mut gap = false;
@@ -187,7 +187,7 @@ impl InputName {
         identifier("input name", text.into()).map(Self)
     }
 
-    /// The input name as text.
+    /// The input name as a string.
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
@@ -225,7 +225,7 @@ impl ParameterName {
         identifier("parameter name", text.into()).map(Self)
     }
 
-    /// The parameter name as text.
+    /// The parameter name as a string.
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
@@ -264,7 +264,7 @@ mod tests {
         let ids: Vec<NodeId> = (0..64).map(|_| NodeId::mint()).collect();
         for id in &ids {
             assert_eq!(&NodeId::new(id.as_str()).unwrap(), id);
-            // Version 7, in the place RFC 9562 gives the version.
+            // Version 7, at the index RFC 9562 gives the version.
             assert_eq!(id.as_str().as_bytes()[14], b'7');
         }
         let mut sorted = ids.clone();
