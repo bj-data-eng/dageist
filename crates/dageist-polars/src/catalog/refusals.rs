@@ -465,7 +465,7 @@ mod tests {
     }
 
     #[test]
-    fn a_width_the_rows_hold_past_what_polars_writes_ends_the_run_as_the_limit_it_passed() {
+    fn a_width_in_a_column_past_what_polars_writes_ends_the_execution_as_the_limit_it_exceeded() {
         let error = padded(3, 70_000, col("w")).expect_err("a width Polars panics on");
         assert_eq!(
             exceeded_by(&error),
@@ -476,7 +476,7 @@ mod tests {
     }
 
     #[test]
-    fn a_width_with_a_fraction_is_cut_to_a_whole_number_before_it_is_held_to_the_most() {
+    fn a_float_width_is_truncated_to_an_integer_before_it_is_held_to_the_maximum() {
         for (width, refused) in [(65_535.5, false), (65_536.0, true), (65_536.5, true)] {
             let widths = df!("s" => ["a"; 3], "w" => [width; 3]).expect("a table");
             let padded = widths
@@ -496,7 +496,7 @@ mod tests {
     }
 
     #[test]
-    fn a_width_typed_in_past_what_polars_writes_is_refused_where_the_call_is_built() {
+    fn a_literal_width_past_what_polars_writes_is_refused_where_the_call_is_built() {
         for width in [65_536_i64, i64::MAX] {
             let Err(BuildError::OverLimit {
                 parameter,
@@ -516,7 +516,7 @@ mod tests {
     }
 
     #[test]
-    fn a_check_gives_what_polars_gives_of_a_table_of_no_rows_and_of_no_group() {
+    fn a_check_gives_what_polars_gives_of_an_empty_table_and_of_no_group() {
         // The same call with and without the check, over rows and over an empty table, in a select
         // and where a group by evaluates it for each group, of which a table of no rows makes
         // none.
@@ -561,7 +561,7 @@ mod tests {
     }
 
     #[test]
-    fn a_count_the_rows_hold_that_is_null_or_below_nothing_is_refused_in_the_words_of_polars() {
+    fn a_count_in_a_column_that_is_null_or_negative_is_refused_in_the_words_of_polars() {
         let count = |values: Series| Series::new("n".into(), values);
         for (counts, words) in [
             (
@@ -599,7 +599,7 @@ mod tests {
     }
 
     #[test]
-    fn a_count_typed_in_is_left_to_polars_as_it_is() {
+    fn a_literal_count_is_left_to_polars_as_it_is() {
         assert!(matches!(repeat_count(lit(-1_i64)), Expr::Literal(_)));
         assert!(matches!(repeat_count(lit(3_i64)), Expr::Literal(_)));
     }
@@ -738,7 +738,7 @@ mod tests {
     }
 
     #[test]
-    fn a_number_that_is_not_finite_or_is_past_the_bound_inside_a_cast_or_a_sum_is_held() {
+    fn a_value_that_is_not_finite_or_is_past_the_bound_inside_a_cast_or_a_sum_is_held() {
         assert!(held(Some(lit(f64::INFINITY)), None));
         assert!(held(None, Some(lit(f64::NAN))));
         assert!(held(Some(lit("1001")), None));
@@ -759,7 +759,7 @@ mod tests {
     }
 
     #[test]
-    fn a_closure_a_sum_a_cut_and_a_series_are_held_and_a_column_a_length_and_the_ends_are_built() {
+    fn a_closure_a_sum_a_slice_and_a_series_are_held_and_a_column_a_length_and_the_ends_are_built() {
         let closure = col("a").map(Ok, |_, field| Ok(field.clone()));
         assert!(held(Some(closure), None));
         assert!(held(Some(col("a").sum()), None));
@@ -857,7 +857,7 @@ mod tests {
     }
 
     #[test]
-    fn a_duration_of_1_a_float32_fraction_and_a_null_typed_in_are_built() {
+    fn a_duration_of_1_a_float32_fraction_and_a_null_literal_are_built() {
         use polars::prelude::{LiteralValue, Null};
         let one = Expr::Literal(LiteralValue::Scalar(polars::prelude::Scalar::new(
             polars::prelude::DataType::Duration(polars::prelude::TimeUnit::Microseconds),
