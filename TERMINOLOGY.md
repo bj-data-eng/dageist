@@ -41,10 +41,12 @@ refusals and errors, documentation, comments, test names and identifiers.
 | `Date`, `Time`, `Duration` | a calendar day, a time of day, a length of time |
 | `List`, `Array` (fixed width), `Struct` and its fields | a list of one length, a value of several parts |
 | sub-list, sub-array (an element of a `List` or `Array` column that is itself a list or an array, as Polars' docstrings write them) | each list, each array, for the value of one row |
+| inner dtype (of a `List` or `Array`); width (of an `Array`) | element dtype, the dtype of its elements |
 | dtype; supertype | kind, the dtype two values meet in |
 | column (of a frame); field (of a `Struct` only); row | field for a frame's column |
 | expression; method; namespace (`str`, `dt`, `list`, `arr`, `struct`, `name`) | chain, link, start, piece |
 | parameter; argument; literal; literal without an explicit dtype | typed in, written without a dtype |
+| list literal (`[1, 2]`, `pl.lit([1, 2])`) | a list typed in |
 | context (`select`, `with_columns`, `filter`, `group_by`/`agg`, `over`) | place an expression stands |
 | aggregation; elementwise; window function (`over`) | a method that gives one value, a method that keeps the rows |
 | index, indices; offset; length | place, places |
@@ -85,7 +87,7 @@ refusals and errors, documentation, comments, test names and identifiers.
 - **Polars' own error**, quoted, where there is one.
 
 ```text
-`explode` takes List or Array columns only. Cast the column to a List, or remove it from `columns`.
+`explode` takes `List` or `Array` columns only. Cast the column to a `List`, or remove it from `columns`.
 At: quantity (Int64)
 Polars: `explode` operation not supported for dtype `Int64`
 ```
