@@ -59,7 +59,7 @@ fn sample_of_run() -> Option<usize> {
 }
 
 /// The cell a sample takes as its `ordinal`th, of a grid of `size` cells taken every `stride`:
-/// one in each stretch of `stride` cells, at a place that moves from stretch to stretch, so that
+/// one in each stretch of `stride` cells, at an offset that moves from stretch to stretch, so that
 /// a sample does not keep to one choice of the axis that changes fastest.
 fn sampled_cell(ordinal: usize, stride: usize, size: usize) -> usize {
     // A multiplicative hash of the ordinal, whose high bits do not repeat with the stride.

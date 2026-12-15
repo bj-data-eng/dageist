@@ -481,7 +481,7 @@ pub fn compare(
     problems
 }
 
-/// Returns `package` with a path resolved through any links, so that a
+/// Returns `package` with a path resolved through any symbolic links, so that a
 /// crate is recognised under the upstream directory however it is reached.
 fn resolved(package: &Package) -> Package {
     match &package.origin {
@@ -493,7 +493,7 @@ fn resolved(package: &Package) -> Package {
     }
 }
 
-/// Returns `graph` with every path resolved through any links.
+/// Returns `graph` with every path resolved through any symbolic links.
 fn with_resolved_paths(graph: &Graph) -> Graph {
     let unit = |unit: &Unit| Unit {
         package: resolved(&unit.package),

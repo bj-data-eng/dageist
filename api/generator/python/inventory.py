@@ -203,10 +203,10 @@ def binding_class(name):
 
 
 def flag_test(test, dead):
-    """Returns which branch of an `if` on a flag that is off can run, "body" or "orelse",
-    or None when the test is about something else. `dead` holds each such flag with the
-    default it keeps, False or None: both fail `if flag`, and only None passes
-    `flag is None`."""
+    """Returns which branch of an `if` on a parameter left at a falsy default can run, "body"
+    or "orelse", or None when the test is about something else. `dead` holds each such
+    parameter with the default it keeps, False or None: both fail `if parameter`, and only
+    None passes `parameter is None`."""
     defaults = dict(dead)
     if isinstance(test, ast.Name) and test.id in defaults:
         return "orelse"
@@ -228,8 +228,8 @@ def flag_test(test, dead):
 
 
 def walk(node, dead=frozenset()):
-    """Walks `node` like `ast.walk`, leaving out the branch an `if` on a flag in `dead`
-    cannot take: a flag that is off because the call did not pass it."""
+    """Walks `node` like `ast.walk`, leaving out the branch an `if` on a parameter in `dead`
+    cannot take: a parameter left at its default because the call did not pass it."""
     waiting = [node]
     while waiting:
         current = waiting.pop()
@@ -344,7 +344,7 @@ def binding_type_of(node, held):
 
 def binding_calls(package, module, node, dead=frozenset()):
     """Returns the binding calls in `node`, as (binding type or "module", name) pairs,
-    leaving out branches that flags in `dead` keep from running."""
+    leaving out branches that parameters in `dead` keep from running."""
     held = held_bindings(package, module, node, dead)
     calls = set()
     for child in walk(node, dead):

@@ -23,7 +23,7 @@ impl Scale {
         Self::from_words(words.as_deref()).unwrap_or_else(|why| panic!("{why}"))
     }
 
-    /// The scale `words` name: `quick`, or `full` where they are none.
+    /// The scale `words` name: `quick`, or `full` where they are `None`.
     ///
     /// # Errors
     ///
@@ -65,7 +65,7 @@ pub struct Thinned {
 /// The labelled values of one axis, with the choices it leaves out and why.
 ///
 /// Labels of an axis differ, for a [`Pattern`](super::Pattern) names a cell by them. A label made
-/// of parts, such as a chain of calls, joins them with `", "`, which
+/// of parts, such as the methods of an expression, joins them with `", "`, which
 /// [`Pattern::has_one_of`](super::Pattern::has_one_of) reads.
 #[derive(Debug, Clone)]
 pub struct Choices<V> {

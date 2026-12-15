@@ -1,4 +1,4 @@
-//! The grid's contracts, on a toy judge that says two numbers agree where their sum is even.
+//! The grid's contracts, on a toy judge that says two integers agree where their sum is even.
 //!
 //! The toy is no product property: it is a rule the test states, so that what each cell must
 //! become is known without the grid.
@@ -259,7 +259,7 @@ fn a_grid_that_judged_fewer_cells_than_it_must_fails_and_unbuildable_cells_do_no
 }
 
 #[test]
-fn the_patterns_match_a_label_whole_by_its_start_among_several_by_a_word_in_it_and_by_a_part() {
+fn the_patterns_match_a_label_whole_by_its_prefix_among_several_by_a_word_in_it_and_by_a_part() {
     let chains = Choices::of(
         "chain",
         [("abs, sum", 0_u32), ("neg", 1), ("abs_diff, max", 2)],
@@ -646,8 +646,8 @@ fn a_judge_that_panics_stops_the_run_and_names_the_cell_and_what_it_said() {
     let said = failure_of(|| {
         let _ = grid.judge(|point| {
             judged.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            // A cell takes a moment, as a question put to Polars does, so that the threads that
-            // do not meet the panic are still on their first cells when the run is stopped.
+            // A cell takes a millisecond, as a question put to Polars does, so that the threads
+            // that do not meet the panic are still on their first cells when the run is stopped.
             std::thread::sleep(std::time::Duration::from_millis(1));
             assert!(
                 point.left != 0 || point.right != 3,

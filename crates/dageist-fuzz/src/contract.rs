@@ -101,7 +101,7 @@ fn unique<T: Ord>(values: &[T]) -> bool {
     values.iter().collect::<BTreeSet<_>>().len() == values.len()
 }
 
-/// Hard admission ceilings. Text is measured in owner-declared code units.
+/// Hard admission ceilings. String length is measured in owner-declared code units.
 /// A zero structural ceiling prohibits that resource; byte capacity is positive.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(try_from = "RawLimits")]
@@ -457,7 +457,7 @@ pub enum FailureClass {
     HarnessError,
 }
 
-/// Reduction identity. Diagnostics and panic text do not participate in equality.
+/// Reduction identity. Diagnostics and panic messages do not participate in equality.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(try_from = "RawFailureKey")]
 pub struct FailureKey {

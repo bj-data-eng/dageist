@@ -480,7 +480,7 @@ mod tests {
     }
 
     #[test]
-    fn digest_text_validation_rejects_noncanonical_text() {
+    fn digest_string_validation_rejects_noncanonical_strings() {
         assert!(Sha256Digest::from_text("0".repeat(63)).is_err());
         assert!(Sha256Digest::from_text("0".repeat(65)).is_err());
         assert!(Sha256Digest::from_text("A".repeat(64)).is_err());

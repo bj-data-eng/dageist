@@ -7,7 +7,7 @@ fn limits(bytes: u64, nodes: u64, depth: u64, text: u64, operations: u64) -> Inp
 }
 
 #[test]
-fn byte_text_and_vector_budgets_reject_before_construction() {
+fn byte_string_and_vector_budgets_reject_before_construction() {
     let mut budget = Budget::new(limits(4, 0, 0, 2, 0));
     let mut entropy = Entropy::new(&[0, 0xd8, 0xff, 0xdf, 1]);
     assert_eq!(entropy.utf16(2, &mut budget).unwrap(), [0xd800, 0xdfff]);
