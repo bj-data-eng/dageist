@@ -38,7 +38,7 @@ describe('the graph the application opens on', () => {
     ]);
   });
 
-  it('gives the transform a pin for the table it starts from and for each input', () => {
+  it('gives the transform a pin for the table it begins from and for each input', () => {
     const transform = graph.boxes.find((box) => box.id === TIMING);
     expect(transform?.slots.map((slot) => [slot.pin, slot.label, slot.takes])).toEqual([
       ['start', 'starts from', 'table'],

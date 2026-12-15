@@ -54,7 +54,7 @@ describe('what the canvas says when the host cannot give the graph', () => {
 });
 
 describe('asking the host to start the engine again', () => {
-  it('gives nothing once the engine is ready', async () => {
+  it('gives `null` once the engine is ready', async () => {
     let asked = 0;
     const host = {
       retryEngine: async () => {
