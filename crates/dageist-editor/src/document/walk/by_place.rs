@@ -202,7 +202,7 @@ mod tests {
     }
 
     #[test]
-    fn an_index_out_of_bounds_is_refused_where_strict_and_left_out_where_it_is_not() {
+    fn a_place_the_table_lacks_is_refused_where_strict_and_left_out_where_it_is_not() {
         let table = table();
         for place in [3, -4, i64::MAX, i64::MIN] {
             let refused = picked(&nth(&[0, place], None), Some(&table), false);
