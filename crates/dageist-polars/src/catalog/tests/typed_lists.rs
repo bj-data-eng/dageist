@@ -1,4 +1,4 @@
-//! `polars.lit` of a list typed in, built through the catalogue: the dtype Polars gives it and the
+//! `polars.lit` of a list literal, built through the catalogue: the dtype Polars gives it and the
 //! values it holds. The expected values are what Python Polars 2.2.0 gives of `pl.lit` of the same
 //! list, written here by hand.
 
@@ -16,8 +16,8 @@ fn listed(items: Vec<Argument>, dtype: Option<DataType>) -> Arguments {
     }
 }
 
-/// The dtype of the one value the list is and the values it holds as text, selected from a table
-/// of one row.
+/// The dtype of the one value the list is and the values it holds as strings, selected from a
+/// table of one row.
 fn selected(arguments: &Arguments) -> (DataType, String) {
     let built = function("polars.lit", arguments).expect("the list builds");
     let frame = df!("x" => [0_i64]).expect("a table").lazy();
@@ -83,7 +83,7 @@ fn a_dtype_of_a_list_types_the_elements_as_it_says() {
     ));
     assert_eq!(dtype, DataType::List(Box::new(DataType::Int8)));
     assert_eq!(value, "[1, 2]");
-    // A text is read as the date it names.
+    // A string is parsed as the date it names.
     let (dtype, value) = selected(&listed(
         vec![text("2020-01-06")],
         Some(DataType::List(Box::new(DataType::Date))),
@@ -181,7 +181,7 @@ fn a_whole_number_a_dtype_cannot_hold_is_refused_and_one_it_holds_at_its_edge_is
     let uint8 = |value| refused(vec![whole(value)], DataType::UInt8);
     assert!(!uint8(0) && !uint8(255));
     assert!(uint8(-1) && uint8(256));
-    // A number with a fraction is no whole number, whatever it is.
+    // A float is no integer, whatever it is.
     assert!(refused(vec![Argument::Float(1.0)], DataType::Int64));
     assert!(refused(vec![Argument::Float(1.5)], DataType::Int8));
 }
@@ -230,8 +230,9 @@ fn a_date_a_moment_and_a_time_are_whole_numbers_or_the_texts_they_are_read_from_
         format!("{}", offset.get(1).expect("a moment")),
         "2020-01-06 01:02:03"
     );
-    // A moment of a zone, of a unit other than nanoseconds: a text is read in the zone, and a text
-    // with an offset names the moment it does, written in the zone (Python Polars 2.2.0).
+    // A `Datetime` of a zone, of a time unit other than nanoseconds: a string is parsed in the
+    // zone, and a string with an offset names the `Datetime` it does, written in the zone (Python
+    // Polars 2.2.0).
     for (said, written) in [
         ("2020-01-06 00:02:03 CET", "2020-01-06T01:02:03+02:00"),
         ("2020-01-06 01:02:03 CET", "2020-01-06T01:02:03"),
@@ -253,12 +254,13 @@ fn a_date_a_moment_and_a_time_are_whole_numbers_or_the_texts_they_are_read_from_
     assert!(refused(vec![Argument::Float(0.5)], DataType::Date));
 }
 
-/// Python Polars 2.2.0 casts the texts of a list of moments strictly: a text that the dtype does
-/// not read, and one that follows another pattern than the first, raise "conversion from `str` to
-/// ... failed", and a null stays a null. The outcomes below are what it gave of `pl.lit` of each
-/// list given the dtype: a date beside "01/02/2020" or a date and time raise, an offset beside a
-/// naive text raises for a naive moment and a zoned one in either order, "01:02:03" beside "01:02"
-/// raises, and "2020-01-06" beside "2020-01-06T01:02:03" is read by a moment of either kind.
+/// Python Polars 2.2.0 casts the strings of a list of `Datetime` values strictly: a string that
+/// the dtype does not parse, and one that follows another pattern than the first, raise
+/// "conversion from `str` to ... failed", and a null stays a null. The outcomes below are what it
+/// gave of `pl.lit` of each list given the dtype: a date beside "01/02/2020" or a date and time
+/// raise, an offset beside a naive string raises for a naive `Datetime` and a zoned one in either
+/// order, "01:02:03" beside "01:02" raises, and "2020-01-06" beside "2020-01-06T01:02:03" is
+/// parsed by a naive or a zoned `Datetime`.
 #[test]
 fn a_text_that_follows_another_pattern_than_the_first_is_refused_not_made_a_null() {
     let berlin = DataType::Datetime(
@@ -300,8 +302,8 @@ fn a_text_that_follows_another_pattern_than_the_first_is_refused_not_made_a_null
         let items = texts.iter().map(|written| text(written)).collect();
         assert!(refused(items, element.clone()), "{texts:?} as {element}");
     }
-    // What Python reads is read: a date then a moment, a moment of a form with a space, times of
-    // day of one pattern, an offset beside an offset, and a null beside a text.
+    // What Python reads is read: a date then a `Datetime`, a `Datetime` of a form with a space,
+    // `Time` values of one pattern, an offset beside an offset, and a null beside a string.
     let both = elements(
         vec![text("2020-01-06"), text("2020-01-06T01:02:03")],
         naive.clone(),
@@ -360,7 +362,7 @@ fn a_whole_number_or_a_flag_after_a_number_with_a_fraction_is_read_as_one_with_a
     ));
     assert_eq!(dtype, DataType::List(Box::new(DataType::Float64)));
     assert_eq!(value, "[1.5, 2.0, 1.0]");
-    // A whole number then a number with a fraction is no list Python types.
+    // An integer then a float is no list Python types.
     assert!(
         function(
             "polars.lit",

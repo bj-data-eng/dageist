@@ -50,7 +50,7 @@ fn week(days: [bool; 7]) -> Argument {
     many(days.into_iter().map(flag).collect())
 }
 
-/// The days of the column `out` as whole numbers since 1970, a null being `None`.
+/// The days of the column `out` as integers since the Unix epoch, a null being `None`.
 fn days_of(frame: &DataFrame) -> Vec<Option<i32>> {
     frame
         .column("out")
@@ -244,7 +244,7 @@ fn the_business_days_between_two_dates_count_from_the_start_up_to_the_end() {
         .with("start", expression_arg(col("d")))
         .with("end", expression_arg(col("e")));
     // Friday 1 to Friday 8 is five days; Saturday 2 to Friday 8 four; Monday 4 to Friday 1 is the
-    // days back, one; Friday 8 to Monday 11 one; a null start is null.
+    // days back, one; Friday 8 to Monday 11 one; a null start date is null.
     assert_eq!(counted(&both), [Some(5), Some(4), Some(-1), Some(1), None]);
     let holiday = both.clone().with("holidays", holidays(&[TUESDAY_5]));
     assert_eq!(

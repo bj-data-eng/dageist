@@ -1,7 +1,7 @@
-//! The methods of text built through the catalogue and run on small tables, against the values
-//! Polars' documentation gives them, which are written here by hand, and the dtypes it documents:
-//! a length is a `UInt32`, a test is a `Boolean`, a split is a list of text and a join is one
-//! text.
+//! The `str` methods built through the catalogue and executed on small tables, against the
+//! values Polars' documentation gives them, which are written here by hand, and the dtypes it
+//! documents: a length is a `UInt32`, a test is a `Boolean`, a split is a list of strings and a
+//! join is one string.
 
 use polars::prelude::{DataFrame, DataType, Field, IntoLazy, col, df, lit};
 
@@ -11,7 +11,7 @@ use dageist_engine_contract::BuildError;
 
 use super::build::{dtype_of, expression_arg, flag, method, none, run, text};
 
-/// The text `id` gives each row of `frame`'s column `t`, a null as `None`.
+/// The string `id` gives each row of `frame`'s column `t`, a null as `None`.
 fn texts(frame: &DataFrame, id: &str, arguments: &Arguments) -> Vec<Option<String>> {
     let expr = method(id, col("t"), arguments).expect("the method builds");
     let out = run(frame.clone().lazy().select([expr.alias("out")]));
@@ -353,7 +353,7 @@ fn a_split_gives_a_list_of_text_and_keeps_the_separator_only_when_asked() {
     );
 }
 
-/// The pieces `Expr.str.split` makes of each row of `words`, a null row as `None`.
+/// The substrings `Expr.str.split` makes of each row of `words`, a null row as `None`.
 fn pieces(words: &DataFrame, arguments: &Arguments) -> Vec<Option<Vec<String>>> {
     let expr = method("Expr.str.split", col("t"), arguments).expect("the method builds");
     let out = run(words.clone().lazy().select([expr.alias("out")]));
@@ -378,7 +378,7 @@ fn pieces(words: &DataFrame, arguments: &Arguments) -> Vec<Option<Vec<String>>> 
 
 #[test]
 fn a_split_by_a_pattern_splits_where_the_pattern_matches_as_the_documentation_shows() {
-    // The documentation splits at a run of digits, and keeps what it matched with the piece
+    // The documentation splits at a run of digits, and keeps what it matched with the substring
     // before it where it is asked to.
     let words = df!("t" => [Some("foo1bar"), Some("foo99bar"), Some("foo1bar2baz"), None]).unwrap();
     let by = || given("by", expression_arg(lit(r"\d+"))).with("literal", flag(false));
@@ -410,8 +410,8 @@ fn a_split_by_a_pattern_splits_where_the_pattern_matches_as_the_documentation_sh
 
 #[test]
 fn a_split_treats_its_separator_as_plain_text_when_literal_and_ignores_strict_then() {
-    // The same separator is a pattern or plain text by the flag: `.` is any character as a
-    // pattern and only a dot as text.
+    // The same separator is a pattern or a literal string by the Boolean: `.` is any
+    // character as a pattern and only a dot as a literal string.
     let words = df!("t" => ["a.b"]).unwrap();
     let by = || given("by", expression_arg(lit(".")));
     let list = |pieces: &[&str]| Some(pieces.iter().map(|piece| (*piece).to_owned()).collect());
@@ -451,7 +451,7 @@ fn a_split_by_a_pattern_that_is_not_one_is_refused_when_strict_and_gives_null_wh
 
 #[test]
 fn a_join_gives_one_text_and_skips_nulls_unless_it_is_asked_to_keep_them() {
-    // The values are one whole number and a null and another, joined by a dash.
+    // The values are one integer and a null and another, joined by a dash.
     let numbers = df!("t" => [Some(1_i64), None, Some(3)]).unwrap();
     let joined = |arguments: &Arguments| -> Vec<Option<String>> {
         let expr = method("Expr.str.join", col("t"), arguments).expect("the method builds");
@@ -467,7 +467,7 @@ fn a_join_gives_one_text_and_skips_nulls_unless_it_is_asked_to_keep_them() {
     assert_eq!(joined(&given("delimiter", text("-"))), some(&[Some("1-3")]));
     assert_eq!(joined(&none()), some(&[Some("13")]));
     assert_eq!(joined(&given("ignore_nulls", flag(false))), some(&[None]));
-    // One value, whatever the rows, and text, whatever it joins.
+    // One value, whatever the rows, and a string, whatever it joins.
     let one = method("Expr.str.join", col("i"), &none()).unwrap();
     assert_eq!(dtype_of(&one), DataType::String);
 }
@@ -491,7 +491,7 @@ fn a_method_of_text_refuses_whole_numbers() {
 #[test]
 fn a_pattern_is_asked_of_polars_and_refused_in_its_words_where_it_is_no_regular_expression() {
     // Each of these is a regular expression Rust's `regex` crate refuses, for the reason Polars
-    // gives in its words, which names the place in the pattern.
+    // gives in its words, which names the location in the pattern.
     for (pattern, reason) in [
         ("(", "unclosed group"),
         ("[a", "unclosed character class"),
@@ -523,7 +523,8 @@ fn a_pattern_is_asked_of_polars_and_refused_in_its_words_where_it_is_no_regular_
         };
         assert_eq!(parameter, "pattern");
     }
-    // Regular expressions Polars compiles, among them an empty one and one that is plain text.
+    // Regular expressions Polars compiles, among them an empty one and one that is a literal
+    // string.
     for pattern in [
         "a", "(a)", "(?<g>a)", "[a-z]+", r"\d+", "^1", "(?i)D", "", "x*",
     ] {
@@ -533,7 +534,7 @@ fn a_pattern_is_asked_of_polars_and_refused_in_its_words_where_it_is_no_regular_
 
 #[test]
 fn a_pattern_that_a_flag_makes_plain_text_is_never_refused_for_being_no_regular_expression() {
-    // `(` is no regular expression, and as plain text it is found where the text holds it.
+    // `(` is no regular expression, and as a literal string it is found where the string holds it.
     let words = df!("t" => [Some("f(x)"), Some("fx"), None]).unwrap();
     let contains = |literal: bool| {
         let given =
@@ -556,7 +557,7 @@ fn a_pattern_that_a_flag_makes_plain_text_is_never_refused_for_being_no_regular_
         .iter()
         .collect();
     assert_eq!(found, [Some(true), Some(false), None]);
-    // A method that has no flag takes its pattern as a regular expression, always.
+    // A method that has no `literal` Boolean takes its pattern as a regular expression, always.
     let extract = given("pattern", Argument::Pattern("(".to_owned()));
     assert!(matches!(
         method("Expr.str.extract", col("t"), &extract),
@@ -567,7 +568,7 @@ fn a_pattern_that_a_flag_makes_plain_text_is_never_refused_for_being_no_regular_
 #[test]
 fn the_fields_a_pattern_names_are_the_struct_polars_works_out_of_its_groups() {
     // A group has the name it is given, and the number it has where it has none: Polars names a
-    // field of the struct that `extract_groups` gives so, and every one is text.
+    // field of the struct that `extract_groups` gives so, and every one is a `String`.
     let field = |name: &str| Field::new(name.into(), DataType::String);
     for (pattern, fields) in [
         ("(?<year>\\d{4})-(\\d{2})", vec!["year", "2"]),
@@ -595,7 +596,8 @@ fn pattern(text: &str) -> Argument {
     Argument::Pattern(text.to_owned())
 }
 
-/// The rows the methods of patterns are run on: a null, a text with a dollar sign, two dates.
+/// The rows the methods of patterns are executed on: a null, a string with a dollar sign, two
+/// dates.
 fn dated() -> DataFrame {
     df!("t" => [
         Some("Crab"),
@@ -638,7 +640,7 @@ fn a_test_for_a_pattern_finds_a_regular_expression_or_plain_text_as_the_flag_say
         booleans(&rows, "Expr.str.contains", &given("cat|bit")),
         [Some(false), Some(true), Some(true), None, Some(false)]
     );
-    // `$` is the end of the text as a pattern, and a dollar sign as plain text.
+    // `$` is the end of the string as a pattern, and a dollar sign as a literal string.
     assert_eq!(
         booleans(&rows, "Expr.str.contains", &given("rab$")),
         [Some(true), Some(false), Some(false), None, Some(false)]
@@ -680,7 +682,7 @@ fn matches_are_counted_and_found_by_their_place_in_characters() {
         ),
         [Some(1), Some(2), Some(1), None, Some(0)]
     );
-    // The place is where the first match starts, counted in characters from 0, and nothing where
+    // The offset is where the first match starts, counted in characters from 0, and null where
     // there is none.
     assert_eq!(
         counts(&rows, "Expr.str.find", &a()),
@@ -737,7 +739,7 @@ fn a_replacement_puts_text_for_the_first_match_or_for_each_and_refers_to_groups_
             Some("2024-03-10 x 2025-04-11")
         ])
     );
-    // `$1` and `${name}` are the text of a group of the match, and `$$` is a dollar sign.
+    // `$1` and `${name}` are the substring of a group of the match, and `$$` is a dollar sign.
     assert_eq!(
         texts(
             &rows,
@@ -773,7 +775,7 @@ fn a_replacement_puts_text_for_the_first_match_or_for_each_and_refers_to_groups_
             .collect::<Vec<_>>(),
         some(&[Some("Cra$"), Some("cat and dog"), Some("ra$$bit")])
     );
-    // As plain text, the pattern and what replaces it mean what they say, `$1` included.
+    // As a literal string, the pattern and what replaces it mean what they say, `$1` included.
     assert_eq!(
         texts(
             &rows,
@@ -785,7 +787,7 @@ fn a_replacement_puts_text_for_the_first_match_or_for_each_and_refers_to_groups_
         .collect::<Vec<_>>(),
         some(&[Some("Cra$1"), Some("cat and dog"), Some("ra$1$bit")])
     );
-    // The first `n` matches of plain text: two of the three `a` of a text that holds them.
+    // The first `n` matches of a literal string: two of the three `a` of a string that holds them.
     let counted = df!("t" => ["banana"]).unwrap();
     for (n, expected) in [(0, "banana"), (1, "b_nana"), (2, "b_n_na"), (-1, "b_n_n_")] {
         let arguments = replacing("a", "_")
@@ -827,13 +829,14 @@ fn a_group_is_extracted_by_its_number_and_every_match_by_the_pattern() {
             .flatten(),
         None
     );
-    // A negative index is no unsigned whole number, as Python's binding refuses it.
+    // A negative index is no unsigned integer, as Python's binding refuses it.
     let negative = dates().with("group_index", Argument::Integer(-1));
     assert!(matches!(
         method("Expr.str.extract", col("t"), &negative),
         Err(BuildError::OutOfRange { .. })
     ));
-    // Every match, as a list of text: none for a text that has none, and a null for a null.
+    // Every match, as a list of strings: an empty list for a string that has none, and a null for a
+    // null.
     let all = column_of(
         &rows,
         "Expr.str.extract_all",
@@ -902,7 +905,7 @@ fn the_groups_of_a_pattern_are_the_fields_of_a_struct_of_what_each_matched() {
             .map(|cell| cell.map(str::to_owned))
             .collect()
     };
-    // A text with a match fills each field; one without leaves each field a null.
+    // A string with a match fills each field; one without leaves each field a null.
     assert_eq!(
         cells("year").last().cloned().flatten(),
         Some("2024".to_owned())

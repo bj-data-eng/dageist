@@ -9,7 +9,7 @@ use dageist_engine_contract::BuildError;
 
 use super::build::{expression_arg, flag, function, many, names, run, text};
 
-/// Four rows, with a null in the places each column lacks a value:
+/// Four rows, with a null in the rows each column lacks a value:
 ///
 /// | row | a    | b    | f    | p     | q     | s    | t    |
 /// | --- | ---- | ---- | ---- | ----- | ----- | ---- | ---- |
@@ -149,7 +149,7 @@ fn min_and_max_skip_a_null() {
     );
 }
 
-/// A whole number beside a float is a float: the least of `a` and `f` is 0.5 where `f` is below
+/// An integer beside a float is a float: the least of `a` and `f` is 0.5 where `f` is below
 /// `a`, and a null where both are, as the second row has.
 #[test]
 fn min_of_a_whole_number_and_a_float_is_a_float() {
@@ -160,7 +160,7 @@ fn min_of_a_whole_number_and_a_float_is_a_float() {
     );
 }
 
-/// The sum of a row skips a null by default, which is a flag `ignore_nulls` of true, and gives a
+/// The sum of a row skips a null by default, which is a Boolean `ignore_nulls` of true, and gives a
 /// null where it is false and a value is null. A row of only nulls sums to 0 when they are skipped.
 #[test]
 fn sum_skips_a_null_unless_it_is_told_not_to() {
@@ -181,8 +181,8 @@ fn sum_skips_a_null_unless_it_is_told_not_to() {
     );
 }
 
-/// A whole number and a float sum to a float, 1 + 0.5 in the first row, and 3 where only one value
-/// is not null.
+/// An integer and a float sum to a float, 1 + 0.5 in the first row, and 3 where only one value is
+/// not null.
 #[test]
 fn sum_of_a_whole_number_and_a_float_is_a_float() {
     let arguments = starred(&["a", "f"]);
@@ -241,7 +241,7 @@ fn coalesce_gives_the_first_value_that_is_not_null_in_the_order_written() {
     );
 }
 
-/// A whole number and a float meet in a float, and a last value that is a literal fills the row
+/// An integer and a float meet in a float, and a last value that is a literal fills the row
 /// where all the others are null: the second row is -1.
 #[test]
 fn coalesce_meets_its_values_in_one_dtype_and_ends_on_a_literal() {
@@ -252,8 +252,8 @@ fn coalesce_meets_its_values_in_one_dtype_and_ends_on_a_literal() {
     );
 }
 
-/// The texts are joined with the separator, which is empty by default, and a row is null where a
-/// text is: `s` and `t` of the first row are "x" and "1".
+/// The strings are joined with the separator, which is empty by default, and a row is null where
+/// a string is: `s` and `t` of the first row are "x" and "1".
 #[test]
 fn concat_str_joins_the_texts_and_gives_null_where_one_is() {
     let arguments = first_and_more(col("s"), vec![col("t")]);
@@ -269,7 +269,7 @@ fn concat_str_joins_the_texts_and_gives_null_where_one_is() {
 }
 
 /// With `ignore_nulls` a null is left out with its separator: the second row is "y" and the third
-/// "3", where a text is the only one the row has.
+/// "3", where a string is the only one the row has.
 #[test]
 fn concat_str_can_leave_a_null_out() {
     let arguments = first_and_more(col("s"), vec![col("t")])
@@ -286,7 +286,7 @@ fn concat_str_can_leave_a_null_out() {
     );
 }
 
-/// A whole number is cast to the text it writes, as Python's `concat_str("a", "s")` does: "1x".
+/// An integer is cast to the string it writes, as Python's `concat_str("a", "s")` does: "1x".
 #[test]
 fn concat_str_casts_a_number_to_text() {
     let arguments = first_and_more(col("a"), vec![col("s")]);
@@ -314,8 +314,8 @@ fn what_is_made_is_named_as_the_first_expression() {
     assert_eq!(names(frame(joined)), ["s"]);
 }
 
-/// What Polars plans for each: a flag for the two that say whether, the supertype of the values for
-/// the least, the greatest and the sum, a float for the mean and text for the join.
+/// What Polars resolves for each: a Boolean for the two that say whether, the supertype of the
+/// values for the least, the greatest and the sum, a float for the mean and a string for the join.
 #[test]
 fn each_function_gives_the_dtype_polars_plans() {
     let schema = |id: &str, arguments: &Arguments| {
@@ -395,7 +395,7 @@ fn coalesce_and_concat_str_require_their_first_expression() {
             "{id}: {refused:?}"
         );
     }
-    // Python's own default of a separator is the empty text.
+    // Python's own default of a separator is the empty string.
     let argument: Argument = expression_arg(col("s"));
     let alone = Arguments::new().with("exprs", argument);
     assert_eq!(
@@ -409,8 +409,8 @@ fn coalesce_and_concat_str_require_their_first_expression() {
     );
 }
 
-/// A step makes a plan, so `coalesce` told to be eager is refused as the other functions that take
-/// the flag are, and the same call without it builds.
+/// A step makes a query plan, so `coalesce` told to be eager is refused as the other functions
+/// that take the Boolean are, and the same call without it builds.
 #[test]
 fn coalesce_is_refused_when_it_is_told_to_be_eager() {
     let lazy = first_and_more(col("a"), vec![col("b")]);

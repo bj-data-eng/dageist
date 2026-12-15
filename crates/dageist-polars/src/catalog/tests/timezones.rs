@@ -1,5 +1,5 @@
-//! What the catalogue says of the parameters that hold a time zone, and what Polars says of the text
-//! typed into one.
+//! What the catalogue says of the parameters that hold a time zone, and what Polars says of the
+//! string written into one.
 
 use crate::catalog::check_time_zone;
 
@@ -16,7 +16,7 @@ fn a_time_zone_is_a_name_of_the_database_or_an_offset_and_is_refused_in_the_word
         let read = check_time_zone(text).expect(text).expect("a zone");
         assert_eq!(read.to_string(), zone, "{text}");
     }
-    // The empty text is no zone, which Polars reads so.
+    // The empty string is no zone, which Polars parses so.
     assert_eq!(check_time_zone(""), Ok(None));
     // What Polars says up to its first blank line, and not the hint and the advice that follow.
     for text in ["Not/AZone", "europe/berlin", "Z", "America/New_York "] {

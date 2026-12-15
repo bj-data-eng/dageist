@@ -1,7 +1,7 @@
-//! The methods of the `dt` namespace built through the catalogue and run on small tables, against
-//! the values and the dtypes Polars' documentation gives them, which are written here by hand from
-//! the calendar: a moment is split into its parts, a length of time into its totals, and a time
-//! stamp is counted in a unit.
+//! The methods of the `dt` namespace built through the catalogue and executed on small tables,
+//! against the values and the dtypes Polars' documentation gives them, which are written here by
+//! hand from the calendar: a `Datetime` is split into its components, a `Duration` into its
+//! totals, and a time stamp is counted in a unit.
 
 use polars::prelude::{DataFrame, DataType, IntoLazy, TimeUnit, col, df, lit};
 
@@ -11,7 +11,7 @@ use dageist_catalog::entry;
 use super::build::{choice, expression_arg, flag, method, none, run, text};
 
 /// 2024-02-29 13:45:30.123456 (a Thursday, in a leap year) and 2023-02-10, which are
-/// 1,709,214,330,123,456 microseconds and 19,398 days after the start of 1970, each beside a null.
+/// 1,709,214,330,123,456 microseconds and 19,398 days after the Unix epoch, each beside a null.
 fn moments() -> DataFrame {
     df!(
         "t" => [Some(1_709_214_330_123_456_i64), None],
@@ -27,7 +27,7 @@ fn moments() -> DataFrame {
     .expect("a table")
 }
 
-/// The values `id` gives the column `column` of the moments, written as whole numbers.
+/// The values `id` gives the column `column` of the `Datetime` values, written as integers.
 fn whole_numbers(id: &str, column: &str, arguments: &Arguments) -> (DataType, Vec<Option<i64>>) {
     let expr = method(id, col(column), arguments).expect("the method builds");
     let out = run(moments().lazy().select([expr.alias("out")]));
@@ -103,7 +103,7 @@ fn the_parts_of_a_date_are_those_of_the_calendar_and_a_year_of_28_days_is_no_lea
 
 #[test]
 fn the_last_day_of_the_month_keeps_the_dtype_of_what_it_follows() {
-    // 2023-02-28 is 19,416 days after the start of 1970.
+    // 2023-02-28 is 19,416 days after the Unix epoch.
     let (dtype, days) = whole_numbers("Expr.dt.month_end", "d", &none());
     assert_eq!(dtype, DataType::Date);
     assert_eq!(days, [Some(19_416), None]);
@@ -268,7 +268,8 @@ fn a_moment_is_cast_to_another_time_unit_and_keeps_its_value() {
 
 #[test]
 fn a_moment_is_cut_to_the_start_of_its_period_and_rounded_to_the_nearest_one() {
-    // 2024-02-29 13:45:30.123456 and the date 2023-02-10, cut and rounded by a duration string.
+    // 2024-02-29 13:45:30.123456 and the date 2023-02-10, truncated and rounded by a
+    // duration string.
     let cut = |id: &str, column: &str, every: &str| {
         let given = Arguments::new().with("every", expression_arg(lit(every)));
         let expr = method(id, col(column), &given).expect("the method builds");
@@ -286,7 +287,7 @@ fn a_moment_is_cut_to_the_start_of_its_period_and_rounded_to_the_nearest_one() {
     };
     let datetime = DataType::Datetime(TimeUnit::Microseconds, None);
     // The start of the hour is 13:00 and of the month 2024-02-01: 1,709,211,600 and
-    // 1,706,745,600 seconds after the start of 1970.
+    // 1,706,745,600 seconds after the Unix epoch.
     let (dtype, values) = cut("Expr.dt.truncate", "t", "1h");
     assert_eq!(dtype, datetime);
     assert_eq!(values, [Some(1_709_211_600_000_000), None]);
@@ -305,8 +306,8 @@ fn a_moment_is_cut_to_the_start_of_its_period_and_rounded_to_the_nearest_one() {
     assert_eq!(values, [Some(19_389), None]);
 }
 
-/// 2023-02-10 and 2024-02-29, each beside the time of day 13:45:30.123456 and 01:02:03, and a null
-/// date beside midnight, as dates and times of day.
+/// 2023-02-10 and 2024-02-29, each beside the time 13:45:30.123456 and 01:02:03, and a null date
+/// beside midnight, as dates and `Time` values.
 fn dates_and_times() -> DataFrame {
     df!(
         "d" => [Some(19_398_i32), Some(19_782), None],
@@ -344,8 +345,8 @@ fn a_date_or_a_moment_is_given_the_time_of_day_it_is_combined_with() {
             .collect();
         (column.dtype().clone(), values)
     };
-    // The date and the time of day make a moment, in microseconds unless another unit is asked
-    // for; where the receiver is a moment, its time of day is replaced.
+    // The date and the time make a `Datetime`, in microseconds unless another unit is asked
+    // for; where the receiver is a `Datetime`, its time is replaced.
     let microseconds = [
         Some(1_676_036_730_123_456),
         Some(1_709_168_523_000_000),
@@ -420,8 +421,8 @@ fn a_moment_is_written_by_a_format_and_by_iso_where_none_is_given() {
             "{id}"
         );
     }
-    // Python's `to_string` writes ISO where it is given no format, a moment with a space between
-    // its date and its time of day, and with a `T` where the format is `iso:strict`.
+    // Python's `to_string` writes ISO where it is given no format, a `Datetime` with a space
+    // between its date and its time, and with a `T` where the format is `iso:strict`.
     assert_eq!(
         written("Expr.dt.to_string", "d", None),
         [Some("2023-02-10".to_owned()), None]
@@ -477,7 +478,7 @@ fn the_parts_of_a_moment_are_replaced_by_the_ones_given_and_the_rest_is_kept() {
     assert_eq!(values, [Some(19_389), None]);
     let (_, values) = replaced("d", vec![("month", 3)]);
     assert_eq!(values, [Some(19_426), None]);
-    // Given nothing it is what it was.
+    // Given no component it is what it was.
     let (_, values) = replaced("d", vec![]);
     assert_eq!(values, [Some(19_398), None]);
 }

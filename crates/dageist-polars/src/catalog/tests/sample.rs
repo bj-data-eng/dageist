@@ -213,8 +213,8 @@ fn a_sample_with_no_seed_gives_the_dtype_and_the_count_and_values_it_follows() {
 }
 
 /// The arm that tells no seed from a seed without drawing: a document with no seed builds the
-/// expression that `sample_n(n, false, None, None)` builds, and one with a seed does not. A flag
-/// written as none is no shuffle and no seed.
+/// expression that `sample_n(n, false, None, None)` builds, and one with a seed does not. A
+/// Boolean written as `None` is no shuffle and no seed.
 #[test]
 fn a_sample_builds_no_seed_where_none_is_given_and_the_seed_where_one_is() {
     let unseeded = col("a").sample_n(lit(2), false, None, None);
@@ -249,7 +249,7 @@ fn a_call_that_gives_both_n_and_a_fraction_is_refused_in_pythons_words_whatever_
     for entry in [SAMPLE, LIST_SAMPLE] {
         for (n, share) in [(1, 0.5), (0, 0.0)] {
             let both = with(count(n), "fraction", Argument::Expression(lit(share)));
-            // The seed is below nothing, which Python reads after it has refused the pair.
+            // The seed is negative, which Python reads after it has refused the pair.
             for arguments in [both.clone(), with(both, "seed", Argument::Integer(-1))] {
                 let error = method(entry, col("a"), &arguments).expect_err("both are given");
                 assert!(
@@ -309,7 +309,7 @@ fn the_builders_hold_a_sample_with_replacement_to_what_the_tests_ask() {
             !held(entry, with(count(1_001), "with_replacement", flag(false))),
             "{entry}"
         );
-        // A size that no number typed in fixes is held, and one the length of the table is not.
+        // A size that no numeric literal fixes is held, and one the length of the table is not.
         let sum: Expr = col("a").sum();
         assert!(held(
             entry,

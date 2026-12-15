@@ -1,7 +1,8 @@
-//! The methods of text that match many patterns at once, built through the catalogue and run on a
-//! table of text. The expected values are what Python Polars 2.2.0 gives of the same calls, written
-//! here by hand, on rows where each option makes a difference: the match that ends first against the
-//! one that starts first, the case of ASCII letters, and matches that overlap.
+//! The `str` methods that match many patterns at once, built through the catalogue and
+//! executed on a table of strings. The expected values are what Python Polars 2.2.0 gives of the
+//! same calls, written here by hand, on rows where each option makes a difference: the match that
+//! ends first against the one that starts first, the case of ASCII letters, and matches that
+//! overlap.
 
 use polars::prelude::{DataFrame, DataType, IntoLazy, col, df};
 
@@ -14,7 +15,7 @@ fn table() -> DataFrame {
     df!("t" => [Some("abc"), Some("xAbcx"), Some("ABc a"), None, Some("cab")]).expect("a table")
 }
 
-/// A list of texts typed in, as `pl.lit` of it, with a null where `None` is given.
+/// A list literal of strings, as `pl.lit` of it, with a null where `None` is given.
 fn texts(items: &[Option<&str>]) -> Argument {
     let items = items
         .iter()
@@ -302,7 +303,7 @@ fn replace_many_replaces_the_texts_found_as_asked() {
 }
 
 // pl.col("t").str.replace_many(["ab", "a"], ["-"]) gives ["-bc", "xAbcx", "ABc -", None, "c-b"]:
-// the one text of the list replaces each text found
+// the one string of the list replaces each string found
 #[test]
 fn replace_many_replaces_every_text_by_the_one_text_of_a_list_of_one() {
     assert_eq!(

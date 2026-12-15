@@ -9,7 +9,7 @@ use dageist_engine_contract::BuildError;
 
 use super::build::{flag, method, run};
 
-/// What a call is given: `signed`, as a document gives a flag.
+/// What a call is given: `signed`, as a document gives a Boolean.
 fn signed(set: bool) -> Arguments {
     Arguments::new().with("signed", flag(set))
 }
@@ -30,7 +30,7 @@ fn reinterpreted(values: Series, arguments: &Arguments) -> Series {
         .clone()
 }
 
-/// The values of `series` as text, where a dtype has no accessor that holds them all.
+/// The values of `series` as strings, where a dtype has no accessor that holds them all.
 fn texts(series: &Series) -> Vec<Option<String>> {
     series
         .cast(&DataType::String)
@@ -46,7 +46,7 @@ fn some_text(text: &str) -> Option<String> {
     Some(text.to_owned())
 }
 
-/// A negative whole number is the bits of an unsigned one: Python Polars 2.2.0 gives, of the `Int64`
+/// A negative integer is the bits of an unsigned one: Python Polars 2.2.0 gives, of the `Int64`
 /// values -1, a null, 5 and the lowest, `UInt64` 18446744073709551615, a null, 5 and
 /// 9223372036854775808, by `signed=False` and by `dtype=pl.UInt64` alike, and keeps the null.
 #[test]
@@ -68,7 +68,7 @@ fn the_bits_of_a_negative_whole_number_are_an_unsigned_one() {
     }
 }
 
-/// `signed=True` reads an unsigned whole number as the signed one of its width: Python Polars 2.2.0
+/// `signed=True` reads an unsigned integer as the signed one of its width: Python Polars 2.2.0
 /// gives, of the `UInt8` values 255, 128, 127 and a null, `Int8` -1, -128, 127 and a null, by
 /// `signed=True` and by `dtype=pl.Int8`, and, of the `UInt64` values 2^64 - 1, 2^63 and a null,
 /// `Int64` -1, the lowest and a null.
@@ -92,7 +92,7 @@ fn the_bits_of_an_unsigned_whole_number_are_a_signed_one() {
     );
 }
 
-/// The bits of a float are a whole number of its width and back: Python Polars 2.2.0 gives, of the
+/// The bits of a float are an integer of its width and back: Python Polars 2.2.0 gives, of the
 /// `Float64` values 1.5, -1.5, 0.0 and a null, `Int64` 4609434218613702656, -4613937818241073152, 0
 /// and a null, and `UInt64` 4609434218613702656, 13832806255468478464, 0 and a null; of the `Int32`
 /// values 1065353216, 1, -1 and a null, `Float32` 1.0, 1.401298464324817e-45, a NaN and a null; of
@@ -130,7 +130,7 @@ fn the_bits_of_a_float_are_a_whole_number_of_its_width_and_back() {
     assert_eq!(result.dtype(), &DataType::Float32);
     let found: Vec<_> = result.f32().expect("f32").iter().collect();
     assert_eq!(found[0], Some(1.0));
-    // The smallest number above nothing a `Float32` holds, which Python prints as 1.401298464324817e-45.
+    // The smallest positive value a `Float32` holds, which Python prints as 1.401298464324817e-45.
     assert_eq!(found[1], Some(f32::from_bits(1)));
     assert!(found[2].is_some_and(f32::is_nan));
     assert_eq!(found[3], None);
@@ -147,7 +147,7 @@ fn the_bits_of_a_float_are_a_whole_number_of_its_width_and_back() {
     );
 }
 
-/// `signed` changes whole numbers only: Python Polars 2.2.0 gives, of `Float32` values 1.5, -2.5 and a
+/// `signed` changes integers only: Python Polars 2.2.0 gives, of `Float32` values 1.5, -2.5 and a
 /// null, the same `Float32` values by `signed=False` and by `signed=True`, and of a `Float64` 1.5
 /// and a null by `signed=False` the same `Float64`.
 #[test]
@@ -174,7 +174,7 @@ fn signed_leaves_a_float_as_it_is() {
     );
 }
 
-/// The widest whole numbers: Python Polars 2.2.0 gives, of the `Int128` values -1, 1 and a null,
+/// The widest integers: Python Polars 2.2.0 gives, of the `Int128` values -1, 1 and a null,
 /// `UInt128` 340282366920938463463374607431768211455, 1 and a null by `signed=False`, and, of the
 /// `UInt128` values 2^128 - 1 and a null, `Int128` -1 and a null by `dtype=pl.Int128`.
 #[test]
@@ -259,8 +259,8 @@ fn a_call_gives_signed_or_a_dtype_and_not_both_and_not_neither() {
     );
 }
 
-/// An argument of the wrong kind is refused: a word where a flag stands and a flag where a dtype
-/// stands.
+/// An argument of the wrong kind is refused: a word where a Boolean stands and a Boolean where a
+/// dtype stands.
 #[test]
 fn an_argument_of_the_wrong_kind_is_refused() {
     let word = Arguments::new().with("signed", Argument::Choice("yes".to_owned()));

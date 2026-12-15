@@ -1,7 +1,7 @@
-//! The six functions that count the rows, gather expressions into a list or an array, write a text
-//! from them, and give the places where a condition holds or the order the rows would take, built
-//! through the catalogue and run on a table of four rows. The expected values are written here by
-//! hand: each is what Python Polars 2.2.0 gives of the same table.
+//! The six functions that count the rows, gather expressions into a list or an array, write a
+//! string from them, and give the indices where a condition holds or the order the rows would
+//! take, built through the catalogue and executed on a table of four rows. The expected values are
+//! written here by hand: each is what Python Polars 2.2.0 gives of the same table.
 
 use polars::prelude::{DataFrame, DataType, Expr, IntoLazy, col, df, lit};
 
@@ -10,7 +10,7 @@ use dageist_engine_contract::BuildError;
 
 use super::build::{expression_arg, flag, function, many, run, schema, text};
 
-/// Four rows, with a null in the places each column lacks a value:
+/// Four rows, with a null in the rows each column lacks a value:
 ///
 /// | row | a    | b    | f    | p     | q     | s    | t    |
 /// | --- | ---- | ---- | ---- | ----- | ----- | ---- | ---- |
@@ -79,7 +79,7 @@ fn first_and_more(names: &[&str]) -> Arguments {
         )
 }
 
-/// The rows of a list column as whole numbers, a null of the list being `None`.
+/// The rows of a list column as integers, a null of the list being `None`.
 fn whole_lists(frame: &DataFrame) -> Vec<Vec<Option<i64>>> {
     frame
         .column("out")
@@ -92,7 +92,7 @@ fn whole_lists(frame: &DataFrame) -> Vec<Vec<Option<i64>>> {
         .collect()
 }
 
-/// An array column's rows as whole numbers: Polars reads an array through its list.
+/// An array column's rows as integers: Polars reads an array through its list.
 fn whole_arrays(frame: &DataFrame) -> Vec<Vec<Option<i64>>> {
     let lists = frame
         .clone()
@@ -130,7 +130,7 @@ fn concat_list_gathers_each_row_into_a_list() {
     );
 }
 
-/// A whole number and a float meet as `Float64` in the list, as Python's `List(Float64)` does.
+/// An integer and a float meet as `Float64` in the list, as Python's `List(Float64)` does.
 #[test]
 fn concat_list_meets_the_supertype_of_its_elements() {
     assert_eq!(
@@ -163,8 +163,8 @@ fn concat_arr_gathers_each_row_into_an_array_as_wide_as_its_expressions() {
     );
 }
 
-/// An array holds one dtype: Polars refuses a whole number beside a float when it plans the call,
-/// where `concat_list` meets the supertype.
+/// An array holds one dtype: Polars refuses an integer beside a float at schema resolution, where
+/// `concat_list` meets the supertype.
 #[test]
 fn concat_arr_refuses_elements_of_two_dtypes() {
     let built = function("polars.concat_arr", &first_and_more(&["a", "f"])).unwrap();
@@ -174,7 +174,7 @@ fn concat_arr_refuses_elements_of_two_dtypes() {
 }
 
 /// Python gives `['x-1', None, None, 'z-4']` for `pl.format("{}-{}", "s", "t")`: a null argument
-/// makes a null text, not a gap in it.
+/// makes a null string, not a gap in it.
 #[test]
 fn format_fills_each_place_with_its_expression_and_a_null_makes_a_null() {
     let arguments = Arguments::new().with("f_string", text("{}-{}")).with(
@@ -187,8 +187,8 @@ fn format_fills_each_place_with_its_expression_and_a_null_makes_a_null() {
     );
 }
 
-/// A whole number is written as its digits, as Python's `['[1]', None, '[3]', '[4]']`; a doubled
-/// brace is one brace of the text and takes no expression.
+/// An integer is written as its digits, as Python's `['[1]', None, '[3]', '[4]']`; a doubled
+/// brace is one brace of the string and takes no expression.
 #[test]
 fn format_writes_numbers_as_digits_and_a_doubled_brace_as_one() {
     let number = Arguments::new()
@@ -246,7 +246,7 @@ fn arg_where_gives_the_places_where_the_condition_is_true() {
     assert_eq!(planned("polars.arg_where", &greater), DataType::UInt32);
 }
 
-/// Python refuses `eager=True` of an expression; a step is always lazy, so the flag is refused.
+/// Python refuses `eager=True` of an expression; a step is always lazy, so `eager` is refused.
 #[test]
 fn arg_where_refuses_eager() {
     let eager = Arguments::new()
@@ -268,8 +268,8 @@ fn sorted(names: &[&str], flags: &[(&'static str, bool)]) -> Vec<Option<u32>> {
 }
 
 /// Python gives `[1, 0, 2, 3]` for `pl.arg_sort_by("a")`: the null row first, then the others by
-/// value. The flags move the null and reverse the order: `[1, 3, 2, 0]` descending, `[0, 2, 3, 1]`
-/// with nulls last and `[3, 2, 0, 1]` with both.
+/// value. The Booleans move the null and reverse the order: `[1, 3, 2, 0]` descending, `[0, 2, 3,
+/// 1]` with nulls last and `[3, 2, 0, 1]` with both.
 #[test]
 fn arg_sort_by_gives_the_place_each_row_takes() {
     assert_eq!(sorted(&["a"], &[]), [Some(1), Some(0), Some(2), Some(3)]);
@@ -287,8 +287,9 @@ fn arg_sort_by_gives_the_place_each_row_takes() {
     );
 }
 
-/// The second expression breaks the ties of the first, and one flag applies to every expression:
-/// Python gives `[3, 2, 0, 1]` for `pl.arg_sort_by("q", "b")` and `[3, 1, 0, 2]` descending.
+/// The second expression breaks the ties of the first, and one Boolean applies to every
+/// expression: Python gives `[3, 2, 0, 1]` for `pl.arg_sort_by("q", "b")` and `[3, 1, 0, 2]`
+/// descending.
 #[test]
 fn arg_sort_by_breaks_a_tie_with_the_next_expression_under_the_same_flag() {
     assert_eq!(
@@ -301,11 +302,11 @@ fn arg_sort_by_breaks_a_tie_with_the_next_expression_under_the_same_flag() {
     );
 }
 
-/// A list of flags gives one flag to each expression, as Python gives for `pl.arg_sort_by("q", "b",
-/// descending=[...])` on the table: the first key's flag moves the rows of `q` and the second's the
-/// ties of `b`, so `[true, false]` is `[3, 0, 1, 2]` and `[false, true]` is `[3, 2, 1, 0]`, where `[false,
-/// false]` is `[3, 2, 0, 1]`. A list with one flag for each is what one flag is, which is the flag of
-/// every expression.
+/// A list of Booleans gives one Boolean to each expression, as Python gives for
+/// `pl.arg_sort_by("q", "b", descending=[...])` on the table: the first key's Boolean moves the
+/// rows of `q` and the second's the ties of `b`, so `[true, false]` is `[3, 0, 1, 2]` and `[false,
+/// true]` is `[3, 2, 1, 0]`, where `[false, false]` is `[3, 2, 0, 1]`. A list with one Boolean for
+/// each is what one Boolean is, which is the Boolean of every expression.
 #[test]
 fn arg_sort_by_gives_each_expression_its_own_descending_flag() {
     let with = |name: &'static str, flags: Argument| {
@@ -339,8 +340,8 @@ fn arg_sort_by_gives_each_expression_its_own_descending_flag() {
 
 /// The same of `nulls_last`: on rows whose first key ties and whose second key has a null, `[false,
 /// true]` puts that null last, `[2, 1, 0, 3]`, where `[false, false]` and `[true, false]` put it
-/// first, `[0, 2, 1, 3]`, as Python gives; and the flag of the first key moves its null, `[2, 0, 1, 3]` of
-/// `[true, false]` on the table.
+/// first, `[0, 2, 1, 3]`, as Python gives; and the Boolean of the first key moves its null, `[2, 0,
+/// 1, 3]` of `[true, false]` on the table.
 #[test]
 fn arg_sort_by_gives_each_expression_its_own_nulls_last_flag() {
     let frame =
@@ -380,7 +381,8 @@ fn arg_sort_by_gives_each_expression_its_own_nulls_last_flag() {
     );
 }
 
-/// A list of flags of another length, or with a flag that is not set, is no call, as in Python.
+/// A list of Booleans of another length, or with a Boolean that is not set, is no call, as in
+/// Python.
 #[test]
 fn arg_sort_by_refuses_flags_that_do_not_pair_with_its_expressions() {
     for name in ["descending", "nulls_last"] {

@@ -29,7 +29,7 @@ fn group(key: &str) -> Dtypes {
 }
 
 /// The sample table with a column of `Time`, one of a `Datetime` in a time zone, a column of lists
-/// of two whole numbers, one of arrays of two and one of structs of a whole number `x` and text `y`,
+/// of two integers, one of arrays of two and one of structs of an integer `x` and a string `y`,
 /// which it lacks.
 fn typed_sample() -> LazyFrame {
     sample().with_columns([
@@ -90,12 +90,13 @@ fn columns() -> Vec<(&'static str, Vec<Dtypes>)> {
     ]
 }
 
-/// The methods that join the text in a list or an array, which Polars refuses for any other
-/// element: they are asked of the sample's lists and arrays of text, `ls` and `as`.
+/// The methods that join the strings in a list or an array, which Polars refuses for any
+/// other element: they are asked of the sample's lists and arrays of strings, `ls` and
+/// `as`.
 const JOIN_THE_TEXT_OF: [&str; 2] = ["Expr.arr.join", "Expr.list.join"];
 
 /// The methods that Python Polars 2.2.0 takes a list and an array for, which the catalogue does not
-/// offer: the greatest and the least list, and the approximate quantile of each place across the
+/// offer: the greatest and the least list, and the approximate quantile of each index across the
 /// rows. What a method of lists says is what the values of a list are asked, and what a struct says
 /// is what its fields are asked.
 const TAKEN_OF_NESTED_VALUES: [&str; 5] = [
@@ -112,9 +113,9 @@ const TAKEN_OF_NESTED_VALUES: [&str; 5] = [
 const GIVE_SEVERAL_COLUMNS: [&str; 1] = ["Expr.struct.unnest"];
 
 /// The methods of the `struct` and the `list` namespaces that Polars takes a column of any dtype
-/// for: `struct.json_encode` encodes a whole number or text as JSON as it does a struct, and
+/// for: `struct.json_encode` encodes an integer or string as JSON as it does a struct, and
 /// `list.explode` is the native explode of the expression, which gives a column that is no list as
-/// it is, whatever the flags, and an array as `arr.explode` does. The tables measure each after
+/// it is, whatever the Booleans, and an array as `arr.explode` does. The tables measure each after
 /// every class they hold, and the walk and the editor's offers follow them, so the editor offers
 /// each after a column of any such class and not after a column of no class (#237); what the
 /// catalogue claims of each in `accepts`, a struct and a list, is the narrower claim.
@@ -161,18 +162,18 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                 // `by` of `dt.offset_by` is a duration string; anything else is compared with,
                 // or taken from, a column of the table.
                 Kind::Expression(&[Dtypes::String]) => expression_arg(lit("1d")),
-                // The time of day `combine` puts on a date or a moment.
+                // The time `combine` puts on a date or a `Datetime`.
                 Kind::Expression(&[Dtypes::Time]) => expression_arg(col("tm")),
                 // What the method keeps is chosen by a test that holds for some of the values.
                 Kind::Expression(&[Dtypes::Boolean]) => expression_arg(col("b")),
-                // The first place of what a method gathers or gets, which Polars takes of any list
-                // and column; a place out of the lists is refused by the rows.
+                // The first index of what a method gathers or gets, which Polars takes of any list
+                // and column; an index out of bounds of the lists is refused at execution.
                 Kind::Expression(&[Dtypes::Integer])
                     if matches!(parameter.name(), "indices" | "index") =>
                 {
                     expression_arg(lit(0))
                 }
-                // The first place of every list, as one list of the place, which Polars gathers
+                // The first index of every list, as one list of the index, which Polars gathers
                 // from lists of any length at least one.
                 Kind::Expression(_)
                     if entry.id().as_str() == "Expr.list.gather"
@@ -180,8 +181,8 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                 {
                     expression_arg(concat_list([lit(0)]).expect("a list of one place"))
                 }
-                // The key a rolling window of a length of time, or an exponentially weighted method
-                // that follows time, follows: a moment of the table, which rises, whatever the
+                // The key a rolling window of a `Duration`, or an exponentially weighted method
+                // that follows time, follows: a `Datetime` of the table, which rises, whatever the
                 // values are.
                 Kind::Expression(_)
                     if parameter.name() == "by"
@@ -203,8 +204,9 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                 {
                     expression_arg(col(column).first())
                 }
-                // The patterns of a method of text that matches many at once, and what replaces them, are
-                // one list for the whole column: Polars refuses a flat text, so the text is imploded.
+                // The patterns of a `str` method that matches many at once, and what replaces
+                // them, are one list for the whole column: Polars refuses a flat string, so the
+                // string is imploded.
                 Kind::Expression(_)
                     if matches!(
                         entry.id().as_str(),
@@ -216,7 +218,7 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                 {
                     expression_arg(col("s").implode(false))
                 }
-                // What is looked for among the elements of the sample's lists, which are whole numbers.
+                // What is looked for among the elements of the sample's lists, which are integers.
                 Kind::Expression(_) if matches!(parameter.role(), Role::Element | Role::Member) => {
                     expression_arg(lit(1))
                 }
@@ -229,7 +231,7 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                     expression_arg(lit(0.5))
                 }
                 Kind::Expression(_) if parameter.one_value().is_some() => expression_arg(lit(1)),
-                // The length or the count of characters of a method of text is a whole number.
+                // The length or the count of characters of a `str` method is an integer.
                 Kind::Expression(_) if parameter.role().is_a_count() => expression_arg(col("i")),
                 Kind::Expression(_) if parameter.role() != Role::Plain => {
                     expression_arg(col(operand))
@@ -237,7 +239,7 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                 Kind::Expression(_) => expression_arg(col(column)),
                 // A rolling quantile's share: the middle.
                 Kind::Value(ValueType::Float) => Argument::Float(0.5),
-                // `round_sig_figs`'s `digits`: any whole number it takes will do.
+                // `round_sig_figs`'s `digits`: any integer it takes will do.
                 Kind::Value(ValueType::Integer) => Argument::Integer(2),
                 // The name of a field of the struct of the sample: its first.
                 Kind::Field => Argument::Field("x".to_owned()),
@@ -250,16 +252,16 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                         Argument::String("b".to_owned()),
                     ])
                 }
-                // The length of a window that follows a moment: a day.
+                // The length of a window that follows a `Datetime`: a day.
                 Kind::Duration => Argument::Duration("1d".to_owned()),
-                // `strptime`'s `dtype`: the one it reads text as, which is a date, a moment or a time of
-                // day and no dtype that a column of text has.
+                // `strptime`'s `dtype`: the one it parses a string as, which is a `Date`, a
+                // `Datetime` or a `Time` and no dtype that a column of strings has.
                 Kind::Dtype if entry.id().as_str() == "Expr.str.strptime" => {
                     Argument::Dtype(DataType::Date)
                 }
                 // `cast`'s `dtype`: the dtype the column has, which converts to itself.
                 Kind::Dtype => Argument::Dtype(dtype_of(column)),
-                // The path that every text reads as a JSON path: the value at the key `a`.
+                // The path that every string reads as a JSON path: the value at the key `a`.
                 Kind::Value(ValueType::String) if parameter.name() == "json_path" => {
                     Argument::String("$.a".to_owned())
                 }
@@ -267,11 +269,11 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                 Kind::Value(ValueType::String) => Argument::String("iso".to_owned()),
                 // A time zone Polars reads.
                 Kind::TimeZone => Argument::TimeZone(Some("UTC".to_owned())),
-                // A time unit that Polars counts a moment in: the first of the words.
+                // A time unit that Polars counts a `Datetime` in: the first of the words.
                 Kind::Choice(words) => Argument::Choice(words[0].to_owned()),
-                // A pattern that every method of text that takes one accepts: a group of `a`.
+                // A pattern that every `str` method that takes one accepts: a group of `a`.
                 Kind::Pattern => Argument::Pattern("(a)".to_owned()),
-                // The flag a method is given that a step always gives: `reinterpret`'s `signed`.
+                // The Boolean a method is given that a step always gives: `reinterpret`'s `signed`.
                 Kind::Flag => Argument::Flag(Some(true)),
                 other => panic!("{} takes {other:?}", entry.id().as_str()),
             };
@@ -287,9 +289,9 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
             (parameter.name(), value)
         })
         .collect();
-    // A replacement is refused where what it replaces holds a value twice, as the sample's text
-    // and booleans do, and where it replaces too few values and gives no default, so each is a
-    // single value, one of the column and the one it is replaced by.
+    // A replacement is refused where what it replaces holds a value twice, as the sample's
+    // strings and Booleans do, and where it replaces too few values and gives no default, so
+    // each is a single value, one of the column and the one it is replaced by.
     if matches!(entry.id().as_str(), "Expr.replace" | "Expr.replace_strict") {
         given.retain(|(name, _)| !matches!(*name, "old" | "new"));
         given.push(("old", expression_arg(col(column).first())));
@@ -298,9 +300,9 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
             given.push(("default", expression_arg(col(operand).first())));
         }
     }
-    // The text of the sample reads as no date, no moment, no time of day and no whole number: it is
-    // given a format that reads none of it, and told that text that does not read is a null, as the
-    // rows of a table decide whether it is.
+    // The strings of the sample parse as no date, no `Datetime`, no `Time` and no integer: they are
+    // given a format that parses none of them, and told that a string that does not parse is a
+    // null, as the rows of a table decide whether it is.
     if matches!(
         entry.id().as_str(),
         "Expr.str.to_date"
@@ -314,8 +316,8 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
         }
         given.push(("strict", Argument::Flag(Some(false))));
     }
-    // The sample's dates include one that is no business day, which a start refuses where the rows
-    // run unless it is rolled to the next one that is.
+    // The sample's dates include one that is no business day, which a start date refuses at
+    // execution unless it is rolled to the next one that is.
     if entry.id().as_str() == "Expr.dt.add_business_days" {
         given.push(("roll", Argument::Choice("forward".to_owned())));
     }
@@ -467,7 +469,8 @@ fn polars_refuses_each_method_on_a_dtype_it_does_not_accept() {
 #[test]
 fn the_dtypes_a_method_claims_are_those_the_documentation_names() {
     // The three examples of the review of the first part, by name: `dt.date` takes a Date and
-    // `dt.time` a Time, which pass through unchanged, and `cum_max` takes text and booleans.
+    // `dt.time` a Time, which pass through unchanged, and `cum_max` takes strings and
+    // Booleans.
     let resolves = |id: &str, column: &str| {
         let entry = dageist_catalog::entry(id).expect("an entry");
         polars_resolves(built(entry, column, column))

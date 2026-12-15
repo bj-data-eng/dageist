@@ -231,7 +231,7 @@ fn gather_takes_the_same_places_of_every_row_from_a_list_typed_in() {
     );
 }
 
-// pl.col("l").list.gather(pl.col("i")) is refused where the rows run: "gather indices are out of
+// pl.col("l").list.gather(pl.col("i")) is refused at execution: "gather indices are out of
 // bounds"
 #[test]
 fn gather_refuses_a_place_past_the_end_of_a_list_where_it_is_not_told_otherwise() {

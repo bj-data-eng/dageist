@@ -1,5 +1,5 @@
 //! What the catalogue says of the parameters that hold a duration string, and what Polars says of
-//! the text typed into one.
+//! the string written into one.
 
 use polars::prelude::DataType;
 
@@ -77,7 +77,8 @@ fn a_duration_that_is_read_is_still_refused_where_the_method_cannot_cut_or_round
 
 #[test]
 fn what_a_method_refuses_of_a_duration_depends_on_the_dtype_of_what_it_is_given_to() {
-    // A moment is cut by a length of days and hours together; a date has no hours to cut by.
+    // A `Datetime` is truncated by a duration of days and hours together; a date has no hours to
+    // truncate by.
     assert_eq!(
         check_duration("2d12h", DurationUse::Cut, &any_moment()),
         Ok(())
@@ -87,7 +88,7 @@ fn what_a_method_refuses_of_a_duration_depends_on_the_dtype_of_what_it_is_given_
         error.reason(),
         "cannot mix month, week, day, and sub-daily units for this operation"
     );
-    // A length of nothing is a period of no length to a date, and a time of day is cut by it.
+    // A duration of zero is a period of no length to a date, and a `Time` is truncated by it.
     let error = check_duration("0d", DurationUse::Cut, &DataType::Date).expect_err("a date");
     assert_eq!(error.reason(), "duration cannot be zero");
     assert_eq!(
@@ -105,16 +106,16 @@ fn a_length_of_nanoseconds_is_read_of_a_moment_counted_in_them_and_refused_in_po
         check_duration("1ns", DurationUse::Round, &counted(TimeUnit::Nanoseconds)),
         Ok(())
     );
-    // Counted in microseconds the length is none, which Polars' rounding divides by and panics, so
-    // that the length is refused before Polars is asked, in the words Polars gives of a length that
-    // a range rounds down to zero.
+    // Counted in microseconds the duration is zero, which Polars' rounding divides by and panics,
+    // so that the duration is refused before Polars is asked, in the words Polars gives of an
+    // interval that a range rounds down to zero.
     let error = check_duration("1ns", DurationUse::Round, &counted(TimeUnit::Microseconds))
         .expect_err("a length of nothing");
     assert_eq!(
         error.reason(),
         "interval 1ns is too small for time unit us and was rounded down to zero"
     );
-    // The moves and the cut of such a length run, which Polars says nothing of.
+    // The offsets and the truncation by such a duration are executed, which Polars says nothing of.
     for using in [DurationUse::Offset, DurationUse::Cut] {
         assert_eq!(
             check_duration("1ns", using, &counted(TimeUnit::Microseconds)),
@@ -136,8 +137,8 @@ fn a_round_by_a_length_of_nothing_is_refused_where_polars_divides_by_it_and_nowh
                 .expect("a zone"),
         ),
     );
-    // A length that the unit holds, a whole day, and a month, which Polars does not round as an
-    // integer, are no length of nothing.
+    // A duration that the time unit holds, a whole day, and a month, which Polars does not
+    // round as an integer, are no duration of zero.
     for text in ["1ms", "999us1ms", "1d", "1w", "1mo"] {
         assert_eq!(
             check_duration(text, DurationUse::Round, &utc),
@@ -153,12 +154,12 @@ fn a_round_by_a_length_of_nothing_is_refused_where_polars_divides_by_it_and_nowh
             "{text}"
         );
     }
-    // A moment with a zone goes the way of its calendar, which refuses a length of nothing in its
-    // own words, and does not divide by it.
+    // A `Datetime` with a zone goes the way of its calendar, which refuses a duration of zero in
+    // its own words, and does not divide by it.
     assert_eq!(check_duration("999us", DurationUse::Round, &berlin), Ok(()));
     let error = check_duration("0d", DurationUse::Round, &berlin).expect_err("a length of nothing");
     assert_eq!(error.reason(), "duration cannot be zero");
-    // The cut of a length of nothing leaves the moment as it is.
+    // The truncation by a duration of zero leaves the `Datetime` as it is.
     assert_eq!(check_duration("0d", DurationUse::Cut, &utc), Ok(()));
 }
 

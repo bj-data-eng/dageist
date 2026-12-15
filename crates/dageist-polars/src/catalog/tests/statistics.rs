@@ -9,7 +9,7 @@ use dageist_engine_contract::BuildError;
 
 use super::build::{choice, expression_arg, flag, function, method, run};
 
-/// Six rows, with a null in the places a column lacks a value and a NaN in `n`:
+/// Six rows, with a null in the rows a column lacks a value and a NaN in `n`:
 ///
 /// | row | a    | b    | n    | p     | i |
 /// | --- | ---- | ---- | ---- | ----- | - |
@@ -105,7 +105,7 @@ fn corr_reads_a_nan_as_the_largest_unless_it_is_propagated() {
     assert_close(&corr(&propagated, table()), &[Some(f64::NAN)]);
 }
 
-/// The flag `propagate_nans` only reaches Spearman's: Pearson's is the same with it set.
+/// The Boolean `propagate_nans` only reaches Spearman's: Pearson's is the same with it set.
 #[test]
 fn propagate_nans_does_not_change_pearsons() {
     let arguments = pair("a", "b").with("propagate_nans", flag(true));
@@ -172,7 +172,7 @@ fn rolled(id: &str, arguments: &Arguments) -> Vec<Option<f64>> {
     floats(clean(), function(id, arguments).unwrap())
 }
 
-/// A window of three values of `x` and `y`: the first values give nothing until the window is
+/// A window of three values of `x` and `y`: the first values give null until the window is
 /// full, which is where `min_samples` is not set, and the sixth is 0.9979487157886734.
 #[test]
 fn rolling_corr_waits_for_a_full_window_unless_min_samples_says_less() {
@@ -248,8 +248,8 @@ fn rolling_cov_divides_by_the_count_less_the_degrees_of_freedom() {
     );
 }
 
-/// A window of one value has a variance of no degrees of freedom, which is a NaN, and one of none
-/// gives nothing: `pl.rolling_cov("x", "y", window_size=1)` is all NaN and
+/// A window of one value has a variance of no degrees of freedom, which is a NaN, and a window of
+/// size zero gives null: `pl.rolling_cov("x", "y", window_size=1)` is all NaN and
 /// `pl.rolling_corr("x", "y", window_size=0)` is all null.
 #[test]
 fn a_window_of_one_value_is_a_nan_and_one_of_none_is_null() {
@@ -262,8 +262,8 @@ fn a_window_of_one_value_is_a_nan_and_one_of_none_is_null() {
     assert_close(&rolled(id, &rolling(id, 0, None, None)), &[None; 6]);
 }
 
-/// Python hands the window and the values it needs to Polars as unsigned numbers of 32 bits: a
-/// number below nothing or past them is refused, and the window is not given at all is missing.
+/// Python hands the window and the values it needs to Polars as `UInt32` values: a negative
+/// value or one past them is refused, and the window is not given at all is missing.
 #[test]
 fn rolling_statistics_refuse_a_window_a_count_does_not_hold() {
     for id in ["polars.rolling_corr", "polars.rolling_cov"] {
@@ -350,9 +350,9 @@ fn pair_of(one: &'static str, other: &'static str, first: &str, second: &str) ->
         .with(other, expression_arg(col(second)))
 }
 
-/// What `pl.col("i").append(pl.col("a"))` gives: the six whole numbers and then the six floats, as
+/// What `pl.col("i").append(pl.col("a"))` gives: the six integers and then the six floats, as
 /// floats, the null of `a` kept. Two columns of one dtype append as they are with `upcast` off, and
-/// whole numbers and floats are refused without it.
+/// integers and floats are refused without it.
 #[test]
 fn append_follows_the_values_with_the_values_of_another() {
     let other = Arguments::new().with("other", expression_arg(col("a")));
@@ -395,7 +395,7 @@ fn append_follows_the_values_with_the_values_of_another() {
             Some(9.0),
         ],
     );
-    // Without `upcast` a whole number and a float do not meet: Polars refuses it as it collects.
+    // Without `upcast` an integer and a float do not meet: Polars refuses it as it collects.
     let strict = Arguments::new()
         .with("other", expression_arg(col("a")))
         .with("upcast", flag(false));
@@ -403,8 +403,8 @@ fn append_follows_the_values_with_the_values_of_another() {
     assert!(table().lazy().select([built]).collect().is_err());
 }
 
-/// `pl.col("a").extend_constant(9.5, 2)` is the six values and two of 9.5; a whole number given
-/// to floats is cast to them, a null stays one, and a count of none adds nothing.
+/// `pl.col("a").extend_constant(9.5, 2)` is the six values and two of 9.5; an integer given to
+/// floats is cast to them, a null stays one, and a count of zero adds no value.
 #[test]
 fn extend_constant_adds_a_value_as_many_times_as_it_is_told() {
     let extended = |receiver: &str, value: Expr, n: i64| {
@@ -460,8 +460,8 @@ fn extend_constant_adds_a_value_as_many_times_as_it_is_told() {
     assert_eq!(none.height(), 6);
 }
 
-/// `pl.col("p").arg_true()` is the places of the true values, as unsigned whole numbers of 32 bits:
-/// 0, 3 and 4. A null is no true value, and the column keeps the name of what it reads.
+/// `pl.col("p").arg_true()` is the indices of the true values, as `UInt32`: 0, 3 and 4. A null is
+/// no true value, and the column keeps the name of what it reads.
 #[test]
 fn arg_true_gives_the_places_of_the_true_values() {
     let built = method("Expr.arg_true", col("p"), &Arguments::new()).unwrap();
@@ -483,9 +483,9 @@ fn refused(frame: DataFrame, built: Expr) -> String {
 }
 
 /// `pl.col("a").extend_constant(0.0, n)` for the count `n` of a column's first value, which is read
-/// as an unsigned whole number: a null, a number below minus one and text that is no whole
-/// number are refused in words rather than panicked on by the streaming engine, and a number with a
-/// fraction is cut toward nothing.
+/// as an unsigned integer: a null, a value below minus one and a string that is not an integer are
+/// refused in words rather than panicked on by the streaming engine, and a float is truncated
+/// toward zero.
 #[test]
 fn extend_constant_reads_the_first_value_of_a_count_of_a_column_as_polars_does() {
     let extended = |n: Expr| {

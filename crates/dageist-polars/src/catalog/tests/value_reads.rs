@@ -35,7 +35,7 @@ fn given(name: &'static str, argument: Argument) -> Arguments {
     Arguments::new().with(name, argument)
 }
 
-/// A flag as a document holds it where it is none.
+/// A Boolean as a document holds it where it is `None`.
 fn unset() -> Argument {
     Argument::Flag(None)
 }
@@ -80,20 +80,20 @@ fn is_sorted_reads_each_flag_as_absent_true_false_and_none() {
     assert_eq!(by_nulls_last(Some(flag(false))), [Some(true), Some(false)]);
     assert_eq!(by_nulls_last(Some(flag(true))), [Some(false), Some(true)]);
     assert_eq!(by_nulls_last(Some(unset())), [Some(true), Some(true)]);
-    // Both flags together: a falling run that ends in nulls.
+    // Both Booleans together: a falling run that ends in nulls.
     let falling_then_nulls = df!("x" => [Some(3_i64), Some(1), None]).unwrap();
     let both_set = Arguments::new()
         .with("descending", flag(true))
         .with("nulls_last", flag(true));
     assert_eq!(sorted(&falling_then_nulls, &both_set), Some(true));
     assert_eq!(sorted(&falling_then_nulls, &none()), Some(false));
-    // A flag that is no flag is refused as it is for any parameter.
+    // An argument that is not a Boolean is refused as it is for any parameter.
     let wrong = given("descending", Argument::String("yes".to_owned()));
     assert!(method("Expr.is_sorted", col("x"), &wrong).is_err());
 }
 
-/// A column of no rows, of one value and of nulls alone is in order under every setting, whatever
-/// the flags say, and gives a flag all the same.
+/// An empty column, one of one value and one of only nulls is sorted under every setting,
+/// whatever the Booleans say, and gives a Boolean all the same.
 #[test]
 fn is_sorted_says_true_of_values_that_cannot_be_out_of_order() {
     let nothing = df!("x" => Vec::<i64>::new()).unwrap();
@@ -118,9 +118,9 @@ fn value_at(frame: &DataFrame, index: Expr, null_on_oob: Option<bool>) -> Series
     )
 }
 
-/// The value at a place is the one value of the column's own dtype: 20 at 1 of 10, 20, 30, 40, 40
-/// at -1, which counts from the end, 10 at -4, and a null of the same dtype past the values where
-/// `null_on_oob` is set, at 4 and at -5. A null typed as a whole number gives a null. As Python
+/// The value at an index is the one value of the column's own dtype: 20 at 1 of 10, 20, 30, 40,
+/// 40 at -1, which counts from the end, 10 at -4, and a null of the same dtype out of bounds
+/// where `null_on_oob` is set, at 4 and at -5. A null typed as an integer gives a null. As Python
 /// Polars 2.2.0 gives.
 #[test]
 fn get_gives_the_value_at_a_place_and_counts_a_negative_one_from_the_end() {
@@ -141,7 +141,7 @@ fn get_gives_the_value_at_a_place_and_counts_a_negative_one_from_the_end() {
     assert_eq!(at(-5, Some(true)), [None]);
 }
 
-/// A place past the values is refused when the rows run unless `null_on_oob` is set, with the words
+/// An index out of bounds is refused at execution unless `null_on_oob` is set, with the words
 /// Python Polars 2.2.0 gives, "gather indices are out of bounds", and a table of no rows has none
 /// within it.
 #[test]
@@ -174,7 +174,7 @@ fn get_refuses_a_place_past_the_values_unless_it_is_told_to_give_a_null() {
 }
 
 /// The dtype of what `get` gives is the dtype of what it follows, whatever it is, and a null typed
-/// as a whole number is a place that is none, which gives a null.
+/// as an integer is a null index, which gives a null.
 #[test]
 fn get_keeps_the_dtype_and_gives_a_null_for_a_null_place() {
     let frame = df!(
@@ -205,7 +205,7 @@ fn get_keeps_the_dtype_and_gives_a_null_for_a_null_place() {
     );
     assert_eq!(text.dtype(), &DataType::String);
     assert_eq!(text.str().expect("text").get(0), Some("b"));
-    // The place is the first value of another column, as an expression that is one value.
+    // The index is the first value of another column, as an expression that is one value.
     let place = col("x").first().cast(DataType::Int64) / lit(10) - lit(1) + lit(2);
     let read = selected(
         &frame,
@@ -256,7 +256,7 @@ fn rle_gives_the_length_before_the_value_of_each_run() {
         .collect();
     assert_eq!(lengths, [Some(2), Some(3), Some(2), Some(1)]);
     assert_eq!(values, [Some(1), Some(2), None, Some(1)]);
-    // Text: a, a, b, null, null.
+    // Strings: a, a, b, null, null.
     let words = df!("s" => [Some("a"), Some("a"), Some("b"), None, None]).unwrap();
     let runs = selected(&words, method("Expr.rle", col("s"), &none()).unwrap());
     let fields = runs.struct_().expect("a struct");
@@ -274,10 +274,11 @@ fn rle_gives_the_length_before_the_value_of_each_run() {
     assert_eq!(lengths, [Some(2), Some(1), Some(2)]);
 }
 
-/// A date is stored as the days since 1970-01-01 in 32 bits (2020-01-01 is 18262), a moment, a
-/// length of time and a time of day in 64 bits of the unit they count in (2020-01-01 is
+/// A date is stored as the days since 1970-01-01 in 32 bits (2020-01-01 is 18262), a
+/// `Datetime`, a `Duration` and a `Time` in 64 bits of the unit they count in (2020-01-01 is
 /// 1577836800000000 microseconds, 1500 milliseconds is 1500, 01:00:00 is 3600000000000
-/// nanoseconds), and a whole number, text and a flag as they are. As Python Polars 2.2.0 gives.
+/// nanoseconds), and an integer, a string and a Boolean as they are. As Python Polars 2.2.0
+/// gives.
 #[test]
 fn to_physical_gives_the_values_as_they_are_stored() {
     let days = Series::new("d".into(), [Some(18262_i32), None, Some(1)])
@@ -372,9 +373,9 @@ fn to_physical_gives_the_digits_of_a_decimal_as_a_number_of_128_bits() {
     assert_eq!(values, [Some(150), None, Some(-25)]);
 }
 
-/// The same inside a list, an array and a struct: a list of dates is a list of whole numbers of 32
-/// bits, an array of dates an array of them of the same width, and a struct keeps its fields, each as
-/// it is stored. As Python Polars 2.2.0 gives.
+/// The same inside a list, an array and a struct: a list of dates is a list of integers of 32 bits,
+/// an array of dates an array of them of the same width, and a struct keeps its fields, each as it
+/// is stored. As Python Polars 2.2.0 gives.
 #[test]
 fn to_physical_gives_the_same_inside_a_list_an_array_and_a_struct() {
     let days = ListChunked::from_iter([
@@ -427,7 +428,7 @@ fn to_physical_gives_the_same_inside_a_list_an_array_and_a_struct() {
         stored.dtype(),
         &DataType::Array(Box::new(DataType::Int32), 2)
     );
-    // A struct of a date and text.
+    // A struct of a date and a string.
     let days = Series::new("d".into(), [Some(18262_i32), None, Some(1)])
         .cast(&DataType::Date)
         .unwrap();
@@ -460,7 +461,7 @@ fn to_physical_gives_the_same_inside_a_list_an_array_and_a_struct() {
     );
 }
 
-/// Each array is reversed in place, a null among its elements moving with its place, a null array
+/// Each array is reversed in place, a null among its elements moving with its index, a null array
 /// staying null, and the width and the element dtype kept: [1, null, 3] is [3, null, 1], and the
 /// null array and [7, 8, 9] give null and [9, 8, 7]. As Python Polars 2.2.0 gives of
 /// `arr.eval(element().reverse())`.
@@ -496,7 +497,7 @@ fn arr_reverse_reverses_each_array_and_keeps_its_width_and_dtype() {
     assert_eq!(read(0), Some(vec![Some(3), None, Some(1)]));
     assert_eq!(read(1), None);
     assert_eq!(read(2), Some(vec![Some(9), Some(8), Some(7)]));
-    // Text, whose reversal is of the elements and not of the characters.
+    // Strings, whose reversal is of the elements and not of the characters.
     let words = ListChunked::from_iter([Some(Series::new("".into(), ["xy", "z"])), None])
         .into_series()
         .with_name("a".into())

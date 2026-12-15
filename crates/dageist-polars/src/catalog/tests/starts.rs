@@ -133,8 +133,8 @@ fn ones_and_zeros_are_floats_named_for_what_they_are_where_no_dtype_is_given() {
     }
 }
 
-/// Python's whole numbers, floats and decimals are the number, a `Boolean` is whether it is not
-/// nothing, and a text is its digit.
+/// Python's integers, floats and decimals are the number, a `Boolean` is whether it is not
+/// zero, and a `String` is its digit.
 #[test]
 fn the_one_and_the_zero_of_a_dtype_are_the_number_the_flag_and_the_digit() {
     for (dtype, expected) in [
@@ -295,9 +295,10 @@ fn an_array_holds_the_value_of_its_elements_as_many_times_as_it_is_wide_and_null
     }
 }
 
-/// Python refuses a date, a time, a moment, a length of time, a null, and a struct with a `TypeError`,
-/// `invalid dtype for ones`, before it asks Polars, and the cast of the one to a decimal of a scale that
-/// is its precision, which holds no whole number but 0, fails, while the zero fits.
+/// Python refuses a date, a time, a `Datetime`, a `Duration`, a null, and a struct with a
+/// `TypeError`, `invalid dtype for ones`, before it asks Polars, and the cast of the one to a
+/// decimal of a scale that is its precision, which holds no integer but 0, fails, while the zero
+/// fits.
 #[test]
 fn a_dtype_with_no_one_or_zero_is_refused_as_python_refuses_it() {
     for dtype in [
@@ -332,8 +333,8 @@ fn eager_is_refused() {
     }
 }
 
-/// A count of one value from the table is the rows, the first of a column, as for `repeat`: the count
-/// reads a value of the table's own, `len()`, and a count below nothing is refused when it runs.
+/// A count of one value from the table is the rows, the first of a column, as for `repeat`: the
+/// count reads a value of the table's own, `len()`, and a negative count is refused at execution.
 #[test]
 fn the_count_is_the_expression_it_is_given() {
     let rows = given("n", expression_arg(polars::prelude::len()));
@@ -432,7 +433,7 @@ fn nth_gives_the_columns_at_the_places_in_the_order_written_counted_from_the_end
     );
 }
 
-/// Python refuses a place the table does not hold, `cannot get the 5-th column when schema has 3
+/// Python refuses an index out of bounds, `cannot get the 5-th column when schema has 3
 /// columns`, where `strict` is set, which it is unless it is said not to be, and leaves it out where it
 /// is not, down to no column: `nth(5, 0, strict=False)` is `a`.
 #[test]
@@ -459,7 +460,7 @@ fn a_place_the_table_lacks_is_refused_where_strict_and_left_out_where_it_is_not(
     assert!(loose(&[3, -4]).is_empty());
 }
 
-/// Python refuses two places that are one column, `duplicate column name b`, wherever the columns are
+/// Python refuses two indices of one column, `duplicate column name b`, wherever the columns are
 /// read, `-1` and `2` of three among them.
 #[test]
 fn two_places_that_are_one_column_are_refused() {
@@ -470,8 +471,8 @@ fn two_places_that_are_one_column_are_refused() {
     }
 }
 
-/// A table of no column holds none for `first` to give, which Python refuses, and `nth` of nothing
-/// gives none.
+/// A table of no column holds no column for `first` to give, which Python refuses, and `nth` of no
+/// index gives no column.
 #[test]
 fn the_first_column_of_a_table_of_none_is_refused() {
     let mut frame = DataFrame::empty()

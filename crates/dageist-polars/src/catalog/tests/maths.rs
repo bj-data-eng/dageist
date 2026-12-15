@@ -69,8 +69,8 @@ fn a_logarithm_is_to_the_base_e_unless_another_base_is_given() {
 
 #[test]
 fn the_default_base_of_a_logarithm_is_a_float64_wherever_it_stands() {
-    // Polars leaves the logarithm of a whole number to a base typed without a dtype an unresolved
-    // float; the default base is typed, so the logarithm of a whole number is a `Float64`.
+    // Polars leaves the logarithm of an integer to a base without an explicit dtype a dynamic
+    // float; the default base has a dtype, so the logarithm of an integer is a `Float64`.
     let log = method("Expr.log", col("i"), &none()).expect("the method builds");
     assert_eq!(dtype_of(&log), DataType::Float64);
     let single = method("Expr.log", col("f"), &none()).expect("the method builds");
@@ -313,8 +313,8 @@ fn significant_figures_must_be_given_and_fit_a_signed_32_bit_number() {
             "{digits}"
         );
     }
-    // Polars refuses fewer than one figure when it runs the rows, not when it builds: a negative
-    // number of figures is a number the binding takes.
+    // Polars refuses fewer than one figure at execution, not when it builds: a negative number
+    // of figures is a number the binding takes.
     let given = Arguments::new().with("digits", whole(-3));
     let built: Expr = method("Expr.round_sig_figs", col("f"), &given).unwrap();
     assert_eq!(dtype_of(&built), DataType::Float64);
