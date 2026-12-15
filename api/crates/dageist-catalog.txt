@@ -301,6 +301,12 @@ pub dageist_catalog::allowed::Produces::shape: dageist_catalog::allowed::table::
 pub struct dageist_catalog::allowed::Reason
 pub dageist_catalog::allowed::Reason::stage: dageist_engine_contract::refusal::Stage
 pub dageist_catalog::allowed::Reason::text: alloc::string::String
+pub struct dageist_catalog::allowed::ReasonParts
+impl dageist_catalog::allowed::ReasonParts
+pub fn dageist_catalog::allowed::ReasonParts::detail(&self) -> core::option::Option<&str>
+pub fn dageist_catalog::allowed::ReasonParts::own_words(statement: impl core::convert::Into<alloc::string::String>) -> Self
+pub fn dageist_catalog::allowed::ReasonParts::polars(&self) -> core::option::Option<&str>
+pub fn dageist_catalog::allowed::ReasonParts::statement(&self) -> core::option::Option<&str>
 pub struct dageist_catalog::allowed::ReceiverFit
 pub dageist_catalog::allowed::ReceiverFit::result: core::option::Option<dageist_catalog::allowed::ResultDtype>
 pub dageist_catalog::allowed::ReceiverFit::shape: dageist_catalog::allowed::table::Shape
@@ -332,6 +338,7 @@ pub fn dageist_catalog::allowed::boolean_needed(context: dageist_catalog::allowe
 pub fn dageist_catalog::allowed::broadcasts(entry: &dageist_catalog::Entry, name: &str) -> bool
 pub fn dageist_catalog::allowed::check_conversions(entry: &dageist_catalog::Entry, arguments: &[(&str, dageist_catalog::allowed::Representative)], unclassed: &[&str], options: &[(&str, &str)]) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::check_options(entry: &dageist_catalog::Entry, receiver: core::option::Option<dageist_catalog::allowed::Representative>, chosen: &[(&str, &str)]) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
+pub fn dageist_catalog::allowed::clause_quotes_polars(rule: dageist_engine_contract::refusal::Rule) -> bool
 pub const fn dageist_catalog::allowed::could_be_taken_by_a_number(class: dageist_catalog::allowed::Representative) -> bool
 pub fn dageist_catalog::allowed::count_refusal(context: dageist_catalog::allowed::Context, shape: dageist_catalog::allowed::table::Shape) -> core::option::Option<dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::default_word(parameter: &dageist_catalog::Parameter) -> core::option::Option<alloc::string::String>
@@ -379,6 +386,7 @@ pub fn dageist_catalog::allowed::on_receiver(entry: &'static dageist_catalog::En
 pub fn dageist_catalog::allowed::operand_adapts(entry: &dageist_catalog::Entry, name: &str) -> bool
 pub fn dageist_catalog::allowed::options(entry: &dageist_catalog::Entry, chosen: &[(&str, &str)]) -> core::result::Result<(), dageist_engine_contract::refusal::Refusal>
 pub fn dageist_catalog::allowed::read_as_of(id: &str, class: core::option::Option<dageist_catalog::allowed::Representative>) -> core::option::Option<core::option::Option<dageist_catalog::allowed::Representative>>
+pub fn dageist_catalog::allowed::reason_parts(refusal: &dageist_engine_contract::refusal::Refusal) -> dageist_catalog::allowed::ReasonParts
 pub fn dageist_catalog::allowed::receiver_beside(entry: &dageist_catalog::Entry, name: &str, number: dageist_catalog::allowed::Loose) -> core::option::Option<dageist_catalog::allowed::Receiver>
 pub fn dageist_catalog::allowed::recorded_refusal(reason: &dageist_catalog::allowed::table::Reason) -> dageist_engine_contract::refusal::Refusal
 pub fn dageist_catalog::allowed::refusal_of_a_connected_list(refusal: &dageist_engine_contract::refusal::Refusal) -> dageist_engine_contract::refusal::Refusal
