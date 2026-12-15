@@ -1830,17 +1830,17 @@ fn every_receiver_of_set_sorted_and_shuffle_is_what_polars_says() {
 }
 
 #[test]
-fn set_sorted_and_shuffle_are_what_polars_says_in_every_place() {
+fn set_sorted_and_shuffle_are_what_polars_says_in_every_context() {
     places_grid().assert_agree(&known(), 8_208);
 }
 
 #[test]
-fn a_call_after_set_sorted_and_shuffle_is_what_polars_says_in_every_place() {
+fn a_call_after_set_sorted_and_shuffle_is_what_polars_says_in_every_context() {
     after_grid().assert_agree(&known(), 254_448);
 }
 
 #[test]
-fn a_call_after_set_sorted_and_shuffle_is_what_polars_says_of_each_kind_of_rows() {
+fn a_call_after_set_sorted_and_shuffle_is_what_polars_says_of_each_form_of_rows() {
     after_data_grid().assert_agree(&known(), 93_744);
 }
 

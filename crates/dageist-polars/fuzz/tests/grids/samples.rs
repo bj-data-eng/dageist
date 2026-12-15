@@ -1517,22 +1517,22 @@ fn every_form_of_a_sample_is_what_python_and_polars_say() {
 }
 
 #[test]
-fn a_number_typed_as_a_size_is_what_python_and_polars_say() {
+fn a_numeric_literal_as_a_size_is_what_python_and_polars_say() {
     grid_of(numbers_cells()).assert_agree(&known_of_the_numbers(), 2_598);
 }
 
 #[test]
-fn the_flags_and_the_seed_of_a_sample_are_what_python_and_polars_say() {
+fn the_boolean_parameters_and_the_seed_of_a_sample_are_what_python_and_polars_say() {
     grid_of(flags_cells()).assert_agree(&known_of_the_flags(), 288);
 }
 
 #[test]
-fn a_sample_is_what_polars_says_in_every_place() {
+fn a_sample_is_what_polars_says_in_every_context() {
     grid_of(places_cells()).assert_agree(&known_of_the_places(), 5_412);
 }
 
 #[test]
-fn the_count_of_a_sample_is_what_polars_says_beside_a_column_a_cut_and_another_sample() {
+fn the_count_of_a_sample_is_what_polars_says_beside_a_column_a_head_and_another_sample() {
     grid_of(counts_cells()).assert_agree(&known_of_the_counts(), 864);
 }
 
