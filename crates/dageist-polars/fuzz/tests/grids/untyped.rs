@@ -1,4 +1,5 @@
-//! Concrete dtype claims for an untyped number beside every representative class.
+//! Concrete dtype claims for a numeric literal without an explicit dtype beside every
+//! representative class.
 //!
 //! The walk and an independently constructed Polars expression see the same empty schema.
 //! The walk may leave a dtype unknown. Each concrete claim must match Polars, including

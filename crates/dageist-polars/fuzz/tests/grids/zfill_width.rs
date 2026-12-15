@@ -1,13 +1,14 @@
-//! A text padded with zeros to a width, at and past the most Polars writes, typed in and from the
-//! rows, in every place an expression stands, over a table of no rows and of three.
+//! A string padded with zeros to a width, at and past the most Polars writes, a literal and from
+//! the rows, in every context, over a table of zero rows and of three.
 //!
 //! Polars writes the zeros of `str.zfill` through a formatting width of 16 bits, and panics where
-//! the width less the characters of the text is more than 65,535. The engine refuses a width past
-//! 65,535 before Polars pads: the walk by the rule `zfill-width-fits` where the width is typed in,
-//! and the run by a typed limit where the rows decide it. Polars is asked of the plan written by
-//! hand, with no check in it, wherever the call makes no more than a few hundred thousand
-//! characters, which a width of 100,000 over three rows is the most of, and over no rows, which make
-//! none; a width past that over rows is judged from its count, which no cell runs.
+//! the width less the characters of the string is more than 65,535. The engine refuses a width past
+//! 65,535 before Polars pads: the walk by the rule `zfill-width-fits` where the width is a literal,
+//! and the execution by a typed limit where the rows decide it. Polars is asked of the query
+//! written by hand, with no check in it, wherever the call makes no more than a few hundred
+//! thousand characters, which a width of 100,000 over three rows is the most of, and over zero
+//! rows, which make none; a width past that over rows is judged from its count, which no cell
+//! executes.
 
 use dageist_catalog::allowed::Context;
 use dageist_catalog::allowed::Representative;
@@ -24,35 +25,37 @@ use super::panic_support::{
 };
 use super::support;
 
-/// The most characters a text is padded to that the engine takes.
+/// The most characters a string is padded to that the engine accepts.
 const MOST: i64 = 65_535;
 
-/// The widest a cell is run on: a width of this over three rows makes about 300,000 characters.
+/// The widest a cell is executed on: a width of this over three rows makes about 300,000
+/// characters.
 const MOST_RUN: i64 = 100_000;
 
-/// The characters of the long texts: far more than the texts of the world hold, and few enough that
-/// three rows of them padded to the widest width a cell is run on make about 300,000 characters.
+/// The characters of the long strings: far more than the strings of the world hold, and few enough
+/// that three rows of them padded to the widest width a cell is executed on make about 300,000
+/// characters.
 const LONG: usize = 5_000;
 
 /// Where the width comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Source {
-    /// A number typed in.
+    /// A numeric literal.
     Typed,
     /// A column of the table.
     Rows,
-    /// A sum of two numbers typed in, which reads no column and which the walk does not read.
+    /// A sum of two numeric literals, which reads no column and which the walk does not read.
     Sum,
 }
 
 /// A width, as the cell gives it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Width {
-    /// A whole number.
+    /// An integer.
     Whole(i64),
-    /// A number with a fraction, which Polars cuts to a whole number.
+    /// A float, which Polars truncates to an integer.
     Fraction(f64),
-    /// No number.
+    /// A null.
     Null,
 }
 
@@ -66,12 +69,12 @@ impl Width {
     }
 }
 
-/// The texts the width pads.
+/// The strings the width pads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Text {
-    /// The texts of the world, of a character each.
+    /// The strings of the world, of a character each.
     Short,
-    /// Texts of 5,000 characters, which a width past the most pads where Polars takes it.
+    /// Strings of 5,000 characters, which a width past the most pads where Polars accepts it.
     Long,
 }
 
@@ -130,7 +133,7 @@ fn rows() -> Choices<usize> {
     Choices::of("table", [("no rows", 0), ("3 rows", 3)])
 }
 
-/// The width a document says, typed in or as the sum of two numbers typed in.
+/// The width a document says, a literal or the sum of two numeric literals.
 fn width_json(width: Width, source: Source) -> Value {
     let null = || {
         literals::null_of(Representative::Int64)
@@ -173,7 +176,7 @@ fn width_native(width: Width, source: Source, prefix: &str) -> Expr {
     }
 }
 
-/// The call: the texts of the cell, padded to the width.
+/// The call: the strings of the cell, padded to the width.
 fn made(width: Width, source: Source, text: Text) -> Made {
     let name = match text {
         Text::Short => World::get().column("String").name.clone(),
@@ -225,8 +228,8 @@ fn judged(point: &Point) -> Judged<Verdict> {
     };
     let engine = ran(&cell);
     let rows = point.rows.expect("a table");
-    // What a cell makes is counted before Polars is asked of it: three rows of the wider of the width
-    // and the long texts, and none over no rows.
+    // What a cell makes is counted before Polars is asked of it: three rows of the wider of the
+    // width and the long strings, and none over zero rows.
     let polars = (rows == 0 || width.asked().is_some_and(|width| width <= MOST_RUN))
         .then(|| polars_of(&cell));
     let judged = Judged::new(sort(&cell, context, &engine, polars.as_ref())).decided_by("the rows");
@@ -234,13 +237,14 @@ fn judged(point: &Point) -> Judged<Verdict> {
 }
 
 fn known() -> Vec<Known<Kind>> {
-    let mut known = vec![
+    let mut known =
+        vec![
         Known::new(
             Kind::FromTheCount,
             Pattern::new().one_of("width", ["2^32", "the most a whole number holds"]),
-            "a width this far past what Polars writes is not asked of it over rows: the cell is judged \
-             from its count, and the engine refuses it in a typed way, by the rule where the width is \
-             typed in and by the limit where the rows decide it",
+            "a width this far past what Polars writes is not asked of it over rows: the cell is \
+             judged from its count, and the engine refuses it in a typed way, by the rule where \
+             the width is a literal and by the limit where the rows decide it",
         )
         .saying("the engine refuses it in a typed way"),
         Known::new(
@@ -249,20 +253,20 @@ fn known() -> Vec<Known<Kind>> {
                 "width",
                 ["one past the most", "a half past one past the most"],
             ),
-            "Polars panics on the padding, the width less the characters of the text, and every text \
-             of the table holds a character at least, so that a width one past the most, or a half \
-             more, which it cuts to a whole number, pads them to 65,535 at most, which it writes: the \
-             engine refuses by the width, which is stricter by design, for the walk cannot tell the \
-             texts the rows hold",
+            "Polars panics on the padding, the width less the characters of the string, and every \
+             string of the table holds a character at least, so that a width one past the most, or \
+             a half more, which it truncates to an integer, pads them to 65,535 at most, which it \
+             writes: the engine refuses by the width, which is stricter by design, for the walk \
+             cannot tell the strings the rows hold",
         ),
         Known::new(
             Kind::Stricter,
             Pattern::new()
                 .is("width", "two past the most")
                 .is("text", "texts of 5,000 characters"),
-            "a text of 5,000 characters padded to 65,537 has a padding of 60,537, which Polars writes, \
-             and the engine refuses by the width, which is stricter by design, for the walk cannot \
-             tell the texts the rows hold: the cell holds the width Polars could pad",
+            "a string of 5,000 characters padded to 65,537 has a padding of 60,537, which Polars \
+             writes, and the engine refuses by the width, which is stricter by design, for the \
+             walk cannot tell the strings the rows hold: the cell holds the width Polars could pad",
         ),
         Known::new(
             Kind::Stricter,
@@ -279,8 +283,9 @@ fn known() -> Vec<Known<Kind>> {
                         "the most a whole number holds",
                     ],
                 ),
-            "a table of no rows pads no text, so that Polars takes any width over it, and a width \
-             typed in past the most is refused by the walk, which tells no rows: stricter by design",
+            "a table of zero rows pads no string, so that Polars accepts any width over it, and a \
+             width literal past the most is refused by the walk, which does not read the rows: \
+             stricter by design",
         )
         .saying("zfill-width-fits"),
         Known::new(
@@ -298,10 +303,10 @@ fn known() -> Vec<Known<Kind>> {
                         "the most a whole number holds",
                     ],
                 ),
-            "a width that is no whole number written out, or is made of numbers typed in, is one value \
-             whatever the rows are, which the check reads where the run builds the call and refuses by \
-             the limit, while a table of no rows pads no text, so that Polars takes any width over it: \
-             stricter by design",
+            "a width that is no integer written out, or is made of numeric literals, is one value \
+             whatever the rows are, which the check reads where the execution builds the call and \
+             refuses by the limit, while a table of zero rows pads no string, so that Polars \
+             accepts any width over it: stricter by design",
         )
         .saying("Limit(ZfillCharacters"),
         Known::new(
@@ -310,18 +315,19 @@ fn known() -> Vec<Known<Kind>> {
                 .is("width", "below nothing")
                 .is("source", "a sum typed in")
                 .is("table", "no rows"),
-            "the check makes a width of numbers typed in an expression that Polars no longer folds into \
-             a literal, so that it converts a width below nothing to a whole number without a sign over \
-             a table of no rows too, where it skips the conversion of a literal that no text meets: \
-             stricter by design",
+            "the check makes a width of numeric literals an expression that Polars no longer folds \
+             into a literal, so that it casts a negative width to an unsigned integer over a table \
+             of zero rows too, where it skips the cast of a literal that no string meets: stricter \
+             by design",
         )
         .saying("conversion from"),
         Known::new(
             Kind::Stricter,
             Pattern::new().starts("place", "having").is("table", "no rows"),
-            "a table of no rows has no group to evaluate a having's predicate for, so that Polars \
-             takes a predicate that gives a list for each group, and the walk refuses it by the rule \
-             having-gives-one-value, whatever it holds: stricter by design, where Polars skips a part",
+            "a table of zero rows has no group to evaluate a having's predicate for, so that \
+             Polars accepts a predicate that gives a list for each group, and the walk refuses it \
+             by the rule having-gives-one-value, whatever it holds: stricter by design, where \
+             Polars skips a part",
         )
         .saying("having-gives-one-value"),
         Known::new(
@@ -329,7 +335,7 @@ fn known() -> Vec<Known<Kind>> {
             Pattern::new().is("place", "filter > condition.value"),
             "the walk refuses a condition that gives the predicate of a filter and a null for the \
              other rows by the rule filter-predicate-is-boolean, at every width, the call's own or \
-             none: Polars takes the condition as a Boolean, and no width is why it is refused",
+             none: Polars accepts the condition as a Boolean, and no width is why it is refused",
         )
         .saying("filter-predicate-is-boolean"),
     ];
@@ -337,11 +343,11 @@ fn known() -> Vec<Known<Kind>> {
     known
 }
 
-/// A join over tables of no rows, the key of which is a width made of numbers typed in: the
+/// A join over tables of zero rows, the key of which is a width made of numeric literals: the
 /// engine in process refuses the width, which is stricter by design as the lines above say, and the
-/// worker, which reads its tables from Parquet files, joins them to no rows and takes it, as Polars
-/// takes any width over a table that pads no text: the scan of a file of no rows is given no key
-/// to evaluate, so that the check of the width runs on none.
+/// worker, which reads its tables from Parquet files, joins them to zero rows and accepts it, as
+/// Polars accepts any width over a table that pads no string: the scan of a file of zero rows is
+/// given no key to evaluate, so that the check of the width executes on none.
 fn known_joins_of_no_rows_in_the_worker() -> [Known<Kind>; 2] {
     let line = |pattern: Pattern| {
         Known::new(
@@ -349,10 +355,10 @@ fn known_joins_of_no_rows_in_the_worker() -> [Known<Kind>; 2] {
             pattern
                 .one_of("place", ["join_left", "join_left > condition.predicate"])
                 .is("table", "no rows"),
-            "the engine in process refuses by its limit a width made of numbers typed in as a join's \
-             key over tables of no rows, which is stricter by design, and the worker, which reads \
-             its tables from Parquet files, gives the join no rows and takes the width, as Polars \
-             takes any width over a table that pads no text",
+            "the engine in process refuses by its limit a width made of numeric literals as a \
+             join's key over tables of zero rows, which is stricter by design, and the worker, \
+             which reads its tables from Parquet files, gives the join zero rows and accepts the \
+             width, as Polars accepts any width over a table that pads no string",
         )
         .saying("what a step's rows say")
         .shared()

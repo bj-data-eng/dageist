@@ -1,22 +1,22 @@
-//! The keys of a group by that are a window over a number typed in, of what a call that makes
+//! The keys of a group by that are a window over a numeric literal, of what a call that makes
 //! values makes: the sum, the maximum, the first and the running sum of the call over a number,
 //! with each option of `over` the catalogue gives, over a column, beside a column and added to one,
 //! given by name and by position. Each stands with every call of the catalogue that finishes a
-//! group by, and with `agg` given aggregates of a column and of a number by position and by name,
-//! over a table of no rows, of one, of two and of three.
+//! group by, and with `agg` given aggregations of a column and of a number by position and by name,
+//! over a table of zero rows, of one, of two and of three.
 //!
-//! Polars gives the keys of such a group by values it never wrote where no aggregate reads a column
-//! of the table: the window gives one value, of the count of values of the call, and the keys are
-//! as many as the table has rows, of which the first is that value and the rest are the bytes of
-//! memory that held nothing, which are different from one run to the next. The cell is held to
-//! Polars by what Polars gives of the same keys made a column of the table by a select, where the
-//! sum of the call over a number is that value in each row: the keys of the group by are those
-//! values, once each, or they are not what Polars wrote. Each cell is asked in a child process, the
-//! engine and Polars both, for a window of values read from memory that was not written may be read
-//! from memory that is not held.
+//! Polars gives the keys of such a group by values it never wrote where no aggregation reads a
+//! column of the table: the window gives one value, of the count of values of the call, and the
+//! keys are as many as the table has rows, of which the first is that value and the rest are the
+//! bytes of memory that were never written, which are different from one run to the next. The cell
+//! is held to Polars by what Polars gives of the same keys made a column of the table by a select,
+//! where the sum of the call over a number is that value in each row: the keys of the group by are
+//! those values, once each, or they are not what Polars wrote. Each cell is asked in a child
+//! process, the engine and Polars both, for a window of values read from memory that was not
+//! written may be read from memory that is not held.
 //!
 //! The engine refuses a key whose window reads no column of the table, with a call that makes
-//! values and no aggregate that reads a column of the table, by the rule
+//! values and no aggregation that reads a column of the table, by the rule
 //! `group-window-reads-the-table`, before Polars is asked.
 
 use std::sync::LazyLock;
@@ -310,10 +310,10 @@ fn known() -> Vec<Known<Kind>> {
     } else {
         (
             no_column_finish.one_of("table", ["no rows", "1 row"]),
-            "a table of no rows makes no group, and one of one row makes one, whose key is the one value \
-             the window gives its row, which Polars writes. The rows are the table's and are not known \
-             where the group by is built, so the engine refuses the window whatever they are: stricter \
-             by design",
+            "a table of zero rows makes no group, and one of one row makes one, whose key is the \
+             one value the window gives its row, which Polars writes. The rows are the table's and \
+             are not known where the group by is built, so the engine refuses the window whatever \
+             they are: stricter by design",
         )
     };
     vec![
@@ -323,30 +323,33 @@ fn known() -> Vec<Known<Kind>> {
                 .is("keys", "the running sum of the call over a number")
                 .one_of(
                     "call",
-                    ["polars.date_range", "polars.datetime_range", "polars.time_range"],
+                    [
+                        "polars.date_range",
+                        "polars.datetime_range",
+                        "polars.time_range",
+                    ],
                 )
                 .is("table", "no rows"),
-            "the engine asks Polars of the rows of the step before it runs it, and Polars refuses a \
-             running sum of a date, a moment or a time of day as it plans it; the plan the asker builds \
-             of a table of no rows evaluates no window, so it takes the group by: stricter by design, \
-             as the engine is where Polars skips a part",
+            "the engine asks Polars of the rows of the step before it executes it, and Polars \
+             refuses a running sum of a Date, a Datetime or a Time at schema resolution; the query \
+             the asker builds of a table of zero rows evaluates no window, so it accepts the group \
+             by: stricter by design, as the engine is where Polars skips a part",
         )
         .saying("operation not supported for dtype"),
         Known::new(
             Kind::Stricter,
-            Pattern::new().is("keys", "the sum of the call added to a column, over a number"),
-            "the call makes as many values as the table has rows, which Polars takes beside a column \
-             or added to one, and the walk refuses a count of values that the data or the arguments \
-             decide beside a column by the rule values-meet-in-count, whatever the count is: stricter \
-             by design",
+            Pattern::new().is(
+                "keys",
+                "the sum of the call added to a column, over a number",
+            ),
+            "the call makes as many values as the table has rows, which Polars accepts beside a \
+             column or added to one, and the walk refuses a count of values that the data or the \
+             arguments decide beside a column by the rule values-meet-in-count, whatever the count \
+             is: stricter by design",
         )
         .saying("values-meet-in-count"),
-        Known::new(
-            Kind::Stricter,
-            window_without_a_column,
-            window_reason,
-        )
-        .saying("group-window-reads-the-table"),
+        Known::new(Kind::Stricter, window_without_a_column, window_reason)
+            .saying("group-window-reads-the-table"),
     ]
 }
 
