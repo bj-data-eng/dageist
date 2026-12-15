@@ -47,7 +47,7 @@ fn a_date_reads_as_polars_reads_one_given_no_format_and_is_written_as_the_day() 
 }
 
 #[test]
-fn text_that_is_no_date_to_polars_is_refused_with_its_reason() {
+fn a_string_that_is_no_date_to_polars_is_refused_with_its_reason() {
     let date = Typed::Value(ValueType::Date);
     // A month that does not exist, a day that does not exist, a word, and a `Datetime`, which is
     // not a `Date`.
@@ -131,7 +131,7 @@ fn an_amount_too_large_for_polars_to_hold_is_no_duration_and_does_not_stop_the_e
 }
 
 #[test]
-fn a_duration_is_read_as_polars_reads_the_text_given_to_offset_by() {
+fn a_duration_is_read_as_polars_reads_the_string_given_to_offset_by() {
     // The strings a person types as a duration, given to `dt.offset_by` as a literal and executed
     // on a timestamp: Polars accepts those that are read as durations and refuses the rest.
     for typed in [

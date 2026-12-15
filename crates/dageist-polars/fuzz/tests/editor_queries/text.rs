@@ -35,7 +35,7 @@ fn result_of(verdict: &Verdict) -> Option<String> {
 }
 
 #[test]
-fn a_method_of_text_is_offered_after_text_and_refused_after_what_is_not() {
+fn a_str_method_is_offered_after_a_string_and_refused_after_what_is_not() {
     for id in [
         "Expr.str.to_lowercase",
         "Expr.str.to_uppercase",
@@ -83,7 +83,7 @@ fn a_method_of_text_is_offered_after_text_and_refused_after_what_is_not() {
 }
 
 #[test]
-fn a_length_is_an_unsigned_whole_number_and_a_test_is_a_boolean() {
+fn a_length_is_an_unsigned_integer_and_a_test_is_a_boolean() {
     let place = select_after(Representative::String);
     for id in ["Expr.str.len_chars", "Expr.str.len_bytes"] {
         let verdict = offer(entry(id), &place, &Chosen::default());
@@ -124,7 +124,7 @@ fn a_length_is_an_unsigned_whole_number_and_a_test_is_a_boolean() {
 }
 
 #[test]
-fn what_is_trimmed_or_tested_for_must_be_text_or_something_polars_casts_to_it() {
+fn what_is_trimmed_or_tested_for_must_be_a_string_or_a_value_polars_casts_to_one() {
     let place = select_after(Representative::String);
     // Trimming and splitting take a string, or a null that is no characters.
     for (id, parameter) in [
@@ -185,7 +185,7 @@ fn what_is_trimmed_or_tested_for_must_be_text_or_something_polars_casts_to_it() 
 }
 
 #[test]
-fn a_count_of_characters_is_cast_to_a_whole_number_so_a_float_is_taken_and_text_is_not() {
+fn a_count_of_characters_is_cast_to_an_integer_so_a_float_is_taken_and_a_string_is_not() {
     let place = select_after(Representative::String);
     for (id, parameter) in [
         ("Expr.str.head", "n"),
@@ -245,7 +245,7 @@ fn a_count_of_characters_is_cast_to_a_whole_number_so_a_float_is_taken_and_text_
 }
 
 #[test]
-fn a_join_casts_what_it_joins_to_text_and_refuses_what_cannot_be_cast() {
+fn a_join_casts_what_it_joins_to_a_string_and_refuses_what_cannot_be_cast() {
     for (receiver, allowed) in [
         (Representative::Int64, true),
         (Representative::Float64, true),
@@ -300,7 +300,7 @@ fn joins_on(left: polars::prelude::Expr, right: polars::prelude::Expr) -> bool {
 }
 
 #[test]
-fn a_split_may_stand_in_a_join_key_as_polars_joins_on_a_list_of_text() {
+fn a_split_may_stand_in_a_join_key_as_polars_joins_on_a_list_of_strings() {
     // Polars joins on lists, so a split of a string is a key whose other side is a list of strings
     // too.
     let split = || col("a").str().split(lit(","));
@@ -339,7 +339,7 @@ fn given_a_literal(id: &str, parameter: &'static str, literal: Literal) -> Optio
 }
 
 #[test]
-fn a_negative_whole_number_typed_as_a_length_is_refused_by_polars_and_gives_no_dtype() {
+fn a_negative_integer_given_as_a_length_is_refused_by_polars_and_gives_no_dtype() {
     // Polars casts a length to an unsigned integer, and refuses a negative one at schema
     // resolution, where a count from the end, an offset and the head or the tail may be negative.
     // The tables measured a column of the sample's rows, so they cannot say it.

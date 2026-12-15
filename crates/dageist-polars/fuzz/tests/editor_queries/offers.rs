@@ -51,7 +51,7 @@ fn result_of(verdict: &Verdict) -> Option<String> {
 }
 
 #[test]
-fn dt_date_is_offered_after_a_datetime_and_refused_after_text_with_polars_reason() {
+fn dt_date_is_offered_after_a_datetime_and_refused_after_a_string_with_polars_reason() {
     let offered = verdict("Expr.dt.date", &select_after(Representative::Datetime), &[]);
     assert_eq!(result_of(&offered).as_deref(), Some("Date"), "{offered:?}");
     let refused = verdict("Expr.dt.date", &select_after(Representative::String), &[]);
@@ -527,7 +527,7 @@ fn a_window_ordered_without_a_partition_gives_what_it_gives_with_one() {
 }
 
 #[test]
-fn a_window_with_nothing_to_group_or_order_by_is_refused_by_polars_whatever_its_options() {
+fn a_window_with_no_partition_or_order_is_refused_by_polars_whatever_its_options() {
     // No argument, or only the Boolean parameters and the strategy, which have no effect without an
     // order, is no window: Polars refuses it, so there is no dtype to carry.
     for mapping in [
@@ -739,7 +739,7 @@ fn dt_date_after_a_datetime_may_stand_in_the_middle_of_a_filter_predicate() {
 }
 
 #[test]
-fn cum_sum_after_a_whole_number_may_stand_in_the_middle_of_a_filter_predicate() {
+fn cum_sum_after_an_integer_may_stand_in_the_middle_of_a_filter_predicate() {
     // Polars, by hand: a running sum compared with a number filters.
     assert!(matches!(
         filtered(Representative::Int64, col("a").cum_sum(false).gt(2)),
@@ -753,7 +753,7 @@ fn cum_sum_after_a_whole_number_may_stand_in_the_middle_of_a_filter_predicate() 
 }
 
 #[test]
-fn sum_after_a_whole_number_may_stand_in_the_middle_of_a_filter_predicate() {
+fn sum_after_an_integer_may_stand_in_the_middle_of_a_filter_predicate() {
     // Polars, by hand: a total compared with a number filters.
     assert!(matches!(
         filtered(Representative::Int64, col("a").sum().gt(2)),
@@ -767,7 +767,7 @@ fn sum_after_a_whole_number_may_stand_in_the_middle_of_a_filter_predicate() {
 }
 
 #[test]
-fn len_after_a_whole_number_may_stand_in_the_middle_of_a_filter_predicate() {
+fn len_after_an_integer_may_stand_in_the_middle_of_a_filter_predicate() {
     // Polars, by hand: a count compared with a number filters.
     assert!(matches!(
         filtered(Representative::Int64, col("a").len().gt(0)),
