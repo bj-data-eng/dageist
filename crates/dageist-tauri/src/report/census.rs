@@ -136,7 +136,7 @@ fn causes() -> Vec<CauseView> {
     )
 }
 
-// What running a step on the rows came to.
+// What the execution of a step came to.
 
 fn counts() -> Vec<CountView> {
     every_variant!(CountView;

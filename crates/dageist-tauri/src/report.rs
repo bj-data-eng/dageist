@@ -114,7 +114,7 @@ fn column_values_view(column: &ColumnValues) -> ColumnValuesView {
     }
 }
 
-/// What running a step on the rows of the working window came to.
+/// What the execution of a step on the working window came to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub(crate) enum CountView {
