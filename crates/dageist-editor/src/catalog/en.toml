@@ -4242,7 +4242,7 @@ hint = "evaluate immediately and return a Series"
 
 [entries."polars.struct".parameters.named_exprs]
 name = "named_exprs"
-hint = "more columns to collect into the Struct, each named by its key"
+hint = "more columns to collect into the Struct, each named by its keyword"
 
 [entries."Expr.str.split_exact"]
 name = "str.split_exact"
