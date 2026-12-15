@@ -81,14 +81,14 @@ describe('the inputs of the document-timing node', () => {
       '$.inputs[1].kind: must be one of "table", "value", "list", not "set"',
     );
     expect(refusal(decodeNode, without(node, ['source'], 'name')).message).toBe(
-      '$.source: is missing the field "name"',
+      '$.source: is missing the key "name"',
     );
     expect(refusal(decodeNode, replaced(node, ['source', 'columns', 0, 'dtype'], 7)).message).toBe(
       '$.source.columns[0].dtype: must be a string, not a number',
     );
     // A list has a dtype, not columns.
     expect(refusal(decodeNode, withField(node, ['inputs', 1], 'columns', [])).message).toBe(
-      '$.inputs[1]: has the field "columns", which the contract lacks',
+      '$.inputs[1]: has the key "columns", which the contract lacks',
     );
     expect(refusal(decodeNode, null).message).toBe('$: must be an object, not null');
   });
@@ -138,29 +138,29 @@ describe('what supplies an input and the values it holds', () => {
       refusal(decodeNode, replaced(handWritten, ['inputs', 0, 'from', 'kind'], 'file')).message,
     ).toBe('$.inputs[0].from.kind: must be one of "node", "column", "parameter", not "file"');
     expect(refusal(decodeNode, without(handWritten, ['inputs', 3], 'from')).message).toBe(
-      '$.inputs[3]: is missing the field "from"',
+      '$.inputs[3]: is missing the key "from"',
     );
     expect(refusal(decodeNode, without(handWritten, ['source'], 'from')).message).toBe(
-      '$.source: is missing the field "from"',
+      '$.source: is missing the key "from"',
     );
     expect(refusal(decodeNode, replaced(handWritten, ['inputs', 0, 'value'], 7)).message).toBe(
       '$.inputs[0].value: must be a string, not a number',
     );
     expect(refusal(decodeNode, without(handWritten, ['inputs', 0], 'value')).message).toBe(
-      '$.inputs[0]: is missing the field "value"',
+      '$.inputs[0]: is missing the key "value"',
     );
     expect(
       refusal(decodeNode, replaced(handWritten, ['inputs', 2, 'values', 'more'], -1)).message,
-    ).toBe('$.inputs[2].values.more: must be a whole number from 0, not -1');
+    ).toBe('$.inputs[2].values.more: must be a non-negative integer, not -1');
     expect(
       refusal(decodeNode, replaced(handWritten, ['inputs', 2, 'values', 'shown', 0], 3)).message,
     ).toBe('$.inputs[2].values.shown[0]: must be a string, not a number');
     // A list has its values, and a table its columns: neither has the other's.
     expect(refusal(decodeNode, withField(handWritten, ['inputs', 2], 'value', '1')).message).toBe(
-      '$.inputs[2]: has the field "value", which the contract lacks',
+      '$.inputs[2]: has the key "value", which the contract lacks',
     );
     expect(refusal(decodeNode, withField(handWritten, ['inputs', 3], 'values', {})).message).toBe(
-      '$.inputs[3]: has the field "values", which the contract lacks',
+      '$.inputs[3]: has the key "values", which the contract lacks',
     );
   });
 });
@@ -225,7 +225,7 @@ describe('the rows after a step', () => {
       '$.rows[0][1]: must be a string, not a number',
     );
     expect(refusal(decodeRows, replaced(rows, ['rows', 3, 9], false)).message).toBe(
-      '$.rows[3][9]: must be a string, not a boolean',
+      '$.rows[3][9]: must be a string, not a Boolean',
     );
   });
 
@@ -238,10 +238,10 @@ describe('the rows after a step', () => {
 
   it('are refused for columns that are not fields of a name and a dtype', () => {
     expect(refusal(decodeRows, without(rows, ['columns', 0], 'dtype')).message).toBe(
-      '$.columns[0]: is missing the field "dtype"',
+      '$.columns[0]: is missing the key "dtype"',
     );
     expect(refusal(decodeRows, replaced(rows, ['rows'], 'none')).message).toBe(
-      '$.rows: must be a list, not a string',
+      '$.rows: must be an array, not a string',
     );
   });
 });

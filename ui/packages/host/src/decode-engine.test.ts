@@ -12,10 +12,10 @@ describe('what retry_engine answers', () => {
 
   it.each([
     ['an object', {}],
-    ['a list', []],
+    ['an array', []],
     ['a string', 'ready'],
     ['a number', 0],
-    ['a boolean', true],
+    ['a Boolean', true],
     ['undefined', undefined],
   ])('is refused when it is %s', (_, value) => {
     expect(() => {

@@ -15,16 +15,13 @@ import {
   readString,
 } from './decode';
 
-/** The most the machine can use of its memory, in whole percent. */
+/** The most the machine can use of its memory, in percent. */
 const WHOLE = 100;
 
 const readPercent: Decode<number> = (value, path) => {
   const percent = readCount(value, path);
   if (percent > WHOLE) {
-    throw new DecodeError(
-      path,
-      `must be a percent from 0 to ${String(WHOLE)}, not ${String(percent)}`,
-    );
+    throw new DecodeError(path, `must be 0 <= percent <= ${String(WHOLE)}, not ${String(percent)}`);
   }
   return percent;
 };

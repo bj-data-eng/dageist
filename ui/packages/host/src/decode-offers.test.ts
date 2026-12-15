@@ -197,12 +197,12 @@ describe('the offers at a place', () => {
     expect(
       refusal(decodeOffers, without(offersValue, ['entries', at, 'argument', 'literal'], 'shown'))
         .message,
-    ).toBe(`$.entries[${String(at)}].argument.literal: is missing the field "shown"`);
+    ).toBe(`$.entries[${String(at)}].argument.literal: is missing the key "shown"`);
     expect(refusal(decodeOffers, without(offersValue, ['entries', at], 'verdict')).message).toBe(
-      `$.entries[${String(at)}]: is missing the field "verdict"`,
+      `$.entries[${String(at)}]: is missing the key "verdict"`,
     );
     expect(refusal(decodeOffers, withField(offersValue, [], 'extra', 1)).message).toBe(
-      '$: has the field "extra", which the contract lacks',
+      '$: has the key "extra", which the contract lacks',
     );
     expect(
       refusal(decodeOffers, replaced(offersValue, ['place', 'context', 'outer'], 'selects')).path,
@@ -259,7 +259,7 @@ describe('the fits of candidates for a slot', () => {
       '$.fits[0].kind: must be one of "judged", "unjudged", not "maybe"',
     );
     expect(refusal(decodeFits, without(fitsStart, ['fits', 4], 'reason')).message).toBe(
-      '$.fits[4]: is missing the field "reason"',
+      '$.fits[4]: is missing the key "reason"',
     );
   });
 });
@@ -371,20 +371,20 @@ describe('the readings of a typed text', () => {
       refusal(decodeReadings, replaced(typedExpression, ['readings', 0, 'kind'], 'maybe')).message,
     ).toBe('$.readings[0].kind: must be one of "read", "unread", not "maybe"');
     expect(refusal(decodeReadings, without(typedWhole, ['readings', 0], 'dtype')).message).toBe(
-      '$.readings[0]: is missing the field "dtype"',
+      '$.readings[0]: is missing the key "dtype"',
     );
     expect(
       refusal(decodeReadings, replaced(typedWhole, ['readings', 0, 'literal', 'value'], 1.5))
         .message,
-    ).toBe('$.readings[0].literal.value: must be a whole number, not 1.5');
+    ).toBe('$.readings[0].literal.value: must be an integer, not 1.5');
     expect(
       refusal(
         decodeReadings,
         replaced(typedList, ['readings', 0, 'literal', 'items', 1, 'value'], 'x'),
       ).message,
-    ).toBe('$.readings[0].literal.items[1].value: must be a whole number, not a string');
+    ).toBe('$.readings[0].literal.items[1].value: must be an integer, not a string');
     expect(refusal(decodeReadings, withField(typedUnread, [], 'extra', 1)).message).toBe(
-      '$: has the field "extra", which the contract lacks',
+      '$: has the key "extra", which the contract lacks',
     );
   });
 });
@@ -429,10 +429,10 @@ describe('the options of an entry', () => {
 
   it('are refused with the place of what is wrong', () => {
     expect(refusal(decodeOptions, replaced(options, ['options', 0, 'words'], 'none')).message).toBe(
-      '$.options[0].words: must be a list, not a string',
+      '$.options[0].words: must be an array, not a string',
     );
     expect(refusal(decodeOptions, withField(options, ['options', 0], 'extra', 1)).message).toBe(
-      '$.options[0]: has the field "extra", which the contract lacks',
+      '$.options[0]: has the key "extra", which the contract lacks',
     );
   });
 });
@@ -492,16 +492,16 @@ describe('which steps can be added', () => {
 
   it('is refused with the place of what is wrong', () => {
     expect(refusal(decodeStepStarts, replaced(stepStarts, ['starts'], {})).message).toBe(
-      '$.starts: must be a list, not an object',
+      '$.starts: must be an array, not an object',
     );
     expect(refusal(decodeStepStarts, replaced(stepStarts, ['starts', 0, 'entry'], 1)).message).toBe(
       '$.starts[0].entry: must be a string, not a number',
     );
     expect(
       refusal(decodeStepStarts, withField(stepStarts, ['starts', 0], 'extra', 1)).message,
-    ).toBe('$.starts[0]: has the field "extra", which the contract lacks');
+    ).toBe('$.starts[0]: has the key "extra", which the contract lacks');
     expect(
       refusal(decodeStepStarts, withField(stepStarts, ['starts', 0], 'arguments', [])).message,
-    ).toBe('$.starts[0]: has the field "arguments", which the contract lacks');
+    ).toBe('$.starts[0]: has the key "arguments", which the contract lacks');
   });
 });

@@ -185,11 +185,11 @@ describe('a block of the wrong shape', () => {
     );
   });
 
-  it('is refused when its header is not UTF-8 text or not JSON', () => {
+  it('is refused when its header is not valid UTF-8 or not JSON', () => {
     const arrow = textStream({ a: ['x'] });
 
     expect(refusal(frameOf(new Uint8Array([0xff, 0xfe]), arrow), ['a']).message).toMatch(
-      /^\$\.header: is not UTF-8 text/u,
+      /^\$\.header: is not valid UTF-8/u,
     );
     expect(refusal(frameOf(new TextEncoder().encode('{"numbers"'), arrow), ['a']).message).toMatch(
       /^\$\.header: is not JSON/u,
@@ -200,16 +200,16 @@ describe('a block of the wrong shape', () => {
     const arrow = textStream({ a: ['x'] });
 
     expect(refusal(frameOf({ numbers: ['1'] }, arrow), ['a']).message).toBe(
-      '$.header: is missing the field "report"',
+      '$.header: is missing the key "report"',
     );
     expect(refusal(frameOf({ ...header, rows: 1 }, arrow), ['a']).message).toBe(
-      '$.header: has the field "rows", which the contract lacks',
+      '$.header: has the key "rows", which the contract lacks',
     );
     expect(refusal(frameOf({ numbers: [1], report: 'r' }, arrow), ['a']).message).toBe(
       '$.header.numbers[0]: must be a string, not a number',
     );
     expect(refusal(frameOf(['1'], arrow), ['a']).message).toBe(
-      '$.header: must be an object, not a list',
+      '$.header: must be an object, not an array',
     );
   });
 
@@ -236,7 +236,9 @@ describe('a block of the wrong shape', () => {
     const refused = refusal(frameOf({ numbers: ['1', '2', '3'], report: 'r' }, numbers), ['a']);
 
     expect(refused.path).toBe('$.arrow.columns[0]');
-    expect(refused.problem).toMatch(/^must be text, not of the Arrow type with the id /u);
+    expect(refused.problem).toMatch(
+      /^must be a string column, not of the Arrow type with the id /u,
+    );
   });
 
   it('is refused when it has other rows than the header has numbers', () => {

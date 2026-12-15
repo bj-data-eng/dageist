@@ -32,6 +32,8 @@ them. The changes made here:
 - **`use-mobile.ts`** reads the window's width with `useSyncExternalStore`
   instead of setting state from an effect.
 - **`skeleton.tsx`** is hidden from screen readers.
+- **Words.** `sidebar.tsx` names its toggle and its sheet for a narrow window
+  as the side panel, the application's name for it.
 
 The sheet's and tooltip's `animate-in` classes come from `tw-animate-css`,
 which is not installed, so those parts appear without animating.

@@ -101,7 +101,7 @@ export function MemoryStatus({ host, shown }: MemoryStatusProps): React.JSX.Elem
       ) : (
         <div
           className="flex flex-wrap gap-x-2"
-          title="The engine worker's size in memory, what the engine counts as its own, and the memory it stops at"
+          title="The engine's size in memory, the memory it counts as its own, and the memory limit it stops at"
         >
           <span>Engine</span>
           {engine.size !== null && <span className="text-ink">{engine.size}</span>}

@@ -3,7 +3,7 @@
  * in the contract.
  */
 
-import { DecodeError, ROOT } from './decode';
+import { DecodeError, ROOT, kindOf } from './decode';
 
 /**
  * Reads what the host's `retry_engine` command sent. The command answers `null` once the engine is
@@ -13,13 +13,7 @@ import { DecodeError, ROOT } from './decode';
  */
 export function decodeRetried(value: unknown): null {
   if (value !== null) {
-    throw new DecodeError(ROOT, `must be null, the answer of a ready engine, not ${typeOf(value)}`);
+    throw new DecodeError(ROOT, `must be null, the answer of a ready engine, not ${kindOf(value)}`);
   }
   return value;
-}
-
-/** What `value` is, as a phrase for a reason. */
-function typeOf(value: unknown): string {
-  if (Array.isArray(value)) return 'a list';
-  return typeof value === 'object' ? 'an object' : `a ${typeof value}`;
 }

@@ -2,9 +2,9 @@
  * @file The table viewer: opens the sample table in one of two modes and
  * shows it in a grid.
  *
- * A working window is a limited number of whole keys the engine holds in
- * memory. The whole result stays in its Parquet files, and the engine reads
- * each block from disk as the grid asks for it.
+ * In memory, the engine holds a limited number of keys, with every row of
+ * each. From Parquet, the table stays in its Parquet files, and the engine
+ * reads each block from disk as the grid asks for it.
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -15,7 +15,7 @@ import type { Host, TableView } from '@dageist/host';
 import { describeShape } from './describe';
 import { TableGrid } from './TableGrid';
 
-/** Whole keys held in the working window. */
+/** The keys held in memory, each with every row of it. */
 const WINDOW_KEYS = 500;
 
 /** A way of looking at the sample table. */
@@ -25,20 +25,23 @@ type Mode = 'window' | 'result';
 interface ModeInfo {
   readonly label: string;
   readonly title: string;
+  readonly opening: string;
   readonly source: string;
   readonly open: (host: Host) => Promise<TableView>;
 }
 
 const MODES: Readonly<Record<Mode, ModeInfo>> = {
   window: {
-    label: 'Working window',
-    title: 'Sample documents · working window',
-    source: `${String(WINDOW_KEYS)} whole keys held in memory`,
+    label: 'In memory',
+    title: 'Sample table · in memory',
+    opening: 'Opening the sample table in memory…',
+    source: `${String(WINDOW_KEYS)} keys, with every row of each, held in memory`,
     open: async (host) => host.openSampleWindow(WINDOW_KEYS),
   },
   result: {
-    label: 'Whole result',
-    title: 'Sample documents · whole result',
+    label: 'From Parquet',
+    title: 'Sample table · from Parquet',
+    opening: 'Opening the sample table from Parquet…',
     source: 'read from Parquet as you scroll',
     open: async (host) => host.openSampleResult(),
   },
@@ -64,7 +67,7 @@ export interface TableViewerProps {
   readonly host: Host;
 }
 
-/** Shows the sample table, with a switch between the working window and the whole result. */
+/** Shows the sample table, with a switch between holding it in memory and reading it from Parquet. */
 export function TableViewer({ host }: TableViewerProps): React.JSX.Element {
   const [mode, setMode] = useState<Mode>('window');
   const [settled, setSettled] = useState<Settled | null>(null);
@@ -113,7 +116,7 @@ export function TableViewer({ host }: TableViewerProps): React.JSX.Element {
     return (
       <Panel
         mark="▦"
-        title={`Opening the ${info.label.toLowerCase()}…`}
+        title={info.opening}
         details={['The first run generates the sample table, which takes a while.']}
         actions={modeBar}
       >

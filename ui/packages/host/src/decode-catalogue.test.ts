@@ -304,23 +304,23 @@ describe('the catalogue the host sends', () => {
     expect(found.path).toBe(
       `$.entries[${String(named[1])}].parameters[${String(named[3])}].kind.key`,
     );
-    expect(found.problem).toBe('has the field "extra", which the contract lacks');
+    expect(found.problem).toBe('has the key "extra", which the contract lacks');
   });
 
   it('is refused where a field is missing, has another kind or is one the contract lacks', () => {
     const shift = entryAt(catalogue, 'Expr.shift');
     const base = ['entries', shift];
     expect(refusal(without(catalogue, base, 'hint')).message).toBe(
-      `$.entries[${String(shift)}]: is missing the field "hint"`,
+      `$.entries[${String(shift)}]: is missing the key "hint"`,
     );
     expect(refusal(replaced(catalogue, [...base, 'lazy'], 'yes')).message).toBe(
-      `$.entries[${String(shift)}].lazy: must be a boolean, not a string`,
+      `$.entries[${String(shift)}].lazy: must be a Boolean, not a string`,
     );
     expect(refusal(withField(catalogue, [], 'version', 1)).message).toBe(
-      '$: has the field "version", which the contract lacks',
+      '$: has the key "version", which the contract lacks',
     );
     expect(refusal(replaced(catalogue, ['entries'], {})).message).toBe(
-      '$.entries: must be a list, not an object',
+      '$.entries: must be an array, not an object',
     );
   });
 
@@ -328,7 +328,7 @@ describe('the catalogue the host sends', () => {
     const n = parameterPath(catalogue, 'Expr.shift', 'n');
     const refused = refusal(without(catalogue, n, 'hint'));
     expect(refused.path).toBe(`$.entries[${String(n[1])}].parameters[${String(n[3])}]`);
-    expect(refused.problem).toBe('is missing the field "hint"');
+    expect(refused.problem).toBe('is missing the key "hint"');
   });
 
   it('is refused where a default carries a value of another kind', () => {
@@ -339,7 +339,7 @@ describe('the catalogue the host sends', () => {
         value: 1.5,
       }),
     );
-    expect(found.problem).toBe('must be a whole number, not 1.5');
+    expect(found.problem).toBe('must be an integer, not 1.5');
   });
 });
 
@@ -358,10 +358,10 @@ describe('the comparisons of a test', () => {
 
   it('are refused with the place of what is wrong', () => {
     expect(refusal(without(catalogue, [], 'comparisons')).message).toBe(
-      '$: is missing the field "comparisons"',
+      '$: is missing the key "comparisons"',
     );
     expect(refusal(without(catalogue, ['comparisons', 1], 'sign')).message).toBe(
-      '$.comparisons[1]: is missing the field "sign"',
+      '$.comparisons[1]: is missing the key "sign"',
     );
     expect(refusal(replaced(catalogue, ['comparisons', 0, 'sign'], 1)).message).toBe(
       '$.comparisons[0].sign: must be a string, not a number',
@@ -405,14 +405,14 @@ describe('the default setting of a parameter', () => {
     expect(
       refusal(replaced(catalogue, [...how, 'defaultSetting'], { kind: 'flag', value: 'yes' }))
         .message,
-    ).toBe(`${here}.defaultSetting.value: must be a boolean, not a string`);
+    ).toBe(`${here}.defaultSetting.value: must be a Boolean, not a string`);
     // A number or text the engine reports comes with the words it is shown as.
     expect(
       refusal(replaced(catalogue, [...how, 'defaultSetting'], { kind: 'integer', value: 1 }))
         .message,
-    ).toBe(`${here}.defaultSetting: is missing the field "shown"`);
+    ).toBe(`${here}.defaultSetting: is missing the key "shown"`);
     expect(refusal(without(catalogue, how, 'defaultSetting')).message).toBe(
-      `${here}: is missing the field "defaultSetting"`,
+      `${here}: is missing the key "defaultSetting"`,
     );
     expect(
       refusal(

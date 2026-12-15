@@ -52,7 +52,7 @@ describe('the memory the host reports', () => {
 
   it('is refused where a part is missing, of another kind, or one the contract lacks', () => {
     expect(refusal(without(fixture.holding, ['machine'], 'percent')).message).toBe(
-      '$.machine: is missing the field "percent"',
+      '$.machine: is missing the key "percent"',
     );
     expect(refusal(replaced(fixture.holding, ['machine', 'used'], 9)).message).toBe(
       '$.machine.used: must be a string, not a number',
@@ -61,17 +61,17 @@ describe('the memory the host reports', () => {
       '$.engine.counted: must be a string, not a number',
     );
     expect(refusal(withField(fixture.holding, ['engine'], 'peak', '2.0 GB')).message).toBe(
-      '$.engine: has the field "peak", which the contract lacks',
+      '$.engine: has the key "peak", which the contract lacks',
     );
     expect(refusal(without(fixture.stopped, [], 'engine')).message).toBe(
-      '$: is missing the field "engine"',
+      '$: is missing the key "engine"',
     );
   });
 
   it.each([
-    [101, '$.machine.percent: must be a percent from 0 to 100, not 101'],
-    [-1, '$.machine.percent: must be a whole number from 0, not -1'],
-    [59.5, '$.machine.percent: must be a whole number from 0, not 59.5'],
+    [101, '$.machine.percent: must be 0 <= percent <= 100, not 101'],
+    [-1, '$.machine.percent: must be a non-negative integer, not -1'],
+    [59.5, '$.machine.percent: must be a non-negative integer, not 59.5'],
   ])('is refused when the machine uses %s percent', (percent, reason) => {
     expect(refusal(replaced(fixture.holding, ['machine', 'percent'], percent)).message).toBe(
       reason,
