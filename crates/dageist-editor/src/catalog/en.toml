@@ -1681,7 +1681,7 @@ hint = "keep the order of the groups consistent with the input"
 
 [entries."LazyFrame.group_by".parameters.named_by]
 name = "named_by"
-hint = "more columns to group by, each named by its key"
+hint = "more columns to group by, each named by its keyword"
 
 [entries."LazyFrame.head"]
 name = "head"
@@ -1768,7 +1768,7 @@ hint = "delta degrees of freedom: the divisor is N - ddof"
 
 [entries."LazyFrame.join"]
 name = "join"
-hint = "columns of another LazyFrame joined on key columns"
+hint = "frame joined with another LazyFrame by the join strategy how"
 head = "Join table"
 
 [entries."LazyFrame.join".parameters.other]
@@ -1835,7 +1835,7 @@ right_left = "right_left"
 
 [entries."LazyFrame.join".parameters.build_side]
 name = "build_side"
-hint = "side of the join to use as the build side"
+hint = "side of the join that will likely be held in memory as a hash table"
 
 [entries."LazyFrame.join".parameters.build_side.choices]
 auto = "auto"
@@ -1949,7 +1949,7 @@ hint = "columns to select"
 
 [entries."LazyFrame.select".parameters.named_exprs]
 name = "named_exprs"
-hint = "more columns to select, each named by its key"
+hint = "more columns to select, each named by its keyword"
 
 [entries."LazyFrame.select_seq"]
 name = "select_seq"
@@ -1962,7 +1962,7 @@ hint = "columns to select"
 
 [entries."LazyFrame.select_seq".parameters.named_exprs]
 name = "named_exprs"
-hint = "more columns to select, each named by its key"
+hint = "more columns to select, each named by its keyword"
 
 [entries."LazyFrame.slice"]
 name = "slice"
@@ -2186,7 +2186,7 @@ hint = "columns to add"
 
 [entries."LazyFrame.with_columns".parameters.named_exprs]
 name = "named_exprs"
-hint = "more columns to add, each named by its key"
+hint = "more columns to add, each named by its keyword"
 
 [entries."LazyFrame.with_columns_seq"]
 name = "with_columns_seq"
@@ -2199,7 +2199,7 @@ hint = "columns to add"
 
 [entries."LazyFrame.with_columns_seq".parameters.named_exprs]
 name = "named_exprs"
-hint = "more columns to add, each named by its key"
+hint = "more columns to add, each named by its keyword"
 
 [entries."LazyFrame.with_row_index"]
 name = "with_row_index"
@@ -2224,7 +2224,7 @@ hint = "aggregations to compute for each group"
 
 [entries."LazyGroupBy.agg".parameters.named_aggs]
 name = "named_aggs"
-hint = "more aggregations, each named by its key"
+hint = "more aggregations, each named by its keyword"
 
 [entries."LazyGroupBy.all"]
 name = "all"
