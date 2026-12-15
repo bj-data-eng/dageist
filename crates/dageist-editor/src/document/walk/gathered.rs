@@ -60,7 +60,7 @@ fn met(first: &Dtype, second: &Dtype) -> Option<Dtype> {
         (Dtype::Duration(one), Dtype::Duration(other)) => {
             Some(Dtype::Duration(coarser(*one, *other)))
         }
-        // A date is met with a `Datetime` as the `Datetime` of its own unit.
+        // The supertype of a date and a naive `Datetime` is that `Datetime`, in its own unit.
         (Dtype::Date, Dtype::Datetime(unit, None)) | (Dtype::Datetime(unit, None), Dtype::Date) => {
             Some(Dtype::Datetime(*unit, None))
         }

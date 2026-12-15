@@ -1,4 +1,5 @@
-//! Literals and the numeric literals without an explicit dtype, which adapt to what they meet.
+//! Literals and the numeric literals without an explicit dtype, which take the dtype of the
+//! expression beside them.
 
 use super::{Cur, Operand, Standing};
 use crate::allowed;
@@ -225,10 +226,10 @@ pub(super) enum ForLookup {
     /// A typed value, or one that Polars settles: a set made of it is typed.
     Typed,
     /// A number that Polars keeps open, through the calls that keep it open and through a call that
-    /// meets numbers that are open too, which [`open_after`] does not follow, for it gives such a
-    /// call no dtype. A cumulative sum settles it, for it is made on the dtype the number falls
-    /// back to, so that this is not [`open_after`]'s answer; so does `fill_null`, which gives the
-    /// supertype of the number and what it fills with.
+    /// finds the supertype of numbers that are open too, which [`open_after`] does not follow, for
+    /// it gives such a call no dtype. A cumulative sum settles it, for it is made on the dtype the
+    /// number falls back to, so that this is not [`open_after`]'s answer; so does `fill_null`,
+    /// which gives the supertype of the number and what it fills with.
     Open,
     /// The values of such numbers gathered into a list, kept through the calls that give a list
     /// back: `is_in` looks a value up in it as a set of the open dtype, which Polars cannot make.
@@ -292,9 +293,9 @@ pub(super) fn takes_an_operand(entry: &Entry) -> bool {
         })
 }
 
-/// Whether the argument `name` of `entry` meets the value the method follows, as an operand, a value
-/// that fills it or the collection it is looked up in does, and not as a key that groups or orders
-/// it.
+/// Whether the argument `name` of `entry` is cast to a supertype with the value the method follows,
+/// as an operand, a value that fills it or the collection it is looked up in is, and not as a key
+/// that groups or orders it.
 pub(super) fn meets_the_receiver(entry: &Entry, name: &str) -> bool {
     entry.id().as_str() == "Expr.is_in"
         || entry

@@ -157,10 +157,10 @@ impl Walker<'_> {
             .map(|at| self.fieldsets[at.0].clone())
     }
 
-    /// Why what a function that meets its expressions gives is not known of `arguments`, where
-    /// the pairs of the tables do not say it: three expressions or more of different classes,
-    /// which Polars meets by the supertypes of one after another and casts each to the last, and
-    /// arrays or structs whose width or fields are not all one that is known, which the tables
+    /// Why what a function that finds the supertype of its expressions gives is not known of
+    /// `arguments`, where the pairs of the tables do not say it: three expressions or more of
+    /// different classes, whose supertype Polars finds one after another, casting each to the last,
+    /// and arrays or structs whose width or fields are not all one that is known, which the tables
     /// write as one.
     pub(super) fn meeting_not_known(
         &self,

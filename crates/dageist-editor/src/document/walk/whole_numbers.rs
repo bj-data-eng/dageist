@@ -49,7 +49,8 @@ const fn holds_strictly(dtype: Representative, number: i128) -> bool {
 /// A literal of a comparison of missing values, as the step engine makes it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum Typed {
-    /// An integer given no dtype, which adapts to what it meets.
+    /// An integer literal without an explicit dtype, which takes the dtype of the expression beside
+    /// it.
     UntypedWhole(i64),
     /// A float given no dtype: a 64 bit float.
     UntypedFloat(f64),
@@ -123,12 +124,13 @@ pub(super) fn whole_value(value: &ScalarValue) -> Option<i128> {
 /// literal. It follows `coerce_comparison_literal` of Polars 2.2.0:
 ///
 /// - A literal of 32 or 64 bit floats is read as the number it is, where that number casts to the
-///   float exactly: below 2^24 for 32 bit floats where the column meets them as 32 bit floats, which
-///   the 8 and 16 bit integers do, and below 2^53 otherwise. A float with a non-zero fractional
-///   part, or an integer the column cannot hold, is decided. A number that casts inexactly is kept.
+///   float exactly: below 2^24 for 32 bit floats where the supertype of the column and the literal
+///   is a 32 bit float, as it is for the 8 and 16 bit integers, and below 2^53 otherwise. A float
+///   with a non-zero fractional part, or an integer the column cannot hold, is decided. A number
+///   that casts inexactly is kept.
 /// - A literal of 16 bit floats or of `Boolean`, or of any non-numeric dtype, is kept.
-/// - A literal of integers is decided where the column cannot hold it. It is never for a
-///   column of `UInt128`, which no signed literal meets, and not where it has the dtype of the
+/// - A literal of integers is decided where the column cannot hold it. It is never for a column of
+///   `UInt128`, which has no supertype with a signed literal, and not where it has the dtype of the
 ///   column.
 /// - A literal that is no dtype of its own is the number it is: an integer of a dtype that
 ///   adapts to the column, or a float that is a 64 bit float.

@@ -395,9 +395,9 @@ struct Operand {
     /// it ends a select, a filter or a sort, and does not match it with the typed dtype of the
     /// other table's key where it ends a join's key.
     open: bool,
-    /// Whether it is a number that Polars keeps open as a call that meets it does, which a
-    /// cumulative sum and a fill of nulls settle and an aggregate gives a dtype to, as
-    /// [`ForLookup::Open`] says.
+    /// Whether it is a number that Polars keeps open as a function that finds the supertype of it
+    /// and other expressions does, which a cumulative sum and a fill of nulls settle and an
+    /// aggregate gives a dtype to, as [`ForLookup::Open`] says.
     open_as_met: bool,
     /// Whether it is the values of such a number gathered into one list, or such a list through
     /// the calls that keep a list, which `is_in` looks a value up in: Polars makes the set to look
@@ -488,9 +488,10 @@ struct Around<'a> {
     /// literal without an explicit dtype that begins the expression, or what the calls before the
     /// method keep of it.
     follows_open: bool,
-    /// Whether the value the method follows is a number that Polars keeps open as a call meets it,
-    /// which a cumulative sum settles and a call that meets numeric literals without an explicit
-    /// dtype keeps open, as [`ForLookup::Open`] says.
+    /// Whether the value the method follows is a number that Polars keeps open as a function that
+    /// finds the supertype of it does, which a cumulative sum settles and a function that finds the
+    /// supertype of numeric literals without an explicit dtype keeps open, as [`ForLookup::Open`]
+    /// says.
     follows_open_as_met: bool,
     /// Whether the value the method follows is a numeric literal that Polars keeps without an
     /// explicit dtype at the schema resolution of the call: the literal that begins the expression

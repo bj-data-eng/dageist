@@ -143,9 +143,9 @@ impl Walker<'_> {
         let mut last_end: Option<Ending> = None;
         let mut cur = Cur::Dead;
         let mut start_given: Option<String> = None;
-        // What a function that meets its expressions gives, which is not what the first call itself
-        // says: their supertype, and the unit, the zone and the width that dtype has where the
-        // expressions agree on one.
+        // What a function that finds the supertype of its expressions gives, which is not what the
+        // first call itself says: that supertype, and the unit, the zone and the width it has where
+        // the expressions agree on one.
         let mut start_met: Option<Met> = None;
         let mut start_arguments: Vec<(String, Operand)> = Vec::new();
         match expression.start() {
@@ -222,8 +222,9 @@ impl Walker<'_> {
                 // many values as its widest argument.
                 // A numeric literal without an explicit dtype, alone or through the calls that keep
                 // it open, is not told by the tables, which hold the dtypes of columns: Polars
-                // keeps it open beside what it meets, and meets a `Datetime` with it in none, so
-                // what it meets is left not known where the function meets its expressions (#227).
+                // keeps it open beside the expressions it is combined with, and finds no supertype
+                // of it and a `Datetime`, so the supertype is left not known where the function
+                // finds the supertype of its expressions (#227).
                 let kept_open = |operand: &Operand| meets(start.entry_id()) && operand.open;
                 let given: Vec<(&str, Representative)> = start_arguments
                     .iter()
@@ -414,9 +415,9 @@ impl Walker<'_> {
                         )?;
                     }
                 }
-                // The tables measured what a call that meets its expressions gives on one dtype of
-                // a class, and the unit, the zone and the precision of what it is given decide it
-                // in full.
+                // The tables measured what a function that finds the supertype of its expressions
+                // gives on one dtype of a class, and the unit, the zone and the precision of what
+                // it is given decide it in full.
                 let exact = match &verdict {
                     Verdict::Allowed(allowance) if meets(start.entry_id()) => self
                         .gathered_dtype(start.entry_id(), &start_arguments)
@@ -2003,9 +2004,9 @@ impl Walker<'_> {
             None => chosen,
         };
         let verdict = allowed::offer(entry, &place, &chosen, self.questions)?;
-        // A call that meets two lists gives a list whose elements have the unit, the zone or the
-        // precision of what it meets, which the class the tables measured does not say: the class
-        // is all that is known of it.
+        // A call that finds the supertype of two lists gives a list whose inner dtype has the unit,
+        // the zone or the precision of that supertype, which the class the tables measured does not
+        // say: the class is all that is known of it.
         let verdict = match verdict {
             Verdict::Allowed(allowance) if is_a_meeting_of_lists(entry.id().as_str()) => {
                 let class_alone = allowance.result().and_then(|result| {
@@ -2043,10 +2044,11 @@ impl Walker<'_> {
             }
             Verdict::Allowed(allowance) => allowance,
         };
-        // Arrays that meet and give an array, or that one is looked up in, or that are joined into a
-        // list or multiplied, are of one width, which is known: Polars refuses a sum of arrays of two
-        // widths or to look one up in the other, and gives a list where it fills one with the other.
-        // What an array is partitioned or sorted by does not meet it.
+        // Arrays that are cast to a supertype and give an array, or that one is looked up in, or
+        // that are joined into a list or multiplied, are of one width, which is known: Polars
+        // refuses a sum of arrays of two widths or to look one up in the other, and gives a list
+        // where it fills one with the other. What an array is partitioned or sorted by is not cast
+        // to a supertype with it.
         // An array of only nulls that `concat` joins as an operand is a null for each of its
         // elements, whatever its width, which Polars takes beside an array of any width. As the
         // array the call follows it is the width it is: Polars refuses it beside an array of
@@ -2352,8 +2354,8 @@ impl Walker<'_> {
                         values.push(statement_class);
                         widths.push(statement.and_then(|operand| operand.width));
                         structs.push(self.fields_of(statement.as_ref()));
-                        // Structs of other fields that are the values of a condition meet as
-                        // Polars casts them, which it refuses or not by what the fields are.
+                        // Structs of other fields that are the values of a condition are cast to
+                        // their supertype, which Polars refuses or not by what the fields are.
                         if structs_of_other_fields(&values, &structs) {
                             known = false;
                             *last_end = Some(Ending::NotKnown(Unknown::StructsOfOtherFieldsMeet));
@@ -2473,8 +2475,8 @@ fn holds_an_array(dtype: &Dtype) -> bool {
     }
 }
 
-/// Whether the method joins two lists, or meets their elements as sets, and gives a list of what it
-/// meets: `list.concat` and the four set methods of lists.
+/// Whether the method joins two lists, or treats their elements as sets, and gives a list whose
+/// inner dtype is the supertype of theirs: `list.concat` and the four set methods of lists.
 fn is_a_meeting_of_lists(entry: &str) -> bool {
     matches!(
         entry,

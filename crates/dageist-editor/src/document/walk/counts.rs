@@ -468,7 +468,7 @@ pub(super) fn cut_below_nothing(
 /// is a literal: Polars reads it as a non-negative integer, as it casts it to an unsigned integer
 /// of 64 bits, and refuses one that is null, negative, no number, or a string that is no such
 /// integer, whatever the values and the dtype of the column are. A float is truncated toward zero,
-/// so that a float above -1 is read as zero, and one from 2^64 up is cast to null. Its
+/// so that a negative float above -1 is read as `0`, and one from 2^64 up is cast to null. Its
 /// streaming engine panics where its in-memory engine refuses.
 pub(super) fn extension_count_unreadable(
     link: &Call,

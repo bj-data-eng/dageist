@@ -11,14 +11,14 @@ use dageist_engine_contract::{
 };
 use std::borrow::Cow;
 
-/// What a function that meets its expressions gives: the class of their supertype, and the unit,
-/// the zone and the width that class has where the expressions that are of it agree on one, which
-/// the pairs of the dtype table do not say, as they hold one example of a class.
+/// What a function that finds the supertype of its expressions gives: the class of their supertype,
+/// and the unit, the zone and the width that class has where the expressions that are of it agree
+/// on one, which the pairs of the dtype table do not say, as they hold one example of a class.
 pub(super) struct Met {
     /// The class of their supertype.
     pub(super) class: Representative,
     /// The unit of a `Datetime` or a `Duration`: the coarsest of the expressions that are of the
-    /// class, as Polars meets them, where all of them have one that is known.
+    /// class, as Polars finds their supertype, where all of them have one that is known.
     pub(super) unit: Option<TimeUnit>,
     /// The zone of a `Datetime`, where it is naive or the `Datetime` values among them are in one
     /// zone.
@@ -49,14 +49,14 @@ fn coarsest(units: impl Iterator<Item = Option<TimeUnit>>) -> Option<TimeUnit> {
     found
 }
 
-/// How a function that gathers expressions wraps what it meets.
+/// How a function that gathers expressions wraps their supertype.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Wrapped {
-    /// It gives what it meets.
+    /// It gives their supertype.
     Not,
-    /// It gives a list of what it meets.
+    /// It gives a list whose inner dtype is their supertype.
     InAList,
-    /// It gives an array of what it meets.
+    /// It gives an array whose inner dtype is their supertype.
     InAnArray,
 }
 
@@ -77,9 +77,10 @@ impl Met {
             basis,
             Representative::Datetime | Representative::DatetimeZoned | Representative::Duration
         );
-        // What is gathered into a list or an array is met by the dtypes of its values, which the
-        // walk follows where every one of them is the element: a value that is itself a list or
-        // an array has a unit, a zone and a precision it does not carry.
+        // The inner dtype of what is gathered into a list or an array is the supertype of the
+        // dtypes of its values, which the walk follows where every one of them is the inner dtype:
+        // a value that is itself a list or an array has a unit, a zone and a precision it does not
+        // carry.
         let followed = wrapped == Wrapped::Not
             || arguments
                 .iter()
@@ -109,8 +110,9 @@ impl Met {
         })
     }
 
-    /// How `function` wraps what it meets, and the class that its unit, zone and precision are
-    /// read of: the element of a list or an array that is gathered, and the class itself otherwise.
+    /// How `function` wraps the supertype of its expressions, and the class that its unit, zone and
+    /// precision are read of: the inner dtype of a list or an array that is gathered, and the class
+    /// itself otherwise.
     fn wrapping(function: &str, class: Representative) -> (Wrapped, Representative) {
         match (function, class) {
             ("polars.concat_list", Representative::List(inner)) => {
@@ -238,8 +240,8 @@ impl Met {
         }
     }
 
-    /// The decimal of the elements of a list or an array of decimals, which Polars gathers of
-    /// the decimal they all are, or, of a list, meets as it meets decimals.
+    /// The decimal of the inner dtype of a list or an array of decimals, which Polars gathers of
+    /// the decimal they all are, or, of a list, finds as it finds the supertype of decimals.
     fn decimal_of_a_list(function: &str, arguments: &[(String, Operand)]) -> Option<Dtype> {
         if function == "polars.concat_list" {
             return Self::decimal("polars.coalesce", arguments);
@@ -500,7 +502,7 @@ pub(super) fn range_class(
             .find(|(given, _)| given == name)
             .and_then(|(_, operand)| operand.dtype)
     };
-    // A numeric literal without an explicit dtype takes the one it is met with.
+    // A numeric literal without an explicit dtype takes the dtype of the expression beside it.
     let is_a_number = |name: &str| {
         arguments.iter().any(|(given, operand)| {
             given == name
@@ -676,10 +678,10 @@ impl Walker<'_> {
         };
         entry.parameters().iter().find_map(|parameter| {
             let own = zone_of(parameter.name())?;
-            // An operand is met with the value it follows, as a comparison, a difference, a fill and
-            // the bounds of an interval are; a parameter that shares a dtype with another is met with
-            // that one, as the default of a replacement is with its new values, and the value it
-            // follows is no matter.
+            // An operand is cast to a supertype with the value it follows, as a comparison, a
+            // difference, a fill and the bounds of an interval are; a parameter that shares a dtype
+            // with another is cast to a supertype with that one, as the default of a replacement is
+            // with its new values, and the value it follows is no matter.
             if matches!(parameter.role(), Role::Operand | Role::Filler)
                 && let Some(clash) = differ(receiver, Some(own))
             {
@@ -691,8 +693,8 @@ impl Walker<'_> {
     }
 
     /// The names of two zones of the values a condition has when this method gives it a value after
-    /// the first, where both are known and they differ: Polars finds no dtype that the `Datetime`
-    /// values of two zones have in common, and meets the values where it works out the schema, so a
+    /// the first, where both are known and they differ: Polars finds no supertype of `Datetime`
+    /// values of two zones, and casts the values to their supertype at schema resolution, so a
     /// `then` of an expression is refused as an `otherwise` is, and a condition that has none is
     /// refused too.
     pub(super) fn condition_zone_clash(
