@@ -1,47 +1,47 @@
 //! The rules that read a literal's value or dtype, each crossed with every literal a document can
 //! write and every class of column it meets, with Polars as the judge.
 //!
-//! A rule reads a literal where Polars treats a number typed without a dtype differently from a
-//! column or a typed literal: it adapts to the dtype of the value it meets, or is cast to it
-//! strictly, or is read as a count or as a share. The literals worth crossing are those at the
-//! edges of the classes, and those written as another kind than the dtype they are given, which
-//! the step engine casts strictly before Polars sees them.
+//! A rule reads a literal where Polars treats a numeric literal without an explicit dtype
+//! differently from a column or a typed literal: it adapts to the dtype of the value it meets, or
+//! is cast to it strictly, or is read as a count or as a share. The literals worth crossing are
+//! those at the edges of the classes, and those written as another literal kind than the dtype they
+//! are given, which the engine casts strictly before Polars sees them.
 //!
-//! Every axis is the catalogue's or the world's: the parameters are every expression parameter of
-//! a method that reads one by its role ([`axes::literal_parameters`]), each given the literal on
+//! Every axis is the catalogue's or the world's: the parameters are every expression parameter of a
+//! method that reads one by its role ([`axes::literal_parameters`]), each given the literal on
 //! either side of the column ([`axes::orders`]); the columns are one of each class the tables
 //! measure; the literals are every value at the edges of every class ([`literals::every_value`])
 //! with every dtype a literal is given ([`literals::dtype_words`]); a quick run keeps one value in
-//! several of each kind and one dtype of each kind of class. The grids of the literals by
-//! their role and of the comparisons ask Polars of the schema, and of the rows where the walk
-//! refuses. Focused grids cover one-bound clips and shifts and slices with their default
-//! arguments. The grids of literals by their role, comparisons, comparisons in a condition with
-//! equal branches, clips and shifts are asked the rows of every cell too, and run with the rest
-//! of the grids; to run them alone at quick scale:
+//! several of each literal kind and one dtype of each kind (`Column::kind`) of class. The grids of
+//! the literals by their role and of the comparisons ask Polars of the schema, and of the rows
+//! where the walk refuses. Focused grids cover one-bound clips and shifts and slices with their
+//! default arguments. The grids of literals by their role, comparisons, comparisons in a condition
+//! with equal branches, clips and shifts are asked the rows of every cell too, and run with the
+//! rest of the grids; to run them alone at quick scale:
 //!
 //! ```sh
 //! DAGEIST_GRID_SCALE=quick cargo test --offline --locked -p dageist-polars-fuzz --test grids \
 //!     literal::at_the_rows -- --nocapture --test-threads 1
 //! ```
 //!
-//! What the axes leave out, and why: a count of `extend_constant` that Polars reads, from nothing to
+//! What the axes leave out, and why: a count of `extend_constant` that Polars reads, from zero to
 //! below 2^64, and that is more than 70,000 values, whether the case writes it or calculates it,
 //! and a count that calculates where the rows are a group's or a window's. Polars builds the column
 //! of the count at once and refuses no size first, so every case a grid asks is made by `Case`,
 //! which reads each count of `extend_constant` before the case is asked
 //! ([`dageist_polars_fuzz::extension::past_what_is_asked`]): a number the count writes that is past
-//! the bound holds the case back wherever it stands; a count that calls more than a literal holds it
-//! back where the document has a group by, a `pivot`, an `over` or an `element`, whatever it
+//! the bound holds the case back wherever it stands; a count that calls more than a literal holds
+//! it back where the document has a group by, a `pivot`, an `over` or an `element`, whatever it
 //! would be, for its value is that of the rows of each group or window; and any other count that
 //! calls more is asked of Polars alone in a `select` of the same rows, those inside it first. A
 //! cell held back is unbuildable. The grids of the literals by their role (at both depths), of the
-//! counts and of a number beside a moment cross `extend_constant`'s count with the edges of every
+//! counts and of a number beside a datetime cross `extend_constant`'s count with the edges of every
 //! class and name those cells with a line; the grids of the lengths bound the count on their axis,
 //! and no other grid gives `extend_constant` a count past 70,000. A count that Polars cannot read,
-//! one below nothing, a null, a text that is no number, or of 2^64 and past, is refused before any
-//! value is made and is asked, as is a count that Polars refuses alone: the grid of the counts holds
-//! the rule's bound at 2^64 with a float of 2^64 and past, and what the walk allows below it is
-//! asked only up to 70,000.
+//! a negative one, a null, a string that is no number, or of 2^64 and past, is refused before any
+//! value is made and is asked, as is a count that Polars refuses alone: the grid of the counts
+//! holds the rule's bound at 2^64 with a float of 2^64 and past, and what the walk allows below it
+//! is asked only up to 70,000.
 //!
 //! A line of a test that names cells says why the walk and Polars part there; a reason that ends in
 //! an issue is a difference this repository has not settled, and one that names a Polars bug
@@ -60,8 +60,8 @@ use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::world::{Column, World};
 use serde_json::{Map, Value, json};
 
-/// One column of each class the tables measure. A class they read as another, a list or an array
-/// of another element, is left out: the grid holds the column of the class that stands for it.
+/// One column of each class the tables measure. A class they read as another, a list or an array of
+/// another inner dtype, is left out: the grid holds the column of the class that stands for it.
 fn columns() -> Choices<Column> {
     World::get().classes("column").keep_unless(|_, column| {
         let class = column.class.expect("a column of a class");
@@ -74,7 +74,7 @@ fn columns() -> Choices<Column> {
     })
 }
 
-/// The kind of class of a column.
+/// The kind (`Column::kind`) of class of a column.
 fn kind_of(column: &Column) -> &'static str {
     axes::kind_of_class(column.class.expect("a column of a class"))
 }
@@ -221,7 +221,7 @@ fn default_argument_values() -> Choices<Written> {
     })
 }
 
-/// The earlier cut and temporal join grids crossed only numbers and text.
+/// The earlier slice and temporal join grids crossed only numbers and strings.
 fn numeric_and_text_values() -> Choices<Written> {
     default_argument_values().keep_unless(|_, value| {
         matches!(value, Written::Flag(_) | Written::Null)
@@ -283,7 +283,7 @@ fn slice_with_default_length_or_offset_one() -> Verdicts<dageist_polars_fuzz::ju
     })
 }
 
-/// The parameters that are a count or a length, which Polars reads when the rows run.
+/// The parameters that are a count or a length, which Polars reads at execution.
 fn counts() -> Choices<Param> {
     axes::literal_parameters("parameter").keep_unless(|_, param| {
         (!param.role().is_a_count()).then(|| "Polars reads it before the rows run".to_owned())
@@ -291,7 +291,7 @@ fn counts() -> Choices<Param> {
 }
 
 /// The grid of the counts and the lengths, asked the rows of every cell. A count is read the same
-/// after a column of any class, so the column is the one of 64-bit whole numbers.
+/// after a column of any class, so the column is the one of `Int64`.
 fn count_grid() -> Verdicts<dageist_polars_fuzz::judge::Outcome> {
     let columns = columns().keep_unless(|label, _| {
         (label != "Int64").then(|| {
@@ -310,16 +310,16 @@ fn count_grid() -> Verdicts<dageist_polars_fuzz::judge::Outcome> {
     grid.judge(|point| question.judge(given_case(point)))
 }
 
-/// The grid of a number typed without a dtype beside a date, a moment, a length of time or a time
-/// of day, asked the rows of every cell.
+/// The grid of a numeric literal without an explicit dtype beside a date, a datetime, a duration or
+/// a time, asked the rows of every cell.
 fn moment_grid() -> Verdicts<dageist_polars_fuzz::judge::Outcome> {
     let columns = columns().keep_unless(|_, column| {
-        (kind_of(column) != "moment").then(|| "no date, moment, length of time or time".to_owned())
+        (kind_of(column) != "moment").then(|| "no date, datetime, duration or time".to_owned())
     });
     let words = literals::dtype_words().keep_unless(|label, _| {
         (label != "none").then(|| {
-            "a number given a dtype is one Polars gives that dtype; only one typed without a \
-             dtype is given none beside a moment"
+            "a number given a dtype is one Polars gives that dtype; only one without an explicit \
+             dtype is given no dtype beside a datetime"
                 .to_owned()
         })
     });
@@ -347,8 +347,8 @@ struct Compared {
     place: Option<Context>,
 }
 
-/// The places that read a predicate: a filter, a group's `having` and a condition's predicate in a
-/// select.
+/// The contexts that read a predicate: a filter, a group's `having` and a condition's predicate in
+/// a select.
 fn predicate_places() -> Choices<Context> {
     places::places("place").keep_unless(|_, context| {
         let reads = matches!(
@@ -451,9 +451,9 @@ fn same_branch_comparison_grid(depth: Depth) -> Verdicts<dageist_polars_fuzz::ju
 }
 
 // ---------------------------------------------------------------------------
-// Whole numbers typed into a parameter that is no expression
+// Integer literals given to a parameter that is no expression
 
-/// A whole number typed into a parameter that takes one, of a step or of a method.
+/// An integer literal given to a parameter that takes one, of a step or of a method.
 #[derive(Default)]
 struct Counted {
     param: Option<Param>,
@@ -461,8 +461,8 @@ struct Counted {
     length_one: bool,
 }
 
-/// Every parameter of a step of the list or of a method of an expression that takes a whole
-/// number typed in, and no expression.
+/// Every parameter of a step of the list or of a method of an expression that takes an integer
+/// literal, and no expression.
 fn integer_parameters() -> Choices<Param> {
     let mut axis = Choices::new("parameter");
     for entry in dageist_catalog::entries() {
@@ -487,7 +487,7 @@ fn integer_parameters() -> Choices<Param> {
 fn counted_case(point: &Counted) -> Result<Case, String> {
     let param = point.param.as_ref().expect("a parameter");
     let number = point.number.as_ref().expect("a number");
-    // A call that gives a struct of text makes a field for each piece it is told to make.
+    // A call that gives a struct of strings makes a field for each part it is told to make.
     if number.is_at_least(1e6)
         && axes::gives_after(param.entry, Representative::String) == Some(Representative::Struct)
     {
@@ -538,8 +538,8 @@ fn counted_case(point: &Counted) -> Result<Case, String> {
 }
 
 fn counted_grid() -> Verdicts<dageist_polars_fuzz::judge::Outcome> {
-    // The document reads a whole number there and no other kind, so the floats and the texts the
-    // other grids cross are not cells of this one.
+    // The document reads an integer there and no other literal kind, so the floats and the strings
+    // the other grids cross are not cells of this one.
     let grid = Grid::<Counted>::new("literal-integers")
         .axis(integer_parameters(), |point, param| {
             point.param = Some(*param)
@@ -555,7 +555,7 @@ fn counted_grid() -> Verdicts<dageist_polars_fuzz::judge::Outcome> {
 }
 
 // ---------------------------------------------------------------------------
-// The parts of a function typed in, in a join's key
+// The parts of a function of literals, in a join's key
 
 /// A function given the literal as one of its parts, as a join's key.
 #[derive(Default)]
@@ -564,7 +564,7 @@ struct Made {
     literal: Literal,
 }
 
-/// Every expression parameter of a function that starts an expression.
+/// Every expression parameter of a function that begins an expression.
 fn function_parts() -> Choices<Param> {
     let mut axis = Choices::new("part");
     for entry in dageist_catalog::entries()
@@ -665,44 +665,42 @@ fn temporal_function_against_column_grid() -> Verdicts<dageist_polars_fuzz::judg
 // The lines
 
 /// The cells whose literal the catalogue cannot build: Python's `lit` casts the value to the dtype
-/// it is given strictly, so a value that does not fit, a text that is no number of the dtype or a
-/// text given `Boolean` is refused when the step is built, with Polars' words for the cast, before
-/// the walk is asked, and every step that holds it is refused the same. A float with a fraction
-/// given to whole numbers is cut, and is no such value.
+/// it is given strictly, so a value that does not fit, a string that is no number of the dtype or a
+/// string given `Boolean` is refused when the step is built, with Polars' words for the cast,
+/// before the walk is asked, and every step that holds it is refused the same. A float with a
+/// fraction given an integer dtype is truncated, and is no such value.
 fn known_casts() -> Vec<Known<Kind>> {
     vec![
         Known::new(
             Kind::BuildRefusesOnly,
             Pattern::new(),
-            "the value does not cast to the dtype it is given: a whole number past its edges, a \
-             text that is no number of it, a text given Boolean, a float that overflows it. The \
-             step engine refuses the step when it builds the literal, as Python's lit does, and \
-             the walk allows it, though it could foretell it by casting the value as the \
-             catalogue does (#225)",
+            "the value does not cast to the dtype it is given: an integer past its edges, a string \
+             that is no number of it, a string given Boolean, a float that overflows it. The \
+             engine refuses the step when it builds the literal, as Python's lit does, and the \
+             walk allows it, though it could foretell it by casting the value as the catalogue \
+             does (#225)",
         )
         .saying_one_of(&["conversion from `", "casting from ", "cannot cast "]),
     ]
 }
 
-/// The whole numbers typed in that the catalogue, Polars or the rows refuse and the walk does not
-/// read.
+/// The integer literals that the catalogue, Polars or the rows refuse and the walk does not read.
 fn known_integers() -> Vec<Known<Kind>> {
     vec![
         Known::new(
             Kind::BuildRefusesOnly,
             Pattern::new(),
-            "the catalogue holds a whole number typed in to the range the parameter of Python's \
-             binding takes, a count or a place below nothing or past an index of 32 bits, and \
-             refuses one outside it when it builds the step, as Python does; the walk reads no \
-             value typed in (#259)",
+            "the catalogue holds an integer literal to the range the parameter of Python's binding \
+             takes, a count or an index that is negative or past an index of 32 bits, and refuses \
+             one outside it when it builds the step, as Python does; the walk reads no literal's \
+             value (#259)",
         )
         .saying("takes an integer `"),
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().is("parameter", "Expr.round_sig_figs(digits)"),
-            "Polars rounds to one significant figure at least and refuses fewer when the rows \
-             run, where the catalogue takes any whole number of 32 bits and the walk allows \
-             it (#259)",
+            "Polars rounds to one significant figure at least and refuses fewer at execution, \
+             where the catalogue takes any `Int32` and the walk allows it (#259)",
         )
         .saying("digits must be an integer >="),
         Known::new(
@@ -715,7 +713,7 @@ fn known_integers() -> Vec<Known<Kind>> {
         Known::new(
             Kind::Unbuildable,
             Pattern::new(),
-            "a call that splits text into a struct makes a field for each piece it is told to \
+            "a call that splits a string into a struct makes a field for each part it is told to \
              make, so a count above what memory holds is no cell to run",
         )
         .saying("Polars never ends: it makes a struct"),
@@ -743,13 +741,13 @@ fn known_integers() -> Vec<Known<Kind>> {
                     "Expr.rolling_var_by(",
                 ],
             ),
-            "the window of a method that follows a key is a count of rows (2i) where the key is a \
-             whole number and a length of time (2d) where it is a date or a moment, and the filler \
-             gives every call the length 1d and, for the column of whole numbers, a whole number \
-             typed in without a dtype as the key, which Polars reads as a whole number of 32 bits \
-             and refuses the length beside; the walk leaves the dtype of such a key not known and \
-             does not tell the kind of window from it, as it does for a key that is a column of a \
-             known class, which the grids of the rolling methods hold (#374)",
+            "the window of a method that follows a key is a count of rows (2i) where the key is an \
+             integer and a duration (2d) where it is a date or a datetime, and the filler gives \
+             every call the duration 1d and, for the column of integers, an integer literal \
+             without an explicit dtype as the key, which Polars infers as `Int32` and refuses the \
+             duration beside; the walk leaves the dtype of such a key not known and does not tell \
+             the window's dtype from it, as it does for a key that is a column of a known class, \
+             which the grids of the rolling methods hold (#374)",
         )
         .saying("duration must be a parsed integer"),
         Known::new(
@@ -764,7 +762,7 @@ fn known_integers() -> Vec<Known<Kind>> {
     ]
 }
 
-/// The cells of a function of numbers typed in, as a join's key, where the walk and Polars part.
+/// The cells of a function of numeric literals, as a join's key, where the walk and Polars part.
 fn known_function_parts() -> Vec<Known<Kind>> {
     let mut known = vec![
         Known::new(
@@ -774,8 +772,7 @@ fn known_function_parts() -> Vec<Known<Kind>> {
                 .is("dtype", "Duration(us)")
                 .is("value", "null"),
             "from_epoch of a typed null duration gives a null datetime and works as a join key. \
-             The table measured a column of durations, which fails the cast when the rows run \
-             (#228)",
+             The table measured a column of durations, which fails the cast at execution (#228)",
         )
         .saying(
             "tables of Polars at Rows: casting from Duration('μs') to Datetime('μs') not supported",
@@ -788,7 +785,7 @@ fn known_function_parts() -> Vec<Known<Kind>> {
 }
 
 /// The methods that give a column of another length, `append` and `extend_constant`, each parameter
-/// held to the literal typed in beside the column of a class, on the plan and on the rows.
+/// held to the literal beside the column of a class, at schema resolution and at execution.
 fn known_length_methods() -> Vec<Known<Kind>> {
     const NESTED: [&str; 4] = [
         "Array(Int64, 2)",
@@ -802,10 +799,9 @@ fn known_length_methods() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("parameter", "Expr.append(other)")
                 .is("dtype", "none"),
-            "the other values of an append are a number typed in without a dtype, which Polars \
-             cannot meet with a date, a moment, a time of day, a length of time or a nested \
-             column, and the walk gives such a number no class to meet them with, so it allows \
-             it (#227)",
+            "the other values of an append are a numeric literal without an explicit dtype, which \
+             Polars cannot meet with a date, a datetime, a time, a duration or a nested column, \
+             and the walk gives such a number no class to meet them with, so it allows it (#227)",
         )
         .saying_one_of(&[
             "invalid or ambiguous dtypes",
@@ -821,16 +817,16 @@ fn known_length_methods() -> Vec<Known<Kind>> {
                 .is("column", "String")
                 .one_of("dtype", ["Datetime(us)", "Datetime(us, UTC)"])
                 .is("value", "-9223372036854775808"),
-            "Polars panics where it formats a moment at the edge of the whole numbers of 64 bits \
-             to meet a text (#292)",
+            "Polars panics where it formats a datetime at the edge of `Int64` to meet a string \
+             (#292)",
         )
         .saying("invalid or out-of-range datetime"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("parameter", "Expr.extend_constant(n)"),
-            "Polars' streaming engine reads a text of a number with a fraction, or of minus \
-             nothing, as a count where its in-memory engine refuses it as a text that is no \
-             whole number of values; the walk follows the in-memory engine (#292)",
+            "Polars' streaming engine reads a string of a float, or of minus zero, as a count \
+             where its in-memory engine refuses it as a string that is no integer count of values; \
+             the walk follows the in-memory engine (#292)",
         )
         .saying("rule range-is-valid"),
         Known::new(
@@ -842,9 +838,9 @@ fn known_length_methods() -> Vec<Known<Kind>> {
                     ["Expr.extend_constant(n)", "Expr.extend_constant(value)"],
                 )
                 .is("order", "the column first"),
-            "Polars casts the value that extend_constant adds to the list, the array or the \
-             struct it follows, which it cannot do for a number or a text, and refuses it when the \
-             rows run, which the walk allows (#370)",
+            "Polars casts the value that extend_constant adds to the list, the array or the struct \
+             it follows, which it cannot do for a number or a string, and refuses it at execution, \
+             which the walk allows (#370)",
         )
         .saying_one_of(&[
             "to list type is not supported",
@@ -858,16 +854,16 @@ fn known_length_methods() -> Vec<Known<Kind>> {
                 .is("parameter", "Expr.extend_constant(value)")
                 .is("dtype", "none"),
             "Polars casts the value that extend_constant adds to the decimal it follows strictly \
-             and refuses a number with more digits than its precision holds when the rows run, \
-             which the walk does not read (#225)",
+             and refuses a number with more digits than its precision holds at execution, which \
+             the walk does not read (#225)",
         )
         .saying("decimal precision"),
     ]
 }
 
-/// The functions that meet the expressions they are given, each part held to the number typed in
-/// beside it: the walk gives a number typed without a dtype no class to meet a date with, and says
-/// it cannot tell where Polars refuses.
+/// The functions that meet the expressions they are given, each part held to the numeric literal
+/// beside it: the walk gives a numeric literal without an explicit dtype no class to meet a date
+/// with, and says it cannot tell where Polars refuses.
 fn known_meeting_function_parts() -> Vec<Known<Kind>> {
     const MEETING: [&str; 10] = [
         "polars.all_horizontal(exprs)",
@@ -885,32 +881,32 @@ fn known_meeting_function_parts() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().one_of("part", MEETING).is("value", "null"),
-            "Polars converts a typed null without casting any value, to a flag or to text, where \
-             the tables measure the unsupported conversion of the non-null values of the dtype \
+            "Polars gives a typed null a Boolean or a string dtype without casting any value, \
+             where the tables measure the unsupported cast of the non-null values of the dtype \
              (#228)",
         )
         .saying("casting from "),
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().one_of("part", MEETING),
-            "the other expression of the call is a number typed in without a dtype, which Polars \
-             cannot meet with a date, a moment, a time of day or a length of time (\"invalid or \
-             ambiguous dtypes\"), or cast to text for a length of time, and the walk gives such a \
+            "the other expression of the call is a numeric literal without an explicit dtype, \
+             which Polars cannot meet with a date, a datetime, a time or a duration (\"invalid or \
+             ambiguous dtypes\"), or cast to a string for a duration, and the walk gives such a \
              number no class to meet them with, so it cannot tell and allows it (#227)",
         )
         .saying_one_of(&["invalid or ambiguous dtypes", "casting from Duration"]),
         Known::new(
             Kind::PolarsPanicked,
             Pattern::new().one_of("part", MEETING),
-            "Polars panics where a date typed in is past the dates it holds, or a moment at the \
-             edge of the whole numbers of 64 bits is formatted, when it makes the value to meet \
-             what is beside it (#292)",
+            "Polars panics where a date literal is out of the range of `Date`, or a datetime at \
+             the edge of `Int64` is formatted, when it makes the value to meet what is beside it \
+             (#292)",
         )
         .saying_one_of(&["out-of-range date", "invalid or out-of-range datetime"]),
     ]
 }
 
-/// The statistics of two expressions, each part held to the number typed in beside it.
+/// The statistics of two expressions, each part held to the numeric literal beside it.
 fn known_pair_function_parts() -> Vec<Known<Kind>> {
     const STATISTICS: [&str; 4] = [
         "polars.corr(a)",
@@ -937,8 +933,8 @@ fn known_pair_function_parts() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().one_of("part", STATISTICS),
-            "the other expression of the call is a number typed in without a dtype, which Polars \
-             cannot meet with a date, a moment, a time of day or a length of time (\"invalid or \
+            "the other expression of the call is a numeric literal without an explicit dtype, \
+             which Polars cannot meet with a date, a datetime, a time or a duration (\"invalid or \
              ambiguous dtypes\"), and the walk gives such a number no class to meet them with, so \
              it cannot tell and allows it (#227)",
         )
@@ -946,7 +942,7 @@ fn known_pair_function_parts() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsPanicked,
             Pattern::new().one_of("part", STATISTICS),
-            "Polars panics where a date typed in is past the dates it holds, when it makes the \
+            "Polars panics where a date literal is out of the range of `Date`, when it makes the \
              value to meet what is beside it (#292)",
         )
         .saying("out-of-range date"),
@@ -958,17 +954,17 @@ fn known_datetime_function_parts() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().starts("part", "polars.datetime("),
-            "a part of a moment past what the calendar holds makes no moment, so Polars keeps \
+            "a part of a datetime past what the calendar holds makes no datetime, so Polars keeps \
              the call and does not fold it, which the document does not decide: the walk takes \
-             every number typed in as a part that folds",
+             every numeric literal as a part that folds",
         )
         .saying("rule folded-function-is-no-join-key"),
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().starts("part", "polars.datetime("),
-            "Polars casts a text of a number given String, and a flag, to the part it stands for \
-             and folds the call, which a join's key may not hold; the walk takes only a number \
-             typed in as a part that folds (#259)",
+            "Polars casts a string of a number given String, and a Boolean, to the part it stands \
+             for and folds the call, which a join's key may not hold; the walk takes only a \
+             numeric literal as a part that folds (#259)",
         )
         .saying("'alias' is not allowed in a join key"),
     ];
@@ -978,8 +974,8 @@ fn known_datetime_function_parts() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::PolarsPanicked,
                 Pattern::new().starts("part", "polars.datetime("),
-                "Polars panics in a debug build where the parts of a moment overflow when they \
-                 are made into its count of the unit: a check of the debug build, which the \
+                "Polars panics in a debug build where the parts of a datetime overflow when they \
+                 are made into its count of the time unit: a check of the debug build, which the \
                  release builds do not make",
             )
             .saying("attempt to multiply with overflow"),
@@ -988,16 +984,16 @@ fn known_datetime_function_parts() -> Vec<Known<Kind>> {
     known
 }
 
-/// A count or a length typed in, which Polars reads when the rows run and the walk does not read.
+/// A literal count or length, which Polars reads at execution and the walk does not read.
 fn known_counts() -> Vec<Known<Kind>> {
     vec![
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().is("order", "the column first"),
-            "Polars reads the count of top_k, bottom_k and shift as a whole number that fits an \
-             index and is no null, and casts the count of diff and the length of a slice to a \
-             whole number strictly, when the rows run, and refuses a float, a text, a null or a \
-             number beyond them; the walk reads no value of a count (#229)",
+            "Polars reads the count of top_k, bottom_k and shift as an integer that fits an index \
+             and is no null, and casts the count of diff and the length of a slice to an integer \
+             strictly, at execution, and refuses a float, a string, a null or a number beyond \
+             them; the walk reads no value of a count (#229)",
         )
         .saying_one_of(&[
             "invalid value of 'k' in top_k",
@@ -1010,8 +1006,8 @@ fn known_counts() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("order", "the column first")
                 .is("parameter", "Expr.get(index)"),
-            "Polars reads the place `get` reads as a whole number when the rows run and refuses a \
-             float, a text or a null of no dtype; the walk reads no value of a place (#229)",
+            "Polars reads the index `get` reads as an integer at execution and refuses a float, a \
+             string or a null of the dtype `Null`; the walk reads no value of an index (#229)",
         )
         .saying("expected integers as index"),
         Known::new(
@@ -1019,9 +1015,9 @@ fn known_counts() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("order", "the column first")
                 .is("parameter", "Expr.get(index)"),
-            "a place past the values the table holds is refused when the rows run, as the place of \
-             `gather` is, unless `null_on_oob` is true: the data decide, and the walk reads no \
-             value of a place",
+            "an index out of bounds of the values the table holds is refused at execution, as the \
+             index of `gather` is, unless `null_on_oob` is true: the data decide, and the walk \
+             reads no value of an index",
         )
         .saying_one_of(&[
             "gather indices are out of bounds",
@@ -1037,36 +1033,37 @@ fn known_counts() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("value", "null"),
-            "the table of the schema refuses a conversion of a whole number to the dtype Null, \
-             which the null given as the count, the fill, the share or the value is, where Polars \
-             folds it (#228)",
+            "the table of the schema refuses a cast of an integer to the dtype Null, which the \
+             null given as the count, the fill, the share or the value is, where Polars folds it \
+             (#228)",
         )
         .saying("to `null` failed"),
         Known::new(
             Kind::Unbuildable,
             Pattern::new(),
-            "Polars never ends: it pads a text to the length it is given, so a length of millions \
-             of characters is no cell to run within a cell's deadline",
+            "Polars never ends: it pads a string to the length it is given, so a length of \
+             millions of characters is no cell to run within a cell's deadline",
         )
         .saying("Polars never ends: it pads"),
     ]
 }
 
-/// A width of `str.zfill` that a whole dtype reads as a number past what Polars writes the zeros of.
+/// A width of `str.zfill` that an integer dtype reads as a number past what Polars writes the zeros
+/// of.
 fn known_zfill_width_built() -> Known<Kind> {
     Known::new(
         Kind::BuildRefusesOnly,
         Pattern::new().is("parameter", "Expr.str.zfill(length)"),
-        "the builder of str.zfill refuses a width past the 65,535 characters Polars writes the zeros \
-         of, which it panics on, as it builds the literal, however it was written: a whole number, a \
-         float or a text that a whole dtype reads as a number past it, where the walk reads only a \
-         whole number written out with no dtype",
+        "the builder of str.zfill refuses a width past the 65,535 characters Polars writes the \
+         zeros of, which it panics on, as it builds the literal, however it was written: an \
+         integer, a float or a string that an integer dtype reads as a number past it, where the \
+         walk reads only an integer literal without an explicit dtype",
     )
     .saying("`str.zfill` takes a `length` of at most")
 }
 
-/// The overflows of the arithmetic Polars does with a value typed in, which a debug build checks
-/// and panics on, and the release builds the application runs do not.
+/// The overflows of the arithmetic Polars does with a literal, which a debug build checks and
+/// panics on, and the release builds the application runs do not.
 fn known_overflows() -> Vec<Known<Kind>> {
     if !cfg!(debug_assertions) {
         return Vec::new();
@@ -1075,8 +1072,8 @@ fn known_overflows() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsPanicked,
             Pattern::new(),
-            "Polars panics in a debug build where the arithmetic it does with a value typed in \
-             overflows: a check that only a debug build makes, which a release build does not",
+            "Polars panics in a debug build where the arithmetic it does with a literal overflows: \
+             a check that only a debug build makes, which a release build does not",
         )
         .saying_one_of(&[
             "attempt to negate with overflow",
@@ -1095,13 +1092,13 @@ fn known_one_value_given_the_column() -> Known<Kind> {
         Kind::PolarsRefusesOnly,
         Pattern::new().is("order", "the literal first"),
         "the walk does not refuse the column given as a parameter Polars reads as one value, a \
-         count, a fill, a share or a place, where the call follows a literal, though it refuses \
+         count, a fill, a share or an index, where the call follows a literal, though it refuses \
          it after a column (#252)",
     )
     .saying_one_of(&["must be a scalar value", "should be a scalar"])
 }
 
-/// A number typed without a dtype beside a date, a moment, a length of time or a time of day.
+/// A numeric literal without an explicit dtype beside a date, a datetime, a duration or a time.
 fn known_moments() -> Vec<Known<Kind>> {
     let mut known = known_polars_panics_on_a_value();
     known.extend(super::by_and_bounds::known_in_the_grids_of_every_method(
@@ -1124,8 +1121,8 @@ fn known_moments() -> Vec<Known<Kind>> {
                 ],
             ),
             "Polars casts a bound, the values a replacement lists and the value fill_nan fills \
-             with to the dtype of what they follow strictly and refuses one that dtype cannot \
-             hold when the rows run, which the walk does not read (#225)",
+             with to the dtype of what they follow strictly and refuses one that dtype cannot hold \
+             at execution, which the walk does not read (#225)",
         )
         .saying("failed in column 'literal'"),
         Known::new(
@@ -1146,8 +1143,8 @@ fn known_moments() -> Vec<Known<Kind>> {
                     ["Expr.quantile(quantile)", "Expr.approx_quantile(quantile)"],
                 )
                 .is("order", "the literal first"),
-            "Polars reads a share of numbers only, and refuses a date, a moment, a length of time \
-             or a time of day given as one, which the walk allows (#252)",
+            "Polars reads a share of numbers only, and refuses a date, a datetime, a duration or a \
+             time given as one, which the walk allows (#252)",
         )
         .saying("expected expression of dtype 'numeric' for quantile"),
         Known::new(
@@ -1160,8 +1157,8 @@ fn known_moments() -> Vec<Known<Kind>> {
                 .is("order", "the literal first"),
             "a replacement that follows a literal and is given the column as its new values, of \
              another number than its one old value, is refused by Polars where the column is of \
-             dates, moments, lengths of time or times of day; the walk refuses it for every other \
-             column (#252)",
+             dates, datetimes, durations or times; the walk refuses it for every other column \
+             (#252)",
         )
         .saying("`new` input for `replace` must have the same length"),
         Known::new(
@@ -1170,8 +1167,8 @@ fn known_moments() -> Vec<Known<Kind>> {
                 "parameter",
                 ["Expr.is_close(other)", "Expr.fill_null(value)"],
             ),
-            "Polars finds no dtype for a number typed without a dtype beside a date, a moment, a \
-             length of time or a time of day in is_close on either side, or in fill_null of the \
+            "Polars finds no dtype for a numeric literal without an explicit dtype beside a date, \
+             a datetime, a duration or a time in is_close on either side, or in fill_null of the \
              number given the column, which the walk allows (#227)",
         )
         .saying("got invalid or ambiguous dtypes"),
@@ -1179,8 +1176,8 @@ fn known_moments() -> Vec<Known<Kind>> {
     known
 }
 
-/// A moment shifted and filled with a number typed without a dtype, which the grid gives shift as
-/// its fill beside its count, or as its count beside the fill it fills with.
+/// A datetime shifted and filled with a numeric literal without an explicit dtype, which the grid
+/// gives shift as its fill beside its count, or as its count beside the fill it fills with.
 fn known_moment_shifted_in_an_open_number() -> Known<Kind> {
     Known::new(
         Kind::WalkRefusesOnly,
@@ -1197,11 +1194,11 @@ fn known_moment_shifted_in_an_open_number() -> Known<Kind> {
             )
             .one_of("parameter", ["Expr.shift(n)", "Expr.shift(fill_value)"])
             .is("order", "the column first"),
-        "Polars panics where a shift keeps some of the rows of a date, a moment, a length of time \
-         or a time of day and fills the others with a number typed without a dtype, and gives a \
-         column where it keeps none or fills all, which the count and the rows decide and the walk \
-         does not read: it refuses every such shift, stricter by design where the count keeps \
-         none, or all, of the rows",
+        "Polars panics where a shift keeps some of the rows of a date, a datetime, a duration or a \
+         time and fills the others with a numeric literal without an explicit dtype, and gives a \
+         column where it keeps no row or fills all, which the count and the rows decide and the \
+         walk does not read: it refuses every such shift, stricter by design where the count keeps \
+         no row, or all of the rows",
     )
     .saying("moment-is-not-shifted-in-an-open-number")
 }
@@ -1210,12 +1207,12 @@ fn known_moment_shifted_in_an_open_number() -> Known<Kind> {
 /// and Polars panics on when it makes or shows the value. The harness's asker does not show the
 /// rows, so the cells below are met where the engine's worker runs the document, which answers the
 /// panic as the failure "Polars panicked". The walk refuses no value, so each line names a cell by
-/// its place, its column, its dtype and the values of the dates it holds, and only the cells
+/// its context, its column, its dtype and the values of the dates it holds, and only the cells
 /// Polars panics on. The lines are held by the grids that run through the worker, so they are
 /// shared.
 fn known_polars_panics_on_a_value() -> Vec<Known<Kind>> {
-    // The days that no date holds, and the lengths of time of the extremes of an `Int64` that, added
-    // to or subtracted from a date, make a day that none holds.
+    // The days that no date holds, and the durations of the extremes of an `Int64` that, added to
+    // or subtracted from a date, make a day that no date holds.
     const DAYS_PAST_THE_DATES: [&str; 4] =
         ["-2147483648", "-2147483648.0", "2147483647", "2147483647.0"];
     const LENGTHS_OF_TIME_PAST_THE_DATES: [&str; 5] = [
@@ -1251,8 +1248,9 @@ fn known_polars_panics_on_a_value() -> Vec<Known<Kind>> {
                 .is("order", "the literal first")
                 .is("dtype", "Date")
                 .one_of("value", ["-2147483648", "-2147483648.0"]),
-            "a date typed in whose day count is before the dates a date holds, which a column of any \
-             dtype is clipped to as the lower bound, which Polars panics on as it shows the date",
+            "a date literal whose day count is before the dates a date holds, which a column of \
+             any dtype is clipped to as the lower bound, which Polars panics on as it shows the \
+             date",
         )
         .saying("polars-arrow/src/temporal_conversions.rs")
         .shared(),
@@ -1263,7 +1261,7 @@ fn known_polars_panics_on_a_value() -> Vec<Known<Kind>> {
                 .is("order", "the literal first")
                 .is("dtype", "Date")
                 .one_of("value", ["2147483647", "2147483647.0"]),
-            "a date typed in whose day count is past the dates a date holds, which a column of any \
+            "a date literal whose day count is past the dates a date holds, which a column of any \
              dtype is clipped to as the upper bound, which Polars panics on as it shows the date",
         )
         .saying("polars-arrow/src/temporal_conversions.rs")
@@ -1275,7 +1273,7 @@ fn known_polars_panics_on_a_value() -> Vec<Known<Kind>> {
                 .is("order", "the literal first")
                 .is("dtype", "Date")
                 .one_of("value", DAYS_PAST_THE_DATES),
-            "a date typed in whose day count is past the dates a date holds, which a column of any \
+            "a date literal whose day count is past the dates a date holds, which a column of any \
              dtype has replaced, which Polars panics on as it shows the date",
         )
         .saying("polars-arrow/src/temporal_conversions.rs")
@@ -1287,7 +1285,7 @@ fn known_polars_panics_on_a_value() -> Vec<Known<Kind>> {
                 .is("parameter", "Expr.fill_null(value)")
                 .is("dtype", "Date")
                 .one_of("value", DAYS_PAST_THE_DATES),
-            "a column of dates or of nulls filled with a date typed in whose day count is past the \
+            "a column of dates or of nulls filled with a date literal whose day count is past the \
              dates a date holds, which Polars panics on as it shows the date",
         )
         .saying("polars-arrow/src/temporal_conversions.rs")
@@ -1299,8 +1297,8 @@ fn known_polars_panics_on_a_value() -> Vec<Known<Kind>> {
                 .one_of("parameter", ["Expr.add(other)", "Expr.sub(other)"])
                 .is("dtype", "Duration(us)")
                 .one_of("value", LENGTHS_OF_TIME_PAST_THE_DATES),
-            "a date added to or subtracted a length of time of the extremes of an `Int64`, which \
-             makes a day that no date holds, and Polars panics on as it shows the date",
+            "a date added to or subtracted a duration of the extremes of an `Int64`, which makes a \
+             day that no date holds, and Polars panics on as it shows the date",
         )
         .saying("polars-arrow/src/temporal_conversions.rs")
         .shared(),
@@ -1312,17 +1310,17 @@ fn known_polars_panics_on_a_value() -> Vec<Known<Kind>> {
                 .is("order", "the column first")
                 .is("dtype", "Date")
                 .one_of("value", DAYS_PAST_THE_DATES),
-            "a length of time added to a date typed in whose day count is past the dates a date \
-             holds, which Polars panics on as it shows the date",
+            "a duration added to a date literal whose day count is past the dates a date holds, \
+             which Polars panics on as it shows the date",
         )
         .saying("polars-arrow/src/temporal_conversions.rs")
         .shared(),
     ]
 }
 
-/// A literal clipped by a struct given as its bound, which Polars plans and then refuses, or panics
-/// on, when the rows run. The walk refuses the cell where it is planned. The line is shared, since
-/// a run that asks the rows of the cells meets the refusal alone.
+/// A literal clipped by a struct given as its bound, which Polars resolves and then refuses, or
+/// panics on, at execution. The walk refuses the cell at schema resolution. The line is shared,
+/// since a run that asks the rows of the cells meets the refusal alone.
 fn known_literal_clipped_by_a_struct() -> Vec<Known<Kind>> {
     vec![
         Known::new(
@@ -1334,8 +1332,8 @@ fn known_literal_clipped_by_a_struct() -> Vec<Known<Kind>> {
                     ["Expr.clip(lower_bound)", "Expr.clip(upper_bound)"],
                 )
                 .is("order", "the literal first"),
-            "a literal clipped by a struct given as its bound, which Polars plans and refuses or \
-             panics on when the rows run, in every cell: the walk refuses it where it is planned, \
+            "a literal clipped by a struct given as its bound, which Polars resolves and refuses \
+             or panics on at execution, in every cell: the walk refuses it at schema resolution, \
              and the grid of the clip by a struct holds each cell of it to Polars",
         )
         .saying("struct-is-no-bound-of-a-literal")
@@ -1343,9 +1341,8 @@ fn known_literal_clipped_by_a_struct() -> Vec<Known<Kind>> {
     ]
 }
 
-/// The calls that panic Polars whatever their values, which the walk does not refuse yet. Each
-/// line names the cells of its place and its column, and every cell it names is one Polars panics
-/// on.
+/// The calls that panic Polars whatever their values, which the walk does not refuse yet. Each line
+/// names the cells of its context and its column, and every cell it names is one Polars panics on.
 fn known_panics_the_walk_does_not_refuse_yet() -> Vec<Known<Kind>> {
     vec![
         Known::new(
@@ -1353,9 +1350,9 @@ fn known_panics_the_walk_does_not_refuse_yet() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("column", "Struct(x: Int64, y: String)")
                 .is("parameter", "Expr.list.concat(other)"),
-            "a number typed in beside a struct that `concat` joins it to, which Polars refuses as it \
-             cannot choose a field of the struct to take the number as, where the walk does not know \
-             the dtype of an open number (#227)",
+            "a numeric literal beside a struct that `concat` joins it to, which Polars refuses as \
+             it cannot choose a field of the struct to take the number as, where the walk does not \
+             know the dtype of an open number (#227)",
         )
         .saying("must specify one field in the struct")
         .shared(),
@@ -1365,8 +1362,9 @@ fn known_panics_the_walk_does_not_refuse_yet() -> Vec<Known<Kind>> {
                 .one_of("column", ["List(String)", "String"])
                 .one_of("dtype", ["Datetime(us)", "Datetime(us, UTC)"])
                 .is("parameter", "Expr.list.concat(other)"),
-            "a number given the dtype of a moment that `concat` joins to text, which Polars panics on \
-             where it builds a moment out of range from them: a Polars bug candidate (#292)",
+            "a number given the dtype of a datetime that `concat` joins to a string, which Polars \
+             panics on where it builds a datetime out of range from them: a Polars bug candidate \
+             (#292)",
         )
         .saying("invalid or out-of-range datetime")
         .shared(),
@@ -1376,10 +1374,9 @@ fn known_panics_the_walk_does_not_refuse_yet() -> Vec<Known<Kind>> {
                 .is("column", "Boolean")
                 .one_of("parameter", ["Expr.floordiv(other)", "Expr.truncdiv(other)"])
                 .is("order", "the literal first"),
-            "a number with a fraction floor divided, or divided with the quotient rounded toward \
-             zero, by a column of `Boolean`, which Polars panics on where its kernel borrows the \
-             column as a series of floats, in every cell, which the walk does not refuse yet \
-             (#370)",
+            "a float floor divided, or divided with the quotient rounded toward zero, by a column \
+             of `Boolean`, which Polars panics on where its kernel borrows the column as a series \
+             of floats, in every cell, which the walk does not refuse yet (#370)",
         )
         .saying("cannot get ref Float64 from Boolean")
         .shared(),
@@ -1411,8 +1408,8 @@ fn known_texts_measured_as_1d() -> Known<Kind> {
     Known::new(
         Kind::WalkRefusesOnly,
         Pattern::new(),
-        "the tables were measured with the text 1d, which is no number, so they refuse on rows \
-         a text of a number that Polars casts to the dtype it meets (#226)",
+        "the tables were measured with the string 1d, which is no number, so they refuse at \
+         execution a string of a number that Polars casts to the dtype it meets (#226)",
     )
     .saying_one_of(&[
         "tables of Polars at Rows: conversion from `str`",
@@ -1424,10 +1421,10 @@ fn known_literal_cast_as_one_value() -> Known<Kind> {
     Known::new(
         Kind::WalkRefusesOnly,
         Pattern::new(),
-        "a literal is one value, which Polars casts or broadcasts as it does not a column, and \
-         the tables measure the argument as a column of its dtype: a flag met bit by bit with a \
-         list or an array, a text read as a bound of an interval of moments, the one new value \
-         of a strict replacement of lists (#258)",
+        "a literal is one value, which Polars casts or broadcasts as it does not a column, and the \
+         tables measure the argument as a column of its dtype: a Boolean met by a bitwise \
+         operation with a list or an array, a string read as a bound of an interval of datetimes, \
+         the one new value of a strict replacement of lists (#258)",
     )
     .saying_one_of(&[
         "`bitand` operation not supported for dtype",
@@ -1440,9 +1437,8 @@ fn known_nulls_met_by_a_flag() -> Known<Kind> {
     Known::new(
         Kind::WalkRefusesOnly,
         Pattern::new().is("column", "Null"),
-        "the table of rows measured what a Boolean added to or divided by a number gives, \
-         which a column of nulls met by a typed flag does not change in Polars' plan \
-         (#258)",
+        "the table of rows measured what a Boolean added to or divided by a number gives, which a \
+         column of nulls met by a typed Boolean does not change in Polars' plan (#258)",
     )
     .saying("the schema says Boolean and the rows give")
 }
@@ -1459,8 +1455,8 @@ fn known_shift_filled_with_another_dtype() -> Known<Kind> {
 }
 
 /// A literal the walk judges as a column of its dtype, which Polars casts or broadcasts as one
-/// value: the tables measure an argument as a column of the dtype, and were measured with the text
-/// `1d`, which is no number.
+/// value: the tables measure an argument as a column of the dtype, and were measured with the
+/// string `1d`, which is no number.
 fn known_literals_are_one_value() -> Vec<Known<Kind>> {
     vec![
         known_texts_measured_as_1d(),
@@ -1470,29 +1466,28 @@ fn known_literals_are_one_value() -> Vec<Known<Kind>> {
     ]
 }
 
-/// An exponent of whole numbers that does not fit an unsigned number of 32 bits, which only the
-/// rows show.
+/// An integer exponent that does not fit `UInt32`, which only execution shows.
 fn known_exponents() -> Known<Kind> {
     Known::new(
         Kind::PolarsRefusesOnly,
         Pattern::new().is("parameter", "Expr.pow(exponent)"),
-        "Polars converts the exponent of whole numbers to an unsigned 32 bit number when the rows \
-         run and refuses one below nothing or above it, which the walk does not read (#224)",
+        "Polars casts the integer exponent to `UInt32` at execution and refuses a negative one or \
+         one above it, which the walk does not read (#224)",
     )
     .saying("failed in column 'literal'")
 }
 
-/// A refusal the walk gives at the schema that Polars gives only when the rows run: the verdict is
-/// the same, and its stage is not.
+/// A refusal the walk gives at the schema that Polars gives only at execution: the verdict is the
+/// same, and its stage is not.
 fn known_stages() -> Vec<Known<Kind>> {
     vec![
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("parameter", "Expr.fill_nan(value)"),
-            "the walk refuses fill_nan of a date, a moment, a length of time, a time of day, a \
-             list or an array filled with a number typed without a dtype at the schema, as no \
-             supertype of the two, where Polars refuses it only when the rows run, for its test \
-             of NaN takes none of them (#231)",
+            "the walk refuses fill_nan of a date, a datetime, a duration, a time, a list or an \
+             array filled with a numeric literal without an explicit dtype at the schema, as no \
+             supertype of the two, where Polars refuses it only at execution, for its test of NaN \
+             takes none of them (#231)",
         )
         .saying("failed to determine supertype of"),
         Known::new(
@@ -1508,7 +1503,7 @@ fn known_stages() -> Vec<Known<Kind>> {
                     ],
                 ),
             "the walk refuses at the schema a strict replacement of a list or an array given a \
-             value of another dtype, where Polars refuses it only when the rows run, as it cannot \
+             value of another dtype, where Polars refuses it only at execution, as it cannot \
              replace the values of the column by it (#231)",
         )
         .saying("failed to determine supertype of"),
@@ -1547,9 +1542,9 @@ fn known_ambiguous_dtypes() -> Known<Kind> {
                 ["Expr.is_close(other)", "Expr.fill_null(value)"],
             )
             .is("dtype", "none"),
-        "Polars finds no dtype for a number typed without a dtype beside a value that is no \
-         number, a date, a moment, a length of time, a time of day, a text, a list or an \
-         array, in is_close on either side or in fill_null, which the walk allows (#227)",
+        "Polars finds no dtype for a numeric literal without an explicit dtype beside a value that \
+         is no number, a date, a datetime, a duration, a time, a string, a list or an array, in \
+         is_close on either side or in fill_null, which the walk allows (#227)",
     )
     .saying("got invalid or ambiguous dtypes")
 }
@@ -1561,9 +1556,9 @@ fn known_x_log_y_beside_a_number() -> Known<Kind> {
             .is("parameter", "Expr.x_log_y(y)")
             .is("dtype", "none")
             .is("order", "the literal first"),
-        "Polars refuses a column that is no number, a text, a list, an array, a struct or nulls, as \
-         the exponent of a number typed without a dtype, which the walk leaves not known beside \
-         other dtypes, as it does the arithmetic of text (#227)",
+        "Polars refuses a column that is no number, a string, a list, an array, a struct or nulls, \
+         as the exponent of a numeric literal without an explicit dtype, which the walk leaves not \
+         known beside other dtypes, as it does the arithmetic of strings (#227)",
     )
     .saying("as argument")
     .shared()
@@ -1573,9 +1568,9 @@ fn known_bitwise_flags() -> Known<Kind> {
     Known::new(
         Kind::PolarsRefusesOnly,
         Pattern::new().is("column", "Boolean").is("dtype", "none"),
-        "Polars refuses to meet a Boolean with a number typed without a dtype in a bitwise \
-         call, on either side, which the walk leaves not known as it does the arithmetic of \
-         text (#227)",
+        "Polars refuses to meet a Boolean with a numeric literal without an explicit dtype in a \
+         bitwise call, on either side, which the walk leaves not known as it does the arithmetic \
+         of strings (#227)",
     )
     .saying("is not supported Hint: cast the Boolean")
 }
@@ -1584,9 +1579,9 @@ fn known_text_arithmetic() -> Known<Kind> {
     Known::new(
         Kind::PolarsRefusesOnly,
         Pattern::new().is("column", "String"),
-        "Polars refuses arithmetic of text and a number typed without a dtype, on either side, \
-         which the walk leaves to the tables because the kept cases of the fuzz campaign settle \
-         such a prefix as one they could not judge (#227)",
+        "Polars refuses arithmetic of a string and a numeric literal without an explicit dtype, on \
+         either side, which the walk leaves to the tables because the kept cases of the fuzz \
+         campaign settle such a prefix as one they could not judge (#227)",
     )
     .saying_one_of(&[
         "arithmetic on dtypes str and dyn",
@@ -1598,9 +1593,9 @@ fn known_text_division() -> Known<Kind> {
     Known::new(
         Kind::PolarsRefusesOnly,
         Pattern::new().is("parameter", "Expr.truediv(other)"),
-        "Polars refuses to divide text, or a list or a struct that holds it, which the walk \
-         leaves to the tables where a number typed without a dtype or a text meets it \
-         (#227)",
+        "Polars refuses to divide a string, or a list or a struct that holds one, which the walk \
+         leaves to the tables where a numeric literal without an explicit dtype or a string meets \
+         it (#227)",
     )
     .saying("division with 'String' datatypes")
 }
@@ -1618,8 +1613,8 @@ fn known_padding_lengths() -> Known<Kind> {
                 ],
             )
             .is("column", "String"),
-        "Polars converts the length of a padding to an unsigned 64 bit number and refuses a \
-         number below nothing, a fraction or a date, which the walk does not read (#224)",
+        "Polars casts the length of a padding to `UInt64` and refuses a negative number, a \
+         fraction or a date, which the walk does not read (#224)",
     )
     .saying("failed in column 'scalar'")
 }
@@ -1630,9 +1625,10 @@ fn known_struct_arithmetic_after_a_number() -> Known<Kind> {
         Pattern::new()
             .starts("column", "Struct(")
             .is("order", "the literal first"),
-        "a number typed without a dtype added to, multiplied by or divided by a struct with a \
-         field of text is refused by Polars, which the rule struct-arithmetic-needs-numbers \
-         refuses where the struct comes first and not where the number does (#227)",
+        "a numeric literal without an explicit dtype added to, multiplied by or divided by a \
+         struct with a string field is refused by Polars, which the rule \
+         struct-arithmetic-needs-numbers refuses where the struct comes first and not where the \
+         number does (#227)",
     )
     .saying("a struct with non-numeric field")
 }
@@ -1643,8 +1639,8 @@ fn known_struct_met_by_a_date() -> Known<Kind> {
         Pattern::new()
             .starts("column", "Struct(")
             .is("dtype", "Date"),
-        "a struct met by a date typed in, on either side, in arithmetic, is refused by \
-         Polars, which the walk allows (#227)",
+        "a struct met by a date literal, on either side, in arithmetic, is refused by Polars, \
+         which the walk allows (#227)",
     )
     .saying_one_of(&[
         "not allowed on",
@@ -1680,8 +1676,8 @@ fn known_typed_null_of_another_dtype() -> Known<Kind> {
         Kind::PolarsRefusesOnly,
         Pattern::new().is("value", "null"),
         "Polars finds no dtype for a value and a null given a dtype it does not meet, a list or an \
-         array filled with a null of a number, a flag or a date, a struct divided by a null, which \
-         the walk allows (#228)",
+         array filled with a null of a number, a Boolean or a date, a struct divided by a null, \
+         which the walk allows (#228)",
     )
     .saying_one_of(&["failed to determine supertype of", "cannot div two structs"])
 }
@@ -1690,7 +1686,7 @@ fn known_date_past_its_range() -> Known<Kind> {
     Known::new(
         Kind::PolarsPanicked,
         Pattern::new().is("dtype", "Date"),
-        "Polars panics where a date typed in is past the dates it holds, when it makes the value \
+        "Polars panics where a date literal is out of the range of `Date`, when it makes the value \
          to meet the column (a Polars bug candidate)",
     )
     .saying("out-of-range date")
@@ -1716,10 +1712,10 @@ fn known_interval_with_duration() -> [Known<Kind>; 2] {
         Known::new(
             Kind::WalkRefusesOnly,
             pattern.one_of("parameter", BETWEEN_BOUNDS),
-            "with the other bound an untyped whole number, is_between leaves the duration and \
-             datetime to be compared at their common time unit on rows. The table measures the \
-             other bound as a column of the receiver's dtype, which can make the plan insert an \
-             unsupported cast from duration to datetime (#280)",
+            "with the other bound an untyped integer, is_between leaves the duration and datetime \
+             to be compared at their common time unit on rows. The table measures the other bound \
+             as a column of the receiver's dtype, which can make the plan insert an unsupported \
+             cast from duration to datetime (#280)",
         )
         .saying("tables of Polars at Rows: casting from Duration('μs') to Datetime('μs'")
     })
@@ -1729,7 +1725,7 @@ fn known_text_bounded_by_a_date() -> Known<Kind> {
     Known::new(
         Kind::PolarsRefusesOnly,
         Pattern::new().is("column", "String").is("dtype", "Date"),
-        "a text compared with a date typed in as a bound of an interval is refused by Polars, \
+        "a string compared with a date literal as a bound of an interval is refused by Polars, \
          which the walk allows (#227)",
     )
     .saying("cannot compare 'date/datetime/time' to a string value")
@@ -1744,14 +1740,14 @@ fn known_text_bounded_by_other_temporal_literals() -> [Known<Kind>; 2] {
         Known::new(
             Kind::PolarsRefusesOnly,
             text.clone().one_of("dtype", DATETIME_DTYPES),
-            "is_between of text with a datetime literal as either bound is refused during \
-             comparison type coercion, which does not compare text to a datetime (#280)",
+            "is_between of a string with a datetime literal as either bound is refused during \
+             comparison type coercion, which does not compare a string to a datetime (#280)",
         )
         .saying("cannot compare 'date/datetime/time' to a string value"),
         Known::new(
             Kind::PolarsRefusesOnly,
             text.is("dtype", "Duration(us)"),
-            "is_between of text with a duration literal as either bound tries to cast the \
+            "is_between of a string with a duration literal as either bound tries to cast the \
              duration to String in the plan, which Polars does not support (#280)",
         )
         .saying("casting from Duration('μs') to String not supported"),
@@ -1926,9 +1922,8 @@ fn known_flags_replaced_by_a_date() -> Known<Kind> {
     Known::new(
         Kind::PolarsRefusesOnly,
         Pattern::new().is("column", "Boolean").is("dtype", "Date"),
-        "a strict replacement of flags given a date typed in as its new values or its default \
-         is refused by Polars, which finds no dtype for the two, and the walk allows it \
-         (#227)",
+        "a strict replacement of Booleans given a date literal as its new values or its default is \
+         refused by Polars, which finds no dtype for the two, and the walk allows it (#227)",
     )
     .saying("failed to determine supertype of")
 }
@@ -1947,9 +1942,9 @@ fn known_flags_replaced_by_other_temporal_literals() -> Known<Kind> {
                 "parameter",
                 ["Expr.replace_strict(new)", "Expr.replace_strict(default)"],
             ),
-        "the grid supplies a Boolean for the other branch of replace_strict. Polars needs a \
-         common result dtype for the new and default values, and finds none between Boolean \
-         and a datetime, duration or time (#280)",
+        "the grid supplies a Boolean for the other branch of replace_strict. Polars needs a common \
+         result dtype for the new and default values, and finds no dtype between Boolean and a \
+         datetime, duration or time (#280)",
     )
     .saying("failed to determine supertype of ")
 }
@@ -1960,15 +1955,15 @@ fn known_strict_default_of_the_column() -> Known<Kind> {
         Pattern::new()
             .is("parameter", "Expr.replace_strict(default)")
             .is("order", "the literal first"),
-        "a strict replacement that follows a literal and is given the column as its default, \
-         of more values than the literal, is allowed by Polars where the column is of flags or \
-         text, which the rule replacement-values-match-in-number refuses (#252)",
+        "a strict replacement that follows a literal and is given the column as its default, of \
+         more values than the literal, is allowed by Polars where the column is of Booleans or \
+         strings, which the rule replacement-values-match-in-number refuses (#252)",
     )
     .saying("rule replacement-values-match-in-number")
 }
 
-/// A number typed without a dtype beside a value that is no number, which the walk leaves to the
-/// tables or allows, and arithmetic of a struct.
+/// A numeric literal without an explicit dtype beside a value that is no number, which the walk
+/// leaves to the tables or allows, and arithmetic of a struct.
 fn known_numbers_beside_what_is_no_number() -> Vec<Known<Kind>> {
     vec![
         known_ambiguous_dtypes(),
@@ -1998,9 +1993,9 @@ const NUMBER_DTYPES: [&str; 13] = [
     "Int8", "Int16", "Int32", "Int64", "Int128", "UInt8", "UInt16", "UInt32", "UInt64", "UInt128",
     "Float16", "Float32", "Float64",
 ];
-/// The columns of flags and the whole numbers that Polars refuses to compare with a date, a moment
-/// or a length of time: those of 8, 16 and 128 bits. It compares those of 32 and 64 bits, signed
-/// or not, and the floats, and refuses a time of day beside the unsigned ones of 32 and 64 bits too.
+/// The columns of Booleans and the integers that Polars refuses to compare with a date, a datetime
+/// or a duration: those of 8, 16 and 128 bits. It compares those of 32 and 64 bits, signed or not,
+/// and the floats, and refuses a time beside the unsigned ones of 32 and 64 bits too.
 const FLAG_AND_WHOLE_COLUMNS: [&str; 7] = [
     "Boolean", "Int8", "Int16", "Int128", "UInt8", "UInt16", "UInt128",
 ];
@@ -2022,9 +2017,9 @@ const REPLACED: [&str; 5] = [
     "Expr.replace_strict(default)",
 ];
 
-/// Every line of the grid of the literals by their role, asked the rows of every cell, beyond
-/// those of the comparisons: what Polars plans and refuses when the rows run, in every cell the
-/// line names, and the walk allows. A cause that no other issue tracks is named by #370.
+/// Every line of the grid of the literals by their role, asked the rows of every cell, beyond those
+/// of the comparisons: what Polars resolves and refuses at execution, in every cell the line names,
+/// and the walk allows. A cause that no other issue tracks is named by #370.
 fn known_literal_refused_on_the_rows() -> Vec<Known<Kind>> {
     let mut known = known_comparisons_refused_on_the_rows();
     known.extend(known_bitwise_refused_on_the_rows());
@@ -2036,18 +2031,19 @@ fn known_literal_refused_on_the_rows() -> Vec<Known<Kind>> {
     known
 }
 
-/// Every line of the grid of the comparisons, asked the rows of every cell, beyond those the
-/// grid of the literals by their role shares: a comparison in `having`, which only this grid has a
-/// place for.
+/// Every line of the grid of the comparisons, asked the rows of every cell, beyond those the grid
+/// of the literals by their role shares: a comparison in `having`, which only this grid has a
+/// context for.
 fn known_comparison_refused_on_the_rows() -> Vec<Known<Kind>> {
     let mut known = known_comparisons_refused_on_the_rows();
     known.push(
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().is("place", "having"),
-            "a comparison in `having` of a column, which a group holds as a list of its rows, gives a \
-             list of flags for each group where `having` needs one flag, which Polars refuses when \
-             the rows run, however the literal is typed, and the walk allows (#370)",
+            "a comparison in `having` of a column, which a group holds as a list of its rows, \
+             gives a list of Booleans for each group where `having` needs one Boolean, which \
+             Polars refuses at execution, however the literal is typed, and the walk allows \
+             (#370)",
         )
         .saying("cannot cast List type"),
     );
@@ -2063,9 +2059,10 @@ fn known_comparisons_refused_on_the_rows() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("column", NESTED_COLUMNS)
                 .is("dtype", "none"),
-            "Polars plans the comparison of a number typed without a dtype with a list, an array or a \
-             struct, on either side, as an equality, an order or a bound of an interval, and refuses \
-             it when the rows run, which the walk leaves not known and allows (#227)",
+            "Polars resolves the comparison of a numeric literal without an explicit dtype with a \
+             list, an array or a struct, on either side, as an equality, an order or a bound of an \
+             interval, and refuses it at execution, which the walk leaves not known and allows \
+             (#227)",
         )
         .saying("comparison between series"),
         Known::new(
@@ -2073,10 +2070,10 @@ fn known_comparisons_refused_on_the_rows() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("column", NESTED_COLUMNS)
                 .one_of("dtype", NUMBER_DTYPES),
-            "Polars plans the comparison of a number given a dtype, whole or float, or of a text a \
-             dtype reads as one, with a list, an array or a struct, on either side, as an equality, \
-             an order or a bound of an interval, and refuses it when the rows run, which the walk \
-             allows (#370)",
+            "Polars resolves the comparison of a number given a dtype, integer or float, or of a \
+             string a dtype reads as one, with a list, an array or a struct, on either side, as an \
+             equality, an order or a bound of an interval, and refuses it at execution, which the \
+             walk allows (#370)",
         )
         .saying("comparison between series"),
         Known::new(
@@ -2086,10 +2083,10 @@ fn known_comparisons_refused_on_the_rows() -> Vec<Known<Kind>> {
                 .one_of("parameter", BETWEEN_BOUNDS)
                 .one_of("dtype", MOMENT_COLUMNS)
                 .is("order", "the column first"),
-            "Polars refuses to compare a flag, or a whole number of 8, 16 or 128 bits, with a date, a \
-             moment, a length of time or a time of day typed in as a bound of an interval when the \
-             rows run, which the walk allows. It compares a whole number of 32 or 64 bits, and a \
-             float, with the first three (#280)",
+            "Polars refuses to compare a Boolean, or an integer of 8, 16 or 128 bits, with a date, \
+             a datetime, a duration or a time literal as a bound of an interval at execution, \
+             which the walk allows. It compares an integer of 32 or 64 bits, and a float, with the \
+             first three (#280)",
         )
         .saying("comparison between series 'c_"),
         Known::new(
@@ -2099,9 +2096,9 @@ fn known_comparisons_refused_on_the_rows() -> Vec<Known<Kind>> {
                 .one_of("parameter", BETWEEN_BOUNDS)
                 .is("dtype", "Time")
                 .is("order", "the column first"),
-            "Polars refuses to compare a whole number of 32 or 64 bits that is unsigned with a time \
-             of day typed in as a bound of an interval when the rows run, which the walk allows, \
-             where it compares one with a date, a moment or a length of time (#280)",
+            "Polars refuses to compare an unsigned integer of 32 or 64 bits with a time literal as \
+             a bound of an interval at execution, which the walk allows, where it compares one \
+             with a date, a datetime or a duration (#280)",
         )
         .saying("comparison between series 'c_"),
         Known::new(
@@ -2111,11 +2108,11 @@ fn known_comparisons_refused_on_the_rows() -> Vec<Known<Kind>> {
                 .one_of("parameter", BETWEEN_BOUNDS)
                 .one_of("dtype", WHOLE_DTYPES_NOT_COMPARED_TO_MOMENTS)
                 .is("order", "the literal first"),
-            "Polars refuses to compare a whole number given the dtype Int8, Int16, Int128, UInt8, \
-             UInt16 or UInt128 with a date, a moment, a length of time or a time of day as the bound \
-             of an interval when the rows run, which the walk allows. It compares one given another \
-             whole dtype or a float with the first three, and a number typed without a dtype with \
-             every one (#370)",
+            "Polars refuses to compare an integer given the dtype Int8, Int16, Int128, UInt8, \
+             UInt16 or UInt128 with a date, a datetime, a duration or a time as the bound of an \
+             interval at execution, which the walk allows. It compares one given another integer \
+             dtype or a float with the first three, and a numeric literal without an explicit \
+             dtype with every one (#370)",
         )
         .saying("comparison between series 'literal'"),
         Known::new(
@@ -2125,19 +2122,18 @@ fn known_comparisons_refused_on_the_rows() -> Vec<Known<Kind>> {
                 .one_of("parameter", BETWEEN_BOUNDS)
                 .one_of("dtype", ["UInt32", "UInt64"])
                 .is("order", "the literal first"),
-            "Polars refuses to compare a whole number given the dtype UInt32 or UInt64 with a time \
-             of day as the bound of an interval when the rows run, which the walk allows, where it \
-             compares one with a date, a moment or a length of time. A quick run keeps no such cell \
-             (#370)",
+            "Polars refuses to compare an integer given the dtype UInt32 or UInt64 with a time as \
+             the bound of an interval at execution, which the walk allows, where it compares one \
+             with a date, a datetime or a duration. A quick run keeps no such cell (#370)",
         )
         .saying("comparison between series 'literal'")
         .shared(),
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().is("dtype", "String"),
-            "Polars refuses to compare a number, as the column or as the bound of an interval, with \
-             a text typed in, or a number given the dtype String, when the rows run, which the walk \
-             allows (#370)",
+            "Polars refuses to compare a number, as the column or as the bound of an interval, \
+             with a string literal, or a number given the dtype String, at execution, which the \
+             walk allows (#370)",
         )
         .saying("cannot compare string with numeric"),
         Known::new(
@@ -2145,15 +2141,16 @@ fn known_comparisons_refused_on_the_rows() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("dtype", "none")
                 .contains_one_of("value", ["\""]),
-            "Polars refuses to compare a number, as the column or as the bound of an interval, with \
-             a text typed in without a dtype when the rows run, which the walk allows (#370)",
+            "Polars refuses to compare a number, as the column or as the bound of an interval, \
+             with a string literal without an explicit dtype at execution, which the walk allows \
+             (#370)",
         )
         .saying("cannot compare string with numeric"),
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().is("column", "String").is("dtype", "none"),
-            "Polars refuses to compare a text with a number typed without a dtype when the rows run, \
-             which the walk allows (#227)",
+            "Polars refuses to compare a string with a numeric literal without an explicit dtype \
+             at execution, which the walk allows (#227)",
         )
         .saying("cannot compare string with numeric"),
         Known::new(
@@ -2161,8 +2158,8 @@ fn known_comparisons_refused_on_the_rows() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("column", "String")
                 .one_of("dtype", NUMBER_DTYPES),
-            "Polars refuses to compare a text with a number given a dtype, whole or float, when the \
-             rows run, which the walk allows (#370)",
+            "Polars refuses to compare a string with a number given a dtype, integer or float, at \
+             execution, which the walk allows (#370)",
         )
         .saying("cannot compare string with numeric"),
         Known::new(
@@ -2170,10 +2167,10 @@ fn known_comparisons_refused_on_the_rows() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("column", "Struct(x: Int64, y: String)")
                 .is("dtype", "none"),
-            "Polars casts a struct to the dtype of a number typed without a dtype it meets in a \
-             fill, a comparison of a number's closeness or the bound of an interval, and refuses the \
-             text its field holds when the rows run, which the walk leaves not known and allows \
-             (#227)",
+            "Polars casts a struct to the dtype of a numeric literal without an explicit dtype it \
+             meets in a fill, a comparison of a number's closeness or the bound of an interval, \
+             and refuses the string its field holds at execution, which the walk leaves not known \
+             and allows (#227)",
         )
         .saying_one_of(&[
             "conversion from `struct[",
@@ -2182,7 +2179,7 @@ fn known_comparisons_refused_on_the_rows() -> Vec<Known<Kind>> {
     ]
 }
 
-/// A bitwise call that Polars refuses when the rows run.
+/// A bitwise call that Polars refuses at execution.
 fn known_bitwise_refused_on_the_rows() -> Vec<Known<Kind>> {
     vec![
         Known::new(
@@ -2191,9 +2188,10 @@ fn known_bitwise_refused_on_the_rows() -> Vec<Known<Kind>> {
                 .one_of("parameter", BITWISE)
                 .is("order", "the literal first")
                 .is("dtype", "none"),
-            "Polars refuses a bitwise call that follows a number with a fraction typed without a \
-             dtype, whatever it is given, and one that follows a number typed without a dtype and \
-             is given a column of floats, which the walk leaves not known and allows (#227)",
+            "Polars refuses a bitwise call that follows a float literal without an explicit dtype, \
+             whatever it is given, and one that follows a numeric literal without an explicit \
+             dtype and is given a column of floats, which the walk leaves not known and allows \
+             (#227)",
         )
         .saying("operation not supported for dtype `f"),
         Known::new(
@@ -2203,7 +2201,7 @@ fn known_bitwise_refused_on_the_rows() -> Vec<Known<Kind>> {
                 .one_of("parameter", BITWISE)
                 .is("order", "the literal first")
                 .is("dtype", "none"),
-            "Polars refuses a bitwise call on a decimal when the rows run, which the walk allows \
+            "Polars refuses a bitwise call on a decimal at execution, which the walk allows \
              (#370)",
         )
         .saying("operation not supported for dtype `decimal"),
@@ -2214,8 +2212,8 @@ fn known_bitwise_refused_on_the_rows() -> Vec<Known<Kind>> {
                 .one_of("parameter", BITWISE)
                 .is("order", "the column first")
                 .is("dtype", "none"),
-            "Polars refuses a bitwise call on a column of the dtype Null when the rows run, which \
-             the walk allows (#370)",
+            "Polars refuses a bitwise call on a column of the dtype Null at execution, which the \
+             walk allows (#370)",
         )
         .saying("operation not supported for dtype `null`"),
         Known::new(
@@ -2225,27 +2223,34 @@ fn known_bitwise_refused_on_the_rows() -> Vec<Known<Kind>> {
                 .one_of("parameter", BITWISE)
                 .is("order", "the literal first")
                 .is("dtype", "none"),
-            "Polars refuses a bitwise call that follows a number typed without a dtype and is given a \
-             list, an array or a struct: it casts the list or the array to the number's dtype, and \
-             unpacks the struct into it, and cannot, which the walk leaves not known and allows \
-             (#227)",
+            "Polars refuses a bitwise call that follows a numeric literal without an explicit \
+             dtype and is given a list, an array or a struct: it casts the list or the array to \
+             the number's dtype, and unpacks the struct into it, and cannot, which the walk leaves \
+             not known and allows (#227)",
         )
-        .saying_one_of(&["cannot cast List type", "cannot cast Array type", "cannot unpack series"]),
+        .saying_one_of(&[
+            "cannot cast List type",
+            "cannot cast Array type",
+            "cannot unpack series",
+        ]),
     ]
 }
 
-/// A replacement Polars refuses when the rows run, whatever number it is given.
+/// A replacement Polars refuses at execution, whatever number it is given.
 fn known_replacements_refused_on_the_rows() -> Vec<Known<Kind>> {
     vec![
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
                 .is("column", "Boolean")
-                .one_of("parameter", ["Expr.replace(old)", "Expr.replace_strict(old)"])
+                .one_of(
+                    "parameter",
+                    ["Expr.replace(old)", "Expr.replace_strict(old)"],
+                )
                 .is("order", "the literal first"),
             "Polars refuses a replacement whose old values hold a value twice, which a column of \
-             flags given as them does where it holds more rows than the two flags: the walk reads \
-             no value of a column (#370)",
+             Booleans given as them does where it holds more rows than the two Booleans: the walk \
+             reads no value of a column (#370)",
         )
         .saying("must not contain duplicates"),
         Known::new(
@@ -2255,7 +2260,7 @@ fn known_replacements_refused_on_the_rows() -> Vec<Known<Kind>> {
                 .one_of("parameter", REPLACED)
                 .is("order", "the column first"),
             "Polars casts a number that replaces the values of a list or an array, or is replaced \
-             in it, to the list or the array, which it cannot do, and refuses it when the rows run, \
+             in it, to the list or the array, which it cannot do, and refuses it at execution, \
              which the walk allows (#370)",
         )
         .saying_one_of(&["to FixedSizeList(", "to list type is not supported"]),
@@ -2275,8 +2280,8 @@ fn known_replacements_refused_on_the_rows() -> Vec<Known<Kind>> {
                 )
                 .is("order", "the column first"),
             "Polars casts a bound and the values a replacement lists to the decimal strictly and \
-             refuses a number with more digits than its precision holds when the rows run, which \
-             the walk does not read (#225)",
+             refuses a number with more digits than its precision holds at execution, which the \
+             walk does not read (#225)",
         )
         .saying("decimal precision"),
         Known::new(
@@ -2292,7 +2297,7 @@ fn known_replacements_refused_on_the_rows() -> Vec<Known<Kind>> {
     ]
 }
 
-/// The arithmetic Polars refuses when the rows run.
+/// The arithmetic Polars refuses at execution.
 fn known_arithmetic_refused_on_the_rows() -> Vec<Known<Kind>> {
     vec![
         Known::new(
@@ -2310,8 +2315,8 @@ fn known_arithmetic_refused_on_the_rows() -> Vec<Known<Kind>> {
                     ],
                 ),
             "Polars refuses to subtract, multiply, take the remainder of or divide a struct with a \
-             field of text by a text, a text of a number or a null given a dtype, on either side, \
-             when the rows run, which the walk allows (#370)",
+             string field by a string, a string of a number or a null given a dtype, on either \
+             side, at execution, which the walk allows (#370)",
         )
         .saying_one_of(&[
             "operation not supported for dtypes `str` and `str`",
@@ -2334,17 +2339,20 @@ fn known_arithmetic_refused_on_the_rows() -> Vec<Known<Kind>> {
                     ],
                 )
                 .is("order", "the literal first"),
-            "Polars refuses arithmetic between a text and a list of text when the rows run, which the \
-             walk allows (#370)",
+            "Polars refuses arithmetic between a string and a list of strings at execution, which \
+             the walk allows (#370)",
         )
         .saying("str != list[str]"),
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
                 .is("column", "Null")
-                .one_of("parameter", ["Expr.floordiv(other)", "Expr.truncdiv(other)"])
+                .one_of(
+                    "parameter",
+                    ["Expr.floordiv(other)", "Expr.truncdiv(other)"],
+                )
                 .is("order", "the column first"),
-            "Polars refuses to divide a column of the dtype Null when the rows run, which the walk \
+            "Polars refuses to divide a column of the dtype Null at execution, which the walk \
              allows (#370)",
         )
         .saying_one_of(&[
@@ -2365,15 +2373,15 @@ fn known_arithmetic_refused_on_the_rows() -> Vec<Known<Kind>> {
                     ],
                 )
                 .is("order", "the column first"),
-            "Polars refuses to divide a decimal by zero when the rows run. The value decides, which \
-             the walk does not read: a zero typed in, or a fraction that the whole dtype it is given \
+            "Polars refuses to divide a decimal by zero at execution. The value decides, which the \
+             walk does not read: a zero literal, or a fraction that the integer dtype it is given \
              reads as zero (#370)",
         )
         .saying("division by zero Decimal"),
     ]
 }
 
-/// What Polars refuses when the rows run where a value fills a list, an array or a length of time.
+/// What Polars refuses at execution where a value fills a list, an array or a duration.
 fn known_fills_refused_on_the_rows() -> Vec<Known<Kind>> {
     vec![
         Known::new(
@@ -2383,9 +2391,9 @@ fn known_fills_refused_on_the_rows() -> Vec<Known<Kind>> {
                 .is("parameter", "Expr.fill_nan(value)")
                 .is("order", "the literal first")
                 .is("dtype", "none"),
-            "Polars finds no dtype for a number typed without a dtype, the receiver of fill_nan, and \
-             the list or the array it is given to fill with, which the walk leaves not known and \
-             allows (#227)",
+            "Polars finds no dtype for a numeric literal without an explicit dtype, the receiver \
+             of fill_nan, and the list or the array it is given to fill with, which the walk \
+             leaves not known and allows (#227)",
         )
         .saying("failed to determine supertype of"),
         Known::new(
@@ -2395,9 +2403,9 @@ fn known_fills_refused_on_the_rows() -> Vec<Known<Kind>> {
                 .is("parameter", "Expr.fill_nan(value)")
                 .is("order", "the literal first")
                 .is("dtype", "none"),
-            "Polars casts a list of text, which fill_nan is given to fill with after a number typed \
-             without a dtype, to text, and cannot, which the walk leaves not known and allows \
-             (#227)",
+            "Polars casts a list of strings, which fill_nan is given to fill with after a numeric \
+             literal without an explicit dtype, to a string, and cannot, which the walk leaves not \
+             known and allows (#227)",
         )
         .saying("cannot cast List type"),
         Known::new(
@@ -2408,9 +2416,9 @@ fn known_fills_refused_on_the_rows() -> Vec<Known<Kind>> {
                 .is("order", "the column first")
                 .is("value", "null")
                 .is("dtype", "String"),
-            "a list or an array filled with a null given the dtype String is cast to text, which \
-             Polars cannot do, where it ignores the dtype of a null in other fills, which the walk \
-             allows as a null it folds (#228)",
+            "a list or an array filled with a null given the dtype String is cast to a string, \
+             which Polars cannot do, where it ignores the dtype of a null in other fills, which \
+             the walk allows as a null it folds (#228)",
         )
         .saying_one_of(&["cannot cast List type", "cannot cast Array type"]),
         Known::new(
@@ -2420,8 +2428,8 @@ fn known_fills_refused_on_the_rows() -> Vec<Known<Kind>> {
                 .is("parameter", "Expr.fill_null(value)")
                 .is("order", "the column first")
                 .is("value", "null"),
-            "a length of time filled with a null given the dtype String, Date or a moment is cast \
-             to it, which Polars cannot do, where it ignores the dtype of a null in other fills, \
+            "a duration filled with a null given the dtype String, Date or a datetime is cast to \
+             it, which Polars cannot do, where it ignores the dtype of a null in other fills, \
              which the walk allows as a null it folds (#228)",
         )
         .saying("casting from Duration"),
@@ -2435,15 +2443,15 @@ fn known_fills_refused_on_the_rows() -> Vec<Known<Kind>> {
                 )
                 .is("order", "the column first")
                 .is("dtype", "Duration(us)"),
-            "Polars cannot cast a length of time to text, which it does where one is the new values \
-             or the default of a strict replacement of text, and refuses it when the rows run, which \
+            "Polars cannot cast a duration to a string, which it does where one is the new values \
+             or the default of a strict replacement of strings, and refuses it at execution, which \
              the walk allows (#280)",
         )
         .saying("casting from Duration"),
     ]
 }
 
-/// What Polars refuses of a struct when the rows run.
+/// What Polars refuses of a struct at execution.
 fn known_struct_refused_on_the_rows() -> Vec<Known<Kind>> {
     vec![
         Known::new(
@@ -2453,9 +2461,9 @@ fn known_struct_refused_on_the_rows() -> Vec<Known<Kind>> {
                 .is("parameter", "Expr.fill_null(value)")
                 .is("value", "null")
                 .is("dtype", "String"),
-            "a struct filled with a null given the dtype String is cast to text, which Polars cannot \
-             do for the row of nulls the struct holds, where it ignores the dtype of a null in other \
-             fills, which the walk allows as a null it folds (#228)",
+            "a struct filled with a null given the dtype String is cast to a string, which Polars \
+             cannot do for the row of nulls the struct holds, where it ignores the dtype of a null \
+             in other fills, which the walk allows as a null it folds (#228)",
         )
         .saying("conversion from `struct["),
         Known::new(
@@ -2465,8 +2473,8 @@ fn known_struct_refused_on_the_rows() -> Vec<Known<Kind>> {
                 .is("parameter", "Expr.truediv(other)")
                 .is("order", "the column first")
                 .is("dtype", "Date"),
-            "a struct divided by a date typed in is refused by Polars when the rows run, which the \
-             walk allows (#227)",
+            "a struct divided by a date literal is refused by Polars at execution, which the walk \
+             allows (#227)",
         )
         .saying("div operation not supported for dtypes `struct["),
         Known::new(
@@ -2475,9 +2483,12 @@ fn known_struct_refused_on_the_rows() -> Vec<Known<Kind>> {
                 .is("column", "Struct(x: Int64, y: String)")
                 .is("parameter", "Expr.truediv(other)")
                 .is("order", "the column first")
-                .one_of("dtype", ["Datetime(us)", "Datetime(us, UTC)", "Duration(us)", "Time"]),
-            "Polars refuses to divide a struct by a datetime, a length of time or a time of day typed \
-             in when the rows run, which the walk allows (#280)",
+                .one_of(
+                    "dtype",
+                    ["Datetime(us)", "Datetime(us, UTC)", "Duration(us)", "Time"],
+                ),
+            "Polars refuses to divide a struct by a datetime, a duration or a time literal at \
+             execution, which the walk allows (#280)",
         )
         .saying("div operation not supported for dtypes `struct["),
     ]
@@ -2489,9 +2500,9 @@ fn known_zfill_width_refused_on_the_rows() -> Known<Kind> {
         Kind::PolarsRefusesOnly,
         Pattern::new().is("parameter", "Expr.str.zfill(length)"),
         "the engine holds the width of str.zfill to the 65,535 characters Polars writes the zeros \
-         of, and refuses a wider one when the rows run, which a float, or a text a dtype reads as a \
-         number past it, makes where the walk reads only a whole number written out with no dtype \
-         (#224)",
+         of, and refuses a wider one at execution, which a float, or a string a dtype reads as a \
+         number past it, makes where the walk reads only an integer literal without an explicit \
+         dtype (#224)",
     )
     .saying("`str.zfill` takes a `length` of at most")
 }
@@ -2512,7 +2523,7 @@ fn literal_receiver() -> Choices<bool> {
 }
 
 /// The grid of a literal that is the receiver of a method of a list or an array, which no literal
-/// is: a number typed without a dtype, a flag, a text, a moment and the rest.
+/// is: a numeric literal without an explicit dtype, a Boolean, a string, a datetime and the rest.
 fn literal_receiver_of_a_nested_method_grid() -> Verdicts<dageist_polars_fuzz::judge::Outcome> {
     // The column is what the method is given, beside the literal that is its receiver: one class
     // of it stands for the others, which the grids of the list and array methods cross.
@@ -2548,10 +2559,10 @@ fn known_literal_receivers_of_nested_methods() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("dtype", "none")
                 .is("order", "the literal first"),
-            "a number typed without a dtype is no list and no array whatever dtype it comes to \
-             take, and Polars refuses the method of one that follows it, where the walk waits for \
-             the dtype of such a receiver and allows it: no walk rule refuses a method of a list \
-             or an array after a number yet (#227)",
+            "a numeric literal without an explicit dtype is no list and no array whatever dtype it \
+             comes to take, and Polars refuses the method of one that follows it, where the walk \
+             waits for the dtype of such a receiver and allows it: no walk rule refuses a method \
+             of a list or an array after a number yet (#227)",
         )
         .saying_one_of(&[
             "expected List data type for list operation, got: Unknown(",
@@ -2642,8 +2653,7 @@ fn known_shift_with_one_argument() -> Vec<Known<Kind>> {
                 .is("value", "null")
                 .is("dtype", "none"),
             "the table refuses a cast to Null at the schema for a shift with an untyped null \
-             count. Polars plans that shift and rejects the null count when it runs the rows \
-             (#229)",
+             count. Polars resolves that shift and rejects the null count at execution (#229)",
         )
         .saying("tables of Polars at Schema: conversion from `i64` to `null` failed")
         .shared(),
@@ -2652,8 +2662,8 @@ fn known_shift_with_one_argument() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("parameter", "Expr.shift(fill_value)")
                 .is("value", "null"),
-            "the table of the schema refuses a conversion of a whole number to the dtype Null, \
-             where Polars folds the literal null used as a shift fill (#228)",
+            "the table of the schema refuses a cast of an integer to the dtype Null, where Polars \
+             folds the literal null used as a shift fill (#228)",
         )
         .saying("to `null` failed")
         .shared(),
@@ -2701,12 +2711,12 @@ fn known_extension_not_asked() -> Known<Kind> {
     Known::new(
         Kind::Unbuildable,
         Pattern::new().is("parameter", "Expr.extend_constant(n)"),
-        "a count of more than 70,000 values that `extend_constant` is given, written or calculated, \
-         or one that calculates where the rows are a group's or a window's, and Polars reads is a \
-         column it builds at once and refuses no size of first, which asks it for memory the \
-         worker's settings bound, so the cell is not asked; a count that Polars cannot read, one \
-         below nothing, a null, a text that is no number, or one of 2^64 and past, is refused \
-         before any value is made, and is asked",
+        "a count of more than 70,000 values that `extend_constant` is given, written or \
+         calculated, or one that calculates where the rows are a group's or a window's, and Polars \
+         reads is a column it builds at once and refuses no size of first, which asks it for \
+         memory the worker's settings bound, so the cell is not asked; a count that Polars cannot \
+         read, a negative one, a null, a string that is no number, or one of 2^64 and past, is \
+         refused before any value is made, and is asked",
     )
     .saying(dageist_polars_fuzz::doc::EXTENSION_NOT_ASKED)
     .shared()
@@ -2716,7 +2726,7 @@ fn known_extension_not_asked() -> Known<Kind> {
 fn known_literal_grid() -> Vec<Known<Kind>> {
     let mut known = known_casts();
     known.push(known_extension_not_asked());
-    // The counts are read when the rows run, which this grid asks only where the walk refuses.
+    // The counts are read at execution, which this grid asks only where the walk refuses.
     known.extend(known_counts().into_iter().map(Known::shared));
     known.push(known_zfill_width_built());
     known.extend(known_overflows().into_iter().map(Known::shared));
@@ -2812,8 +2822,8 @@ fn at_the_rows_of_every_cell_a_comparison_in_a_condition_with_equal_branches_agr
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().is("column", "String").is("dtype", "none"),
-            "Polars refuses an untyped number compared with text where it evaluates the \
-             predicate on rows, which the walk allows (#227)",
+            "Polars refuses an untyped number compared with a string where it evaluates the \
+             predicate at execution, which the walk allows (#227)",
         )
         .saying("cannot compare string with numeric"),
     );
