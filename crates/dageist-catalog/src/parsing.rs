@@ -239,7 +239,7 @@ mod tests {
     use dageist_engine_contract::{Dtype, TimeUnit};
 
     #[test]
-    fn strptime_makes_the_date_the_moment_and_the_time_of_day_and_no_other_dtype() {
+    fn strptime_makes_a_date_a_datetime_and_a_time_and_no_other_dtype() {
         assert_eq!(Reading::of_dtype(&Dtype::Date), Ok(Reading::Date));
         assert_eq!(Reading::of_dtype(&Dtype::Time), Ok(Reading::Time));
         assert_eq!(
@@ -262,7 +262,7 @@ mod tests {
     }
 
     #[test]
-    fn the_unit_and_the_zone_of_a_moment_follow_the_format_where_none_is_given() {
+    fn the_time_unit_and_the_time_zone_of_a_datetime_follow_the_format_where_none_is_given() {
         let moment = Reading::moment(None, None);
         let of = |format: Option<&str>| moment.dtype(format);
         assert_eq!(of(None), Dtype::Datetime(TimeUnit::Microseconds, None));
@@ -310,7 +310,7 @@ mod tests {
     }
 
     #[test]
-    fn a_scale_is_refused_below_nothing_and_past_the_precision_and_a_base_outside_32_bits() {
+    fn a_negative_scale_one_above_the_precision_and_a_base_outside_32_bits_are_refused() {
         assert!(forbids_scale(-1).is_some());
         assert!(forbids_scale(0).is_none());
         assert!(forbids_scale(38).is_none());

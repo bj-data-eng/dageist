@@ -181,7 +181,7 @@ mod tests {
     }
 
     #[test]
-    fn only_the_moments_chrono_reads_are_refused_for_a_panic_and_the_rest_are_polars() {
+    fn only_the_datetimes_chrono_accepts_are_refused_for_a_panic_and_the_rest_are_polars() {
         for parts in [
             at(262_143, 1, 1, [0, 0, 0, 0]),
             at(-262_144, 1, 1, [0, 0, 0, 0]),
@@ -229,7 +229,7 @@ mod tests {
     }
 
     #[test]
-    fn a_part_the_rows_decide_is_refused_for_the_rows_may_hold_a_moment_beyond_the_nanoseconds() {
+    fn a_component_the_data_decide_is_refused_for_the_data_may_hold_a_datetime_out_of_the_range() {
         let mut rows = at(2024, 1, 1, [0, 0, 0, 0]);
         rows.year = Part::Rows;
         let words = nanosecond_refusal(&rows).expect("a refusal");
@@ -240,7 +240,7 @@ mod tests {
     }
 
     #[test]
-    fn the_words_name_the_moment_and_what_nanoseconds_hold() {
+    fn the_words_name_the_datetime_and_the_nanosecond_range() {
         assert_eq!(
             nanosecond_refusal(&at(2263, 1, 1, [0, 0, 0, 0])).as_deref(),
             Some(
