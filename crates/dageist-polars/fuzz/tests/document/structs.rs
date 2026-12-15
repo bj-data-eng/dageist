@@ -495,7 +495,7 @@ fn a_drop_of_a_name_that_is_no_field_is_refused_where_it_is_strict() {
 }
 
 #[test]
-fn a_struct_encoded_as_json_is_text() {
+fn a_struct_encoded_as_json_is_a_string() {
     for (column, _) in FIELD_SETS {
         let found = ask(column, vec![call("Expr.struct.json_encode", json!({}))]);
         assert_accepted_as_polars_has_it(&found, &format!("{column} as json"));
@@ -865,7 +865,7 @@ fn polars_accepts_a_list_made_a_struct_of_a_name_given_twice_and_builds_one_that
 }
 
 #[test]
-fn an_array_made_a_struct_has_a_field_for_each_place_named_by_its_width_or_its_names() {
+fn an_array_made_a_struct_has_a_field_for_each_index_named_by_its_width_or_its_names() {
     let found = ask("raw", vec![array_to_struct(None)]);
     assert_accepted_as_polars_has_it(&found, "an array of two as a struct");
     let wide = ask("raw3", vec![array_to_struct(None), the_field("field_2")]);
@@ -1456,7 +1456,7 @@ fn a_struct_of_an_untyped_number_that_a_call_keeps_is_as_open_as_the_struct_as_a
 }
 
 #[test]
-fn an_unnest_of_a_struct_with_no_field_is_a_predicate_of_nothing_that_the_walk_cannot_tell() {
+fn an_unnest_of_a_struct_with_no_field_is_a_predicate_of_no_expression_that_the_walk_cannot_tell() {
     // A condition whose predicate expands to no expression is made as Polars makes it.
     let predicate = chain(col_call("s_one"), unnest_of_none());
     let condition = chain(
@@ -1685,7 +1685,7 @@ fn structs_of_other_fields_that_meet_are_not_said_by_the_walk() {
 }
 
 #[test]
-fn an_unnest_of_one_value_beside_a_flag_is_not_refused_for_what_it_is_though_it_is_no_flag() {
+fn an_unnest_of_one_value_beside_a_boolean_is_not_refused_for_what_it_is_though_it_is_no_boolean() {
     // The counts of one value are one row, which Polars takes beside a Boolean predicate without
     // asking whether each of the fields it expands to is a Boolean.
     let counted = chain(

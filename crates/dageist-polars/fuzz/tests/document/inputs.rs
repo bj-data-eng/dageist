@@ -110,7 +110,7 @@ fn inputs_describe_themselves_by_name_kind_and_short_dtype() {
 }
 
 #[test]
-fn a_table_whose_schema_polars_cannot_work_out_is_an_error_not_a_guess() {
+fn a_table_whose_schema_polars_cannot_resolve_is_an_error_not_a_guess() {
     let mut inputs = Inputs::new();
     inputs
         .add_frame(
@@ -144,7 +144,7 @@ fn dates(days: &[i32]) -> Series {
 }
 
 #[test]
-fn a_value_is_written_as_polars_writes_it_and_a_null_value_has_no_text() {
+fn a_value_is_written_as_polars_writes_it_and_a_null_value_has_no_string() {
     let mut inputs = Inputs::new();
     inputs
         .add_parameter(
@@ -194,7 +194,7 @@ fn a_value_is_written_as_polars_writes_it_and_a_null_value_has_no_text() {
 }
 
 #[test]
-fn a_list_gives_its_first_values_as_text_and_how_many_more_there_are() {
+fn a_list_gives_its_first_values_as_strings_and_how_many_more_there_are() {
     let mut inputs = Inputs::new();
     inputs
         .add_list(

@@ -136,7 +136,7 @@ fn a_mean_and_a_median_are_a_float_and_a_boolean_has_a_mean_of_its_trues() {
 }
 
 #[test]
-fn a_mean_of_moments_is_a_moment_and_text_has_none() {
+fn a_mean_of_datetimes_is_a_datetime_and_a_string_has_none() {
     let at = selecting(method("timestamp", "Expr.mean", json!({})));
     assert_eq!(
         dtype_of(&at),
@@ -188,7 +188,7 @@ fn a_variance_and_a_deviation_divide_by_the_count_less_ddof() {
 }
 
 #[test]
-fn a_ddof_is_a_whole_number_that_fits_an_unsigned_byte() {
+fn a_ddof_is_an_integer_that_fits_an_unsigned_byte() {
     for ddof in [0, 1, 255] {
         let written = selecting(method(
             "row_days",
@@ -251,7 +251,7 @@ fn a_quantile_is_a_float_and_the_interpolation_says_where_between_two_values_it_
 }
 
 #[test]
-fn a_quantile_of_the_moments_is_a_moment_one_of_a_boolean_is_a_float_and_one_of_text_is_refused() {
+fn a_quantile_of_datetimes_is_a_datetime_one_of_a_boolean_is_a_float_and_one_of_strings_is_refused() {
     let written = selecting(after(
         &field("timestamp"),
         vec![call("Expr.quantile", json!({ "quantile": float(0.5) }))],
@@ -281,7 +281,7 @@ fn a_quantile_of_the_moments_is_a_moment_one_of_a_boolean_is_a_float_and_one_of_
 }
 
 #[test]
-fn a_product_multiplies_the_values_and_gives_a_whole_number_of_sixty_four_bits() {
+fn a_product_multiplies_the_values_and_gives_an_integer_of_sixty_four_bits() {
     let product = selecting(after(
         &days_plus_one(),
         vec![call("Expr.product", json!({}))],
@@ -379,7 +379,7 @@ fn an_entropy_is_minus_the_sum_of_each_share_times_its_logarithm() {
 }
 
 #[test]
-fn an_entropy_of_text_or_a_moment_is_refused_and_one_of_numbers_is_not() {
+fn an_entropy_of_a_string_or_a_datetime_is_refused_and_one_of_numbers_is_not() {
     assert!(is_valid(&selecting(method(
         "row_days",
         "Expr.entropy",
@@ -521,7 +521,7 @@ fn an_approximate_count_of_distinct_values_counts_a_null_and_gives_a_count() {
 }
 
 #[test]
-fn an_approximate_quantile_is_a_value_of_the_column_at_about_the_place_asked() {
+fn an_approximate_quantile_is_a_value_of_the_column_at_about_the_quantile_asked() {
     // Seven values are few enough to be exact for quantiles whose index is clear: the days in order
     // are `0, 0, 1, 2, 2, 2, 2`, so the middle and nine tenths of the way are 2.
     for quantile in [0.5, 0.9] {
@@ -610,7 +610,7 @@ fn a_running_product_multiplies_the_values_so_far_and_gives_sixty_four_bits_to_a
 }
 
 #[test]
-fn the_bitwise_aggregates_fold_the_values_bit_by_bit_into_one() {
+fn the_bitwise_aggregates_fold_the_values_into_one() {
     // The days plus one are `1, 3, 3, 1, 3, 3, 2`: the and of 1 and 2 is 0, the or of all is 3 and
     // the exclusive or runs 1, 2, 1, 0, 3, 0, 2.
     for (entry, expected) in [

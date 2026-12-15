@@ -79,7 +79,7 @@ fn gaps() -> String {
 }
 
 #[test]
-fn a_step_gives_its_columns_with_short_dtypes_and_its_rows_as_text() {
+fn a_step_gives_its_columns_with_short_dtypes_and_its_rows_as_strings() {
     let preview = preview_through(&storyboard_text(), "sort", 100).expect("the rows");
     assert_eq!(
         columns(&preview),

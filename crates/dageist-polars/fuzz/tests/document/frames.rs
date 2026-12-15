@@ -560,7 +560,7 @@ fn the_aggregates_of_a_table_without_columns_give_the_one_row_python_gives() {
 /// Python 2.2.0 resolves the same for `LazyFrame.max()` and `LazyFrame.null_count()` of a table of
 /// that `String` column.
 #[test]
-fn a_step_after_an_aggregate_is_judged_on_the_dtypes_the_aggregate_plans() {
+fn a_step_after_an_aggregate_is_judged_on_the_dtypes_the_aggregate_resolves() {
     let then_abs = |aggregate: &str| {
         document(vec![
             step("t", aggregate, json!({})),

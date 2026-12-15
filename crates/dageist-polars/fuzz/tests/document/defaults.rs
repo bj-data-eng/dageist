@@ -31,7 +31,7 @@ fn flag(value: bool) -> Json {
 }
 
 #[test]
-fn a_step_report_carries_the_places_whether_or_not_the_step_ran() {
+fn a_step_report_carries_the_default_locations_whether_or_not_the_step_ran() {
     let sort = |id: &str, by: &str| {
         step(
             id,

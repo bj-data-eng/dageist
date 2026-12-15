@@ -286,7 +286,7 @@ fn an_integer_raised_to_a_fraction_adapts_to_what_it_meets_and_is_not_said_to_be
 }
 
 #[test]
-fn a_boolean_floor_divided_by_a_number_with_a_fraction_is_refused_as_polars_refuses_it() {
+fn a_boolean_floor_divided_by_a_float_is_refused_as_polars_refuses_it() {
     let request = RequestContext::within(std::time::Duration::from_secs(3600));
     let context = engine_context(&request);
     // Polars adapts the number to a Boolean, which it cannot floor divide, though it divides a
@@ -364,7 +364,7 @@ fn a_comparison_with_a_number_is_a_boolean_whatever_dtype_the_number_takes() {
 }
 
 #[test]
-fn a_whole_number_that_does_not_fit_the_column_is_not_given_the_columns_dtype() {
+fn an_integer_that_does_not_fit_the_column_is_not_given_the_columns_dtype() {
     // Polars widens the column: `u8 - 300` is a `UInt16`, `u8 - -1` an `Int16` and `i8 - 1000` an
     // `Int16`, which the walk does not say, and it never says the dtype of the column instead.
     let cases = [
@@ -560,7 +560,7 @@ fn a_number_that_is_a_conditions_predicate_is_refused_as_polars_refuses_it() {
 }
 
 #[test]
-fn numbers_typed_without_a_dtype_alone_in_a_condition_have_none_to_give() {
+fn numeric_literals_without_an_explicit_dtype_alone_in_a_condition_have_no_dtype_to_give() {
     // `when(f).then(1).otherwise(1)` is numbers Polars cannot always resolve: as a key of a sort
     // it refuses it, as the fuzz target found. The walk does not say what it gives.
     let item = chain(

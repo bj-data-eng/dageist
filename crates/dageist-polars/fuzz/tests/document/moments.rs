@@ -108,7 +108,7 @@ fn a_date_is_made_of_a_year_a_month_and_a_day_that_a_column_may_give() {
 }
 
 #[test]
-fn a_time_of_day_is_made_of_the_parts_given_and_zero_for_those_not() {
+fn a_time_is_made_of_the_parts_given_and_zero_for_those_not() {
     let written = selecting(made(
         "polars.time",
         json!({ "hour": field("row_days"), "minute": whole(30) }),
@@ -126,7 +126,7 @@ fn a_time_of_day_is_made_of_the_parts_given_and_zero_for_those_not() {
 }
 
 #[test]
-fn a_moment_is_made_in_the_unit_and_the_zone_it_is_given() {
+fn a_datetime_is_made_in_the_time_unit_and_the_time_zone_it_is_given() {
     let parts = |extra: Value| {
         let mut arguments = json!({
             "year": whole(2026),
@@ -173,7 +173,7 @@ fn a_moment_is_made_in_the_unit_and_the_zone_it_is_given() {
 }
 
 #[test]
-fn a_length_of_time_is_in_microseconds_unless_nanoseconds_or_a_unit_say_otherwise() {
+fn a_duration_is_in_microseconds_unless_nanoseconds_or_a_unit_say_otherwise() {
     let days = |extra: Value| {
         let mut arguments = json!({ "days": field("row_days"), "hours": whole(12) });
         arguments
@@ -203,7 +203,7 @@ fn a_length_of_time_is_in_microseconds_unless_nanoseconds_or_a_unit_say_otherwis
 }
 
 #[test]
-fn a_count_since_1970_is_a_date_for_days_and_a_moment_for_the_other_units() {
+fn a_count_since_the_unix_epoch_is_a_date_for_days_and_a_datetime_for_the_other_units() {
     let counted = |unit: Option<&str>| {
         let mut arguments = json!({ "column": field("row_days") });
         if let Some(unit) = unit {

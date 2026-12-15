@@ -352,7 +352,7 @@ fn a_count_of_exactly_one_beside_the_rows_is_refused_though_the_engine_that_runs
 }
 
 #[test]
-fn a_range_whose_arguments_are_not_typed_in_has_a_count_that_is_not_known() {
+fn a_range_whose_arguments_are_not_literals_has_a_count_that_is_not_known() {
     // A column's first value is one value, whose number is the data's: `n` holds the number 3.
     let first = |name: &str| field_then(name, vec![call("Expr.first", json!({}))]);
     let cases: Vec<(&str, Value)> = vec![
@@ -686,7 +686,7 @@ fn a_range_is_always_lazy_and_never_offers_eager() {
 }
 
 #[test]
-fn an_interval_of_nothing_is_refused_where_polars_gives_no_values_for_the_end_before_the_start() {
+fn a_zero_interval_is_refused_where_polars_gives_no_values_for_the_end_before_the_start() {
     // Stricter by design: Polars gives no values where `end` is before `start`, whatever the
     // interval is, and refuses a zero or negative interval only where it is not. The editor is
     // strict where the data decide, so it refuses the interval whatever the bounds are.
@@ -776,7 +776,7 @@ fn an_interval_of_nothing_is_refused_where_polars_gives_no_values_for_the_end_be
 }
 
 #[test]
-fn a_count_of_exactly_one_is_refused_beside_every_kind_of_place_that_polars_broadcasts_it_to() {
+fn a_count_of_exactly_one_is_refused_as_every_argument_that_polars_broadcasts_it_to() {
     // Stricter by design, as for a select beside the rows: the streaming engine meets a count of one
     // with each of the values of an operand, a fill and an exponent, where Python's in-memory
     // engine refuses it. A count is not one value, and the editor refuses all of them.

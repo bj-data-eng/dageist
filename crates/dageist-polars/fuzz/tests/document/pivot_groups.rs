@@ -236,7 +236,7 @@ fn every_aggregate_of_the_group_sorted_in_a_pivot_gives_one_value_for_each_group
 }
 
 #[test]
-fn the_largest_text_of_the_group_sorted_in_a_pivot_is_the_text_of_each_group() {
+fn the_largest_string_of_the_group_sorted_in_a_pivot_is_the_string_of_each_group() {
     let text = pivot("s", vec![link("Expr.max"), link("Expr.sort")], true);
     assert_eq!(
         ran(&text, &working("s")),

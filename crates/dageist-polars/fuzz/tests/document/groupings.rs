@@ -67,7 +67,7 @@ fn place_of(id: &str, way: Vec<Segment>) -> Place {
 }
 
 #[test]
-fn a_chain_that_ends_in_one_finishing_call_is_a_step_that_gives_a_table() {
+fn a_group_by_that_ends_in_one_finishing_call_is_a_step_that_gives_a_table() {
     let report = run(vec![grouping(
         "g",
         json!({ "by": by_k(), "maintain_order": { "flag": true } }),

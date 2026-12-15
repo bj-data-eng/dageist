@@ -1382,7 +1382,7 @@ fn a_refused_method_of_lists_is_reported_where_it_stands_with_the_words_of_the_w
 /// `element-dtype-is-implemented`: the list of integers beside the list of structs is refused, and
 /// the list of integers beside itself is run.
 #[test]
-fn a_set_of_a_list_of_whole_numbers_and_a_list_of_one_field_structs_is_refused_where_it_runs() {
+fn a_set_of_a_list_of_integers_and_a_list_of_one_field_structs_is_refused_where_it_runs() {
     let whole_numbers = column_of(Representative::List(Inner::Int64));
     let run_set = |receiver: &str, other: &str| {
         let (value, _) = step_of(

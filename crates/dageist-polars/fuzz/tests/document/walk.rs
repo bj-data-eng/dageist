@@ -127,7 +127,7 @@ fn adding_day(expression: Value) -> Walk {
 }
 
 #[test]
-fn an_untyped_whole_number_is_the_dtype_polars_gives_it_and_is_no_predicate_with_polars_control() {
+fn an_untyped_integer_is_the_dtype_polars_gives_it_and_is_no_predicate_with_polars_control() {
     // `lit(1)` is an `Int32` by itself, which Polars refuses as a filter predicate when it runs.
     let table = source().lazy();
     assert!(table.filter(lit(1)).collect().is_err());
@@ -207,7 +207,7 @@ fn a_connected_list_is_refused_where_the_rows_of_the_table_are_needed_with_polar
 }
 
 #[test]
-fn the_report_gives_each_expression_its_context_and_what_each_link_follows() {
+fn the_report_gives_each_expression_its_context_and_what_each_method_follows() {
     let request = RequestContext::within(std::time::Duration::from_secs(3600));
     let context = engine_context(&request);
     let document = document_of(

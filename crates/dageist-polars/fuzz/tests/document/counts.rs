@@ -145,7 +145,7 @@ fn a_step_is_given_the_rows_the_step_before_kept() {
 }
 
 #[test]
-fn the_first_values_of_an_added_column_are_written_as_text_with_how_many_follow() {
+fn the_first_values_of_an_added_column_are_written_as_strings_with_how_many_follow() {
     let report = run_on(&document(vec![with_columns("add", vec![("slow", slow())])]));
     assert_eq!(
         named_changes(changes(&report, "add")),
@@ -162,7 +162,7 @@ fn the_first_values_of_an_added_column_are_written_as_text_with_how_many_follow(
 }
 
 #[test]
-fn a_null_among_the_first_values_has_no_text() {
+fn a_null_among_the_first_values_has_no_string() {
     let report = run_on(&document(vec![with_columns(
         "earlier",
         vec![(
@@ -379,7 +379,7 @@ fn a_step_polars_refuses_is_not_counted_and_nor_are_the_steps_after_it() {
 }
 
 #[test]
-fn a_step_polars_accepts_but_cannot_run_on_the_rows_fails_and_the_steps_after_it_name_it() {
+fn a_step_polars_resolves_but_cannot_execute_fails_and_the_steps_after_it_name_it() {
     // A `Datetime` offset by a string column is a `Datetime` by its schema, whatever the string is,
     // and fails at execution where a string is no duration. The tables measured durations, so the
     // walk allows it.

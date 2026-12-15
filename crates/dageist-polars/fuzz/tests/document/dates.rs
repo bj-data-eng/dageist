@@ -60,7 +60,7 @@ fn cells(written: &str) -> Vec<Option<String>> {
 }
 
 #[test]
-fn moments_are_cut_to_the_start_of_their_day_and_rounded_to_the_nearest_hour() {
+fn datetimes_are_truncated_to_the_start_of_their_day_and_rounded_to_the_nearest_hour() {
     let day = selecting(moments_then(
         "Expr.dt.truncate",
         json!({ "every": text("1d") }),
@@ -106,7 +106,7 @@ fn moments_are_cut_to_the_start_of_their_day_and_rounded_to_the_nearest_hour() {
 }
 
 #[test]
-fn a_duration_typed_as_no_duration_is_refused_at_its_method_with_polars_words() {
+fn a_duration_literal_that_is_no_duration_is_refused_at_its_method_with_polars_words() {
     for (id, parameter) in [
         ("Expr.dt.truncate", "every"),
         ("Expr.dt.round", "every"),
@@ -150,7 +150,7 @@ fn a_duration_typed_as_no_duration_is_refused_at_its_method_with_polars_words() 
 }
 
 #[test]
-fn a_duration_that_is_a_column_is_polars_to_refuse_when_it_runs_the_rows() {
+fn a_duration_that_is_a_column_is_polars_to_refuse_at_execution() {
     // The owners are strings and no duration, which Polars parses at execution and refuses.
     let written = selecting(moments_then(
         "Expr.dt.truncate",
@@ -167,7 +167,7 @@ fn a_duration_that_is_a_column_is_polars_to_refuse_when_it_runs_the_rows() {
 }
 
 #[test]
-fn a_cut_moment_is_a_moment_and_the_walk_says_so() {
+fn a_truncated_datetime_is_a_datetime_and_the_walk_says_so() {
     let written = selecting(moments_then(
         "Expr.dt.truncate",
         json!({ "every": text("1mo") }),
@@ -226,7 +226,7 @@ fn hour() -> Value {
 }
 
 #[test]
-fn the_clock_of_a_moment_is_kept_by_a_new_zone_and_its_instant_by_a_converted_one() {
+fn the_wall_time_of_a_datetime_is_kept_by_a_replaced_time_zone_and_its_instant_by_a_converted_one() {
     // 13:30 on the 2nd of March 2026 is 18:30 in UTC where it was read in New York, which keeps
     // to the standard time, five hours behind UTC, until the second Sunday of March, the 8th, and
     // four behind after it.
@@ -263,7 +263,7 @@ fn moments_then_all(then: Vec<Value>) -> Value {
 }
 
 #[test]
-fn the_offsets_of_a_zone_are_a_length_of_time_that_is_one_hour_more_in_the_summer() {
+fn the_offsets_of_a_time_zone_are_a_duration_that_is_one_hour_more_in_the_summer() {
     // New York is five hours behind UTC all year, and an hour ahead of that from the 8th of March.
     let total = |id: &str| {
         selecting(moments_then_all(vec![
@@ -282,7 +282,7 @@ fn the_offsets_of_a_zone_are_a_length_of_time_that_is_one_hour_more_in_the_summe
 }
 
 #[test]
-fn a_clock_that_is_read_twice_or_never_is_resolved_as_the_words_say() {
+fn an_ambiguous_or_non_existent_datetime_is_resolved_as_the_words_say() {
     // 01:30 on the 3rd of November 2024 happens twice in New York, at 05:30 and at 06:30 UTC.
     let twice = 1_730_597_400_000_000;
     let in_utc = |ambiguous: &str| {
@@ -322,7 +322,7 @@ fn a_clock_that_is_read_twice_or_never_is_resolved_as_the_words_say() {
 }
 
 #[test]
-fn a_time_zone_that_is_none_is_refused_at_its_method_with_polars_words() {
+fn an_unknown_time_zone_is_refused_at_its_method_with_polars_words() {
     for id in ["Expr.dt.replace_time_zone", "Expr.dt.convert_time_zone"] {
         let written = selecting(moments_then_all(vec![in_zone(id, Some("Not/AZone"))]));
         let report = report_of(&written);
@@ -465,7 +465,7 @@ fn in_unit(unit: &str) -> Value {
 }
 
 #[test]
-fn the_unit_a_moment_is_held_in_is_the_one_the_walk_says_it_gives_and_asks_polars_with() {
+fn the_time_unit_of_a_datetime_is_the_one_the_walk_says_it_gives_and_asks_polars_with() {
     // A `Datetime` in nanoseconds is rounded to a duration of one nanosecond, which Polars cannot
     // round to where the `Datetime` is in microseconds.
     let in_ns = selecting(moments_then_all(vec![

@@ -219,7 +219,7 @@ fn dates() -> Series {
 }
 
 #[test]
-fn a_step_refused_by_a_rule_that_polars_plans_is_refused_and_not_collected() {
+fn a_step_refused_by_a_rule_that_polars_resolves_is_refused_and_not_collected() {
     let working = working(whole_numbers());
     // Polars resolves its schema: the sort key is one value, which it drops.
     let asked = working
@@ -241,7 +241,7 @@ fn a_step_refused_by_a_rule_that_polars_plans_is_refused_and_not_collected() {
 }
 
 #[test]
-fn a_step_the_tables_record_polars_refusing_that_polars_plans_is_refused_and_not_collected() {
+fn a_step_the_tables_record_polars_refusing_that_polars_resolves_is_refused_and_not_collected() {
     let working = working(dates());
     let asked = working
         .clone()
@@ -277,7 +277,7 @@ fn a_join(left_on: Vec<Value>, right_on: Vec<Value>, options: Value) -> Value {
 }
 
 #[test]
-fn a_bitwise_and_of_whole_numbers_and_text_in_a_join_key_is_not_run_into_a_panic() {
+fn a_bitwise_and_of_integers_and_strings_in_a_join_key_is_not_run_into_a_panic() {
     // Polars resolves its schema and panics where it joins the rows, in the thread of its own that
     // builds the table of keys. The tables record the panic.
     let key = field_then(
@@ -303,7 +303,7 @@ fn a_bitwise_and_of_whole_numbers_and_text_in_a_join_key_is_not_run_into_a_panic
 }
 
 #[test]
-fn a_bitwise_and_of_a_count_and_text_in_a_sort_key_is_not_run_into_a_panic() {
+fn a_bitwise_and_of_a_count_and_a_string_in_a_sort_key_is_not_run_into_a_panic() {
     // Polars resolves its schema and panics in its top-k node, in a thread of its own.
     let key = field_then(
         "f",
@@ -319,7 +319,7 @@ fn a_bitwise_and_of_a_count_and_text_in_a_sort_key_is_not_run_into_a_panic() {
 }
 
 #[test]
-fn a_moment_made_of_a_quotient_in_a_join_key_is_not_run_into_a_panic() {
+fn a_datetime_made_of_a_quotient_in_a_join_key_is_not_run_into_a_panic() {
     // Polars resolves its schema and panics in its time code where the rows are joined.
     let moment = chain(
         call(

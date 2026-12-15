@@ -423,7 +423,7 @@ fn each_step_gives_the_columns_and_dtypes_its_operations_document() {
 }
 
 #[test]
-fn a_chain_has_the_dtype_after_every_link() {
+fn an_expression_has_a_dtype_after_every_method() {
     let report = run();
     let value_of = |index: usize| vec![parameter("named_exprs"), Segment::Value(index)];
 
@@ -504,7 +504,7 @@ fn the_expressions_inside_a_condition_are_resolved_where_they_stand() {
 }
 
 #[test]
-fn a_connected_list_starts_an_expression_as_a_literal_of_its_dtype() {
+fn a_connected_list_begins_an_expression_as_a_literal_of_its_dtype() {
     let report = run();
     let holidays = expression_at(
         &report,
