@@ -1469,7 +1469,7 @@ mod tests {
             "{}",
             refusal.reason()
         );
-        assert!(refusal.reason().contains("implode"), "{}", refusal.reason());
+        assert!(refusal.reason().contains("Implode"), "{}", refusal.reason());
         // What Polars said keeps its stage, even where its words hold a colon.
         for text in [
             "'is_in' cannot check for Int64 values in Int64 data",

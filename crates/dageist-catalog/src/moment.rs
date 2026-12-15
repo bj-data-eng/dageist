@@ -230,7 +230,10 @@ mod tests {
         let mut rows = at(2024, 1, 1, [0, 0, 0, 0]);
         rows.year = Part::Rows;
         let words = nanosecond_refusal(&rows).expect("a refusal");
-        assert!(words.contains("part that the rows decide"), "{words}");
+        assert_eq!(
+            words,
+            "a part is not an integer or float literal without an explicit dtype"
+        );
     }
 
     #[test]
@@ -238,8 +241,8 @@ mod tests {
         assert_eq!(
             nanosecond_refusal(&at(2263, 1, 1, [0, 0, 0, 0])).as_deref(),
             Some(
-                "the moment 2263-01-01 00:00:00.000000000 is outside the moments nanoseconds hold, \
-                 from 1677-09-21 00:12:43.145224192 to 2262-04-11 23:47:16.854775807"
+                "2263-01-01 00:00:00.000000000 is out of bounds for time unit `ns`, which holds \
+                 values from 1677-09-21 00:12:43.145224192 to 2262-04-11 23:47:16.854775807"
             )
         );
     }

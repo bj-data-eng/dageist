@@ -9,15 +9,15 @@ fn an_unimplemented_array_element_names_the_element_and_operation() {
     for (entry, expected) in [
         (
             "Expr.arr.min",
-            "Polars has no smallest value for an array of String, which it implements for whole numbers and floats only, and panics",
+            "`arr.min` of an `Array` of `String`",
         ),
         (
             "Expr.arr.max",
-            "Polars has no largest value for an array of String, which it implements for whole numbers and floats only, and panics",
+            "`arr.max` of an `Array` of `String`",
         ),
         (
             "Expr.reverse",
-            "Polars cannot reverse an array of String, which it implements for whole numbers and floats only, and panics",
+            "`reverse` of an `Array` of `String`",
         ),
     ] {
         let (rule, reason) = forbids_receiver(entry, &dtype).expect("the element is refused");
@@ -34,6 +34,6 @@ fn a_mean_of_float16_list_elements_names_the_element() {
     assert_eq!(rule, Rule::ElementDtypeIsImplemented);
     assert_eq!(
         reason,
-        "Polars has no mean for a list of Float16, and panics"
+        "`list.mean` of a `List` of `Float16`"
     );
 }
