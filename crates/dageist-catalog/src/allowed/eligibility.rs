@@ -23,7 +23,7 @@ const COUNT_WORDS: &str = "a count of values that the data or the arguments deci
 pub fn recorded_refusal(reason: &Reason) -> Refusal {
     // A line of the tables that a rule wrote, because the tables never run what it refuses,
     // is the rule's refusal: its name begins the text, and what follows says what is the matter.
-    if let Some((name, said)) = reason.text.split_once(": ")
+    if let Some((name, said)) = reason.text.split_once(CLAUSE_AFTER)
         && let Some(rule) = Rule::from_name(name)
     {
         return rule_refusal_because(rule, &said);
@@ -44,8 +44,158 @@ pub fn rule_refusal(rule: Rule) -> Refusal {
 pub fn rule_refusal_because(rule: Rule, said: &impl fmt::Display) -> Refusal {
     Refusal::new(
         RefusalSource::Rule(rule),
-        format!("{}: {said}", rules::rule_statement(rule)),
+        format!("{}{CLAUSE_AFTER}{said}", rules::rule_statement(rule)),
     )
+}
+
+/// What stands between a rule's statement and its clause, and between dageist's words and Polars'
+/// error in a reason that holds both.
+const CLAUSE_AFTER: &str = ": ";
+
+/// How the reason begins that the tables record where the schema Polars works out for a call is
+/// not the dtype its rows give: dageist's own words, which name the two dtypes, as the `tables`
+/// target of `dageist-polars-fuzz` writes them in `api/catalogue/dtypes.txt` and `options.txt`.
+const SCHEMA_SAYS: &str = "the schema says ";
+
+/// What stands between the two dtypes of a reason that begins with [`SCHEMA_SAYS`].
+const ROWS_GIVE: &str = " and the rows give ";
+
+/// The words [`refusal_of_a_connected_list`] puts before the refusal of a count it is given.
+const CONNECTED_LIST_WORDS: &str =
+    "a connected list is the values of another table, a count of its own and not this table's rows";
+
+/// A refusal's reason in its parts, as the step editor draws them: the statement, dageist's own
+/// words of the case, and Polars' or Python's own error.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ReasonParts {
+    statement: Option<String>,
+    detail: Option<String>,
+    polars: Option<String>,
+}
+
+impl ReasonParts {
+    /// The parts of a reason that is dageist's own words entirely: a statement alone.
+    #[must_use]
+    pub fn own_words(statement: impl Into<String>) -> Self {
+        Self {
+            statement: Some(statement.into()),
+            detail: None,
+            polars: None,
+        }
+    }
+
+    /// The rule's statement, or the words of dageist's own that begin a reason of Polars; none
+    /// for a refusal of the shape of an expression, and for Polars' error alone.
+    #[must_use]
+    pub fn statement(&self) -> Option<&str> {
+        self.statement.as_deref()
+    }
+
+    /// dageist's own words of the case that follow the statement: a rule's clause, and what a
+    /// connected list's refusal says of the list.
+    #[must_use]
+    pub fn detail(&self) -> Option<&str> {
+        self.detail.as_deref()
+    }
+
+    /// Polars' or Python's own error, as it said it.
+    #[must_use]
+    pub fn polars(&self) -> Option<&str> {
+        self.polars.as_deref()
+    }
+}
+
+/// The parts of the reason of `refusal`, read from the constants and formats that compose it:
+/// [`rule_refusal`], [`rule_refusal_because`], [`recorded_refusal`], [`count_refusal`] and
+/// [`refusal_of_a_connected_list`], and the reason the tables record where a schema and the rows
+/// disagree. A reason of Polars that none of these composes is Polars' error alone; a reason of
+/// the shape of an expression has no parts, and is drawn as it is.
+#[must_use]
+pub fn reason_parts(refusal: &Refusal) -> ReasonParts {
+    let reason = refusal.reason();
+    let (listed, rest) = match reason
+        .strip_prefix(CONNECTED_LIST_WORDS)
+        .and_then(|rest| rest.strip_prefix(CLAUSE_AFTER))
+    {
+        Some(rest) => (Some(CONNECTED_LIST_WORDS), rest),
+        None => (None, reason),
+    };
+    match refusal.source() {
+        RefusalSource::Rule(rule) => rule_reason_parts(rule, listed, rest),
+        RefusalSource::Polars(_) => polars_reason_parts(listed, rest),
+        RefusalSource::Structure => ReasonParts::default(),
+    }
+}
+
+/// The parts of a rule's reason `rest`, after the words of a connected list where `listed`: its
+/// statement, then its clause where it has one. A reason that does not begin with the statement
+/// was not composed by a rule, and has no parts.
+fn rule_reason_parts(rule: Rule, listed: Option<&str>, rest: &str) -> ReasonParts {
+    let statement = rules::rule_statement(rule);
+    let Some(after) = rest.strip_prefix(statement) else {
+        return ReasonParts::default();
+    };
+    let clause = if after.is_empty() {
+        None
+    } else if let Some(clause) = after.strip_prefix(CLAUSE_AFTER) {
+        Some(clause)
+    } else {
+        return ReasonParts::default();
+    };
+    let (own, quoted) = match clause {
+        Some(clause) if rules::clause_quotes_polars(rule) => (None, Some(clause)),
+        clause => (clause, None),
+    };
+    let detail = match (listed, own) {
+        (Some(listed), Some(own)) => Some(format!("{listed}{CLAUSE_AFTER}{own}")),
+        (listed, own) => listed.or(own).map(str::to_owned),
+    };
+    ReasonParts {
+        statement: Some(statement.to_owned()),
+        detail,
+        polars: quoted.map(str::to_owned),
+    }
+}
+
+/// The parts of a reason of Polars `rest`, after the words of a connected list where `listed`:
+/// the words of a count and its context before Polars' error, the whole of a reason that compares
+/// a schema with the rows, and otherwise Polars' error alone.
+fn polars_reason_parts(listed: Option<&str>, rest: &str) -> ReasonParts {
+    let detail = listed.map(str::to_owned);
+    if rest.starts_with(COUNT_WORDS) {
+        for context in Tables::committed()
+            .counts
+            .keys()
+            .map(|(context, _)| *context)
+        {
+            let words = format!("{COUNT_WORDS} {context}");
+            if let Some(error) = rest
+                .strip_prefix(words.as_str())
+                .and_then(|after| after.strip_prefix(CLAUSE_AFTER))
+            {
+                return ReasonParts {
+                    statement: Some(words),
+                    detail,
+                    polars: Some(error.to_owned()),
+                };
+            }
+        }
+    }
+    if rest
+        .strip_prefix(SCHEMA_SAYS)
+        .is_some_and(|after| after.contains(ROWS_GIVE))
+    {
+        return ReasonParts {
+            statement: Some(rest.to_owned()),
+            detail,
+            polars: None,
+        };
+    }
+    ReasonParts {
+        statement: None,
+        detail,
+        polars: Some(rest.to_owned()),
+    }
 }
 
 /// The refusal of a chain that gives a count of values other than one or the table's rows
@@ -60,7 +210,7 @@ pub fn count_refusal(context: Context, shape: Shape) -> Option<Refusal> {
     };
     Some(Refusal::backend(
         reason.stage,
-        format!("{COUNT_WORDS} {context}: {}", reason.text),
+        format!("{COUNT_WORDS} {context}{CLAUSE_AFTER}{}", reason.text),
     ))
 }
 
@@ -353,10 +503,7 @@ pub fn refusal_of_a_connected_list(refusal: &Refusal) -> Refusal {
     }
     Refusal::new(
         refusal.source(),
-        format!(
-            "a connected list is the values of another table, a count of its own and not this table's rows: {}",
-            refusal.reason()
-        ),
+        format!("{CONNECTED_LIST_WORDS}{CLAUSE_AFTER}{}", refusal.reason()),
     )
 }
 
@@ -1163,6 +1310,148 @@ mod tests {
                 assert!(options(entry("Expr.str.split"), &[("literal", word)]).is_ok());
             }
         }
+    }
+
+    /// The parts a reason of `rule` is expected to split into: its statement, and the clause it
+    /// was given in `detail`, or in `polars` where the rule's clause quotes Polars.
+    fn rule_parts(
+        rule: Rule,
+        clause: Option<&str>,
+    ) -> (Option<String>, Option<String>, Option<String>) {
+        let statement = Some(rules::rule_statement(rule).to_owned());
+        let clause = clause.map(str::to_owned);
+        if rules::clause_quotes_polars(rule) {
+            (statement, None, clause)
+        } else {
+            (statement, clause, None)
+        }
+    }
+
+    fn parts_of(refusal: &Refusal) -> (Option<String>, Option<String>, Option<String>) {
+        let parts = reason_parts(refusal);
+        (
+            parts.statement().map(str::to_owned),
+            parts.detail().map(str::to_owned),
+            parts.polars().map(str::to_owned),
+        )
+    }
+
+    #[test]
+    fn a_rules_reason_splits_into_its_statement_and_the_clause_it_was_given() {
+        for rule in Rule::ALL {
+            assert_eq!(
+                parts_of(&rule_refusal(rule)),
+                rule_parts(rule, None),
+                "{rule:?}"
+            );
+            // A clause may hold `: ` itself, as many statements do.
+            let clause = "Int64 is looked up in Int64: it is nested";
+            assert_eq!(
+                parts_of(&rule_refusal_because(rule, &clause)),
+                rule_parts(rule, Some(clause)),
+                "{rule:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn every_refusal_the_committed_tables_record_splits_into_its_parts() {
+        let tables = Tables::committed();
+        let recorded = tables
+            .dtypes
+            .values()
+            .chain(
+                tables
+                    .contexts
+                    .values()
+                    .flat_map(|cell| [&cell.continues, &cell.ends]),
+            )
+            .chain(tables.options.outcomes())
+            .chain(tables.counts.values());
+        let mut seen = (0, 0, 0);
+        for outcome in recorded {
+            let Outcome::Refused(reason) = outcome else {
+                continue;
+            };
+            let refusal = recorded_refusal(reason);
+            let expected = match reason.text.split_once(": ") {
+                Some((name, clause)) if Rule::from_name(name).is_some() => {
+                    seen.0 += 1;
+                    let rule = Rule::from_name(name).expect("a rule");
+                    assert_eq!(refusal.source(), RefusalSource::Rule(rule));
+                    rule_parts(rule, Some(clause))
+                }
+                _ if reason.text.starts_with("the schema says ") => {
+                    seen.1 += 1;
+                    (Some(reason.text.clone()), None, None)
+                }
+                _ => {
+                    seen.2 += 1;
+                    (None, None, Some(reason.text.clone()))
+                }
+            };
+            assert_eq!(parts_of(&refusal), expected, "{}", reason.text);
+        }
+        assert!(seen.0 > 0 && seen.1 > 0 && seen.2 > 0, "{seen:?}");
+    }
+
+    #[test]
+    fn a_count_refusal_splits_into_the_count_and_its_context_and_polars_line_of_the_counts() {
+        let mut seen = 0;
+        for ((context, shape), outcome) in &Tables::committed().counts {
+            let (Shape::Counted, Outcome::Refused(reason)) = (shape, outcome) else {
+                continue;
+            };
+            seen += 1;
+            let refusal = count_refusal(*context, Shape::Counted).expect("a refusal");
+            let statement = format!(
+                "a count of values that the data or the arguments decide, which is neither one \
+                 value nor the table's rows, may not end an expression in {context}"
+            );
+            assert_eq!(
+                parts_of(&refusal),
+                (Some(statement.clone()), None, Some(reason.text.clone())),
+            );
+            // Of a connected list, the words of the list come apart from the count's.
+            assert_eq!(
+                parts_of(&refusal_of_a_connected_list(&refusal)),
+                (
+                    Some(statement),
+                    Some(
+                        "a connected list is the values of another table, a count of its own and \
+                         not this table's rows"
+                            .to_owned()
+                    ),
+                    Some(reason.text.clone()),
+                ),
+            );
+        }
+        assert!(seen > 0);
+    }
+
+    #[test]
+    fn a_rule_refusal_of_a_connected_list_keeps_its_statement_and_says_the_list_in_the_detail() {
+        let refusal = refusal_of_a_connected_list(&rule_refusal(Rule::ValuesMeetInCount));
+        assert_eq!(
+            parts_of(&refusal),
+            (
+                Some(rules::rule_statement(Rule::ValuesMeetInCount).to_owned()),
+                Some(
+                    "a connected list is the values of another table, a count of its own and not \
+                     this table's rows"
+                        .to_owned()
+                ),
+                None,
+            ),
+        );
+    }
+
+    #[test]
+    fn a_refusal_of_the_shape_of_an_expression_has_no_parts() {
+        assert_eq!(
+            parts_of(&Refusal::structure("a method needs a value before it")),
+            (None, None, None)
+        );
     }
 
     #[test]

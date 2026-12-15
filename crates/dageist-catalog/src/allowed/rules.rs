@@ -300,6 +300,17 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
     }
 }
 
+/// The rules whose clause, the words that follow the statement in a refusal, is Polars' or
+/// Python's own error and not dageist's words.
+const CLAUSES_QUOTING_POLARS: &[Rule] = &[];
+
+/// Whether the clause of a refusal by `rule`, the words that follow its statement, is Polars' or
+/// Python's own error, quoted, and not dageist's own words of the case.
+#[must_use]
+pub fn clause_quotes_polars(rule: Rule) -> bool {
+    CLAUSES_QUOTING_POLARS.contains(&rule)
+}
+
 /// Whether the rule governs the entry `entry` standing in `context`, as a
 /// start or a link: it is the entry the rule is about, or the entry is the
 /// last of a chain in the context the rule is about.
