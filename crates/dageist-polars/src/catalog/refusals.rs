@@ -759,7 +759,7 @@ mod tests {
     }
 
     #[test]
-    fn a_closure_a_sum_a_slice_and_a_series_are_held_and_a_column_a_length_and_the_ends_are_built() {
+    fn a_closure_a_sum_a_slice_and_a_series_are_held_and_a_column_a_length_and_ends_are_built() {
         let closure = col("a").map(Ok, |_, field| Ok(field.clone()));
         assert!(held(Some(closure), None));
         assert!(held(Some(col("a").sum()), None));

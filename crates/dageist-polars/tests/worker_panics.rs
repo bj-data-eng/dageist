@@ -298,7 +298,7 @@ fn run_document(running: &Running, text: &str) -> dageist_editor::document::Repo
 }
 
 #[test]
-fn native_worker_run_refuses_a_group_by_of_literal_keys_that_counts_its_groups_and_keeps_answering()
+fn native_worker_run_refuses_a_group_by_of_the_literal_keys_that_counts_its_groups_and_keeps_answering()
  {
     use dageist_test_support::document_json::{
         call, chain, document, field_then, grouping, many, whole,
