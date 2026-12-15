@@ -409,16 +409,17 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // rows or not, in the in-memory and the streaming engine. It compiles no format for a Time,
         // nor one with exact=False, whose strings the rows decide. `%k` and `%l` count as hours.
         Rule::TimeFormatIsReadable => {
-            "A `format` for a `Date` or `Datetime` with `exact=True` must hold an hour and a minute directive together or neither, `%S` only with an hour, and `%I` or `%l` with `%p` or `%P` or neither. Add the missing directive."
+            "A `format` for a `Date` or `Datetime` with `exact=True` must hold an hour and a minute directive together or neither, `%S` only with an hour, and `%I` or `%l` and `%p` or `%P` together or neither. Add what is missing."
         }
         // Polars parses the duration string at schema resolution and refuses one it cannot parse,
         // and each method refuses what it cannot use: a negative `every` of `dt.truncate` and
-        // `dt.round`, a `window_size` that is not strictly positive, and a `Date` cut by days and
-        // hours together. A duration whose length Int64 nanoseconds cannot hold is refused before
-        // Polars is asked, as Polars adds its amounts up unchecked. `dt.round` of a naive or UTC
-        // Datetime divides by `every` in the time unit and panics at execution where it is zero,
-        // so a zero length is refused there, and an `every` that is not a literal, which may be
-        // zero. A zero length elsewhere, as `dt.offset_by("0d")`, is allowed.
+        // `dt.round`, a `window_size` that is not strictly positive, and a `Date` truncated or
+        // rounded by days and hours together. A duration whose length Int64 nanoseconds cannot
+        // hold is refused before Polars is asked, as Polars adds its amounts up unchecked.
+        // `dt.round` of a naive or UTC Datetime divides by `every` in the time unit and panics at
+        // execution where it is zero, so a zero length is refused there, and an `every` that is
+        // not a literal, which may be zero. A zero length elsewhere, as `dt.offset_by("0d")`, is
+        // allowed.
         Rule::DurationIsValid => {
             "A duration must be a valid duration string, such as `1d` or `2h30m`, in bounds and accepted by its method; `every` of `dt.round` on a naive or UTC `Datetime` must be a literal not 0 in the time unit. Correct it."
         }
@@ -540,7 +541,7 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // is filled with a value of another time zone. The bounds of a range may not be naive
         // beside time-zone-aware either.
         Rule::MomentsShareAZone => {
-            "The `Datetime` operands of one operation, such as a comparison, difference, fill, `when`, list or range bounds, must have one time zone. Convert them with `dt.convert_time_zone` or `dt.replace_time_zone`."
+            "The `Datetime` operands of one operation, such as a comparison, difference, fill, `when`, list elements or range bounds, must have one time zone. Convert them with `dt.convert_time_zone` or `dt.replace_time_zone`."
         }
         // Polars reads the parameter as one value, and cannot tell before execution that a value a
         // method such as `head` selects is one; an aggregation it can tell is one.
