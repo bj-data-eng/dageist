@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use crate::catalog::{SummaryPhrase, SummaryWord, Words, WordsError, english};
-use dageist_catalog::{Applies, Dtypes, Family, Kind, entries};
+use dageist_catalog::{Applies, Dtypes, Entry, Family, Kind, entries};
 
 const ENGLISH: &str = include_str!("../en.toml");
 
@@ -519,4 +519,196 @@ fn only_a_parameter_that_may_be_given_none_has_the_words_for_it() {
             );
         }
     }
+}
+
+/// The phrases of the "Not" column of `TERMINOLOGY.md` that a hint never holds, with the plural
+/// of each where the noun it turns on is not the last word. "a number" is left out: as "a number
+/// of", which Polars' docstrings write for a count, it names no float.
+const PARAPHRASES: [&str; 44] = [
+    "empty value",
+    "not a number",
+    "whole number",
+    "number with a fraction",
+    "numbers with a fraction",
+    "true-or-false value",
+    "a text",
+    "moment of no time zone",
+    "moments of no time zone",
+    "calendar day",
+    "time of day",
+    "times of day",
+    "length of time",
+    "lengths of time",
+    "list of one length",
+    "lists of one length",
+    "value of several parts",
+    "values of several parts",
+    "the dtype two values meet in",
+    "field for a frame's column",
+    "place an expression stands",
+    "places an expression stands",
+    "method that gives one value",
+    "methods that give one value",
+    "method that keeps the rows",
+    "methods that keep the rows",
+    "typed in",
+    "written without a dtype",
+    "read as",
+    "bit by bit",
+    "past the end",
+    "text that matches",
+    "texts that match",
+    "text of the form",
+    "texts of the form",
+    "start of 1970",
+    "plans the step",
+    "runs the rows",
+    "both its engines",
+    "clock read twice",
+    "clock never read",
+    "clocks never read",
+    "below nothing",
+    "other than nothing",
+];
+
+/// The single words of the "Not" column of `TERMINOLOGY.md` that a hint never holds, unless the
+/// word is the name of a parameter of the same entry.
+const PARAPHRASED_WORDS: [&str; 5] = ["moment", "text", "place", "flag", "chain"];
+
+/// The parts of the catalogue whose hints are held to the standard terms, divided as #472
+/// divides them: by the owner of each entry and its namespace, so that an entry is held from the
+/// day it is added.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Part {
+    /// The frame and group-by classes: `LazyFrame`, `LazyGroupBy` and any other (#475).
+    Frames,
+}
+
+/// The part that holds an entry, or `None` while its part's hints are not yet held.
+fn part(entry: &Entry) -> Option<Part> {
+    let (owner, _) = entry.id().as_str().split_once('.').expect("an owner");
+    if owner.ends_with("Frame") || owner.ends_with("GroupBy") {
+        return Some(Part::Frames);
+    }
+    None
+}
+
+/// The lowercase words of a string, split at everything but a letter, a digit or `_`, so that a
+/// parameter name such as `in_place` stays one word.
+fn words_of(text: &str) -> Vec<String> {
+    text.to_lowercase()
+        .split(|c: char| !(c.is_alphanumeric() || c == '_'))
+        .filter(|word| !word.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Each phrase or word of the lists that a hint holds as whole words, its plural included; a
+/// single word that names a parameter of the entry is not counted.
+fn paraphrases_in(hint: &str, parameters: &BTreeSet<&str>) -> Vec<&'static str> {
+    let words = words_of(hint);
+    let is = |word: &str, wanted: &str| word == wanted || word.strip_suffix('s') == Some(wanted);
+    let mut found = Vec::new();
+    for phrase in PARAPHRASES {
+        let wanted = words_of(phrase);
+        let (last, before) = wanted.split_last().expect("a word");
+        let held = words.windows(wanted.len()).any(|window| {
+            let (window_last, window_before) = window.split_last().expect("a word");
+            window_before == before && is(window_last, last)
+        });
+        if held {
+            found.push(phrase);
+        }
+    }
+    for wanted in PARAPHRASED_WORDS {
+        if !parameters.contains(wanted) && words.iter().any(|word| is(word, wanted)) {
+            found.push(wanted);
+        }
+    }
+    found
+}
+
+/// Every hint, parameter hint and `none_hint` of the entries of a part that holds a phrase or
+/// word of the lists, or that only repeats its parameter's name.
+fn hints_out_of_standard_terms(words: &Words, held: Part) -> Vec<String> {
+    let mut faults = Vec::new();
+    for entry in entries().iter().filter(|entry| part(entry) == Some(held)) {
+        let id = entry.id();
+        let parameters: BTreeSet<&str> = entry
+            .parameters()
+            .iter()
+            .map(|parameter| parameter.name())
+            .collect();
+        let mut hints = vec![(id.as_str().to_owned(), words.entry_hint(id))];
+        for parameter in entry.parameters() {
+            let name = parameter.name();
+            let hint = words.parameter_hint(id, name);
+            if hint.is_some_and(|hint| hint.to_lowercase().replace(' ', "_") == name) {
+                faults.push(format!("{}#{name}: the hint repeats its name", id.as_str()));
+            }
+            hints.push((format!("{}#{name}", id.as_str()), hint));
+            if let Some((_, none_hint)) = words.parameter_none(id, name) {
+                hints.push((format!("{}#{name} none_hint", id.as_str()), Some(none_hint)));
+            }
+        }
+        for (key, hint) in hints {
+            let hint = hint.unwrap_or_default();
+            for paraphrase in paraphrases_in(hint, &parameters) {
+                faults.push(format!("{key}: \"{hint}\" holds \"{paraphrase}\""));
+            }
+        }
+    }
+    faults
+}
+
+#[test]
+fn a_hint_that_holds_a_paraphrase_or_repeats_its_name_is_caught() {
+    let none = BTreeSet::new();
+    assert_eq!(
+        paraphrases_in("the rows that hold an empty value left out", &none),
+        ["empty value"]
+    );
+    assert_eq!(
+        paraphrases_in("Empty Values filled", &none),
+        ["empty value"]
+    );
+    assert_eq!(paraphrases_in("index of the places", &none), ["place"]);
+    assert_eq!(
+        paraphrases_in("lengths of time apart", &none),
+        ["lengths of time"]
+    );
+    assert_eq!(
+        paraphrases_in("replace in_place", &none),
+        Vec::<&str>::new()
+    );
+    let text = BTreeSet::from(["text"]);
+    assert_eq!(
+        paraphrases_in("the text to search", &text),
+        Vec::<&str>::new()
+    );
+
+    let id = |text: &str| dageist_catalog::entry(text).expect("an entry").id();
+    let sort = id("LazyFrame.sort");
+    let english = ENGLISH.lines().collect::<Vec<_>>().join("\n");
+    let descending =
+        "[entries.\"LazyFrame.sort\".parameters.descending]\nname = \"descending\"\nhint = ";
+    let (before, after) = english
+        .split_once(descending)
+        .expect("the descending of sort");
+    let (_, after) = after.split_once('\n').expect("a line after the hint");
+    let repeated = format!("{before}{descending}\"descending\"\n{after}");
+    let words = Words::parse(&repeated).expect("a language file");
+    assert_eq!(words.parameter_hint(sort, "descending"), Some("descending"));
+    assert_eq!(
+        hints_out_of_standard_terms(&words, Part::Frames),
+        ["LazyFrame.sort#descending: the hint repeats its name"]
+    );
+}
+
+#[test]
+fn the_hints_of_the_frame_steps_are_in_standard_terms() {
+    assert_eq!(
+        hints_out_of_standard_terms(english(), Part::Frames),
+        Vec::<String>::new()
+    );
 }
