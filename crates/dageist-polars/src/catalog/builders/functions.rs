@@ -167,8 +167,9 @@ fn typed_by_elements(values: &[AnyValue<'static>], kinds: Kinds) -> Result<DataT
 /// as the constructor of a `Series` makes one, strictly, and takes the row as a scalar. Without a
 /// dtype the first element that is not null sets the inner dtype; given a `List` dtype, the
 /// elements are read as its inner dtype, a string as the `Date`, the `Datetime` or the `Time` it
-/// names where the inner dtype is one; any other dtype than a `List` dtype or `Null` is refused,
-/// as Python's constructor refuses a list given it.
+/// names where the inner dtype is one; given `Null`, it is a null; any other dtype is refused:
+/// Python's constructor refuses a dtype that is not nested, and an `Array` or `Struct` dtype is
+/// not read here.
 pub(crate) fn typed_list(
     items: &[Argument],
     dtype: Option<&DataType>,
