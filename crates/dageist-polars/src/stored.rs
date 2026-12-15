@@ -54,17 +54,18 @@ impl ParquetTable {
         self.height
     }
 
-    /// Returns every column's name and type, in table order.
+    /// Returns every column's name and dtype, in table order.
     #[must_use]
     pub fn columns(&self) -> &[ColumnInfo] {
         &self.columns
     }
 
     /// Reads `length` rows starting at `offset`, limited to `columns`, and
-    /// returns them as a [`Block`] of text: every cell is written as Polars
-    /// writes the value, as in a preview, and a null is a missing cell.
+    /// returns them as a [`Block`] of strings: every cell is written as
+    /// Polars writes the value, as in a preview, and a null is a missing
+    /// cell.
     ///
-    /// Rows past the end are left out, so the result can hold fewer rows than
+    /// Rows out of bounds are left out, so the result can hold fewer rows than
     /// asked for. An empty `columns` selects every column.
     ///
     /// # Errors

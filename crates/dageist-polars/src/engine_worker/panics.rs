@@ -25,14 +25,14 @@ use dageist_engine_contract::PolarsPanic;
 
 use super::{PANIC_EXIT_STATUS, diagnostic};
 
-/// The places in this repository a source path begins with, as the compiler writes it for a
+/// The directories of this repository a source path begins with, as the compiler writes it for a
 /// package of the workspace; the source of anything else is a dependency.
 const OWN_SOURCES: [&str; 4] = ["crates/dageist-", "src/", r"crates\dageist-", r"src\"];
 /// The name a thread that runs a native question has, with the number of its lane after it.
 pub(super) const LANE_THREAD_PREFIX: &str = "engine-native-";
 /// The names the worker's other threads begin with.
 const WORKER_THREAD_PREFIX: &str = "engine-";
-/// What a panic that carries no text says.
+/// What a panic that carries no string message says.
 const NO_TEXT: &str = "a panic with no text";
 
 /// What a panic said and where it was raised.

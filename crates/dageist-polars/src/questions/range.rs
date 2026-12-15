@@ -408,8 +408,8 @@ fn moments(
     }
 }
 
-/// The words that refuse a moment typed in, counted in nanoseconds, that nanoseconds cannot hold or
-/// whose part the rows decide, which Polars panics on when it runs it.
+/// The words that refuse a literal `Datetime` in nanoseconds that is out of range for nanoseconds
+/// or has a component that is not a literal, which Polars panics on at execution.
 fn moment_beyond_nanoseconds(constant: &TemporalConstant) -> Option<String> {
     let TemporalConstant::Datetime {
         date,
@@ -453,7 +453,8 @@ struct Calendar<'a> {
     time_unit: Option<TimeUnit>,
     time_zone: Option<&'a str>,
     closed: Option<RangeClosed>,
-    /// The dtypes the bounds have, which Polars casts to the unit and the zone of the range.
+    /// The dtypes the bounds have, which Polars casts to the time unit and the time zone of the
+    /// range.
     bounds: &'a [Option<polars::prelude::DataType>; 2],
 }
 
@@ -470,7 +471,7 @@ fn calendar_refusal(
 ) -> Option<String> {
     use polars::prelude::{DataType, TimeZone};
     // Bounds that are cast to a time zone other than UTC are read through chrono, whatever the
-    // interval is, and Polars `expect`s each of them to be a moment it reads.
+    // interval is, and Polars `expect`s each of them to be a datetime chrono represents.
     let (calendar_first, calendar_last) = dageist_catalog::moment::calendar_bounds(1_000_000_000);
     if range.time_zone.is_some_and(|zone| zone != "UTC")
         && [first, last]
@@ -495,9 +496,9 @@ fn calendar_refusal(
         return None;
     }
     // In a zone other than UTC Polars steps the range in the local time of the zone, which it reads
-    // through the offset of the zone at the moment, and computes the step after the last value as
-    // well: a step, or the offset, that takes a moment out of the calendar panics. The offset is a
-    // day at most, and the longest a step may be is what the interval bounds it by, so the engine
+    // through the offset of the zone at that instant, and computes the step after the last value as
+    // well: a step, or the offset, that takes a datetime out of the calendar panics. The offset is
+    // a day at most, and the longest a step may be is what the interval bounds it by, so the engine
     // keeps both from the edge of the calendar, and refuses the range Polars makes within them. A
     // range that starts after it ends has no value, and Polars makes none of it without a step, so
     // that no step is taken out of the calendar.
@@ -555,8 +556,8 @@ fn calendar_refusal(
     let (chrono_first, chrono_last) =
         dageist_catalog::moment::calendar_bounds(1_000_000_000 / tick);
     let from_dates = |at: usize| matches!(range.bounds[at], Some(DataType::Date));
-    // A date is cast to microseconds without a check, which wraps; another moment, which a cast
-    // that does not fit refuses itself, is Polars' to refuse.
+    // A date is cast to microseconds without a check, which wraps; another `Datetime`, which a
+    // cast that does not fit refuses itself, is Polars' to refuse.
     for (at, count) in [(0, start), (1, end)] {
         if !held.contains(&count) {
             return from_dates(at).then(|| {
@@ -586,7 +587,7 @@ fn calendar_refusal(
         ));
     }
     // The size of the range is `(end - start) / duration + 1` in an `i64` that wraps, as a count
-    // of a vector's places.
+    // of a vector's elements.
     let day = 86_400 * (1_000_000_000 / tick);
     let duration = i128::from(interval.months()) * 28 * day
         + i128::from(interval.weeks()) * 7 * day
@@ -611,8 +612,8 @@ fn exceeds_temporal_cap(first: i128, last: i128, step: u128) -> bool {
 
 /// What a bound of a range is.
 enum Bound {
-    /// The nanoseconds from the start of 1970 or of the day that it is, where it is a moment, a time
-    /// of day or a number that a range of times reads so.
+    /// The nanoseconds since the Unix epoch or since midnight, where it is a `Datetime`, a `Time`
+    /// or a number that a time range reads so.
     At(i128),
     /// A null, which Polars refuses at once.
     Null,
@@ -644,7 +645,7 @@ fn bound_of(value: &AnyValue<'_>) -> Bound {
         AnyValue::UInt32(count) => whole(i128::from(*count)),
         AnyValue::UInt64(count) => whole(i128::from(*count)),
         AnyValue::UInt128(count) => i128::try_from(*count).map_or(Bound::Unread, whole),
-        // A float that is a number is read as the nanoseconds it counts, as far as an `i128` holds.
+        // A finite float is truncated to the nanoseconds it counts, as far as an `i128` holds.
         #[allow(clippy::cast_possible_truncation)]
         AnyValue::Float64(number) if number.is_finite() => whole(*number as i128),
         #[allow(clippy::cast_possible_truncation)]

@@ -115,7 +115,7 @@ impl Connection {
             ));
         }
         if opening.asks_memory() {
-            // It has a place of its own beside the outstanding requests: a worker that holds as
+            // It has a slot of its own beside the outstanding requests: a worker that holds as
             // many as it may is still asked its memory, once at a time.
             if self.memory_is_open() {
                 return Err(WorkerError::Protocol("another request for the memory"));

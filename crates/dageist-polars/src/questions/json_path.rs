@@ -1,8 +1,8 @@
-//! The check of a JSONPath text by the pinned Polars.
+//! The check of a JSONPath string by the pinned Polars.
 //!
-//! Polars compiles the path with the parser of its own when `json_path_match` runs, a row or none,
-//! so the probe runs the method on a table of one row of text, which is a path read and a null
-//! matched, or the path refused in Polars' words.
+//! Polars compiles the path with its own parser when `json_path_match` is executed, whether the
+//! table has rows or not, so the probe executes the method on a table of one row of a string,
+//! which gives a path parsed and a null matched, or the path refused in Polars' words.
 
 use dageist_engine_contract::polars::PatternError;
 use polars::prelude::{IntoLazy, col, df, lit};
@@ -11,7 +11,7 @@ use polars::prelude::{IntoLazy, col, df, lit};
 ///
 /// # Errors
 ///
-/// Polars' own reason, where the text is none.
+/// Polars' own reason, where the string is not one.
 pub fn check_json_path(text: &str) -> Result<(), PatternError> {
     crate::startup::ensure();
     df!("t" => ["{}"])
