@@ -47,9 +47,9 @@ fn differ_in_a_unit(first: &Dtype, second: &Dtype) -> bool {
     }
 }
 
-/// The dtype Polars meets two elements in, where they are of one dtype but for a unit: the coarser
-/// unit of two `Datetime` values or two `Duration` values, at every depth of the lists and the
-/// arrays of them.
+/// The supertype Polars finds for two elements, where they are of one dtype but for a unit: the
+/// coarser unit of two `Datetime` values or two `Duration` values, at every depth of the lists and
+/// the arrays of them.
 fn met(first: &Dtype, second: &Dtype) -> Option<Dtype> {
     match (first, second) {
         (Dtype::Datetime(one, first_zone), Dtype::Datetime(other, second_zone))
@@ -130,7 +130,7 @@ impl Walker<'_> {
     }
 
     /// What a call that gathers the values of `arguments` into a list or an array gives, where the
-    /// dtype of every one is known in full: a list of the dtype they meet in, and an array as wide
+    /// dtype of every one is known in full: a list of their supertype, and an array as wide
     /// as all of them together of the dtype they all are.
     pub(super) fn gathered_dtype(
         &self,

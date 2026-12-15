@@ -11,11 +11,11 @@ use dageist_engine_contract::{
 };
 use std::borrow::Cow;
 
-/// What a function that meets its expressions gives: the class they meet in, and the unit, the zone
-/// and the width that class has where the expressions that are of it agree on one, which the pairs
-/// of the dtype table do not say, as they hold one example of a class.
+/// What a function that meets its expressions gives: the class of their supertype, and the unit,
+/// the zone and the width that class has where the expressions that are of it agree on one, which
+/// the pairs of the dtype table do not say, as they hold one example of a class.
 pub(super) struct Met {
-    /// The class they meet in.
+    /// The class of their supertype.
     pub(super) class: Representative,
     /// The unit of a `Datetime` or a `Duration`: the coarsest of the expressions that are of the
     /// class, as Polars meets them, where all of them have one that is known.
@@ -61,7 +61,7 @@ enum Wrapped {
 }
 
 impl Met {
-    /// What `arguments` meet in, where the table says it as `result`.
+    /// The supertype of `arguments`, where the table says it as `result`.
     pub(super) fn of(
         function: &str,
         result: Option<&ResultDtype>,
@@ -404,7 +404,7 @@ pub(super) fn all_parts_fold(
 /// Whether Polars folds the call into a literal, which it names by an alias: a `Datetime`, with no
 /// zone, or a `Duration` whose every part is a numeric literal, given or left to the number 0.
 /// The values may stop it, which the document does not decide: a month of 13 is no `Datetime`, and
-/// Polars then keeps the call and refuses it when the rows run.
+/// Polars then keeps the call and refuses it at execution.
 pub(super) fn is_folded_into_a_literal(
     start: &Call,
     questions: QuestionContext<'_>,
@@ -430,8 +430,8 @@ pub(super) fn is_folded_into_a_literal(
 }
 
 /// Why the two bounds of a linear space are of dtypes that have none in common, where both are known:
-/// numbers meet in a float, and `Datetime` values, `Time` values and `Duration` values only in
-/// their own dtype.
+/// the supertype of two numbers is a float, and a `Datetime`, a `Time` or a `Duration` has one only
+/// with its own dtype.
 pub(super) fn incompatible_bounds(start: &Call, arguments: &[(String, Operand)]) -> Option<String> {
     use Representative as R;
     if start.entry_id() != "polars.linear_space" {
@@ -600,9 +600,9 @@ pub(super) fn unit_after(
 }
 
 impl Walker<'_> {
-    /// The names of the zones of two of the `Datetime` values that a function meets in a supertype
-    /// are in, where both are known and they differ: Polars finds no dtype that the `Datetime`
-    /// values of two zones have in common.
+    /// The names of the zones of two of the `Datetime` values that a function casts to their
+    /// supertype, where both are known and they differ: Polars finds no supertype of the `Datetime`
+    /// values of two zones.
     pub(super) fn meeting_clash(
         &self,
         arguments: &[(String, Operand)],

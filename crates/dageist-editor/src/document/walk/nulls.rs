@@ -107,8 +107,8 @@ fn is_reached_by_a_null(expression: &Expression, at: usize) -> bool {
             || folds_a_null_before(expression, at))
 }
 
-/// Whether `link` gives the least or the greatest value a dtype holds, which Polars plans as a
-/// literal of that dtype: the value it follows is read for its dtype alone.
+/// Whether `link` gives the least or the greatest value a dtype holds, which Polars resolves to a
+/// literal of that dtype at schema resolution: the value it follows is read for its dtype alone.
 fn is_a_bound(link: &Call) -> bool {
     matches!(link.entry_id(), "Expr.lower_bound" | "Expr.upper_bound")
 }

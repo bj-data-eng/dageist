@@ -168,8 +168,8 @@ impl Walker<'_> {
         arguments: &[(String, Operand)],
     ) -> Option<&'static str> {
         // The values gathered into an array are of one dtype, an array holding it or not, and arrays
-        // of any widths are gathered into one as wide as all of them: the class that decides what
-        // they meet in is the element's.
+        // of any widths are gathered into one as wide as all of them: the class that decides their
+        // supertype is the element's.
         let gathering = function == "polars.concat_arr";
         let classes: Vec<Representative> = arguments
             .iter()

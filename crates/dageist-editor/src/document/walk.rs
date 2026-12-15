@@ -337,7 +337,7 @@ impl Step {
 
 /// What a value that a method took of one value is to Polars. It is one value that no row of a group
 /// takes as the value of the group, which a window refuses, and one that Polars cannot tell is one
-/// before the rows run, which the parameters that must be a scalar refuse. The two are carried by
+/// before execution, which the parameters that must be a scalar refuse. The two are carried by
 /// what a call reads, and not by the same parameters of it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 struct Taken {

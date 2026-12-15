@@ -191,8 +191,8 @@ impl Walker<'_> {
     /// Asks whether the share a frame's `quantile` is given may stand: one value, and a number, as
     /// the table of `Expr.quantile` says for each column Polars computes a quantile of. Polars
     /// reads the share once for each such column and refuses it with that method's words, and
-    /// reads it for none where every column is a string, a Boolean or of a dtype it plans as a
-    /// null.
+    /// reads it for none where every column is a string, a Boolean or of a dtype it resolves to
+    /// `Null` at schema resolution.
     pub(super) fn quantile_share(
         &mut self,
         found: &[(String, Operand)],
@@ -219,7 +219,7 @@ impl Walker<'_> {
         let float = [("quantile", Representative::Float64)];
         // The columns Polars computes a quantile of: those the method of an expression takes,
         // but a Boolean, which the step leaves a null, and a column of the dtype Null, which it
-        // plans as one.
+        // resolves to one at schema resolution.
         let mut places = Vec::new();
         for field in self.source.iter() {
             let Some(class) = Representative::of(field.dtype()) else {
@@ -750,9 +750,9 @@ impl Walker<'_> {
         Ok(())
     }
 
-    /// The dtype that `held` and `next` meet in as the tables say of `polars.coalesce` of two columns
-    /// of them, as exact as the tables follow it. `None` where the walk refuses them, which it does at
-    /// `place`, or cannot say what they meet in, which marks the step not known and ends the walk of
+    /// The supertype of `held` and `next` as the tables say of `polars.coalesce` of two columns of
+    /// them, as exact as the tables follow it. `None` where the walk refuses them, which it does at
+    /// `place`, or cannot say their supertype, which marks the step not known and ends the walk of
     /// the columns: what is not known is not guessed.
     fn meet_as_coalesce(
         &mut self,
@@ -791,9 +791,9 @@ impl Walker<'_> {
             .and_then(Allowance::result)
             .and_then(ResultDtype::dtype)
             .cloned();
-        // Where the tables cannot tell what the two meet in, the step is not known, in the words the
-        // coalesce of the two gives, and the columns after them are not judged against a dtype the
-        // walk does not have.
+        // Where the tables cannot tell the supertype of the two, the step is not known, in the
+        // words the coalesce of the two gives, and the columns after them are not judged against a
+        // dtype the walk does not have.
         let words = match (walk.not_known(), &met) {
             (Some(words), _) => Some(words.to_owned()),
             (None, None) => {

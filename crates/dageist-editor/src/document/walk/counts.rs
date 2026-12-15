@@ -361,7 +361,7 @@ fn carries_to_a_window(entry: &Entry, name: &str, operand: &Operand) -> bool {
 }
 
 /// Whether a value that a method took of one value, given to the parameter `name` of `entry`, makes
-/// what the call gives one that Polars cannot tell is one before the rows run. It does for every
+/// what the call gives one that Polars cannot tell is one before execution. It does for every
 /// parameter, the keys of a sort included, but not for what a replacement lists, the lists `is_in`
 /// looks up in, which Polars looks up in and does not ask whether they are a scalar, nor the key
 /// that `min_by` and `max_by` pick by and the values `dot` multiplies, which are no part of the one
@@ -421,11 +421,11 @@ fn is_met_by_its_dtype(entry: &Entry, name: &str, operand: &Operand) -> bool {
 }
 
 /// Why a method that slices the values it follows may not slice them by what it is given, where it
-/// is a numeric literal that Polars cannot slice by: below zero for how many values the first, the
-/// last and `limit` keep and for the length of a slice, and for every offset and count one with a
-/// fractional part, which Polars refuses as no integer, whatever its value is. The number is read
-/// as the step engine makes it, so a float or a string given the dtype of integers is the integer
-/// it casts to.
+/// is a numeric literal that Polars cannot slice by: negative for how many values the first, the
+/// last and `limit` keep and for the length of a slice, and for every offset and count a float with
+/// a non-zero fractional part, which Polars refuses as no integer, whatever its value is. The
+/// number is read as the step engine makes it, so a float or a string given the dtype of integers
+/// is the integer it casts to.
 pub(super) fn cut_below_nothing(
     link: &Call,
     questions: QuestionContext<'_>,
@@ -465,10 +465,10 @@ pub(super) fn cut_below_nothing(
 }
 
 /// Why `extend_constant` may not be told to add the values it is told to, where the number of them
-/// is a literal: Polars reads it as an integer from zero up, as it casts it to an unsigned integer
-/// of 64 bits, and refuses one that is null, below zero, no number, or a string that is no such
+/// is a literal: Polars reads it as a non-negative integer, as it casts it to an unsigned integer
+/// of 64 bits, and refuses one that is null, negative, no number, or a string that is no such
 /// integer, whatever the values and the dtype of the column are. A float is truncated toward zero,
-/// so that a number above minus one is read as zero, and one from 2^64 up is cast to null. Its
+/// so that a float above -1 is read as zero, and one from 2^64 up is cast to null. Its
 /// streaming engine panics where its in-memory engine refuses.
 pub(super) fn extension_count_unreadable(
     link: &Call,
@@ -515,7 +515,7 @@ fn below_nothing(number: i128) -> String {
 }
 
 fn float_unreadable(number: f64) -> Option<String> {
-    // The integers of 64 bits from zero up end below 2^64, which a float is cast to null at.
+    // The non-negative integers of 64 bits end below 2^64, which a float is cast to null at.
     (!(number > -1.0 && number < 18_446_744_073_709_551_616.0)).then(|| {
         format!(
             "n {number} is no number of values: Polars reads the number extend_constant adds as an unsigned whole number of 64 bits, and cuts a fraction toward nothing"

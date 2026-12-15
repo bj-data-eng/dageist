@@ -70,7 +70,7 @@ impl Walker<'_> {
         if widened && entry.id().as_str() == "Expr.over" {
             return Ok(Some(rule_refusal(Rule::WindowInputIsNotWidened)));
         }
-        // Polars cannot extract the length that slices a value from a number below zero, whatever
+        // Polars cannot extract the length that slices a value from a negative number, whatever
         // the value and its dtype are, so it is said first.
         if let Some(said) = cut_below_nothing(link, self.questions)?
             && let Err(refusal) = rule_forbids_a_range_that_cannot_be_made(&said)
@@ -224,8 +224,7 @@ impl Walker<'_> {
         // another. Polars' development branch refuses such a pair at the schema resolution of the
         // shift, all but a struct filled with a numeric literal without an explicit dtype, an
         // upcast it marks to raise an error in 3.0; Polars 2.2.0 does not refuse them at schema
-        // resolution, and refuses some, panics on some and gives a column for others when it runs
-        // them.
+        // resolution, and refuses some, panics on some and gives a column for others at execution.
         if link.entry_id() == "Expr.shift"
             && let Some((_, fill)) = arguments.iter().find(|(name, _)| name == "fill_value")
             && let Some(shifted) = receiver_opaque.map(Shifted::Opaque).or(match cur {

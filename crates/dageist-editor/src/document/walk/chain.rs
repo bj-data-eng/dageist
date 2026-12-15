@@ -144,8 +144,8 @@ impl Walker<'_> {
         let mut cur = Cur::Dead;
         let mut start_given: Option<String> = None;
         // What a function that meets its expressions gives, which is not what the first call itself
-        // says: the dtype they meet in, and the unit, the zone and the width that dtype has where
-        // the expressions agree on one.
+        // says: their supertype, and the unit, the zone and the width that dtype has where the
+        // expressions agree on one.
         let mut start_met: Option<Met> = None;
         let mut start_arguments: Vec<(String, Operand)> = Vec::new();
         match expression.start() {
@@ -872,13 +872,14 @@ impl Walker<'_> {
                 _ => None,
             };
             // Polars decides some comparisons of missing values of a column of integers while it
-            // coerces the types, for no value of the column is the number: one with a number that has a
-            // fraction, or with an integer that the dtype of the column cannot hold. What it
-            // leaves is a constant repeated to the length of the column, which a join refuses as not
-            // elementwise, for `repeat` is no elementwise call and the length is an aggregate. Whether
-            // the key is one is for what ends the expression to say: a key that is one value, as
-            // the count or the sum of the comparison is, is taken whole. Where the dtype of the
-            // column is not known the expression says so, and the walk does not judge the key.
+            // coerces the types, for no value of the column is the number: one with a float with a
+            // non-zero fractional part, or with an integer that the dtype of the column cannot
+            // hold. What it leaves is a constant repeated to the length of the column, which a join
+            // refuses as not elementwise, for `repeat` is no elementwise call and the length is an
+            // aggregate. Whether the key is one is for what ends the expression to say: a key that
+            // is one value, as the count or the sum of the comparison is, is taken whole. Where the
+            // dtype of the column is not known the expression says so, and the walk does not judge
+            // the key.
             match fold_of_a_missing_comparison(expression, at, &cur, &arguments, self.questions)? {
                 Fold::Repeats => folds_to_a_repeat = true,
                 Fold::Undecided => self.undecided_folds += 1,
@@ -1684,7 +1685,7 @@ impl Walker<'_> {
         let replacement_lists = replacement_lists_refused(link, entry);
         let time_zones = time_zones(link, entry);
         let place = OfferPlace::new(context, after);
-        // Two arguments that meet in the supertype of their dtypes are judged each apart, so
+        // Two arguments that are cast to the supertype of their dtypes are judged each apart, so
         // where their dtypes differ, whether Polars finds a supertype is not known, and what
         // the tables say of either beside a companion of the dtype of the other is not
         // what Polars says of the two.
@@ -1708,8 +1709,8 @@ impl Walker<'_> {
             })
             .flatten()
             .collect();
-        // A null literal of another dtype than what it fills is folded away by Polars where it
-        // executes, which then gives the dtype of what it fills, where its plan gives the
+        // A null literal of another dtype than what it fills is folded away by Polars at
+        // execution, which then gives the dtype of what it fills, where schema resolution gives the
         // supertype of the two, so what the call gives is not known.
         let fills_with_a_null_of_another_dtype = entry.id().as_str() == "Expr.fill_null"
             && matches!(link.argument("value"), Some(Value::Expression(filler)) if is_a_null(filler))
@@ -2401,7 +2402,7 @@ impl Walker<'_> {
                         }
                         // Numeric literals without an explicit dtype that have no typed value
                         // beside them have none to give, and Polars cannot always resolve them
-                        // where it runs, so whether the expression may end here is not known.
+                        // at execution, so whether the expression may end here is not known.
                         if dtype.is_none() && values.iter().any(|(_, loose)| loose.is_some()) {
                             *last_end = Some(Ending::NotKnown(Unknown::TheResultsDtype));
                         }

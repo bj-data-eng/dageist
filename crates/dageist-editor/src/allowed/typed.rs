@@ -21,7 +21,7 @@
 //!   single quotation marks, or a Boolean. It has the dtype Python gives a list of its items,
 //!   `List` of the dtype that types them, and is refused, with Python's words, where Python
 //!   cannot read its items as one dtype. A string that is no such list is read as a string only.
-//!   Only a parameter that takes a list reads one: an expression, and the value of `lit`.
+//!   Only an expression and the `value` of `lit` read one.
 //! - **A date** as Polars parses a string as a date when it is given no format:
 //!   `str.to_date` infers it from a fixed list of patterns, and so does this.
 //!   The document holds no date, so the date is carried as the ISO 8601 string of the
@@ -33,7 +33,7 @@
 //!   execution; only a parameter that takes a duration itself reads the string as one.
 //!   A duration whose months, weeks, days and nanoseconds do not fit an `i64` of
 //!   nanoseconds, in the length Polars gives it and in the longest it may be, is
-//!   refused in every build, for Polars casts them unchecked.
+//!   refused in every build, for Polars converts them to nanoseconds without an overflow check.
 //! - **A pattern** as it is entered, with no dtype: it is not a value of any dtype, but the
 //!   regular expression a method searches for. Whether it is one, which depends on the Boolean
 //!   parameter that may make it a literal string, is for the step to say where it is built, with

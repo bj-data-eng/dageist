@@ -124,8 +124,8 @@ pub(super) fn whole_value(value: &ScalarValue) -> Option<i128> {
 ///
 /// - A literal of 32 or 64 bit floats is read as the number it is, where that number casts to the
 ///   float exactly: below 2^24 for 32 bit floats where the column meets them as 32 bit floats, which
-///   the 8 and 16 bit integers do, and below 2^53 otherwise. A number with a fractional part, or
-///   an integer the column cannot hold, is decided. A number that casts inexactly is kept.
+///   the 8 and 16 bit integers do, and below 2^53 otherwise. A float with a non-zero fractional
+///   part, or an integer the column cannot hold, is decided. A number that casts inexactly is kept.
 /// - A literal of 16 bit floats or of `Boolean`, or of any non-numeric dtype, is kept.
 /// - A literal of integers is decided where the column cannot hold it. It is never for a
 ///   column of `UInt128`, which no signed literal meets, and not where it has the dtype of the
@@ -134,7 +134,7 @@ pub(super) fn whole_value(value: &ScalarValue) -> Option<i128> {
 ///   adapts to the column, or a float that is a 64 bit float.
 ///
 /// A comparison with `UInt128` of an integer typed as a float is decided where the number is
-/// below zero, as it is not where the number is typed as an integer.
+/// negative, as it is not where the number is typed as an integer.
 pub(super) fn decides(column: Representative, literal: Typed) -> bool {
     if !is_a_whole_number(column) {
         return false;
@@ -149,7 +149,7 @@ pub(super) fn decides(column: Representative, literal: Typed) -> bool {
         floor != value || !holds_strictly(column, floor as i128)
     };
     match literal {
-        // `UInt128` holds every number a document can write, even one below zero.
+        // `UInt128` holds every number a document can write, even a negative one.
         Typed::UntypedWhole(number) => {
             column != Representative::UInt128 && !holds_strictly(column, i128::from(number))
         }
@@ -174,8 +174,8 @@ pub(super) fn decides(column: Representative, literal: Typed) -> bool {
         Typed::Whole { dtype, value } => {
             dtype != column && column != Representative::UInt128 && !holds_strictly(column, value)
         }
-        // Polars decides it for the unsigned columns of 8 to 64 bits, which the rest of the whole
-        // numbers meet in a dtype that holds it or in none.
+        // Polars decides it for the unsigned columns of 8 to 64 bits; with the rest of the integer
+        // dtypes it has a supertype that holds it or none.
         Typed::AboveSigned => matches!(
             column,
             Representative::UInt8
@@ -192,13 +192,14 @@ pub(super) fn decides(column: Representative, literal: Typed) -> bool {
 pub(super) enum Fold {
     /// Polars keeps the comparison, or it holds no number that Polars decides it for.
     Kept,
-    /// Polars decides the comparison for a value in each row of a column of integers, none of
-    /// which is the number: the number has a fraction, or the dtype of the column cannot hold it.
+    /// Polars decides the comparison for a value in each row of a column of integers, none of which
+    /// is the number: the number has a non-zero fractional part, or the dtype of the column cannot
+    /// hold it.
     Repeats,
-    /// An integer that some dtype cannot hold, or a number with a fractional part, where what is
-    /// compared is not a value for each row of a dtype that is known: if it is one value, the dtype
-    /// of the value decides whether Polars keeps the comparison or leaves a plain constant, which the
-    /// walk does not follow, and a limit of the fuzz tests covers it.
+    /// An integer that some dtype cannot hold, or a float with a non-zero fractional part, where
+    /// what is compared is not a value for each row of a dtype that is known: if it is one value,
+    /// the dtype of the value decides whether Polars keeps the comparison or leaves a plain
+    /// constant, which the walk does not follow, and a limit of the fuzz tests covers it.
     Undecided,
 }
 
@@ -299,7 +300,7 @@ const fn is_a_whole_number(dtype: Representative) -> bool {
     )
 }
 
-/// Whether an expression is an integer below zero and no more.
+/// Whether an expression is a negative integer and no more.
 pub(super) fn is_a_negative_whole_number(expression: &Expression) -> bool {
     expression.links().is_empty()
         && matches!(expression.start(), Start::Call(start)
