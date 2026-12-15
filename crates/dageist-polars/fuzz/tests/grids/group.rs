@@ -1718,7 +1718,7 @@ fn a_group_by_with_no_key_or_no_aggregate_is_what_polars_says() {
 }
 
 #[test]
-fn a_method_chain_that_does_not_end_in_one_finishing_call_is_refused_before_polars_is_asked() {
+fn a_group_by_whose_calls_do_not_end_in_one_finishing_call_is_refused_before_polars_is_asked() {
     let having = || {
         call(
             "LazyGroupBy.having",

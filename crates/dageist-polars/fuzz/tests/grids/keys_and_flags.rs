@@ -1179,12 +1179,12 @@ fn places_verdicts() -> Verdicts<Outcome> {
 }
 
 #[test]
-fn the_dtype_a_ranking_method_gives_is_what_polars_plans() {
+fn the_dtype_a_ranking_method_gives_is_what_polars_resolves() {
     dtypes_verdicts().assert_agree(&known(), 3304);
 }
 
 #[test]
-fn the_dtype_arg_sort_by_gives_is_what_polars_plans() {
+fn the_dtype_arg_sort_by_gives_is_what_polars_resolves() {
     places_verdicts().assert_agree(&known(), 126);
 }
 
