@@ -180,7 +180,7 @@ mod tests {
     }
 
     #[test]
-    fn a_place_counts_from_the_front_and_from_the_back() {
+    fn an_index_counts_from_the_front_and_from_the_back() {
         let table = table();
         for (place, name) in [
             (0, "a"),
@@ -203,7 +203,7 @@ mod tests {
     }
 
     #[test]
-    fn a_place_the_table_lacks_is_refused_where_strict_and_left_out_where_it_is_not() {
+    fn an_index_the_table_lacks_is_refused_where_strict_and_left_out_where_it_is_not() {
         let table = table();
         for place in [3, -4, i64::MAX, i64::MIN] {
             let refused = picked(&nth(&[0, place], None), Some(&table), false);
@@ -289,7 +289,7 @@ mod tests {
     }
 
     #[test]
-    fn a_pivots_aggregate_reads_first_and_the_zeroth_place_as_the_element_and_no_other_column() {
+    fn a_pivots_aggregate_reads_first_and_the_zeroth_index_as_the_element_and_no_other_column() {
         let table = table();
         assert_eq!(
             picked(&call("polars.first", vec![]), Some(&table), true),

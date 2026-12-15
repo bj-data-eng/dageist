@@ -327,7 +327,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn cancelled_default_questions_prevent_inserting_or_swapping_a_link() {
+    fn cancelled_default_questions_prevent_inserting_or_swapping_a_method() {
         let step = StepId::new("calc").expect("a step name");
         let select = checked_call(
             entry("LazyFrame.select").expect("select"),
