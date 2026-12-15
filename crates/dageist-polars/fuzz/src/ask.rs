@@ -114,16 +114,17 @@ impl Said {
     }
 }
 
-/// What Polars said of an expression of the step: where it is, and what it had after its first call
-/// and after each method whose dtype Polars could resolve.
+/// What Polars said of an expression of the step: where it is, and what it had after what begins it
+/// (its first call or a connected input) and after each method whose dtype Polars could resolve.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Traced {
     pub place: Place,
     pub start: Said,
     pub links: Vec<Said>,
-    /// The names of the columns the expression gives after its first call, as Polars resolves its
-    /// schema: `None` where it is asked in the groups of a group by, where a name that the keys
-    /// hold is not the expression's, or from `element()`, which gives no schema of its own.
+    /// The names of the columns the expression gives after what begins it (its first call or a
+    /// connected input), as Polars resolves its schema: `None` where it is asked in the groups of a
+    /// group by, where a name that the keys hold is not the expression's, or from `element()`,
+    /// which gives no schema of its own.
     pub start_names: Option<Vec<String>>,
     /// The same after each method, in the order of `links`.
     pub link_names: Vec<Option<Vec<String>>>,
@@ -229,17 +230,17 @@ pub fn starts_from_an_open_number(expression: &Expression) -> bool {
             && matches!(call.argument("value"), Some(Value::Integer(_) | Value::Float(_))))
 }
 
-/// The class the tables are held to after the first call of `expression`, given `followed`, the
-/// class of the location the first call of it follows, which is where the tables are asked of that
-/// call.
+/// The class the tables are held to after what begins `expression` (its first call or a connected
+/// input), given `followed`, the class of the location what begins it follows, which is where the
+/// tables are asked of it.
 ///
 /// Where the first call is a numeric literal without an explicit dtype and the call is given an
 /// operand, the walk adapts the literal to the operand there, as Polars does when it coerces the
 /// two, so `followed` is the dtype the literal takes beside the operand, which no schema of the
 /// literal alone gives: Polars gives the literal alone the dtype it falls back to. The first call
 /// of such an expression is held to what the walk says the call gives itself, where that differs
-/// from `followed`; any other first call is held to `followed`, for what a function says it gives
-/// is not what its arguments make of it.
+/// from `followed`; anything else that begins an expression is held to `followed`, for what a
+/// function says it gives is not what its arguments make of it.
 pub fn class_at_start(
     step: &Step,
     expression: &WalkedExpression,
@@ -277,11 +278,11 @@ pub fn claimed_class(place: Option<allowed::OfferPlace>, by_group: bool) -> Opti
     }
 }
 
-/// The class the walk says `expression`, the expression of `step` at its location, has after its
-/// first call and after each of its methods, as Polars is held to it: in an aggregate and a
-/// predicate of a group by, what is many values is a list of them for each group, and the first
-/// call is held to what [`class_at_start`] says there as elsewhere, for a numeric literal without
-/// an explicit dtype is one value, of which no group makes a list.
+/// The class the walk says `expression`, the expression of `step` at its location, has after what
+/// begins it (its first call or a connected input) and after each of its methods, as Polars is held
+/// to it: in an aggregate and a predicate of a group by, what is many values is a list of them for
+/// each group, and what begins it is held to what [`class_at_start`] says there as elsewhere, for a
+/// numeric literal without an explicit dtype is one value, of which no group makes a list.
 #[must_use]
 pub fn claimed_classes(
     step: &Step,
