@@ -92,7 +92,7 @@ impl ConditionNeed {
         match self {
             Self::Stage(stage) => stage.name(),
             Self::Then => "`then`",
-            Self::KnownLink => "a condition method it can follow",
+            Self::KnownLink => "`when` or `then`",
         }
     }
 }
@@ -208,7 +208,8 @@ impl GroupStage {
             (Self::Grouped, EntryKind::GroupedStep) => Ok(Self::Having),
             (Self::Having | Self::Finished, EntryKind::GroupedStep) => Err(Self::Grouped),
             (Self::Grouped | Self::Having, _) => Ok(Self::Finished),
-            (Self::Finished, _) => Err(Self::Having),
+            // A finishing call follows `group_by`, with or without its `having`, and one only.
+            (Self::Finished, _) => Err(Self::Grouped),
         }
     }
 }

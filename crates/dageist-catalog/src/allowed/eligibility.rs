@@ -903,9 +903,17 @@ pub fn on_receiver(
         return meet(entry, arguments, unclassed, options);
     }
     let stood_in_for = stood_in_for(entry, options);
-    let missing = || match receiver {
-        Some(receiver) => Refusal::structure(format!("`{id}` is not supported on `{receiver}`")),
-        None => Refusal::structure(format!("`{id}` is not supported with the arguments given")),
+    // The refusal where the tables hold no line for the call: it names the dtype the method
+    // follows and the argument the line is of, where there are ones.
+    let missing = |parameter: Option<&str>, argument: Option<Representative>| {
+        let mut said = format!("`{id}` is not supported");
+        if let Some(receiver) = receiver {
+            said.push_str(&format!(" on `{receiver}`"));
+        }
+        if let (Some(parameter), Some(argument)) = (parameter, argument) {
+            said.push_str(&format!(" with `{parameter}` of `{argument}`"));
+        }
+        Refusal::structure(said)
     };
     let line = |parameter: Option<&'static str>, argument: Option<Representative>| {
         // What Polars deprecates is refused before it is asked, in the words of its rule.
@@ -937,7 +945,7 @@ pub fn on_receiver(
                 }
                 _ => Err(rule_refusal(Rule::ElementDtypeIsMeasured)),
             },
-            Looked::Missing => Err(missing()),
+            Looked::Missing => Err(missing(parameter, argument)),
             Looked::Line(Outcome::Refused(reason)) => Err(recorded_refusal(&reason)),
             Looked::Line(Outcome::Allowed(produces)) => Ok(ReceiverFit::of(produces.as_ref())),
         }
@@ -1030,7 +1038,7 @@ pub fn on_receiver(
                 fit.get_or_insert(is_in_gives());
                 continue;
             }
-            return Err(refusal.unwrap_or_else(missing));
+            return Err(refusal.unwrap_or_else(|| missing(None, None)));
         };
         // What the argument decides is known when every dtype that fits
         // gives the same.
@@ -1051,7 +1059,7 @@ pub fn on_receiver(
         None if !stood_in_for.is_empty() => Ok(ReceiverFit::of(None)),
         // What it is looked up in has no class, which Polars judges as it builds.
         None if id == "Expr.is_in" && !unclassed.is_empty() => Ok(is_in_gives()),
-        None => Err(missing()),
+        None => Err(missing(None, None)),
     }
 }
 
