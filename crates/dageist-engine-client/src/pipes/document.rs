@@ -297,7 +297,7 @@ fn terminal_decision(
 }
 
 // A native report ends an Allow with the full valid document or a refusal at
-// that very step. Only the editor's Stop ends a successfully planned prefix.
+// that very step. Only the editor's Stop ends a prefix whose schema was resolved.
 pub(super) fn validate_document_report(
     planned: &[WireStepId],
     observed: &[WireNativeStep],
@@ -387,7 +387,7 @@ fn valid_counted_rows(observed: &[WireNativeStep]) -> bool {
             {
                 Counting::Failed(expected)
             }
-            // Row preparation can stop at a rebuild refusal even after planning succeeded.
+            // Row preparation can stop at a rebuild refusal even after schema resolution succeeded.
             (Counting::Active | Counting::Ended, WireStepRows::NotCounted {}) => Counting::Ended,
             _ => return false,
         };

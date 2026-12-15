@@ -481,7 +481,7 @@ pub(crate) fn wake_on_cancel(context: &RequestContext) -> CancelHook {
 }
 
 /// Asks the running worker how much memory it counts as its own, and gives the generation that
-/// answered, or nothing when the caller stopped waiting, the worker is not running or a question
+/// answered, or `None` when the caller stopped waiting, the worker is not running or a question
 /// of its memory is still open.
 ///
 /// It takes the one slot of the question and does not wait for it, so it never queues behind the
