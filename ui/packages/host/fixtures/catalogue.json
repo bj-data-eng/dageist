@@ -14515,14 +14515,14 @@
       "grouped": null,
       "family": "steps",
       "name": "bottom_k",
-      "hint": "the rows where some fields are lowest",
+      "hint": "the k rows with the smallest values of by",
       "head": "Lowest rows",
       "lazy": true,
       "parameters": [
         {
           "name": "k",
           "shown": "k",
-          "hint": "rows",
+          "hint": "number of rows to return",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -14540,7 +14540,7 @@
         {
           "name": "by",
           "shown": "by",
-          "hint": "ranked by",
+          "hint": "columns that determine the k smallest",
           "kind": {
             "kind": "expression"
           },
@@ -14560,7 +14560,7 @@
         {
           "name": "reverse",
           "shown": "reverse",
-          "hint": "take the highest keys instead",
+          "hint": "consider the k largest of by instead of the smallest",
           "kind": {
             "kind": "flag"
           },
@@ -14587,14 +14587,14 @@
       "grouped": null,
       "family": "steps",
       "name": "cast",
-      "hint": "columns converted to other dtypes",
+      "hint": "columns cast to the given dtypes",
       "head": "Convert columns",
       "lazy": true,
       "parameters": [
         {
           "name": "dtypes",
           "shown": "dtypes",
-          "hint": "columns and their dtypes",
+          "hint": "dtype to cast all columns to, or a mapping of column names to dtypes",
           "kind": {
             "kind": "pairs",
             "key": {
@@ -14620,7 +14620,7 @@
         {
           "name": "strict",
           "shown": "strict",
-          "hint": "refuse a value that does not convert",
+          "hint": "raise an error if a cast is invalid, instead of a null",
           "kind": {
             "kind": "flag"
           },
@@ -14646,14 +14646,14 @@
       "grouped": null,
       "family": "steps",
       "name": "clear",
-      "hint": "a table of the same columns, empty or with rows of empty values",
+      "hint": "empty copy of the frame with an identical schema, with n rows of nulls",
       "head": "Clear table",
       "lazy": true,
       "parameters": [
         {
           "name": "n",
           "shown": "n",
-          "hint": "rows of empty values",
+          "hint": "number of rows, all null, in the cleared frame",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -14681,7 +14681,7 @@
       "grouped": null,
       "family": "steps",
       "name": "count",
-      "hint": "how many values each column holds that are not empty",
+      "hint": "number of non-null elements of each column",
       "head": "Count values",
       "lazy": true,
       "parameters": []
@@ -14692,14 +14692,14 @@
       "grouped": null,
       "family": "steps",
       "name": "drop",
-      "hint": "some columns removed",
+      "hint": "frame without the given columns",
       "head": "Drop columns",
       "lazy": true,
       "parameters": [
         {
           "name": "columns",
           "shown": "columns",
-          "hint": "columns",
+          "hint": "columns to remove",
           "kind": {
             "kind": "column"
           },
@@ -14716,7 +14716,7 @@
         {
           "name": "strict",
           "shown": "strict",
-          "hint": "fail on unknown column",
+          "hint": "raise an error if a column name is not in the schema",
           "kind": {
             "kind": "flag"
           },
@@ -14742,14 +14742,14 @@
       "grouped": null,
       "family": "steps",
       "name": "drop_nans",
-      "hint": "the rows that hold a NaN left out",
+      "hint": "frame without the rows that contain a NaN",
       "head": "Drop NaN rows",
       "lazy": true,
       "parameters": [
         {
           "name": "subset",
           "shown": "subset",
-          "hint": "columns looked at",
+          "hint": "column in which NaN values are considered",
           "kind": {
             "kind": "column"
           },
@@ -14771,14 +14771,14 @@
       "grouped": null,
       "family": "steps",
       "name": "drop_nulls",
-      "hint": "the rows that hold an empty value left out",
+      "hint": "frame without the rows that contain a null",
       "head": "Drop empty rows",
       "lazy": true,
       "parameters": [
         {
           "name": "subset",
           "shown": "subset",
-          "hint": "columns looked at",
+          "hint": "column in which null values are considered",
           "kind": {
             "kind": "column"
           },
@@ -14800,14 +14800,14 @@
       "grouped": null,
       "family": "steps",
       "name": "explode",
-      "hint": "a row for each element of a list or an array",
+      "hint": "a row for each element of the List or Array columns",
       "head": "Explode lists",
       "lazy": true,
       "parameters": [
         {
           "name": "columns",
           "shown": "columns",
-          "hint": "columns",
+          "hint": "List or Array column to explode",
           "kind": {
             "kind": "column"
           },
@@ -14824,7 +14824,7 @@
         {
           "name": "more_columns",
           "shown": "more_columns",
-          "hint": "more columns",
+          "hint": "more columns to explode",
           "kind": {
             "kind": "column"
           },
@@ -14841,7 +14841,7 @@
         {
           "name": "empty_as_null",
           "shown": "empty_as_null",
-          "hint": "an empty list or array gives a null",
+          "hint": "explode an empty List or Array into a null",
           "kind": {
             "kind": "flag"
           },
@@ -14862,7 +14862,7 @@
         {
           "name": "keep_nulls",
           "shown": "keep_nulls",
-          "hint": "a null list or array gives a null",
+          "hint": "explode a null List or Array into a null",
           "kind": {
             "kind": "flag"
           },
@@ -14888,14 +14888,14 @@
       "grouped": null,
       "family": "steps",
       "name": "fill_nan",
-      "hint": "NaN replaced by a value in every float column",
+      "hint": "NaN values of every float column filled with value",
       "head": "Fill NaN",
       "lazy": true,
       "parameters": [
         {
           "name": "value",
           "shown": "value",
-          "hint": "replace NaN with",
+          "hint": "value to fill NaN values with",
           "kind": {
             "kind": "value",
             "type": "any"
@@ -14918,14 +14918,14 @@
       "grouped": null,
       "family": "steps",
       "name": "fill_null",
-      "hint": "empty values replaced in the columns a value or a strategy fills",
+      "hint": "null values filled with value or by strategy",
       "head": "Fill empty values",
       "lazy": true,
       "parameters": [
         {
           "name": "value",
           "shown": "value",
-          "hint": "with",
+          "hint": "value to fill null values with",
           "kind": {
             "kind": "expression"
           },
@@ -14945,7 +14945,7 @@
         {
           "name": "strategy",
           "shown": "strategy",
-          "hint": "or by",
+          "hint": "strategy used to fill null values",
           "kind": {
             "kind": "choice",
             "words": [
@@ -14992,7 +14992,7 @@
         {
           "name": "limit",
           "shown": "limit",
-          "hint": "at most this many in a row",
+          "hint": "number of consecutive nulls to fill with forward or backward",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -15010,7 +15010,7 @@
         {
           "name": "matches_supertype",
           "shown": "matches_supertype",
-          "hint": "fill every kind of number",
+          "hint": "fill all matching supertypes of the value literal",
           "kind": {
             "kind": "flag"
           },
@@ -15036,14 +15036,14 @@
       "grouped": null,
       "family": "steps",
       "name": "filter",
-      "hint": "the rows where a condition holds",
+      "hint": "rows where the predicates are true",
       "head": "Filter table",
       "lazy": true,
       "parameters": [
         {
           "name": "predicates",
           "shown": "predicates",
-          "hint": "conditions",
+          "hint": "Boolean expressions to filter by, combined with &",
           "kind": {
             "kind": "expression"
           },
@@ -15063,7 +15063,7 @@
         {
           "name": "constraints",
           "shown": "constraints",
-          "hint": "columns equal to",
+          "hint": "equality conditions column = value, combined with &",
           "kind": {
             "kind": "pairs",
             "key": {
@@ -15092,7 +15092,7 @@
       "grouped": null,
       "family": "steps",
       "name": "first",
-      "hint": "the first row",
+      "hint": "first row",
       "head": "First row",
       "lazy": true,
       "parameters": []
@@ -15103,14 +15103,14 @@
       "grouped": null,
       "family": "steps",
       "name": "gather",
-      "hint": "the rows at the given places",
+      "hint": "rows at the given indices",
       "head": "Rows at places",
       "lazy": true,
       "parameters": [
         {
           "name": "indices",
           "shown": "indices",
-          "hint": "places",
+          "hint": "indices of the rows to select",
           "kind": {
             "kind": "expression"
           },
@@ -15130,7 +15130,7 @@
         {
           "name": "null_on_oob",
           "shown": "null_on_oob",
-          "hint": "empty past the end",
+          "hint": "null for an out-of-bounds index instead of an error",
           "kind": {
             "kind": "flag"
           },
@@ -15156,14 +15156,14 @@
       "grouped": null,
       "family": "steps",
       "name": "gather_every",
-      "hint": "every nth row",
+      "hint": "every n-th row from offset",
       "head": "Every nth row",
       "lazy": true,
       "parameters": [
         {
           "name": "n",
           "shown": "n",
-          "hint": "every",
+          "hint": "gather every n-th row",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -15181,7 +15181,7 @@
         {
           "name": "offset",
           "shown": "offset",
-          "hint": "start at",
+          "hint": "index to start at",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -15209,14 +15209,14 @@
       "grouped": null,
       "family": "steps",
       "name": "group_by",
-      "hint": "the rows gathered into groups by some keys, and a value for each group",
+      "hint": "group by operation on the columns of by",
       "head": "Group table",
       "lazy": true,
       "parameters": [
         {
           "name": "by",
           "shown": "by",
-          "hint": "group by",
+          "hint": "columns to group by",
           "kind": {
             "kind": "expression"
           },
@@ -15236,7 +15236,7 @@
         {
           "name": "maintain_order",
           "shown": "maintain_order",
-          "hint": "keep the order of the groups",
+          "hint": "keep the order of the groups consistent with the input",
           "kind": {
             "kind": "flag"
           },
@@ -15257,7 +15257,7 @@
         {
           "name": "named_by",
           "shown": "named_by",
-          "hint": "named keys",
+          "hint": "more columns to group by, each named by its keyword",
           "kind": {
             "kind": "pairs",
             "key": {
@@ -15289,14 +15289,14 @@
       "grouped": null,
       "family": "steps",
       "name": "head",
-      "hint": "the first rows",
+      "hint": "first n rows",
       "head": "First rows",
       "lazy": true,
       "parameters": [
         {
           "name": "n",
           "shown": "n",
-          "hint": "rows",
+          "hint": "number of rows to return",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -15324,14 +15324,14 @@
       "grouped": null,
       "family": "steps",
       "name": "join",
-      "hint": "columns from another table, by a key",
+      "hint": "frame joined with another LazyFrame by the join strategy how",
       "head": "Join table",
       "lazy": true,
       "parameters": [
         {
           "name": "other",
           "shown": "other",
-          "hint": "other table",
+          "hint": "LazyFrame to join with",
           "kind": {
             "kind": "table"
           },
@@ -15348,7 +15348,7 @@
         {
           "name": "on",
           "shown": "on",
-          "hint": "key",
+          "hint": "columns to join on in both frames",
           "kind": {
             "kind": "expression"
           },
@@ -15368,7 +15368,7 @@
         {
           "name": "how",
           "shown": "how",
-          "hint": "kind of join",
+          "hint": "join strategy",
           "kind": {
             "kind": "choice",
             "words": [
@@ -15419,7 +15419,7 @@
         {
           "name": "left_on",
           "shown": "left_on",
-          "hint": "left key",
+          "hint": "join columns of the left frame",
           "kind": {
             "kind": "expression"
           },
@@ -15439,7 +15439,7 @@
         {
           "name": "right_on",
           "shown": "right_on",
-          "hint": "right key",
+          "hint": "join columns of the right frame",
           "kind": {
             "kind": "expression"
           },
@@ -15459,7 +15459,7 @@
         {
           "name": "suffix",
           "shown": "suffix",
-          "hint": "suffix for repeated names",
+          "hint": "suffix for columns with a duplicate name",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -15482,7 +15482,7 @@
         {
           "name": "validate",
           "shown": "validate",
-          "hint": "keys must be",
+          "hint": "check that the join is of the specified type",
           "kind": {
             "kind": "choice",
             "words": [
@@ -15521,7 +15521,7 @@
         {
           "name": "nulls_equal",
           "shown": "nulls_equal",
-          "hint": "empty keys match",
+          "hint": "join on null values: null keys match each other",
           "kind": {
             "kind": "flag"
           },
@@ -15542,7 +15542,7 @@
         {
           "name": "coalesce",
           "shown": "coalesce",
-          "hint": "merge key columns",
+          "hint": "always coalesce the join columns, merging them",
           "kind": {
             "kind": "flag"
           },
@@ -15559,7 +15559,7 @@
         {
           "name": "maintain_order",
           "shown": "maintain_order",
-          "hint": "keep the order of",
+          "hint": "which row order to preserve, if any",
           "kind": {
             "kind": "choice",
             "words": [
@@ -15598,7 +15598,7 @@
         {
           "name": "build_side",
           "shown": "build_side",
-          "hint": "lookup built from",
+          "hint": "side of the join that will likely be held in memory as a hash table",
           "kind": {
             "kind": "choice",
             "words": [
@@ -15641,7 +15641,7 @@
         {
           "name": "allow_parallel",
           "shown": "allow_parallel",
-          "hint": "allow parallel work",
+          "hint": "allow both frames to be computed in parallel up to the join",
           "kind": {
             "kind": "flag"
           },
@@ -15662,7 +15662,7 @@
         {
           "name": "force_parallel",
           "shown": "force_parallel",
-          "hint": "force parallel work",
+          "hint": "force both frames to be computed in parallel up to the join",
           "kind": {
             "kind": "flag"
           },
@@ -15688,7 +15688,7 @@
       "grouped": null,
       "family": "steps",
       "name": "last",
-      "hint": "the last row",
+      "hint": "last row",
       "head": "Last row",
       "lazy": true,
       "parameters": []
@@ -15699,14 +15699,14 @@
       "grouped": null,
       "family": "steps",
       "name": "limit",
-      "hint": "the first rows, as head",
+      "hint": "first n rows, an alias for head",
       "head": "First rows",
       "lazy": true,
       "parameters": [
         {
           "name": "n",
           "shown": "n",
-          "hint": "rows",
+          "hint": "number of rows to return",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -15734,7 +15734,7 @@
       "grouped": null,
       "family": "steps",
       "name": "max",
-      "hint": "the largest value of each column",
+      "hint": "maximum value of each column",
       "head": "Largest of each column",
       "lazy": true,
       "parameters": []
@@ -15745,7 +15745,7 @@
       "grouped": null,
       "family": "steps",
       "name": "mean",
-      "hint": "the average of each column",
+      "hint": "mean value of each column",
       "head": "Average of each column",
       "lazy": true,
       "parameters": []
@@ -15756,7 +15756,7 @@
       "grouped": null,
       "family": "steps",
       "name": "median",
-      "hint": "the middle value of each column",
+      "hint": "median value of each column",
       "head": "Median of each column",
       "lazy": true,
       "parameters": []
@@ -15767,7 +15767,7 @@
       "grouped": null,
       "family": "steps",
       "name": "min",
-      "hint": "the smallest value of each column",
+      "hint": "minimum value of each column",
       "head": "Smallest of each column",
       "lazy": true,
       "parameters": []
@@ -15778,7 +15778,7 @@
       "grouped": null,
       "family": "steps",
       "name": "null_count",
-      "hint": "how many empty values each column holds",
+      "hint": "number of null values in each column",
       "head": "Count empty values",
       "lazy": true,
       "parameters": []
@@ -15789,14 +15789,14 @@
       "grouped": null,
       "family": "steps",
       "name": "pivot",
-      "hint": "the values of a field as columns",
+      "hint": "spreadsheet-style pivot table, with the values of on as new columns",
       "head": "Pivot table",
       "lazy": false,
       "parameters": [
         {
           "name": "on",
           "shown": "on",
-          "hint": "columns to spread",
+          "hint": "column whose values become the new columns",
           "kind": {
             "kind": "column"
           },
@@ -15813,7 +15813,7 @@
         {
           "name": "on_columns",
           "shown": "on_columns",
-          "hint": "values to spread",
+          "hint": "table of the value combinations considered for the output",
           "kind": {
             "kind": "table"
           },
@@ -15830,7 +15830,7 @@
         {
           "name": "index",
           "shown": "index",
-          "hint": "rows kept",
+          "hint": "column that remains from the input to the output",
           "kind": {
             "kind": "column"
           },
@@ -15847,7 +15847,7 @@
         {
           "name": "values",
           "shown": "values",
-          "hint": "values filled in",
+          "hint": "column of values moved under the new columns",
           "kind": {
             "kind": "column"
           },
@@ -15864,7 +15864,7 @@
         {
           "name": "aggregate_function",
           "shown": "aggregate_function",
-          "hint": "repeats combined by",
+          "hint": "aggregation expression on the values, through element()",
           "kind": {
             "kind": "expression"
           },
@@ -15884,7 +15884,7 @@
         {
           "name": "maintain_order",
           "shown": "maintain_order",
-          "hint": "keep the order",
+          "hint": "sort the values of index by discovery order",
           "kind": {
             "kind": "flag"
           },
@@ -15905,7 +15905,7 @@
         {
           "name": "separator",
           "shown": "separator",
-          "hint": "separator",
+          "hint": "separator in generated column names with several values columns",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -15928,7 +15928,7 @@
         {
           "name": "column_naming",
           "shown": "column_naming",
-          "hint": "column names",
+          "hint": "how the resulting column names are constructed",
           "kind": {
             "kind": "choice",
             "words": [
@@ -15964,14 +15964,14 @@
       "grouped": null,
       "family": "steps",
       "name": "quantile",
-      "hint": "the value a share of the values of each column fall below",
+      "hint": "quantile of each column",
       "head": "Quantile of each column",
       "lazy": true,
       "parameters": [
         {
           "name": "quantile",
           "shown": "quantile",
-          "hint": "share, from 0 to 1",
+          "hint": "quantile, 0 <= quantile <= 1",
           "kind": {
             "kind": "expression"
           },
@@ -15991,7 +15991,7 @@
         {
           "name": "interpolation",
           "shown": "interpolation",
-          "hint": "between two values",
+          "hint": "interpolation method of the quantile",
           "kind": {
             "kind": "choice",
             "words": [
@@ -16043,14 +16043,14 @@
       "grouped": null,
       "family": "steps",
       "name": "remove",
-      "hint": "the table without the rows where every condition holds",
+      "hint": "frame without the rows where the predicates are true",
       "head": "Remove rows",
       "lazy": true,
       "parameters": [
         {
           "name": "predicates",
           "shown": "predicates",
-          "hint": "conditions",
+          "hint": "Boolean expressions; a row is removed when every one is true",
           "kind": {
             "kind": "expression"
           },
@@ -16070,7 +16070,7 @@
         {
           "name": "constraints",
           "shown": "constraints",
-          "hint": "columns equal to",
+          "hint": "equality conditions column = value, combined with &",
           "kind": {
             "kind": "pairs",
             "key": {
@@ -16099,14 +16099,14 @@
       "grouped": null,
       "family": "steps",
       "name": "rename",
-      "hint": "columns under new names",
+      "hint": "columns renamed by mapping",
       "head": "Rename",
       "lazy": true,
       "parameters": [
         {
           "name": "mapping",
           "shown": "mapping",
-          "hint": "new names",
+          "hint": "pairs that map an old column name to a new name",
           "kind": {
             "kind": "pairs",
             "key": {
@@ -16131,7 +16131,7 @@
         {
           "name": "strict",
           "shown": "strict",
-          "hint": "fail on unknown column",
+          "hint": "raise an error if a column name is not in the schema",
           "kind": {
             "kind": "flag"
           },
@@ -16157,7 +16157,7 @@
       "grouped": null,
       "family": "steps",
       "name": "reverse",
-      "hint": "the rows from the last to the first",
+      "hint": "rows in reverse order",
       "head": "Reverse",
       "lazy": true,
       "parameters": []
@@ -16168,14 +16168,14 @@
       "grouped": null,
       "family": "steps",
       "name": "select",
-      "hint": "some of the columns",
+      "hint": "columns selected from the frame",
       "head": "Select",
       "lazy": true,
       "parameters": [
         {
           "name": "exprs",
           "shown": "exprs",
-          "hint": "columns",
+          "hint": "columns to select",
           "kind": {
             "kind": "expression"
           },
@@ -16195,7 +16195,7 @@
         {
           "name": "named_exprs",
           "shown": "named_exprs",
-          "hint": "new columns",
+          "hint": "more columns to select, each named by its keyword",
           "kind": {
             "kind": "pairs",
             "key": {
@@ -16227,14 +16227,14 @@
       "grouped": null,
       "family": "steps",
       "name": "select_seq",
-      "hint": "some of the columns, worked out one after another from the table given",
+      "hint": "columns selected from the frame, the expressions run sequentially",
       "head": "Select in order",
       "lazy": true,
       "parameters": [
         {
           "name": "exprs",
           "shown": "exprs",
-          "hint": "columns",
+          "hint": "columns to select",
           "kind": {
             "kind": "expression"
           },
@@ -16254,7 +16254,7 @@
         {
           "name": "named_exprs",
           "shown": "named_exprs",
-          "hint": "new columns",
+          "hint": "more columns to select, each named by its keyword",
           "kind": {
             "kind": "pairs",
             "key": {
@@ -16286,14 +16286,14 @@
       "grouped": null,
       "family": "steps",
       "name": "shift",
-      "hint": "the value n rows earlier in every column",
+      "hint": "every column shifted by n indices",
       "head": "Shift columns",
       "lazy": true,
       "parameters": [
         {
           "name": "n",
           "shown": "n",
-          "hint": "rows",
+          "hint": "number of indices to shift forward; negative shifts the other way",
           "kind": {
             "kind": "expression"
           },
@@ -16318,7 +16318,7 @@
         {
           "name": "fill_value",
           "shown": "fill_value",
-          "hint": "fill with",
+          "hint": "value to fill the resulting nulls with",
           "kind": {
             "kind": "expression"
           },
@@ -16343,14 +16343,14 @@
       "grouped": null,
       "family": "steps",
       "name": "slice",
-      "hint": "some rows from a place on",
+      "hint": "slice of the rows from offset",
       "head": "Rows from a place",
       "lazy": true,
       "parameters": [
         {
           "name": "offset",
           "shown": "offset",
-          "hint": "start at",
+          "hint": "start index; negative indexing is supported",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -16368,7 +16368,7 @@
         {
           "name": "length",
           "shown": "length",
-          "hint": "rows",
+          "hint": "length of the slice",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -16391,14 +16391,14 @@
       "grouped": null,
       "family": "steps",
       "name": "sort",
-      "hint": "the rows in the order of some fields",
+      "hint": "rows sorted by the given columns",
       "head": "Sort table",
       "lazy": true,
       "parameters": [
         {
           "name": "by",
           "shown": "by",
-          "hint": "sort by",
+          "hint": "columns to sort by",
           "kind": {
             "kind": "expression"
           },
@@ -16418,7 +16418,7 @@
         {
           "name": "more_by",
           "shown": "more_by",
-          "hint": "then by",
+          "hint": "more columns to sort by",
           "kind": {
             "kind": "expression"
           },
@@ -16438,7 +16438,7 @@
         {
           "name": "descending",
           "shown": "descending",
-          "hint": "descending",
+          "hint": "sort in descending order",
           "kind": {
             "kind": "flag"
           },
@@ -16460,7 +16460,7 @@
         {
           "name": "nulls_last",
           "shown": "nulls_last",
-          "hint": "empty values last",
+          "hint": "put null values last",
           "kind": {
             "kind": "flag"
           },
@@ -16482,7 +16482,7 @@
         {
           "name": "maintain_order",
           "shown": "maintain_order",
-          "hint": "keep the order of ties",
+          "hint": "keep the input order of equal elements",
           "kind": {
             "kind": "flag"
           },
@@ -16503,7 +16503,7 @@
         {
           "name": "multithreaded",
           "shown": "multithreaded",
-          "hint": "use many threads",
+          "hint": "sort using multiple threads",
           "kind": {
             "kind": "flag"
           },
@@ -16529,14 +16529,14 @@
       "grouped": null,
       "family": "steps",
       "name": "std",
-      "hint": "how far the values of each column spread from their average",
+      "hint": "standard deviation of each column",
       "head": "Spread of each column",
       "lazy": true,
       "parameters": [
         {
           "name": "ddof",
           "shown": "ddof",
-          "hint": "count less",
+          "hint": "delta degrees of freedom: the divisor is N - ddof",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -16564,7 +16564,7 @@
       "grouped": null,
       "family": "steps",
       "name": "sum",
-      "hint": "the total of each column",
+      "hint": "sum of each column",
       "head": "Total of each column",
       "lazy": true,
       "parameters": []
@@ -16575,14 +16575,14 @@
       "grouped": null,
       "family": "steps",
       "name": "tail",
-      "hint": "the last rows",
+      "hint": "last n rows",
       "head": "Last rows",
       "lazy": true,
       "parameters": [
         {
           "name": "n",
           "shown": "n",
-          "hint": "rows",
+          "hint": "number of rows to return",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -16610,14 +16610,14 @@
       "grouped": null,
       "family": "steps",
       "name": "top_k",
-      "hint": "the rows where some fields are highest",
+      "hint": "the k rows with the largest values of by",
       "head": "Highest rows",
       "lazy": true,
       "parameters": [
         {
           "name": "k",
           "shown": "k",
-          "hint": "rows",
+          "hint": "number of rows to return",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -16635,7 +16635,7 @@
         {
           "name": "by",
           "shown": "by",
-          "hint": "ranked by",
+          "hint": "columns that determine the k largest",
           "kind": {
             "kind": "expression"
           },
@@ -16655,7 +16655,7 @@
         {
           "name": "reverse",
           "shown": "reverse",
-          "hint": "take the lowest keys instead",
+          "hint": "consider the k smallest of by instead of the largest",
           "kind": {
             "kind": "flag"
           },
@@ -16682,14 +16682,14 @@
       "grouped": null,
       "family": "steps",
       "name": "unique",
-      "hint": "each different row once",
+      "hint": "frame without duplicate rows",
       "head": "Unique rows",
       "lazy": true,
       "parameters": [
         {
           "name": "subset",
           "shown": "subset",
-          "hint": "compared by",
+          "hint": "columns that identify duplicate rows",
           "kind": {
             "kind": "expression"
           },
@@ -16709,7 +16709,7 @@
         {
           "name": "keep",
           "shown": "keep",
-          "hint": "keep",
+          "hint": "which of the duplicate rows to keep",
           "kind": {
             "kind": "choice",
             "words": [
@@ -16748,7 +16748,7 @@
         {
           "name": "maintain_order",
           "shown": "maintain_order",
-          "hint": "keep the order",
+          "hint": "keep the order of the input",
           "kind": {
             "kind": "flag"
           },
@@ -16774,14 +16774,14 @@
       "grouped": null,
       "family": "steps",
       "name": "unnest",
-      "hint": "a column for each field of a struct",
+      "hint": "a column for each field of the Struct columns",
       "head": "Unnest structs",
       "lazy": true,
       "parameters": [
         {
           "name": "columns",
           "shown": "columns",
-          "hint": "columns",
+          "hint": "Struct column to unnest",
           "kind": {
             "kind": "column"
           },
@@ -16798,7 +16798,7 @@
         {
           "name": "more_columns",
           "shown": "more_columns",
-          "hint": "more columns",
+          "hint": "more Struct columns to unnest",
           "kind": {
             "kind": "column"
           },
@@ -16815,7 +16815,7 @@
         {
           "name": "separator",
           "shown": "separator",
-          "hint": "between the column and the field",
+          "hint": "separator between the Struct column name and the field name",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -16838,14 +16838,14 @@
       "grouped": null,
       "family": "steps",
       "name": "unpivot",
-      "hint": "the columns turned into rows of a name and a value",
+      "hint": "frame unpivoted from wide to long format",
       "head": "Unpivot columns",
       "lazy": true,
       "parameters": [
         {
           "name": "on",
           "shown": "on",
-          "hint": "columns to turn into rows",
+          "hint": "column to use as a value variable",
           "kind": {
             "kind": "column"
           },
@@ -16862,7 +16862,7 @@
         {
           "name": "index",
           "shown": "index",
-          "hint": "columns to keep",
+          "hint": "column to use as an identifier variable",
           "kind": {
             "kind": "column"
           },
@@ -16879,7 +16879,7 @@
         {
           "name": "variable_name",
           "shown": "variable_name",
-          "hint": "name of the column of names",
+          "hint": "name of the variable column",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -16897,7 +16897,7 @@
         {
           "name": "value_name",
           "shown": "value_name",
-          "hint": "name of the column of values",
+          "hint": "name of the value column",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -16920,14 +16920,14 @@
       "grouped": null,
       "family": "steps",
       "name": "var",
-      "hint": "square of how far the values of each column spread from their average",
+      "hint": "variance of each column",
       "head": "Variance of each column",
       "lazy": true,
       "parameters": [
         {
           "name": "ddof",
           "shown": "ddof",
-          "hint": "count less",
+          "hint": "delta degrees of freedom: the divisor is N - ddof",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -16955,14 +16955,14 @@
       "grouped": null,
       "family": "steps",
       "name": "with_columns",
-      "hint": "a new column from a chain",
+      "hint": "columns added, replacing existing columns of the same name",
       "head": "Add column",
       "lazy": true,
       "parameters": [
         {
           "name": "exprs",
           "shown": "exprs",
-          "hint": "columns",
+          "hint": "columns to add",
           "kind": {
             "kind": "expression"
           },
@@ -16982,7 +16982,7 @@
         {
           "name": "named_exprs",
           "shown": "named_exprs",
-          "hint": "new columns",
+          "hint": "more columns to add, each named by its keyword",
           "kind": {
             "kind": "pairs",
             "key": {
@@ -17014,14 +17014,14 @@
       "grouped": null,
       "family": "steps",
       "name": "with_columns_seq",
-      "hint": "new columns, worked out one after another from the table given",
+      "hint": "columns added, the expressions run sequentially",
       "head": "Add column in order",
       "lazy": true,
       "parameters": [
         {
           "name": "exprs",
           "shown": "exprs",
-          "hint": "columns",
+          "hint": "columns to add",
           "kind": {
             "kind": "expression"
           },
@@ -17041,7 +17041,7 @@
         {
           "name": "named_exprs",
           "shown": "named_exprs",
-          "hint": "new columns",
+          "hint": "more columns to add, each named by its keyword",
           "kind": {
             "kind": "pairs",
             "key": {
@@ -17073,14 +17073,14 @@
       "grouped": null,
       "family": "steps",
       "name": "with_row_index",
-      "hint": "a count of the rows as the first column",
+      "hint": "row index added as the first column",
       "head": "Number rows",
       "lazy": true,
       "parameters": [
         {
           "name": "name",
           "shown": "name",
-          "hint": "name of the count",
+          "hint": "name of the index column",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -17103,7 +17103,7 @@
         {
           "name": "offset",
           "shown": "offset",
-          "hint": "start counting at",
+          "hint": "first value of the index, offset >= 0",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -17131,14 +17131,14 @@
       "grouped": "finishes",
       "family": "grouped",
       "name": "agg",
-      "hint": "one value for each group from a chain that aggregates, and a list of its values for each group from one that does not",
+      "hint": "aggregations for each group; an expression that is not an aggregation gives a List for each group",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "aggs",
           "shown": "aggs",
-          "hint": "values for each group",
+          "hint": "aggregations to compute for each group",
           "kind": {
             "kind": "expression"
           },
@@ -17158,7 +17158,7 @@
         {
           "name": "named_aggs",
           "shown": "named_aggs",
-          "hint": "named values for each group",
+          "hint": "more aggregations, each named by its keyword",
           "kind": {
             "kind": "pairs",
             "key": {
@@ -17190,7 +17190,7 @@
       "grouped": "finishes",
       "family": "grouped",
       "name": "all",
-      "hint": "the values of each group in a list, for every column that is not a key",
+      "hint": "values of each group as a List",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -17201,14 +17201,14 @@
       "grouped": "finishes",
       "family": "grouped",
       "name": "first",
-      "hint": "the first value of each group, for every column that is not a key",
+      "hint": "first value of each group",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "hint": "skip empty values",
+          "hint": "return the first non-null value",
           "kind": {
             "kind": "flag"
           },
@@ -17234,14 +17234,14 @@
       "grouped": "having",
       "family": "grouped",
       "name": "having",
-      "hint": "only the groups for which every condition holds",
+      "hint": "groups where the predicates are true",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "predicates",
           "shown": "predicates",
-          "hint": "conditions on the group",
+          "hint": "Boolean expressions for each group, combined with &",
           "kind": {
             "kind": "expression"
           },
@@ -17266,14 +17266,14 @@
       "grouped": "finishes",
       "family": "grouped",
       "name": "head",
-      "hint": "the first rows of each group",
+      "hint": "first n rows of each group",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "n",
           "shown": "n",
-          "hint": "rows of each group",
+          "hint": "number of rows to return for each group",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -17301,14 +17301,14 @@
       "grouped": "finishes",
       "family": "grouped",
       "name": "last",
-      "hint": "the last value of each group, for every column that is not a key",
+      "hint": "last value of each group",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "hint": "skip empty values",
+          "hint": "return the last non-null value",
           "kind": {
             "kind": "flag"
           },
@@ -17334,14 +17334,14 @@
       "grouped": "finishes",
       "family": "grouped",
       "name": "len",
-      "hint": "the number of rows of each group",
+      "hint": "number of rows in each group",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "name",
           "shown": "name",
-          "hint": "name of the count",
+          "hint": "name of the resulting column",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -17364,7 +17364,7 @@
       "grouped": "finishes",
       "family": "grouped",
       "name": "max",
-      "hint": "the largest value of each group, for every column that is not a key",
+      "hint": "maximum value of each group",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -17375,7 +17375,7 @@
       "grouped": "finishes",
       "family": "grouped",
       "name": "mean",
-      "hint": "the mean of each group, for every column that is not a key",
+      "hint": "mean value of each group",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -17386,7 +17386,7 @@
       "grouped": "finishes",
       "family": "grouped",
       "name": "median",
-      "hint": "the median of each group, for every column that is not a key",
+      "hint": "median value of each group",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -17397,7 +17397,7 @@
       "grouped": "finishes",
       "family": "grouped",
       "name": "min",
-      "hint": "the smallest value of each group, for every column that is not a key",
+      "hint": "minimum value of each group",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -17408,7 +17408,7 @@
       "grouped": "finishes",
       "family": "grouped",
       "name": "n_unique",
-      "hint": "how many different values each group has, for every column that is not a key",
+      "hint": "number of unique values of each group",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -17419,14 +17419,14 @@
       "grouped": "finishes",
       "family": "grouped",
       "name": "quantile",
-      "hint": "the value a share of each group falls below, for every column that is not a key",
+      "hint": "quantile of each group",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "quantile",
           "shown": "quantile",
-          "hint": "share from 0 to 1",
+          "hint": "quantile, 0 <= quantile <= 1",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -17444,7 +17444,7 @@
         {
           "name": "interpolation",
           "shown": "interpolation",
-          "hint": "between two values",
+          "hint": "interpolation method of the quantile",
           "kind": {
             "kind": "choice",
             "words": [
@@ -17496,7 +17496,7 @@
       "grouped": "finishes",
       "family": "grouped",
       "name": "sum",
-      "hint": "the sum of each group, for every column that is not a key",
+      "hint": "sum of each group",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -17507,14 +17507,14 @@
       "grouped": "finishes",
       "family": "grouped",
       "name": "tail",
-      "hint": "the last rows of each group",
+      "hint": "last n rows of each group",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "n",
           "shown": "n",
-          "hint": "rows of each group",
+          "hint": "number of rows to return for each group",
           "kind": {
             "kind": "value",
             "type": "integer"
