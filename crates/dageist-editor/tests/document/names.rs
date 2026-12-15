@@ -246,6 +246,84 @@ fn keep_is_refused_of_an_expression_that_reads_no_column() {
     );
 }
 
+/// A pivot of the values of `Ab` over those of `k`, whose aggregate is `aggregate`.
+fn pivoting(aggregate: Value) -> Walk {
+    let document = Document::read(
+        &document(vec![step(
+            "s",
+            "LazyFrame.pivot",
+            json!({
+                "on": { "columns": ["k"] },
+                "on_columns": { "table": "on_k" },
+                "values": { "columns": ["Ab"] },
+                "aggregate_function": aggregate,
+            }),
+        )]),
+        TimeZonePolicy::Validate,
+    )
+    .expect("a document");
+    let request = RequestContext::within(std::time::Duration::from_secs(60));
+    let engine = FixtureEngine::with_range(|_| Ok(RangeCount::Exact(3))).accepting_patterns();
+    let context = engine.context(&request);
+    let mut inputs = Inputs::new();
+    inputs
+        .add_frame(
+            "on_k",
+            "On k",
+            &fixture_engine().frame(schema([("k", Dtype::Int64)])),
+        )
+        .expect("a first input");
+    document.steps()[0]
+        .walk(
+            0,
+            &columns(),
+            &inputs.facts(context.engine, context.request),
+            context.questions(),
+        )
+        .expect("the fixture supplies schema and questions")
+}
+
+#[test]
+fn keep_reads_element_in_a_pivots_aggregate_as_the_values_it_aggregates() {
+    // Polars puts the values of a group in place of `element()`, so `keep` finds a column, before
+    // or after a method that takes one value of them, and whatever the expression has besides.
+    for after in [
+        vec![nothing("Expr.name.keep")],
+        vec![nothing("Expr.first"), nothing("Expr.name.keep")],
+        vec![nothing("Expr.name.keep"), nothing("Expr.first")],
+        vec![
+            call("Expr.add", json!({ "other": whole(1) })),
+            nothing("Expr.first"),
+            nothing("Expr.name.keep"),
+        ],
+    ] {
+        let walk = pivoting(chain(call("polars.element", json!({})), after.clone()));
+        assert_ne!(
+            rule_of(&walk),
+            Some(Rule::NameKeepNeedsAColumn.name()),
+            "{after:?}"
+        );
+    }
+    // What reads no value of a group is still no column to keep, in the same pivot.
+    for start in [
+        call("polars.lit", json!({ "value": { "integer": 1 } })),
+        call(
+            "polars.int_range",
+            json!({ "start": whole(0), "end": whole(3) }),
+        ),
+    ] {
+        let walk = pivoting(chain(
+            start.clone(),
+            vec![nothing("Expr.first"), nothing("Expr.name.keep")],
+        ));
+        assert_eq!(
+            rule_of(&walk),
+            Some(Rule::NameKeepNeedsAColumn.name()),
+            "{start}"
+        );
+    }
+}
+
 #[test]
 fn the_names_a_select_writes_are_the_names_the_last_call_gives_them() {
     let walk = selecting(vec![field_then("Ab", vec![prefix("p_")]), field("k")]);
