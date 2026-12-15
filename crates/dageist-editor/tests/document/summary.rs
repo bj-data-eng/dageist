@@ -127,7 +127,7 @@ fn what_is_worked_out_or_not_yet_picked_is_said_so() {
 }
 
 #[test]
-fn a_list_of_columns_names_up_to_three_and_otherwise_counts_them() {
+fn a_list_of_column_names_is_named_up_to_three_and_otherwise_counted() {
     let select = |names: &[&str]| {
         summary(step(
             "s",
