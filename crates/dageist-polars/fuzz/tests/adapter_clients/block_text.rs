@@ -1,5 +1,5 @@
-//! Native Arrow blocks use Polars' text for each cell and preserve table metadata, and the same
-//! text is what an editor preview of the same Parquet data returns.
+//! Native Arrow blocks use Polars' string representation of each cell and preserve table metadata,
+//! and the same string is what an editor preview of the same Parquet data returns.
 
 use dageist_editor::document::Document;
 use dageist_engine_contract::{EngineContext, Inputs, RequestContext, StepId, TimeZonePolicy};

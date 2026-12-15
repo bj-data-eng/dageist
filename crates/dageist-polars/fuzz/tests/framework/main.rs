@@ -1,4 +1,4 @@
-//! The contracts of the parts the grids are built of: every class, place, parameter and literal
+//! The contracts of the parts the grids are built of: every class, context, parameter and literal
 //! edge is on its axis or named as left out, and the judge sorts a few cells whose outcome Polars'
 //! documented behaviour settles.
 
@@ -121,7 +121,7 @@ fn the_edges_of_every_class_of_whole_numbers_are_written_as_whole_numbers_or_as_
         literals::whole_edges_of(Representative::Int128)[0],
         "-170141183460469231731687303715884105729"
     );
-    // One past the highest `UInt128` holds is past what any text of a whole number the walk reads.
+    // One beyond the highest `UInt128` holds is beyond any string of an integer the walk reads.
     assert!(
         texts
             .get("\"170141183460469231731687303715884105728\"")
@@ -185,9 +185,9 @@ fn every_place_the_tables_measure_is_on_the_axis_or_named_as_left_out() {
 
 #[test]
 fn a_column_of_whole_numbers_is_allowed_at_every_place_that_takes_a_value() {
-    // `n` is a whole number with a repeat: Polars takes it as a value, a key and a sort key; a
-    // filter, a having and a condition's predicate need a flag, and refuse it, a condition's
-    // predicate only when the rows run.
+    // `n` is an integer column with a repeat: Polars takes it as a value, a key and a sort key; a
+    // filter, a having and a condition's predicate need a Boolean, and refuse it, a condition's
+    // predicate only at execution.
     let question = Question::any_refusal().at(Depth::Rows);
     for (label, context) in places::places("place").iter() {
         let case = places::at(
@@ -216,7 +216,7 @@ fn the_judge_sorts_a_cell_both_allow_both_refuse_and_unbuildable_as_polars_says(
             Connections::new(),
         )
     };
-    // Polars takes the absolute value of a whole number, and has no absolute value of text.
+    // Polars takes the absolute value of an integer, and has no absolute value of a string.
     assert_eq!(
         question.judge(abs_of("Int64")).outcome(),
         &Outcome::BothAllow
@@ -231,7 +231,7 @@ fn the_judge_sorts_a_cell_both_allow_both_refuse_and_unbuildable_as_polars_says(
     );
 }
 
-/// A grid of one cell, whose step takes the absolute value of a column of whole numbers.
+/// A grid of one cell, whose step takes the absolute value of an integer column.
 fn one_cell_grid() -> dageist_fuzz::grid::Grid<()> {
     dageist_fuzz::grid::Grid::<()>::new("framework-one-cell")
 }
@@ -254,8 +254,8 @@ fn an_item_the_walk_gives_no_expression_is_held_to_what_polars_plans_for_it() {
             Connections::new(),
         )
     };
-    // A column plus what picks no column gives no expression, which Polars plans as no column: the walk
-    // cannot tell the item, and where the question holds it to Polars the two agree.
+    // A column plus what picks no column gives no expression, which Polars resolves as no column:
+    // the walk cannot tell the item, and where the question holds it to Polars the two agree.
     let none = || {
         chain(
             call("polars.col", json!({ "name": { "columns": ["n"] } })),
@@ -271,8 +271,9 @@ fn an_item_the_walk_gives_no_expression_is_held_to_what_polars_plans_for_it() {
         asked.holding_none().judge(select(none())).outcome(),
         &Outcome::BothAllow
     );
-    // The keys of a window's order that leave one out and stand: the walk gives the window none and
-    // Polars plans a column, so the cell is one the walk cannot tell, held or not.
+    // The keys of a window's order that leave one out and stand: the walk gives the window no
+    // expression and Polars resolves a column, so the cell is one the walk cannot tell, held or
+    // not.
     let window = chain(
         call("polars.col", json!({ "name": { "columns": ["n"] } })),
         vec![
@@ -298,8 +299,9 @@ fn the_other_names_of_a_step_are_held_where_an_item_gives_no_expression_and_pola
         )
     };
     let asked = Question::any_refusal().with_names().cannot_tell(|_| true);
-    // A filter of a predicate given what picks no column and a Boolean column leaves the first out: the walk
-    // gives it no names, Polars plans none for it, and the cell agrees once the question holds it.
+    // A filter of a predicate given what picks no column and a Boolean column leaves the first out:
+    // the walk gives it no names, Polars resolves no column for it, and the cell agrees once the
+    // question holds it.
     let flag = World::get().column("Boolean");
     let filtered = || {
         Case::of_step(
@@ -391,7 +393,7 @@ fn every_parameter_the_walk_reads_by_its_role_and_its_siblings_are_on_the_axis_o
             }
             let label = format!("{}({})", entry.id().as_str(), parameter.name());
             // The methods of lists and arrays are left out, with the reason named: their receiver
-            // is neither a number nor a text.
+            // is neither a number nor a string.
             if reads && !axes::takes_only_nested(entry) {
                 assert!(axis.get(&label).is_some(), "{label} is not on the axis");
             } else {
@@ -438,8 +440,8 @@ fn every_needed_parameter_of_a_method_is_given_a_value_but_those_of_a_kind_no_gr
 
 #[test]
 fn what_a_call_does_after_a_class_is_what_the_tables_say_polars_does() {
-    // The absolute value of a whole number is one, for each row; its sum is one value of its dtype
-    // for a 64-bit whole number; a test for a null is a flag for each row; text has no sum.
+    // The absolute value of an integer is one, for each row; its sum is one value of its dtype for
+    // an `Int64`; a test for a null is a Boolean for each row; a string has no sum.
     let entry = |id: &str| dageist_catalog::entry(id).expect("an entry");
     assert_eq!(
         axes::effect(entry("Expr.abs"), Representative::Int64),
@@ -527,8 +529,8 @@ fn counted_failure_preserves_physical_column_identity_and_diagnostic_boundaries(
     );
 
     // The column of the reason and the columns of each expression are numbered by one count, so
-    // that a column named in two places keeps its number; a name that is more than a column's is
-    // left as it was.
+    // that a column named twice keeps its number; a name that is more than a column's is left as it
+    // was.
     let message = "series '_POLARS_TMP_PHYS_9' is not '_POLARS_TMP_PHYS_12' or '_POLARS_TMP_PHYS_9x'\n\n\
                    in col(\"_POLARS_TMP_PHYS_12\") and col(\"_POLARS_TMP_PHYS_9\")";
     assert_eq!(
@@ -637,9 +639,9 @@ fn a_cell_that_panics_polars() -> Result<Case, String> {
     )
 }
 
-/// A step that makes Polars panic whatever the values are: a number with a fraction floor divided
-/// by a column of `Boolean`, whose kernel borrows the column as a series of floats. Polars turns the
-/// panic into an error on a thread of its own, so it reads as a refusal where the rows run.
+/// A step that makes Polars panic whatever the values are: a float floor divided by a `Boolean`
+/// column, whose kernel borrows the column as a series of floats. Polars turns the panic into an
+/// error on a thread of its own, so it reads as a refusal at execution.
 fn a_step_that_panics_polars() -> Result<Case, String> {
     let column = World::get().column("Boolean");
     Case::of_step(
@@ -720,7 +722,7 @@ fn a_dtype_the_walk_leaves_open_agrees_with_what_polars_plans_only_where_it_is_o
     assert!(!agrees_where_open("Int64", "Int32"));
     assert!(agrees_where_open("List(?)", "List(Datetime(μs, UTC))"));
     assert!(agrees_where_open("List(?)", "List(Array(Int64, 2))"));
-    // Where the claim is open the plan must still be what the rest of the claim says.
+    // Where the claim is open the resolved dtype must still be what the rest of the claim says.
     assert!(!agrees_where_open("List(?)", "Int64"));
     assert!(!agrees_where_open("List(?)", "Array(Int64, 2)"));
     assert!(!agrees_where_open("List(?)", "List()"));
@@ -746,13 +748,14 @@ fn the_dtype_the_walk_claims_for_the_end_of_an_expression_is_held_to_what_polars
         )
         .expect("a cell")
     };
-    // The absolute value of a whole number is the dtype the walk claims and Polars plans.
+    // The absolute value of an integer is the dtype the walk claims and Polars resolves.
     assert_eq!(
         exact_end_dtype_difference(&case("Int64", vec![call("Expr.abs", json!({}))])),
         None
     );
-    // A list joined to itself: the walk claims the list of an element whose parts it does not
-    // follow, which Polars plans as the list of moments, as the claim is open there and only there.
+    // A list joined to itself: the walk claims a list of an inner dtype whose parts it does not
+    // follow, which Polars resolves as a list of `Datetime`, as the claim is open there and only
+    // there.
     let name = World::get().column("List(Datetime(us))").name.clone();
     let moments = case(
         "List(Datetime(us))",
@@ -773,7 +776,8 @@ fn the_dtype_the_walk_claims_for_a_start_alone_is_held_to_what_polars_plans_at_t
         end_dtype_difference, exact_end_dtype_difference, planned_end,
     };
     use polars::prelude::{DataType, TimeUnit};
-    // A start that no call follows, the index of the rows: the walk claims `UInt32`, and Polars plans it.
+    // A first call that no method follows, the row index: the walk claims `UInt32`, and Polars
+    // resolves it.
     let index = Case::of_step(
         "LazyFrame.select",
         json!({ "exprs": many(vec![chain(call("polars.row_index", json!({})), Vec::new())]) }),
@@ -782,8 +786,9 @@ fn the_dtype_the_walk_claims_for_a_start_alone_is_held_to_what_polars_plans_at_t
     )
     .expect("a cell");
     assert_eq!(exact_end_dtype_difference(&index), None);
-    // What Polars plans for such an expression is what it has at its start, and after the last call
-    // where one follows, and the claim is held to that through the function the entry calls.
+    // What Polars resolves for such an expression is what it has after its first call, and after
+    // the last method where one follows, and the claim is held to that through the function the
+    // entry calls.
     let dtype = |dtype: DataType| {
         let neutral = dageist_polars::polars_types::from_polars_dtype(&dtype);
         Said::Dtype(dtype, dtype_name(&neutral), None)
@@ -797,13 +802,14 @@ fn the_dtype_the_walk_claims_for_a_start_alone_is_held_to_what_polars_plans_at_t
         start_names: None,
         link_names: Vec::new(),
     };
-    // A start alone: the example of the class is not what Polars plans, and the dtype in full is.
+    // A first call alone: the example of the class is not what Polars resolves, and the dtype in
+    // full is.
     assert_eq!(
         end_dtype_difference("Datetime(us)", &trace).as_deref(),
         Some("the walk gives Datetime(us), Polars plans Datetime(ns)")
     );
     assert_eq!(end_dtype_difference("Datetime(ns)", &trace), None);
-    // The same claim after a link is held to the link, not to the start.
+    // The same claim after a method is held to the method, not to the first call.
     trace.links.push(microseconds);
     assert_eq!(end_dtype_difference("Datetime(us)", &trace), None);
     assert_eq!(

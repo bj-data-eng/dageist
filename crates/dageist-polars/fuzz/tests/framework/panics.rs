@@ -1,8 +1,9 @@
 //! The panics of Polars in a grid's process: which cell a panic belongs to, and the question Polars
 //! is asked after one.
 //!
-//! The panics here are raised by the language's library, at a place that is not this repository's,
-//! as Polars' are: the hook records panics raised anywhere but in this repository's own source.
+//! The panics here are raised by the language's library, at a location that is not this
+//! repository's, as Polars' are: the hook records panics raised anywhere but in this repository's
+//! own source.
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc;
@@ -10,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use dageist_polars_fuzz::panics::{beside, known_answers, watch, watch_checking};
 
-/// What the library panics with where a radix is out of range, at a place in the library.
+/// What the library panics with where a radix is out of range, at a location in the library.
 fn panic_of_the_library() -> i32 {
     i32::from_str_radix("1", 99).unwrap_or_default()
 }
@@ -149,7 +150,7 @@ fn an_ask_is_asked_again_only_when_no_use_of_polars_beside_it_is_going_on() {
                 has_first_asked
                     .recv_timeout(LIMIT)
                     .expect("the ask says it has asked");
-                // The use of Polars goes on a moment after the ask has been asked once.
+                // The use of Polars goes on 50 milliseconds after the ask has been asked once.
                 std::thread::sleep(std::time::Duration::from_millis(50));
                 ended.store(true, Ordering::SeqCst);
             });

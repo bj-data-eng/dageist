@@ -191,7 +191,7 @@ pub fn read_ipc(block: Block) -> DataFrame {
         .expect("the bytes are an Arrow IPC stream")
 }
 
-/// A column of a block read back as text, a null as `None`.
+/// A column of a block read back as strings, a null as `None`.
 pub fn cells_of(block: &DataFrame, name: &str) -> Vec<Option<String>> {
     let column = block.column(name).expect("the column is in the block");
     assert_eq!(
