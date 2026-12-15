@@ -221,7 +221,7 @@ fn retry_engine_within(worker: &EngineClient, context: &RequestContext) -> Resul
         } else {
             ErrorView::from(error)
         };
-        view.with_context("retrying the engine")
+        view.with_context("engine restart failed")
     })
 }
 
@@ -230,7 +230,7 @@ pub(crate) async fn retry_engine(workspace: tauri::State<'_, Workspace>) -> Resu
     let worker = Arc::clone(workspace.supervised_engine()?);
     tauri::async_runtime::spawn_blocking(move || retry_engine_view(&worker))
         .await
-        .map_err(|error| ErrorView::new(format!("retrying the engine: {error}")))?
+        .map_err(|error| ErrorView::new(format!("engine restart failed: {error}")))?
 }
 
 #[cfg(test)]
@@ -280,7 +280,7 @@ mod tests {
         assert_eq!(seen["kind"], "engineStopped");
         let message = seen["message"].as_str().expect("the words");
         assert!(
-            message.starts_with("retrying the engine: ") && message.contains("deadline exceeded"),
+            message.starts_with("engine restart failed: ") && message.contains("deadline exceeded"),
             "{message}"
         );
         worker.shutdown().expect("the silent worker is reaped");

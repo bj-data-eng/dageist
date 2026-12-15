@@ -184,7 +184,7 @@ impl Workspace {
 
     pub(crate) fn supervised_engine(&self) -> Result<&Arc<EngineClient>, ErrorView> {
         self.worker().ok_or_else(|| {
-            ErrorView::new("retrying the engine: the workspace has no supervised worker")
+            ErrorView::new("engine restart failed: the workspace has no supervised worker")
         })
     }
 

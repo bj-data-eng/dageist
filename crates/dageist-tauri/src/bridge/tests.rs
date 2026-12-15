@@ -1307,7 +1307,7 @@ fn retry_engine_reaches_the_same_stopped_client_in_both_transports() {
 
     let expected = json!({
         "kind": "failed",
-        "message": "retrying the engine: engine subprocess: engine supervisor has shut down",
+        "message": "engine restart failed: engine subprocess: engine supervisor has shut down",
     });
     let reply = call(&bridge, "retry_engine", &json!({}));
     assert_eq!(reply.status, 422);

@@ -126,7 +126,7 @@ impl From<RunError> for ErrorView {
             RunError::Planning(_) => ErrorKind::Failed,
             RunError::Engine(error) => engine_error_kind(error),
         };
-        Self::of(kind, format!("running the document: {error}"))
+        Self::of(kind, format!("step document execution failed: {error}"))
     }
 }
 
