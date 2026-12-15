@@ -2,7 +2,7 @@
 //! names and the lists that the builders take.
 
 use super::super::{Argument, Arguments, BuildError, PatternMeans, backend_error};
-use dageist_catalog::{Entry, Kind, Writes};
+use dageist_catalog::{Entry, Kind, KindName, Writes};
 use polars::prelude::{DataType, Expr, PolarsError, col, lit};
 
 /// Polars refused the arguments the way Python refuses them, with a message.
@@ -18,7 +18,7 @@ pub(super) fn optional_flag(
     match arguments.get(parameter) {
         None | Some(Argument::Flag(None)) => Ok(None),
         Some(Argument::Flag(Some(value))) => Ok(Some(*value)),
-        Some(other) => Err(Arguments::wrong(parameter, "a flag", other)),
+        Some(other) => Err(Arguments::wrong(parameter, KindName::Boolean.name(), other)),
     }
 }
 
@@ -30,10 +30,10 @@ pub(in crate::catalog) fn optional_seed(arguments: &Arguments) -> Result<Option<
         Some(Argument::Integer(value)) => Ok(Some(u64::try_from(*value).map_err(|_| {
             BuildError::OutOfRange {
                 parameter: "seed".into(),
-                expected: "a whole number from 0".into(),
+                expected: format!("{} `n >= 0`", KindName::Integer).into(),
             }
         })?)),
-        Some(other) => Err(Arguments::wrong("seed", "a whole number", other)),
+        Some(other) => Err(Arguments::wrong("seed", KindName::Integer.name(), other)),
     }
 }
 
@@ -85,7 +85,7 @@ pub(super) fn flag_or_none(
     match arguments.get(parameter) {
         None => Ok(Some(default)),
         Some(Argument::Flag(value)) => Ok(*value),
-        Some(other) => Err(Arguments::wrong(parameter, "a flag", other)),
+        Some(other) => Err(Arguments::wrong(parameter, KindName::Boolean.name(), other)),
     }
 }
 
@@ -100,13 +100,13 @@ pub(super) fn per_item_flags(
 ) -> Result<Vec<bool>, BuildError> {
     let one = |argument: &Argument| match argument {
         Argument::Flag(value) => Ok(value.unwrap_or(default)),
-        other => Err(Arguments::wrong(parameter, "a flag", other)),
+        other => Err(Arguments::wrong(parameter, KindName::Boolean.name(), other)),
     };
     let listed = |argument: &Argument| match argument {
         Argument::Flag(None) => Err(BuildError::WrongKind {
             parameter: parameter.into(),
-            expected: "a flag that is true or false".into(),
-            found: "a flag that is not set".into(),
+            expected: format!("{}, `True` or `False`", KindName::Boolean).into(),
+            found: "`None`".into(),
         }),
         other => one(other),
     };
@@ -115,7 +115,11 @@ pub(super) fn per_item_flags(
         Some(Argument::Many(items)) if items.len() == count => items.iter().map(listed).collect(),
         Some(Argument::Many(_)) => Err(BuildError::WrongKind {
             parameter: parameter.into(),
-            expected: "one flag, or one for each item".into(),
+            expected: format!(
+                "{}, or a list of as many Booleans as `by` holds",
+                KindName::Boolean
+            )
+            .into(),
             found: "a list of another length".into(),
         }),
         Some(single) => Ok(vec![one(single)?; count]),
@@ -134,10 +138,10 @@ pub(super) fn unsigned(
         Some(Argument::Integer(value)) => {
             u32::try_from(*value).map_err(|_| BuildError::OutOfRange {
                 parameter: parameter.into(),
-                expected: "a whole number from 0 to 4294967295".into(),
+                expected: format!("{} `0 <= n <= 2^32 - 1`", KindName::Integer).into(),
             })
         }
-        Some(other) => Err(Arguments::wrong(parameter, "a whole number", other)),
+        Some(other) => Err(Arguments::wrong(parameter, KindName::Integer.name(), other)),
     }
 }
 
@@ -165,7 +169,7 @@ pub(super) fn float(
         Some(Argument::Float(value)) => Ok(*value),
         #[allow(clippy::cast_precision_loss)]
         Some(Argument::Integer(value)) => Ok(*value as f64),
-        Some(other) => Err(Arguments::wrong(parameter, "a number", other)),
+        Some(other) => Err(Arguments::wrong(parameter, KindName::Float.name(), other)),
     }
 }
 
@@ -177,7 +181,7 @@ pub(super) fn optional_dtype(
     match arguments.get(parameter) {
         None => Ok(None),
         Some(Argument::Dtype(dtype)) => Ok(Some(dtype.clone())),
-        Some(other) => Err(Arguments::wrong(parameter, "a dtype", other)),
+        Some(other) => Err(Arguments::wrong(parameter, KindName::Dtype.name(), other)),
     }
 }
 
@@ -190,10 +194,10 @@ pub(super) fn signed(arguments: &Arguments, parameter: &'static str) -> Result<i
         Some(Argument::Integer(value)) => {
             i32::try_from(*value).map_err(|_| BuildError::OutOfRange {
                 parameter: parameter.into(),
-                expected: "a whole number from -2147483648 to 2147483647".into(),
+                expected: format!("{} `-2^31 <= n <= 2^31 - 1`", KindName::Integer).into(),
             })
         }
-        Some(other) => Err(Arguments::wrong(parameter, "a whole number", other)),
+        Some(other) => Err(Arguments::wrong(parameter, KindName::Integer.name(), other)),
     }
 }
 
@@ -207,7 +211,7 @@ pub(super) fn whole(
     match arguments.get(parameter) {
         None => Ok(default),
         Some(Argument::Integer(value)) => Ok(*value),
-        Some(other) => Err(Arguments::wrong(parameter, "a whole number", other)),
+        Some(other) => Err(Arguments::wrong(parameter, KindName::Integer.name(), other)),
     }
 }
 
@@ -223,10 +227,10 @@ pub(in crate::catalog) fn index(
         Some(Argument::Integer(value)) => {
             usize::try_from(*value).map_err(|_| BuildError::OutOfRange {
                 parameter: parameter.into(),
-                expected: "a whole number from 0".into(),
+                expected: format!("{} `n >= 0`", KindName::Integer).into(),
             })
         }
-        Some(other) => Err(Arguments::wrong(parameter, "a whole number", other)),
+        Some(other) => Err(Arguments::wrong(parameter, KindName::Integer.name(), other)),
     }
 }
 
@@ -257,11 +261,11 @@ pub(super) fn one_character(
                 (Some(character), None) => Ok(character),
                 _ => Err(BuildError::OutOfRange {
                     parameter: parameter.into(),
-                    expected: "one character".into(),
+                    expected: format!("{} of length 1", KindName::String).into(),
                 }),
             }
         }
-        Some(other) => Err(Arguments::wrong(parameter, "text", other)),
+        Some(other) => Err(Arguments::wrong(parameter, KindName::String.name(), other)),
     }
 }
 
@@ -272,9 +276,13 @@ pub(super) fn name_of(parameter: &'static str, argument: &Argument) -> Result<St
         Argument::Columns(_) => Err(BuildError::WrongKind {
             parameter: parameter.into(),
             expected: "one column name".into(),
-            found: "column names".into(),
+            found: KindName::ColumnNames.name().into(),
         }),
-        other => Err(Arguments::wrong(parameter, "a column name", other)),
+        other => Err(Arguments::wrong(
+            parameter,
+            KindName::ColumnNames.name(),
+            other,
+        )),
     }
 }
 
@@ -289,7 +297,11 @@ pub(super) fn named_expressions(
         .iter()
         .map(|(key, value)| match value {
             Argument::Expression(expr) => Ok((name_of(parameter, key)?, expr.clone())),
-            other => Err(Arguments::wrong(parameter, "an expression", other)),
+            other => Err(Arguments::wrong(
+                parameter,
+                KindName::Expression.name(),
+                other,
+            )),
         })
         .collect()
 }

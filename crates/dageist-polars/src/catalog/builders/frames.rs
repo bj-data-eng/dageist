@@ -10,6 +10,7 @@ use super::reading::{
 };
 use super::values::fill_null;
 use crate::polars_types::try_to_polars_dtype;
+use dageist_catalog::KindName;
 use dageist_catalog::allowed::Representative;
 use dageist_catalog::choices::{
     BUILD_SIDE, COLUMN_NAMING, HOW, MAINTAIN_ORDER, UNIQUE_KEEP, VALIDATE,
@@ -63,7 +64,7 @@ pub(super) fn gather(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFram
                 .iter()
                 .map(|item| match item {
                     Argument::Integer(number) => Ok(*number),
-                    other => Err(Arguments::wrong("indices", "a whole number", other)),
+                    other => Err(Arguments::wrong("indices", KindName::Integer.name(), other)),
                 })
                 .collect::<Result<Vec<i64>, _>>()?;
             lit(Series::new("".into(), numbers))
@@ -160,7 +161,7 @@ pub(super) fn frame_slice(
             });
         }
         Some(Argument::Integer(offset)) => *offset,
-        Some(other) => return Err(Arguments::wrong("offset", "a whole number", other)),
+        Some(other) => return Err(Arguments::wrong("offset", KindName::Integer.name(), other)),
     };
     // Python runs a slice that is given no length to the end of the table, and refuses a length
     // below nothing; a slice of nothing is the table.
@@ -350,10 +351,14 @@ pub(super) fn frame_cast(frame: LazyFrame, arguments: &Arguments) -> Result<Lazy
             let mut named = Vec::new();
             for (key, value) in arguments.pairs("dtypes")? {
                 let Argument::Dtype(dtype) = value else {
-                    return Err(Arguments::wrong("dtypes", "a dtype", &value));
+                    return Err(Arguments::wrong("dtypes", KindName::Dtype.name(), &value));
                 };
                 let Argument::Columns(names) = key else {
-                    return Err(Arguments::wrong("dtypes", "a column name", &key));
+                    return Err(Arguments::wrong(
+                        "dtypes",
+                        KindName::ColumnNames.name(),
+                        &key,
+                    ));
                 };
                 for name in names {
                     named.push((name, dtype.clone()));
@@ -367,7 +372,7 @@ pub(super) fn frame_cast(frame: LazyFrame, arguments: &Arguments) -> Result<Lazy
         }
         Some(other) => Err(Arguments::wrong(
             "dtypes",
-            "pairs of a column and a dtype, or a dtype",
+            KindName::ColumnDtypes.name(),
             other,
         )),
         None => Err(BuildError::Missing {
@@ -530,7 +535,7 @@ pub(super) fn rename(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFram
         existing.push(name_of("mapping", &from)?);
         new.push(match to {
             Argument::String(name) => name,
-            other => return Err(Arguments::wrong("mapping", "a new name", &other)),
+            other => return Err(Arguments::wrong("mapping", KindName::String.name(), &other)),
         });
     }
     Ok(frame.rename(existing, new, arguments.flag("strict", true)?))

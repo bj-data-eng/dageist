@@ -4,6 +4,7 @@ use super::super::refusals::repeat_count;
 use super::super::{Argument, Arguments, BuildError, backend_error};
 use super::datetimes::time_unit;
 use super::reading::{optional_dtype, refused, required_columns, whole};
+use dageist_catalog::KindName;
 use dageist_catalog::choices::{AMBIGUOUS, CLOSED, EPOCH_UNIT, TIME_UNIT};
 use dageist_catalog::moment::{Part as MomentPart, Parts as MomentParts, nanosecond_refusal};
 use polars::chunked_array::temporal::string::StringMethods;
@@ -43,11 +44,7 @@ pub(super) fn untyped_literal(
         Argument::String(value) => Ok(lit(value.as_str())),
         Argument::Flag(Some(value)) => Ok(lit(*value)),
         Argument::Flag(None) => Ok(lit(NULL)),
-        other => Err(Arguments::wrong(
-            parameter,
-            "a number, text or a flag",
-            other,
-        )),
+        other => Err(Arguments::wrong(parameter, KindName::Literal.name(), other)),
     }
 }
 
@@ -63,7 +60,7 @@ pub(super) fn polars_lit(arguments: &Arguments) -> Result<Expr, BuildError> {
     let dtype = match arguments.get("dtype") {
         None => None,
         Some(Argument::Dtype(dtype)) => Some(dtype),
-        Some(other) => return Err(Arguments::wrong("dtype", "a dtype", other)),
+        Some(other) => return Err(Arguments::wrong("dtype", KindName::Dtype.name(), other)),
     };
     if let Argument::Many(items) = value {
         return Ok(lit(typed_list(items, dtype)?));
@@ -83,7 +80,7 @@ fn element_value(value: &Argument) -> Result<AnyValue<'static>, BuildError> {
         Argument::String(value) => Ok(AnyValue::StringOwned(value.as_str().into())),
         Argument::Flag(Some(value)) => Ok(AnyValue::Boolean(*value)),
         Argument::Flag(None) => Ok(AnyValue::Null),
-        other => Err(Arguments::wrong("value", "a number, text or a flag", other)),
+        other => Err(Arguments::wrong("value", KindName::Literal.name(), other)),
     }
 }
 
@@ -195,7 +192,7 @@ pub(crate) fn typed_literal(value: &Argument, dtype: &DataType) -> Result<Scalar
         Argument::String(value) => Series::new(name, [value.as_str()]),
         Argument::Flag(Some(value)) => Series::new(name, [*value]),
         Argument::Flag(None) => Series::new_null(name, 1),
-        other => return Err(Arguments::wrong("value", "a number, text or a flag", other)),
+        other => return Err(Arguments::wrong("value", KindName::Literal.name(), other)),
     }
     .strict_cast(dtype)
     .map_err(backend_error)?;

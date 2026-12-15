@@ -61,7 +61,7 @@ pub(super) fn zfill_width(length: Expr) -> Result<Expr, BuildError> {
 
 /// The words of the refusal of a sample with replacement of more values than the tests ask of Polars.
 #[cfg(feature = "test-util")]
-pub(super) const SAMPLE_WITH_REPLACEMENT_HELD: &str = "a sample with replacement is held to a thousand values and a fraction of 3 where the adapter is built for tests, because Polars draws all its values at once and refuses no size first";
+pub(super) const SAMPLE_WITH_REPLACEMENT_HELD: &str = "`n <= 1000` or `fraction <= 3` where `with_replacement=True`, in a build of the engine for tests";
 
 /// The most values a test asks of a sample with replacement in one count.
 #[cfg(feature = "test-util")]
@@ -109,7 +109,7 @@ pub(super) fn sample_with_replacement(
             return Err(BuildError::WrongKind {
                 parameter: parameter.into(),
                 expected: SAMPLE_WITH_REPLACEMENT_HELD.into(),
-                found: "a size the tests do not ask".into(),
+                found: "a larger size, or one written as a cast or arithmetic".into(),
             });
         }
     }

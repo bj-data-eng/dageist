@@ -382,7 +382,7 @@ fn text_for_a_value_is_refused_before_it_is_built() {
                 parameter,
                 expected,
                 found
-            } if parameter.as_ref() == "statement" && expected.as_ref() == "an expression" && found.as_ref() == "text"
+            } if parameter.as_ref() == "statement" && expected.as_ref() == "an expression" && found.as_ref() == "a string"
         ),
         "{error}"
     );

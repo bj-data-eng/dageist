@@ -2300,7 +2300,7 @@ fn known_values() -> Vec<Known<Kind>> {
                  binding takes, a width below nothing, and refuses one outside it when it builds the \
                  step, as Python does; the walk reads no value typed in (#259)",
             )
-            .saying("takes a whole number from"),
+            .saying("takes an integer `"),
         ),
         shared(
             Known::new(

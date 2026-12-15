@@ -1032,7 +1032,7 @@ fn shortcuts_known() -> Vec<Known<Kind>> {
              binding takes, a count of rows below nothing, and refuses one outside it when it builds \
              the step, as Python does; the walk reads no value typed in (#259)",
         )
-        .saying("takes a whole number from"),
+        .saying("takes an integer `"),
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().starts("shortcut", "LazyGroupBy.quantile"),

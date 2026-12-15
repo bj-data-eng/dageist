@@ -14,6 +14,7 @@ use super::super::refusals::repeat_count;
 use super::super::{Argument, Arguments, BuildError, backend_error};
 use super::functions::lazily;
 use super::reading::{optional_dtype, refused};
+use dageist_catalog::KindName;
 use polars::prelude::{
     AnyValue, DataType, Expr, NamedFrom, PolarsResult, Scalar, Selector, Series, col, cols,
     int_range, len, lit, repeat,
@@ -163,15 +164,11 @@ pub(super) fn polars_nth(arguments: &Arguments) -> Result<Expr, BuildError> {
             .iter()
             .map(|item| match item {
                 Argument::Integer(place) => Ok(*place),
-                other => Err(Arguments::wrong("indices", "a whole number", other)),
+                other => Err(Arguments::wrong("indices", KindName::Integer.name(), other)),
             })
             .collect::<Result<Vec<_>, _>>()?,
         Some(other) => {
-            return Err(Arguments::wrong(
-                "indices",
-                "a list of whole numbers",
-                other,
-            ));
+            return Err(Arguments::wrong("indices", KindName::List.name(), other));
         }
     };
     Ok(Selector::ByIndex {

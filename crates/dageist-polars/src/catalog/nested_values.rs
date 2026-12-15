@@ -7,6 +7,7 @@ use polars::lazy::dsl::concat_list;
 use polars::prelude::{DataType, Expr, NULL, Operator, PolarsResult, lit};
 use polars::series::ops::NullBehavior;
 
+use dageist_catalog::KindName;
 use dageist_catalog::choices::NULL_BEHAVIOR;
 use dageist_engine_contract::BuildError;
 
@@ -56,15 +57,15 @@ fn cut(
             if !is_a_number_typed_in(expression) {
                 return Err(BuildError::WrongKind {
                     parameter: parameter.into(),
-                    expected: "a whole number typed in, where as_array is set".into(),
-                    found: "another expression".into(),
+                    expected: format!("{} literal where `as_array=True`", KindName::Integer).into(),
+                    found: KindName::Expression.name().into(),
                 });
             }
         }
     }
     cut(as_array).map_err(|error| BuildError::WrongKind {
         parameter: parameters.0.into(),
-        expected: "a cut Polars makes".into(),
+        expected: "a value that Polars slices the `Array` by".into(),
         found: error.to_string().into(),
     })
 }
@@ -132,7 +133,7 @@ pub(super) fn list_diff(expr: Expr, arguments: &Arguments) -> Built {
     let n = match arguments.get("n") {
         None => 1,
         Some(Argument::Integer(value)) => *value,
-        Some(other) => return Err(Arguments::wrong("n", "a whole number", other)),
+        Some(other) => return Err(Arguments::wrong("n", KindName::Integer.name(), other)),
     };
     let null_behavior = match arguments.choice("null_behavior", NULL_BEHAVIOR, "ignore")? {
         "drop" => NullBehavior::Drop,
