@@ -225,9 +225,7 @@ pub(super) fn in_polars_words(
         if chosen.unread_rounds && no_zone_or_utc {
             return Ok(Some(rule_refusal_because(
                 Rule::DurationIsValid,
-                &"the length of a round of a moment with no time zone, or in UTC, cannot be read: \
-                  it is no text typed in, so that it is not known before the rows run that it is \
-                  not nothing in the unit of the moment, which Polars divides by and panics on",
+                &"`every` is not a literal",
             )));
         }
         for (_, text, using) in chosen.durations {

@@ -340,10 +340,10 @@ pub(super) fn judge(
                 .as_ref()
                 .and_then(nanosecond_refusal)
                 .or_else(|| {
-                    chosen.moment.is_none().then(|| {
-                        "a moment made in nanoseconds of parts the walk cannot read is refused"
-                            .to_owned()
-                    })
+                    chosen
+                        .moment
+                        .is_none()
+                        .then(|| "a part is not a literal".to_owned())
                 });
             if let Some(words) = refusal {
                 return refuse(rule_refusal_because(Rule::NanosecondMomentIsHeld, &words));

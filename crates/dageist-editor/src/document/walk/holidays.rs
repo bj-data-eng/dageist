@@ -27,7 +27,7 @@ impl Walker<'_> {
         }
         let (_, holidays) = arguments.iter().find(|(name, _)| name == "holidays")?;
         let got = if holidays.loose.is_some() || holidays.open {
-            "a number typed without a dtype".to_owned()
+            "a literal without an explicit dtype".to_owned()
         } else if let Some(at) = holidays.full {
             let dtype = &self.fulls[at.0];
             if *dtype == Dtype::List(Box::new(Dtype::Date)) {
