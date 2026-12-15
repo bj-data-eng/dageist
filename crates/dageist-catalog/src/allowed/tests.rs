@@ -862,10 +862,26 @@ fn a_template_is_a_place_for_each_expression_and_no_other_brace() {
         );
     }
     for (template, arguments, said) in [
-        ("{}{}", 1, "`f_string` has 2 `{}` placeholders and `args` has 1 expressions"),
-        ("{}", 2, "`f_string` has 1 `{}` placeholders and `args` has 2 expressions"),
-        ("{}", 0, "`f_string` has 1 `{}` placeholders and `args` has 0 expressions"),
-        ("no place", 1, "`f_string` has 0 `{}` placeholders and `args` has 1 expressions"),
+        (
+            "{}{}",
+            1,
+            "`f_string` has 2 `{}` placeholders and `args` has 1 expressions",
+        ),
+        (
+            "{}",
+            2,
+            "`f_string` has 1 `{}` placeholders and `args` has 2 expressions",
+        ),
+        (
+            "{}",
+            0,
+            "`f_string` has 1 `{}` placeholders and `args` has 0 expressions",
+        ),
+        (
+            "no place",
+            1,
+            "`f_string` has 0 `{}` placeholders and `args` has 1 expressions",
+        ),
         ("{", 0, "never closed"),
         ("a { b", 1, "never closed"),
         ("}", 0, "never opened"),

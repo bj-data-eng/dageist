@@ -306,11 +306,8 @@ fn a_shift_is_refused_a_fill_that_has_no_dtype_in_common_and_the_rest_is_left_to
         .expect("a struct shifted with a literal without an explicit dtype is refused")
         .1;
     assert_eq!(said, "`fill_value` is a literal without an explicit dtype");
-    let said = forbids_shift_fill(
-        Shifted::Opaque(Opaque::Binary),
-        ShiftFill::Class(R::Int64),
-    )
-    .expect("a `Binary` shifted with an `Int64` fill is refused")
-    .1;
+    let said = forbids_shift_fill(Shifted::Opaque(Opaque::Binary), ShiftFill::Class(R::Int64))
+        .expect("a `Binary` shifted with an `Int64` fill is refused")
+        .1;
     assert_eq!(said, "`fill_value` is `Int64`");
 }
