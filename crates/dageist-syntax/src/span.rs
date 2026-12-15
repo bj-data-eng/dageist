@@ -1,8 +1,8 @@
-//! Where a piece of the text stands: a place in it, and the stretch between two places.
+//! Where a part of the source text stands: a position in it, and the span between two positions.
 
 use std::fmt;
 
-/// A place in the text, before one of its characters or after the last.
+/// A position in the source text, before one of its characters or after the last.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct Position {
     line: usize,
@@ -11,7 +11,7 @@ pub struct Position {
 }
 
 impl Position {
-    /// The place at `line` and `column`, both counted from 1, and `offset` bytes into the text.
+    /// The position at `line` and `column`, both counted from 1, and `offset` bytes into the text.
     #[must_use]
     pub const fn new(line: usize, column: usize, offset: usize) -> Self {
         Self {
@@ -33,7 +33,7 @@ impl Position {
         self.column
     }
 
-    /// How many bytes of the text come before the place.
+    /// How many bytes of the source text come before the position.
     #[must_use]
     pub const fn offset(&self) -> usize {
         self.offset
@@ -46,7 +46,7 @@ impl fmt::Display for Position {
     }
 }
 
-/// A stretch of the text: from `start` up to `end`, which is the place after its last character.
+/// A span of the source text: from `start` up to `end`, the position after its last character.
 /// A node made in code, not read, has the default span, at line 0.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct Span {
@@ -55,25 +55,25 @@ pub struct Span {
 }
 
 impl Span {
-    /// The stretch from `start` up to `end`.
+    /// The span from `start` up to `end`.
     #[must_use]
     pub const fn new(start: Position, end: Position) -> Self {
         Self { start, end }
     }
 
-    /// Where the stretch starts.
+    /// The position where the span begins.
     #[must_use]
     pub const fn start(&self) -> Position {
         self.start
     }
 
-    /// The place after the stretch's last character.
+    /// The position after the span's last character.
     #[must_use]
     pub const fn end(&self) -> Position {
         self.end
     }
 
-    /// The stretch from the start of `self` to the end of `other`.
+    /// The span from the start of `self` to the end of `other`.
     #[must_use]
     pub const fn to(self, other: Self) -> Self {
         Self {

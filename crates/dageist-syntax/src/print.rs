@@ -1,10 +1,10 @@
-//! Writing a tree as text that reads back as the same tree.
+//! Writing a tree as source text that parses back to the same tree.
 //!
 //! What fits on a line is written on one. What does not is broken, four spaces deeper for each
 //! bracket: the items of a call, a list or a dict one to a line, each followed by a comma, and a
-//! chain at each of its calls, a dot starting each line. The outermost chain is broken at each of
-//! its calls whenever it has more than one, so that a chain of steps reads a step to a line, and
-//! is then put in brackets, as Python needs to read it across lines.
+//! [`Chain`] at each of its calls, a dot starting each line. The outermost `Chain` is broken at
+//! each of its calls whenever it has more than one, so that a sequence of steps reads a step to a
+//! line, and is then put in brackets, as Python needs to parse it across lines.
 
 use crate::tree::{Argument, ArgumentKind, Chain, Expr, ExprKind, Link, LiteralValue};
 
@@ -13,12 +13,12 @@ pub const WIDTH: usize = 88;
 
 const INDENT: usize = 4;
 
-/// `expression` as text, ending with a new line.
+/// `expression` as source text, ending with a new line.
 ///
-/// Reading the text gives the same tree, apart from spans, brackets that only grouped, and
-/// comments that stood before no attribute, which a tree read from text holds apart and printing
-/// leaves out. A comment of an attribute is written on a line of its own before the attribute's
-/// dot. Printing the tree read from printed text gives the same text.
+/// Parsing it gives the same tree, apart from spans, brackets that only grouped, and comments
+/// that stood before no attribute, which a parsed tree holds apart and printing leaves out. A
+/// comment of an attribute is written on a line of its own before the attribute's dot. Printing
+/// the tree parsed from printed source text gives the same source text.
 #[must_use]
 pub fn print(expression: &Expr) -> String {
     let mut text = match &expression.kind {
@@ -39,9 +39,9 @@ pub fn print_line(expression: &Expr) -> Option<String> {
     flat(expression)
 }
 
-/// Whether the outermost chain is written broken at its links, which Python reads across lines
-/// only in brackets: where it has more than one call or a comment, or does not fit on a line and
-/// has more than one segment to break at.
+/// Whether the outermost [`Chain`] is written broken at its [`Link`]s, which Python parses across
+/// lines only in brackets: where it has more than one call or a comment, or does not fit on a line
+/// and has more than one segment to break at.
 fn top_broken(expression: &Expr, chain: &Chain) -> bool {
     if calls(chain) > 1 || has_comments(chain) {
         return true;
@@ -101,8 +101,8 @@ fn flat(expression: &Expr) -> Option<String> {
     })
 }
 
-/// The head of a chain on one line. A number is put in brackets, as `1.abs` would read as a
-/// number.
+/// The head of a [`Chain`] on one line. A numeric literal is put in brackets, as `1.abs` would
+/// parse as a float literal.
 fn head(expression: &Expr) -> Option<String> {
     let text = flat(expression)?;
     Some(match &expression.kind {
@@ -224,8 +224,8 @@ fn last_line(text: &str) -> &str {
     text.rsplit('\n').next().unwrap_or(text)
 }
 
-/// The links of a chain cut where a line may start: at an attribute that is the first link,
-/// follows a call or has a comment, and at a call that follows a call or the head.
+/// The [`Link`]s of a [`Chain`] split where a line may start: at an attribute that is the first
+/// `Link`, follows a call or has a comment, and at a call that follows a call or the head.
 fn segments(chain: &Chain) -> Vec<&[Link]> {
     let mut cuts = Vec::new();
     for (at, link) in chain.links.iter().enumerate() {
@@ -267,7 +267,7 @@ fn render_head(expression: &Expr, indent: usize, room: usize) -> String {
     }
 }
 
-/// The chain with each segment on a line of its own, starting `indent` spaces in. The first
+/// The [`Chain`] with each segment on a line of its own, starting `indent` spaces in. The first
 /// segment stays on the head's line unless `head_alone` or it has a comment.
 fn broken_chain(chain: &Chain, indent: usize, head_alone: bool) -> String {
     let pad = " ".repeat(indent);
@@ -296,8 +296,8 @@ fn broken_chain(chain: &Chain, indent: usize, head_alone: bool) -> String {
     text
 }
 
-/// A segment of a chain: its attributes, then its call, whose arguments are broken where they do
-/// not fit in `room`.
+/// A segment of a [`Chain`]: its attributes, then its call, whose arguments are broken where they
+/// do not fit in `room`.
 fn segment(links: &[Link], indent: usize, room: usize) -> String {
     let mut text = String::new();
     for link in links {

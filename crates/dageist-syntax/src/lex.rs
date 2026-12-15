@@ -1,4 +1,4 @@
-//! The text as tokens, each with its span and the comments that stand before it.
+//! The source text as tokens, each with its span and the comments that stand before it.
 
 use crate::error::{SyntaxError, SyntaxProblem};
 use crate::span::{Position, Span};
@@ -429,9 +429,9 @@ impl Lexer<'_> {
     }
 }
 
-/// What the decimal number `written` stands for, or `None` when it is no decimal number Python
-/// reads: digits with single underscores between them, no leading zero before other digits, and
-/// a point and an exponent that make it a float.
+/// What the decimal literal `written` stands for, or `None` when it is no decimal literal Python
+/// parses: digits with single underscores between them, no leading zero before other digits, and
+/// a decimal point and an exponent that make it a float.
 fn decimal(written: &str) -> Option<LiteralValue> {
     let (mantissa, exponent) = match written.find(['e', 'E']) {
         Some(at) => (&written[..at], Some(&written[at + 1..])),
@@ -473,7 +473,7 @@ fn decimal(written: &str) -> Option<LiteralValue> {
         None => None,
     };
     if fraction_digits.is_none() && exponent_digits.is_none() {
-        // A whole number: Python refuses a leading zero before other digits.
+        // An integer: Python refuses a leading zero before other digits.
         if whole_digits.starts_with('0') && whole_digits.bytes().any(|digit| digit != b'0') {
             return None;
         }

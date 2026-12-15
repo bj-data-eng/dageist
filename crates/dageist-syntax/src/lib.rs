@@ -1,7 +1,7 @@
-//! The notation dageist's steps are written in as text, without Polars: a subset of Python's
-//! expressions, read into a tree whose every node knows its line and column, and printed back.
+//! The notation of dageist's steps in their text form, without Polars: a subset of Python's
+//! expressions, parsed into a tree whose every node knows its line and column, and printed back.
 //!
-//! The subset is what a chain of Polars calls needs, such as
+//! The subset is what a sequence of Polars method calls needs, such as
 //!
 //! ```text
 //! lf.with_columns(
@@ -9,16 +9,16 @@
 //! )
 //! ```
 //!
-//! bare names, numbers in decimal, strings in single or double quotes, raw strings, `True`,
-//! `False`, `None`, `...`, lists, dicts, attributes and calls with arguments by position, by
-//! name, `*` and `**`, and comments. What Python has beyond it is refused by name: an assignment,
-//! a lambda, an import, a loop, a comprehension, an operator, a subscript, a condition. This crate
-//! knows nothing of what the names mean; `dageist-text` reads a tree as a step document, against
-//! the catalogue.
+//! bare names, decimal numeric literals, strings in single or double quotes, raw strings, `True`,
+//! `False`, `None`, `...`, lists, dicts, attributes and calls with positional and keyword
+//! arguments, `*` and `**`, and comments. What Python has beyond it is refused by name: an
+//! assignment, a lambda, an import, a loop, a comprehension, an operator, a subscript, a
+//! conditional expression. This crate does not know what the names mean; `dageist-text` reads a
+//! tree as a step document, against the catalogue.
 //!
-//! [`parse`] reads a text as a [`Source`], or refuses it with a [`SyntaxError`] that says where
-//! and why. [`print()`] writes an [`Expr`] as text that reads back as the same tree, laid out
-//! within [`WIDTH`] characters a line where it can be.
+//! [`parse`] parses source text as a [`Source`], or refuses it with a [`SyntaxError`] that says
+//! where and why. [`print()`] writes an [`Expr`] as source text that parses back to the same
+//! tree, laid out within [`WIDTH`] characters a line where it can be.
 
 #![forbid(unsafe_code)]
 
