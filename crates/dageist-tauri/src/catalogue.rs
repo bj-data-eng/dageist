@@ -1090,7 +1090,7 @@ mod tests {
                 "condition"
             ]
         );
-        assert_eq!(view["families"][0]["title"], "Steps · change the table");
+        assert_eq!(view["families"][0]["title"], "Steps · select, filter, with_columns, join");
         // What an entry accepts on what it follows is the engine's to say through its offers, so
         // neither the groups of dtypes nor what an entry accepts of them is sent.
         assert!(view.get("dtypes").is_none());
