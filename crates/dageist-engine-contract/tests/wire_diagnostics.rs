@@ -233,7 +233,7 @@ fn all_build_variants_keep_fields_and_display_and_remote_strings_are_owned() {
                 expected: "then".into(),
                 found: "otherwise".into(),
             },
-            "the method must follow `then`, not `otherwise`",
+            "expected then, found otherwise",
         ),
         (
             BuildError::NotAPattern {
@@ -261,7 +261,7 @@ fn all_build_variants_keep_fields_and_display_and_remote_strings_are_owned() {
                 parameter: "length".into(),
                 exceeded: LimitExceeded::new(Limit::ZfillCharacters, 70_000),
             },
-            "`length` is 70000; `str.zfill` takes a `length` of at most 65535",
+            "`str.zfill` takes a `length` of at most 65535, not 70000",
         ),
         (
             BuildError::Rejected(EngineError::backend(io::Error::other("failed to build"))),

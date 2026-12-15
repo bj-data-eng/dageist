@@ -115,10 +115,7 @@ impl std::fmt::Display for BuildError {
                 expected,
             } => write!(formatter, "`{parameter}` takes {expected}"),
             Self::OutOfOrder { expected, found } => {
-                write!(
-                    formatter,
-                    "the method must follow `{expected}`, not `{found}`"
-                )
+                write!(formatter, "expected {expected}, found {found}")
             }
             Self::NotAPattern { parameter, error } => {
                 write!(
@@ -136,10 +133,8 @@ impl std::fmt::Display for BuildError {
                 )
             }
             Self::NanosecondMoment(reason) => formatter.write_str(reason),
-            Self::OverLimit {
-                parameter,
-                exceeded,
-            } => write!(formatter, "`{parameter}` {exceeded}"),
+            // The limit's words name the method and the parameter they bound.
+            Self::OverLimit { exceeded, .. } => write!(formatter, "{exceeded}"),
             Self::Rejected(error) => write!(formatter, "{error}"),
         }
     }
