@@ -10,7 +10,7 @@ and the [release host](../crates/dageist-tauri/src/main.rs) call the same
 [worker entry point](../crates/dageist-polars/src/lib.rs).
 The worker also reads connected columns and parameters and describes input bindings.
 It opens keyed table windows and stored Parquet tables and reports their metadata.
-It streams Arrow blocks from either.
+It streams Arrow blocks from both.
 The worker and the direct sample generator share a file lock while publishing sample data.
 
 ## Packages And Workspace
@@ -138,7 +138,7 @@ the one asked for was refused), `refused` (the step asked for was refused),
 `limit` (more was asked for than the command's window holds), `stale` (the
 document is at another revision than the one the request was made for),
 `unknownName` (an entry or a parameter the catalogue lacks,
-or a way down to an expression that starts at no position of a step; a position
+or a path down to an expression that starts at no position of a step; a position
 or a dtype the engine has no word for is no argument, which Tauri refuses with
 its own message and the bridge with a `400`), `engineStopped` (the engine stopped, or a handle the
 command held belonged to an engine that ended; asking again, after `retry_engine` where the
@@ -178,7 +178,7 @@ decimal). They are English: commas between groups of three digits, `row` and
 `rows`, `KB` and `MB` for multiples of 1,024 bytes, and `µs`. Another language
 or number convention is not written yet. The view refuses a frame whose header is not that object, whose
 Arrow stream cannot be read, whose columns are not the ones asked for or are
-not strings, or whose rows are not as many as the header has numbers.
+not string columns, or whose rows are not as many as the header has numbers.
 
 ## The Bridge
 

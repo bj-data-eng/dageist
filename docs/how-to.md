@@ -824,7 +824,7 @@ under one line that names the dtypes, and the fields of a column that is a struc
 To run more, name the seed and the number of cases. A campaign runs every case its
 seed makes, whatever the cases before it did. It reduces each one that disagrees to the
 smallest case that disagrees in the same way, writes that to `target/tmp/allowed-fuzz/`
-(or the directory `DAGEIST_FUZZ_KEEP` names) as `<seed>-<its place in the campaign>-<its
+(or the directory `DAGEIST_FUZZ_KEEP` names) as `<seed>-<its number in the campaign>-<its
 length>.case`, and prints them all at the end with how many cases ended each way. Run it
 alone, since a case that runs Polars is heavy:
 
@@ -875,9 +875,9 @@ finds outside the batch is filed as an issue and does not hold the batch back.
 Each case is timed. A case that has not ended in `DAGEIST_FUZZ_DEADLINE_MS`
 milliseconds, 15000 unless set, ends the campaign: it exits at once with status 75,
 which `cargo test` passes on, after it has kept the case as
-`<seed>-<place>-timeout.case`, kept the last case in which any thread panicked, which is
+`<seed>-<number>-timeout.case`, kept the last case in which any thread panicked, which is
 the likely cause when a panic of Polars' streaming executor has left it unable to finish
-a query (#102), as `<seed>-<place>-panicked.case`, and printed the findings so far, the
+a query (#102), as `<seed>-<number>-panicked.case`, and printed the findings so far, the
 number of the case that did not end and the settings to go on from the next one. The
 same settings are in `timeout.env` in the kept directory:
 
@@ -913,8 +913,8 @@ from the root of the repository, which is where these commands are run, and not 
 package's directory, `crates/dageist-polars/fuzz`, that the tests run in.
 
 A timeout that happens while a case that disagrees is being reduced is kept as
-`<seed>-<place>-reduction-timeout.case`, with the case that disagreed kept as it was,
-as `<seed>-<place>-unreduced.case`, and told of in the findings so far.
+`<seed>-<number>-reduction-timeout.case`, with the case that disagreed kept as it was,
+as `<seed>-<number>-unreduced.case`, and told of in the findings so far.
 
 This loop goes on until a campaign ends by itself. It runs in a subshell, so the settings
 do not stay in yours, and it follows `DAGEIST_FUZZ_KEEP` if that is set. It stops at any end
@@ -941,7 +941,7 @@ no `timeout.env` and stops the loop, and is `current.case` in the directory:
 )
 ```
 
-A case that disagrees is kept in the directory as `<seed>-<place>-<length>.case` when the run that
+A case that disagrees is kept in the directory as `<seed>-<number>-<length>.case` when the run that
 found it goes on, so a run that ended at a timeout after one has told it in its findings so far, and the runs
 after it end without a failure: list the directory for such files, not only the last status.
 
