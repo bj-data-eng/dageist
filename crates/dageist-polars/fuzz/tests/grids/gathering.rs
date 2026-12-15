@@ -1591,8 +1591,8 @@ fn counts_and_places() -> Vec<Known<Kind>> {
                 .is("function", "polars.arg_where")
                 .is("place", "group_key")
                 .one_of("form", ["a literal", "a typed null"]),
-            "Polars' streaming engine panics at schema resolution of a grouping by the indices of \
-             the true values of one value, where its in-memory engine answers (#292)",
+            "Polars' streaming engine panics when it builds the query plan of a grouping by the \
+             indices of the true values of one value, where its in-memory engine answers (#292)",
         )
         .saying("lower_group_by.rs"),
         Known::new(
