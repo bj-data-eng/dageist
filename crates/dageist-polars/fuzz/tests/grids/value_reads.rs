@@ -792,7 +792,7 @@ fn after_grid() -> Verdicts<Outcome> {
             Choices::of("form", [("a column", Form::Column)]).leave_out(
                 "every other form",
                 "the form of the receiver does not change what a call after the method reads: the \
-                 grids of the receivers and of the places cross every form",
+                 grids of the receivers and of every context cross every form",
             ),
             |point, form| point.form = Some(*form),
         )
