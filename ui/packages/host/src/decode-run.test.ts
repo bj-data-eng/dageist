@@ -133,8 +133,8 @@ describe('the report of running the document-timing steps', () => {
     expect(pivot.kind === 'counted' && [pivot.received, pivot.kept]).toEqual([7, 2]);
   });
 
-  it('gives the dtype after each link of an expression and where the expression is', () => {
-    // `days_open` takes the difference of two timestamps, a duration, and its whole days.
+  it('gives the dtype after each method of an expression and where the expression is', () => {
+    // `days_open` takes the difference of two timestamps, a duration, and its total days.
     expect(expressionAt(stepNamed(run, 'days_open'), FIRST_VALUE)).toEqual({
       place: {
         stepIndex: 5,
@@ -182,14 +182,14 @@ describe('the report of running the document-timing steps', () => {
   });
 
   it('asks the tables about every step of the sample, so none says it could not be asked', () => {
-    // A number typed without a dtype, as `shift(1)` and `otherwise 0` hold, is asked as the dtype
-    // Polars gives it, and a connected input as a literal of its dtype.
+    // A numeric literal written without a dtype, as `shift(1)` and `otherwise 0` hold, is asked as
+    // the dtype Polars gives it, and a connected input as a literal of its dtype.
     for (const step of run.steps) {
       expect(step.walk.notKnown, step.id).toBeNull();
     }
   });
 
-  it('asks the tables about a chain that starts from a connected list, as a literal of its dtype', () => {
+  it('asks the tables about an expression that begins with a connected list, as a literal of its dtype', () => {
     // `holidays` is a list of dates: a count of values of a date of its own, and its length is one value.
     const walked = stepNamed(run, 'holiday_count').walk.expressions[0];
     expect(stepNamed(run, 'holiday_count').walk.notKnown).toBeNull();
@@ -227,14 +227,14 @@ describe('the summary of each step', () => {
     expect(stepNamed(run, 'pivot')).toMatchObject({ summary: 'on step_to' });
   });
 
-  it('refuses a step that lacks its summary or has one that is not text', () => {
+  it('refuses a step that lacks its summary or has one that is not a string', () => {
     expect(() => decodeRun(without(report, ['steps', 0], 'summary'))).toThrow(DecodeError);
     expect(() => decodeRun(replaced(report, ['steps', 0, 'summary'], 3))).toThrow(DecodeError);
   });
 });
 
 describe('the arguments of a step that are at their default', () => {
-  it('are the places the engine names, whether or not the step ran', () => {
+  it('are the locations the engine names, whether or not the step ran', () => {
     const run = decodeRun(report);
     // The sample gives the first argument of `shift` its default of 1, and no other step an
     // argument equal to its default.
@@ -254,7 +254,7 @@ describe('the arguments of a step that are at their default', () => {
     expect(stepNamed(decodeRun(variants), 'variants').atDefault).toHaveLength(2);
   });
 
-  it('are refused where the field is missing or holds something that is not a place', () => {
+  it('are refused where the field is missing or holds something that is not a location', () => {
     expect(refusal(without(report, ['steps', 0], 'atDefault')).message).toBe(
       '$.steps[0]: is missing the key "atDefault"',
     );
@@ -267,7 +267,7 @@ describe('the arguments of a step that are at their default', () => {
 describe('the report of a document with a step the tables refuse', () => {
   const run = decodeRun(refused);
 
-  it('places the refusal at the link, with the words the tables recorded of Polars', () => {
+  it('places the refusal at the method, with the words the tables recorded of Polars', () => {
     const outcome = stepNamed(run, 'total').outcome;
     if (outcome.status !== 'refused') throw new Error('the step was not refused');
     expect(outcome.place).toEqual({
@@ -335,7 +335,7 @@ describe('the report of a document with a step that holds something still to be 
   const run = decodeRun(incompleteFixture);
   const steps = run.steps;
 
-  it('says the step is incomplete at the start of the expression that is a hole', () => {
+  it('says the step is incomplete at the beginning of the expression that is a hole', () => {
     expect(steps.map((step) => step.outcome.status)).toEqual(['valid', 'incomplete', 'notRun']);
     expect(steps[1]?.outcome).toEqual({
       status: 'incomplete',
@@ -378,7 +378,7 @@ describe('the report built by hand for the variants no document gives together',
     return outcome.cause;
   };
 
-  it('reads a start that has several columns', () => {
+  it('reads a first call that has several columns', () => {
     expect(stepNamed(run, 'variants').expressions[0]).toEqual({
       place: {
         stepIndex: 0,
@@ -488,7 +488,7 @@ describe('the report built by hand for the variants no document gives together',
     });
   });
 
-  it('places a refusal at the start of an expression', () => {
+  it('places a refusal at the beginning of an expression', () => {
     const outcome = stepNamed(run, 'build').outcome;
     expect(outcome.status === 'refused' && outcome.place).toEqual({
       stepIndex: 1,
@@ -550,7 +550,7 @@ describe('a report that is not what the host sends', () => {
     ).toBe('$.steps[4].expressions[0].start.kind');
   });
 
-  it('is refused where a part of a refusal or its case is not text or null', () => {
+  it('is refused where a part of a refusal or its case is not a string or null', () => {
     const refusalAt = ['steps', 1, 'walk', 'refusal', 'refusal'];
     for (const part of ['statement', 'detail', 'polars']) {
       expect(refusal(replaced(refused, [...refusalAt, part], 3)).message).toBe(

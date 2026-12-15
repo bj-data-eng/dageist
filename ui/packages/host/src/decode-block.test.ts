@@ -33,7 +33,10 @@ function frameOf(header: unknown, arrow: Uint8Array): ArrayBuffer {
   return bytes.buffer;
 }
 
-/** An Arrow stream of the text columns `columns`. A column is a list of cells, `null` for a missing one. */
+/**
+ * An Arrow stream of the string columns `columns`. A column is a list of cells, `null` for a
+ * missing one.
+ */
 function textStream(columns: Record<string, Array<string | null>>): Uint8Array {
   const types = Object.fromEntries(Object.keys(columns).map((name) => [name, utf8()]));
   return streamOf(tableFromArrays(columns, { types }));
@@ -124,7 +127,7 @@ describe('a block of every column', () => {
     ]);
   });
 
-  it('is still refused when it is not text, or has other rows than the header has numbers', () => {
+  it('is still refused when it is not a string column, or has other rows than the header has numbers', () => {
     const numbers = streamOf(tableFromArrays({ a: [1, 2, 3] }));
 
     expect(refusal(frameOf({ numbers: ['1', '2', '3'], report: 'r' }, numbers), []).path).toBe(
@@ -137,7 +140,7 @@ describe('a block of every column', () => {
 });
 
 describe('a block with a missing cell', () => {
-  it('holds null where a cell is missing, and the text of the others as it is', () => {
+  it('holds null where a cell is missing, and the string of the others as it is', () => {
     const frame = frameOf(
       { numbers: ['1', '2', '3'], report: 'a report' },
       textStream({ a: ['x', null, ''], b: [null, null, 'null'] }),
@@ -230,7 +233,7 @@ describe('a block of the wrong shape', () => {
     );
   });
 
-  it('is refused when a column is not text', () => {
+  it('is refused when a column is not a string column', () => {
     const numbers = streamOf(tableFromArrays({ a: [1, 2, 3] }));
 
     const refused = refusal(frameOf({ numbers: ['1', '2', '3'], report: 'r' }, numbers), ['a']);

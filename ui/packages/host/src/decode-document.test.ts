@@ -65,7 +65,7 @@ describe('the document the host holds for the document-timing node', () => {
     );
   });
 
-  it('holds the sort by its two keys, each a field the sort reads', () => {
+  it('holds the sort by its two keys, each a column the sort reads', () => {
     expect(callOf(held, 'sort')).toEqual({
       entry: 'LazyFrame.sort',
       arguments: [
@@ -87,7 +87,7 @@ describe('the document the host holds for the document-timing node', () => {
     expect(argumentOf(join, 'left_on')).toEqual({ kind: 'many', items: [field('step_to')] });
   });
 
-  it('holds a number as the words the engine shows it as, and an expression as its start and links', () => {
+  it('holds a numeric literal as the words the engine shows it as, and an expression as what it begins with and its methods', () => {
     const shift = callOf(held, 'resolved_at');
     const named = argumentOf(shift, 'named_exprs');
     expect(named.kind).toBe('pairs');
@@ -110,7 +110,7 @@ describe('the document the host holds for the document-timing node', () => {
     });
   });
 
-  it('holds a condition as the call that starts it and the links that finish it', () => {
+  it('holds a condition as the call it begins with and the methods that finish it', () => {
     const named = argumentOf(callOf(held, 'sla_status'), 'named_exprs');
     const value = named.kind === 'pairs' ? named.entries[0]?.value : undefined;
     expect(value?.kind === 'expression' && value.start).toMatchObject({
@@ -147,13 +147,13 @@ describe('what the host answers for an edit that was made', () => {
     expect(answer.graphRevision).toBe(0);
     expect(answer.document.steps.map((step) => step.id)).toEqual(['sort', 'head', 'earlier']);
     expect(answer.run.steps).toHaveLength(3);
-    // A new `head` is given nothing: Polars takes its five rows.
+    // A new `head` is given no argument: Polars takes its five rows.
     expect(answer.document.steps[1]?.call).toEqual({ entry: 'LazyFrame.head', arguments: [] });
   });
 });
 
 describe('what the host answers for a list of edits the engine refused at one of them', () => {
-  it('is the place, the kind of reason, the words for it, which edit of the list it was and the revision it stays at', () => {
+  it('is the location, the kind of reason, the words for it, which edit of the list it was and the revision it stays at', () => {
     expect(decodeEditAnswer(refused)).toEqual({
       status: 'refused',
       revision: 1,

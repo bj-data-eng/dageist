@@ -2,8 +2,9 @@
  * @file Test support: reads `census.json`, which the host's tests write from the Rust types: every
  * variant the step editor has to handle. It is not something the host sends, so it is not part of
  * the package's front door. The lists of words are read as words, so that a variant the engine adds
- * reaches the view's test, which holds each against what the editor can draw; a start of a kind the
- * census does not know, or a slot or a kind of parameter of a shape it lacks, is refused here.
+ * reaches the view's test, which holds each against what the editor can draw; a first call of a
+ * kind the census does not know, or a slot or a kind of parameter of a shape it lacks, is refused
+ * here.
  */
 
 import type { TypedKind } from '../src/contract';
@@ -33,27 +34,27 @@ export interface CensusForm {
   readonly kind: CensusKind;
 }
 
-/** What an expression starts from. */
+/** What an expression begins with. */
 export type CensusStart =
   | { readonly kind: 'field' }
   | { readonly kind: 'connectedValue' }
   | { readonly kind: 'connectedList' }
   | { readonly kind: 'hole' }
-  /** A number, text or flag typed in, by the kind of literal. */
+  /** A numeric, string or Boolean literal, by the kind of literal. */
   | { readonly kind: 'typed'; readonly literal: string }
-  /** A function that starts a chain, by its entry. */
+  /** A function an expression begins with, by its entry. */
   | { readonly kind: 'function'; readonly entry: string };
 
-/** A number, text or flag a document holds typed in. */
+/** A numeric, string or Boolean literal a document holds. */
 export interface CensusTypedValue {
   readonly literal: string;
   /** The class of dtype Polars gives it. */
   readonly dtype: string | null;
-  /** Whether the host reads typed text as one. */
+  /** Whether the host parses typed input as one. */
   readonly readable: boolean;
 }
 
-/** How a slot reads a text typed into it: as a literal of a kind, or not at all. */
+/** How a slot parses a string typed into it: as a literal of a kind, or not at all. */
 export interface CensusReading {
   readonly slot: TypedKind;
   readonly literal: string | null;

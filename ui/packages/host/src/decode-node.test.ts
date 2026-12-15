@@ -23,7 +23,7 @@ function refusal(decode: (value: unknown) => unknown, value: unknown): DecodeErr
 }
 
 describe('the inputs of the document-timing node', () => {
-  it('are the documents table the steps start from and each other input by name', () => {
+  it('are the documents table the steps begin from and each other input by name', () => {
     const decoded = decodeNode(node);
     expect(decoded.source).toEqual({
       name: 'documents',
@@ -76,7 +76,7 @@ describe('the inputs of the document-timing node', () => {
     ]);
   });
 
-  it('are refused with the place of what is wrong', () => {
+  it('are refused with the path of what is wrong', () => {
     expect(refusal(decodeNode, replaced(node, ['inputs', 1, 'kind'], 'set')).message).toBe(
       '$.inputs[1].kind: must be one of "table", "value", "list", not "set"',
     );
@@ -166,7 +166,7 @@ describe('what supplies an input and the values it holds', () => {
 });
 
 describe('the rows after a step', () => {
-  it('are text for each cell, and null where the value is', () => {
+  it('are a string for each cell, and null where the value is', () => {
     const decoded = decodeRows(rows);
     expect(decoded.columns.map((column) => column.name)).toEqual([
       'document_id',
@@ -220,7 +220,7 @@ describe('the rows after a step', () => {
     ]);
   });
 
-  it('are refused for a cell that is not text or null', () => {
+  it('are refused for a cell that is not a string or null', () => {
     expect(refusal(decodeRows, replaced(rows, ['rows', 0, 1], 5)).message).toBe(
       '$.rows[0][1]: must be a string, not a number',
     );

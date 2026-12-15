@@ -23,7 +23,7 @@ describe('what retry_engine answers', () => {
     }).toThrow(DecodeError);
   });
 
-  it('is refused with the place and the reason', () => {
+  it('is refused with the path and the reason', () => {
     expect(() => {
       decodeRetried({ ready: true });
     }).toThrow('$: must be null, the answer of a ready engine, not an object');

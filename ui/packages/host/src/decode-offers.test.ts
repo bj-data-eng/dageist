@@ -64,8 +64,8 @@ function entryAt(value: unknown, id: string): number {
   return found;
 }
 
-describe('the functions that may hold a chain', () => {
-  it('say the place of the chain they were asked at, as the engine took it', () => {
+describe('the functions that may hold an expression', () => {
+  it('say the position of the expression they were asked at, as the engine took it', () => {
     expect(decodeWraps(wrapsValue).place).toEqual({
       context: { outer: 'select', nested: null },
       after: { kind: 'value', dtype: 'Int64', shape: 'many' },
@@ -73,42 +73,42 @@ describe('the functions that may hold a chain', () => {
     expect(decodeWraps(wrapsStart).place.after).toEqual({ kind: 'start' });
   });
 
-  it('are every function that starts an expression, and no method', () => {
+  it('are every function an expression begins with, and no method', () => {
     const entries = decodeWraps(wrapsValue).entries;
     expect(entries.map((entry) => entry.entry)).toContain('polars.coalesce');
     expect(entries.some((entry) => entry.entry.startsWith('Expr.'))).toBe(false);
     expect(entries.some((entry) => entry.entry.startsWith('LazyFrame.'))).toBe(false);
   });
 
-  it('give what a function that may hold the chain gives, and why the others may not', () => {
+  it('give what a function that may hold the expression gives, and why the others may not', () => {
     const entries = decodeWraps(wrapsValue).entries;
-    // A whole number is a count since 1970, which is a moment.
+    // An integer is a count since 1970, which is a `Datetime`.
     expect(entries.find((entry) => entry.entry === 'polars.from_epoch')?.verdict).toMatchObject({
       kind: 'allowed',
       result: 'Datetime(us)',
       shape: 'many',
     });
-    // A column is picked by its name, so it holds no chain.
+    // A column is picked by its name, so it holds no expression.
     expect(entries.find((entry) => entry.entry === 'polars.col')?.verdict).toMatchObject({
       kind: 'refused',
       refusal: { reason: 'polars.col takes no expression to put a chain in' },
     });
   });
 
-  it('are all refused where the chain has nothing yet', () => {
+  it('are all refused where the expression has no value yet', () => {
     const entries = decodeWraps(wrapsStart).entries;
     expect(entries.length).toBeGreaterThan(0);
     expect(entries.every((entry) => entry.verdict.kind === 'refused')).toBe(true);
   });
 
-  it('are refused where the answer is not the functions of a place', () => {
+  it('are refused where the answer is not the functions of a position', () => {
     expect(refusal(decodeWraps, without(wrapsValue, [], 'entries')).message).toContain('entries');
     expect(refusal(decodeWraps, withField(wrapsValue, [], 'extra', 1)).message).toContain('extra');
   });
 });
 
-describe('the offers at a place', () => {
-  it('say the place they were asked at, as the engine took it', () => {
+describe('the offers at a position', () => {
+  it('say the position they were asked at, as the engine took it', () => {
     expect(decodeOffers(offersValue).place).toEqual({
       context: { outer: 'select', nested: null },
       after: { kind: 'value', dtype: 'Datetime(us)', shape: 'many' },
@@ -122,9 +122,9 @@ describe('the offers at a place', () => {
     expect(entries.some((entry) => entry.entry.startsWith('LazyFrame.'))).toBe(false);
   });
 
-  it('give what a call that may stand gives, and whether the chain may end there', () => {
+  it('give what a call that may stand gives, and whether the expression may end there', () => {
     const entries = decodeOffers(offersValue).entries;
-    // The date of a timestamp is a date, one for each row, and the chain may end there.
+    // The date of a timestamp is a date, one for each row, and the expression may end there.
     expect(entries.find((entry) => entry.entry === 'Expr.dt.date')?.verdict).toEqual({
       kind: 'allowed',
       result: 'Date',
@@ -157,7 +157,7 @@ describe('the offers at a place', () => {
     });
   });
 
-  it('give the argument a method starts with where the tables allow it', () => {
+  it('give the argument a method is added with where the tables allow it', () => {
     const entries = decodeOffers(offersValue).entries;
     expect(entries.find((entry) => entry.entry === 'Expr.shift')?.argument).toEqual({
       parameter: 'n',
@@ -166,25 +166,25 @@ describe('the offers at a place', () => {
     expect(entries.find((entry) => entry.entry === 'Expr.dt.date')?.argument).toBeNull();
   });
 
-  it('give the slots a method starts with, which a step must give and Polars gives no default', () => {
+  it('give the slots a method is added with, which a step must give and Polars gives no default', () => {
     const entries = decodeOffers(offersValue).entries;
     const slots = (id: string) => entries.find((entry) => entry.entry === id)?.slots;
     // A cast gives the dtype it is told, and `is_between` a bound besides the one it takes first.
     expect(slots('Expr.cast')).toEqual(['dtype']);
     expect(slots('Expr.is_between')).toEqual(['upper_bound']);
-    // A parameter with a default is an option, and a method the engine refuses starts with none.
+    // A parameter with a default is an option, and a method the engine refuses is added with none.
     expect(slots('Expr.shift')).toEqual([]);
     expect(slots('Expr.str.replace')).toEqual([]);
   });
 
-  it('continue an unfinished condition with the links that follow it', () => {
+  it('continue an unfinished condition with the methods that follow it', () => {
     const allowed = decodeOffers(offersCondition)
       .entries.filter((entry) => entry.verdict.kind === 'allowed')
       .map((entry) => entry.entry);
     expect(allowed).toEqual(['Then.otherwise', 'Then.when']);
   });
 
-  it('are refused with the place of what is wrong', () => {
+  it('are refused with the path of what is wrong', () => {
     const at = entryAt(offersValue, 'Expr.shift');
     expect(
       refusal(
@@ -214,8 +214,8 @@ describe('the fits of candidates for a slot', () => {
   it('say the dtype the engine gave each candidate and whether it fits', () => {
     const fits = decodeFits(fitsStart).fits;
     expect(fits).toHaveLength(5);
-    // Candidates are asked about in the order they were sent: a Boolean field, a whole number
-    // field, a Boolean value, a list of dates, and a dtype the tables cover no class of.
+    // Candidates are asked about in the order they were sent: a Boolean column, an integer column,
+    // a Boolean value, a list of dates, and a dtype the tables cover no class of.
     const dtypes = fits.map((fit) => (fit.kind === 'judged' ? fit.dtype : null));
     expect(dtypes).toEqual(['Boolean', 'Int64', 'Boolean', 'Date', null]);
   });
@@ -249,12 +249,12 @@ describe('the fits of candidates for a slot', () => {
     const kinds = decodeFits(fitsArgument).fits.map((fit) =>
       fit.kind === 'judged' ? fit.verdict.kind : fit.kind,
     );
-    // `dt.offset_by` takes a duration as text: a field of text and a connected text fit; a whole
-    // number field does not.
+    // `dt.offset_by` takes a duration as a string: a string column and a connected string fit; an
+    // integer column does not.
     expect(kinds).toEqual(['allowed', 'refused', 'allowed']);
   });
 
-  it('are refused with the place of what is wrong', () => {
+  it('are refused with the path of what is wrong', () => {
     expect(refusal(decodeFits, replaced(fitsStart, ['fits', 0, 'kind'], 'maybe')).message).toBe(
       '$.fits[0].kind: must be one of "judged", "unjudged", not "maybe"',
     );
@@ -264,9 +264,9 @@ describe('the fits of candidates for a slot', () => {
   });
 });
 
-describe('the readings of a typed text', () => {
-  it('give each literal the text reads as, with the dtype the engine gave it', () => {
-    // `1.5` typed into the argument of `dt.offset_by`: a number with a fraction, and the text.
+describe('the parsings of a typed string', () => {
+  it('give each literal the string parses as, with the dtype the engine gave it', () => {
+    // `1.5` typed into the argument of `dt.offset_by`: a float, and the string.
     const [number, text] = decodeReadings(typedExpression).readings;
     expect(number).toMatchObject({
       kind: 'read',
@@ -281,7 +281,7 @@ describe('the readings of a typed text', () => {
   });
 
   it('say what the tables allow of each reading in the slot that was asked about', () => {
-    // `dt.offset_by` takes a duration as text: the number is refused when Polars runs rows.
+    // `dt.offset_by` takes a duration as a string: the float is refused when Polars runs rows.
     const [number, text] = decodeReadings(typedExpression).readings;
     expect(number).toMatchObject({
       fit: {
@@ -306,8 +306,8 @@ describe('the readings of a typed text', () => {
     ]);
   });
 
-  it('give a date as the day Polars read, which has the dtype Date', () => {
-    // `10-03-2026` is a day, month and year; the day is carried as its ISO text.
+  it('give a date as the day Polars parsed, which has the dtype Date', () => {
+    // `10-03-2026` is a day, month and year; the day is carried as its ISO string.
     expect(decodeReadings(typedDate).readings).toEqual([
       {
         kind: 'read',
@@ -318,7 +318,7 @@ describe('the readings of a typed text', () => {
     ]);
   });
 
-  it('give a flag as the word the engine writes it with and the dtype Boolean', () => {
+  it('give a Boolean as the word the engine writes it with and the dtype Boolean', () => {
     const [flag, text] = decodeReadings(typedFlag).readings;
     expect(flag).toEqual({
       kind: 'read',
@@ -344,14 +344,14 @@ describe('the readings of a typed text', () => {
       dtype: 'List(Int64)',
       fit: { kind: 'judged', dtype: 'List(Int64)', verdict: { kind: 'allowed' } },
     });
-    // `is_in` looks a list up, and the text of one is refused.
+    // `is_in` looks a list up, and the string of one is refused.
     expect(text).toMatchObject({
       kind: 'read',
       fit: { kind: 'judged', verdict: { kind: 'refused' } },
     });
   });
 
-  it('give the words Python says of a list it cannot read as one dtype, before the text', () => {
+  it('give the words Python says of a list it cannot parse as one dtype, before the string', () => {
     const [refused, text] = decodeReadings(typedListUnread).readings;
     expect(refused?.kind).toBe('unread');
     expect(refused?.kind === 'unread' ? refused.reason : '').toContain(
@@ -360,13 +360,13 @@ describe('the readings of a typed text', () => {
     expect(text).toMatchObject({ kind: 'read', literal: { kind: 'text', value: '[1, "a"]' } });
   });
 
-  it('give the reason a text is not what it was typed into', () => {
+  it('give the reason a string is not what it was typed into', () => {
     const [reading] = decodeReadings(typedUnread).readings;
     expect(reading?.kind).toBe('unread');
     expect(reading?.kind === 'unread' ? reading.reason : '').toContain('unit');
   });
 
-  it('are refused with the place of what is wrong', () => {
+  it('are refused with the path of what is wrong', () => {
     expect(
       refusal(decodeReadings, replaced(typedExpression, ['readings', 0, 'kind'], 'maybe')).message,
     ).toBe('$.readings[0].kind: must be one of "read", "unread", not "maybe"');
@@ -390,7 +390,7 @@ describe('the readings of a typed text', () => {
 });
 
 describe('the options of an entry', () => {
-  it('give each flag and choice with its default and the words it may be set to', () => {
+  it('give each Boolean option and choice with its default and the words it may be set to', () => {
     const decoded = decodeOptions(options).options;
     const named = (name: string) => decoded.find((option) => option.parameter === name);
     expect(named('how')?.default).toBe('inner');
@@ -399,7 +399,7 @@ describe('the options of an entry', () => {
     expect(named('coalesce')?.words.map((word) => word.word)).toEqual(['true', 'false']);
   });
 
-  it('name the word an option starts with when it is added, where Polars allows another than its default', () => {
+  it('name the word an option is first set to when it is added, where Polars allows another than its default', () => {
     const decoded = decodeOptions(options).options;
     const starter = (name: string) => decoded.find((option) => option.parameter === name)?.starter;
     // Beside a cross join every validation but the default is refused, so there is none; `how`
@@ -427,7 +427,7 @@ describe('the options of an entry', () => {
     expect(how?.words.every((word) => word.refusal === null)).toBe(true);
   });
 
-  it('are refused with the place of what is wrong', () => {
+  it('are refused with the path of what is wrong', () => {
     expect(refusal(decodeOptions, replaced(options, ['options', 0, 'words'], 'none')).message).toBe(
       '$.options[0].words: must be an array, not a string',
     );
@@ -490,7 +490,7 @@ describe('which steps can be added', () => {
     ]);
   });
 
-  it('is refused with the place of what is wrong', () => {
+  it('is refused with the path of what is wrong', () => {
     expect(refusal(decodeStepStarts, replaced(stepStarts, ['starts'], {})).message).toBe(
       '$.starts: must be an array, not an object',
     );

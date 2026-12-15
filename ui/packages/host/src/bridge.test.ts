@@ -174,7 +174,7 @@ describe('the host that calls the bridge', () => {
     });
   });
 
-  it('sends the place of the chain so far to ask which functions may hold it', async () => {
+  it('sends the position of the expression so far to ask which functions may hold it', async () => {
     bridgeAnswers(() => jsonResponse(wrapsFixture));
     const place = {
       positions: [{ kind: 'outer', name: 'select' }],
@@ -187,7 +187,7 @@ describe('the host that calls the bridge', () => {
     expect(sent[0]).toMatchObject({ path: '/bridge/wraps_at', body: place });
   });
 
-  it('sends the columns and the tables a new step is started on, and decodes what each step starts with', async () => {
+  it('sends the columns and the tables a new step is added on, and decodes the form each step is added in', async () => {
     bridgeAnswers(() => jsonResponse(startsFixture));
     const request = { columns: ['document_id', 'owner'], tables: ['step_names'] };
 
@@ -197,7 +197,7 @@ describe('the host that calls the bridge', () => {
     expect(sent[0]).toMatchObject({ path: '/bridge/step_starts', body: request });
   });
 
-  it('sends a typed text with what it is typed into and the slot it stands in', async () => {
+  it('sends a typed string with what it is typed into and the slot it stands in', async () => {
     bridgeAnswers(() => jsonResponse(typedFixture));
     const request = {
       text: '1.5',
@@ -219,7 +219,7 @@ describe('the host that calls the bridge', () => {
     expect(sent[0]).toMatchObject({ path: '/bridge/read_typed', body: request });
   });
 
-  it('sends the place of the offers as the positions and what the expression has', async () => {
+  it('sends the position of the offers as the named positions and what the expression has', async () => {
     bridgeAnswers(() => jsonResponse(offersFixture));
     const place = {
       positions: [{ kind: 'outer', name: 'select' }],
@@ -274,7 +274,7 @@ describe('the host that calls the bridge', () => {
     });
   });
 
-  it('refuses a block that is not a frame, with its place', async () => {
+  it('refuses a block that is not a frame, with its path', async () => {
     bridgeAnswers(() => new Response(new Uint8Array([0xff, 0xff, 0xff, 0xff])));
 
     await expect(
@@ -292,7 +292,7 @@ describe('the host that calls the bridge', () => {
     ).rejects.toThrow('rows_after_step: a preview holds at most 1000 rows');
   });
 
-  it('refuses an answer of a shape the contract lacks, with its place', async () => {
+  it('refuses an answer of a shape the contract lacks, with its path', async () => {
     bridgeAnswers(() => jsonResponse(withField(nodeFixture, [], 'unexpected', 1)));
 
     await expect(bridgeHost().nodeInputs('00000000-0000-7000-8000-000000000006')).rejects.toThrow(

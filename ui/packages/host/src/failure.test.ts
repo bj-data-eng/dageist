@@ -118,13 +118,13 @@ describe('what a failure says of the engine', () => {
   });
 
   it.each(['noSuchStep', 'notRun', 'refused', 'limit', 'stale', 'unknownName', 'failed'] as const)(
-    'is nothing for the kind %s, whatever its words say',
+    'is `null` for the kind %s, whatever its words say',
     (kind) => {
       expect(engineStateOf(new HostError('graph', kind, 'the engine stopped'))).toBeNull();
     },
   );
 
-  it("is nothing for a failure that is not the host's, whatever its words say", () => {
+  it("is `null` for a failure that is not the host's, whatever its words say", () => {
     expect(engineStateOf(new Error('graph: the engine stopped'))).toBeNull();
     expect(engineStateOf('engineStopped')).toBeNull();
     expect(engineStateOf({ kind: 'engineStopped', message: 'stopped' })).toBeNull();
@@ -166,7 +166,7 @@ describe('what a window may do about a failure of the engine', () => {
     });
   });
 
-  it('is nothing at all for a failure that does not speak of the engine', () => {
+  it('is `null` for a failure that does not speak of the engine', () => {
     expect(engineFailureOf(new HostError('graph', 'failed', 'the engine stopped'))).toBeNull();
     expect(engineFailureOf(new Error('the engine stopped'))).toBeNull();
   });
@@ -249,7 +249,7 @@ describe('a failure whose kind is not one the contract names', () => {
 });
 
 describe('a failure that Tauri words itself', () => {
-  it('is a failed command that keeps its text', async () => {
+  it('is a failed command that keeps its message', async () => {
     tauriRejects('invalid args `limit` for command `rows_after_step`');
 
     const error = await rejection(

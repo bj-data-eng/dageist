@@ -1,12 +1,12 @@
 /**
  * @file Reads what the host's `table_block` command sends: a block of the open
  * table as a frame. The frame is four bytes that give the length of the header
- * (a big-endian number), the header as JSON, and an Arrow IPC stream to the
+ * (a big-endian integer), the header as JSON, and an Arrow IPC stream to the
  * end. The header holds the number of each row and a report of the block, both
- * written by the host, and the stream holds the cells, every column text.
+ * written by the host, and the stream holds the cells, every column a string column.
  *
- * Nothing is formatted here: a cell is the text the host sent, and a cell
- * that is not text is refused.
+ * Nothing is formatted here: a cell is the string the host sent, and a cell
+ * that is not a string is refused.
  */
 
 import type { Table } from '@uwdata/flechette';
@@ -28,11 +28,11 @@ import {
 
 /** The bytes that give the length of the header. */
 const LENGTH_BYTES = 4;
-/** The place of the header in the frame. */
+/** The path of the header in the frame. */
 const HEADER = fieldPath(ROOT, 'header');
-/** The place of the Arrow stream in the frame. */
+/** The path of the Arrow stream in the frame. */
 const ARROW = fieldPath(ROOT, 'arrow');
-/** The Arrow types that hold text. */
+/** The Arrow types that hold strings. */
 const TEXT_TYPES: readonly number[] = [Type.Utf8, Type.LargeUtf8, Type.Utf8View];
 
 /** What the header of a frame holds. */
@@ -69,7 +69,7 @@ function parseHeader(bytes: Uint8Array): Header {
 }
 
 /**
- * Reads the Arrow stream `bytes` as a table of text. The columns are `names`, or are whatever
+ * Reads the Arrow stream `bytes` as a table of strings. The columns are `names`, or are whatever
  * the stream has when `names` is empty, which is how all of them are asked for.
  */
 function parseTable(bytes: Uint8Array, names: readonly string[]): Table {
@@ -148,7 +148,7 @@ export function decodeBlock(value: unknown, names: readonly string[]): BlockView
   }
   const columns = table.schema.fields.map((field, index) => {
     const cells = table.getChildAt<unknown>(index);
-    // The place of a cell is only written when one is refused, not for each of the cells.
+    // The path of a cell is only written when one is refused, not for each of the cells.
     return Array.from({ length: table.numRows }, (_unused, row) => {
       const cell = cells?.at(row);
       return cell === null || typeof cell === 'string' ? cell : refuseCell(field.name, row, cell);
