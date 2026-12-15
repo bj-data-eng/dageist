@@ -26,9 +26,11 @@ use crate::{Decay, Reading, alpha_of};
 pub const fn rule_statement(rule: Rule) -> &'static str {
     match rule {
         Rule::PivotAggregateGivesOneValue => {
-            "a pivot's aggregate must give one value for each group"
+            "A `pivot` aggregate must be one value per group. Use an aggregation such as `sum` or `first`."
         }
-        Rule::ConditionPredicateIsBoolean => "a condition's predicate must be Boolean",
+        Rule::ConditionPredicateIsBoolean => {
+            "The predicate of `when` must be `Boolean`. Cast it to `Boolean`, or compare it with a value."
+        }
         Rule::ArrayCutIsOfAConstant => {
             "the offset and the length of the first values, the last values and a part of an array cut as an array, with `as_array` set, are constant whole numbers: Polars reads them from the expressions as they are typed, refuses a column, a number with a fraction typed in without a whole number dtype, a text or a null when it builds the expression, saying that the offset or the length must be a constant whole number, and panics where one is a calculation, a sum or a product of numbers typed in, or a difference past the whole numbers"
         }
@@ -47,12 +49,20 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::ElementDtypeIsMeasured => {
             "a method whose answer depends on the element dtype of a list or an array must be given one the tables measure it on, the whole numbers, the floats, text, booleans, dates and datetimes: Polars is not asked of another, which it may panic on"
         }
-        Rule::ElementOnlyInPivotAggregate => "`polars.element` stands only in a pivot's aggregate",
-        Rule::EwmDecayIsValid => {
-            "an exponentially weighted method over the rows is given exactly one of `com`, `span`, `half_life` and `alpha`, in its range: `com` of nothing or more, `span` of one or more, `half_life` above nothing and `alpha` above nothing and at most one: Python refuses none given, more than one and a number outside its range before Polars is asked, whatever the values, and turns the one given into the smoothing factor Polars is asked with"
+        Rule::ElementOnlyInPivotAggregate => {
+            "`pl.element()` is allowed only in a `pivot` aggregate. Read a column with `pl.col` elsewhere."
         }
+        // Python refuses none, several, or one out of range before Polars is asked, and converts
+        // the one given to `alpha`.
+        Rule::EwmDecayIsValid => {
+            "`ewm_mean`, `ewm_std`, `ewm_sum` and `ewm_var` take exactly one of `com >= 0`, `span >= 1`, `half_life > 0` and `0 < alpha <= 1`. Set one and remove the others."
+        }
+        // Polars refuses a key of one value beside many, of many beside one, and of none beside any
+        // as of another length, in the in-memory and the streaming engine, whether the table has
+        // rows or not, and takes a key of the expression's length. A key whose length depends on
+        // the data, not known to equal the expression's, is refused too.
         Rule::EwmKeyMatchesTheValues => {
-            "the key an exponentially weighted method of a length of time follows must be given as many values as the values the method follows: Polars refuses a key of one value beside many values, of many beside one, and of none beside any, as of another length, in both its engines, on a table with rows or none, and takes a key of a count the values have; a key whose count of values that the data or the arguments decide is not known to be theirs is refused too"
+            "`by` of `ewm_mean_by` and `ewm_sum_by` must be as long as the expression it follows. Use a column of the same table, or an expression of the same length."
         }
         Rule::FieldIsOfTheStruct => {
             "a field that a method reads or drops must be one of the fields of the struct it follows: Polars refuses a name that is none, as one that was renamed or dropped before is"
@@ -60,28 +70,46 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::FieldNamesFitTheStruct => {
             "the names given to the fields of a struct must be as many as its fields where it is renamed, or as the places of the array it is made of, and no two fields of a struct may be named alike: Polars refuses names of another number and two fields of one name"
         }
+        // Polars refuses several columns as ambiguous and none as empty. Beside another predicate
+        // each column the expression expands to is a predicate of its own, which Polars takes.
         Rule::OneColumnIsNeeded => {
-            "a filter's only predicate must be one column: an expression that gives several, as the unnest of a struct of several fields does, is ambiguous, and one that gives none, as the unnest of a struct of no field does, is empty, and Polars refuses both; beside another predicate each expression it expands to is a predicate of its own, which it takes"
+            "The only predicate of a `filter` must give one column, which `struct.unnest` of a `Struct` of zero or several fields does not. Read one field with `struct.field`."
         }
+        // Polars refuses two expressions that write one name.
         Rule::WrittenNamesAreDistinct => {
-            "the columns that the items of a select or of with_columns write must be named differently: an unnest and a field read write the names of the fields, and Polars refuses two items that write one name"
+            "The output columns of `select` and `with_columns` must have distinct names, the fields that `struct.unnest` and `struct.field` write included. Rename one with `alias`."
         }
+        // Polars refuses an alias anywhere in a join key at schema resolution, whether the table
+        // has rows or not, with "'alias' is not allowed in a join key, use 'with_columns' first";
+        // Python builds `row_index`, `ones` and `zeros` with an alias.
         Rule::AliasIsNoJoinKey => {
-            "`alias` may not stand in a join's key, nor may `row_index`, `ones` and `zeros`, which Python makes with an alias: Polars refuses it wherever it stands in the key, whatever the rows, and says of an `alias` \"'alias' is not allowed in a join key, use 'with_columns' first\"; add the column in a step before the join, or name a column the key reads with a method of `name`, which a key may hold"
+            "A join key must not hold `alias`, nor `pl.row_index`, `pl.ones` or `pl.zeros`, which add one. Add the column with `with_columns` in a step before the join, or rename it with a `name` method."
         }
+        // Polars keeps the name of the first column the expression reads, and refuses one that
+        // reads none, such as a literal, `pl.len()` or an `int_range` of literals, with
+        // "`name.keep_name` expected at least one column name", whether the table has rows or not.
         Rule::NameKeepNeedsAColumn => {
-            "`name.keep` keeps the name of the first column an expression reads, and Polars refuses an expression that reads none, one made of numbers or text typed in, the count of the rows or a range of typed numbers, with \"`name.keep_name` expected at least one column name\", whatever the rows: read a column in it, or name it with `alias`"
+            "`name.keep` must follow an expression that reads a column. Read a column in it, or name it with `alias`."
         }
+        // Polars refuses another index with "cannot get the n-th column when schema has m columns",
+        // whether the table has rows or not; `strict=False` leaves out the indices the table does
+        // not hold.
         Rule::ColumnPlaceIsInTheTable => {
-            "a column read by its place is one the table holds: `first` and `last` need a column, and `nth` is given places from minus the number of columns to one less than that number, unless `strict` is false, which leaves out the places the table does not hold; Polars refuses any other, with \"cannot get the n-th column when schema has m columns\", whatever the rows"
+            "`nth` takes indices `-n <= i < n` for a table of `n` columns, and `first` and `last` need a column. Use an index the table holds, or set `strict=False`."
         }
         Rule::OneOrZeroFitsTheDtype => {
             "`ones` and `zeros` are given the dtype of a whole number, a float, `Boolean`, text, a decimal that holds the value, or a list or an array of them: Python has no one or zero for a date, a moment, a time of day, a length of time, `Null`, `Binary`, `Categorical`, `Enum` or a struct, and refuses it with \"invalid dtype\" before it asks Polars, whatever the rows; a list or an array of a dtype that has none is taken by Python, which fills it with nulls"
         }
+        // Polars takes `first()` and `nth(0)`, `strict` set or not, as it takes `pl.element()`, and
+        // refuses every other form of `first`, `last` and `nth`, a name given to `first` or `last`,
+        // and `nth` of another index, of several indices or of none, whether the table has rows or
+        // not.
         Rule::PivotAggregateReadsNoColumn => {
-            "a pivot's aggregate reads the values it aggregates with `element()` and no column, by its name or by its place: Polars takes `first()` and `nth(0)`, `strict` set or not, there as it takes `element()`, and refuses every other form of `first`, `last` and `nth`, a name given to `first` or `last`, `last()`, and `nth` of another place, of several places or of none among them, whatever the rows; read the values with `element()`"
+            "A `pivot` aggregate reads its values with `pl.element()`, `first()` or `nth(0)` only. Replace the column with `pl.element()`."
         }
-        Rule::FilterPredicateIsBoolean => "a filter's predicate must be Boolean",
+        Rule::FilterPredicateIsBoolean => {
+            "A `filter` predicate must be `Boolean`. Cast it to `Boolean`, or compare it with a value."
+        }
         Rule::FlatNumberIsNoList => {
             "a number typed without a dtype is not given as the places `list.gather` takes, as the other array of `arr.dot`, or beside an array that `list.concat` joins it to: Polars refuses `list.gather` and `arr.dot` of it when it works out the schema, as a flat value where a list of whole numbers or an array is wanted (`indices must be a list of integers, not a flat dyn int`, `arr.dot expects Array inputs, got dyn int`), and `list.concat` of it when the step runs, as a value that has no supertype with the array, even on a table with no rows, for it works out the schema as a list of an unknown dtype, all of them whatever the values and in both its engines; type it in as a list, or as an array with `to_array`, or take the column"
         }
@@ -94,23 +122,47 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::ReplacementListsHoldNoNull => {
             "where `replace_many` is given two lists typed in, no text among either holds a null once their lengths fit. Polars refuses a null among the texts it replaces, and one among what replaces them, with \"'patterns'/'replace_with' should not have nulls\", whatever the texts and the rows, in both its engines. It takes the one null of a list of replacements beside a list typed in of no texts to replace, which is broadcast to nothing, and it gives nulls where either list is a null list typed in, whatever the other holds, which the rule does not refuse. The rule reads only lists typed in: where either list is an expression, whether it is a null list or a null stands in it is what the list it gives decides, which the rows decide for an expression of the table's columns and is the same on every table for one such as a list typed in taken as its first value, so the walk refuses no such pair and leaves it to Polars, which refuses it when the step runs if a null stands among the texts"
         }
+        // Polars folds such a call into a literal named by an alias, which a join key may not hold.
         Rule::FoldedFunctionIsNoJoinKey => {
-            "a moment or a length of time made of numbers typed in is folded by Polars into a literal named by an alias, which a join's key may not hold: give it a column among its parts, or make it in a step before the join"
+            "A join key must not hold `pl.datetime` or `pl.duration` of literals only. Read a column in one of its arguments, or add the column with `with_columns` in a step before the join."
         }
+        // Polars' streaming engine plans such a `group_by` from a table pruned to no column and
+        // sizes the window from it: with the window in an aggregation or a `having` predicate and
+        // more groups than rows it reads out of bounds and the process ends with a segmentation
+        // fault, and with the window as a key it gives the window's value once and uninitialized
+        // memory for the rest (Python Polars 2.2.0). The engine asks Polars' own expression
+        // analysis, against the table the step reads, whether each key, predicate and aggregation
+        // reads a column and whether each key is one value.
         Rule::GroupWindowReadsTheTable => {
-            "a window may not stand in the keys or the aggregates of a group by whose keys and aggregates read no column of the table, where one key is not one value: Polars' streaming engine plans such a group by from a table it has pruned to no column, and sizes the rows of a window from nothing; where the window is in an aggregate or in the condition of `having` and the keys make more groups than the table has rows it reads past what it holds and its process ends with a segmentation fault, and where a key is the window, the keys it gives are the value of the window once and the memory that held nothing for the rest (Python Polars 2.2.0); the engine asks Polars' own analysis of each key, condition and aggregate against the table the step reads, as the group by is built, whether it reads a column and whether a key is one value; give an aggregate of a column beside the window, or a key that reads a column, or make the values in a step before the group by"
+            "A `group_by` whose keys, `having` predicates and aggregations read no column takes a window function (`over`) only where every key is one value. Use a key or an aggregation that reads a column."
         }
+        // Where no key reads the table (a column, a selector, `pl.len()`, a window function or a
+        // rolling window over its rows, or a field of a `Struct`) and a key is not one value (such
+        // as `int_range`, `repeat` or `linear_space`), Polars' streaming engine sizes the groups
+        // from a column of a table pruned to no column and panics on
+        // `input_schema.get_at_index(0).unwrap()`
+        // (`crates/polars-stream/src/physical_plan/lower_group_by.rs:1244`, Python Polars 2.2.0).
+        // The engine asks Polars' own expression analysis of each key, against the table the step
+        // reads, whether it reads the table and whether it is one value; a key Polars cannot
+        // resolve is not one value. A window function among the keys is
+        // `group-window-reads-the-table`'s.
         Rule::GroupKeysDependOnTheTable => {
-            "a group by that goes on to count its groups needs a key that depends on the table, or keys that are one value each: where no key depends on the table, as a column, a selection of columns, the length of the table, a window over its rows, a rolling window and the field of a struct do, and one is not one value, as a range, a repeat, a linear space, a connected list, a literal's head, the value counts of a literal that are unnested or what is made of them value by value are not, Polars' streaming engine plans the groups by sizing them from a column of the table, and where every aggregate reads none either, as `len` does, the table has been pruned to no column and the plan panics on `input_schema.get_at_index(0).unwrap()` (`crates/polars-stream/src/physical_plan/lower_group_by.rs:1244`, Python Polars 2.2.0); the engine asks Polars' own analysis of each key against the table the step reads, as the group by is built, whether it depends on the table and whether it is one value, and a key Polars cannot resolve is not one value; a key that depends on the table, as a column does, or is one value, as a literal, an aggregate of values or a condition of literals is, and an aggregate of a column, of a literal, or none at all, give it a plan that works, where no key is a window, which `group-window-reads-the-table` refuses; give a key that reads a column, or make the values in a step before the group by"
+            "A `group_by` finished by `len`, or by `agg` with no aggregation, needs a key that reads the table, or keys of one value each. Use a key that reads a column, or add the values in a step before the `group_by`."
         }
+        // A key is named by the column it reads or its `alias`, an aggregation likewise; Polars
+        // refuses two of one name, as a key and an aggregation of the same column are.
         Rule::GroupedNamesAreDistinct => {
-            "the columns a group by gives must be named differently: a key is named by the column it reads or the name it is given, an aggregate by the column its chain reads or the name it is given, and Polars refuses two that are named alike, as a key and an aggregate of the same column are"
+            "The output columns of `group_by` must have distinct names, keys and aggregations together. Rename one with `alias`."
         }
+        // The values of the group are a `List`, which Polars cannot cast to `Boolean` at execution.
         Rule::HavingGivesOneValue => {
-            "a having's predicate must give one value for each group: the values of the group, as a column or a method that keeps some of them gives, are a list that Polars cannot cast to a Boolean when it runs the rows, so give an aggregate such as the sum, the first value, whether all are true, or a count compared with a number"
+            "A `having` predicate must be one value per group. Use an aggregation such as `sum`, `first` or `all`."
         }
+        // Polars casts a sole predicate to `Boolean` at execution: an integer, a float, a `Decimal`
+        // or null; it refuses `String`, `Date`, `List` and `Struct`. It combines several predicates
+        // as `filter` does, which needs `Boolean`.
         Rule::HavingCastsToBoolean => {
-            "a having's predicate must be a value Polars casts to a Boolean to keep a group or not: a Boolean, a number, or null where it stands alone, and not text, a date, a list or a struct, which it refuses when it runs the rows; beside another predicate, which Polars combines it with as the predicates of a filter are, it must be a Boolean"
+            "A `having` predicate must be `Boolean`, or an integer, a float, a `Decimal` or null when it is the only predicate. Cast it to `Boolean`, or compare it with a value."
         }
         Rule::HolidaysAreAListOfDates => {
             "the holidays a business-day call is given are a list of dates, an expression of the dtype `List(Date)`: Polars refuses an expression of any other dtype when it works out the schema, with `dtype of holidays list must be List(Date)`, whatever the rows, in both its engines, on a table with rows or none, and whatever the receiver is: a number typed without a dtype, a null, a date or a moment, a list of numbers, of texts, of moments or of lists, an array and a struct, and a list typed in without elements, which is a list of nulls; a list of dates typed in, a column of lists of dates and a null given the dtype of a list of dates are read, and the rows may still refuse a null among the dates"
@@ -118,14 +170,22 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::IsInTakesAList => {
             "is_in must be given a list or an array to look the value up in, or a collection imploded, and not a collection nested as deeply as the value it follows, as a column of its own dtype is: Polars deprecates that form as ambiguous (pola-rs/polars#22149) and panics on one value looked up in another, so give a list, or the collection imploded"
         }
+        // Polars refuses the repeated pair; a name repeated on one side, paired with keys of
+        // distinct names, is taken.
         Rule::JoinKeyNamesAreNotRepeated => {
-            "a join may not pair the same two output column names twice: where two keys on one side are named alike, the keys they are paired with must be named differently"
+            "A join must not pair the same two key names twice. Remove the repeated pair, or add a renamed column with `with_columns` in a step before the join."
         }
+        // Polars refuses a key whose length depends on the data, as `head`, `filter` and
+        // `drop_nulls` give, as of another length.
         Rule::KeptOrderNeedsKeysOfTheRows => {
-            "where `maintain_order` keeps the order of the groups, a key must give one value or as many as the table has rows: Polars refuses a key that takes some of the values, as head, filter and drop_nulls do, for lengths that differ where the arguments or the data make it fewer, so give the key as a column, or leave the order unset"
+            "With `maintain_order=True`, a `group_by` key must be one value or as long as the table. Use a column, or set `maintain_order=False`."
         }
+        // Python refuses a list of another length and a null in it before Polars is asked, for
+        // `reverse` of `top_k_by`, `bottom_k_by` and the steps `top_k` and `bottom_k`, and
+        // `descending` and `nulls_last` of `arg_sort_by`, `sort_by` and the step `sort`, in the
+        // in-memory and the streaming engine, whether the table has rows or not.
         Rule::KeyFlagsAreOneForEachKey => {
-            "the flags a call takes for each key, `reverse` of `top_k_by`, `bottom_k_by` and the steps `top_k` and `bottom_k`, and `descending` and `nulls_last` of `arg_sort_by`, `sort_by` and the step `sort`, are one flag, which is the flag of every key, or a list with one flag for each key, each true or false: Python refuses a list of another length with `the length of `reverse` (1) does not match the length of `by` (2)`, and a flag of the list that is not set with `'None' is not an instance of 'bool'`, before it asks Polars, whatever the rows, in both its engines, on a table with rows or none"
+            "`descending`, `nulls_last` and `reverse` must each be one Boolean, or a list of one Boolean per key with no null. Give one per key, or a single Boolean."
         }
         Rule::UniqueKeysAreNotEmpty => {
             "the keys that the step `unique` compares the rows by, where they are given as a list, are at least one: Polars refuses a list of none with `at least one key is required in a group_by operation` when it collects the rows, whatever they are, in both its engines, on a table with rows or none, and its streaming engine panics on it where `keep` is `any`, its default, or `first`, in either order of the rows, where it gives the error the in-memory engine does for `last` and `none`; leave `subset` out to compare the rows by every column"
@@ -169,11 +229,21 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::UnpivotNamesMeetNoColumn => {
             "the names the step `unpivot` gives the column of the names of the values and the column of the values, `variable` and `value` where it is given none, are two names and neither is a column of the table, whether the step reads the column as `on`, as `index` or leaves it out: Polars refuses a name that is one with `duplicate column name` when it plans the step, whatever the rows, in both its engines, on a table with rows or none"
         }
+        // An aggregation beside a column, a method whose length depends on the data, such as `head`
+        // or `filter`, or `explode` and `list.explode`, are refused unless an aggregation follows.
+        // Polars plans `lower_bound` and `upper_bound` as literals and drops what they follow, so
+        // they are no aggregation here. A literal is read as Polars reads it: a `Float16` or
+        // `Boolean` literal, and a float that does not cast exactly, are kept.
         Rule::KeyIsElementwise => {
-            "a join's key, and the key of a window in what a group by evaluates in `agg` or `having`, must be elementwise: an aggregate may not stand in it beside a column (`lower_bound` and `upper_bound` are none, as Polars plans each as a literal and drops what it follows), nor a method that takes some of the values, as head and filter do, or gives the elements of what it follows, as explode and list.explode do, unless it goes on to an aggregate, nor a column be compared with a null, nor a column of whole numbers be compared for missing values with a literal that is a number with a fraction or a whole number its dtype cannot hold, as Polars reads the literal (a literal of 16 bit floats or of Boolean, and a float that does not cast exactly, are kept), nor a replacement take a value that reads a column"
+            "A join key, or the key of `over` in `agg` or `having`, must be elementwise, compare no column with null or a literal its dtype cannot hold, and `replace` with no column. Add the column with `with_columns` in a step before."
         }
+        // Polars cannot replace a literal by values for each row, and refuses the map of one value
+        // beside many as of another length. `dt.replace`, `str.splitn` and `str.split_exact` are
+        // refused the values of the group in `agg`, and in `having` beside another value, and an
+        // aggregation in `having`; `sort_by` is refused them where it stands alone in `agg`;
+        // `replace` and `replace_strict` are refused both everywhere.
         Rule::LiteralBesideValuesInAGroup => {
-            "in `agg`, in `having` and in a pivot's aggregate, a literal that dt.replace, str.splitn or str.split_exact maps may not be given the values of the group beside it (in a `having` only where it stands beside another value), nor one value that an aggregate gave in a `having`, a literal that sort_by sorts by them may not stand alone, and a literal that replace, replace_strict, str.replace or str.replace_all replaces may not be given either: Polars cannot replace a literal by values for each row, and refuses the map of one value beside many as of another length"
+            "In `agg`, `having` and a `pivot` aggregate, `dt.replace`, `str.splitn`, `str.split_exact`, `sort_by`, `replace`, `replace_strict`, `str.replace` and `str.replace_all` of a literal take no argument read from the group. Apply the method to a column."
         }
         Rule::LookupListIsTyped => {
             "a value made of literals alone, or that reads a whole number other than an Int32, may not be looked up with is_in in a list gathered from numbers typed without a dtype, as a repeat of one is, or what the calls that keep it open make of it, nor in what the calls that keep a list make of such a list: Polars makes the set to look in as a series of the open dtype, which it cannot make, and panics, for a value of literals; the open numbers fall back to an Int32, which a whole number of another dtype is refused beside, or panics beside where a group by or a window runs it in memory, so give the numbers a dtype, or cast the column to an Int32"
@@ -199,8 +269,11 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::StructIsNoBoundOfALiteral => {
             "a struct may not be the bound of the clip of a literal: Polars reads the struct as the bound of the number it clips through a kernel that borrows the number's series from it, and panics, in both its engines, where the literal is a number, and refuses the clip of a text, a flag or a null; clip a field of the struct, or clip a column"
         }
+        // Polars fills the `Struct` with a `Struct` of the number: its streaming engine panics
+        // where the filled `Struct` is a `group_by` key, and Polars refuses the cast of the number
+        // to a `String` field.
         Rule::StructKeyIsNotFilledWithANumber => {
-            "a struct may not be filled with a number typed without a dtype, or one that the calls that keep it open make of it, where it is a key of a group by: Polars fills it with a struct of the number, and its streaming engine panics where the filled struct is a key of the groups, or refuses the cast of the number to a text field of the struct; fill the struct with a struct, or fill its fields"
+            "An integer or float literal without an explicit dtype, or an expression of such literals, given as `value` of `fill_null` on a `Struct` `group_by` key must have an explicit dtype. Give it one, as `pl.lit(1, dtype=pl.Int64)` does."
         }
         Rule::DecimalScaleIsInRange => {
             "the scale `to_decimal` is given is a whole number from nothing to 38, the digits of the decimal it makes: Python cannot pass a scale below nothing on as the unsigned whole number Polars asks for and refuses it before asking Polars, and Polars refuses a scale above the 38 digits of the decimal it makes, whatever the text, in both its engines, on a table with rows or none"
@@ -251,8 +324,13 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::StructIsFilledForwardOrBackward => {
             "a struct is filled by a strategy only forward or backward: Polars refuses the smallest, the largest, the mean, zero and one where the struct holds a null, which a pivot's missing cells make, and does nothing where it holds none"
         }
+        // An expression whose length depends on the data, such as `head` or `unique`, matches
+        // neither the table's length nor another length it is not known to equal. Polars' in-memory
+        // engine broadcasts one value to `new` and `default`, not they to it, and refuses them as
+        // of another length; its streaming engine, which a step runs on, takes a `default` as long
+        // as the table beside one value, which the rule refuses in both.
         Rule::ValuesMeetInCount => {
-            "the values a call meets must be one value, which meets each of the others, or as many as one another: a count of values that the data or the arguments decide, as the first values of a column or the values that differ are, is not the table's rows and not another count it is not known to equal, and a replacement's new values and default are not a count of more than one value beside the one value they are met by: Polars' in-memory engine broadcasts the one value to them and not they to it, and refuses them as of another length, where its streaming engine, which a step runs on, runs a default of the rows beside one value, which the rule refuses for both"
+            "Operands must be one value or as long as one another, and `new` and `default` of `replace` and `replace_strict` one value where the expression is one. Use an aggregation such as `first`."
         }
         Rule::WeekMaskIsSevenFlags => {
             "a week mask is seven flags, Monday first, each true or false: Python reads a sequence of booleans of that length and refuses another length, with `expected a sequence of length 7`, and a flag that is unset, with `'None' is not an instance of 'bool'`, before it asks Polars, whatever the dates, in both its engines, on a table with rows or none"
@@ -260,17 +338,23 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::WeekMaskHasABusinessDay => {
             "a week mask has a day that counts: Polars refuses a mask of seven days that are all off when it collects the rows, not when it works out the schema, with \"`week_mask` must have at least one business day\", whatever the dates, in both its engines, on a table with rows or none"
         }
+        // One value that a method took of one value is not as long as the group either. A rank of
+        // the group's rows by such a value is refused whatever `mapping_strategy` is, as the
+        // ranking needs a key as long as the group.
         Rule::WindowInputIsNotCounted => {
-            "a window takes a value as long as its group, and a count of values that the data or the arguments decide is not, nor is the one value that a method took of one value, unless the window joins the values of a group into a list or explodes them; and a call that ranks the rows of the group by the one value that a method took of one value is refused whatever the window joins, for the ranking needs a key as long as the group"
+            "The expression before `over` must be as long as its group. Use an elementwise expression, or set `mapping_strategy` to `join` or `explode`."
         }
+        // Polars refuses the length of the window's output.
         Rule::WindowInputIsNotWidened => {
-            "a window takes a value as long as its input, and a value of one row that a part widens, as dt.replace's parts do, is not: Polars refuses the length of its output"
+            "The expression before `over` must be as long as its input; a method of one value given a column argument, such as `dt.replace` of a literal, is longer. Give the method an argument of one value, or apply it to a column."
         }
         Rule::MomentsShareAZone => {
             "moments that are compared, subtracted, filled, bound by one another, met by the least, the greatest, the sum, the mean or the first that is not null of several expressions, gathered into a list or an array, the two expressions of a rolling correlation or covariance, or given as the values of a condition or as a replacement's new values and default, must be in one time zone: Polars finds no dtype that two zones have in common, and fails where a shift is filled with a moment of another zone"
         }
+        // Polars reads the parameter as one value. For `n` and `fill_value` of `shift` and `n` of
+        // `diff` it cannot tell before execution that a value a method took of one value is one.
         Rule::ParameterTakesOneValue => {
-            "a parameter that Polars reads as one value must be given one: not the rows, nor a count of values that the data or the arguments decide, and, for the count of rows that `shift` and `diff` look back by and the value `shift` fills with, not the one value that a method took of one value either, which Polars cannot tell is one before the rows run"
+            "The parameter must be one value. Write a literal, or an aggregation of a column; `n` and `fill_value` of `shift` and `n` of `diff` take no aggregation."
         }
         Rule::PatternIsValid => "a pattern must be a valid regular expression",
         Rule::NanosecondMomentIsHeld => {
@@ -288,21 +372,40 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::ReplacementValuesMatchInNumber => {
             "a replacement takes as many new values as old ones, or one, and a strict one a default of as many values as what it follows, or one"
         }
+        // Polars refuses it for `rolling_sum`, `rolling_min`, `rolling_max`, `rolling_mean`,
+        // `rolling_median`, `rolling_std`, `rolling_var`, `rolling_quantile` (whose `window_size`
+        // is 2 where it is not set) and `rolling_rank`, and `rolling_corr` and `rolling_cov`, in
+        // the in-memory engine, and in the streaming engine where the expression holds values;
+        // where it holds none its streaming engine gives an empty result. `rolling_skew` and
+        // `rolling_kurtosis` give null for it and are not refused.
         Rule::RollingMinSamplesFitsTheWindow => {
-            "the samples a rolling window needs to give a value may be no more than the window holds: Polars refuses a `min_samples` above the `window_size` of the sum, the smallest, the largest, the mean, the median, the standard deviation, the variance, a quantile and a rank of a window of a count of values, and the correlation and the covariance of two such windows, whatever the values, in its in-memory engine, and in its streaming engine where the values the window follows hold any, as one value or the rows of a table with rows do; where they hold none, as on a table with no rows or after a condition that keeps no row, its streaming engine gives nothing; the skew and the kurtosis give nothing for it and are not refused"
+            "`min_samples` of a rolling window other than `rolling_skew` and `rolling_kurtosis` must be `<= window_size`."
         }
+        // Polars casts the `Struct` to numbers field by field and panics at execution, whatever the
+        // window, the key and the fields, in the in-memory and the streaming engine.
         Rule::RollingValuesAreNotAStruct => {
-            "the mean, the median, a quantile, the standard deviation and the variance of the values in a window may not be asked of a struct: Polars casts the struct to numbers field by field, and panics where it reads the rows, whatever the window, the key and the fields, in both its engines; take the statistic of a field of the struct"
+            "`rolling_mean`, `rolling_median`, `rolling_quantile`, `rolling_std` and `rolling_var`, and their `_by` forms, do not take a `Struct`. Apply it to a field, as `struct.field(\"<name>\")` does, or to another column."
         }
+        // Where the expression holds values, Polars refuses a key of one value beside many, of many
+        // beside one, and of none beside any as of another length, in the in-memory and the
+        // streaming engine, whether the table has rows or not. Where it holds none, on a table
+        // without rows or after a `filter` that keeps none, Polars takes a key of any length, which
+        // it does not read. A key whose length depends on the data, not known to equal the
+        // expression's, is refused too.
         Rule::RollingKeyMatchesTheValues => {
-            "the key a rolling window of a length of time follows must be given as many values as the values the window follows: where the values the window follows hold any, Polars refuses a key of one value beside many values, of many beside one, and of none beside any, as of another length, in both its engines, on a table with rows or none; where they hold none, as on a table with no rows or after a condition that keeps no row, it takes a key of any number of values, which it does not read; a key whose count of values that the data or the arguments decide is not known to be theirs is refused too"
+            "`by` of a `rolling_*_by` method must be as long as the expression it follows. Use a column of the same table, or an expression of the same length."
         }
     }
 }
 
 /// The rules whose clause, the words that follow the statement in a refusal, is Polars' or
 /// Python's own error and not dageist's words.
-const CLAUSES_QUOTING_POLARS: &[Rule] = &[];
+const CLAUSES_QUOTING_POLARS: &[Rule] = &[
+    Rule::KeyFlagsAreOneForEachKey,
+    Rule::RollingMinSamplesFitsTheWindow,
+    Rule::EwmDecayIsValid,
+    Rule::ColumnPlaceIsInTheTable,
+];
 
 /// Whether the clause of a refusal by `rule`, the words that follow its statement, is Polars' or
 /// Python's own error, quoted, and not dageist's own words of the case.
@@ -493,10 +596,7 @@ pub fn forbids_receiver(entry: &str, receiver: &Dtype) -> Option<(Rule, String)>
         ) => {
             return Some((
                 Rule::RollingValuesAreNotAStruct,
-                format!(
-                    "Polars casts {} to numbers field by field and panics where it reads the rows",
-                    dtype_name(receiver)
-                ),
+                format!("expression of dtype `{}`", dtype_name(receiver)),
             ));
         }
         _ => return None,

@@ -597,11 +597,7 @@ pub(super) fn judge(
     {
         return refuse(rule_refusal_because(
             Rule::FilterPredicateIsBoolean,
-            &format!(
-                "the field {:?} is a predicate of the filter and is {}, not Boolean",
-                field.name(),
-                field.shown()
-            ),
+            &format!("field `{}` is `{}`", field.name(), field.shown()),
         ));
     }
     let skipped = unnested_key || unnested_nothing || unnested_among_predicates;

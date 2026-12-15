@@ -353,7 +353,7 @@ pub fn rule_forbids_a_literal_beside_values_in_a_group(
 ) -> Result<(), Refusal> {
     Err(rule_refusal_because(
         Rule::LiteralBesideValuesInAGroup,
-        &format!("{parameter} was given {given}"),
+        &format!("`{parameter}` is given {given}"),
     ))
 }
 
@@ -382,7 +382,7 @@ pub fn rule_forbids_a_parameter_given_more_than_one_value(
 ) -> Result<(), Refusal> {
     Err(rule_refusal_because(
         Rule::ParameterTakesOneValue,
-        &format!("{parameter} was given {given}"),
+        &format!("`{parameter}` is given {given}"),
     ))
 }
 
@@ -554,7 +554,7 @@ pub fn rule_forbids_a_name_kept_of_no_column() -> Result<(), Refusal> {
 pub fn rule_forbids_a_name_written_twice(name: &str) -> Result<(), Refusal> {
     Err(rule_refusal_because(
         Rule::WrittenNamesAreDistinct,
-        &format!("two items write the name {name:?}"),
+        &format!("column `{name}`"),
     ))
 }
 
@@ -567,7 +567,7 @@ pub fn rule_forbids_a_name_written_twice(name: &str) -> Result<(), Refusal> {
 pub fn rule_forbids_a_grouped_name_given_twice(name: &str) -> Result<(), Refusal> {
     Err(rule_refusal_because(
         Rule::GroupedNamesAreDistinct,
-        &format!("two columns are named {name:?}"),
+        &format!("column `{name}`"),
     ))
 }
 

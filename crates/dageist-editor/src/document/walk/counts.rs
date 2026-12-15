@@ -843,10 +843,10 @@ pub(super) fn given_other_than_one_value<'a>(
             .map(|(_, operand)| operand)
             .filter(|operand| operand.known && operand.reliable)?;
         let given = match operand.shape {
-            Shape::Many => "the rows",
-            Shape::Counted => "a count of values",
+            Shape::Many => "an expression as long as the table",
+            Shape::Counted => "an expression whose length depends on the data",
             Shape::One if operand.taken.scalar && how == dageist_catalog::OneValue::Scalar => {
-                "one value that a method took of one value"
+                "an aggregation"
             }
             Shape::One => return None,
         };
@@ -1139,7 +1139,7 @@ pub(super) fn given_values_beside_a_literal<'a>(
                 if !operand.literal
                     && ((refused.one_in_having && having) || (refused.one_in_agg && !having)) =>
             {
-                Some((name.as_str(), "one value that an aggregate gave"))
+                Some((name.as_str(), "an aggregation"))
             }
             _ => None,
         }
