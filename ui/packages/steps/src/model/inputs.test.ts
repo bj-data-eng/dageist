@@ -77,9 +77,9 @@ describe('the lines that describe the node’s inputs', () => {
     ).toEqual(['many · list of Int64', 'from Calendar', '1, —, …']);
   });
 
-  it('say the table the steps start from, with where it comes from', () => {
+  it('say the table the first step is given, with where it comes from', () => {
     expect(sourceLines(node)).toEqual([
-      'documents · table · the steps start from its rows',
+      'documents · table · the first step is given its rows',
       'from Documents',
       'document_id · String',
       'timestamp · Datetime(us)',

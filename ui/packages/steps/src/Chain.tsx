@@ -330,7 +330,7 @@ function ArgumentSlot({
         wrong={wrong || shown.wrong}
         openNow={fresh.id === freshKey(step.id, callPath)}
         describedAs={`${rule.shown} ${parameter.name}: ${parameter.hint}`}
-        placeholder="Type a value, or search the fields"
+        placeholder="Type a value, or search the columns"
         offers={offers}
         onOpenChange={list.onOpenChange}
         onType={list.onType}
@@ -664,7 +664,7 @@ export function ChainBlocks({
   // A chain is taken away by the word it starts from, and a method is added after it.
   const chainActions = actionsOf('chainStart');
   const removeChain = chainActions.remove
-    ? { label: 'Remove this chain', onPress: onRemove }
+    ? { label: 'Remove the expression', onPress: onRemove }
     : null;
   const addAfter = (
     label: string,
@@ -791,7 +791,10 @@ export function ChainBlocks({
   ): React.JSX.Element => (
     <Piece
       remove={removeChain}
-      add={addAfter(unset ? 'Add a method after the field' : `Add a method after ${label}`, before)}
+      add={addAfter(
+        unset ? 'Add a method after the column' : `Add a method after ${label}`,
+        before,
+      )}
     >
       <Hint lines={lines} code={false}>
         <Slot
@@ -803,7 +806,7 @@ export function ChainBlocks({
           openNow={fresh.id === freshKey(step.id, path)}
           buttonRef={setStartWord}
           describedAs={describedAs}
-          placeholder="Search the fields and functions"
+          placeholder="Search the functions, inputs and columns"
           offers={startOffer}
           onOpenChange={startList.onOpenChange}
           onType={startList.onType}
@@ -819,7 +822,7 @@ export function ChainBlocks({
     const added = addedCase(when);
     body = (
       <Lines>
-        {casesOf(when).map((held) => {
+        {casesOf(when).map((held, caseIndex) => {
           const whenCall = held.whenLink === null ? when.call : links[held.whenLink];
           const entry =
             whenCall === undefined ? null : (catalogue.entries.get(whenCall.entry) ?? null);
@@ -828,6 +831,8 @@ export function ChainBlocks({
           const first = held.further === null;
           const caseAt = held.further;
           const testsPath = testsPathOf(path, held);
+          // Each when/then is named by its number, counted from the first.
+          const pair = `${whenWord.text}/${thenWord.text} ${String(caseIndex + 1)}`;
           return (
             <Fragment key={held.thenLink}>
               <Line>
@@ -838,7 +843,7 @@ export function ChainBlocks({
                       : caseAt === null
                         ? null
                         : {
-                            label: 'Remove this case',
+                            label: `Remove ${pair}`,
                             onPress: () => {
                               void edits.removeCase(path, caseAt);
                             },
@@ -854,12 +859,14 @@ export function ChainBlocks({
                       names
                       buttonRef={first ? setStartWord : keepNothing}
                       describedAs={
-                        first ? 'The function the chain starts from' : 'The test of a further case'
+                        first
+                          ? `Function ${text}, which the expression begins with`
+                          : `Method ${text} of ${pair}`
                       }
-                      placeholder="Search the functions"
+                      placeholder={first ? 'Search the functions' : 'Search the methods'}
                       offers={(typed) => [
                         titled(
-                          'Functions',
+                          first ? 'Functions' : 'Methods',
                           matches(typed, text, hint)
                             ? [offer(text, 'function', hint, () => undefined)]
                             : [],
@@ -884,7 +891,7 @@ export function ChainBlocks({
               </Line>
               <Line>
                 <Word title={thenWord.hint}>{thenWord.text}</Word>
-                {given(held.thenLink, 'The value where the condition holds')}
+                {given(held.thenLink, `Value of ${pair}, where its condition is true`)}
               </Line>
             </Fragment>
           );
@@ -895,7 +902,7 @@ export function ChainBlocks({
             tone="ink"
             look="plain"
             waits
-            describedAs="Add a case before otherwise"
+            describedAs={`Add a ${whenWord.text}/${thenWord.text} before ${otherwiseWord.text}`}
             onPress={() => {
               fresh.mark(
                 `${step.id}:${pathKey(
@@ -913,7 +920,7 @@ export function ChainBlocks({
         </Line>
         <Line>
           <Word title={otherwiseWord.hint}>{otherwiseWord.text}</Word>
-          {given(when.otherwise, 'The value where no condition holds')}
+          {given(when.otherwise, `Value of ${otherwiseWord.text}, where no condition is true`)}
         </Line>
         {lacking.length > 0 && (
           <Line>
@@ -935,7 +942,7 @@ export function ChainBlocks({
               wrong={startsWrong || elementStart === null}
               names
               buttonRef={setStartWord}
-              describedAs="The function the chain starts from"
+              describedAs={`Function ${elementWord}, which the expression begins with`}
               placeholder="Search the functions"
               offers={(typed) => [
                 titled(
@@ -966,7 +973,7 @@ export function ChainBlocks({
           [
             `${startEntry?.name ?? startCall.entry} · ${startEntry?.hint ?? 'not in the catalogue'}`,
           ],
-          'The function the chain starts from',
+          `Function ${startEntry?.name ?? startCall.entry}, which the expression begins with`,
         )}
         methods={methods.length > 0 ? methodsDrawn : null}
       />
@@ -980,7 +987,7 @@ export function ChainBlocks({
           'value',
           chainBody.text ? 'quoted' : 'plain',
           [],
-          'What the chain starts from',
+          `Literal ${chainBody.shown}, which the expression begins with`,
         )}
         {methodsDrawn}
       </>
@@ -989,11 +996,13 @@ export function ChainBlocks({
     body = (
       <>
         {startSlot(
-          unset ? 'field' : startName,
+          unset ? 'column' : startName,
           unset ? 'value' : start.kind === 'input' ? 'input' : 'column',
           unset ? 'none' : 'plain',
           startInput === null ? fieldHint(column) : inputLines(startInput),
-          'What the chain starts from',
+          unset
+            ? 'The column, input or function the expression begins with, not set'
+            : `${start.kind === 'input' ? 'Input' : 'Column'} ${startName}, which the expression begins with`,
         )}
         {methodsDrawn}
       </>

@@ -73,7 +73,7 @@ export function oneControlOf(kind: KindView): OneControl {
       return { control: 'table' };
     case 'pairs':
       // Entries are one kind each, so a pair does not hold pairs.
-      return { control: 'none', why: 'pairs inside pairs are not drawn' };
+      return { control: 'none', why: 'the editor does not draw pairs within pairs' };
     default:
       return kind satisfies never;
   }
@@ -114,7 +114,11 @@ export function controlOf(parameter: ParameterView): ParameterControl {
     // of a list has no room for, so a parameter of another kind is not drawn here.
     return kind.kind === 'flag' || kind.kind === 'choice'
       ? { shape: 'perItem', each: 'choose' }
-      : { shape: 'perItem', each: 'none', why: `${parameter.shown} is not drawn here` };
+      : {
+          shape: 'perItem',
+          each: 'none',
+          why: `the editor does not draw ${parameter.shown} for each item`,
+        };
   }
   if (kind.kind === 'pairs') {
     return {

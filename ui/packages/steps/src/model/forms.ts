@@ -43,12 +43,12 @@ const DTYPE_WORDS: Readonly<Record<Form, FormWords>> = {
   pairs: {
     name: 'each column',
     label: 'each column on its own',
-    note: 'a dtype for each',
+    note: 'a dtype for each column',
   },
   one: {
     name: 'every column',
     label: 'every column, one dtype',
-    note: 'the same for all',
+    note: 'one dtype for every column',
   },
 };
 

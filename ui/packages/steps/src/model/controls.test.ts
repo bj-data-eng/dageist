@@ -76,7 +76,7 @@ describe('how an argument of one kind is drawn', () => {
         value: { kind: 'flag' },
         orOne: null,
       }),
-    ).toEqual({ control: 'none', why: 'pairs inside pairs are not drawn' });
+    ).toEqual({ control: 'none', why: 'the editor does not draw pairs within pairs' });
   });
 });
 
@@ -135,7 +135,7 @@ describe('how a parameter is drawn', () => {
     expect(controlOf(typed)).toEqual({
       shape: 'perItem',
       each: 'none',
-      why: 'every is not drawn here',
+      why: 'the editor does not draw every for each item',
     });
   });
 });

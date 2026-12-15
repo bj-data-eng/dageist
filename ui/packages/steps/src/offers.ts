@@ -79,7 +79,7 @@ export function fieldOffers(frame: Frame, typed: string, offering: FieldOffering
     const column = findColumn(frame, name);
     // A ticked field that is no longer in the rows is still listed, so that it can be unticked.
     return column === null
-      ? offer(name, 'column', 'not in the rows', pick(name), {
+      ? offer(name, 'column', 'not in the table', pick(name), {
           id: `missing:${name}`,
           ticked,
           extra: renderExtra(name),

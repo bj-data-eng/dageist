@@ -92,7 +92,7 @@ function wordsOf(error: unknown): string {
 export const NOT_LOADED: Sent = { status: 'failed', reason: 'The steps are not loaded yet.' };
 
 /** The words for an edit made against a document that has since changed. */
-const CHANGED_SINCE = 'The steps changed since you did this, so it was not done. Try again.';
+const CHANGED_SINCE = 'The steps changed before the edit was made, so it was not made. Try again.';
 
 /** Opens the session of one window over `port`, which tells `listener` what it learns. */
 export function createSession(port: SessionPort, listener: SessionListener): Session {

@@ -49,8 +49,8 @@ export function groupWording(word: GroupWord): {
   readonly joiner: 'and' | 'or';
 } {
   return word === 'all'
-    ? { text: 'all of', hint: 'every line must hold', joiner: 'and' }
-    : { text: 'any of', hint: 'one line is enough', joiner: 'or' };
+    ? { text: 'all of', hint: 'every predicate is true', joiner: 'and' }
+    : { text: 'any of', hint: 'at least one predicate is true', joiner: 'or' };
 }
 
 /** A line of a condition that is a group. */
@@ -155,13 +155,13 @@ export interface LineChoice {
 /** What the list that adds a line offers, in order: a test, a group of each kind, and a chain. */
 export function lineChoices(): readonly LineChoice[] {
   return [
-    { kind: 'test', label: 'field == value', note: 'a comparison' },
+    { kind: 'test', label: 'column == value', note: 'a comparison' },
     ...GROUP_WORDS.map((word): LineChoice => ({
       kind: word,
       label: groupWording(word).text,
-      note: `a group of lines of its own where ${groupWording(word).hint}`,
+      note: `a group of predicates of its own where ${groupWording(word).hint}`,
     })),
-    { kind: 'chain', label: '…', note: 'a chain of its own, ending in a comparison' },
+    { kind: 'chain', label: '…', note: 'an expression of its own, ending in a comparison' },
   ];
 }
 

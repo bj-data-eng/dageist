@@ -58,7 +58,7 @@ export type StepStatus =
   | 'valid'
   /** The engine refused it. */
   | 'refused'
-  /** It holds something still to be picked, so the engine walked it up to there and did not build it. */
+  /** A parameter of it is not set, so the engine walked it up to there and did not build it. */
   | 'incomplete'
   /** A step before it cannot be run, so it was not. */
   | 'notRun';
@@ -175,7 +175,7 @@ export function linkHint(dtypes: ChainDtypes | undefined, index: number): string
   if (after?.kind !== 'value') return null;
   // The tables measure one struct of two fields, so the dtype of a struct is the one the engine
   // writes for what the walk carries, and not its class.
-  return `after a value of the class ${dtypes.fields[index]?.dtype ?? after.dtype}`;
+  return `after a value of dtype ${dtypes.fields[index]?.dtype ?? after.dtype}`;
 }
 
 /** Returns the first paragraph of `reason`, which is what Polars says before it prints its plan. */
@@ -267,20 +267,41 @@ function countOf(
   }
 }
 
-/** What is said of a step that has to wait for the step called `blockedBy`. */
+/**
+ * Returns the name of the parameter at `path`, the last one the way goes through, or `null` where
+ * the way names none.
+ */
+function parameterAt(path: Path): string | null {
+  let name: string | null = null;
+  for (const segment of path) {
+    if (segment.kind === 'parameter') name = segment.name;
+  }
+  return name;
+}
+
+/**
+ * What is said of a step that has to wait for the step called `blockedBy`: that step was refused,
+ * or, where `unset` has it, the parameter `unset` gives for it is not set.
+ */
 function waitingWords(
   steps: readonly DocumentStepView[],
   blockedBy: string,
-  incomplete: boolean,
+  unset: ReadonlyMap<string, string | null>,
 ): string {
   const which = stepWords(steps, blockedBy);
-  return incomplete
-    ? `Not run: ${which} still has something to be picked.`
-    : `Not run: ${which} was refused.`;
+  if (!unset.has(blockedBy)) return `Not run: ${which} was refused.`;
+  const parameter = unset.get(blockedBy) ?? null;
+  return parameter === null
+    ? `Not run: an argument of ${which} is not set.`
+    : `Not run: parameter \`${parameter}\` of ${which} is not set.`;
 }
 
-/** What is said of a step with something still to be picked. */
-const STILL_TO_PICK = 'Something in this step is still to be picked.';
+/** What is said of a step whose parameter `parameter` is not set, or one whose place names none. */
+function notSetWords(parameter: string | null): string {
+  return parameter === null
+    ? 'An argument of the step is not set.'
+    : `Parameter \`${parameter}\` is not set.`;
+}
 
 /**
  * Prepares what the engine reported of the document whose steps are `steps`, for display. The
@@ -290,7 +311,8 @@ const STILL_TO_PICK = 'Something in this step is still to be picked.';
 export function prepareRun(steps: readonly DocumentStepView[], run: RunView): PreparedRun {
   const source: Frame = run.source;
   let before = source;
-  const incomplete = new Set<string>();
+  // The parameter that is not set in each incomplete step, by the step's identifier.
+  const incomplete = new Map<string, string | null>();
   const prepared: PreparedStep[] = [];
   for (const [index, report] of run.steps.entries()) {
     const base = {
@@ -327,29 +349,27 @@ export function prepareRun(steps: readonly DocumentStepView[], run: RunView): Pr
           problemAt: wayOf(outcome.place),
         };
         break;
-      case 'incomplete':
-        incomplete.add(report.id);
+      case 'incomplete': {
+        const unset = parameterAt(wayOf(outcome.place));
+        incomplete.set(report.id, unset);
         result = {
           ...base,
           status: 'incomplete',
           after: before,
           changes: [],
-          problem: STILL_TO_PICK,
+          problem: notSetWords(unset),
           problemParts: [],
           problemAt: wayOf(outcome.place),
         };
         break;
+      }
       case 'notRun':
         result = {
           ...base,
           status: 'notRun',
           after: before,
           changes: [],
-          problem: waitingWords(
-            steps.slice(0, index),
-            outcome.blockedBy,
-            incomplete.has(outcome.blockedBy),
-          ),
+          problem: waitingWords(steps.slice(0, index), outcome.blockedBy, incomplete),
           problemParts: [],
           problemAt: null,
         };
@@ -494,15 +514,15 @@ export type RowsDisplay =
 export function rowsFailure(kind: ErrorKind, message: string, step: PreparedStep | null): string {
   switch (kind) {
     case 'noSuchStep':
-      return 'This step is not in the document yet.';
+      return 'The selected step is not in the step document yet.';
     case 'notRun':
       return step?.problem ?? 'Not run: a step before it was refused.';
     case 'refused':
-      return step?.problem ?? 'This step was refused.';
+      return step?.problem ?? 'The selected step was refused.';
     case 'limit':
-      return 'There are more rows than a preview holds.';
+      return 'There are more rows than the preview can show.';
     case 'stale':
-      return 'The steps changed; this will be asked again.';
+      return 'The steps changed; the rows are asked for again.';
     case 'unknownName':
     case 'failed':
     case 'engineStopped':

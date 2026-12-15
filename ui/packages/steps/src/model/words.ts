@@ -220,7 +220,7 @@ export function fieldInsertion(test: TestView): FieldInsertion | null {
   if (!actionsOf('chainStart').add) return null;
   return {
     label:
-      test.column === null ? 'Add a method after the field' : `Add a method after ${test.column}`,
+      test.column === null ? 'Add a method after the column' : `Add a method after ${test.column}`,
     at: 0,
   };
 }

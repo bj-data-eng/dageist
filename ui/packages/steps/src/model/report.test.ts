@@ -297,15 +297,15 @@ describe('a refusal', () => {
     });
   });
 
-  it('shows the class before each link, which the walk gives where no dtype is built, worded as a class', () => {
+  it('shows the dtype the walk gives before each method where no dtype is built', () => {
     const refusedChain = stepOf(run, 'total').chains.get(pathKey(COLUMN));
 
-    // The sum of a text column: the walk puts the sum after a value of the class String.
+    // The sum of a string column: the walk puts the sum after a value of dtype String.
     expect(refusedChain?.places[0]).toEqual(selectAfter('String', 'many'));
-    expect(linkHint(refusedChain, 0)).toBe('after a value of the class String');
+    expect(linkHint(refusedChain, 0)).toBe('after a value of dtype String');
   });
 
-  it('says a struct by the fields the walk gives it, not by the class the tables measured', () => {
+  it('says a Struct by the fields the walk gives it, not by the dtype the tables measured', () => {
     const chain: ChainDtypes = {
       source: null,
       links: [],
@@ -321,10 +321,10 @@ describe('a refusal', () => {
       ],
     };
     expect(linkHint(chain, 0)).toBe(
-      'after a value of the class Struct(document_id: String, count: UInt32)',
+      'after a value of dtype Struct(document_id: String, count: UInt32)',
     );
     expect(linkHint({ ...chain, fields: [{ dtype: 'Struct', fields: null }] }, 0)).toBe(
-      'after a value of the class Struct',
+      'after a value of dtype Struct',
     );
   });
 
@@ -385,12 +385,12 @@ describe('what the engine says of why it refused', () => {
   });
 });
 
-describe('a step with something still to be picked', () => {
+describe('a step with a parameter that is not set', () => {
   const run = prepareRun(named('sort', 'later', 'after'), decodeRun(incompleteFixture));
 
-  it('is said to be incomplete, on the way to what is to be picked', () => {
+  it('is said to be incomplete, naming the parameter at the place the report gives', () => {
     expect(run.steps.map((step) => step.status)).toEqual(['valid', 'incomplete', 'notRun']);
-    expect(stepOf(run, 'later').problem).toBe('Something in this step is still to be picked.');
+    expect(stepOf(run, 'later').problem).toBe('Parameter `n` is not set.');
     expect(stepOf(run, 'later').problemAt).toEqual([
       ...COLUMN,
       linkSegment(0),
@@ -411,7 +411,30 @@ describe('a step with something still to be picked', () => {
   });
 
   it('says why the step after it was not run', () => {
-    expect(stepOf(run, 'after').problem).toBe('Not run: step 2 still has something to be picked.');
+    expect(stepOf(run, 'after').problem).toBe('Not run: parameter `n` of step 2 is not set.');
+  });
+});
+
+describe('a step that is incomplete at a place that names no parameter', () => {
+  const incomplete = decodeRun(incompleteFixture);
+  const run = prepareRun(named('sort', 'later', 'after'), {
+    ...incomplete,
+    steps: incomplete.steps.map((step) =>
+      step.outcome.status === 'incomplete'
+        ? {
+            ...step,
+            outcome: { ...step.outcome, place: { ...step.outcome.place, path: [] } },
+          }
+        : step,
+    ),
+  });
+
+  it('is said to have an argument that is not set', () => {
+    expect(stepOf(run, 'later').problem).toBe('An argument of the step is not set.');
+  });
+
+  it('says of the step after it that an argument of the step is not set', () => {
+    expect(stepOf(run, 'after').problem).toBe('Not run: an argument of step 2 is not set.');
   });
 });
 
@@ -437,13 +460,13 @@ describe('the words for a step that has no rows', () => {
 
   it('follow the kind of the failure, not its text', () => {
     expect(rowsFailure('noSuchStep', 'there is no step "x"', null)).toBe(
-      'This step is not in the document yet.',
+      'The selected step is not in the step document yet.',
     );
     expect(rowsFailure('limit', 'a preview holds at most 1000 rows', null)).toBe(
-      'There are more rows than a preview holds.',
+      'There are more rows than the preview can show.',
     );
     expect(rowsFailure('stale', 'the document is at revision 3', null)).toBe(
-      'The steps changed; this will be asked again.',
+      'The steps changed; the rows are asked for again.',
     );
   });
 
@@ -452,7 +475,9 @@ describe('the words for a step that has no rows', () => {
 
     expect(rowsFailure('refused', 'previewing the rows: …', refusedStep)).toBe('the reason');
     expect(rowsFailure('notRun', 'previewing the rows: …', refusedStep)).toBe('the reason');
-    expect(rowsFailure('refused', 'previewing the rows: …', null)).toBe('This step was refused.');
+    expect(rowsFailure('refused', 'previewing the rows: …', null)).toBe(
+      'The selected step was refused.',
+    );
   });
 
   it('keep the message of a failure that has no kind of its own', () => {
@@ -520,7 +545,7 @@ describe('what the editor says of a step beside its row', () => {
     expect(sayingOf(stepOf(prepared, 'pivot'))).toEqual({ says: 'rows' });
   });
 
-  it('is what is the matter, for a step Polars refused, and for a step with something still to be picked', () => {
+  it('is what is the matter, for a step Polars refused, and for a step with a parameter not set', () => {
     expect(sayingOf(stepOf(refusedRun, 'total'))).toEqual({
       says: 'problem',
       lines: [
@@ -532,18 +557,18 @@ describe('what the editor says of a step beside its row', () => {
     });
     expect(sayingOf(stepOf(incompleteRun, 'later'))).toEqual({
       says: 'problem',
-      lines: [said('Something in this step is still to be picked.')],
+      lines: [said('Parameter `n` is not set.')],
     });
   });
 
-  it('is that a step before it was refused, or has something to be picked, for a step that was not run', () => {
+  it('is that a step before it was refused, or has a parameter not set, for a step that was not run', () => {
     expect(sayingOf(stepOf(refusedRun, 'after'))).toEqual({
       says: 'problem',
       lines: [said('Not run: step 2 was refused.')],
     });
     expect(sayingOf(stepOf(incompleteRun, 'after'))).toEqual({
       says: 'problem',
-      lines: [said('Not run: step 2 still has something to be picked.')],
+      lines: [said('Not run: parameter `n` of step 2 is not set.')],
     });
   });
 

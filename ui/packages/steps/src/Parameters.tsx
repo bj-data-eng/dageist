@@ -204,14 +204,14 @@ export function FlagDrawing({
   };
   return (
     <Slot
-      label={value === null ? 'true or false' : String(value)}
+      label={value === null ? 'Boolean' : String(value)}
       tone="value"
       look={value === null ? 'none' : 'plain'}
       wrong={value === null}
       names={names ?? false}
       openNow={useIsFresh(openId)}
       describedAs={describedAs}
-      placeholder="Search"
+      placeholder="Search true and false"
       offers={(typed) => [
         titled(
           null,
@@ -249,7 +249,7 @@ export function FieldDrawing({
       names={names ?? false}
       openNow={useIsFresh(openId)}
       describedAs={describedAs}
-      placeholder="Search"
+      placeholder="Search the fields of the Struct"
       offers={(typed) => [
         titled(
           null,
@@ -291,7 +291,7 @@ export function ChoiceDrawing({
       names={names ?? false}
       openNow={useIsFresh(openId)}
       describedAs={describedAs}
-      placeholder="Search"
+      placeholder="Search the choices"
       offers={(typed) => [
         titled(
           null,
@@ -328,19 +328,19 @@ export function ColumnDrawing({
   const fieldHint = useFieldHint();
   const column = value === null ? null : findColumn(frame, value);
   const fields = (typed: string): OfferGroup => {
-    return counted('Fields', fieldOffers(frame, typed, anyField(onChange)));
+    return counted('Columns', fieldOffers(frame, typed, anyField(onChange)));
   };
   return (
     <Hint lines={fieldHint(column)} code={false}>
       <Slot
-        label={value === null || value === '' ? 'field' : value}
+        label={value === null || value === '' ? 'column' : value}
         tone={value === null || value === '' ? 'value' : 'column'}
         look={value === null || value === '' ? 'none' : 'plain'}
         wrong={value === null || column === null}
         names={names ?? false}
         openNow={useIsFresh(openId)}
         describedAs={describedAs}
-        placeholder="Search the fields"
+        placeholder="Search the columns"
         offers={(typed) => [fields(typed)]}
       />
     </Hint>
@@ -432,7 +432,7 @@ function ColumnsDrawing({
           entryWrap={DraggableField}
           empty={empty}
           describedAs={describedAs}
-          placeholder="Search the fields"
+          placeholder="Search the columns"
           wide={wide}
           openNow={useIsFresh(openId)}
           onOpenChange={(open) => {
@@ -443,7 +443,7 @@ function ColumnsDrawing({
           offers={(typed) => [
             {
               ...counted(
-                'Fields',
+                'Columns',
                 fieldOffers(frame, typed, {
                   reasonFor,
                   chosen: names,
@@ -564,13 +564,13 @@ function typedInto(type: LiteralType): TypedKind {
 
 /** What the search box says for each type of literal. */
 const LITERAL_PLACEHOLDERS: Readonly<Record<LiteralType, string>> = {
-  integer: 'Type a whole number',
-  float: 'Type a number',
-  string: 'Type text',
-  date: 'Type a date, such as 2026-03-10',
-  any: 'Type a number, text, True or False',
+  integer: 'Type an integer',
+  float: 'Type a float',
+  string: 'Type a string',
+  date: 'Type a Date, such as 2026-03-10',
+  any: 'Type an integer, float, string, True or False',
   anyorlist: 'Type a value, or a list such as [1, 2]',
-  duration: 'Type a duration, such as 1mo',
+  duration: 'Type a duration string, such as 1mo',
   pattern: 'Type a pattern, such as [aeiou]',
   timeZone: 'Type a time zone, such as Europe/Berlin',
   path: 'Type a path',
@@ -578,11 +578,11 @@ const LITERAL_PLACEHOLDERS: Readonly<Record<LiteralType, string>> = {
 
 /** What is waiting to be typed, for each type of literal. */
 const LITERAL_WAITING: Readonly<Record<LiteralType, string>> = {
-  integer: 'whole number',
-  float: 'number',
-  string: 'text',
-  date: 'date',
-  any: 'number, text or flag',
+  integer: 'integer',
+  float: 'float',
+  string: 'string',
+  date: 'Date',
+  any: 'integer, float, string or Boolean',
   anyorlist: 'value or list',
   duration: 'duration',
   pattern: 'pattern',
@@ -893,7 +893,7 @@ function ManyDrawing({ parameter, argument, path, around }: ListProps): React.JS
       <ColumnsDrawing
         frame={around.frame}
         names={names}
-        empty="field"
+        empty="column"
         describedAs={describe(parameter)}
         openId={freshKey(step.id, path)}
         list={`fields:${step.id}:${pathKey(path)}`}
@@ -975,7 +975,7 @@ function ManyDrawing({ parameter, argument, path, around }: ListProps): React.JS
         tone="ink"
         look="plain"
         waits
-        describedAs={`Add one to ${parameter.shown}`}
+        describedAs={`Add an item to ${parameter.shown}`}
         onPress={() => {
           fresh.mark(open(items.length));
           // An expression with nothing picked is in the document; any other kind waits for its value.
@@ -1012,8 +1012,8 @@ function FormSlot({
       label={formName(formOf(argument))}
       tone="ink"
       look="plain"
-      describedAs={`${describe(parameter)}, which form it holds`}
-      placeholder="Search"
+      describedAs={`${describe(parameter)}: one dtype for every column, or a dtype for each column`}
+      placeholder="Search the forms"
       offers={(typed) => [
         titled(
           null,
@@ -1146,7 +1146,7 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
               remove={
                 entryActions.remove
                   ? {
-                      label: 'Remove this entry',
+                      label: `Remove entry ${String(at + 1)} of ${parameter.shown}`,
                       onPress: () => {
                         void edits.removeEntry(keyPath);
                       },
@@ -1160,7 +1160,7 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
                 parameter={parameter}
                 argument={entry.key}
                 path={keyPath}
-                describedAs={`${described}, the name`}
+                describedAs={`${described}, key of entry ${String(at + 1)}`}
                 around={around}
                 names
                 openId={freshKey(step.id, keyPath)}
@@ -1174,7 +1174,7 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
                 parameter={parameter}
                 argument={entry.value}
                 path={valuePath}
-                describedAs={`${described}, what it holds`}
+                describedAs={`${described}, value of entry ${String(at + 1)}`}
                 around={around}
                 onSet={(request) => {
                   void edits.setArgument(valuePath, request);
@@ -1193,7 +1193,7 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
             // One sent stays until the engine answers, since the document may yet take it.
             entryActions.remove && entry.state !== 'sending'
               ? {
-                  label: 'Remove this entry',
+                  label: `Remove entry ${String(entries.length + at + 1)} of ${parameter.shown}`,
                   onPress: () => {
                     change((before) => dropEntry(before, entry.id));
                   },
@@ -1207,7 +1207,7 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
             parameter={parameter}
             argument={waitingArgument(entry.key)}
             path={null}
-            describedAs={`${described}, the name`}
+            describedAs={`${described}, key of entry ${String(entries.length + at + 1)}`}
             around={around}
             names
             openId={freshKey(step.id, under(path, keySegment(entries.length + at)))}
@@ -1221,7 +1221,7 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
             parameter={parameter}
             argument={waitingArgument(entry.value)}
             path={null}
-            describedAs={`${described}, what it holds`}
+            describedAs={`${described}, value of entry ${String(entries.length + at + 1)}`}
             around={around}
             onSet={(request) => {
               pick(entry.id, 'value', request);
@@ -1234,7 +1234,7 @@ function PairsDrawing({ parameter, argument, path, around }: ListProps): React.J
         tone="ink"
         look="plain"
         waits
-        describedAs={`Add one to ${parameter.shown}`}
+        describedAs={`Add an entry to ${parameter.shown}`}
         onPress={() => {
           fresh.mark(freshKey(step.id, under(path, keySegment(entries.length + waiting.length))));
           change(beginEntry);
@@ -1291,7 +1291,7 @@ function EachControl({
     <span className="font-sans text-xs text-wrong">
       {control.shape === 'perItem' && control.each === 'none'
         ? control.why
-        : `${parameter.shown} is not drawn here`}
+        : `the editor does not draw ${parameter.shown} for each item`}
     </span>
   );
 }
@@ -1309,6 +1309,8 @@ function heldWord(argument: ArgumentView | undefined): string {
 function EachDrawing({ parameter, argument, path, around }: ListProps): React.JSX.Element {
   const edits = useStepEdits();
   const { kind, shape } = parameter;
+  // The parameter whose items this one holds a value for.
+  const of = shape.shape === 'perItem' ? shape.of : parameter.shown;
   const items = shape.shape === 'perItem' ? around.items(shape.of) : [];
   // The path of the call the parameter is of: the way to the parameter, without it.
   const callPath = path.slice(0, -1);
@@ -1364,17 +1366,17 @@ function EachDrawing({ parameter, argument, path, around }: ListProps): React.JS
   return (
     <ManySlot
       entries={entries}
-      empty="no fields"
+      empty={`no items of ${of}`}
       describedAs={describe(parameter)}
-      placeholder="Search"
+      placeholder={`Search the items of ${of}`}
       wide
       offers={(typed): OfferGroup[] => [
         titled(
-          `${parameter.shown} for every one`,
+          `${parameter.shown} for every item of ${of}`,
           all.filter((row) => matches(typed, row.label)),
         ),
         counted(
-          'One for each',
+          `${parameter.shown} for each item of ${of}`,
           items
             .map((item, index) => ({ item, index }))
             .filter(({ item }) => matches(typed, item))
@@ -1525,7 +1527,7 @@ export function optionOffers(
   engine: Asked<ReadonlyMap<string, PreparedOption>>,
 ): OfferGroup {
   return counted(
-    'Options',
+    'Parameters',
     parameters
       .filter((parameter) => matches(typed, parameter.shown, parameter.hint, parameter.name))
       .map((parameter) => {

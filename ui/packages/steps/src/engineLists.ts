@@ -28,7 +28,7 @@ import { listsOf } from './model/words';
 const WAITING = 'waiting for the engine';
 
 /** What a list says where the place it would ask about is not known yet. */
-const NOT_KNOWN = 'the engine has not reported on this yet';
+const NOT_KNOWN = 'the engine has not reported on the position in the expression yet';
 
 /** Returns one row that says why the list has no offers, for a list that has none to show. */
 function saying(label: string, reason: string): Offer {
@@ -85,7 +85,7 @@ export function verdictOn(asked: Asked<Fits>, candidate: CandidateRequest): Verd
 
 /** What a call says of where a chain may end, as a few words for its row, or none. */
 function endNote(offered: PreparedOffer): string {
-  return offered.ends.kind === 'refused' ? 'cannot end here' : '';
+  return offered.ends.kind === 'refused' ? 'cannot be the last method of the expression' : '';
 }
 
 /** Returns the note of a row for `offered`: its hint, and where it leaves the chain. */
@@ -227,7 +227,7 @@ export function inputGroup(rows: CandidateRows): OfferGroup {
 /** Returns the rows that offer the fields of the rows, each with its dtype and why the engine does not take it, if it does not. */
 export function fieldGroup(rows: CandidateRows): OfferGroup {
   return counted(
-    'Fields',
+    'Columns',
     fieldOffers(rows.frame, rows.typed, {
       ...anyField(rows.onField),
       reasonFor: (dtype) => verdictOn(rows.fits.listed, { kind: 'field', dtype }).reason,
@@ -289,7 +289,7 @@ export function startFunctions(
 }
 
 /** What the group of functions that hold the chain so far is headed. */
-const WRAPS_TITLE = 'Put the chain in a function';
+const WRAPS_TITLE = 'Pass the expression to a function';
 
 /**
  * Returns the group of functions the engine says may hold the chain so far as their first value,

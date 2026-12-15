@@ -301,11 +301,11 @@ describe('what the editor says of a step in each state', () => {
 describe('what the rows list says when the host gives no rows', () => {
   it('is words for every kind of failure the host reports', () => {
     const words = {
-      noSuchStep: 'This step is not in the document yet.',
+      noSuchStep: 'The selected step is not in the step document yet.',
       notRun: 'Not run: a step before it was refused.',
-      refused: 'This step was refused.',
-      limit: 'There are more rows than a preview holds.',
-      stale: 'The steps changed; this will be asked again.',
+      refused: 'The selected step was refused.',
+      limit: 'There are more rows than the preview can show.',
+      stale: 'The steps changed; the rows are asked for again.',
       unknownName: 'the host’s own words',
       failed: 'the host’s own words',
       engineStopped: 'the host’s own words',

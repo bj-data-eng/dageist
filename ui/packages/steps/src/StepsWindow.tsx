@@ -92,7 +92,7 @@ function Body({
       mark="ƒx"
       title={`Steps · ${name}`}
       details={[
-        'Click a word to change it. The list it opens also adds after the thing the word names, or removes it. Drag a step by its number.',
+        'Click a step, method or argument to change it; its list also adds one after it or removes it. Drag a step by its number to move it.',
       ]}
     >
       <div className="flex min-h-0 flex-1">

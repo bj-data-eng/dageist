@@ -203,7 +203,7 @@ export function ValueSlot({
     const chain = offer(
       '…',
       'function',
-      'a chain of its own',
+      'an expression of its own',
       () => {
         onSet(HOLE);
         if (openId !== undefined) fresh.mark(openId);
@@ -288,7 +288,7 @@ export function ValueSlot({
         remove={
           actions.remove && onRemove !== undefined
             ? {
-                label: 'Remove this one',
+                label: `Remove ${shown.label}`,
                 onPress: onRemove,
               }
             : null
@@ -381,7 +381,7 @@ function TestBlocks({ test, path, frame, remove, add }: TestBlocksProps): React.
       >
         <Hint lines={fieldHint(column)} code={false}>
           <Slot
-            label={test.column ?? 'field'}
+            label={test.column ?? 'column'}
             tone={test.column === null ? 'value' : 'column'}
             look={test.column === null ? 'none' : 'plain'}
             wrong={
@@ -389,11 +389,11 @@ function TestBlocks({ test, path, frame, remove, add }: TestBlocksProps): React.
             }
             openNow={fresh.id === `${step.id}:${pathKey(path)}`}
             names
-            describedAs="The field that is compared"
-            placeholder="Search the fields"
+            describedAs="The column that is compared"
+            placeholder="Search the columns"
             offers={(typed) => [
               counted(
-                'Fields',
+                'Columns',
                 fieldOffers(
                   frame,
                   typed,
@@ -454,7 +454,7 @@ function TestBlocks({ test, path, frame, remove, add }: TestBlocksProps): React.
           frame={frame}
           label={
             test.column === null
-              ? 'The value it is compared with'
+              ? 'The value the column is compared with'
               : `Value compared with ${test.column}`
           }
           positions={positions.length === 0 ? null : positions}
@@ -485,7 +485,7 @@ interface ConditionProps {
 function lineOffers(typed: string, onKind: (kind: LineKind) => void): OfferGroup[] {
   return [
     titled(
-      'Add a line',
+      'Add a predicate',
       lineChoices()
         .map((choice) => {
           const group = groupOfKind(choice.kind);
@@ -566,7 +566,7 @@ function useLineAdding(listPath: Path, lines: ArgumentView | undefined): LineAdd
       adding === null ? null : (
         <Popover anchor={adding.anchor} onDismiss={closeList}>
           <OfferList
-            placeholder="Search"
+            placeholder="Search the predicates to add"
             groups={(typed) =>
               lineOffers(typed, (kind) => {
                 add(kind, adding.at);
@@ -601,10 +601,10 @@ function GroupWordSlot({ word, tone, onPick, more }: GroupWordProps): React.JSX.
       look="plain"
       names
       describedAs={`${wording.text}: ${wording.hint}`}
-      placeholder="Search"
+      placeholder="Search all of and any of"
       offers={(typed) => [
         titled(
-          'The lines below',
+          'The predicates below',
           GROUP_WORDS.map((held) => ({ held, shown: groupWording(held) }))
             .filter(({ shown }) => matches(typed, shown.text, shown.hint))
             .map(({ held, shown }) =>
@@ -669,13 +669,16 @@ function LineItems({
           else void edits.removeItem(itemPath);
         };
         const remove = lineActions.remove
-          ? { label: 'Remove this line', onPress: removeLine }
+          ? { label: `Remove predicate ${String(at + 1)}`, onPress: removeLine }
           : null;
         const addAfter = (anchor: HTMLElement): void => {
           adding.open(at + 1, anchor);
         };
         const add = lineActions.add
-          ? { label: `Add a line after this one, joined by ${joiner}`, onPress: addAfter }
+          ? {
+              label: `Add a predicate after predicate ${String(at + 1)}, joined by ${joiner}`,
+              onPress: addAfter,
+            }
           : null;
         switch (drawing.drawn) {
           case 'chain':
@@ -765,10 +768,14 @@ function GroupLine({
       <Piece
         remove={
           headActions.remove
-            ? { label: `Remove this ${wording.text} group`, onPress: onRemove }
+            ? { label: `Remove the ${wording.text} group`, onPress: onRemove }
             : null
         }
-        add={headActions.add ? { label: 'Add a line after this group', onPress: onAddAfter } : null}
+        add={
+          headActions.add
+            ? { label: `Add a predicate after the ${wording.text} group`, onPress: onAddAfter }
+            : null
+        }
       >
         <span ref={setHead}>
           <GroupWordSlot
@@ -777,9 +784,9 @@ function GroupLine({
             onPick={pick}
             more={[
               offer(
-                `Add a line to ${wording.text}`,
+                `Add a predicate to ${wording.text}`,
                 'ink',
-                'at the top of its lines',
+                'as its first predicate',
                 () => {
                   if (head !== null) adding.open(0, head);
                 },
@@ -788,7 +795,7 @@ function GroupLine({
               offer(
                 'Take the group apart',
                 'ink',
-                'its lines join the lines this group is one of',
+                'its predicates join the predicates around the group',
                 () => {
                   void edits.ungroupItem(path);
                 },
@@ -866,8 +873,8 @@ export function ConditionBlocks({
       tone="value"
       look="none"
       wrong
-      describedAs="The condition: nothing is picked yet"
-      placeholder="Search"
+      describedAs="The condition is not set"
+      placeholder="Search the kinds of condition"
       offers={(typed) => [
         titled(
           'A list of comparisons',
@@ -886,12 +893,12 @@ export function ConditionBlocks({
             .filter((row) => matches(typed, row.label, row.note)),
         ),
         titled(
-          'A chain',
+          'An expression',
           [
             offer(
               '…',
               'function',
-              'a chain of its own, ending in a comparison',
+              'an expression of its own, ending in a comparison',
               () => {
                 adding.add('chain', 0);
               },
@@ -908,7 +915,7 @@ export function ConditionBlocks({
         add={
           headActions.add
             ? {
-                label: `Add a line to ${wording.text}`,
+                label: `Add a predicate to ${wording.text}`,
                 onPress: (anchor: HTMLElement) => {
                   adding.open(0, anchor);
                 },
