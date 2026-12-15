@@ -524,7 +524,7 @@ fn only_a_parameter_that_may_be_given_none_has_the_words_for_it() {
 /// The phrases of the "Not" column of `TERMINOLOGY.md` that a hint never holds, with the plural
 /// of each where the noun it turns on is not the last word. "a number" is left out: as "a number
 /// of", which Polars' docstrings write for a count, it names no float.
-const PARAPHRASES: [&str; 44] = [
+const PARAPHRASES: [&str; 46] = [
     "empty value",
     "not a number",
     "whole number",
@@ -545,6 +545,7 @@ const PARAPHRASES: [&str; 44] = [
     "values of several parts",
     "the dtype two values meet in",
     "field for a frame's column",
+    "fields for a frame's column",
     "place an expression stands",
     "places an expression stands",
     "method that gives one value",
@@ -565,6 +566,7 @@ const PARAPHRASES: [&str; 44] = [
     "runs the rows",
     "both its engines",
     "clock read twice",
+    "clocks read twice",
     "clock never read",
     "clocks never read",
     "below nothing",
