@@ -46,14 +46,14 @@ export const census = decodeCensus(censusFixture);
 export const grid = decodeGrid(gridFixture);
 const node = decodeNode(nodeInputsFixture);
 
-/** What an expression begins with, and which positions of the grid that first call leads to. */
+/** What an expression begins with, and which positions of the grid it leads to. */
 export interface Start {
   readonly kind: StartKind;
   readonly name: string;
   readonly expression: ExpressionView;
   /**
-   * Whether the position right after the first call is `after`: a value of this class and shape, or
-   * a condition.
+   * Whether the position right after what the expression begins with is `after`: a value of this
+   * class and shape, or a condition.
    */
   readonly leads: (after: AfterView) => boolean;
 }
@@ -71,9 +71,9 @@ function valueAfter(
 }
 
 /**
- * What the engine parses typed input as, by the kind of first call it makes: the parsings the host
- * wrote for an integer, for a float, for a string, a date, a Boolean and a list, each with the
- * class of dtype the engine gave it and the string typed to make it.
+ * What the engine parses typed input as, by the kind it makes an expression begin with: the
+ * parsings the host wrote for an integer, for a float, for a string, a date, a Boolean and a list,
+ * each with the class of dtype the engine gave it and the string typed to make it.
  */
 const TYPED: ReadonlyMap<
   StartKind,
@@ -81,7 +81,8 @@ const TYPED: ReadonlyMap<
 > = typedReadings();
 
 /**
- * Reads the parsings of every `typed-*.json` the host wrote, by the kind of first call each makes.
+ * Reads the parsings of every `typed-*.json` the host wrote, by the kind each makes an expression
+ * begin with.
  */
 function typedReadings(): ReadonlyMap<
   StartKind,
@@ -108,7 +109,7 @@ function typedReadings(): ReadonlyMap<
   return made;
 }
 
-/** Returns the kind of first call a numeric, string, Boolean or list literal makes. */
+/** Returns the kind a numeric, string, Boolean or list literal makes an expression begin with. */
 function typedStartOf(literal: LiteralView): StartKind {
   switch (literal.kind) {
     case 'integer':
@@ -144,7 +145,8 @@ function argumentOf(literal: LiteralView): ArgumentView {
 }
 
 /**
- * Returns the first call that holds what was typed as `kind` parses, which the host's parsings say.
+ * Returns what an expression begins with that holds what was typed as `kind` parses, which the
+ * host's parsings say.
  */
 function typedStart(kind: StartKind): Start {
   const found = TYPED.get(kind);
@@ -179,7 +181,8 @@ export const FUNCTIONS = [...catalogue.entries.values()].filter(
 );
 
 /**
- * Every kind of first call the editor has, as an expression that holds nothing but the first call.
+ * Every kind of what an expression begins with that the editor has, as an expression with no
+ * method after it.
  */
 export const STARTS: readonly Start[] = [
   {
@@ -261,8 +264,8 @@ export function undrawnKind(parameter: ParameterView): string {
 }
 
 /**
- * Runs the model's functions for every cell of `grid`, every first call that leads to it and
- * every entry allowed there, and returns the gaps it found.
+ * Runs the model's functions for every cell of `grid`, everything an expression begins with that
+ * leads to it and every entry allowed there, and returns the gaps it found.
  */
 export function findGaps(
   over: Grid,
@@ -311,7 +314,8 @@ export function findGaps(
         startOffers(using, view).flatMap((row) => (row.stoppedBy === null ? [row.id] : [])),
       );
 
-      // Every first call that leads here must have a way to add what the engine allows after it.
+      // Whatever an expression begins with that leads here must have a way to add what the engine
+      // allows after it.
       const leading = after.kind === 'start' ? [] : starts.filter((start) => start.leads(after));
       for (const start of leading) {
         if (!actionsOfSlot(valueDrawing(start.expression, true), false).add) {
@@ -369,8 +373,9 @@ export function findGaps(
 
 /**
  * Returns the gaps found that `declared` lacks, and the gaps declared that were not found, by cover
- * key. The grid finds the gaps of an entry, a position, a first call, a parameter and a kind of
- * parameter; the other kinds are found by the tests that name them in `FOUND_BY`.
+ * key. The grid finds the gaps of an entry, a position, what an expression begins with, a
+ * parameter and a kind of parameter; the other kinds are found by the tests that name them in
+ * `FOUND_BY`.
  */
 export function compare(
   discovered: Found,

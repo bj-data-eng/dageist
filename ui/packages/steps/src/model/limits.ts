@@ -1,17 +1,17 @@
 /**
  * @file The one list of what the step editor does not yet express of what the engine allows. Each
- * declared gap names what it covers, an entry, a position, a first call, a parameter, a step, a
- * parameter of a step, an expression the walk gives no context, a kind of literal, or something a
- * document or a report holds that the editor does not show, and says why. Three tests find the
- * gaps, each of the kinds that `FOUND_BY` names for it, and fail on a gap that is found and not
- * declared, and on a gap that is declared and not found. The grid test runs the model's functions
- * for every position the engine was asked about; the census test holds every variant the host lists
- * against what the editor can draw; and the corpus test rebuilds every part of every document the
- * engine made, and finds the steps, the parameters of steps and the expressions without a context
- * that the grid does not reach. The corpus test accepts any gap declared of a kind another test
- * finds, for a part it cannot build: it only names the part. A change of the engine or of the
- * catalogue that adds something the editor cannot draw, or a change of the editor that draws it,
- * changes this list.
+ * declared gap names what it covers, an entry, a position, what an expression begins with, a
+ * parameter, a step, a parameter of a step, an expression the walk gives no context, a kind of
+ * literal, or something a document or a report holds that the editor does not show, and says why.
+ * Three tests find the gaps, each of the kinds that `FOUND_BY` names for it, and fail on a gap that
+ * is found and not declared, and on a gap that is declared and not found. The grid test runs the
+ * model's functions for every position the engine was asked about; the census test holds every
+ * variant the host lists against what the editor can draw; and the corpus test rebuilds every part
+ * of every document the engine made, and finds the steps, the parameters of steps and the
+ * expressions without a context that the grid does not reach. The corpus test accepts any gap
+ * declared of a kind another test finds, for a part it cannot build: it only names the part. A
+ * change of the engine or of the catalogue that adds something the editor cannot draw, or a change
+ * of the editor that draws it, changes this list.
  *
  * A list shows an entry that is declared here as disabled, with the reason, where it lists the
  * entry at all.
@@ -19,7 +19,7 @@
 
 import type { EntryView } from '@dageist/host';
 
-/** The kinds of first call of an expression, for a gap in what can follow a first call. */
+/** The kinds of what an expression begins with, for a gap in what can follow it. */
 export type StartKind =
   /** A column of the rows. */
   | 'field'
@@ -50,7 +50,7 @@ export type Cover =
    */
   | { readonly kind: 'place'; readonly outer: string; readonly nested: string | null }
   /**
-   * The first call of an expression, after which the editor cannot add a method that the engine
+   * What an expression begins with, after which the editor cannot add a method that the engine
    * allows.
    */
   | { readonly kind: 'start'; readonly start: StartKind }

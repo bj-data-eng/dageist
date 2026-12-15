@@ -43,7 +43,7 @@ export function valueSegment(index: number): SegmentView {
   return { kind: 'value', index };
 }
 
-/** The segment that is the first call of an expression. */
+/** The segment that is what an expression begins with. */
 export const START_SEGMENT: SegmentView = { kind: 'start' };
 
 /** The segment that is the method at `index` of an expression. */
@@ -192,7 +192,7 @@ export function expressionOf(argument: ArgumentView | undefined): ExpressionView
  * out.
  */
 export type Shape =
-  /** No value is picked: its first call is a hole and no method follows. */
+  /** No value is picked: the expression begins with a hole and no method follows. */
   | { readonly kind: 'unset' }
   /** A column alone. */
   | { readonly kind: 'column'; readonly name: string }

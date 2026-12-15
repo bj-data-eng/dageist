@@ -129,7 +129,7 @@ describe('the head of a step with none written for it', () => {
     expect(headOf('LazyFrame.drop', 'columns')).toEqual(['-:columns']);
   });
 
-  it('draws what the engine’s first call gave a value that Polars has no default for', () => {
+  it('draws a parameter that Polars has no default for, which the engine gave a value when it added the step', () => {
     expect(headOf('LazyFrame.drop', 'columns')).toEqual(['-:columns']);
     expect(headOf('LazyFrame.fill_null', 'strategy')).toEqual(['strategy:strategy']);
     expect(headOf('LazyFrame.fill_null', 'value', 'strategy')).toEqual([

@@ -924,8 +924,8 @@ function Row({
         }
       : null,
   );
-  // The form each step is added in, asked of the engine while the list of steps is open, to change
-  // this step into another, or to add one after it.
+  // The entries of the steps that can be added, asked of the engine while the list of steps is
+  // open, to change this step into another, or to add one after it.
   const changeStarts = useStepStarts(list.open, frame, node);
   const addStarts = useStepStarts(adding !== null, result.after, node);
   const parameters = stepOptionParameters(catalogue, call.entry);

@@ -59,8 +59,8 @@ export function literalExpression(literal: LiteralView): ValueRequest {
 }
 
 /**
- * Returns the first call of an expression that begins with `literal`, as an edit puts it where the
- * first call was.
+ * Returns the request that makes an expression begin with `literal`, which an edit puts in place of
+ * what the expression began with.
  */
 export function literalStart(literal: LiteralView): StartRequest {
   return { kind: 'literal', literal: literalOf(literal) };

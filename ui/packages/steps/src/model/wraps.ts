@@ -1,9 +1,9 @@
 /**
  * @file Where an expression is put inside a function, decided from the index the list of methods
  * was opened at and what the engine reported of it. The list that adds a method after a part is
- * opened at an index among the methods of an expression: the expression so far is the first call
- * and the methods before that index, and wrapping it makes the function the first call with that
- * expression as its first value, the methods after the index carrying on after the function.
+ * opened at an index among the methods of an expression: the expression so far is what it begins
+ * with and the methods before that index, and wrapping it makes the function the first call with
+ * that expression as its first value, the methods after the index carrying on after the function.
  * Which functions may hold it, and why the others may not, is the engine's to say: this asks it
  * and only reads what it answers.
  */
@@ -16,9 +16,9 @@ import { placeRequest } from './place';
 
 /**
  * Returns the way to the last part of the expression so far where a method would be added at `at`,
- * the index among the methods of the expression at `path`: the method before that index, or the
- * first call where it is the first. It is the location a wrap is made at, which the engine reads
- * as the end of the expression to put inside the function.
+ * the index among the methods of the expression at `path`: the method before that index, or what
+ * the expression begins with where it is the first. It is the location a wrap is made at, which
+ * the engine reads as the end of the expression to put inside the function.
  */
 export function wrapPlaceOf(path: Path, at: number): Path {
   return under(path, at === 0 ? START_SEGMENT : linkSegment(at - 1));

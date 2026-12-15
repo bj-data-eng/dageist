@@ -250,7 +250,7 @@ describe('a test of a condition', () => {
     });
   });
 
-  it('is not a test when more than one method follows the first call or the method is not a comparison', () => {
+  it('is not a test when more than one method follows what the expression begins with or the method is not a comparison', () => {
     const eq: CallView = { entry: 'Expr.eq', arguments: [] };
     const start: StartView = { kind: 'call', call: col('owner') };
 
@@ -261,7 +261,7 @@ describe('a test of a condition', () => {
     ).toBeNull();
   });
 
-  it('is not a test when the comparison holds an argument other than `other`, or the first call is not a column', () => {
+  it('is not a test when the comparison holds an argument other than `other`, or the expression does not begin with a column', () => {
     const odd: CallView = {
       entry: 'Expr.eq',
       arguments: [{ parameter: 'mystery', value: { kind: 'integer', shown: '1' } }],

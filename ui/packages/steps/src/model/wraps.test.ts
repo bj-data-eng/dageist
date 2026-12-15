@@ -24,7 +24,7 @@ const IN_CONDITION: OfferPlaceView = {
 describe('where an expression is wrapped', () => {
   const chain = [parameterSegment('exprs'), { kind: 'item', index: 0 } as const];
 
-  it('is the first call where the list of methods was opened before the first method', () => {
+  it('is what the expression begins with where the list of methods was opened before the first method', () => {
     expect(wrapPlaceOf(chain, 0)).toEqual([...chain, START_SEGMENT]);
   });
 

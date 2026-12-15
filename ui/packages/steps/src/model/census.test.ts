@@ -32,8 +32,9 @@ function plus<Name extends ListName>(
 }
 
 describe('the census the host wrote', () => {
-  it('lists the kinds of first call, of parameter and of option, the classes of dtype, the causes and rules of a refusal, the states of a step and the kinds of input and of value', () => {
-    // Each kind of first call: a column, a connected value and list, a hole, five kinds of literal.
+  it('lists the kinds of what an expression begins with, of parameter and of option, the classes of dtype, the causes and rules of a refusal, the states of a step and the kinds of input and of value', () => {
+    // Each kind of what an expression begins with: a column, a connected value and list, a hole,
+    // five kinds of literal.
     const starts = new Set(census.starts.map((start) => start.kind));
     expect(starts).toEqual(
       new Set(['field', 'connectedValue', 'connectedList', 'hole', 'typed', 'function']),
@@ -118,7 +119,7 @@ describe('the census the host wrote', () => {
 });
 
 describe('a variant the census gains that the editor lacks', () => {
-  it('is refused by the host’s decoder where it is a kind of first call the contract does not name', () => {
+  it('is refused by the host’s decoder where it is a kind of what an expression begins with that the contract does not name', () => {
     const odd = { ...census, starts: [...census.starts, { kind: 'dateTime' }] };
 
     expect(() => decodeCensus(odd)).toThrow(DecodeError);

@@ -85,7 +85,7 @@ describe('the corpus the host wrote', () => {
     ]);
   });
 
-  it('holds every entry that stands in an expression, every step, every parameter the engine offers, every context, every kind of first call, every outcome and every cause', () => {
+  it('holds every entry that stands in an expression, every step, every parameter the engine offers, every context, every kind of what an expression begins with, every outcome and every cause', () => {
     expect(missingFrom(heldBy(DOCUMENTS, INPUTS), WANTED)).toEqual([]);
   });
 
@@ -101,7 +101,8 @@ describe('the corpus the host wrote', () => {
 describe('the corpus, rebuilt through the functions the components call', () => {
   it('rebuilds every part of every document, and finds nothing the model should offer an action for and does not', () => {
     expect(found.failures).toEqual([]);
-    // A step, a first call and a method are each a part, and so is each argument and option.
+    // A step, what an expression begins with and a method are each a part, and so is each argument
+    // and option.
     expect(found.pieces).toBeGreaterThan(heldBy(DOCUMENTS, INPUTS).calls);
   });
 
@@ -125,7 +126,7 @@ describe('the corpus, rebuilt through the functions the components call', () => 
     expect(sorted(parameters)).toEqual(['LazyFrame.join on', 'LazyFrame.sort more_by']);
   });
 
-  it('finds no first call that a method cannot follow, now that a connected value, a connected list and a literal can have one added', () => {
+  it('finds that a method can follow whatever an expression begins with, now that a connected value, a connected list and a literal can have one added', () => {
     const starts = [...found.gaps.values()].flatMap((gap) =>
       gap.cover.kind === 'start' ? [gap.cover.start] : [],
     );

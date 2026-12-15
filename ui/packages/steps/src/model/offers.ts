@@ -186,8 +186,8 @@ export function startOffers(catalogue: Catalogue, view: OffersView): PreparedOff
  * Prepares the functions of `view` that the editor begins an expression with, which the engine
  * allows or refuses as the one that holds the expression so far as its first value, each with the
  * engine's reason where it refuses, in the order `orderedStarts` gives. A row says where an
- * expression may not end, as the rows of the list of first calls do: it is the function alone that
- * ends there, where no method follows it.
+ * expression may not end, as the rows of the list where an expression begins do: it is the function
+ * alone that ends there, where no method follows it.
  */
 export function wrapOffers(catalogue: Catalogue, view: WrapsView): PreparedOffer[] {
   return startOffers(catalogue, {

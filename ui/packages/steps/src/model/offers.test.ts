@@ -297,7 +297,7 @@ describe('the functions the engine says may hold an expression of integers', () 
   const rows = wrapOffers(catalogue, wrapsAfterNumbers);
   const named = (name: string) => rows.find((row) => row.name === name);
 
-  it('are the functions an expression begins with, ordered as the list of first calls orders them', () => {
+  it('are the functions an expression begins with, ordered as the list where an expression begins orders them', () => {
     const names = rows.map((row) => row.name);
     // A column and a literal are picked by name or by typing, never given an expression, and have
     // lists of their own.
@@ -309,8 +309,8 @@ describe('the functions the engine says may hold an expression of integers', () 
     const ordered = others.slice();
     ordered.sort();
     expect(others).toEqual(ordered);
-    // The same functions the list of first calls offers, so that every one the engine may refuse
-    // stays listed.
+    // The same functions the list where an expression begins offers, so that every one the engine
+    // may refuse stays listed.
     expect(names).toEqual(startOffers(catalogue, atStart).map((row) => row.name));
   });
 

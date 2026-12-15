@@ -1,12 +1,12 @@
 /**
  * @file Test support: rebuilds every document of the corpus the host wrote from what the model
  * offers, and returns the parts it cannot build, which a test compares with the declared gaps. A
- * document is made of parts: the first call of each expression, each method after it, each
+ * document is made of parts: what each expression begins with, each method after it, each
  * argument and option, and each step. For each part this asks the functions the components call
- * whether the editor has an action that makes it: the first call from the list at its position, a
- * method by adding after the part before it, an argument or an option from the control its
- * parameter gets, a step from the list of steps; and whether the step says something. It is not
- * part of the package's front door.
+ * whether the editor has an action that makes it: what an expression begins with from the list at
+ * its position, a method by adding after the part before it, an argument or an option from the
+ * control its parameter gets, a step from the list of steps; and whether the step says something.
+ * It is not part of the package's front door.
  */
 
 import type {
@@ -168,8 +168,8 @@ export function argumentFits(control: ParameterControl, value: ArgumentView): st
 }
 
 /**
- * Returns the kind of first call `start` is, which says whether the editor can add a method after
- * it.
+ * Returns the kind of what an expression begins with that `start` is, which says whether the
+ * editor can add a method after it.
  */
 function startKindOf(start: StartView, inputs: readonly InputView[]): StartKind | null {
   switch (start.kind) {
@@ -387,8 +387,8 @@ class Rebuild {
   }
 
   /**
-   * Rebuilds an expression: its first call, each method after the part before it, and what each is
-   * given.
+   * Rebuilds an expression: what it begins with, each method after the part before it, and what
+   * each is given.
    */
   private expression(
     piece: string,
@@ -423,7 +423,7 @@ class Rebuild {
       return;
     }
 
-    // The first call, from the list at the position where the expression begins.
+    // What the expression begins with, from the list at the position where it begins.
     const startPlace: OfferPlaceView | null = context === null ? null : { context, after: START };
     const { start } = expression;
     switch (start.kind) {
@@ -492,7 +492,8 @@ class Rebuild {
       if (!actionsOf('method').add) this.fail(piece, 'no method can be added after a method');
       return;
     }
-    // A first call with nothing after it is drawn as the slot of a value draws it.
+    // What an expression begins with, with no method after it, is drawn as the slot of a value
+    // draws it.
     const alone: ExpressionView = { ...expression, links: [] };
     if (!actionsOfSlot(valueDrawing(alone, true), false).add) {
       const kind = startKindOf(expression.start, this.inputs);

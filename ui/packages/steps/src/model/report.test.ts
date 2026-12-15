@@ -195,7 +195,7 @@ describe('a step the engine could not run on the rows', () => {
 });
 
 describe('the dtype the editor shows after each method of an expression', () => {
-  it('is the engine’s dtype after the first call and after each method, with where each stands', () => {
+  it('is the engine’s dtype after what the expression begins with and after each method, with where each stands', () => {
     expect(stepOf(prepared, 'step_index').chains.get(pathKey(COLUMN))).toEqual({
       source: 'String',
       links: ['UInt32', 'UInt32'],

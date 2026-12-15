@@ -261,8 +261,8 @@ export interface StepRequests {
   readonly startWith: (path: Path, entry: string) => EditRequest;
   /**
    * Makes the function `entry` what the expression begins with, with the expression up to the
-   * method or the first call at `path` as its first value, and the methods after `path` carrying on
-   * after it.
+   * method at `path`, or what it begins with where `path` is that, as its first value, and the
+   * methods after `path` carrying on after it.
    */
   readonly wrapChain: (path: Path, entry: string) => EditRequest;
   readonly insertLink: (

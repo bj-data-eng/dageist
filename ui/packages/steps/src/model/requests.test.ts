@@ -38,7 +38,7 @@ const valueOf = (
 });
 
 describe('a typed literal as what an expression begins with', () => {
-  it('is the first call of one word of the numeric or string literal, which an edit puts where the first call was', () => {
+  it('is one word of the numeric or string literal, which an edit puts in place of what the expression began with', () => {
     expect(literalStart(integer(3))).toEqual({
       kind: 'literal',
       literal: { kind: 'integer', value: 3 },

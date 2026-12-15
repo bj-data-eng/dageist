@@ -624,7 +624,8 @@ export function ChainBlocks({
   const { start, links } = expression;
   const chainBody = chainBodyOf(expression);
   const when = chainBody.body === 'when' ? chainBody.layout : null;
-  // The `when` and `then` methods of a condition come first, and the other methods after them.
+  // The methods of the condition (its `then`, further `when`/`then` pairs and `otherwise`) come
+  // first, and the other methods after them.
   const before = when?.before ?? 0;
   const methods = links.slice(before);
   const startPath = under(path, START_SEGMENT);

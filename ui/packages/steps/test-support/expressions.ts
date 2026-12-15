@@ -1,7 +1,7 @@
 /**
  * @file Test support: builds the expressions of a step document by hand, so that a test can ask
- * the model what the editor does with each kind of first call. It is not part of the package's
- * front door.
+ * the model what the editor does with each kind of what an expression begins with. It is not part
+ * of the package's front door.
  */
 
 import type { ArgumentView, CallView, StartView } from '@dageist/host';

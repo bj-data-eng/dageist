@@ -406,7 +406,7 @@ describe('adding a method after the column of a comparison line', () => {
 });
 
 describe('what can be done to a part', () => {
-  it('is adding after it and taking it away for the first call of an expression, a method, a step and a line', () => {
+  it('is adding after it and taking it away for what an expression begins with, a method, a step and a line', () => {
     for (const kind of [
       'chainStart',
       'method',

@@ -75,8 +75,8 @@ export function StepList({
   const frameBefore = (index: number): Frame => results[index]?.before ?? source;
   // Where each step's columns come from, for the hints that say so.
   const origins = originsBefore(results);
-  // The form each step is added in at the end of the list, asked of the engine while its list is
-  // open.
+  // The entries of the steps that can be added at the end of the list, asked of the engine while
+  // its list is open.
   const endList = useListState();
   const endStarts = useStepStarts(endList.open, results.at(-1)?.after ?? source, node);
   const addStep = (at: number, entry: string, frame: FrameRequest): void => {

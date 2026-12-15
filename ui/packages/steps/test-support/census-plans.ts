@@ -74,7 +74,7 @@ class Findings {
   }
 }
 
-/** The kind of first call a kind of literal makes, by the words of the census. */
+/** The kind each kind of literal makes an expression begin with, by the words of the census. */
 const TYPED_STARTS: Readonly<Record<string, string>> = {
   integer: 'typedInteger',
   float: 'typedFloat',
@@ -84,8 +84,8 @@ const TYPED_STARTS: Readonly<Record<string, string>> = {
 };
 
 /**
- * Whether the grid test runs a first call of the kind `kind`, and of the entry `entry` where it is
- * a function.
+ * Whether the grid test runs an expression that begins with the kind `kind`, and with the entry
+ * `entry` where it is a function.
  */
 function runsStart(kind: string, entry: string | null = null): boolean {
   return STARTS.some((start) => start.kind === kind && (entry === null || start.name === entry));
@@ -191,7 +191,9 @@ function slotKind(slot: TypedKind): KindView {
   }
 }
 
-/** Holds the first calls, and the literals, against the first calls the grid test runs. */
+/**
+ * Holds the kinds an expression begins with, and the literals, against those the grid test runs.
+ */
 function planStarts(census: Census, found: Findings): void {
   for (const start of census.starts) {
     switch (start.kind) {
@@ -252,7 +254,7 @@ function heldArgument(literal: string): ArgumentView | null {
 
 /**
  * Holds the numeric, string and Boolean literals a document holds, and the parsings of typed input,
- * against the first calls and controls.
+ * against the kinds an expression begins with and the controls.
  */
 function planTyped(census: Census, found: Findings): void {
   for (const value of census.typedValues) {
@@ -400,7 +402,7 @@ function causeOf(cause: string, refusal: unknown, reason: string): unknown {
   }
 }
 
-/** The location of a step the census builds, at the first call of an expression. */
+/** The location of a step the census builds, at what an expression begins with. */
 function placeOf(index: number, id: string): unknown {
   return { stepIndex: index, stepId: id, path: [{ kind: 'start' }] };
 }
@@ -788,8 +790,8 @@ function withParameter(field: string, value: unknown): unknown {
 }
 
 /**
- * What the editor shows as the dtype after the first call of the expression at `key` in the only
- * step of `run`, or `null`.
+ * What the editor shows as the dtype after what the expression at `key` in the only step of `run`
+ * begins with, or `null`.
  */
 export type DtypeShown = (run: RunView, key: string) => string | null;
 

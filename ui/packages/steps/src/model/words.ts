@@ -40,7 +40,7 @@ export const OFFERED_INPUTS = ['value', 'list'] as const;
 
 /** A word of the editor that opens a list. */
 export type ListedWord =
-  /** The word an expression begins with, which swaps the first call. */
+  /** The word an expression begins with, which swaps what it begins with. */
   | { readonly word: 'chainStart' }
   /**
    * The word an expression begins with where it begins with a function, which also sets the
@@ -236,9 +236,9 @@ export interface FieldInsertion {
 
 /**
  * Returns what the column word of a comparison line offers for adding a method after it, which the
- * first call of an expression offers too, worded as its own is, or `null` where a method cannot
- * follow it. The method is added at the first method, so that the comparison stays last, and the
- * line is then drawn as the expression it is.
+ * word an expression begins with offers too, worded as its own is, or `null` where a method cannot
+ * follow it. The method is added at index 0 among the methods, so that the comparison stays last,
+ * and the line is then drawn as the expression it is.
  */
 export function fieldInsertion(test: TestView): FieldInsertion | null {
   if (!actionsOf('chainStart').add) return null;

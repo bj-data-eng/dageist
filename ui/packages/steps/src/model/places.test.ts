@@ -37,7 +37,7 @@ function holds(outer: ContextView['outer'], nested: ContextView['nested']): bool
 }
 
 describe('the words that stand at a position', () => {
-  it('are a value slot, the first call of an expression and an argument where an expression begins', () => {
+  it('are a value slot, the word an expression begins with and an argument where an expression begins', () => {
     expect(wordsAt(catalogue, SELECT, 'start')).toEqual([
       { word: 'value', fromPath: true },
       { word: 'chainStart' },

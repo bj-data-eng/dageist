@@ -28,11 +28,12 @@ import { settingOf } from './controls';
 import type { Gap } from './limits';
 import { GAPS } from './limits';
 
-// For every position the engine was asked about, every first call that leads to it and every entry
-// the engine allows there, this runs the model's functions, which the components call, and asks two
-// things: whether the entry can be picked or added at that position, and whether each of its
-// parameters gets a control. What it finds is compared with the declared gaps. The expectations
-// are written from what the editor draws and what the grid means, not from what it prints.
+// For every position the engine was asked about, everything an expression begins with that leads to
+// it and every entry the engine allows there, this runs the model's functions, which the components
+// call, and asks two things: whether the entry can be picked or added at that position, and whether
+// each of its parameters gets a control. What it finds is compared with the declared gaps. The
+// expectations are written from what the editor draws and what the grid means, not from what it
+// prints.
 /** The run over the grid the host wrote. */
 const found = findGaps(grid, catalogue, STARTS, grid.contexts);
 
@@ -91,8 +92,8 @@ describe('the positions the engine was asked about', () => {
 });
 
 /**
- * Whether the first call of `kind` leads to a position of a value of the class `dtype` and shape
- * `shape`.
+ * Whether an expression that begins with `kind` leads to a position of a value of the class `dtype`
+ * and shape `shape`.
  */
 function leadsTo(kind: string, dtype: string, shape: 'one' | 'many' | 'counted'): boolean {
   return (
@@ -100,7 +101,7 @@ function leadsTo(kind: string, dtype: string, shape: 'one' | 'many' | 'counted')
   );
 }
 
-describe('the first calls that are run', () => {
+describe('what the expressions that are run begin with', () => {
   it('are a column, a connected value, a connected list, a literal of each kind a document holds, and each function an expression begins with', () => {
     expect(STARTS.map((start) => start.kind)).toEqual([
       'field',
@@ -165,8 +166,8 @@ describe('the first calls that are run', () => {
 
 describe('the literals an expression begins with', () => {
   it('are drawn by a word that lists the literals, so that a value can be retyped where it stands', () => {
-    // A literal with methods after it has no other word to be retyped by: a first call is changed
-    // by the word it is drawn with.
+    // A literal with methods after it has no other word to be retyped by: what an expression
+    // begins with is changed by the word it is drawn with.
     const typed = STARTS.filter((start) => start.kind.startsWith('typed'));
     expect(typed).toHaveLength(5);
     for (const start of typed) {
@@ -190,7 +191,7 @@ describe('the grid, run through the functions the components call', () => {
     expect(compare(found, GAPS).stale).toEqual([]);
   });
 
-  it('finds no first call after which a method cannot be added, for a connected input and a literal are drawn so that one can', () => {
+  it('finds that a method can be added after whatever an expression begins with, for a connected input and a literal are drawn so that one can', () => {
     expect(
       [...found.gaps.values()].filter((gap) => gap.cover.kind === 'start').map((gap) => gap.cover),
     ).toEqual([]);
@@ -241,8 +242,9 @@ describe('the grid, run through the functions the components call', () => {
 });
 
 describe('a gap that is found and not declared, or declared and not found', () => {
-  it('fails the check where the editor has no way to add after a first call and the gap is not declared', () => {
-    // A first call with no value picked is drawn as a word that no method can follow.
+  it('fails the check where the editor has no way to add after what an expression begins with and the gap is not declared', () => {
+    // An expression that begins with a hole, no value picked, is drawn as a word that no method
+    // can follow.
     const unpicked: Start = {
       kind: 'connectedValue',
       name: 'nothing',
