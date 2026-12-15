@@ -1,4 +1,4 @@
-//! What the walk knows of `business_day_count`: it gives the one dtype, the whole numbers of 32
+//! What the walk knows of `business_day_count`: it gives the one dtype, the integers of 32
 //! bits, whatever it is given, so a key that is its count is judged as the number it is, and not
 //! let through as a key whose dtype is not known. The grid of the adapter's harness holds the
 //! walk to Polars; these are the walk's own answers to the document.

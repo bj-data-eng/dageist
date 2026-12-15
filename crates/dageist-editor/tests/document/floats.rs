@@ -1,5 +1,5 @@
 //! Numbers in a document: a float comes back as the same `f64`, bit for bit,
-//! because its text is read as IEEE 754 rounds a decimal to the nearest value.
+//! because its digits are parsed as IEEE 754 rounds a decimal to the nearest value.
 
 use dageist_catalog::entry;
 use dageist_editor::document::{
@@ -50,8 +50,8 @@ fn text_with(kind: &str, number: &str) -> String {
         .replace("NUMBER", number)
 }
 
-/// Floats a decimal text can get wrong: needing seventeen digits, the
-/// smallest and largest of each kind, and the first that an `f64` cannot
+/// Floats a decimal string can get wrong: needing seventeen digits, the
+/// smallest and largest of each dtype, and the first that an `f64` cannot
 /// tell from its neighbour as an integer.
 fn hard_floats() -> Vec<f64> {
     vec![

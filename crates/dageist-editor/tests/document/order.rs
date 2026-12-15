@@ -22,7 +22,7 @@ pub(crate) fn word(choice: &str) -> Value {
     json!({ "choice": choice })
 }
 
-/// Chains `then` after the expression `start` gives.
+/// Appends `then` after the expression `start` gives.
 pub(crate) fn after(start: &Value, then: Vec<Value>) -> Value {
     let mut chained = start.clone();
     chained["expression"]["then"]
@@ -61,7 +61,7 @@ pub(crate) fn select_walk(expression: Value) -> Walk {
         .expect("the in-process engine answers")
 }
 
-/// Where a link added after the select item would stand: what the item gives.
+/// Where a method added after the select item would stand: what the item gives.
 pub(crate) fn gives(walk: &Walk) -> Option<OfferPlace> {
     walk.expressions()
         .iter()
@@ -259,9 +259,9 @@ fn a_claim_of_an_order_is_an_elementwise_join_key() {
     }
 }
 
-/// The seed of every method that takes one is a whole number from nothing, which Python passes to
-/// Polars as an unsigned one: the rule `seed-is-unsigned` refuses one below nothing in each of
-/// them, whatever the method of a rank, and takes nothing, zero and the largest a document holds.
+/// The seed of every method that takes one is an integer from zero up, which Python passes to
+/// Polars as an unsigned one: the rule `seed-is-unsigned` refuses one below zero in each of
+/// them, whatever the method of a rank, and takes no seed, zero and the largest a document holds.
 #[test]
 fn a_seed_below_nothing_is_refused_by_one_rule_in_every_method_that_takes_one() {
     let seeded = |entry: &str, seed: i64, others: Value| {

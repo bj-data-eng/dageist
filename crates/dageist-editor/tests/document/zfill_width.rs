@@ -1,4 +1,4 @@
-//! The rule that refuses a text padded with zeros to more characters than Polars writes: it
+//! The rule that refuses a string padded with zeros to more characters than Polars writes: it
 //! panics on a padding wider than a format holds, in every build. The grid of the adapter's harness
 //! holds the rule to Polars; these are the walk's own answers to the document.
 
@@ -13,7 +13,7 @@ use crate::support::{
 
 const RULE: &str = "zfill-width-fits";
 
-/// The widest a text is padded with zeros to that the engine takes.
+/// The widest a string is padded with zeros to that the engine takes.
 const MOST_ZFILL: i64 = 65_535;
 
 fn walked_document(written: &str) -> Walk {

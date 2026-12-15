@@ -1,6 +1,6 @@
 //! The rules that refuse the week mask of a business-day call that Python or Polars refuse
-//! whatever the dates are: a mask that is not seven flags, one with a flag left unset, and one
-//! with no day on. The grid of the adapter's harness holds the rules to Polars; these are the
+//! whatever the dates are: a mask that is not seven Booleans, one with a Boolean left unset, and
+//! one with no day on. The grid of the adapter's harness holds the rules to Polars; these are the
 //! walk's own answers to the document.
 
 use dageist_editor::document::{Document, Walk};

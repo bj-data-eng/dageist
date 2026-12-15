@@ -1,4 +1,4 @@
-//! What the walk knows of a list typed in: `polars.lit` of a list is one value of the dtype of a
+//! What the walk knows of a list literal: `polars.lit` of a list is one value of the dtype of a
 //! list, which Python types by its elements or takes as the dtype given, and the walk refuses by a
 //! rule what Python refuses whatever the values are. The grid of the adapter's harness holds the
 //! rules to Polars; these are the walk's own answers to the document.
@@ -150,7 +150,7 @@ fn a_typed_list_is_what_is_in_looks_up_and_the_walk_gives_one_flag_for_each_row(
 
 #[test]
 fn a_list_typed_in_of_what_is_no_value_is_no_document() {
-    // An item that is an expression is refused where the document is read, by the kind of the
+    // An item that is an expression is refused where the document is read, by the type of the
     // value, so the walk never types a list of one.
     let item = chain(
         call(

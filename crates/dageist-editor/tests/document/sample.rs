@@ -66,10 +66,10 @@ fn sampled(receiver: &str, entry: &str, arguments: Value) -> Value {
     chain(column(receiver), vec![call(entry, arguments)])
 }
 
-/// The receiver each entry follows: a column of whole numbers and a column of lists.
+/// The receiver each entry follows: a column of integers and a column of lists.
 const ENTRIES: [(&str, &str); 2] = [("Expr.sample", "n"), ("Expr.list.sample", "l")];
 
-/// The name of the rule the walk refused a step by, and where, or none where it allows it.
+/// The name of the rule the walk refused a step by, and where, or `None` where it allows it.
 fn the_rule_of(walk: &Walk) -> Option<(String, String)> {
     let refusal = walk.refusal()?;
     let rule = match refusal.refusal().source() {
@@ -435,8 +435,8 @@ fn a_window_key_that_is_one_value_or_in_a_join_is_refused_before_the_call_that_g
                 refused.path
             );
         }
-        // In the key of a join, the key of a window is refused whatever it follows, at the start
-        // of the key, with Polars' words for a join key that is not elementwise.
+        // In the key of a join, the key of a window is refused whatever it follows, at the first
+        // call of the key, with Polars' words for a join key that is not elementwise.
         for place in ["join_left > over.partition_by", "join_left > over.order_by"] {
             let argument = place.trim_start_matches("join_left > over.");
             for (form, links) in [

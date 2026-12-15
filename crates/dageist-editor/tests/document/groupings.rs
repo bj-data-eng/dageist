@@ -1,5 +1,5 @@
 //! A step that groups a table: `group_by`, the calls on the group by that follow it, and the
-//! reasons a chain that does not end as Python's does is refused before Polars is asked.
+//! reasons an expression that does not end as Python's does is refused before Polars is asked.
 
 use dageist_editor::document::{Cause, Document, ReadError};
 use dageist_engine_contract::{Dtype, Place, Segment, StepId, TimeZonePolicy};
@@ -26,7 +26,7 @@ fn len() -> Value {
     finish("LazyGroupBy.len", json!({}))
 }
 
-/// A `having` that keeps the groups in which every flag `b` is true.
+/// A `having` that keeps the groups in which every Boolean `b` is true.
 fn having() -> Value {
     finish(
         "LazyGroupBy.having",
@@ -109,7 +109,7 @@ fn a_call_that_cannot_follow_the_one_before_it_is_refused_at_its_place() {
 
 #[test]
 fn only_a_step_that_groups_holds_calls_after_its_own() {
-    // The calls of a group by follow `group_by` and nothing else.
+    // The calls of a group by follow `group_by` and no other call.
     let sorted = json!({
         "id": "s",
         "call": call("LazyFrame.sort", json!({ "by": json!({ "many": [field("k")] }) })),

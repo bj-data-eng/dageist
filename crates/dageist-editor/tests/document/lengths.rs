@@ -39,7 +39,7 @@ fn columns() -> Schema {
     ])
 }
 
-/// What the engine says of a number typed in as a dtype of whole numbers or of floats: the number
+/// What the engine says of a numeric literal as a dtype of integers or of floats: the number
 /// as the dtype holds it, or a null.
 fn typed_literal(value: &LiteralValue, dtype: &DocumentDtype) -> Result<Scalar, LiteralError> {
     let held = match (value, dtype.as_dtype()) {
@@ -155,8 +155,8 @@ fn a_correlation_and_a_covariance_of_two_columns_are_one_float() {
 
 #[test]
 fn a_correlation_refuses_text_and_two_flags_but_takes_a_flag_beside_a_number() {
-    // Polars' streaming engine does not take a flag or text of the pair, where a flag beside a number is
-    // cast to one, as the tables measure.
+    // Polars' streaming engine does not take a Boolean or a string of the pair, where a Boolean
+    // beside a number is cast to one, as the tables measure.
     for entry in ["polars.corr", "polars.cov"] {
         for (first, second, taken) in [
             ("a", "f", true),
@@ -273,7 +273,7 @@ fn append_upcasts_unless_it_is_told_not_to() {
         }
         walked(method("a", "Expr.append", arguments)).1
     };
-    // A float follows whole numbers, and the whole numbers become floats.
+    // A float follows integers, and the integers become floats.
     assert_eq!(upcast("g", None), None);
     assert_eq!(upcast("g", Some(true)), None);
     assert_eq!(
@@ -295,12 +295,13 @@ fn append_without_an_upcast_refuses_a_part_of_the_dtype_that_differs() {
         .1
     };
     let rule = Some(Rule::AppendWithoutUpcastMeetsOneDtype.name());
-    // The precision and the scale of a decimal, and the unit of a moment.
+    // The precision and the scale of a decimal, and the unit of a `Datetime`.
     assert_eq!(refused("m1", "m3"), rule);
     assert_eq!(refused("t_us", "t_ns"), rule);
-    // A moment with a zone beside one with none is two classes, which the tables refuse.
+    // A `Datetime` with a zone beside one with none is two classes, which the tables refuse.
     assert_eq!(refused("t_us", "z_utc"), Some("polars"));
-    // Two zones are refused as two moments of different zones are, whatever append is told.
+    // Two zones are refused as two `Datetime` values of different zones are, whatever append is
+    // told.
     assert_eq!(
         refused("z_utc", "z_berlin"),
         Some(Rule::MomentsShareAZone.name())
@@ -312,7 +313,7 @@ fn append_without_an_upcast_refuses_a_part_of_the_dtype_that_differs() {
 
 #[test]
 fn append_without_an_upcast_refuses_a_number_typed_without_a_dtype() {
-    // Such a number is no dtype, and Polars refuses it beside a column of whole numbers.
+    // Such a number is no dtype, and Polars refuses it beside a column of integers.
     let (_, refused) = walked(method(
         "a",
         "Expr.append",
@@ -349,19 +350,20 @@ fn extend_constant_reads_its_count_as_an_unsigned_whole_number() {
         .1
     };
     let rule = Some(Rule::RangeIsValid.name());
-    // A whole number from nothing up, and a number with a fraction above minus one, cut toward nothing.
+    // An integer from zero up, and a number with a fractional part above minus one, truncated
+    // toward zero.
     assert_eq!(counted(whole(0)), None);
     assert_eq!(counted(whole(2)), None);
     assert_eq!(counted(number(1.5)), None);
     assert_eq!(counted(number(-0.5)), None);
     assert_eq!(counted(text("2")), None);
-    // Below nothing, and a float past minus one.
+    // Below zero, and a float beyond minus one.
     assert_eq!(counted(whole(-1)), rule);
     assert_eq!(counted(number(-1.0)), rule);
     // A float from 2^64 up, which Polars casts to null: Python reads 2^64 as the float 1.8446744073709552e19.
     assert_eq!(counted(number(18_446_744_073_709_551_616.0)), rule);
     assert_eq!(counted(number(3.402_823_466_385_288_6e38)), rule);
-    // A text that is no whole number, and a null.
+    // A string that is no integer, and a null.
     assert_eq!(counted(text("")), rule);
     assert_eq!(counted(text("-1")), rule);
     assert_eq!(counted(text("abc")), rule);

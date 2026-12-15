@@ -1,4 +1,4 @@
-//! The arguments an edit makes from what was typed: a literal given to a parameter of a kind.
+//! The arguments an edit makes from what was entered: a literal given to a parameter of a `Kind`.
 
 use dageist_catalog::{Kind, ValueType};
 use dageist_editor::allowed::Literal;
@@ -44,7 +44,7 @@ fn a_number_is_the_kind_of_number_its_parameter_takes() {
         value_from_literal(&Literal::Integer(3), Kind::Value(ValueType::Integer)),
         Value::Integer(3)
     );
-    // A whole number given to a parameter of numbers is the number it names.
+    // An integer given to a parameter of numbers is the number it names.
     assert_eq!(
         value_from_literal(&Literal::Integer(3), Kind::Value(ValueType::Float)),
         Value::Float(3.0)
@@ -61,7 +61,7 @@ fn a_number_is_the_kind_of_number_its_parameter_takes() {
 
 #[test]
 fn the_largest_whole_number_a_float_holds_exactly_is_still_a_number() {
-    // 2^53 is the last whole number below which every whole number is exact.
+    // 2^53 is the last integer below which every integer is exact.
     let exact = 1_i64 << 53;
     assert_eq!(
         value_from_literal(&Literal::Integer(exact), Kind::Value(ValueType::Float)),
@@ -71,7 +71,7 @@ fn the_largest_whole_number_a_float_holds_exactly_is_still_a_number() {
 
 #[test]
 fn a_whole_number_a_float_cannot_hold_exactly_stays_whole_for_the_model_to_refuse() {
-    // 2^53 + 1 is the first whole number that has no float of its own.
+    // 2^53 + 1 is the first integer that has no float of its own.
     let inexact = (1_i64 << 53) + 1;
     assert_eq!(
         value_from_literal(&Literal::Integer(inexact), Kind::Value(ValueType::Float)),
@@ -81,7 +81,7 @@ fn a_whole_number_a_float_cannot_hold_exactly_stays_whole_for_the_model_to_refus
         value_from_literal(&Literal::Integer(i64::MAX), Kind::Value(ValueType::Float)),
         Value::Integer(i64::MAX)
     );
-    // Put into a parameter of numbers, it is refused where it was put and nothing is rounded.
+    // Put into a parameter of numbers, it is refused where it was put and no value is rounded.
     let document = read(vec![step(
         "close",
         "LazyFrame.select",

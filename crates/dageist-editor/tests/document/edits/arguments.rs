@@ -320,7 +320,7 @@ fn a_key_taken_from_the_more_keys_of_a_sort_takes_its_value_of_the_per_key_optio
 
 #[test]
 fn keys_added_by_giving_more_by_its_first_item_take_a_value_for_each_per_key_option() {
-    // One key and one value; the option for more keys starts with one key still to be picked.
+    // One key and one value; the option for more keys is added with one key still to be picked.
     let document = read(vec![step(
         "order",
         "LazyFrame.sort",
@@ -530,7 +530,7 @@ fn clearing_more_by_takes_only_the_values_of_its_keys_with_it() {
     assert_eq!(after["descending"], many(vec![flag(false), flag(true)]));
 }
 
-/// A step that selects `a` sorted by the fields `by`, and `descending`, in a chain.
+/// A step that selects `a` sorted by the fields `by`, and `descending`, in an expression.
 fn sorted_by(by: &[&str], descending: &[bool]) -> Json {
     let fields = many(by.iter().map(|name| field(name)).collect());
     step(
@@ -591,7 +591,7 @@ fn a_list_of_values_of_the_wrong_length_is_cut_where_it_ends_and_its_stray_value
     let by = inside(0, "order", vec![parameter("by")]);
     let more = inside(0, "order", vec![parameter("more_by")]);
     // Four values for two keys: the stretch of the new keys is taken from where the keys of `by`
-    // start, and the values after it, the stray ones included, stay.
+    // begin, and the values after it, the stray ones included, stay.
     let stray = arguments_after(
         &["a"],
         json!({ "descending": many(vec![flag(true), flag(false), flag(true), flag(false)]) }),
@@ -611,8 +611,8 @@ fn a_list_of_values_of_the_wrong_length_is_cut_where_it_ends_and_its_stray_value
             flag(false)
         ])
     );
-    // One value for two keys: the keys of `more_by` start past its end, so there is nothing of theirs
-    // to take away, and nothing is made up.
+    // One value for two keys: the keys of `more_by` begin out of bounds, so there is no value of
+    // theirs to take away, and no value is made up.
     let short = arguments_after(
         &["a"],
         json!({ "descending": many(vec![flag(true)]) }),
@@ -721,7 +721,7 @@ fn a_flag_option_starts_with_the_word_that_is_not_its_default() {
     let edited = read(vec![sort(json!({}))])
         .add_option(&step_at(0, "order"), "descending")
         .expect("added");
-    // Polars' default of `descending` is false, so the option starts as true.
+    // Polars' default of `descending` is false, so the option is set to true.
     assert_steps(&edited, vec![sort(json!({ "descending": flag(true) }))]);
 }
 
@@ -978,7 +978,7 @@ fn a_key_moved_in_the_more_keys_of_a_sort_moves_its_value_of_the_per_key_option(
             1,
         )
         .expect("moved");
-    // `b` was the second key and `c` the third, so only those two values change places.
+    // `b` was the second key and `c` the third, so only those two values change positions.
     assert_steps(
         &edited,
         vec![step(
@@ -1195,7 +1195,7 @@ fn a_list_of_whole_numbers_typed_in_is_held_as_the_list_by_a_parameter_that_take
             json!({ "integer": 3 }),
         ]))],
     );
-    // A list that holds more than whole numbers stays the literal, which the walk refuses there.
+    // A list that holds more than integers stays the literal, which the walk refuses there.
     let kept = document
         .set_argument(
             &place,

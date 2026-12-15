@@ -1,4 +1,4 @@
-//! Changing what an expression starts from, and putting links into it, taking
+//! Changing what an expression begins with, and putting methods into it, taking
 //! them away, moving them and swapping them.
 
 use crate::support::{
@@ -22,17 +22,17 @@ fn select(item: Json) -> Json {
     )
 }
 
-/// The place of the one expression of `calc`.
+/// The `Place` of the one expression of `calc`.
 fn item() -> dageist_engine_contract::Place {
     inside(0, "calc", vec![parameter("exprs"), Segment::Item(0)])
 }
 
-/// The place of the link `at` of the one expression of `calc`.
+/// The `Place` of the method `at` of the one expression of `calc`.
 fn link(at: usize) -> dageist_engine_contract::Place {
     item().then(Segment::Link(at))
 }
 
-/// Where a link added after a column of whole numbers in a select would stand.
+/// Where a method added after a column of integers in a select would stand.
 fn after_whole_numbers() -> OfferPlace {
     OfferPlace::new(
         Context::step(Outer::Select),
@@ -50,7 +50,7 @@ fn started_test() -> Json {
     )
 }
 
-/// The start and links a condition begins as, when nothing is picked.
+/// The first call and methods a condition is added as, when no part is picked.
 fn started_condition() -> (Json, Vec<Json>) {
     (
         call(
@@ -232,7 +232,8 @@ fn what_a_method_must_be_given_besides_its_argument_starts_as_a_hole_or_is_left_
     let edited = read(vec![select(field("a"))])
         .insert_link(&item(), 0, "Expr.str.replace", None, questions)
         .expect("added");
-    // The pattern is typed in, so there is none yet; what replaces a match is an expression.
+    // The pattern is a literal, so there is no expression yet; what replaces a match is an
+    // expression.
     assert_steps(
         &edited,
         vec![select(field_then(
@@ -287,7 +288,7 @@ fn swapping_a_comparison_keeps_what_it_compares_with() {
         .swap_link(&place, "Expr.le", None, questions)
         .expect("swapped");
     assert_steps(&edited, vec![compare("Expr.le", whole(3))]);
-    // A comparison with nothing picked to compare with starts again.
+    // A comparison with no value picked to compare with is added again.
     let unpicked = read(vec![compare("Expr.gt", hole())])
         .swap_link(&place, "Expr.lt", None, questions)
         .expect("swapped");
@@ -467,7 +468,7 @@ fn swapping_a_method_carries_the_argument_into_the_shape_the_new_method_holds() 
 fn the_start_that_reads_a_field_is_the_start_of_the_expression_that_reads_it() {
     let start = field_start("a").expect("a");
     assert_eq!(field_expression("a").expect("a").start(), &start);
-    // Both take the name as text, owned or borrowed, as `Expression::input` does.
+    // Both take the name as a string, owned or borrowed, as `Expression::input` does.
     assert_eq!(
         field_expression(String::from("a")).expect("a"),
         field_expression("a").expect("a")
@@ -483,8 +484,8 @@ fn swapping_a_method_where_the_tables_say_where_it_stands_gives_the_new_method_p
         "a",
         vec![call("Expr.abs", json!({}))],
     ))]);
-    // Nothing is carried from a method that takes no argument, so the new one starts as one added
-    // there does: `shift` shifts by one row unless it is asked otherwise.
+    // No argument is carried from a method that takes no argument, so the new one is set as one
+    // added there does: `shift` shifts by one row unless it is asked otherwise.
     let edited = document
         .swap_link(
             &link(0),
@@ -500,7 +501,7 @@ fn swapping_a_method_where_the_tables_say_where_it_stands_gives_the_new_method_p
             vec![call("Expr.shift", json!({ "n": whole(1) }))],
         ))],
     );
-    // Where nothing is known of the place, the argument is a hole.
+    // Where no context is known of the position, the argument is a hole.
     let unknown = document
         .swap_link(&link(0), "Expr.shift", None, questions)
         .expect("swapped");
@@ -513,7 +514,7 @@ fn swapping_a_method_where_the_tables_say_where_it_stands_gives_the_new_method_p
     );
 }
 
-/// The place of the start of the one expression of `calc`.
+/// The `Place` of the first call of the one expression of `calc`.
 fn start() -> dageist_engine_contract::Place {
     item().then(Segment::Start)
 }
@@ -531,7 +532,8 @@ fn wrapping_a_chain_makes_it_the_first_value_and_the_methods_after_it_follow() {
     let edited = document
         .wrap_chain(&link(1), "polars.coalesce")
         .expect("wrapped");
-    // The chain up to and including `is_null` is the first value; `not_` stays after the function.
+    // The expression up to and including `is_null` is the first value; `not_` stays after the
+    // function.
     assert_steps(
         &edited,
         vec![select(chain(
@@ -610,8 +612,8 @@ fn wrapping_a_chain_in_a_function_of_named_parts_puts_it_in_the_first_part_and_l
             vec![],
         ))],
     );
-    // The part that takes the chain is the first the function takes, and the options it has stay
-    // as Polars has them, not given.
+    // The part that takes the expression is the first the function takes, and the options it has
+    // stay as Polars has them, not given.
     let epoch = document
         .wrap_chain(&link(0), "polars.from_epoch")
         .expect("from_epoch");
@@ -663,7 +665,7 @@ fn a_chain_inside_a_part_is_wrapped_and_the_wrapped_chain_wraps_again() {
         call("polars.coalesce", json!({ "exprs": inner })),
         vec![],
     ))]);
-    // The first value of the `coalesce`, which is a chain of its own.
+    // The first value of the `coalesce`, which is an expression of its own.
     let first = item().then(Segment::Start).then(parameter("exprs"));
     let edited = document
         .wrap_chain(&first.clone().then(Segment::Link(0)), "polars.from_epoch")
@@ -682,7 +684,7 @@ fn a_chain_inside_a_part_is_wrapped_and_the_wrapped_chain_wraps_again() {
             vec![],
         ))],
     );
-    // Wrapping the whole chain of the step again puts the `coalesce` inside another.
+    // Wrapping the whole expression of the step again puts the `coalesce` inside another.
     let again = edited
         .wrap_chain(&start(), "polars.concat_str")
         .expect("wrapped again");
@@ -753,7 +755,7 @@ fn a_condition_cut_before_its_otherwise_is_no_chain_to_wrap() {
     // The `then` alone leaves the condition without its `otherwise`.
     let error = refused(document.wrap_chain(&link(0), "polars.coalesce"));
     assert!(matches!(error.problem(), EditProblem::Refused(_)));
-    // The whole condition is a chain, and wraps.
+    // The whole condition is an expression, and wraps.
     let whole = document
         .wrap_chain(&link(1), "polars.coalesce")
         .expect("wrapped");

@@ -1,4 +1,4 @@
-//! The rule a moment in nanoseconds that nanoseconds cannot hold is refused by, where the walk
+//! The rule a `Datetime` in nanoseconds that nanoseconds cannot hold is refused by, where the walk
 //! judges a call of `polars.datetime` and where the engine answers that a range's bound is one.
 //! The refusals are the rule `nanosecond-moment-is-held`, not a reason without a rule, so that
 //! the view names the rule.
@@ -14,7 +14,7 @@ use crate::support::{
 
 const RULE: &str = "nanosecond-moment-is-held";
 
-/// The walk of `select(expression)` on a table of one column, `a`, of whole numbers, by an engine
+/// The walk of `select(expression)` on a table of one column, `a`, of integers, by an engine
 /// that answers a question of a range with `reply`.
 fn walked(expression: Value, reply: fn(&RangeRequest) -> Result<RangeCount, RangeError>) -> Walk {
     let request = RequestContext::within(std::time::Duration::from_secs(60));

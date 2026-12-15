@@ -1,5 +1,5 @@
 //! What the walk asks the engine of a range or a repeat: the arguments a call types in, as the
-//! request the engine is asked, and nothing for an argument the rows decide. The engine's answer
+//! request the engine is asked, and no value for an argument the rows decide. The engine's answer
 //! to a request is held to Polars in the harness; here the engine is a fake that records each
 //! request, so the editor's projection of the authored call is held on its own.
 
@@ -16,7 +16,7 @@ use crate::support::{
 };
 
 /// The requests the walk of `select(expression)` asks of an engine that counts every range as
-/// three values, on a table of one column, `a`, of whole numbers.
+/// three values, on a table of one column, `a`, of integers.
 fn asked(expression: Value) -> Vec<RangeRequest> {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let engine = FixtureEngine::with_range(|_| Ok(RangeCount::Exact(3)));
@@ -43,7 +43,7 @@ fn start(entry: &str, arguments: Value) -> Value {
     chain(call(entry, arguments), vec![])
 }
 
-/// A whole number typed in, as the engine is asked of it.
+/// An integer literal, as the engine is asked of it.
 const fn typed(number: i64) -> RangeBound<i64> {
     RangeBound::Constant(number)
 }
@@ -296,7 +296,7 @@ fn a_call_that_is_not_a_range_asks_no_range_question() {
     assert_eq!(asked(literal), []);
 }
 
-/// A moment on 2024-03-01 that also says `parts`, such as its tick unit, zone or ambiguity.
+/// A `Datetime` on 2024-03-01 that also says `parts`, such as its tick unit, zone or ambiguity.
 fn moment_made_of(parts: Value) -> Value {
     let mut arguments = json!({ "year": whole(2024), "month": whole(3), "day": whole(1) });
     for (name, value) in parts.as_object().expect("a map of arguments") {
@@ -305,7 +305,7 @@ fn moment_made_of(parts: Value) -> Value {
     start("polars.datetime", arguments)
 }
 
-/// The moment of 2024-03-01 as the request holds it, with what the author said of it.
+/// The `Datetime` of 2024-03-01 as the request holds it, with what the author said of it.
 fn plain_moment(
     time_unit: Option<TimeUnit>,
     time_zone: Option<&str>,
@@ -320,7 +320,7 @@ fn plain_moment(
     })
 }
 
-/// The start of a range of datetimes, as the request asks it.
+/// The first bound of a range of datetimes, as the request asks it.
 fn start_bound_of(request: &RangeRequest) -> &RangeBound<Box<TemporalConstant>> {
     match request {
         RangeRequest::Datetime { range, .. } => &range.start,

@@ -1,7 +1,7 @@
 //! What the walk says of the functions that meet the expressions they are given: the dtype they give,
-//! where they may end a predicate, the moments in two time zones they refuse, and what it cannot tell.
-//! The expected dtypes are what Python Polars 2.2.0 gives; the engine-fuzz grids hold the same
-//! calls to Polars cell by cell.
+//! where they may end a predicate, the `Datetime` values in two time zones they refuse, and what it
+//! cannot tell. The expected dtypes are what Python Polars 2.2.0 gives; the engine-fuzz grids hold
+//! the same calls to Polars cell by cell.
 
 use crate::support::{
     FixtureEngine, RequestContext, call, chain, document, field, many, schema, step, whole,
@@ -137,7 +137,7 @@ fn held<'a>(walk: &'a Walk, parameter: &str) -> &'a WalkedExpression {
         .expect("the expression of the step")
 }
 
-/// Where a link added after the call would stand: what the call gives.
+/// Where a method added after the call would stand: what the call gives.
 fn gives(walk: &Walk) -> Option<OfferPlace> {
     held(walk, "exprs").places().last().copied().flatten()
 }
@@ -149,7 +149,7 @@ fn select_after(dtype: Representative, shape: Shape) -> Option<OfferPlace> {
     ))
 }
 
-/// A moment typed in, in the zone `zone`.
+/// A `Datetime` literal, in the zone `zone`.
 fn moment_in(zone: &str) -> Value {
     chain(
         call(
@@ -176,8 +176,9 @@ fn refused_by(walk: &Walk) -> Option<&'static str> {
 
 #[test]
 fn a_function_gives_the_dtype_its_expressions_meet_in() {
-    // Python Polars 2.2.0: a whole number with a float is a float for the sum, the least, the mean
-    // and the first that is not null, text beside a number is text, and the others are Booleans.
+    // Python Polars 2.2.0: an integer with a float is a float for the sum, the least, the mean
+    // and the first that is not null, a string beside a number is a string, and the others are
+    // Booleans.
     for (function, expressions, dtype) in [
         (
             "polars.sum_horizontal",
@@ -238,7 +239,7 @@ fn three_expressions_of_one_class_meet_as_a_pair_and_of_more_classes_are_not_kno
         gives(&alike),
         select_after(Representative::Int64, Shape::Many)
     );
-    // Polars takes a whole number, a float and a Boolean and gives a float, but it finds that by the
+    // Polars takes an integer, a float and a Boolean and gives a float, but it finds that by the
     // supertype of one after another, which the pairs do not say.
     let mixed = selecting(
         "polars.sum_horizontal",
@@ -286,13 +287,13 @@ fn moments_in_two_zones_are_refused_where_the_call_meets_them_and_not_where_it_w
             "{function}"
         );
     }
-    // Text is what each moment is cast to, whatever the zone is.
+    // A string is what each `Datetime` is cast to, whatever the zone is.
     let text = selecting(
         "polars.concat_str",
         vec![moment_in("UTC"), moment_in("Europe/Berlin")],
     );
     assert_eq!(text.refusal(), None);
-    // Moments typed in are one value, and so is the text they are made into.
+    // `Datetime` literals are one value, and so is the string they are made into.
     assert_eq!(
         gives(&text),
         select_after(Representative::String, Shape::One)
@@ -307,7 +308,7 @@ fn a_predicate_that_is_the_call_is_a_boolean_where_the_call_gives_one() {
         held(&boolean, "predicates").ending(),
         Some(&Ending::Allowed)
     );
-    // The sum of whole numbers is no predicate.
+    // The sum of integers is no predicate.
     let number = filtering("polars.sum_horizontal", vec![field("a"), field("a")]);
     assert_eq!(
         number.refusal().map(|walked| walked.refusal().source()),
@@ -315,7 +316,7 @@ fn a_predicate_that_is_the_call_is_a_boolean_where_the_call_gives_one() {
     );
 }
 
-/// A moment typed in with no time zone.
+/// A `Datetime` literal with no time zone.
 fn moment_without_a_zone() -> Value {
     chain(
         call(
@@ -341,7 +342,7 @@ fn truncating() -> Value {
 #[test]
 fn what_a_call_gives_is_the_unit_the_zone_and_the_width_its_expressions_share() {
     let engine = FixtureEngine::with_duration(receiver_is_told);
-    // Moments in nanoseconds are met in nanoseconds, and those with no zone in none.
+    // `Datetime` values in nanoseconds are met in nanoseconds, and those with no zone in none.
     let nanoseconds = selecting_then(
         &engine,
         "polars.min_horizontal",
@@ -358,7 +359,8 @@ fn what_a_call_gives_is_the_unit_the_zone_and_the_width_its_expressions_share() 
         "{}",
         said.refusal().reason()
     );
-    // Moments in the zone Europe/Berlin are met in it, and in microseconds as they are typed.
+    // `Datetime` values in the zone Europe/Berlin are met in it, and in microseconds as they are
+    // typed.
     let berlin = selecting_then(
         &engine,
         "polars.coalesce",
@@ -373,7 +375,7 @@ fn what_a_call_gives_is_the_unit_the_zone_and_the_width_its_expressions_share() 
         "{}",
         said.refusal().reason()
     );
-    // Whole numbers are the width of arrays that are as wide as each other, and a place beyond it
+    // Integers are the width of arrays that are as wide as each other, and an index beyond it
     // is refused.
     let place = call("Expr.arr.get", json!({ "index": whole(3) }));
     let beyond = selecting_then(
@@ -425,8 +427,8 @@ fn arrays_of_two_widths_and_structs_of_two_sets_of_fields_are_met_in_none_that_i
 
 #[test]
 fn a_moment_with_no_zone_met_in_none_is_one_of_the_two_ends_of_a_range_in_one_zone() {
-    // The range of a moment with no zone to one in UTC is refused, as the ends of a range are
-    // in one zone, where a call that meets moments gives the first.
+    // The range of a `Datetime` with no zone to one in UTC is refused, as the ends of a range are
+    // in one zone, where a call that meets `Datetime` values gives the first.
     let engine = FixtureEngine::with_range(|_| Ok(RangeCount::Exact(3)));
     let walk = walked_by(
         &engine,
@@ -457,7 +459,7 @@ fn a_moment_with_no_zone_met_in_none_is_one_of_the_two_ends_of_a_range_in_one_zo
 
 #[test]
 fn the_refusal_of_a_pair_names_the_dtypes_in_the_order_they_are_written() {
-    // Polars finds no supertype of a whole number and an array, and says them in that order.
+    // Polars finds no supertype of an integer and an array, and says them in that order.
     let walk = selecting("polars.sum_horizontal", vec![field("a"), field("r3")]);
     let said = walk
         .refusal()
@@ -613,7 +615,7 @@ fn what_a_call_gives_of_decimals_is_the_precision_and_the_scale_polars_gives() {
         assert_eq!(walk.refusal(), None, "{function}");
         assert_eq!(dtype_given(&walk), Some(said.clone()), "{function} {said}");
     }
-    // A decimal beside a whole number is a decimal whose precision the walk does not follow: it
+    // A decimal beside an integer is a decimal whose precision the walk does not follow: it
     // says the class of it and no dtype.
     let beside = selecting("polars.min_horizontal", vec![field("m1"), field("a")]);
     assert_eq!(dtype_given(&beside), None);
@@ -625,8 +627,8 @@ fn what_a_call_gives_of_decimals_is_the_precision_and_the_scale_polars_gives() {
 
 #[test]
 fn what_a_call_gives_of_moments_in_a_zone_is_the_moment_in_that_zone() {
-    // Python Polars 2.2.0: moments of one zone are met in it, whichever zone it is, and in the
-    // coarser unit.
+    // Python Polars 2.2.0: `Datetime` values of one zone are met in it, whichever zone it is, and
+    // in the coarser unit.
     let berlin = |unit| Dtype::Datetime(unit, Some("Europe/Berlin".to_owned()));
     for function in [
         "polars.min_horizontal",
@@ -652,8 +654,9 @@ fn what_a_call_gives_of_moments_in_a_zone_is_the_moment_in_that_zone() {
 
 #[test]
 fn a_call_gives_no_dtype_in_full_where_what_it_meets_in_is_not_known() {
-    // Three expressions of more than one class, and a number typed without a dtype, are met in a
-    // dtype the walk does not say, whatever the units of the moments among them are.
+    // Three expressions of more than one class, and a numeric literal without an explicit dtype,
+    // are met in a dtype the walk does not say, whatever the units of the `Datetime` values among
+    // them are.
     let mixed = selecting(
         "polars.min_horizontal",
         vec![field("t_us"), field("t_ms"), field("d")],
@@ -768,7 +771,7 @@ fn every_call_is_named_after_the_first_of_its_expressions_and_the_running_sum_cu
     }
 }
 
-/// The start `function` given `expressions`.
+/// The function `function` given `expressions`.
 fn call_of(function: &str, expressions: Vec<Value>) -> Value {
     call(function, arguments(function, expressions))
 }
@@ -863,7 +866,8 @@ fn a_sum_that_does_not_ignore_nulls_adds_lists_as_they_are_whatever_they_are_bes
         ))
     };
     // Python Polars 2.2.0 takes a list, an array or a null beside one another of numbers, and gives
-    // a dtype the walk does not say; it refuses a list of text or of dates whatever the flag is.
+    // a dtype the walk does not say; it refuses a list of strings or of dates whatever the Boolean
+    // is.
     for (first, second) in [("n", "l"), ("l", "r3"), ("r3", "l"), ("l", "l")] {
         let walk = summing(first, second, false);
         assert_eq!(walk.refusal(), None, "{first} beside {second}");

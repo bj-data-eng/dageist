@@ -1,4 +1,4 @@
-//! A step said in a few words. Each expected text is the rule of the step
+//! A step said in a few words. Each expected string is the rule of the step
 //! editor's summary, worked out by hand: a head is followed by what the step
 //! works on.
 
@@ -111,7 +111,7 @@ fn a_filter_by_more_says_how_many_must_hold_and_by_nothing_says_a_condition_is_t
 
 #[test]
 fn what_is_worked_out_or_not_yet_picked_is_said_so() {
-    // A comparison of a worked-out column, a chain, and a hole.
+    // A comparison of a worked-out column, an expression, and a hole.
     let worked = field_then("a", vec![call("Expr.is_null", json!({}))]);
     assert_eq!(filter(vec![worked]), "…");
     let shifted = compare(
@@ -229,8 +229,8 @@ fn a_column_that_is_added_is_named_and_several_are_listed() {
 }
 #[test]
 fn a_typed_value_is_written_as_python_writes_it() {
-    // Worked out by hand: text is quoted with its quotation marks, backslashes and control
-    // characters escaped; a flag is `True`, `False` or `None`; a whole float keeps its `.0`.
+    // Worked out by hand: a string is quoted with its quotation marks, backslashes and control
+    // characters escaped; a Boolean is `True`, `False` or `None`; an integral float keeps its `.0`.
     let literal = |value: Value| chain(call("polars.lit", json!({ "value": value })), vec![]);
     let summarised = |value: Value| {
         summary(step(
@@ -326,7 +326,7 @@ fn a_step_that_groups_is_the_columns_it_groups_by_whether_given_by_position_or_b
 #[test]
 fn any_other_step_is_said_by_the_first_thing_it_is_given_that_is_not_a_flag() {
     // Worked out by hand: the columns of a list, up to three and otherwise counted; the names of
-    // pairs; a choice by its word; any other value as Python writes it; a flag is passed over.
+    // pairs; a choice by its word; any other value as Python writes it; a Boolean is passed over.
     let said = |entry: &str, arguments: Value| summary(step("s", entry, arguments));
     let columns = |names: &[&str]| {
         many(

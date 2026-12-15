@@ -1,8 +1,8 @@
 //! What the walk says of the six functions that count the rows, gather expressions into a list or an
-//! array, write a text from them, and give the places where a condition holds or the order the rows
-//! would take: the dtype and the number of values each gives, the refusals that are its own, and the
-//! name it gives its column. The expected values are what Python Polars 2.2.0 gives; the engine-fuzz
-//! grids hold the same calls to Polars cell by cell.
+//! array, write a string from them, and give the indices where a condition holds or the order the
+//! rows would take: the dtype and the number of values each gives, the refusals that are its own,
+//! and the name it gives its column. The expected values are what Python Polars 2.2.0 gives; the
+//! engine-fuzz grids hold the same calls to Polars cell by cell.
 
 use crate::support::{
     RequestContext, call, chain, document, engine_context, field, field_then, many, schema, step,
@@ -86,7 +86,7 @@ fn select_of(items: Vec<Value>) -> Walk {
         .expect("the fixture supplies schema and questions")
 }
 
-/// The walk of a select of the one start `function` given `arguments`.
+/// The walk of a select of the one function `function` given `arguments`.
 fn selecting(function: &str, arguments: Value) -> Walk {
     select_of(vec![chain(call(function, arguments), vec![])])
 }
@@ -166,7 +166,7 @@ fn the_count_of_the_rows_is_one_value_of_the_index_dtype() {
 
 #[test]
 fn the_places_where_a_condition_holds_are_a_count_of_the_index_dtype() {
-    // Python Polars 2.2.0: `pl.arg_where(f)` is the places of the true rows, `UInt32`, and as few
+    // Python Polars 2.2.0: `pl.arg_where(f)` is the indices of the true rows, `UInt32`, and as few
     // as the rows the condition is; the condition `f.head(2)` is two values, so they are two at
     // most, and a condition of one value (here `a.sum() > 1`) at most one.
     let walk = selecting("polars.arg_where", json!({ "condition": field("f") }));
@@ -238,7 +238,7 @@ fn an_array_gathered_is_as_wide_as_all_that_is_gathered_into_it() {
 #[test]
 fn an_array_is_gathered_of_one_dtype_to_the_unit_and_a_number_beside_a_float_is_refused() {
     // Python Polars 2.2.0: `pl.concat_arr("a", "x")` is refused for the dtypes it does not meet in,
-    // and so are moments of two units, which the classes of the tables do not tell apart.
+    // and so are `Datetime` values of two units, which the classes of the tables do not tell apart.
     // Of two classes the tables measured the refusal, which Polars gives; of one class of two
     // units the rule is the walk's own.
     for columns in [vec!["a", "x"], vec!["a", "b"]] {
@@ -316,11 +316,12 @@ fn a_list_gathered_of_lists_typed_in_holds_what_they_hold() {
 
 #[test]
 fn an_array_is_gathered_of_one_unit_at_every_depth() {
-    // Python Polars 2.2.0, both engines, with rows and without: `pl.concat_arr` of an array of
-    // moments in milliseconds beside one in microseconds is refused for "dtype mismatch", and so is
-    // an array beside a moment of another unit than its elements, where two of one unit are an array
-    // as wide as both, and lists of moments in two units (`l_ms` beside `l_us`), which hold the
-    // moments one depth deeper.
+    // Python Polars 2.2.0, the in-memory and the streaming engine, with rows and without:
+    // `pl.concat_arr` of an array of `Datetime` values in milliseconds beside one in microseconds
+    // is refused for "dtype mismatch", and so is an array beside a `Datetime` of another unit than
+    // its elements, where two of one unit are an array as wide as both, and lists of `Datetime`
+    // values in two units (`l_ms` beside `l_us`), which hold the `Datetime` values one depth
+    // deeper.
     for columns in [
         vec!["m_ms", "m_us"],
         vec!["m_ms", "t_us"],
@@ -359,9 +360,10 @@ fn an_array_is_gathered_of_one_unit_at_every_depth() {
 
 #[test]
 fn a_list_gathers_the_coarser_unit_of_the_moments_inside_what_it_gathers() {
-    // Python Polars 2.2.0: `pl.concat_list` of a list of moments in milliseconds beside one in
-    // microseconds is `List(Datetime("ms"))`, of arrays of them `List(Array(Datetime("ms"), 2))`, of a
-    // list of dates beside a list of moments `List(Datetime("ms"))`.
+    // Python Polars 2.2.0: `pl.concat_list` of a list of `Datetime` values in milliseconds beside
+    // one in microseconds is `List(Datetime("ms"))`, of arrays of them
+    // `List(Array(Datetime("ms"), 2))`, of a list of dates beside a list of `Datetime` values
+    // `List(Datetime("ms"))`.
     let ms = || Dtype::List(Box::new(moment(TimeUnit::Milliseconds)));
     for columns in [
         vec!["l_ms", "l_us"],
@@ -397,7 +399,7 @@ fn a_list_of_arrays_of_two_widths_is_one_the_walk_cannot_tell() {
 fn a_template_is_read_where_the_call_is_built() {
     // Python Polars 2.2.0 refuses `pl.format("{}{}", "b")` for too few arguments and
     // `pl.format("{}", "b", "b")` for too many, as it builds the call; `{{}}` is one brace of the
-    // text and no place. A text of any number of places is a `String`.
+    // string and no placeholder. A string of any number of placeholders is a `String`.
     let format = |template: &str, columns: &[&str]| {
         selecting(
             "polars.format",
@@ -424,7 +426,7 @@ fn a_template_is_read_where_the_call_is_built() {
     }
     let braces = format("{{}}={}", &["b"]);
     assert_eq!(braces.refusal(), None);
-    // A template with no place and no expression is a text of one value.
+    // A template with no placeholder and no expression is a string of one value.
     let alone = format("{{}}", &[]);
     assert_eq!(alone.refusal(), None);
     assert_eq!(after_of(&alone), after(Representative::String, Shape::One));
@@ -445,8 +447,8 @@ fn field_of(name: &str, then: Vec<Value>) -> Value {
 
 #[test]
 fn the_functions_name_their_column_as_python_does() {
-    // Python Polars 2.2.0: `pl.len()` is `len`, the text of `pl.format("{}", "a")` is `a` and of
-    // one with no expression `literal`, the places of a condition are named for it, and the
+    // Python Polars 2.2.0: `pl.len()` is `len`, the string of `pl.format("{}", "a")` is `a` and of
+    // one with no expression `literal`, the indices of a condition are named for it, and the
     // gathering of expressions and the order of the rows for the first of them. A select that
     // writes one name twice is refused where a field read writes it, which is where the walk asks.
     let format_of = |template: &str, columns: &[&str]| {
@@ -462,7 +464,8 @@ fn the_functions_name_their_column_as_python_does() {
         )
     };
     let start = |function: &str, arguments: Value| chain(call(function, arguments), vec![]);
-    // The places of a condition are a count, which stands beside one value and not beside the rows.
+    // The indices of a condition are a count, which stands beside one value and not beside the
+    // rows.
     let sum = || vec![call("Expr.sum", json!({}))];
     let cases: Vec<(&str, Value, &str, Vec<Value>)> = vec![
         ("len", start("polars.len", json!({})), "len", vec![]),
@@ -571,10 +574,11 @@ fn a_window_refuses_the_ranking_of_its_rows_by_one_value_a_method_took_of_one_va
 
 #[test]
 fn a_window_refuses_the_sort_of_its_rows_by_one_value_a_method_took_of_one_value() {
-    // Python Polars 2.2.0, both engines: `b.sort_by(a.first().head(1)).over(k)` is refused with
-    // "expressions in 'sort_by' must have matching group lengths" under every mapping strategy, as
-    // is a taken key beside another or among the keys that follow; the key `a.first()` is one value
-    // and `a.sum()` one value of each group, which the window takes.
+    // Python Polars 2.2.0, the in-memory and the streaming engine:
+    // `b.sort_by(a.first().head(1)).over(k)` is refused with "expressions in 'sort_by' must have
+    // matching group lengths" under every mapping strategy, as is a taken key beside another or
+    // among the keys that follow; the key `a.first()` is one value and `a.sum()` one value of each
+    // group, which the window takes.
     let taken = || {
         field_then(
             "a",

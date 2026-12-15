@@ -1,4 +1,4 @@
-//! What the walk knows of the methods of text that match many patterns at once: the rules that
+//! What the walk knows of the `str` methods that match many patterns at once: the rules that
 //! refuse what Python or Polars refuse whatever the rows are. The grids of the adapter's harness hold
 //! the rules to Polars; these are the walk's own answers to a document, each with the rule it names.
 
@@ -37,7 +37,7 @@ fn walked(expression: Value) -> Walk {
         .expect("a walk")
 }
 
-/// The name of the rule that refuses the expression, none where the walk does not refuse it.
+/// The name of the rule that refuses the expression, `None` where the walk does not refuse it.
 fn refused_by(expression: Value) -> Option<String> {
     walked(expression)
         .refusal()
@@ -47,7 +47,7 @@ fn refused_by(expression: Value) -> Option<String> {
         })
 }
 
-/// `pl.lit` of a list of texts, where `None` is a null.
+/// `pl.lit` of a list of strings, where `None` is a null.
 fn texts(items: &[Option<&str>]) -> Value {
     let items: Vec<Value> = items
         .iter()
@@ -62,8 +62,8 @@ fn texts(items: &[Option<&str>]) -> Value {
     )
 }
 
-/// `pl.lit` of a list of texts of the dtype `List(String)`, which is what a list of no text or of
-/// nulls alone is without it a list of `Null`, which Polars refuses; `None` is a null.
+/// `pl.lit` of a list of strings of the dtype `List(String)`, which is what a list of no string or
+/// of nulls alone is without it a list of `Null`, which Polars refuses; `None` is a null.
 fn listed(items: &[Option<&str>]) -> Value {
     let mut held = texts(items);
     held["expression"]["start"]["arguments"]["dtype"] = json!({ "dtype": "List(String)" });
@@ -81,7 +81,7 @@ fn null_list() -> Value {
     )
 }
 
-/// A column of texts imploded into one list, which has the length and the nulls the rows decide.
+/// A column of strings imploded into one list, which has the length and the nulls the rows decide.
 fn imploded() -> Value {
     chain(col_call("t"), vec![call("Expr.implode", json!({}))])
 }
@@ -128,8 +128,9 @@ fn matches_that_overlap_are_not_asked_for_with_the_match_that_starts_first() {
 }
 
 /// What Python Polars 2.2.0 does with `replace_many(lit(P, dtype=List(String)), lit(R,
-/// dtype=List(String)))` on a table of three rows and on one of none, in its two engines (the same
-/// in each): the lists are `P` down and `R` across, each a null list, none, `[a]`, `[a, b]`,
+/// dtype=List(String)))` on a table of three rows and on one of no rows, in its in-memory and
+/// streaming engines (the same in each): the lists are `P` down and `R` across, each a null list,
+/// an empty list, `[a]`, `[a, b]`,
 /// `[a, null]`, `[null]` and `[a, b, c]`. A cell is `ok`, refused for a length ("can't broadcast"),
 /// `len`, or for a null ("should not have nulls"), `null`.
 const POLARS: [(&str, [&str; 7]); 7] = [
@@ -267,8 +268,8 @@ fn a_null_list_typed_in_gives_nulls_whatever_the_other_list_holds() {
     }
 }
 
-/// A list typed in taken as its first value: an expression that gives the same list on every table,
-/// which is no list typed in, so that the rules do not read it (#258).
+/// A list literal taken as its first value: an expression that gives the same list on every table,
+/// which is no list literal, so that the rules do not read it (#258).
 fn given(list: Value) -> Value {
     let mut held = list;
     held["expression"]["then"] = json!([call("Expr.first", json!({}))]);
@@ -278,12 +279,12 @@ fn given(list: Value) -> Value {
 #[test]
 fn a_list_an_expression_gives_is_left_to_polars_whatever_the_other_list_holds() {
     // An imploded column gives the list the rows decide: its length, whether it is empty or a null
-    // list and whether a null stands in it, and Polars accepts every list typed in beside some list
-    // the rows give: an empty list beside no text, a null among them or one null, a null list beside
-    // any, and as many texts as the other list holds. A list typed in taken as its first value is the
-    // same on every table, which Polars refuses or accepts on every table alike, and the rules read
-    // it no more than they read the rows' (#258). The two rules read no pair of which one is an
-    // expression.
+    // list and whether a null stands in it, and Polars accepts every list literal beside some list
+    // the rows give: an empty list beside no string, a null among them or one null, a null list
+    // beside any, and as many strings as the other list holds. A list literal taken as its first
+    // value is the same on every table, which Polars refuses or accepts on every table alike, and
+    // the rules read it no more than they read the rows' (#258). The two rules read no pair of
+    // which one is an expression.
     let others = [
         words(&["1", "2", "3"]),
         listed(&[Some("a"), None]),
@@ -334,8 +335,8 @@ fn the_other_methods_take_a_null_among_their_patterns() {
 
 #[test]
 fn a_list_typed_in_and_cut_is_no_list_typed_in_whose_length_is_read() {
-    // Three texts cut to two of them are as many as the two that replace them, which the rule would
-    // refuse if it read the three.
+    // Three strings truncated to two of them are as many as the two that replace them, which the
+    // rule would refuse if it read the three.
     let cut = chain(
         call(
             "polars.lit",
@@ -366,8 +367,8 @@ fn a_list_typed_in_of_numbers_is_refused_for_that_and_not_for_its_length() {
 
 #[test]
 fn a_text_typed_in_as_a_list_is_no_list_whose_length_is_read() {
-    // A text where a list is wanted is refused for its dtype, and the number of the replacements is
-    // no reason: the rule reads lists typed in only.
+    // A string where a list is wanted is refused for its dtype, and the number of the replacements
+    // is no reason: the rule reads list literals only.
     let text = chain(
         call("polars.lit", json!({ "value": { "string": "a" } })),
         vec![],
@@ -380,9 +381,9 @@ fn a_text_typed_in_as_a_list_is_no_list_whose_length_is_read() {
 
 #[test]
 fn a_number_typed_in_is_no_list_so_a_null_beside_it_is_left_to_the_rule_of_no_list() {
-    // A number typed without a dtype stands where a list is wanted without its dtype being known:
-    // it is no list typed in, so the rules of the two lists read no pair that holds it, and the
-    // walk says it cannot tell the dtype, which Polars refuses.
+    // A numeric literal without an explicit dtype stands where a list is wanted without its dtype
+    // being known: it is no list literal, so the rules of the two lists read no pair that holds
+    // it, and the walk says it cannot tell the dtype, which Polars refuses.
     for (patterns, replacements) in [
         (listed(&[Some("a"), None]), whole(1)),
         (whole(1), listed(&[Some("a"), None])),

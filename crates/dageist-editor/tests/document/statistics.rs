@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use crate::order::{gives, join_walk, method, select_after, select_walk};
 use crate::support::{call, chain, field, field_then};
 
-/// The expression argument `polars.lit(number)` of a number with a fraction.
+/// The expression argument `polars.lit(number)` of a number with a fractional part.
 fn float(number: f64) -> Value {
     chain(
         call("polars.lit", json!({ "value": { "float": number } })),
@@ -19,7 +19,7 @@ fn dtype(name: &str) -> Value {
     json!({ "dtype": name })
 }
 
-/// Every aggregate of the batch, with what it gives of the whole number `a` and what it is given.
+/// Every aggregate of the batch, with what it gives of the integer `a` and what it is given.
 fn aggregates() -> Vec<(&'static str, Value, Representative)> {
     vec![
         ("Expr.mean", json!({}), Representative::Float64),
@@ -90,7 +90,7 @@ fn the_walk_gives_a_value_for_each_row_after_the_running_and_bitwise_methods_tha
 #[test]
 fn an_aggregate_beside_a_column_is_refused_in_a_join_key_as_any_aggregate_is() {
     // Each aggregate is one value, which a join's key may not hold beside the column `k`; it is cast
-    // to a whole number first, so that the refusal is for the key and not for the comparison.
+    // to an integer first, so that the refusal is for the key and not for the comparison.
     for (entry, arguments, _) in aggregates() {
         let key = field_then(
             "a",

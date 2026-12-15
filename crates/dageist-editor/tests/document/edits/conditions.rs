@@ -20,17 +20,17 @@ fn filter(tests: Vec<Json>) -> Json {
     )
 }
 
-/// The place of the filter's list of tests.
+/// The `Place` of the filter's list of tests.
 fn predicates() -> dageist_engine_contract::Place {
     inside(0, "kept", vec![parameter("predicates")])
 }
 
-/// The place of the `at`th test of the filter.
+/// The `Place` of the `at`th test of the filter.
 fn test_at(at: usize) -> dageist_engine_contract::Place {
     inside(0, "kept", vec![parameter("predicates"), Segment::Item(at)])
 }
 
-/// The place of the conditions of the group that is the `at`th test of the filter.
+/// The `Place` of the conditions of the group that is the `at`th test of the filter.
 fn conditions_at(at: usize) -> dageist_engine_contract::Place {
     test_at(at).then(Segment::Start).then(parameter("exprs"))
 }
@@ -43,7 +43,7 @@ fn greater(name: &str, number: i64) -> Json {
     )
 }
 
-/// A test with nothing picked, as a new one starts.
+/// A test with no part picked, as a new one is added.
 fn started() -> Json {
     chain(
         json!({ "hole": null }),
@@ -51,7 +51,7 @@ fn started() -> Json {
     )
 }
 
-/// A group of `function` that holds `tests`, and nothing after it.
+/// A group of `function` that holds `tests`, and no method after it.
 fn group(function: &str, tests: Vec<Json>) -> Json {
     chain(call(function, json!({ "exprs": many(tests) })), vec![])
 }
@@ -263,7 +263,7 @@ fn only_a_list_with_a_test_is_grouped_and_only_an_item_is_taken_apart() {
     assert!(matches!(list.problem(), EditProblem::WrongPlace { .. }));
 }
 
-/// A condition of the tests `tests`: its first case and the link of each further one, then the
+/// A condition of the tests `tests`: its first case and the method of each further one, then the
 /// `otherwise`, and a method after it.
 fn condition(links: Vec<Json>) -> Json {
     chain(

@@ -1,4 +1,4 @@
-//! A hole is where the editor has not picked what an expression starts from.
+//! A hole is where the editor has not picked what an expression begins with.
 
 use crate::support::{RequestContext, call, chain, document, engine_context, many, schema, step};
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
@@ -7,7 +7,7 @@ use dageist_editor::document::{Document, ReadError};
 use dageist_engine_contract::{Dtype, Inputs, Segment, TimeZonePolicy};
 use serde_json::{Value, json};
 
-/// The expression argument that starts with nothing picked and continues with `then`.
+/// The expression argument that begins with no function picked and continues with `then`.
 fn hole(then: Vec<Value>) -> Value {
     chain(json!({ "hole": null }), then)
 }
