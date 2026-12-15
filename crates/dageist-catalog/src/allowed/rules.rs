@@ -1630,13 +1630,21 @@ pub fn forbids_argument(
             format!("`{given}` `{}`", dtype_name(struct_)),
         ));
     }
+    // The form is one the catalogue omits as deprecated, and the clause names the issue that
+    // deprecates it, as every refusal of an omitted form does.
     (entry == "Expr.is_in"
         && parameter == "other"
         && nesting_level(receiver) == nesting_level(argument))
     .then(|| {
+        let deprecated = crate::omitted_forms()
+            .iter()
+            .find(|form| form.entry() == entry && form.parameter() == parameter)
+            .map_or_else(String::new, |form| {
+                format!(", a form deprecated in {}", form.issue())
+            });
         (
             Rule::IsInTakesAList,
-            format!("`other` `{}`", dtype_name(argument)),
+            format!("`other` `{}`{deprecated}", dtype_name(argument)),
         )
     })
 }
