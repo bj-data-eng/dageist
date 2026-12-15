@@ -1,4 +1,4 @@
-//! Catalogue words and start settings used by the editor.
+//! Catalogue words and initial settings used by the editor.
 
 mod comparison;
 mod starting;

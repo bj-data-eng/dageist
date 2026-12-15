@@ -312,7 +312,7 @@ fn a_language_file_with_a_fault_is_refused_with_where_it_is() {
     );
 }
 
-/// One phrase for each word, with something in every place.
+/// One phrase for each word, with something in every placeholder.
 fn one_phrase_of_each() -> Vec<SummaryPhrase<'static>> {
     vec![
         SummaryPhrase::NoFields,

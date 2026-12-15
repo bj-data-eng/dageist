@@ -31,7 +31,7 @@ fn word(text: &str) -> Setting {
 #[test]
 fn a_parameter_holds_when_it_is_not_given_what_polars_gives_it() {
     let cases = [
-        // A flag, a choice's word, text and a whole number, as Python's signatures write them.
+        // A Boolean, a choice's word, a string and an integer, as Python's signatures write them.
         ("LazyFrame.sort", "descending", Some(Setting::Flag(false))),
         (
             "LazyFrame.join",
@@ -46,7 +46,8 @@ fn a_parameter_holds_when_it_is_not_given_what_polars_gives_it() {
             Some(Setting::Text("_right".to_owned())),
         ),
         ("Expr.shift", "n", Some(Setting::Integer(1))),
-        // Polars decides where the default is None; the others are not given a value or are empty.
+        // Polars decides where the default is `None`; the others are not given a value or are
+        // empty.
         ("LazyFrame.join", "coalesce", None),
         ("LazyFrame.join", "maintain_order", None),
         ("LazyFrame.join", "left_on", None),
@@ -92,17 +93,18 @@ fn a_parameter_holds_when_it_is_not_given_what_polars_gives_it() {
 #[test]
 fn a_parameter_that_is_added_starts_with_something_that_differs_from_its_default() {
     let cases = [
-        // A flag starts as the opposite of its default, and true where Polars decides.
+        // A Boolean parameter is set to the opposite of its default, and `true` where Polars
+        // decides.
         ("LazyFrame.sort", "descending", Setting::Flag(true)),
         ("LazyFrame.join", "allow_parallel", Setting::Flag(false)),
         ("LazyFrame.join", "coalesce", Setting::Flag(true)),
-        // A choice starts with the first word that is not the default: `inner` is, and
-        // `m:m`, `auto`; where the default is None, every word differs.
+        // A choice is set to the first word that is not the default: `inner` is, and
+        // `m:m`, `auto`; where the default is `None`, every word differs.
         ("LazyFrame.join", "how", word("left")),
         ("LazyFrame.join", "validate", word("m:1")),
         ("LazyFrame.join", "build_side", word("prefer_left")),
         ("LazyFrame.join", "maintain_order", word("none")),
-        // A list starts with one item to be given, and pairs with none.
+        // A list begins with one item to be given, and pairs with no entry.
         (
             "LazyFrame.join",
             "left_on",
@@ -118,7 +120,7 @@ fn a_parameter_that_is_added_starts_with_something_that_differs_from_its_default
         ("LazyFrame.join", "suffix", Setting::ToGive),
         ("Expr.shift", "n", Setting::ToGive),
         ("LazyFrame.join", "other", Setting::ToGive),
-        // `drop` takes a list of columns, and its flag starts as the opposite of its default.
+        // `drop` takes a list of columns, and its `strict` is set to the opposite of its default.
         ("LazyFrame.drop", "columns", unset_list()),
         ("LazyFrame.drop", "strict", Setting::Flag(false)),
         ("LazyFrame.slice", "offset", Setting::ToGive),
@@ -137,7 +139,7 @@ fn names(texts: &[&str]) -> Vec<String> {
     texts.iter().map(|text| (*text).to_owned()).collect()
 }
 
-/// What the step `id` starts with on `columns`, with `tables` connected, by parameter.
+/// What the step `id` is added with on `columns`, with `tables` connected, by parameter.
 fn started(id: &str, columns: &[&str], tables: &[&str]) -> Vec<(&'static str, Setting)> {
     let (columns, tables) = (names(columns), names(tables));
     start_step(
@@ -162,8 +164,8 @@ fn a_new_step_starts_with_what_it_cannot_be_built_without_still_to_be_given() {
         started("LazyFrame.sort", &["a", "b"], &[]),
         [("by", unset_list())]
     );
-    // A filter starts with a comparison for equality, `Expr.eq`, of a field and a value that are
-    // both still to be given.
+    // A filter is added with a comparison for equality, `Expr.eq`, of a column and a value that
+    // are both still to be given.
     assert_eq!(
         started("LazyFrame.filter", &["a"], &[]),
         [(
@@ -175,7 +177,7 @@ fn a_new_step_starts_with_what_it_cannot_be_built_without_still_to_be_given() {
             }])
         )]
     );
-    // A remove starts as a filter does, with the rows it takes out to be given the same way.
+    // A remove is added as a filter is, with the rows it takes out to be given the same way.
     assert_eq!(
         started("LazyFrame.remove", &["a"], &[]),
         started("LazyFrame.filter", &["a"], &[])
@@ -184,12 +186,13 @@ fn a_new_step_starts_with_what_it_cannot_be_built_without_still_to_be_given() {
         started("LazyFrame.rename", &["a"], &[]),
         [("mapping", Setting::Pairs(Vec::new()))]
     );
-    // The places of a gather are still to be given.
+    // The indices of a gather are still to be given.
     assert_eq!(
         started("LazyFrame.gather", &["a"], &[]),
         [("indices", Setting::ToGive)]
     );
-    // The two steps that work their expressions one after another start as the steps they follow.
+    // The two steps that evaluate their expressions one after another are added as the steps
+    // they follow are.
     assert_eq!(
         started("LazyFrame.with_columns_seq", &["a"], &[]),
         started("LazyFrame.with_columns", &["a"], &[])
@@ -212,8 +215,8 @@ fn a_new_step_starts_with_what_it_cannot_be_built_without_still_to_be_given() {
 
 #[test]
 fn a_step_that_cuts_or_numbers_a_table_starts_with_only_what_it_cannot_do_without() {
-    // Each of these is complete as Polars runs it with nothing given: five rows, every column of
-    // the table looked at, the rows as they are, a count from zero.
+    // Each of these is complete as Polars executes it with no argument given: five rows, every
+    // column of the table looked at, the rows as they are, a count from zero.
     for id in [
         "LazyFrame.drop_nans",
         "LazyFrame.drop_nulls",
@@ -227,7 +230,7 @@ fn a_step_that_cuts_or_numbers_a_table_starts_with_only_what_it_cannot_do_withou
     ] {
         assert_eq!(started(id, &["a", "b"], &[]), [], "{id}");
     }
-    // A slice needs where it starts, `drop` a column to drop and `fill_nan` the value it fills with.
+    // A slice needs its `offset`, `drop` a column to drop and `fill_nan` the value it fills with.
     assert_eq!(
         started("LazyFrame.slice", &["a"], &[]),
         [("offset", Setting::ToGive)]
@@ -263,7 +266,7 @@ fn a_new_select_keeps_every_column_in_the_order_of_the_frame() {
             ])
         )]
     );
-    // A frame with no column keeps none.
+    // A frame with no column keeps no column.
     assert_eq!(
         started("LazyFrame.select", &[], &[]),
         [("exprs", Setting::List(Vec::new()))]
@@ -334,8 +337,8 @@ fn the_word_a_join_starts_with_is_a_word_of_how_that_differs_from_its_default() 
 
 #[test]
 fn every_step_of_the_catalogue_has_a_start() {
-    // A start that cannot be built, such as one for a parameter the entry lacks, is not given:
-    // the steps the catalogue has must each be given one.
+    // A `StepStart` that cannot be built, such as one for a parameter the entry lacks, is not
+    // given: the steps the catalogue has must each be given one.
     let columns = names(&["a"]);
     let tables = names(&["t"]);
     let frame = StepFrame {
@@ -411,7 +414,7 @@ fn a_new_group_by_starts_with_the_call_that_finishes_it_and_every_call_of_a_grou
             )])
         )]
     );
-    // Any other step starts with no call after its own.
+    // Any other step is added with no call after its own.
     for other in dageist_catalog::entries() {
         if other.id().as_str() != "LazyFrame.group_by"
             && let Some(start) = start_step(other, &frame)
@@ -419,7 +422,8 @@ fn a_new_group_by_starts_with_the_call_that_finishes_it_and_every_call_of_a_grou
             assert!(start.links().is_empty(), "{}", other.id().as_str());
         }
     }
-    // Every call of a group by starts with parameters it has, and nothing else starts a call.
+    // Every call of a group by is added with parameters it has, and no other entry has a
+    // `LinkStart`.
     for entry in dageist_catalog::entries() {
         let started = catalog::start_link(entry);
         assert_eq!(
@@ -439,7 +443,7 @@ fn a_new_group_by_starts_with_the_call_that_finishes_it_and_every_call_of_a_grou
             );
         }
     }
-    // A quantile starts with the median, which it cannot be built without a share to take.
+    // A quantile is added with the median, as it cannot be built without a `quantile` to take.
     let quantile =
         catalog::start_link(dageist_catalog::entry("LazyGroupBy.quantile").expect("an entry"))
             .expect("a call that starts");
@@ -481,7 +485,7 @@ fn every_argument_a_new_step_starts_with_is_a_parameter_of_its_entry() {
 #[test]
 fn a_method_starts_without_a_first_expression_a_step_need_not_give_and_python_leaves_to_none() {
     // `strip_chars(characters=None)` and its two sides, and `over(partition_by=None, ...)`: Python
-    // takes them out, and the method is complete as it starts.
+    // leaves them out, and the method is complete as it is added.
     for (id, name) in [
         ("Expr.str.strip_chars", "characters"),
         ("Expr.str.strip_chars_start", "characters"),
@@ -501,14 +505,15 @@ fn a_parameter_that_must_be_given_or_has_a_value_by_default_is_not_left_out_at_t
         // A step always gives one of the bounds and a fill's value.
         ("Expr.clip", "lower_bound", "needed"),
         ("Expr.fill_null", "value", "needed"),
-        // It has a value by default, which the method starts with.
+        // It has a value by default, which the method is added with.
         ("Expr.shift", "n", "a default of 1"),
-        // It is a flag, a choice or a number, not an expression.
+        // It is a Boolean, a choice or a numeric value, not an expression.
         ("Expr.is_between", "closed", "a choice"),
         ("Expr.round", "decimals", "a number"),
         // It is a list that Python leaves empty, which is not `None`.
         ("Expr.and_", "others", "an empty list"),
-        // A pattern is typed in, and a method that looks for one has none until it is.
+        // A pattern is entered as a string literal, and a method that searches for one has no
+        // pattern until it is.
         (
             "Expr.str.contains",
             "pattern",
@@ -529,11 +534,11 @@ fn the_first_parameter_a_method_starts_without_is_named_by_the_allowed_module() 
         Some("characters")
     );
     assert_eq!(left_out_at_start(entry("Expr.over")), Some("partition_by"));
-    // A later parameter that is optional is an option, which starts to be given when it is added.
+    // A later parameter that is optional is an option, which is given once it is added.
     assert_eq!(left_out_at_start(entry("Expr.shift")), None);
     assert_eq!(left_out_at_start(entry("Expr.str.slice")), None);
     assert_eq!(left_out_at_start(entry("Expr.str.to_uppercase")), None);
-    // A method whose first parameter is a pattern starts without one given: it is to be typed.
+    // A method whose first parameter is a pattern is added without one given: it is to be entered.
     assert_eq!(left_out_at_start(entry("Expr.str.contains")), None);
     assert_eq!(left_out_at_start(entry("Expr.str.extract_groups")), None);
     assert_eq!(

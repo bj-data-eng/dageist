@@ -32,8 +32,8 @@
 //! `Entry.id`, `Entry.id#parameter` or `Entry.id#parameter#word`.
 //!
 //! The `summary` table holds the words a step's short summary is written
-//! with, each a template whose `{name}` places are filled when the summary is
-//! written; see [`SummaryWord`].
+//! with, each a template whose `{name}` placeholders are filled when the
+//! summary is written; see [`SummaryWord`].
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -54,7 +54,7 @@ pub enum WordsError {
         /// Where, such as `entries."Expr.shift".name`.
         path: String,
     },
-    /// A value is not the kind the file holds there.
+    /// A value is not the type the file holds there.
     WrongType {
         /// Where.
         path: String,
@@ -66,11 +66,11 @@ pub enum WordsError {
         /// Where.
         path: String,
     },
-    /// A summary template does not hold exactly the places it is filled at.
+    /// A summary template does not hold exactly the placeholders it is filled at.
     Places {
         /// Where.
         path: String,
-        /// The places the template must hold, each written `{name}`.
+        /// The placeholders the template must hold, each written `{name}`.
         expected: &'static [&'static str],
     },
 }
@@ -101,7 +101,7 @@ struct ParameterWords {
     name: String,
     hint: String,
     choices: BTreeMap<String, String>,
-    /// The word for none and its hint, for a parameter that may be given none.
+    /// The word for `None` and its hint, for a parameter that may be given `None`.
     none: Option<(String, String)>,
 }
 
@@ -121,28 +121,28 @@ struct DtypesWords {
 
 /// A word a step's summary is written with. A language file gives each as a
 /// template in its `summary` table, under [`key`](Self::key), with the
-/// [`places`](Self::places) it is filled at written `{name}`.
+/// placeholders it is filled at, [`places`](Self::places), written `{name}`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum SummaryWord {
-    /// What a list of no fields is called.
+    /// What a list of no columns is called.
     NoFields,
-    /// A list of more fields than are named, by how many there are.
+    /// A list of more columns than are named, by how many there are.
     Fields,
     /// What a sort orders by.
     SortedBy,
     /// What a grouping groups by.
     GroupedBy,
-    /// A join: the table, and the fields that are matched.
+    /// A join: the table, and the columns that are matched.
     JoinedOn,
-    /// A pivot: the field whose values become columns.
+    /// A pivot: the column whose values become columns.
     PivotedOn,
     /// One rename: the name it was and the name it becomes.
     Renamed,
     /// A cast of one dtype for every column: the dtype.
     EveryColumn,
-    /// A comparison: the field, the sign and the value.
+    /// A comparison: the column, the sign and the value.
     Compared,
-    /// A field that is not picked yet.
+    /// A column that is not picked yet.
     Field,
     /// A new name that is not picked yet.
     Name,
@@ -152,7 +152,7 @@ pub enum SummaryWord {
     Condition,
     /// Conditions that must all hold, by how many there are.
     AllOf,
-    /// What stands for an expression or a value worked out by a chain.
+    /// What stands for an expression or a value computed by an expression.
     Worked,
     /// The sign of a test for equal.
     Equal,
@@ -226,7 +226,7 @@ impl SummaryWord {
         }
     }
 
-    /// The places the word's template is filled at, as `{name}` in it.
+    /// The placeholders the word's template is filled at, as `{name}` in it.
     #[must_use]
     pub const fn places(self) -> &'static [&'static str] {
         match self {
@@ -254,38 +254,38 @@ impl SummaryWord {
     }
 }
 
-/// A summary phrase: a [`SummaryWord`] with what fills each of its places. A
-/// place is a field of the variant, so none can be misspelled, left out or
-/// given to a word that does not have it.
+/// A summary phrase: a [`SummaryWord`] with what fills each of its
+/// placeholders. A placeholder is a field of the variant, so none can be
+/// misspelled, left out or given to a word that does not have it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SummaryPhrase<'a> {
     /// See [`SummaryWord::NoFields`].
     NoFields,
     /// See [`SummaryWord::Fields`].
     Fields {
-        /// How many fields there are.
+        /// How many columns there are.
         count: usize,
     },
     /// See [`SummaryWord::SortedBy`].
     SortedBy {
-        /// The fields, already listed.
+        /// The columns, already listed.
         fields: &'a str,
     },
     /// See [`SummaryWord::GroupedBy`].
     GroupedBy {
-        /// The fields, already listed.
+        /// The columns, already listed.
         fields: &'a str,
     },
     /// See [`SummaryWord::JoinedOn`].
     JoinedOn {
         /// The table that is joined.
         table: &'a str,
-        /// The fields that are matched, already listed.
+        /// The columns that are matched, already listed.
         fields: &'a str,
     },
     /// See [`SummaryWord::PivotedOn`].
     PivotedOn {
-        /// The field whose values become columns.
+        /// The column whose values become columns.
         field: &'a str,
     },
     /// See [`SummaryWord::Renamed`].
@@ -302,7 +302,7 @@ pub enum SummaryPhrase<'a> {
     },
     /// See [`SummaryWord::Compared`].
     Compared {
-        /// The field.
+        /// The column.
         field: &'a str,
         /// The sign, written.
         sign: &'a str,
@@ -370,7 +370,7 @@ impl SummaryPhrase<'_> {
         }
     }
 
-    /// What fills each place of the word's template, by the place's name.
+    /// What fills each placeholder of the word's template, by the placeholder's name.
     pub(super) fn fill(self) -> Vec<(&'static str, String)> {
         match self {
             Self::Fields { count } | Self::AllOf { count } => {
@@ -409,9 +409,10 @@ impl SummaryPhrase<'_> {
     }
 }
 
-/// `template` with each place written `{name}` replaced by what `fill` gives
-/// for it, in one pass over the template, so that what fills a place is never
-/// itself filled. A place `fill` does not give is left as it is written.
+/// `template` with each placeholder written `{name}` replaced by what `fill`
+/// gives for it, in one pass over the template, so that what fills a
+/// placeholder is never itself filled. A placeholder `fill` does not give is
+/// left as it is written.
 fn filled(template: &str, fill: &[(&str, String)]) -> String {
     let mut text = String::with_capacity(template.len());
     let mut rest = template;
@@ -438,7 +439,7 @@ fn filled(template: &str, fill: &[(&str, String)]) -> String {
     text
 }
 
-/// The places written `{name}` in `template`, in the order they appear.
+/// The placeholders written `{name}` in `template`, in the order they appear.
 fn places_in(template: &str) -> Vec<&str> {
     let mut places = Vec::new();
     let mut rest = template;
@@ -478,7 +479,7 @@ impl Words {
     ///
     /// # Errors
     ///
-    /// When the text is not TOML, lacks a word every file gives, holds a
+    /// When the source is not TOML, lacks a word every file gives, holds a
     /// value of the wrong type, or holds a key no language file has.
     pub fn parse(source: &str) -> Result<Self, WordsError> {
         let root: Table = source
@@ -559,8 +560,8 @@ impl Words {
             .map(|parameter| parameter.hint.as_str())
     }
 
-    /// The word for none and its hint, for an entry's parameter that may be given none, as the
-    /// time zone of `replace_time_zone` may: the zone is then taken off.
+    /// The word for `None` and its hint, for an entry's parameter that may be given `None`, as
+    /// the time zone of `replace_time_zone` may: the time zone is then removed.
     #[must_use]
     pub fn parameter_none(&self, id: EntryId, parameter: &str) -> Option<(&str, &str)> {
         self.parameter(id, parameter)?
@@ -579,7 +580,8 @@ impl Words {
     }
 
     /// The summary `phrase` in this language: its word's template with each
-    /// place filled once. A file with no summary table gives the empty text.
+    /// placeholder filled once. A file with no summary table gives the empty
+    /// string.
     #[must_use]
     pub fn say(&self, phrase: SummaryPhrase<'_>) -> String {
         self.summary
@@ -587,7 +589,7 @@ impl Words {
             .map_or_else(String::new, |template| filled(template, &phrase.fill()))
     }
 
-    /// The sign the language file gives `comparison`: a phrase of no places, so what its
+    /// The sign the language file gives `comparison`: a phrase of no placeholders, so what its
     /// template says. `None` where the file gives none.
     #[must_use]
     pub fn sign(&self, comparison: Comparison) -> Option<&str> {
@@ -662,8 +664,8 @@ pub(super) struct Named<'a> {
 }
 
 /// The `summary` table: every word of [`SummaryWord`], each a template that
-/// holds the places it is filled at and no others. A file with no table gives
-/// no words, as a file with no `entries` gives no entry.
+/// holds the placeholders it is filled at and no others. A file with no table
+/// gives no words, as a file with no `entries` gives no entry.
 fn summary_words(root: &Table) -> Result<BTreeMap<SummaryWord, String>, WordsError> {
     let Some(value) = root.get("summary") else {
         return Ok(BTreeMap::new());
