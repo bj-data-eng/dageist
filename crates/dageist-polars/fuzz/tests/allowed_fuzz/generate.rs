@@ -4135,7 +4135,7 @@ mod tests {
     }
 
     #[test]
-    fn text_that_names_nothing_is_no_focus() {
+    fn a_string_that_names_nothing_is_no_focus() {
         for text in ["", "   ", " , "] {
             assert!(Focus::parse(text).unwrap().is_none(), "{text:?}");
         }
@@ -4163,7 +4163,7 @@ mod tests {
     }
 
     #[test]
-    fn a_focus_names_a_function_that_starts_a_chain_by_name_or_identifier() {
+    fn a_focus_names_a_function_that_begins_an_expression_by_name_or_identifier() {
         for name in ["date", "polars.date", "from_epoch"] {
             let focus = Focus::parse(name)
                 .unwrap_or_else(|refusal| panic!("{name}: {refusal}"))
@@ -4183,7 +4183,7 @@ mod tests {
     }
 
     #[test]
-    fn a_focus_on_a_function_draws_it_as_the_start_of_a_chain_more_often() {
+    fn a_focus_on_a_function_draws_it_as_the_first_call_of_an_expression_more_often() {
         let focus = Focus::parse("duration").unwrap().unwrap();
         let holding = |focus: Option<&Focus>| {
             (0..2000_u64)
@@ -4204,7 +4204,7 @@ mod tests {
     }
 
     #[test]
-    fn every_function_that_starts_a_chain_and_takes_expressions_is_drawn_without_a_focus() {
+    fn every_function_that_begins_an_expression_and_takes_expressions_is_drawn_without_a_focus() {
         let mut drawn = std::collections::BTreeSet::new();
         for offset in 0..6000_u64 {
             let Some(case) = generate(&entropy(offset), None) else {
@@ -4526,7 +4526,7 @@ mod tests {
     }
 
     #[test]
-    fn a_focus_on_a_pivot_draws_a_pivot_for_most_cases_and_the_group_as_its_start() {
+    fn a_focus_on_a_pivot_draws_a_pivot_for_most_cases_and_the_group_as_its_first_call() {
         let focus = Focus::parse("LazyFrame.pivot").unwrap().unwrap();
         assert_eq!(focus.names(), "LazyFrame.pivot");
         // The owner and a dot name the steps that hold no expression, as they did.
@@ -4612,7 +4612,7 @@ mod tests {
     }
 
     #[test]
-    fn the_length_a_text_is_padded_to_is_a_literal_that_cannot_be_a_huge_number() {
+    fn the_length_a_string_is_padded_to_is_a_literal_that_cannot_be_a_huge_number() {
         // A date, a time or a timestamp that is a length casts to the number it counts, which for a
         // timestamp is the microseconds since the Unix epoch, and Polars builds a string of that
         // many characters: a case that never ends and fills the memory, which is no table's
@@ -4948,7 +4948,7 @@ mod tests {
     }
 
     #[test]
-    fn a_chain_makes_a_collection_where_a_call_gives_one_of_what_is_none_and_each_later_call_keeps_it()
+    fn an_expression_makes_a_collection_where_a_call_gives_one_of_what_is_none_and_each_later_call_keeps_it()
      {
         // `col(text).str.split(by)`, whose rows are keyed by the parameter `by`.
         assert!(makes_a_collection(&["Expr.str.split"]));

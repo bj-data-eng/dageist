@@ -6360,7 +6360,7 @@ mod tests {
     }
 
     #[test]
-    fn a_literal_given_to_a_later_call_of_the_chain_excuses_nothing_before_it() {
+    fn a_literal_given_to_a_later_call_of_the_expression_excuses_nothing_before_it() {
         let refused = chain_of(
             column("a"),
             vec![
@@ -6672,7 +6672,7 @@ mod tests {
     }
 
     #[test]
-    fn what_a_call_after_a_literal_is_given_is_excused_only_where_rows_refuse_it_and_a_literal_starts_the_chain()
+    fn what_a_call_after_a_literal_is_given_is_excused_only_where_rows_refuse_it_and_a_literal_begins_the_expression()
      {
         // `1.cum_sum().le(b.max())`: the tables refuse `max` of a list when they run
         // rows, and Polars meets it with one value.
@@ -6795,7 +6795,7 @@ mod tests {
     }
 
     #[test]
-    fn a_pivot_aggregate_is_excused_for_a_skew_of_a_literal_text_and_not_for_the_values_of_a_group()
+    fn a_pivot_aggregate_is_excused_for_the_skew_of_a_string_literal_and_not_the_values_of_a_group()
     {
         // The string literal 1 casts to the float a skew reads, where the tables measured the
         // sample's strings, whose values no float reads.
@@ -6878,7 +6878,7 @@ mod tests {
     }
 
     #[test]
-    fn a_pivot_aggregate_is_excused_for_the_text_of_numbers_a_group_makes_and_for_no_other_text() {
+    fn a_pivot_aggregate_is_excused_for_strings_of_numbers_a_group_makes_and_no_others() {
         // A count or an index is a number whatever the group holds, which a fill with a string
         // turns to the string of the number, and the string parses as the number it casts to, where
         // the tables measured the sample's strings, which no number parses.
@@ -7027,7 +7027,7 @@ mod tests {
     }
 
     #[test]
-    fn a_pivot_aggregate_is_excused_for_a_cast_of_a_bitwise_call_given_a_null_of_whole_numbers() {
+    fn a_pivot_aggregate_is_excused_for_a_cast_of_a_bitwise_call_given_a_null_of_integers() {
         // `element().n_unique().or_(null).cast(Null)`: a bitwise call of integers given the
         // null literal is a null in each row, which a cast to the dtype Null takes, where the
         // tables measured the count's values, which it cannot.
@@ -7154,7 +7154,7 @@ mod tests {
     }
 
     #[test]
-    fn a_pivot_aggregate_is_excused_for_the_text_of_the_numbers_of_a_group_and_for_no_other() {
+    fn a_pivot_aggregate_is_excused_for_the_strings_of_the_numbers_of_a_group_and_for_no_other() {
         // The values of a group of numbers, cast to `String`, parse as the numbers again, where the
         // tables measured the sample's strings, which no number parses.
         assert_eq!(
@@ -7319,7 +7319,7 @@ mod tests {
     }
 
     #[test]
-    fn the_text_of_numbers_in_a_pivot_is_excused_for_a_failed_conversion_of_text_and_no_other_reason()
+    fn the_strings_of_numbers_in_a_pivot_are_excused_for_a_failed_conversion_of_a_string_and_no_other_reason()
      {
         // The gates for the string of a count and of the numbers of a group excuse the failed
         // conversion of a string, which parses as the numbers. The same expressions refused for a
@@ -7725,7 +7725,7 @@ mod tests {
     }
 
     #[test]
-    fn a_shift_of_one_moment_filled_in_another_zone_is_excused_and_a_shift_of_rows_is_not() {
+    fn a_shift_of_one_datetime_filled_in_another_time_zone_is_excused_and_a_shift_of_rows_is_not() {
         // Polars shifts one `Datetime` value with the number it is filled with, whatever time zone
         // the fill is in, where it panics for a `Datetime` column, so the rule that the time zones
         // be one is stricter than it for a receiver of one value.
@@ -7825,7 +7825,7 @@ mod tests {
     }
 
     #[test]
-    fn a_text_literal_beside_another_literal_is_a_part_polars_converts_and_a_column_beside_it_is_not()
+    fn a_string_literal_beside_another_literal_is_a_part_polars_casts_and_a_column_beside_it_is_not()
      {
         // `datetime(..).dt.replace(month=lit("1"), minute=lit(true))` in a pivot's aggregate:
         // Polars casts the string literal at schema resolution, and the tables refused the strings
@@ -7868,7 +7868,7 @@ mod tests {
     }
 
     #[test]
-    fn a_pivot_aggregate_is_excused_for_a_length_of_time_of_text_and_a_select_is_not() {
+    fn a_pivot_aggregate_is_excused_for_a_duration_of_a_string_and_a_select_is_not() {
         // The kernels of a group make a `Duration` of a string literal, where a select refuses it
         // for the dtype of the seconds.
         assert_eq!(
@@ -8606,7 +8606,7 @@ mod tests {
     }
 
     #[test]
-    fn an_invalid_base_of_to_integer_is_excused_where_the_rows_hold_it_and_not_where_it_is_typed_in()
+    fn an_invalid_base_of_to_integer_is_excused_where_the_rows_hold_it_and_not_where_it_is_a_literal()
      {
         assert_eq!(
             excused_by_kept("uncovered-a-base-that-is-no-base.case"),
@@ -8843,7 +8843,7 @@ mod tests {
     }
 
     #[test]
-    fn only_a_failed_conversion_to_a_u32_of_the_rows_without_a_place_is_excused_for_a_power() {
+    fn only_a_failed_conversion_to_a_u32_of_the_rows_without_a_location_is_excused_for_a_power() {
         let case = select(vec![chain_of(column("a"), vec![pow_of(whole(-1))])]);
         for reason in [
             "conversion from `i32` to `u8` failed in column 'literal' for 1 out of 1 values: [-1]",
@@ -9002,7 +9002,7 @@ mod tests {
     }
 
     #[test]
-    fn only_a_failed_conversion_of_the_rows_without_a_place_is_excused_for_a_bound() {
+    fn only_a_failed_conversion_of_the_rows_without_a_location_is_excused_for_a_bound() {
         let case = select(vec![chain_of(
             column("a"),
             vec![clip_with(Some(chain(column("b"), &["Expr.sqrt"])), None)],
@@ -9626,7 +9626,7 @@ mod tests {
     }
 
     #[test]
-    fn only_a_refusal_of_a_not_of_the_dtype_null_at_the_rows_without_a_place_is_excused_for_a_not()
+    fn only_a_refusal_of_a_not_of_the_dtype_null_at_the_rows_with_no_location_is_excused_for_a_not()
     {
         let case = select(vec![chain_of(
             null(),
@@ -9882,7 +9882,7 @@ mod tests {
     }
 
     #[test]
-    fn a_division_by_zero_of_the_sum_of_nothing_is_excused_at_the_empty_table() {
+    fn a_division_by_zero_of_the_sum_of_no_rows_is_excused_at_the_empty_table() {
         // The sum of no rows is zero, a divisor a table of rows does not give: Polars refuses the
         // empty table, which holds a zero where the sample's rows hold none.
         let case = with_a_decimal(select(vec![chain_of(
@@ -9915,7 +9915,7 @@ mod tests {
     }
 
     #[test]
-    fn a_division_by_zero_is_not_excused_without_a_decimal_nor_a_division_nor_at_a_place() {
+    fn a_division_by_zero_is_not_excused_without_a_decimal_nor_a_division_nor_at_a_location() {
         let divided = || {
             select(vec![chain_of(
                 column("b"),
@@ -10352,7 +10352,7 @@ mod tests {
     }
 
     #[test]
-    fn a_missing_comparison_of_one_value_with_a_float_that_is_whole_is_excused_when_no_dtype_holds_it()
+    fn a_missing_comparison_of_one_value_with_a_float_that_is_an_integer_is_excused_when_no_dtype_holds_it()
      {
         let reason = "all join key expressions must be elementwise.";
         let refused_for = |literal: Expression| {
@@ -10552,7 +10552,7 @@ mod tests {
     }
 
     #[test]
-    fn a_moment_made_of_text_is_only_nulls_and_one_made_of_numbers_is_not() {
+    fn a_datetime_made_of_strings_is_only_nulls_and_one_made_of_numbers_is_not() {
         // The string of a column is no number, so Polars makes a null of it in each row, and a null
         // meets a cast that the tables refused for the dtype `Time`.
         assert_eq!(
@@ -11114,7 +11114,7 @@ mod tests {
     }
 
     #[test]
-    fn a_conversion_of_text_given_no_format_is_excused_in_a_key_only_where_a_format_ends_the_refusal()
+    fn a_string_parse_given_no_format_is_excused_in_a_key_only_where_giving_a_format_ends_the_refusal()
      {
         let reason = "all join key expressions must be elementwise.";
         let inferred = chain_of(column("g"), vec![call("Expr.str.to_date", Vec::new())]);
@@ -11430,7 +11430,7 @@ mod tests {
     }
 
     #[test]
-    fn a_text_share_of_a_quantile_is_excused_in_a_pivots_aggregate_and_nowhere_else() {
+    fn a_string_share_of_a_quantile_is_excused_in_a_pivots_aggregate_and_nowhere_else() {
         // A select reads the string "1" as the share it writes, and the aggregate of a pivot, which
         // evaluates the values of each group, refuses it as no number.
         let reason = "expected expression of dtype 'numeric' for quantile, got 'str'";
@@ -11682,7 +11682,7 @@ mod tests {
     }
 
     #[test]
-    fn only_a_failed_conversion_without_a_place_that_is_not_the_schemas_is_excused_for_a_cast() {
+    fn only_a_failed_conversion_without_a_location_that_is_not_the_schemas_is_excused_for_a_cast() {
         let case = select(vec![chain_of(
             column("a"),
             vec![cast_to(Representative::UInt8, Vec::new())],
@@ -11825,7 +11825,7 @@ mod tests {
     }
 
     #[test]
-    fn a_failed_conversion_is_not_excused_by_a_method_of_text_that_counts_nothing() {
+    fn a_failed_conversion_is_not_excused_by_a_str_method_that_counts_nothing() {
         // A string that is not asked to count converts nothing, so the failed conversion is not its
         // count's, and the control is the case itself.
         let case = select(vec![chain_of(
@@ -12046,7 +12046,7 @@ mod tests {
     }
 
     #[test]
-    fn a_null_value_is_not_excused_for_a_value_that_is_text_nor_for_another_replacement() {
+    fn a_null_value_is_not_excused_for_a_value_that_is_a_string_nor_for_another_replacement() {
         // The value is a string already: the control is the case itself, which shows nothing, so
         // the limit does not apply.
         let text = call("polars.lit", vec![("value", Value::String("x".to_owned()))]);
@@ -12333,7 +12333,7 @@ mod tests {
     }
 
     #[test]
-    fn a_value_of_another_length_is_not_excused_for_a_text_value_nor_without_a_window() {
+    fn a_value_of_another_length_is_not_excused_for_a_string_value_nor_without_a_window() {
         // The value is a string: the control is the case itself, which shows nothing.
         let text = call("polars.lit", vec![("value", Value::String("x".to_owned()))]);
         assert_eq!(
@@ -12442,7 +12442,7 @@ mod tests {
     }
 
     #[test]
-    fn a_format_is_not_excused_where_iso_is_refused_too_nor_at_a_place_nor_for_another_reason() {
+    fn a_format_is_not_excused_where_iso_is_refused_too_nor_at_a_location_nor_for_another_reason() {
         // `iso` is the control, and Polars formats a `Time` by it: the case itself shows nothing,
         // so the limit does not apply.
         let case = written_with("Expr.dt.to_string", time_of_day(), "iso");
@@ -12527,7 +12527,7 @@ mod tests {
     }
 
     #[test]
-    fn a_part_of_a_length_of_time_that_the_rows_decide_is_excused_like_a_part_of_a_date() {
+    fn a_part_of_a_duration_that_the_rows_decide_is_excused_like_a_part_of_a_date() {
         // `duration(days=a.not_())` of an unsigned `a`: the part is the bitwise complement of the
         // rows, a number beyond the signed dtype that the `Duration` casts it to, where the tables
         // measured values every dtype holds.
@@ -12574,7 +12574,7 @@ mod tests {
     }
 
     #[test]
-    fn a_part_is_not_excused_where_the_number_1_is_refused_too_nor_at_a_place_nor_for_another_reason()
+    fn a_part_is_not_excused_where_the_number_1_is_refused_too_nor_at_a_location_nor_for_another_reason()
      {
         // Each part is already the number 1: the control is the case itself, which shows nothing.
         let case = replacing("minute", whole(1));
@@ -12835,7 +12835,7 @@ mod tests {
     }
 
     #[test]
-    fn a_text_part_is_excused_where_the_tables_refuse_its_conversion_and_polars_runs_it() {
+    fn a_string_part_is_excused_where_the_tables_refuse_its_conversion_and_polars_evaluates_it() {
         assert_eq!(
             excused_by_kept(
                 "uncovered-a-part-of-a-date-that-depends-on-the-rows--a-text-part-the-tables-refuse.case"
@@ -12845,7 +12845,7 @@ mod tests {
     }
 
     #[test]
-    fn a_text_part_that_polars_never_evaluates_is_no_part_that_depends_on_the_rows() {
+    fn a_string_part_that_polars_never_evaluates_is_no_part_that_depends_on_the_rows() {
         // The tables refuse the conversion of the column of durations they measured, and Polars
         // allows the case because the key is one value that it never evaluates the column of: the
         // part is no literal that writes a number, which is what the limit blames, so it does not
@@ -12878,7 +12878,7 @@ mod tests {
     }
 
     #[test]
-    fn a_conversion_of_text_is_a_part_the_tables_blame_only_where_the_number_1_ends_the_refusal() {
+    fn a_string_conversion_is_a_part_the_tables_blame_only_where_number_1_ends_the_refusal() {
         // Where each part is the number 1 already, or none is given, the control is the case itself,
         // which shows nothing.
         let ones = replacing("day", whole(1));
@@ -12933,7 +12933,7 @@ mod tests {
     }
 
     #[test]
-    fn a_moment_beyond_nanoseconds_is_excused_at_the_rows_and_the_empty_table() {
+    fn a_datetime_beyond_nanoseconds_is_excused_at_the_rows_and_the_empty_table() {
         assert_eq!(
             excused_by_kept("uncovered-a-moment-beyond-the-range-of-a-unit.case"),
             vec![Limit::AMomentBeyondTheRangeOfAUnit]
@@ -12947,7 +12947,7 @@ mod tests {
     }
 
     #[test]
-    fn a_conversion_is_not_excused_for_milliseconds_nor_at_a_place_nor_for_another_reason() {
+    fn a_conversion_is_not_excused_for_milliseconds_nor_at_a_location_nor_for_another_reason() {
         // The control is the case itself where the cast is to milliseconds already.
         assert_eq!(
             refused_for_a_bound(
@@ -13005,7 +13005,7 @@ mod tests {
     }
 
     #[test]
-    fn a_group_by_without_a_key_is_not_excused_for_a_struct_with_a_field_nor_at_a_place() {
+    fn a_group_by_without_a_key_is_not_excused_for_a_struct_with_a_field_nor_at_a_location() {
         // The pattern has a group, so the control is the case itself, which shows nothing.
         for pattern in ["(x)", "(?<n>x)"] {
             assert_eq!(
@@ -13073,7 +13073,7 @@ mod tests {
     }
 
     #[test]
-    fn a_value_of_another_length_is_excused_at_the_rows_where_polars_runs_them_in_one_piece() {
+    fn a_value_of_another_length_is_excused_at_the_rows_where_polars_executes_them_in_one_chunk() {
         // At one thread and at two Polars does not broadcast a literal over the rows either, and
         // refuses the replacement for the lengths of the rows: three, or the two of a chunk.
         let text = call(
@@ -13098,7 +13098,7 @@ mod tests {
     }
 
     #[test]
-    fn a_value_of_another_length_is_not_excused_for_a_column_nor_at_the_schema_nor_at_a_place() {
+    fn a_value_of_another_length_is_not_excused_for_a_column_nor_at_the_schema_nor_at_a_location() {
         let text = || {
             call(
                 "polars.lit",
@@ -13655,7 +13655,7 @@ mod tests {
     }
 
     #[test]
-    fn a_call_after_a_drop_of_a_null_gives_the_tables_no_rows_to_contradict_the_plan() {
+    fn a_call_after_a_drop_of_a_null_gives_the_tables_no_rows_to_contradict_the_schema() {
         // The drop leaves no rows, so the rows do not show that the cube root of a null is a float
         // where its schema says the dtype Null. Polars allows it, and the tables refuse it.
         assert_eq!(
@@ -13680,7 +13680,7 @@ mod tests {
     const A_PLACE_OUT_OF_BOUNDS_SAID: &str = "gather indices are out of bounds";
 
     #[test]
-    fn a_place_out_of_bounds_is_excused_where_each_gather_is_why_in_a_select_a_filter_and_a_pivot()
+    fn an_index_out_of_bounds_is_excused_where_each_gather_is_why_in_a_select_a_filter_and_a_pivot()
     {
         for name in [
             "uncovered-a-gather-beyond-the-rows.case",
@@ -13698,7 +13698,7 @@ mod tests {
     }
 
     #[test]
-    fn a_place_out_of_bounds_is_not_excused_where_nothing_gathers_nor_where_it_is_another_refusal()
+    fn an_index_out_of_bounds_is_not_excused_where_nothing_gathers_nor_where_it_is_another_refusal()
     {
         let no_gather = select(vec![chain(column("a"), &["Expr.cum_sum"])]);
         assert_eq!(
@@ -13752,7 +13752,7 @@ mod tests {
     }
 
     #[test]
-    fn a_get_told_to_give_a_null_is_no_cause_of_a_place_out_of_bounds() {
+    fn a_get_told_to_give_a_null_is_no_cause_of_an_index_out_of_bounds() {
         for entry in ["Expr.list.get", "Expr.arr.get"] {
             let telling = select(vec![chain_of(
                 column("g"),
@@ -14085,7 +14085,7 @@ mod tests {
     }
 
     #[test]
-    fn a_struct_of_literals_written_as_text_is_one_value_that_a_replacement_does_not_broadcast() {
+    fn a_struct_of_literals_written_as_a_string_is_one_value_no_replacement_broadcasts() {
         for name in [
             "uncovered-a-literal-text-beside-many-replacement-values--a-struct-of-literals-written-as-text.case",
             "uncovered-a-literal-text-beside-many-replacement-values--a-struct-of-literals-written-as-the-prefix.case",
@@ -14099,7 +14099,7 @@ mod tests {
     }
 
     #[test]
-    fn a_number_written_as_json_is_the_cause_of_a_refusal_to_read_text_as_one_in_a_pivot() {
+    fn a_number_written_as_json_is_the_cause_of_a_refusal_to_parse_a_string_as_one_in_a_pivot() {
         let reason = "conversion from `str` to `f64` failed in column 'a' for 2 out of 3 values: [\"1d\", \"2d\"]";
         let json = chain(
             call("polars.element", Vec::new()),

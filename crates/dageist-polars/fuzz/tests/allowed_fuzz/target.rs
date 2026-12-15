@@ -1165,7 +1165,7 @@ mod tests {
     use super::{is_a_refusal_of_the_lengths_of_a_replacement, one_line};
 
     #[test]
-    fn a_detail_cut_short_is_a_line_that_is_trimmed() {
+    fn a_truncated_detail_is_a_line_that_is_trimmed() {
         // The contract admits a detail that is trimmed, with no control character and no more than
         // 4096 bytes. A detail truncated at the 3000th character that is a space ends with it,
         // which ended a campaign on a probe whose reason ran past it.
@@ -1475,7 +1475,7 @@ mod tests {
     }
 
     #[test]
-    fn a_refusal_is_taken_for_the_calls_after_the_one_the_tables_cannot_be_asked_of_in_its_chain() {
+    fn a_refusal_is_taken_for_the_calls_after_the_one_the_tables_cannot_be_asked_of() {
         let blind = "step \"s\", exprs item 1, the start, predicates item 1, link 1: the dtype of an argument is not known";
         // The call itself and the ones after it in the expression that holds it.
         for refused in [
@@ -1686,7 +1686,7 @@ mod tests {
     }
 
     #[test]
-    fn a_join_that_pairs_one_column_with_whole_numbers_of_two_widths_is_compared() {
+    fn a_join_that_pairs_one_column_with_integers_of_two_widths_is_compared() {
         // Polars joins an `Int32` and an `Int64` key with the one column, so there is nothing
         // that makes the case one the tables are not asked about.
         let (outcome, tally) = evaluated_and_tallied(keys_sharing_a_column("a", "k"));

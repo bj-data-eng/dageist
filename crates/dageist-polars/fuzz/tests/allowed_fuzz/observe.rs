@@ -1219,7 +1219,7 @@ mod tests {
     }
 
     #[test]
-    fn a_separator_that_is_plain_text_by_the_flag_is_allowed_by_the_engine_and_the_asker() {
+    fn a_separator_a_boolean_makes_a_literal_string_is_allowed_by_the_engine_and_the_asker() {
         // `(` is no regular expression, and `literal` makes it a literal string.
         let case = splitting_by_a_bracket(r#","literal":{"flag":true}"#);
         assert_eq!(predict(&case).verdict, Verdict::Allows);
@@ -1237,7 +1237,7 @@ mod tests {
     }
 
     #[test]
-    fn a_separator_is_plain_text_by_the_default_of_literal_and_a_pattern_refused_at_it_where_it_is_false()
+    fn a_separator_is_a_literal_string_by_the_default_of_literal_and_a_pattern_refused_at_it_where_it_is_false()
      {
         // The default of `literal` of `split` is a literal string, so `(` is a separator like
         // another, and the engine and the asker allow it.
@@ -1263,7 +1263,7 @@ mod tests {
     }
 
     #[test]
-    fn a_duration_is_asked_for_the_moment_it_is_given_to_by_the_asker_as_by_the_engine() {
+    fn a_duration_is_asked_for_the_datetime_it_is_given_to_by_the_asker_as_by_the_engine() {
         // Polars truncates a `Date` by whole days only, and a `Datetime` with a time zone by no
         // duration of days and hours together, where a `Datetime` with no time zone takes both:
         // what the asker refuses of a duration depends on the dtype of the value before the call,
@@ -1288,7 +1288,7 @@ mod tests {
     }
 
     #[test]
-    fn the_asker_takes_a_pattern_that_a_flag_makes_plain_text_and_a_duration_that_is_one() {
+    fn the_asker_takes_a_pattern_a_boolean_makes_a_literal_string_and_a_duration_that_is_one() {
         let plain = selecting(
             "String",
             r#"{"entry":"Expr.str.contains","arguments":{"pattern":{"pattern":"("},"literal":{"flag":true}}}"#,

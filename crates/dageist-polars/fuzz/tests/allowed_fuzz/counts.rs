@@ -450,7 +450,7 @@ mod tests {
     }
 
     #[test]
-    fn counts_in_more_than_one_place_of_an_item_are_not_told_apart_by_a_control() {
+    fn counts_in_more_than_one_location_of_an_item_are_not_told_apart_by_a_control() {
         // Each control makes every count of the item another, so what is shown is that a count is
         // the rows by chance, and not the refused one.
         for name in [
@@ -491,7 +491,7 @@ mod tests {
     }
 
     #[test]
-    fn a_count_that_the_data_or_a_typed_number_make_one_value_is_refused_for_lengths_once_it_is_not()
+    fn a_count_that_the_data_or_a_literal_number_make_one_value_is_refused_for_lengths_once_it_is_not()
      {
         // The values that occur most are one on the sample's rows, as are the first value that a
         // literal 1 takes and the every first value, which is every row; made two by rows that tie

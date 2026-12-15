@@ -2451,7 +2451,7 @@ mod tests {
     }
 
     #[test]
-    fn a_bitwise_call_on_text_is_refused_alone_where_polars_gives_a_column_its_schema_does_not_say()
+    fn a_bitwise_call_on_a_string_is_refused_alone_where_polars_gives_a_column_against_its_schema()
     {
         // `when(k > k).then(k).otherwise(k).or_(h)` of an integer and a string, in the value of a
         // condition that a constant decides, so that Polars never evaluates it. The tables refuse
@@ -2478,7 +2478,7 @@ mod tests {
     }
 
     #[test]
-    fn a_whole_number_as_the_predicate_of_a_condition_under_a_len_is_refused_on_a_column_of_its_dtype()
+    fn an_integer_as_the_predicate_of_a_condition_under_a_len_is_refused_on_a_column_of_its_own_dtype()
      {
         // `when((h < 1.5).cum_count()).then(f).when(f).then(g).len()`: the length of a condition
         // never evaluates its predicate, and the predicate alone is refused for the comparison of a
@@ -2808,7 +2808,7 @@ mod tests {
     }
 
     #[test]
-    fn an_earlier_call_that_polars_refuses_when_it_runs_rows_settles_nothing() {
+    fn an_earlier_call_that_polars_refuses_at_execution_settles_nothing() {
         // Taking the days of a `Boolean` is refused at execution, which has no location, so the
         // probe through a second call that takes them is refused and nothing says at which call.
         // The part before it is refused alone for the same reason, so the second call is not the
@@ -3314,7 +3314,7 @@ mod tests {
     }
 
     #[test]
-    fn a_start_given_a_literal_is_settled_by_polars_refusing_it_given_a_column() {
+    fn a_first_call_given_a_literal_is_settled_by_polars_refusing_it_given_a_column() {
         // `join(right_on=[datetime(1, from_epoch(lit(null, List(Int64))), rk).len()])`: the tables
         // refuse the count of a null list for the dtype of the list, Polars never evaluates what
         // the length of a call is the length of, and allows the literal where the call is asked
@@ -3335,7 +3335,7 @@ mod tests {
     }
 
     #[test]
-    fn a_start_given_a_condition_that_no_row_takes_is_settled_by_polars_refusing_a_column() {
+    fn a_first_call_given_a_condition_that_no_row_takes_is_settled_by_polars_refusing_a_column() {
         // `with_columns(from_epoch(when(h <= a).then(time()), "ns"))` of a column `a` that is all
         // null: no row takes the condition, which has no `otherwise`, so the count meets only nulls
         // and Polars allows what the tables refuse for the dtype `Time`. Given a column of that
@@ -3355,7 +3355,7 @@ mod tests {
     }
 
     #[test]
-    fn a_start_is_not_settled_where_polars_allows_it_given_a_column_too() {
+    fn a_first_call_is_not_settled_where_polars_allows_it_given_a_column_too() {
         // The tables refused a count of an integer that Polars allows for an integer column as
         // well, so the literal is no reason, and the part is evaluated and accepted.
         let case = Case::decode(
@@ -3382,7 +3382,7 @@ mod tests {
     }
 
     #[test]
-    fn moments_in_two_zones_are_settled_by_polars_refusing_the_part_where_a_sort_key_skips_it() {
+    fn datetimes_in_two_time_zones_are_settled_by_polars_refusing_the_part_a_sort_key_skips() {
         // `sort(by=[datetime(.., time_zone=Europe/Berlin).first() > lit(null, Datetime(UTC))])`:
         // the rule refuses a comparison of `Datetime` values in two time zones, and Polars drops a
         // sort key that is one value; asked as written, it refuses the comparison for the two time
@@ -4061,7 +4061,7 @@ mod tests {
     }
 
     #[test]
-    fn a_predicate_is_not_settled_where_the_value_it_guards_is_refused_only_when_the_rows_run() {
+    fn a_predicate_is_not_settled_where_the_value_it_guards_is_refused_only_at_execution() {
         // `sort(by=when(f).then(g.cast(Int8)).otherwise(k.cast(Int8)))`: the rule is asked about
         // the predicate, and Polars refuses the condition alone for the value the predicate
         // guards, a string that is no number, at execution, with a refusal that has no location.
