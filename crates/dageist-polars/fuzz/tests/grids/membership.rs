@@ -3,17 +3,17 @@
 //! A value of every column of the world, which holds every class the tables know and the dtypes
 //! they have no class of, is looked up in every form that can be given for `other`: a column of
 //! every class and dtype, each column imploded once and twice, a literal of every class the editor
-//! types in and each imploded, a null typed as every class and untyped, a literal followed by each
-//! call that keeps its dtype and imploded, a column of empty lists, and a connected list of every
-//! class as the run builds it, gathered into one list. Each is asked with `nulls_equal` both ways,
-//! as a value and as a join's key, where the walk folds what it takes for an aggregate; the rows
-//! of each step are asked too.
+//! writes and each imploded, a null literal of every class and one without an explicit dtype, a
+//! literal followed by each method that keeps its dtype and imploded, a column of empty lists, and
+//! a connected list of every class as the run builds it, gathered into one list. Each is asked with
+//! `nulls_equal` both ways, as a value and as a join's key, where the walk folds what it accepts
+//! for an aggregation; the rows of each step are asked too.
 //!
 //! The labels of the value and of the form begin with how deeply the dtype nests, and a question
 //! mark where no class of the tables is the dtype, which the lines name.
 //!
 //! `implode` is asked on a column of every dtype, imploded once and twice, with `maintain_order`
-//! each way, for where Polars refuses it and for the dtype it gives at each place.
+//! each way, for where Polars refuses it and for the dtype it gives in each context.
 
 use dageist_catalog::allowed::{Context, Outer, Representative};
 use dageist_catalog::{Entry, Kind as ParameterKind};
@@ -111,7 +111,7 @@ fn forms() -> Choices<Form> {
             None => {
                 axis = axis.leave_out(
                     format!("a literal of {class}"),
-                    "the editor types in no literal of a nested class or a struct",
+                    "the editor writes no literal of a nested class or a struct",
                 );
             }
         }
@@ -125,7 +125,7 @@ fn forms() -> Choices<Form> {
             None => {
                 axis = axis.leave_out(
                     format!("a null typed as {class}"),
-                    "the editor types in no null of a nested class or a struct",
+                    "the editor writes no null of a nested class or a struct",
                 );
             }
         }
@@ -148,7 +148,7 @@ fn forms() -> Choices<Form> {
             }
         }
     }
-    // A literal that a call is made of, and then gathered: Polars folds some of these into a
+    // A literal that a method is called on, and then gathered: Polars folds some of these into a
     // literal, which a join's key may hold, and not others.
     let whole = literals::one_of(Representative::Int64).expect("a whole number typed in");
     let int64 = world.column("Int64");
@@ -157,12 +157,12 @@ fn forms() -> Choices<Form> {
         if entry.family() == dageist_catalog::Family::Rolling && label.ends_with("_by") {
             axis = axis.leave_out(
                 format!("a literal of Int64 then {label}, imploded"),
-                "the filler gives a rolling method that follows a key the window 1d and a whole \
-                 number typed in without a dtype as the key, which Polars reads as a whole number \
-                 of 32 bits and refuses the length beside, after its check of the membership; the \
-                 walk leaves the dtype of such a key not known and does not tell the kind of window \
-                 from it, as it does for a key that is a column of a known class, which the grids \
-                 of the rolling methods hold (#374)",
+                "the filler gives a rolling method that follows a key the window 1d and an integer \
+                 literal without an explicit dtype as the key, which Polars casts to Int32 and \
+                 refuses the length beside, after its check of the membership; the walk leaves the \
+                 dtype of such a key not known and does not tell the type of window from it, as \
+                 it does for a key that is a column of a known class, which the grids of the \
+                 rolling methods hold (#374)",
             );
             continue;
         }
@@ -179,9 +179,9 @@ fn forms() -> Choices<Form> {
             );
         }
     }
-    // A list typed in is one value of the dtype `List(T)`, whose elements are typed as Python types
-    // them: every sequence of two kinds of element, empty and all null among them, and the list of
-    // one element of every class given the dtype of a list of that class.
+    // A list literal is one value of the dtype `List(T)`, whose inner dtype is inferred as Python
+    // infers it: every sequence of two dtypes of element, empty and all null among them, and the
+    // list of one element of every class given the dtype of a list of that class.
     for (label, list) in lists::sequences(2).iter() {
         axis = axis.with(
             labelled(
@@ -212,13 +212,14 @@ fn forms() -> Choices<Form> {
         )
         .leave_out(
             "a list of lists typed in",
-            "a document holds a list of values typed in one deep: the elements it types are \
-             numbers, texts, flags and nulls",
+            "a document holds a list literal one level deep: its elements are integers, floats, \
+             strings, Booleans and nulls",
         );
     axes::calls_of_run(axis, |form| form.literal_call.map(|entry| ((), entry)))
 }
 
-/// The original operand chains and empty-list column, exercised with the original right key.
+/// The original operand expressions and the column of empty lists, exercised with the original
+/// right key.
 fn original_forms() -> Choices<Form> {
     let whole = literals::one_of(Representative::Int64).expect("a whole number typed in");
     let cast = || call("Expr.cast", json!({ "dtype": { "dtype": "Int64" } }));
@@ -256,13 +257,14 @@ fn receivers(name: &'static str) -> Choices<Column> {
         .relabel(|label, column| labelled(&column.dtype, label))
 }
 
-/// Whether `is_in` is asked as a value or as a join's key. A select stands for every place of a
-/// value: the walk judges `is_in` by what it gives, which only a join's key holds to be elementwise.
+/// Whether `is_in` is asked as a value or as a join's key. A select stands for every context of a
+/// value: the walk judges `is_in` by what it gives, which only a join's key holds to be
+/// elementwise.
 fn value_or_key() -> Choices<Context> {
     places::step_places("place")
         .keep_unless(|_, context| {
             (!matches!(context.outer(), Outer::Select | Outer::JoinLeft)).then(|| {
-                "the walk judges is_in by what it gives, the same at every place of a value, \
+                "the walk judges is_in by what it gives, the same in every context of a value, \
                  which a select stands for"
                     .to_owned()
             })
@@ -276,7 +278,7 @@ fn value_or_key() -> Choices<Context> {
         })
 }
 
-/// The flags of a parameter: true and false.
+/// The values of a Boolean parameter: true and false.
 fn flags(name: &'static str) -> Choices<bool> {
     Choices::of(name, [("false", false), ("true", true)])
 }
@@ -311,7 +313,7 @@ fn is_in_case(point: &Point, right: &DataFrame) -> Result<Case, String> {
             world.frame().clone(),
             connections,
         ),
-        // The key of the other side is its flag column, of the dtype `is_in` gives.
+        // The key of the other side is its Boolean column, of the dtype `is_in` gives.
         _ => Case::of_step(
             "LazyFrame.join",
             json!({
@@ -328,16 +330,16 @@ fn is_in_case(point: &Point, right: &DataFrame) -> Result<Case, String> {
 /// What the grid of `is_in` names: the deprecated form and operands the walk cannot type.
 fn known() -> Vec<Known<Kind>> {
     let mut known = Vec::new();
-    // A list typed in whose elements its dtype cannot hold: Python's constructor of a series
-    // refuses it, and the walk does not read the values.
+    // A list literal whose elements its dtype cannot hold: Python's constructor of a series refuses
+    // it, and the walk does not read the values.
     known.push(
         Known::new(
             Kind::BuildRefusesOnly,
             Pattern::new().contains_one_of("form", ["a list typed in"]),
-            "a value of a kind the dtype given to the list reads, that it cannot hold: a whole \
-             number past what the dtype counts, or a text that is no date, moment or time of day: \
-             the step engine refuses the step as it builds the list, as Python does, and the walk \
-             does not read the values (#259)",
+            "a value of a dtype the list's dtype casts, that it cannot hold: an integer out of the \
+             range the dtype holds, or a string that parses as no Date, Datetime or Time: the step \
+             engine refuses the step as it builds the list, as Python does, and the walk does not \
+             read the values (#259)",
         )
         .saying_one_of(&[
             "could not find an appropriate format to parse",
@@ -367,7 +369,7 @@ fn known() -> Vec<Known<Kind>> {
             Pattern::new().starts("form", "?"),
             "what is looked up in is of a dtype with no class of the tables (a list of lists, of \
              structs, a binary, a categorical, an enum), so the walk cannot tell that Polars \
-             refuses it and leaves it to the step's run (#237)",
+             refuses it and leaves it to the step's execution (#237)",
         )
         .saying("cannot check for"),
     );
@@ -377,7 +379,7 @@ fn known() -> Vec<Known<Kind>> {
             Pattern::new().starts("receiver", "?"),
             "the value is of a dtype with no class of the tables (a binary, a categorical, an \
              enum), so the walk cannot tell what it may be looked up in and leaves it to the \
-             step's run (#237)",
+             step's execution (#237)",
         )
         .saying("cannot check for"),
     );
@@ -391,15 +393,17 @@ fn known() -> Vec<Known<Kind>> {
                     "1 a literal of Int64 then Expr.sort_by, imploded",
                 ],
             ),
-            "the walk loses the dtype of the literal through replace_strict with an untyped \
-             replacement or sort_by with an untyped key. Polars resolves the imploded result to \
-             List(Int32) or List(Int64), respectively, and refuses incompatible membership (#237)",
+            "the walk loses the dtype of the literal through replace_strict with a replacement \
+             without an explicit dtype or sort_by with a key without an explicit dtype. Polars \
+             resolves the imploded result to List(Int32) or List(Int64), respectively, and refuses \
+             incompatible membership (#237)",
         )
         .saying("cannot check for"),
     );
     // The deprecated form where one side is of such a dtype: the walk does not know the dtype, so
-    // it cannot tell that the nesting is equal, and only the step's run refuses it by the rule.
-    // Polars injects an implode for the deprecated form, which leaves a join's key not elementwise.
+    // it cannot tell that the nesting is equal, and only the step's execution refuses it by the
+    // rule. Polars injects an implode for the deprecated form, which leaves a join's key not
+    // elementwise.
     for (receiver, form) in [("?0", "?0"), ("?0", "0 "), ("0 ", "?0")] {
         known.push(
             Known::new(
@@ -457,7 +461,7 @@ struct Imploded {
     order: Option<bool>,
 }
 
-/// The settings of `implode`'s flag `maintain_order`: its default, and each way.
+/// The settings of `implode`'s Boolean parameter `maintain_order`: its default, and each way.
 fn maintain_order() -> Choices<Option<bool>> {
     let implode = dageist_catalog::entry("Expr.implode").expect("implode");
     let flag = implode
