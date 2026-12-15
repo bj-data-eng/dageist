@@ -247,8 +247,8 @@ fn known() -> Vec<Known<Kind>> {
 }
 
 #[test]
-fn a_shifted_moment_is_held_to_polars_in_every_place() {
-    const TEST: &str = "shift_places::a_shifted_moment_is_held_to_polars_in_every_place";
+fn a_shifted_temporal_column_is_held_to_polars_in_every_context() {
+    const TEST: &str = "shift_places::a_shifted_temporal_column_is_held_to_polars_in_every_context";
     support::in_fresh_process(TEST, Vec::new, || {
         std::panic::set_hook(Box::new(|_| {}));
         let verdicts = super::panic_support::grid_in_a_process_of_its_own::<Point>("shift-places")

@@ -139,8 +139,8 @@ fn known() -> Vec<Known<Kind>> {
 }
 
 #[test]
-fn a_round_by_a_length_that_is_not_typed_in_is_held_to_polars_on_every_moment() {
-    const TEST: &str = "round_every::a_round_by_a_length_that_is_not_typed_in_is_held_to_polars_on_every_moment";
+fn a_round_by_a_duration_that_is_not_a_literal_is_held_to_polars_on_every_datetime() {
+    const TEST: &str = "round_every::a_round_by_a_duration_that_is_not_a_literal_is_held_to_polars_on_every_datetime";
     support::in_fresh_process(TEST, Vec::new, || {
         std::panic::set_hook(Box::new(|_| {}));
         let verdicts = verdicts();

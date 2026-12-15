@@ -200,7 +200,7 @@ fn known() -> Vec<Known<Kind>> {
 }
 
 #[test]
-fn a_shift_filled_with_an_open_number_is_what_polars_says_for_every_column() {
+fn a_shift_filled_with_an_unresolved_literal_is_what_polars_says_for_every_column() {
     let question = Question::any_refusal().at(Depth::Rows);
     Grid::<Point>::new("shift-fill")
         .axis(places(), |point, place| point.place = Some(*place))
