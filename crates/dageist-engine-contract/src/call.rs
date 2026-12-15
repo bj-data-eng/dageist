@@ -203,7 +203,7 @@ mod tests {
     }
 
     #[test]
-    fn nested_arguments_keep_holes_inputs_and_link_order() {
+    fn nested_arguments_keep_holes_inputs_and_method_order() {
         let links = vec![
             Call::from_parts("When.then", Vec::new()),
             Call::from_parts("Then.otherwise", Vec::new()),

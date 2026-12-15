@@ -215,7 +215,7 @@ mod dtypes {
     }
 
     #[test]
-    fn a_hostile_dtype_text_is_refused_without_exhausting_the_stack() {
+    fn a_hostile_dtype_string_is_refused_without_exhausting_the_stack() {
         let hostile = nested_lists(200_000, "Int64");
         assert!(matches!(read(&hostile), Err(DtypeError::Unknown(_))));
     }

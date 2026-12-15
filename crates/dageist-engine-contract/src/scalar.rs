@@ -275,7 +275,7 @@ mod tests {
     use crate::TimeUnit;
 
     #[test]
-    fn authored_floats_are_finite_and_keep_their_canonical_number_kind() {
+    fn authored_floats_are_finite_and_keep_their_canonical_spelling() {
         for invalid in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
             assert_eq!(LiteralValue::float(invalid), Err(NonFiniteFloat));
         }
@@ -295,7 +295,7 @@ mod tests {
     }
 
     #[test]
-    fn whole_number_payloads_check_sign_and_every_width() {
+    fn integer_payloads_check_sign_and_every_width() {
         for (dtype, minimum, maximum) in [
             (Dtype::Int8, -128, 127),
             (Dtype::Int16, -32_768, 32_767),
@@ -420,7 +420,7 @@ mod tests {
     }
 
     #[test]
-    fn lists_require_the_declared_element_dtype_including_for_nulls() {
+    fn lists_require_the_declared_inner_dtype_including_for_nulls() {
         let booleans = Dtype::List(Box::new(Dtype::Boolean));
         let missing_element = Scalar::new(Dtype::Boolean, ScalarValue::Null).unwrap();
         let flag = Scalar::new(Dtype::Boolean, ScalarValue::Boolean(true)).unwrap();

@@ -50,7 +50,7 @@ fn authored_call_nodes_keep_duplicate_arguments_and_unset_in_order() {
 }
 
 #[test]
-fn every_raw_value_variant_round_trips_and_links_and_pairs_stay_in_order() {
+fn every_raw_value_variant_round_trips_and_methods_and_pairs_stay_in_order() {
     let inner = Expression::from_parts(
         Start::Call(Call::from_parts("start", vec![])),
         vec![
@@ -178,7 +178,7 @@ fn decoding_checks_child_counts_types_and_root() {
 }
 
 #[test]
-fn decoding_rejects_noncanonical_numeric_text() {
+fn decoding_rejects_noncanonical_numeric_strings() {
     for node in [
         json!({"integer":{"value":"01"}}),
         json!({"integer":{"value":"+1"}}),

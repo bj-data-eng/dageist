@@ -225,7 +225,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_count_or_an_amount_of_nothing_is_refused() {
+    fn a_count_or_an_amount_of_zero_is_refused() {
         assert_eq!(ThreadCount::new(0), Err(SettingError::NoThreads));
         assert_eq!(Megabytes::new(0), Err(SettingError::NoMegabytes));
         assert_eq!(ThreadCount::new(8).map(ThreadCount::get), Ok(8));

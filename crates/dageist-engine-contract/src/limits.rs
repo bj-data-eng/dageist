@@ -254,7 +254,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_text_padded_with_zeros_to_65535_characters_is_taken_and_one_more_is_refused() {
+    fn a_string_padded_with_zeros_to_65535_characters_is_taken_and_one_more_is_refused() {
         assert_eq!(Limit::ZfillCharacters.within(MAX_ZFILL_CHARACTERS), Ok(()));
         let over = Limit::ZfillCharacters
             .within(MAX_ZFILL_CHARACTERS + 1)
