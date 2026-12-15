@@ -919,6 +919,24 @@ mod tests {
     }
 
     #[test]
+    fn a_text_of_several_json_values_is_read_by_its_lines() {
+        // Two valid JSON lines are no one value, so the guard reads each: the second is a one-step
+        // document with a sample with replacement, which the size decides.
+        let lines = |n: i64| {
+            let second = sampled("Expr.sample", replacing(json!({ "n": whole(n) })));
+            format!("{{\"classes\": [\"a\", \"b\"]}}\n{second}")
+        };
+        assert!(serde_json::from_str::<Value>(&lines(2)).is_err());
+        assert!(
+            lines(2)
+                .lines()
+                .all(|line| serde_json::from_str::<Value>(line).is_ok())
+        );
+        assert!(held(&lines(17), &three()));
+        assert!(!held(&lines(2), &three()));
+    }
+
+    #[test]
     fn the_elements_of_a_list_connected_or_in_a_column_are_what_a_length_asks() {
         let list = Series::new("l".into(), vec![1_i64; 17]);
         let text = sampled("Expr.sample", replacing(json!({ "n": length() })));
