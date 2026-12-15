@@ -815,18 +815,18 @@ fn known_elsewhere() -> Vec<Known<Kind>> {
 }
 
 #[test]
-fn a_number_typed_without_a_dtype_stays_open_through_the_calls_that_keep_it_as_a_key()
+fn a_literal_without_an_explicit_dtype_stays_unresolved_through_the_methods_that_keep_it_as_a_key()
 {
     keys_verdicts().assert_agree(&known_keys(), 80_000);
 }
 
 #[test]
-fn a_number_typed_without_a_dtype_is_judged_as_before_in_a_select_a_filter_and_a_sort_key() {
+fn a_literal_without_an_explicit_dtype_is_judged_as_before_in_a_select_a_filter_and_a_sort_key() {
     elsewhere_verdicts().assert_agree(&known_elsewhere(), 90_000);
 }
 
 #[test]
-fn a_whole_number_stays_open_through_the_calls_only_whole_numbers_take() {
+fn an_integer_literal_stays_unresolved_through_the_methods_only_integers_take() {
     let mut known: Vec<Known<Kind>> = known_keys().into_iter().map(Known::shared).collect();
     known.push(
         Known::new(
@@ -949,6 +949,6 @@ fn missing_verdicts() -> Verdicts<Outcome> {
 }
 
 #[test]
-fn the_dtype_of_a_number_that_starts_a_missing_comparison_is_the_dtype_polars_gives() {
+fn the_dtype_of_a_literal_that_begins_a_missing_comparison_is_the_dtype_polars_gives() {
     missing_verdicts().assert_agree(&[], 2_000);
 }

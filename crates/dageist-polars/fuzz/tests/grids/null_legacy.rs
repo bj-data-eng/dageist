@@ -941,7 +941,7 @@ fn fraction_cases() -> Vec<Trial> {
 }
 
 #[test]
-fn a_fraction_beside_whole_numbers_has_the_original_join_and_select_controls() {
+fn a_float_beside_integers_has_the_original_join_and_select_controls() {
     judge_named(
         "legacy-null-fraction-comparisons",
         fraction_cases(),

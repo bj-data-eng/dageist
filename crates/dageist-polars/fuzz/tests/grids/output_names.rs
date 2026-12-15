@@ -1144,7 +1144,7 @@ fn text_verdicts() -> Verdicts<Outcome> {
 }
 
 #[test]
-fn every_text_of_every_method_of_a_name_is_what_polars_says() {
+fn every_string_of_every_method_of_a_name_is_what_polars_says() {
     text_verdicts().assert_agree(&known_regular_expressions_of_texts(), 240);
 }
 
@@ -1325,7 +1325,7 @@ fn with_a_struct(held: &Column) -> DataFrame {
 }
 
 #[test]
-fn every_start_of_an_expression_is_named_as_polars_names_it() {
+fn every_base_expression_is_named_as_polars_names_it() {
     start_verdicts().assert_agree(&known_starts_without_a_dtype(), 400);
 }
 
@@ -1442,7 +1442,7 @@ fn place_verdicts() -> Verdicts<Outcome> {
 }
 
 #[test]
-fn a_name_method_in_every_place_an_expression_stands_is_what_polars_says() {
+fn a_name_method_in_every_context_is_what_polars_says() {
     place_verdicts().assert_agree(&known(), 400);
 }
 
