@@ -56,7 +56,7 @@ function parseHeader(bytes: Uint8Array): Header {
   try {
     text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   } catch (error) {
-    throw new DecodeError(HEADER, `is not UTF-8 text (${reasonOf(error)})`);
+    throw new DecodeError(HEADER, `is not valid UTF-8 (${reasonOf(error)})`);
   }
   let parsed: unknown;
   try {
@@ -97,7 +97,7 @@ function parseTable(bytes: Uint8Array, names: readonly string[]): Table {
     if (!TEXT_TYPES.includes(field.type.typeId)) {
       throw new DecodeError(
         place,
-        `must be text, not of the Arrow type with the id ${String(field.type.typeId)}`,
+        `must be a string column, not of the Arrow type with the id ${String(field.type.typeId)}`,
       );
     }
   });
@@ -107,7 +107,7 @@ function parseTable(bytes: Uint8Array, names: readonly string[]): Table {
 /** Refuses the cell at `row` of the column `name`, which is `value` and not text or missing. */
 function refuseCell(name: string, row: number, value: unknown): never {
   const place = itemPath(fieldPath(fieldPath(ARROW, 'columns'), name), row);
-  throw new DecodeError(place, `must be text or missing, not ${typeof value}`);
+  throw new DecodeError(place, `must be a string or null, not ${typeof value}`);
 }
 
 /**

@@ -94,7 +94,7 @@ async function call<T>(
   try {
     answer = await response.json();
   } catch (error) {
-    throw new Error(`${command}: the answer is not JSON`, { cause: error });
+    throw new Error(`${command}: the response is not JSON`, { cause: error });
   }
   try {
     return decode(answer);
