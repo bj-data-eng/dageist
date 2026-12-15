@@ -502,6 +502,19 @@ struct Builder<'a> {
     schema: SchemaRef,
 }
 
+/// What a step's call after `group_by` is, where another call stands.
+const GROUPED_METHOD: &str = "a `LazyGroupBy` method, such as `having` or `agg`";
+/// What ends a step that groups, where its last call is another.
+const GROUPED_END: &str = "a `LazyGroupBy` method such as `agg` to end the step";
+/// What a step is, where another call stands.
+const FRAME_METHOD: &str = "a `LazyFrame` method";
+/// What an expression starts with, where another call stands.
+const EXPRESSION_START: &str =
+    "a function that starts an expression, such as `pl.col` or `pl.when`";
+/// What follows the start of an expression, where another call stands.
+const EXPRESSION_METHOD: &str =
+    "an `Expr` method, or `then`, `when` or `otherwise` after `pl.when(...)`";
+
 impl Builder<'_> {
     fn operation(&self, call: &Call) -> Result<(&'static Entry, Build), Stop> {
         dageist_catalog::entry(call.entry_id())
@@ -579,12 +592,12 @@ impl Builder<'_> {
         }
     }
 
-    /// A call of an entry that cannot stand where the document put it. A
-    /// document cannot hold one, so this is not reached.
-    fn misplaced<T>(&self, entry: &Entry) -> Result<T, Stop> {
+    /// A call of an entry that cannot stand where the document put it, in place of the call
+    /// `expected` names. A document cannot hold one, so this is not reached.
+    fn misplaced<T>(&self, expected: &'static str, entry: &Entry) -> Result<T, Stop> {
         self.built(Err(BuildError::OutOfOrder {
-            expected: "a call that can stand here".into(),
-            found: entry.id().as_str().into(),
+            expected: expected.into(),
+            found: format!("`{}`", entry.id().as_str()).into(),
         }))
     }
 
@@ -642,15 +655,15 @@ impl Builder<'_> {
                             }
                             return self.built(build(group, &arguments));
                         }
-                        _ => return self.misplaced(link_entry),
+                        _ => return self.misplaced(GROUPED_METHOD, link_entry),
                     }
                     self.path.pop();
                 }
                 // A step that groups is finished by its last call, which it cannot be made
                 // without.
-                self.misplaced(entry)
+                self.misplaced(GROUPED_END, entry)
             }
-            _ => self.misplaced(entry),
+            _ => self.misplaced(FRAME_METHOD, entry),
         }
     }
 
@@ -966,7 +979,7 @@ impl Builder<'_> {
                 match build {
                     Build::Function(build) => Built::Expr(self.built(build(&arguments))?),
                     Build::Condition(build) => Built::Condition(self.built(build(&arguments))?),
-                    _ => return self.misplaced(entry),
+                    _ => return self.misplaced(EXPRESSION_START, entry),
                 }
             }
         };
@@ -1091,7 +1104,7 @@ impl Builder<'_> {
                 (Build::ConditionEnd(build), Built::Condition(condition)) => {
                     Built::Expr(self.built(build(condition, &arguments))?)
                 }
-                _ => return self.misplaced(link_entry),
+                _ => return self.misplaced(EXPRESSION_METHOD, link_entry),
             };
             self.path.pop();
             links.push(self.traced(&state, from_element));
