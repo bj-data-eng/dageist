@@ -10,7 +10,7 @@ use super::run::RowsError;
 
 impl Document {
     /// The rows of the table the step `through` gives, at most `limit` of
-    /// them, written as text, with the steps up to it run on `working`: a
+    /// them, written as strings, with the steps up to it executed on `working`: a
     /// table held in memory. It is [`Document::rows`] with every cell
     /// formatted.
     ///

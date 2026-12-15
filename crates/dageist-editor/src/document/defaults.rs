@@ -1,8 +1,8 @@
 //! Which arguments are what their parameter holds when it is not given.
 //!
 //! Python calls a method the same whether a parameter is left out or given its
-//! default, so an argument equal to the default says nothing a call without it
-//! does not. Whether it is one is a rule about Polars' defaults, which the
+//! default, so an argument equal to the default says no more than a call
+//! without it. Whether it is one is a rule about Polars' defaults, which the
 //! engine holds: the step editor shows it.
 
 pub(super) use dageist_catalog::call::{items_of, key_count, starred_after};
@@ -14,17 +14,17 @@ use super::model::{Step, admitted_entry};
 /// Whether the argument given for `parameter` is what the parameter holds
 /// when it is not given. A parameter that was not given is not one.
 ///
-/// A flag, a number, text, a choice's word, a duration and a path are when
-/// they equal the default, and a flag that leaves the choice to Polars is
-/// when the default is `None`; a number is one whether it was written with
-/// a fraction or without. An expression is when the parameter counts rows,
-/// as `shift`'s `n` does, its default is a whole number and the expression
-/// is that whole number alone, as `polars.lit` makes it. A list or pairs are
+/// A Boolean, a number, a string, a choice's word, a duration and a path are
+/// when they equal the default, and a Boolean that leaves the choice to Polars
+/// is when the default is `None`; a number is one whether it was written with
+/// a decimal point or without. An expression is when the parameter counts
+/// rows, as `shift`'s `n` does, its default is an integer and the expression
+/// is that integer alone, as `polars.lit` makes it. A list or pairs are
 /// when they are empty where the default is the empty `*` or `**`
 /// parameter. The list a parameter that holds one value for each item of
 /// another holds is when it has one value for each of those items and every
 /// value is; a list of another length is refused by Polars and is never the
-/// default. Nothing else is: a column, a dtype and a table never are, and a
+/// default. No other argument is: a column, a dtype and a table never are, and a
 /// hole is not given yet.
 #[must_use]
 pub fn is_default(call: &Call, parameter: &str) -> bool {
@@ -99,8 +99,8 @@ fn equals(value: &Value, default: &DefaultValue, role: Role) -> bool {
     }
 }
 
-/// The number or text an expression is made of when it is nothing else: a
-/// `polars.lit` with no links and no other argument.
+/// The number or string an expression is made of when it is only a literal: a
+/// `polars.lit` with no methods and no other argument.
 fn alone_in(expression: &Expression) -> Option<&Value> {
     if !expression.links().is_empty() {
         return None;
@@ -115,9 +115,9 @@ fn alone_in(expression: &Expression) -> Option<&Value> {
 }
 
 impl Step {
-    /// The places of the arguments in the step that are what their parameter
-    /// holds when it is not given: see [`is_default`]. They are the
-    /// step's own arguments and those of its links, and those of the calls inside the
+    /// The `Place` of each argument in the step that is what its parameter
+    /// holds when it is not given: see [`is_default`]. They are the step's own
+    /// arguments and those of the calls on its group by, and those of the calls inside the
     /// expressions it holds, in the order the step is read. `index` is where the step is in
     /// its document.
     #[must_use]

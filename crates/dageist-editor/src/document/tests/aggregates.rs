@@ -1,5 +1,5 @@
 //! The walk counts a method as one value by a table of identifiers, for a join's key may hold an
-//! aggregate and not beside a column. The tables are the authority on whether a method gives one
+//! aggregation and not beside a column. The tables are the authority on whether a method gives one
 //! value: this holds the table of identifiers to them.
 
 use crate::allowed::{After, Chosen, OfferPlace, offer};
@@ -14,12 +14,12 @@ fn every_method_the_walk_counts_as_one_value_gives_one_value_in_the_tables() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let engine = FixtureQuestions::default();
     let questions = QuestionContext::new(&engine, &request);
-    // The functions stand at the start of an expression, not after a value; the tests of lengths hold
-    // what they give.
+    // The functions stand at the beginning of an expression, not after a value; the tests of
+    // lengths hold what they give.
     for id in ONE_VALUE.iter().filter(|id| !id.starts_with("polars.")) {
         let id = *id;
         let entry = dageist_catalog::entry(id).expect("the walk names an entry of the catalogue");
-        // A method of text takes text, and the others take a whole number.
+        // A `str` method takes a string, and the others take an integer.
         let gives = [Representative::Int64, Representative::String]
             .into_iter()
             .find_map(|dtype| {
@@ -44,9 +44,10 @@ fn a_method_that_gives_one_value_in_the_tables_is_one_the_walk_counts_so() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let engine = FixtureQuestions::default();
     let questions = QuestionContext::new(&engine, &request);
-    // The reverse: every aggregate of the catalogue that gives one value for any receiver is in the
-    // walk's table, or a join's key would hold it beside a column. `first`, `last` and the others
-    // that the catalogue has are the walk's; a method added without being counted is found here.
+    // The reverse: every aggregation of the catalogue that gives one value for any receiver is in
+    // the walk's table, or a join's key would hold it beside a column. `first`, `last` and the
+    // others that the catalogue has are the walk's; a method added without being counted is found
+    // here.
     for entry in dageist_catalog::entries()
         .iter()
         .filter(|entry| entry.applies() == dageist_catalog::Applies::Expression)

@@ -1,10 +1,10 @@
-//! A step said in a few words: what it works on, without the pieces under it.
+//! A step said in a few words: what it works on, without the expressions under it.
 //! A list of steps shows this where there is no room for the steps
 //! themselves.
 //!
 //! The words come from a language file, as [`SummaryPhrase`] lists them; what
 //! decides which are used and what they are filled with is here. A summary
-//! names fields, tables and values as the document holds them and says `…`
+//! names columns, tables and values as the document holds them and says `…`
 //! for anything that is worked out, so it never takes the place of the step.
 
 use crate::catalog::{SummaryPhrase, Words};
@@ -25,7 +25,7 @@ impl Step {
     /// timestamp` for a sort or `Complete` for a column that is added: the
     /// words that follow the step's head. A step the catalogue gives no
     /// summary of its own is said by the first thing it is given that is not
-    /// a flag, and a step given nothing is the empty text.
+    /// a Boolean, and a step given no argument is the empty string.
     #[must_use]
     pub fn summary(&self, words: &Words) -> String {
         let say = Say { words };
@@ -112,7 +112,7 @@ impl Step {
                 };
                 say.phrase(SummaryPhrase::PivotedOn { field: &field })
             }
-            // Any other step is said by the first thing it is given that is not a flag.
+            // Any other step is said by the first thing it is given that is not a Boolean.
             _ => call
                 .arguments()
                 .iter()
@@ -155,7 +155,7 @@ impl Say<'_> {
         }
     }
 
-    /// What a step with no words of its own is given: the fields of a list
+    /// What a step with no words of its own is given: the columns of a list
     /// or the names of its pairs, as a short list or how many there are, a
     /// choice by its word, and any other value as a key is said.
     fn given(&self, value: &Value) -> String {
@@ -163,20 +163,20 @@ impl Say<'_> {
             Value::Columns(names) => names.clone(),
             Value::Many(items) => items.iter().map(|item| self.key(item)).collect(),
             Value::Pairs(pairs) => pairs.iter().map(|(name, _)| self.key(name)).collect(),
-            // A choice is said by its catalogue word, without the quotes of a text.
+            // A choice is said by its catalogue word, without the quotes of a string.
             Value::Choice(word) => return word.clone(),
             other => return self.key(other),
         };
         self.fields(&names)
     }
 
-    /// A value that is a key or an argument: a field by its name, a typed
-    /// value as Python writes it, an input by its name, anything worked out
+    /// A value that is a key or an argument: a column by its name, a literal
+    /// as Python writes it, an input by its name, anything worked out
     /// as `…`, and what is still to be picked as `value`.
     fn key(&self, value: &Value) -> String {
         match value {
             Value::Expression(expression) => self.expression(expression),
-            // A column's name, or text that stands for one.
+            // A column's name, or a string that stands for one.
             Value::Columns(names) => self.listed(names),
             other => value_python(other).unwrap_or_else(|| self.phrase(SummaryPhrase::Worked)),
         }
@@ -219,7 +219,7 @@ impl Say<'_> {
         }
     }
 
-    /// A condition: a field compared with a value, or `…` for anything else.
+    /// A condition: a column compared with a value, or `…` for anything else.
     fn condition(&self, condition: &Value) -> String {
         let Value::Expression(expression) = condition else {
             return self.phrase(SummaryPhrase::Worked);

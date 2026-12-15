@@ -26,13 +26,13 @@ pub enum Cause {
     },
     /// A field that must be there is not.
     MissingField(&'static str),
-    /// A field the document has no place for.
+    /// A field the document does not define.
     UnknownField(String),
     /// A version of the document this engine does not read, as written.
     UnsupportedVersion(String),
     /// A name that is no entry of the catalogue.
     UnknownEntry(String),
-    /// An entry in a place it cannot stand.
+    /// An entry in a position it cannot stand.
     WrongPlace {
         /// The entry's identifier.
         entry: &'static str,
@@ -41,7 +41,7 @@ pub enum Cause {
         /// Where it was put.
         position: CallPosition,
     },
-    /// An argument of a kind the document does not have.
+    /// An argument of a type the document does not have.
     UnknownArgument(String),
     /// An argument that is not an object of one key.
     ArgumentKeys(usize),
@@ -53,11 +53,11 @@ pub enum Cause {
     Arguments(BuildError),
     /// A number that is not finite.
     NotFinite,
-    /// A link of a condition that cannot follow what comes before it.
+    /// A method of a `pl.when` expression that cannot follow what comes before it.
     OutOfOrder {
-        /// The link's entry.
+        /// The method's entry.
         entry: &'static str,
-        /// What the link needs before it, such as `then`.
+        /// What the method needs before it, such as `then`.
         needs: &'static str,
         /// What is before it, such as `an expression`.
         found: &'static str,
@@ -190,7 +190,7 @@ impl DocumentRefusal {
         self
     }
 
-    /// The place and the cause, by value.
+    /// The `Place` and the cause, by value.
     pub(super) fn into_parts(self) -> (Place, Cause) {
         let Refused { place, cause } = *self.0;
         (place, cause)
@@ -219,10 +219,10 @@ impl std::error::Error for DocumentRefusal {
     }
 }
 
-/// Why text could not be read as a document.
+/// Why source text could not be read as a document.
 #[derive(Debug)]
 pub enum ReadError {
-    /// The text is not JSON by RFC 8259, repeats a key, or nests arrays and
+    /// The source text is not JSON by RFC 8259, repeats a key, or nests arrays and
     /// objects deeper than [`MAX_NESTING`](super::MAX_NESTING).
     Syntax(SyntaxError),
     /// The JSON is not a document the engine reads.

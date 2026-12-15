@@ -2,11 +2,11 @@
 //! arguments of those calls.
 //!
 //! Each step has been checked on the way in, whether it was read from
-//! text or put together in code: an entry stands only where it can, its
-//! arguments fit the entry's parameters, and the links of a
-//! condition follow one another in the order Polars needs. What can only be
-//! known with tables, such as whether a column exists, is left to running the
-//! document.
+//! JSON or put together in code: an entry stands only where it can, its
+//! arguments fit the entry's parameters, and the methods of a `pl.when`
+//! expression follow one another in the order Polars needs. What can only be
+//! known with tables, such as whether a column exists, is left to the schema
+//! resolution of the document.
 
 use dageist_catalog::call::{ConditionStage, GroupStage, first_non_finite, validate_givens};
 use dageist_catalog::{ArgumentError, ArgumentPart, Entry, Kind, ValueType};
@@ -23,7 +23,7 @@ use dageist_engine_contract::{Call, Expression, Given, Start, StepId, Value};
 /// # Errors
 ///
 /// When an argument is unknown, repeated or does not fit its parameter,
-/// a number is not finite, or a nested expression is refused. The place
+/// a number is not finite, or a nested expression is refused. The `Place`
 /// can include an item or a pair entry.
 pub fn checked_call<'a>(
     entry: &'static Entry,
@@ -111,8 +111,8 @@ pub(super) fn admitted_entry(call: &Call) -> &'static Entry {
 
 impl Step {
     /// The way to the first hole in the step, in the order the walk follows,
-    /// from the step to the start of the expression that is one: `None` when
-    /// the step holds none.
+    /// from the step to the beginning of the expression that is one: `None` when
+    /// the step holds no hole.
     #[must_use]
     pub fn first_hole(&self) -> Option<Vec<Segment>> {
         let mut path = Vec::new();
@@ -185,13 +185,13 @@ fn hole_in_expression(expression: &Expression, path: &mut Vec<Segment>) -> bool 
     false
 }
 
-/// The chain that starts with `start` and continues with `links`.
+/// The expression that begins with `start` and continues with the methods in `links`.
 ///
 /// # Errors
 ///
-/// When a call or its arguments are refused, a link of a condition does not
-/// follow what comes before it, or the chain ends in a condition that
-/// still lacks its `then`. The place is the start or the link.
+/// When a call or its arguments are refused, a method of a `pl.when` expression does not
+/// follow what comes before it, or the expression ends in a condition that
+/// still lacks its `then`. The `Place` is `start` or the method.
 pub fn checked_expression(start: Start, links: Vec<Call>) -> Result<Expression, DocumentRefusal> {
     check_expression(&start, &links)?;
     Ok(Expression::from_parts(start, links))
@@ -233,7 +233,7 @@ fn check_expression(start: &Start, links: &[Call]) -> Result<(), DocumentRefusal
 /// One step of the document: a method of a lazy frame, under a name, and, where the method is
 /// `group_by`, which gives a group by and not a table, the calls on the group by that follow it:
 /// at most one `having`, then exactly one call that finishes the grouping in a table. A step is
-/// held as an expression is, a call that starts it and the links after it.
+/// held as an expression is, a call that begins it and the calls after it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Step {
     id: StepId,
@@ -252,15 +252,16 @@ impl Step {
         Self::chain(id, call, Vec::new())
     }
 
-    /// The step `id` that makes `call` and the `links` after it. The links are the calls on a group
-    /// by, which only `group_by` gives: none follow another method of a lazy frame.
+    /// The step `id` that makes `call` and the calls in `links` after it, which are calls on a
+    /// group by, which only `group_by` gives: no call follows another method of a lazy frame.
     ///
     /// # Errors
     ///
-    /// When the call's entry is not a method of a lazy frame, a link is not a call of a group by,
-    /// the links do not follow one another as Python's calls do, with at most one `having` and then
-    /// exactly one call that finishes the grouping, or `group_by` is not finished. The place is the
-    /// link, or the last link when the chain stops before it is finished.
+    /// When the call's entry is not a method of a lazy frame, a call in `links` is not a call of a
+    /// group by, those calls do not follow one another as Python's calls do, with at most one
+    /// `having` and then exactly one call that finishes the grouping, or `group_by` is not
+    /// finished. The `Place` is that call, or the last call when the step stops before it is
+    /// finished.
     pub fn chain(id: StepId, call: Call, links: Vec<Call>) -> Result<Self, DocumentRefusal> {
         let entry = checked_entry(&call)?;
         check_position(CallPosition::Step, entry).map_err(DocumentRefusal::new)?;
@@ -296,20 +297,21 @@ impl Step {
         &self.id
     }
 
-    /// What the step does, or, for a step that groups, what it starts with: `group_by`.
+    /// What the step does, or, for a step that groups, what it begins with: `group_by`.
     #[must_use]
     pub const fn call(&self) -> &Call {
         &self.call
     }
 
-    /// The calls on a group by that follow the call of a step that groups, in order, and none for
-    /// any other step.
+    /// The calls on a group by that follow the call of a step that groups, in order, and no call
+    /// for any other step.
     #[must_use]
     pub fn links(&self) -> &[Call] {
         &self.links
     }
 
-    /// The calls of the step, in the order they are made: the call that starts it and then its links.
+    /// The calls of the step, in the order they are made: the call that begins it and then the
+    /// calls on its group by.
     pub fn calls(&self) -> impl Iterator<Item = &Call> {
         std::iter::once(&self.call).chain(&self.links)
     }
@@ -329,7 +331,7 @@ impl Document {
     ///
     /// When two steps have the same identifier, or a step would be written
     /// with arrays and objects nested deeper than [`MAX_NESTING`] allows
-    /// inside the document. The place is the later step, or the deep one.
+    /// inside the document. The `Place` is the later step, or the deep one.
     pub fn new(steps: Vec<Step>) -> Result<Self, DocumentRefusal> {
         for (at, step) in steps.iter().enumerate() {
             // The document's object and its `steps` array are open around the step.
@@ -356,7 +358,7 @@ impl Document {
     }
 }
 
-/// The start that reads the column called `name`: the call `polars.col(name)`.
+/// The `Start` that reads the column called `name`: the call `polars.col(name)`.
 ///
 /// # Errors
 ///
@@ -379,7 +381,7 @@ pub fn field_expression(name: impl Into<String>) -> Result<Expression, DocumentR
 }
 
 /// An expression that is `literal`, the same on every row: `polars.lit`,
-/// which gives it the dtype Polars gives a literal of its kind.
+/// which gives it the dtype Polars gives a literal of its type.
 ///
 /// # Errors
 ///
@@ -396,18 +398,18 @@ pub fn literal_expression(literal: &Literal) -> Result<Expression, DocumentRefus
     checked_expression(Start::Call(call), Vec::new())
 }
 
-/// The argument for a parameter of `kind` that holds `literal`, as the
-/// kind holds it: a number for a parameter that takes a number, and text
-/// as a duration, a pattern, a time zone, a path or plain text, as the
-/// parameter's kind says. A flag is a flag and a list is the list of its items. A whole number that no number holds exactly is
-/// not rounded: it stays a whole number, which [`checked_call`] refuses for a
-/// parameter of numbers. Whether the kind takes the argument is for
-/// [`checked_call`] to say.
+/// The argument for a parameter of `kind` that holds `literal`, as that
+/// `Kind` holds it: a number for a parameter that takes a number, and a string
+/// as a duration, a pattern, a time zone, a path or a plain string, as the
+/// parameter's `Kind` says. A Boolean is a Boolean and a list is the list of its items. An
+/// integer that no `f64` holds exactly is not rounded: it stays an integer, which
+/// [`checked_call`] refuses for a float parameter. Whether the `Kind` takes the argument is
+/// for [`checked_call`] to say.
 #[must_use]
 pub fn value_from_literal(literal: &Literal, kind: Kind) -> Value {
     match (literal, kind) {
-        // A whole number given to a parameter of numbers is the number it names, unless no
-        // number is it: it is left whole, which the parameter refuses, and not rounded.
+        // An integer given to a float parameter is the float it names, unless no `f64` is
+        // it: it is left an integer, which the parameter refuses, and not rounded.
         (Literal::Integer(value), Kind::Value(ValueType::Float)) => {
             let number = *value as f64;
             if number as i128 == i128::from(*value) {
@@ -425,7 +427,7 @@ pub fn value_from_literal(literal: &Literal, kind: Kind) -> Value {
         (Literal::String(text), Kind::Field) => Value::Field(text.clone()),
         (Literal::String(text), _) => Value::String(text.clone()),
         (Literal::Flag(flag), _) => Value::Flag(Some(*flag)),
-        // A list holds numbers, texts and flags, each as a value of any type holds it.
+        // A list holds numbers, strings and Booleans, each as a value of any type holds it.
         (Literal::List(items), _) => Value::Many(
             items
                 .iter()
