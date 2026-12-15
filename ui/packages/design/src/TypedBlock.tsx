@@ -1,6 +1,6 @@
 /**
- * @file The block that is typed in: a name, a text value or a number. It is
- * a block like any other at rest and a field while it is used. It reports
+ * @file The block that is typed in: a name, a string or a number. It is a
+ * block like any other at rest and an input while it is used. It reports
  * its value only when the edit is finished, on Enter or when it is left, and
  * puts back what it held when what was typed cannot be taken.
  */
@@ -9,7 +9,7 @@ import { useEffect, useRef } from 'react';
 
 import { cx } from './cx';
 
-/** What is typed into a block: a name, text shown between quotation marks, or a number. */
+/** What is typed into a block: a name, a string shown between quotation marks, or a number. */
 export type TypedKind = 'name' | 'text' | 'number';
 
 /** What a typed block shows and reports. */
@@ -22,7 +22,7 @@ export interface TypedBlockProps {
   readonly wrong?: boolean;
   /** Whether to start typing in the block as soon as it is shown. */
   readonly focusNow?: boolean;
-  /** Reports whether typed text may be kept. Text that may not is put back as it was. */
+  /** Reports whether typed input may be kept. Input that may not is put back as it was. */
   readonly accepts?: (typed: string) => boolean;
   readonly onCommit: (value: string) => void;
 }
@@ -61,7 +61,7 @@ export function TypedBlock({
         spellCheck={false}
         style={{ width: widthOf(value) }}
         onInput={(event) => {
-          // The field stays as wide as its text, and says so when the text cannot be taken.
+          // The input stays as wide as what it holds, and says so when that cannot be taken.
           const typed = event.currentTarget;
           typed.style.width = widthOf(typed.value);
           typed.setAttribute(

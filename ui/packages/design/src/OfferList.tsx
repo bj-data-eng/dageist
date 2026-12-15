@@ -3,7 +3,7 @@
  * search box, then what is on offer in groups. Each row shows the thing as
  * the word it would become and a few words on what it is. A row that cannot
  * be picked says why. What is typed narrows the offer, and the caller may
- * offer the typed text itself as a value. At its foot the list holds what
+ * offer the typed string itself as a value. At its foot the list holds what
  * can be done to the thing the word names: adding after it and taking it
  * away.
  */
@@ -29,12 +29,12 @@ export interface Offer {
   readonly ticked: boolean | null;
   /** Whether the row does something, such as adding a line. Enter is not meant for such a row. */
   readonly act: boolean;
-  /** A control shown at the end of the row, such as the name a ticked field is given. */
+  /** A control shown at the end of the row, such as the name a ticked column is given. */
   readonly extra: React.ReactNode;
   readonly onPick: () => void;
 }
 
-/** What a row is wrapped in, where its group lets rows be dragged to another place. */
+/** What a row is wrapped in, where its group lets rows be dragged to another index. */
 export interface RowWrapProps {
   /** The row's offer. */
   readonly offer: Offer;
@@ -51,9 +51,9 @@ export interface OfferGroup {
   readonly counted: boolean;
   readonly offers: readonly Offer[];
   /**
-   * Wraps each row of the group, for a caller that lets rows be dragged to another place. The
+   * Wraps each row of the group, for a caller that lets rows be dragged to another index. The
    * rows are then shown in the order they are given, not where they stood when the list opened,
-   * so a row put in another place stays there.
+   * so a row put at another index stays there.
    */
   readonly rowWrap?: React.ComponentType<RowWrapProps> | undefined;
 }
@@ -74,10 +74,10 @@ export interface OfferListProps {
   readonly actions?: readonly ListAction[];
   /** What the search box says while it is empty. */
   readonly placeholder: string;
-  /** Returns what is on offer for the text typed so far. */
+  /** Returns what is on offer for the string typed so far. */
   readonly groups: (typed: string) => readonly OfferGroup[];
   /**
-   * Whether the list is its actions alone: a word that names a piece and has nothing to choose
+   * Whether the list is its actions alone: a word that names a part and has nothing to choose
    * from. It then has no search box and no rows, and says nothing is found where nothing is.
    */
   readonly actionsOnly?: boolean;
@@ -99,7 +99,7 @@ function keyOf(group: OfferGroup, offer: Offer): string {
   return `${group.title ?? ''}\u0000${offer.id}`;
 }
 
-/** Returns the place of every row within its group. */
+/** Returns the index of every row within its group. */
 function placesOf(groups: readonly OfferGroup[]): ReadonlyMap<string, number> {
   const places = new Map<string, number>();
   for (const group of groups) {
@@ -125,7 +125,7 @@ export function OfferList({
   /** The row the keyboard is on, or `null` for the first one Enter is meant for. */
   const [marked, setMarked] = useState<string | null>(null);
   // Where each row stood when the list opened or was last searched. A list that stays open
-  // keeps those places while rows are ticked, so the row under the pointer does not move away
+  // keeps those indices while rows are ticked, so the row under the pointer does not move away
   // from it. A list that closes at a pick has no ticks, and shows its rows in the order it is
   // given them, so a row that arrives later, as an answer does, takes its place among the rest.
   const [places, setPlaces] = useState(() => placesOf(groups('')));
@@ -215,7 +215,7 @@ export function OfferList({
         >
           {shown.map((group, at) => (
             <section
-              // Groups keep their order while the list is open, so a group's place identifies it.
+              // Groups keep their order while the list is open, so a group's index identifies it.
               key={group.title ?? String(at)}
               aria-label={group.title ?? undefined}
               className="dg-group"
