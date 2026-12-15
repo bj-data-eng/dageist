@@ -45,7 +45,7 @@ interface Call {
   readonly fail: (reason: string) => void;
 }
 
-/** A scheduler over text requests, with the host replaced by one the test answers. */
+/** A scheduler over string requests, with the host replaced by one the test answers. */
 function setup(
   delay = 100,
   retryAfter?: number,

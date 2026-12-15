@@ -14,7 +14,7 @@ import { cx } from './cx';
 export type Tone =
   | 'column'
   | 'function'
-  /** A function that starts a chain, which is written in a colour of its own. */
+  /** A function an expression begins with, which is written in a colour of its own. */
   | 'call'
   | 'value'
   | 'compare'
@@ -25,8 +25,8 @@ export type Tone =
   | 'add';
 
 /**
- * How a block is written: plainly, as a verb, as a comparison, as text
- * between drawn quotation marks, as nothing yet, or as three dots.
+ * How a block is written: plainly, as a verb, as a comparison, as a string
+ * between drawn quotation marks, as no value yet, or as three dots.
  */
 export type Look = 'plain' | 'verb' | 'compare' | 'quoted' | 'none' | 'dots';
 
@@ -97,7 +97,7 @@ export function Word({
   );
 }
 
-/** The caret between one part of a chain and the next. */
+/** The caret between one part of an expression and the next. */
 export function Seam(): React.JSX.Element {
   return (
     <i aria-hidden="true" className="dg-quiet">

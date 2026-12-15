@@ -82,7 +82,7 @@ describe('where the scroller is moved to', () => {
     expect(anchoredTop({ top: 61_500, virtual: 660_000 }, scaled)).toBeNull();
   });
 
-  it('moves to the proportional place once the drift is more than that', () => {
+  it('moves to the proportional position once the drift is more than that', () => {
     expect(anchoredTop({ top: 58_400, virtual: 660_000 }, scaled)).toBe(60_000);
     expect(anchoredTop({ top: 50_000, virtual: 660_000 }, scaled)).toBe(60_000);
   });

@@ -1,8 +1,8 @@
 /**
  * @file The steps as a list of names: each step said by its head, such as
- * "Sort table by document_id" or "Add column step_index", without the pieces under
+ * "Sort table by document_id" or "Add column step_index", without the parts under
  * it. A click chooses a step, so that its rows can be looked at. A step is
- * dragged to another place in the list, and a double click asks for the
+ * dragged to another index in the list, and a double click asks for the
  * editor.
  */
 
@@ -111,7 +111,7 @@ export interface StepNavigatorProps {
    */
   readonly styleNonce: string | null;
   readonly onSelect: (id: string) => void;
-  /** Reports that the step at `from` was dragged to the place `to`. */
+  /** Reports that the step at `from` was dragged to the index `to`. */
   readonly onMove: (from: number, to: number) => void;
   /** Asks for the editor on a step that was double-clicked, or `null` where the editor is here. */
   readonly onOpen: ((id: string) => void) | null;

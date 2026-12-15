@@ -1,13 +1,14 @@
 /**
  * @file Test support: builds the expressions of a step document by hand, so that a test can ask
- * the model what the editor does with each kind of start. It is not part of the package's front door.
+ * the model what the editor does with each kind of what an expression begins with. It is not part
+ * of the package's front door.
  */
 
 import type { ArgumentView, CallView, StartView } from '@dageist/host';
 
 import type { ExpressionView } from '../src/model/doc';
 
-/** An expression that starts at `start`, followed by `links`. */
+/** An expression that begins with `start`, followed by the methods `links`. */
 export function chain(start: StartView, links: readonly CallView[] = []): ExpressionView {
   return { kind: 'expression', start, links };
 }
@@ -30,15 +31,15 @@ export function lit(value: ArgumentView): CallView {
   return { entry: 'polars.lit', arguments: [{ parameter: 'value', value }] };
 }
 
-/** The start that is a call. */
+/** What an expression begins with, where it is a call. */
 export function calls(call: CallView): StartView {
   return { kind: 'call', call };
 }
 
-/** The start that is a connected input called `name`. */
+/** What an expression begins with, where it is the connected input called `name`. */
 export function input(name: string): StartView {
   return { kind: 'input', name };
 }
 
-/** The start that nothing was picked for. */
+/** What an expression begins with, where no value was picked for it. */
 export const HOLE_START: StartView = { kind: 'hole' };

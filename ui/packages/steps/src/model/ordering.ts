@@ -1,8 +1,8 @@
 /**
- * @file Putting the fields of a list, or the entries of pairs, in another order by dragging. What
+ * @file Putting the columns of a list, or the entries of pairs, in another order by dragging. What
  * the components draw of a drag says where a thing was picked up and where it was put down; what
- * is decided here is whether that is a move, which edit makes it, and, for a list of fields
- * narrowed by what was typed, which of the fields the document holds the drop means.
+ * is decided here is whether that is a move, which edit makes it, and, for a list of columns
+ * narrowed by what was typed, which of the columns the document holds the drop means.
  */
 
 import type { Path } from './doc';
@@ -19,7 +19,7 @@ export type Reordering =
 /**
  * Returns where a thing picked up at `from` lands when it is put down at `to`, among the `shown`
  * things that stand in view, or `null` when nothing moves: it was put back where it was, or on
- * something that is not shown, such as a field folded away behind a count.
+ * something that is not shown, such as a column folded away behind a count.
  */
 export function landing(from: number, to: number, shown: number): number | null {
   if (from === to) return null;
@@ -39,10 +39,11 @@ export function reorderingOf(kind: Orderable, list: Path, from: number, to: numb
 }
 
 /**
- * Returns the fields of a list that picks fields in the order the list shows them: the fields held
- * come first, in the order the document holds them, each once, and then the other fields as they
- * come. A field held that is not among `fields` is still listed, so that it can be taken away.
- * Only the fields `wanted` says are listed, which is what narrows the list to what was typed.
+ * Returns the columns of a list that picks columns in the order the list shows them: the columns
+ * held come first, in the order the document holds them, each once, and then the other columns as
+ * they come. A column held that is not among `fields` is still listed, so that it can be taken
+ * away. Only the columns `wanted` says are listed, which is what narrows the list to what was
+ * typed.
  */
 export function fieldsInOrder(
   fields: readonly string[],
@@ -55,9 +56,9 @@ export function fieldsInOrder(
 }
 
 /**
- * How the rows of a list that picks fields stand while it is open. It is worked out when the list
+ * How the rows of a list that picks columns stand while it is open. It is worked out when the list
  * opens and kept, so that ticking or unticking a row never moves any row: `order` is every row,
- * and the first `block` of them are the fields held at that moment, in the order the document
+ * and the first `block` of them are the columns held at that time, in the order the document
  * held them, which can be dragged.
  */
 export interface Layout {
@@ -65,7 +66,7 @@ export interface Layout {
   readonly block: number;
 }
 
-/** Returns the layout of the list of `fields` when it opens, with the fields `held` ticked. */
+/** Returns the layout of the list of `fields` when it opens, with the columns `held` ticked. */
 export function openingLayout(fields: readonly string[], held: readonly string[]): Layout {
   const { ticked, others } = fieldsInOrder(fields, held, () => true);
   return { order: [...ticked, ...others], block: ticked.length };
@@ -73,8 +74,8 @@ export function openingLayout(fields: readonly string[], held: readonly string[]
 
 /**
  * Returns the rows of the list in the order they are shown: those of `layout` that `wanted` says
- * are listed, then any field held that the layout does not know. A row of a field that is neither
- * among the rows nor held is not shown.
+ * are listed, then any column held that the layout does not know. A row of a column that is
+ * neither among the rows nor held is not shown.
  */
 export function shownRows(
   layout: Layout,
@@ -102,8 +103,8 @@ export interface Dragged {
 
 /**
  * Returns what dropping the row at `from` on the row at `to` does, where `shown` is the rows as
- * they are shown. Both must be rows that can be dragged. The field of the first goes to where the
- * field of the second stands in the document, and to where the second stands in the layout, which
+ * they are shown. Both must be rows that can be dragged. The column of the first goes to where the
+ * column of the second stands in the document, and to where the second stands in the layout, which
  * moves at once. Nothing moves when either is not a draggable row.
  */
 export function dragInBlock(

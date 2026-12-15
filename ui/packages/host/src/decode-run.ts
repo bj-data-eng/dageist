@@ -415,7 +415,7 @@ const readStepReport: Decode<StepReportView> = readRecord(
   }),
 );
 
-/** Reads what running a document reported: the columns it starts from, and each step. */
+/** Reads what running a document reported: the columns it begins from, and each step. */
 export const readRun: Decode<RunView> = readRecord(['source', 'steps'], (fields, path) => ({
   source: readField(fields, path, 'source', readList(readFieldView)),
   steps: readField(fields, path, 'steps', readList(readStepReport)),

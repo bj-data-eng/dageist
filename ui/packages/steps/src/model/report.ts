@@ -1,10 +1,10 @@
 /**
  * @file Prepares what the engine reports of a run for display, and nothing else: for each step of
  * the document the columns it is given and the columns it gives, which of them it added, the dtype
- * after the start of each chain and after each method, whether the step stays lazy, and what is the
- * matter with it, and where. The report and the document come from the host together, so the places
- * in the report are places in the document the editor draws. Everything here is read off the report;
- * no rule about a dtype, a column or a value is worked out in the view.
+ * after what each expression begins with and after each method, whether the step stays lazy, and
+ * what is the matter with it, and where. The report and the document come from the host together,
+ * so the locations in the report are locations in the document the editor draws. Everything here
+ * is read off the report; no rule about a dtype, a column or a value is worked out in the view.
  */
 
 import type {
@@ -34,21 +34,24 @@ import type { Outcome } from './latest';
 import { valuesLine } from './values';
 
 /**
- * The dtype after the start of an expression and after each of its links, and where each link
- * stands; `null` where the engine gives none.
+ * The dtype after what an expression begins with and after each of its methods, and where each
+ * method stands; `null` where the engine gives none.
  */
 export interface ChainDtypes {
-  /** The dtype after the start. */
+  /** The dtype after what the expression begins with. */
   readonly source: string | null;
-  /** The dtype after each link, in order. */
+  /** The dtype after each method, in order. */
   readonly links: ReadonlyArray<string | null>;
   /**
-   * The place of each link of the expression, then the place a link added at the end would have, as
-   * the engine's walk reports them: what each follows. `null` where the engine could not say. What
-   * may stand at a place is asked of the engine at it.
+   * The position of each method of the expression, then the position a method added at the end
+   * would have, as the engine's walk reports them: what each follows. `null` where the engine could
+   * not say. What may stand at a position is asked of the engine at it.
    */
   readonly places: ReadonlyArray<OfferPlaceView | null>;
-  /** The struct each of the places follows, as the engine writes it; `null` where it follows none. */
+  /**
+   * The struct each of the positions follows, as the engine writes it; `null` where it follows
+   * none.
+   */
   readonly fields: ReadonlyArray<StructView | null>;
 }
 
@@ -83,7 +86,7 @@ export interface PreparedStep {
   readonly changes: readonly ColumnChangeView[];
   /** How many rows the step kept of those it received, or `null` where the engine did not count them. */
   readonly rows: RowsKept | null;
-  /** The first values of each column the step changed, by the column's name, each as one line of text. */
+  /** The first values of each column the step changed, by the column's name, each as one line. */
   readonly first: ReadonlyMap<string, string>;
   /** Whether the step stays in a lazy plan. */
   readonly lazy: boolean;
@@ -112,7 +115,7 @@ export interface PreparedStep {
 
 /** What the editor shows of a run. */
 export interface PreparedRun {
-  /** The columns of the table the steps start from. */
+  /** The columns of the table the steps begin from. */
   readonly source: Frame;
   /** One for each step of the document, in its order. */
   readonly steps: readonly PreparedStep[];
@@ -123,15 +126,15 @@ function dtypeOf(resolution: ResolutionView | undefined): string | null {
   return resolution?.kind === 'dtype' ? resolution.dtype : null;
 }
 
-/** Returns the way a place names, from its step. */
+/** Returns the way a location names, from its step. */
 function wayOf(place: PlaceView): Path {
   return place.path;
 }
 
 /**
  * Returns what the engine reports of each expression of a step by the key of its way: the dtypes
- * built, and the places its walk reported for the links, which a step it could not build, as one
- * with a hole, still has.
+ * built, and the positions its walk reported for the methods, which a step it could not build, as
+ * one with a hole, still has.
  */
 function chainsOf(report: StepReportView): ReadonlyMap<string, ChainDtypes> {
   const found = new Map<string, ChainDtypes>();
@@ -144,7 +147,7 @@ function chainsOf(report: StepReportView): ReadonlyMap<string, ChainDtypes> {
     });
   }
   // A join's `on` is walked twice, as a left key and as a right key, so the walk holds two
-  // expressions at its place, the left then the right; the first is read.
+  // expressions at its location, the left then the right; the first is read.
   const walked = new Set<string>();
   for (const expression of report.walk.expressions) {
     const key = pathKey(wayOf(expression.place));
@@ -162,10 +165,10 @@ function chainsOf(report: StepReportView): ReadonlyMap<string, ChainDtypes> {
 }
 
 /**
- * Returns what the hint of the method at `index` of a chain says of what it is handed: the dtype in
- * and the dtype out where the engine built them, and otherwise, for a step the walk refused, which
- * is not planned, the class of the value the walk says the method follows. `null` where the engine
- * gives neither.
+ * Returns what the hint of the method at `index` of an expression says of what it is handed: the
+ * dtype in and the dtype out where the engine built them, and otherwise, for a step the walk
+ * refused, which is not planned, the class of the value the walk says the method follows. `null`
+ * where the engine gives neither.
  */
 export function linkHint(dtypes: ChainDtypes | undefined, index: number): string | null {
   if (dtypes === undefined) return null;
@@ -193,7 +196,7 @@ export type ProblemPart =
   | { readonly kind: 'polars'; readonly text: string };
 
 /**
- * Returns the lines that say more of a refusal for `cause` at a place whose case is `found`: the
+ * Returns the lines that say more of a refusal for `cause` at a location whose case is `found`: the
  * case, then dageist's words of it and Polars' error where the refusal has a statement. A refusal
  * with no statement is drawn as its whole reason, which already holds them.
  */
@@ -296,7 +299,9 @@ function waitingWords(
     : `Not run: parameter \`${parameter}\` of ${which} is not set.`;
 }
 
-/** What is said of a step whose parameter `parameter` is not set, or one whose place names none. */
+/**
+ * What is said of a step whose parameter `parameter` is not set, or one whose location names none.
+ */
 function notSetWords(parameter: string | null): string {
   return parameter === null
     ? 'An argument of the step is not set.'
@@ -305,7 +310,7 @@ function notSetWords(parameter: string | null): string {
 
 /**
  * Prepares what the engine reported of the document whose steps are `steps`, for display. The
- * report is the host's of the very document, so each step's report is found by its place in the
+ * report is the host's of the very document, so each step's report is found by its index in the
  * list.
  */
 export function prepareRun(steps: readonly DocumentStepView[], run: RunView): PreparedRun {
@@ -508,7 +513,7 @@ export type RowsDisplay =
 
 /**
  * Says why the engine gave no rows for a step, by the kind of the failure and
- * never by its text, except where the text is all there is to say.
+ * never by its message, except where the message is all there is to say.
  * `step` is what is known of the step asked for, when it is known.
  */
 export function rowsFailure(kind: ErrorKind, message: string, step: PreparedStep | null): string {

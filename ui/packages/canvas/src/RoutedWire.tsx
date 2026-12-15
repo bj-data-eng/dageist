@@ -23,7 +23,7 @@ import { SettledBoxes } from './settled';
 // React Flow requires a wire's data to be an object type that has an index
 // signature, which an interface does not, so this is a type alias.
 
-/** A wire as React Flow holds it: its place among the wires, which sets its lane. */
+/** A wire as React Flow holds it: its index among the wires, which sets its lane. */
 export type Wire = Edge<{ readonly lane: number; readonly lanes: number }, 'routed'>;
 
 /** Draws a wire around the boxes, turning on its lane where nothing is in the way. */

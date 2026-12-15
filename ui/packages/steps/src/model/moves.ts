@@ -1,6 +1,6 @@
 /**
- * @file Where a method of a chain can be moved to by its own list: one place
- * earlier, before the method there, or one place later, after the method
+ * @file Where a method of an expression can be moved to by its own list: one
+ * index earlier, before the method there, or one index later, after the method
  * there. The list offers only what applies.
  */
 
@@ -8,7 +8,7 @@
 export interface MoveOffer {
   /** What the list says it does. */
   readonly label: string;
-  /** The place the method stands at after the move, among the methods of its chain. */
+  /** The index the method stands at after the move, among the methods of its expression. */
   readonly to: number;
 }
 

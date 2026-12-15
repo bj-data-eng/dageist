@@ -2,9 +2,9 @@
  * @file Asks the host for the rows after a step, and hands back what the engine reported, prepared
  * for display. The run of the document comes with the document itself, from the host, so what the
  * engine reported is always of the steps being drawn; only the rows are asked for on their own.
- * The request is held for a moment so that a burst of edits is one request, and an answer for a
- * revision that a newer edit has replaced is dropped. Until the engine has answered for the newest
- * revision, what it said of the last one is shown, and `settled` is false.
+ * The request is held for 150 milliseconds so that a burst of edits is one request, and an answer
+ * for a revision that a newer edit has replaced is dropped. Until the engine has answered for the
+ * newest revision, what it said of the last one is shown, and `settled` is false.
  */
 
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
@@ -128,7 +128,7 @@ const PreparedStepContext = createContext<PreparedStep | null>(null);
 
 export const PreparedStepProvider = PreparedStepContext.Provider;
 
-/** What the engine reported of the step being drawn, and the dtypes of its chains. */
+/** What the engine reported of the step being drawn, and the dtypes of its expressions. */
 export function usePreparedStep(): PreparedStep | null {
   return useContext(PreparedStepContext);
 }

@@ -1,12 +1,12 @@
 /**
  * @file Test support: rebuilds every document of the corpus the host wrote from what the model
- * offers, and returns the pieces it cannot build, which a test compares with the declared gaps. A
- * document is made of pieces: where each chain starts, each method after it, each argument and
- * option, and each step. For each piece this asks the functions the components call whether the
- * editor has an action that makes it: the start from the list at its place, a method by adding
- * after the piece before it, an argument or an option from the control its parameter gets, a step
- * from the list of steps; and whether the step says something. It is not part of the package's
- * front door.
+ * offers, and returns the parts it cannot build, which a test compares with the declared gaps. A
+ * document is made of parts: what each expression begins with, each method after it, each
+ * argument and option, and each step. For each part this asks the functions the components call
+ * whether the editor has an action that makes it: what an expression begins with from the list at
+ * its position, a method by adding after the part before it, an argument or an option from the
+ * control its parameter gets, a step from the list of steps; and whether the step says something.
+ * It is not part of the package's front door.
  */
 
 import type {
@@ -56,13 +56,18 @@ import { sorted } from './sorted';
 
 /** What a rebuild of the corpus found. */
 export interface CorpusFound {
-  /** The gaps found, by cover key, each with the pieces that showed it. */
+  /** The gaps found, by cover key, each with the parts that showed it. */
   readonly gaps: ReadonlyMap<string, { readonly cover: Cover; readonly pieces: string[] }>;
-  /** What is wrong that no gap can declare: a piece the model should offer an action for and a kind that disagrees with the control. */
+  /**
+   * What is wrong that no gap can declare: a part the model should offer an action for and a kind
+   * that disagrees with the control.
+   */
   readonly failures: readonly string[];
-  /** How many pieces were rebuilt. */
+  /** How many parts were rebuilt. */
   readonly pieces: number;
-  /** How many chains the walk did not place, so that no list at their place could be asked. */
+  /**
+   * How many expressions the walk did not place, so that no list at their position could be asked.
+   */
   readonly unplaced: readonly string[];
 }
 
@@ -162,7 +167,10 @@ export function argumentFits(control: ParameterControl, value: ArgumentView): st
   }
 }
 
-/** Returns the kind of start `start` is, which says whether the editor can add a method after it. */
+/**
+ * Returns the kind of what an expression begins with that `start` is, which says whether the
+ * editor can add a method after it.
+ */
 function startKindOf(start: StartView, inputs: readonly InputView[]): StartKind | null {
   switch (start.kind) {
     case 'hole':
@@ -197,7 +205,7 @@ function startKindOf(start: StartView, inputs: readonly InputView[]): StartKind 
   }
 }
 
-/** The engine's answer for one entry at a place, as a list is built from it. */
+/** The engine's answer for one entry at a position, as a list is built from it. */
 function offersFor(place: OfferPlaceView, entry: string, verdict: VerdictView) {
   return {
     place,
@@ -205,7 +213,7 @@ function offersFor(place: OfferPlaceView, entry: string, verdict: VerdictView) {
   };
 }
 
-/** The verdict a piece is given where the walk was not asked: it stands. */
+/** The verdict a part is given where the walk was not asked: it stands. */
 const ALLOWED: VerdictView = {
   kind: 'allowed',
   result: null,
@@ -227,7 +235,7 @@ class Rebuild {
     private readonly inputs: readonly InputView[],
   ) {}
 
-  /** Notes a gap, with the piece that showed it. */
+  /** Notes a gap, with the part that showed it. */
   private gap(cover: Cover, piece: string): void {
     const key = coverKey(cover);
     const held = this.gaps.get(key);
@@ -255,7 +263,7 @@ class Rebuild {
     }
   }
 
-  /** What the editor says of a step, and the step's own piece and parameters. */
+  /** What the editor says of a step, and the step's own part and parameters. */
   private step(name: string, call: CallView, result: PreparedStep, report: StepReportView): void {
     const piece = `${name} › step ${report.id}`;
     this.stepEntry = call.entry;
@@ -328,7 +336,7 @@ class Rebuild {
 
   /**
    * The expressions inside an argument, in the list or the pairs that hold them. `line` says that
-   * they are the tests of a condition, which a line draws as a field, a comparison and a value.
+   * they are the tests of a condition, which a line draws as a column, a comparison and a value.
    */
   private inside(
     piece: string,
@@ -378,7 +386,10 @@ class Rebuild {
     return report.walk.expressions.find((held) => pathKey(held.place.path) === key) ?? null;
   }
 
-  /** Rebuilds an expression: where it starts, each method after the piece before it, and what each is given. */
+  /**
+   * Rebuilds an expression: what it begins with, each method after the part before it, and what
+   * each is given.
+   */
   private expression(
     piece: string,
     expression: ExpressionView,
@@ -397,7 +408,7 @@ class Rebuild {
       const parameter = first?.kind === 'parameter' ? first.name : '';
       this.gap({ kind: 'noContext', entry: this.stepEntry, parameter }, piece);
     }
-    // The model's own preparation of the report gives the place of each link.
+    // The model's own preparation of the report gives the position of each method.
     const places = walked?.places ?? [];
     const calls = walked?.calls ?? [];
     this.pieces += 1;
@@ -412,7 +423,7 @@ class Rebuild {
       return;
     }
 
-    // The start, from the list at the place where the expression starts.
+    // What the expression begins with, from the list at the position where it begins.
     const startPlace: OfferPlaceView | null = context === null ? null : { context, after: START };
     const { start } = expression;
     switch (start.kind) {
@@ -426,7 +437,8 @@ class Rebuild {
           wordsAt(this.using, startPlace.context, 'start').some((word) =>
             listsOf(word).includes('inputs'),
           );
-        // An input that no list offers, a table, is one the engine refuses to start a chain from.
+        // An input that no list offers, a table, is one the engine refuses to begin an expression
+        // with.
         const refused = report.outcome.status === 'refused' ? report.outcome.cause : null;
         const saidSo = refused?.kind === 'unknownInput' && refused.name === start.name;
         if ((!offered && !saidSo) || !listed) {
@@ -435,7 +447,7 @@ class Rebuild {
         break;
       }
       case 'call':
-        // What a function that no list starts a chain from is given cannot be set either.
+        // What a function that no list begins an expression with is given cannot be set either.
         if (this.startCall(`${piece} › start`, start.call, startPlace, calls[0]?.verdict ?? null)) {
           this.callArguments(`${piece} › start`, start.call, under(path, START_SEGMENT), report);
         }
@@ -444,7 +456,8 @@ class Rebuild {
         start satisfies never;
     }
 
-    // A test of a condition is drawn as a line: a field, a comparison and what it is compared with.
+    // A test of a condition is drawn as a line: a column, a comparison and what it is compared
+    // with.
     const drawing = line ? lineDrawing(expression, this.using.comparisons) : null;
     if (drawing?.drawn === 'condition') {
       this.pieces += 1;
@@ -460,7 +473,7 @@ class Rebuild {
       return;
     }
 
-    // Each method, by adding after the piece before it.
+    // Each method, by adding after the part before it.
     const made = whenOf(expression);
     for (const [at, link] of expression.links.entries()) {
       const where = `${piece} › link ${String(at)} ${link.entry}`;
@@ -473,13 +486,14 @@ class Rebuild {
     }
   }
 
-  /** Whether the editor can add a method after the piece that stands before the link `at`. */
+  /** Whether the editor can add a method after the part that stands before the method `at`. */
   private addedAfterPrevious(piece: string, expression: ExpressionView, at: number): void {
     if (at > 0) {
       if (!actionsOf('method').add) this.fail(piece, 'no method can be added after a method');
       return;
     }
-    // A start with nothing after it is drawn as the slot of a value draws it.
+    // What an expression begins with, with no method after it, is drawn as the slot of a value
+    // draws it.
     const alone: ExpressionView = { ...expression, links: [] };
     if (!actionsOfSlot(valueDrawing(alone, true), false).add) {
       const kind = startKindOf(expression.start, this.inputs);
@@ -488,7 +502,9 @@ class Rebuild {
     }
   }
 
-  /** The start call: its entry is picked from the list at the start place. */
+  /**
+   * The first call: its entry is picked from the list at the position where the expression begins.
+   */
   private startCall(
     piece: string,
     call: CallView,
@@ -509,7 +525,10 @@ class Rebuild {
     return this.rowIsRight(piece, entry, rows, verdict);
   }
 
-  /** The link: its entry is picked from the list that adds a method at the place the engine reports. */
+  /**
+   * The method: its entry is picked from the list that adds a method at the position the engine
+   * reports.
+   */
   private linkCall(
     piece: string,
     call: CallView,
@@ -544,8 +563,8 @@ class Rebuild {
     verdict: VerdictView | null,
   ): boolean {
     // A call picked with another, as `then` and `otherwise` are with `when`, has no row of its own,
-    // and a field and a typed value are picked from the fields and the typed values, not from rows
-    // the engine offers.
+    // and a column and a literal are picked from `fields` and `values`, not from rows the engine
+    // offers.
     const picked = routeOf(entry);
     if (picked.route !== 'group' || !['functions', 'methods'].includes(picked.group)) return true;
     const row = rows.find((held) => held.id === entry.id);
@@ -575,7 +594,7 @@ class Rebuild {
       const inside = under(path, parameterSegment(given.parameter));
       switch (setting.by) {
         case 'entry':
-          // The entry's own word sets it, as a field's name, a typed value or a condition's tests.
+          // The entry's own word sets it, as a column's name, a literal or a condition's tests.
           this.pieces += 1;
           this.inside(at, given.value, inside, report, given.parameter === CONDITION_TESTS);
           break;
@@ -613,9 +632,9 @@ export function rebuildCorpus(
 }
 
 /**
- * Returns the gaps found that `declared` lacks, and the gaps declared of a kind the corpus finds that were not
- * found, by cover key. A gap of a kind that another test finds is accepted for a piece the corpus
- * cannot build, and is not asked to be found.
+ * Returns the gaps found that `declared` lacks, and the gaps declared of a kind the corpus finds
+ * that were not found, by cover key. A gap of a kind that another test finds is accepted for a part
+ * the corpus cannot build, and is not asked to be found.
  */
 export function compareCorpus(
   found: CorpusFound,
@@ -631,7 +650,7 @@ export function compareCorpus(
   };
 }
 
-/** The word the census uses for how a chain starts. */
+/** The word the census uses for what an expression begins with. */
 function startWord(start: StartView, inputs: readonly InputView[]): string {
   switch (start.kind) {
     case 'hole':
@@ -660,17 +679,17 @@ function startWord(start: StartView, inputs: readonly InputView[]): string {
 
 /** What a corpus holds, in the words the checks of it use. */
 export interface Held {
-  /** Every entry any call of any document is of, a step, a start, a method or a link. */
+  /** Every entry any call of any document is of, a step, a first call or a method. */
   readonly entries: ReadonlySet<string>;
   /** Every step, by its entry. */
   readonly steps: ReadonlySet<string>;
   /** Every parameter given to a call, as the entry and the parameter. */
   readonly parameters: ReadonlySet<string>;
-  /** How each chain starts, in the words of the census. */
+  /** What each expression begins with, in the words of the census. */
   readonly starts: ReadonlySet<string>;
-  /** The contexts the walk places a chain in, as `outer nested` or `outer alone`. */
+  /** The contexts the walk places an expression in, as `outer nested` or `outer alone`. */
   readonly contexts: ReadonlySet<string>;
-  /** How many calls the documents hold, counting each step, start and link. */
+  /** How many calls the documents hold, counting each step, first call and method. */
   readonly calls: number;
   /** The outcomes of a step the reports give. */
   readonly outcomes: ReadonlySet<string>;
@@ -745,7 +764,7 @@ export interface Wanted {
   readonly catalogue: Catalogue;
   /** The contexts of the grid. */
   readonly contexts: ReadonlyArray<{ readonly outer: string; readonly nested: string | null }>;
-  /** How a chain starts, in the census's words. */
+  /** What an expression begins with, in the census's words. */
   readonly starts: readonly string[];
   readonly outcomes: readonly string[];
   readonly causes: readonly string[];

@@ -44,7 +44,7 @@ describe('how an argument of one kind is drawn', () => {
     expect(oneControlOf({ kind: 'table' })).toEqual({ control: 'table' });
   });
 
-  it('is a typed value of its own type, or the typed kind it is for a duration, a pattern or a path', () => {
+  it('is a literal of its own type, or the literal kind it is for a duration, a pattern or a path', () => {
     expect(oneControlOf({ kind: 'value', type: 'integer' })).toEqual({
       control: 'literal',
       type: 'integer',
@@ -61,7 +61,7 @@ describe('how an argument of one kind is drawn', () => {
     expect(oneControlOf({ kind: 'path' })).toEqual({ control: 'literal', type: 'path' });
   });
 
-  it('keeps the words of a choice and the word for none of a time zone', () => {
+  it('keeps the words of a choice and the word for `None` of a time zone', () => {
     const words = [{ word: 'earliest', shown: 'earliest' }];
     expect(oneControlOf({ kind: 'choice', words })).toEqual({ control: 'choice', words });
     const none = { shown: 'None', hint: 'no zone' };
@@ -92,7 +92,7 @@ describe('how a parameter is drawn', () => {
     });
   });
 
-  it('is a list of one kind for a parameter that holds several, and folded fields for fields', () => {
+  it('is a list of one kind for a parameter that holds several, and folded columns for columns', () => {
     expect(controlOf(parameterOf('Expr.sort_by', 'by'))).toEqual({
       shape: 'many',
       each: { control: 'expression' },
@@ -118,7 +118,7 @@ describe('how a parameter is drawn', () => {
     });
   });
 
-  it('is a choice for each item for a flag that holds one value for each item of another', () => {
+  it('is a choice for each item for a Boolean that holds one value for each item of another', () => {
     expect(controlOf(parameterOf('Expr.sort_by', 'descending'))).toEqual({
       shape: 'perItem',
       each: 'choose',
@@ -141,7 +141,7 @@ describe('how a parameter is drawn', () => {
 });
 
 describe('what an option waits for', () => {
-  it('is the engine’s word for a flag and a choice, and nothing for any other kind', () => {
+  it('is the engine’s word for a Boolean and a choice, and none for any other kind', () => {
     expect(startsWithEngineWord({ kind: 'flag' })).toBe(true);
     expect(startsWithEngineWord({ kind: 'choice', words: [] })).toBe(true);
     expect(startsWithEngineWord({ kind: 'dtype' })).toBe(false);
@@ -174,7 +174,7 @@ describe('how a parameter of an entry is set', () => {
     ).toEqual({ by: 'unoffered' });
   });
 
-  it('is the entry’s own word for the one parameter of a field, a typed value or a condition that it sets', () => {
+  it('is the entry’s own word for the one parameter of a column, a literal or a condition that it sets', () => {
     expect(settingOf(entryOf('polars.col'), parameterOf('polars.col', 'name'))).toEqual({
       by: 'entry',
     });
@@ -223,7 +223,7 @@ describe('the parameters of a method that are added as options', () => {
 describe('the words drawn from what a parameter holds by default', () => {
   const descending = parameterOf('LazyFrame.sort', 'descending');
 
-  it('is a flag’s word for a parameter whose default is a flag, and none for one that is not a word', () => {
+  it('is a Boolean’s word for a parameter whose default is a Boolean, and none for one that is not a word', () => {
     expect(defaultWordOf(descending)).toBe('false');
     expect(defaultWordOf({ ...descending, defaultSetting: null })).toBe('');
     expect(defaultWordOf({ ...descending, defaultSetting: { kind: 'word', value: 'max' } })).toBe(

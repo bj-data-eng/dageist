@@ -3,7 +3,7 @@
  * step documents the engine made by its own edits, each with the report the host gives for it, and
  * the inputs the corpus's documents are run with. It is not something the host sends, so it is not
  * part of the package's front door. A document and its report are read by the decoders the view
- * reads the host with, so that one the contract refuses is refused here, with its place.
+ * reads the host with, so that one the contract refuses is refused here, with its path.
  */
 
 import type { DocumentView, InputView, RunView } from '../src/contract';
@@ -22,7 +22,10 @@ export interface CorpusDocument {
 
 /** One file of the corpus. */
 export interface CorpusPart {
-  /** What is connected to the node the documents are run on: the single values and lists their chains may start from. */
+  /**
+   * What is connected to the node the documents are run on: the single values and lists their
+   * expressions may begin with.
+   */
   readonly inputs: readonly InputView[];
   readonly documents: readonly CorpusDocument[];
 }

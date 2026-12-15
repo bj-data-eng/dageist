@@ -1,6 +1,6 @@
 /**
- * @file Values and the conditions made of them. A value is a field, a connected input, something
- * typed, or a chain of its own, written where it stands. A comparison is a field, a comparison and
+ * @file Values and the conditions made of them. A value is a column, a connected input, a literal,
+ * or an expression of its own, written where it stands. A comparison is a column, a comparison and
  * a value as three words. A condition is a list of them on lines beneath its word, which says
  * whether all of them must hold or any one is enough; a line can be a group of lines of its own,
  * set in again with a word of its own. One comparison is a list of one. What is drawn is what the
@@ -86,7 +86,10 @@ import {
   valueDrawing,
 } from './model/words';
 
-/** Draws a chain, which the list of steps supplies, so that this file does not import the chain's. */
+/**
+ * Draws an expression, which the list of steps supplies, so that this file does not import the
+ * expression's drawing.
+ */
 function ChainBlocks(props: ChainBlocksProps): React.JSX.Element {
   const { ChainBlocks: Drawn } = useChainDrawing();
   return <Drawn {...props} />;
@@ -106,11 +109,11 @@ export function useIsWrongAt(): (path: Path) => boolean {
 
 /** What a value slot shows and reports. */
 export interface ValueSlotProps {
-  /** What the document holds, or `null` where it holds nothing there yet. */
+  /** What the document holds, or `null` where it holds no value there yet. */
   readonly expression: ExpressionView | null;
   /**
-   * What the document holds there when it is a list, which a parameter that takes a list of whole
-   * numbers holds itself and not as an expression; it is drawn as the one word it is shown by.
+   * What the document holds there when it is a list, which a parameter that takes a list of
+   * integers holds itself and not as an expression; it is drawn as the one word it is shown by.
    */
   readonly listed?: Typed | null | undefined;
   /** The way to the value in the step, or `null` for one that is not in the document yet. */
@@ -120,7 +123,7 @@ export interface ValueSlotProps {
   readonly label: string;
   /**
    * The positions that hold an expression picked here, which is where the engine's tables are
-   * asked what may start it; `null` where no named position does.
+   * asked what it may begin with; `null` where no named position does.
    */
   readonly positions: readonly PositionView[] | null;
   /** The argument of a method that is picked here, which the engine says what fits; `null` where it is not one. */
@@ -133,16 +136,19 @@ export interface ValueSlotProps {
   readonly onSet: (request: ValueRequest) => void;
 }
 
-/** Returns how a typed value is shown as a block: in the words the engine gave it, text between quotation marks the block draws. */
+/**
+ * Returns how a literal is shown as a block: in the words the engine gave it, a string between
+ * quotation marks the block draws.
+ */
 function literalBlock(shown: string, text: boolean): { label: string; look: Look } {
   return { label: shown, look: text ? 'quoted' : 'plain' };
 }
 
 /**
- * Draws a value as a word in the colour of what it is, which opens the list it is picked from: a
- * chain of its own, something typed, a connected input, or a field. The list never offers the
- * values a field holds: a column can hold millions of them. A chain is written where the value
- * stands.
+ * Draws a value as a word in the colour of what it is, which opens the list it is picked from: an
+ * expression of its own, a literal, a connected input, or a column. The list never offers the
+ * values a column holds: a column can hold millions of them. An expression is written where the
+ * value stands.
  */
 export function ValueSlot({
   expression,
@@ -168,10 +174,10 @@ export function ValueSlot({
     expression === null && listed !== null
       ? { drawn: 'word', shape: listed }
       : valueDrawing(expression, path !== null);
-  // The piece a method is being added after, while the list of methods is open.
+  // The word a method is being added after, while the list of methods is open.
   const [inserting, setInserting] = useState<HTMLElement | null>(null);
-  // What may stand here, as the engine says of the place: the functions that may start an
-  // expression, and which of the fields, inputs and values typed in fit.
+  // What may stand here, as the engine says of the position: the functions an expression may begin
+  // with, and which of the columns, inputs and literals fit.
   const startKnown = positions !== null && positions.length > 0;
   const startOffers = useOffers(list.open && startKnown ? startRequest(positions) : null);
   const slot: FitSlot | null =
@@ -198,7 +204,7 @@ export function ValueSlot({
         onSet(fieldArgument(name));
       },
     };
-    // A chain of its own starts from a field, which the engine says may stand here or not.
+    // An expression of its own begins with a column, which the engine says may stand here or not.
     const chainRefusal = refusalOf(startOffers, 'polars.col');
     const chain = offer(
       '…',
@@ -218,7 +224,8 @@ export function ValueSlot({
         values: () => [valueGroup({ ...rows, readings })],
         inputs: () => [inputGroup(rows)],
         fields: () => [fieldGroup(rows)],
-        // A function starts the expression that is in the document, so it has a place to start at.
+        // A function begins the expression that is in the document, so it has a location to begin
+        // at.
         functions: () =>
           path === null
             ? []
@@ -231,7 +238,8 @@ export function ValueSlot({
   };
 
   if (drawing.drawn === 'chain' && expression !== null && path !== null) {
-    // A chain is written where it stands. Its start takes the whole chain away.
+    // An expression is written where it stands. What it begins with takes the whole expression
+    // away.
     return (
       <PositionsContext.Provider value={positions ?? NO_POSITIONS}>
         <ChainBlocks
@@ -249,10 +257,11 @@ export function ValueSlot({
     );
   }
 
-  // A chain that is not in the document cannot be written where it stands, so it says nothing is picked.
+  // An expression that is not in the document cannot be written where it stands, so it says no
+  // value is picked.
   const shape: WordShape = drawing.drawn === 'chain' ? { kind: 'unset' } : drawing.shape;
   const removable = onRemove !== undefined;
-  // A method can follow a connected input or a typed value that stands in the document.
+  // A method can follow a connected input or a literal that stands in the document.
   const adding =
     drawing.drawn === 'start' && path !== null ? actionsOf('startWord', removable) : null;
   const word = actionsOf('word', removable);
@@ -279,7 +288,7 @@ export function ValueSlot({
   } else if (shape.kind === 'literal') {
     shown = { ...literalBlock(shape.shown, shape.text), tone: 'value', wrong: false, lines: [] };
   } else {
-    // Nothing is picked yet, so the slot says what goes there, in the colour of what is missing.
+    // No value is picked yet, so the slot says what goes there, in the colour of what is missing.
     shown = { label: 'value', tone: 'value', look: 'none', wrong: true, lines: [] };
   }
   return (
@@ -342,8 +351,8 @@ interface TestBlocksProps {
 }
 
 /**
- * Draws a comparison as three blocks: a field, a comparison and a value. The field also adds a
- * method after it, which makes the line a chain.
+ * Draws a comparison as three blocks: a column, a comparison and a value. The column also adds a
+ * method after it, which makes the line an expression of its own.
  */
 function TestBlocks({ test, path, frame, remove, add }: TestBlocksProps): React.JSX.Element {
   const fresh = useContext(FreshContext);
@@ -358,7 +367,7 @@ function TestBlocks({ test, path, frame, remove, add }: TestBlocksProps): React.
   const linkPath = under(path, linkSegment(0));
   const valuePath = under(linkPath, parameterSegment('other'));
   // The value is the argument of the method the comparison is written as, which follows the
-  // field: the engine says what fits it.
+  // column: the engine says what fits it.
   const argument: ArgumentRequest | null =
     column === null || positions.length === 0
       ? null
@@ -481,7 +490,7 @@ interface ConditionProps {
   readonly tone: Tone;
 }
 
-/** What goes where a line is added: a comparison, a group, or a chain. */
+/** What goes where a line is added: a comparison, a group, or an expression. */
 function lineOffers(typed: string, onKind: (kind: LineKind) => void): OfferGroup[] {
   return [
     titled(
@@ -524,7 +533,7 @@ interface LineAdding {
 
 /**
  * Returns how a line is added to the list of conditions at `listPath`, which holds `lines`, or
- * nothing yet where `lines` is `undefined`. A list that is not in the document yet is made first,
+ * no line yet where `lines` is `undefined`. A list that is not in the document yet is made first,
  * and the line goes into it.
  */
 function useLineAdding(listPath: Path, lines: ArgumentView | undefined): LineAdding {
@@ -642,7 +651,10 @@ interface LineItemsProps {
   readonly removeOwner: () => void;
 }
 
-/** Draws the lines of a list of conditions, each a comparison, a group of lines of its own, or a chain. */
+/**
+ * Draws the lines of a list of conditions, each a comparison, a group of lines of its own, or an
+ * expression.
+ */
 function LineItems({
   listPath,
   items,
@@ -682,7 +694,7 @@ function LineItems({
           : null;
         switch (drawing.drawn) {
           case 'chain':
-            // A chain is a line of its own, and its start takes the line away.
+            // An expression is a line of its own, and what it begins with takes the line away.
             return (
               <Line key={at}>
                 <ChainBlocks
@@ -822,10 +834,10 @@ function GroupLine({
 
 /**
  * Draws a condition where it stands: the word `all of` or `any of`, which heads the lines set in
- * beneath it, each a comparison, a group of lines of its own, or a chain of its own. The word's
- * list chooses between the two and ends with adding a line and with taking the whole condition
- * away, and removing its last line leaves a condition with nothing in it, which is an empty slot
- * that offers how to start one again.
+ * beneath it, each a comparison, a group of lines of its own, or an expression of its own. The
+ * word's list chooses between the two and ends with adding a line and with taking the whole
+ * condition away, and removing its last line leaves a condition with no line in it, which is an
+ * empty slot that offers how to begin one again.
  */
 export function ConditionBlocks({
   path,
@@ -841,7 +853,8 @@ export function ConditionBlocks({
   const adding = useLineAdding(listPath, layout.lines);
   const headActions = actionsOf('conditionHead');
   const items = itemsOf(layout.lines);
-  // A condition with no line at all offers how to start one; a group with none shows its word alone.
+  // A condition with no line at all offers how to begin one; a group with none shows its word
+  // alone.
   const empty = itemsOf(argument).length === 0;
   const wording = groupWording(layout.word);
 

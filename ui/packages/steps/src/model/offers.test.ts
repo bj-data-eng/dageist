@@ -58,10 +58,11 @@ describe('the methods the engine offers after a timestamp', () => {
     families.flatMap((family) => family.offers).find((offer) => offer.name === name);
 
   it('are grouped by family, the shortest group first, and those of a length in the catalogue order', () => {
-    // The methods of each family: window one, cumulative and rounding five, the fields of a struct seven,
-    // maths, the search of text, nulls and names nine, logic ten, order, arithmetic and checks twelve,
-    // pieces of text thirteen, trigonometry fifteen, text seventeen, conversion eighteen, compare twenty-three,
-    // rolling twenty-six, temporal forty-five, rows fifty-one, and aggregate sixty.
+    // The methods of each family, by its key: `window` one, `cumulative` and `rounding` five,
+    // `structs` seven, `maths`, `search`, `nulls` and `names` nine, `logic` ten, `order`,
+    // `arithmetic` and `checks` twelve, `pieces` thirteen, `trigonometry` fifteen, `text`
+    // seventeen, `conversion` eighteen, `compare` twenty-three, `rolling` twenty-six, `temporal`
+    // forty-five, `rows` fifty-one, and `aggregate` sixty.
     expect(families.map((family) => [family.key, family.offers.length])).toEqual([
       ['window', 1],
       ['cumulative', 5],
@@ -164,14 +165,14 @@ describe('the methods the engine offers after a timestamp', () => {
     expect(offerNamed('eq_missing')).toMatchObject({ family: 'compare', stoppedBy: null });
     expect(offerNamed('is_between')).toMatchObject({ family: 'compare', stoppedBy: null });
     expect(offerNamed('cast')).toMatchObject({ family: 'conversion', stoppedBy: null });
-    // A timestamp is no number, so the engine refuses the tests of NaN and the fill of it.
+    // A `Datetime` is not numeric, so the engine refuses the tests of NaN and the fill of it.
     for (const name of ['is_nan', 'is_finite', 'fill_nan']) {
       expect(offerNamed(name)).toMatchObject({ stoppedBy: 'engine' });
     }
     expect(offerNamed('is_nan')?.reason).toContain('is_nan');
   });
 
-  it('hold the methods of text under Polars’ names, which a timestamp is refused by Polars for', () => {
+  it('hold the string methods under Polars’ names, which a timestamp is refused by Polars for', () => {
     // The names are those of Polars' `str` namespace, kept whole, and the hints say them in words.
     expect(offerNamed('str.to_uppercase')).toMatchObject({ family: 'text', stoppedBy: 'engine' });
     expect(offerNamed('str.len_chars')).toMatchObject({ family: 'pieces', stoppedBy: 'engine' });
@@ -181,7 +182,7 @@ describe('the methods the engine offers after a timestamp', () => {
       'each string padded at the start with zeros to length',
     );
     expect(offerNamed('str.to_uppercase')?.reason).toContain('expected `String`');
-    // Only the join of text casts a timestamp, which is allowed.
+    // Only `str.join` casts a timestamp, which is allowed.
     expect(offerNamed('str.join')).toMatchObject({ family: 'pieces', reason: null });
     expect(offerNamed('to_uppercase')).toBeUndefined();
   });
@@ -194,21 +195,21 @@ describe('the methods the engine offers after a timestamp', () => {
     expect(offerNamed('round_sig_figs')).toMatchObject({ family: 'rounding' });
     expect(offerNamed('sqrt')).toMatchObject({ family: 'maths', stoppedBy: 'engine' });
     expect(offerNamed('arctan')).toMatchObject({ family: 'trigonometry', stoppedBy: 'engine' });
-    // A timestamp is no number to round, and a call whose rows give a dtype other than its
-    // schema's is refused with the reason that says so.
+    // A `Datetime` is not numeric and cannot be rounded, and a call whose rows give a dtype other
+    // than its schema's is refused with the reason that says so.
     expect(offerNamed('round')?.reason).toContain('rounding');
     expect(offerNamed('sqrt')?.reason).toContain('the schema says');
     // A timestamp can be clipped, which is the one of the batch that takes dates and times.
     expect(offerNamed('clip')).toMatchObject({ family: 'arithmetic', reason: null });
   });
 
-  it('say whether a chain may end at each of them', () => {
+  it('say whether an expression may end at each of them', () => {
     expect(offerNamed('dt.date')?.ends).toEqual({ kind: 'allowed' });
     // A call that is refused has no end to speak of.
     expect(offerNamed('sum')?.ends).toEqual({ kind: 'notKnown' });
   });
 
-  it('give the argument a method starts with, only where the engine says it fits', () => {
+  it('give the argument a method is first given, only where the engine says it fits', () => {
     expect(offerNamed('shift')?.argument).toEqual({
       parameter: 'n',
       literal: { kind: 'integer', value: 1, shown: '1' },
@@ -218,8 +219,8 @@ describe('the methods the engine offers after a timestamp', () => {
   });
 });
 
-describe('the calls the engine offers at the start of an expression', () => {
-  it('are the functions and the links of a condition, each with who refused it', () => {
+describe('the calls the engine offers at the beginning of an expression', () => {
+  it('are the functions and the methods of a condition, each with who refused it', () => {
     const families = prepareOffers(catalogue, atStart, ['function', 'condition']);
     expect(families.map((family) => [family.key, family.offers.length])).toEqual([
       ['condition', 7],
@@ -233,16 +234,17 @@ describe('the calls the engine offers at the start of an expression', () => {
     expect(start.find((offer) => offer.name === 'col')).toMatchObject({ reason: null });
   });
 
-  it('are every function that starts a chain, `when` first and the others by the words the catalogue gives them', () => {
+  it('are every function an expression begins with, `when` first and the others by the words the catalogue gives them', () => {
     const rows = startOffers(catalogue, atStart);
     const names = rows.map((row) => row.name);
-    // `when` begins most chains that are more than a value, and the rest follow in the catalogue's words.
+    // `when` begins most expressions that are more than a value, and the rest follow in the
+    // catalogue's words.
     expect(names[0]).toBe('when');
     const others = names.slice(1);
     const ordered = others.slice();
     ordered.sort();
     expect(others).toEqual(ordered);
-    // The 40 functions that start an expression besides a field and a typed value, and `when`.
+    // The 40 functions an expression begins with besides a column and a literal, and `when`.
     expect(rows).toHaveLength(41);
     for (const name of [
       'all_horizontal',
@@ -259,7 +261,7 @@ describe('the calls the engine offers at the start of an expression', () => {
     ]) {
       expect(names, name).toContain(name);
     }
-    // A field and a typed value have lists of their own, and the links of a condition follow `when`.
+    // A column and a literal have lists of their own, and the methods of a condition follow `when`.
     for (const name of ['col', 'lit', 'then', 'otherwise']) {
       expect(names, name).not.toContain(name);
     }
@@ -291,13 +293,14 @@ describe('the calls the engine offers at the start of an expression', () => {
   });
 });
 
-describe('the functions the engine says may hold a chain of whole numbers', () => {
+describe('the functions the engine says may hold an expression of integers', () => {
   const rows = wrapOffers(catalogue, wrapsAfterNumbers);
   const named = (name: string) => rows.find((row) => row.name === name);
 
-  it('are the functions that start a chain, ordered as the start list orders them', () => {
+  it('are the functions an expression begins with, ordered as the list where an expression begins orders them', () => {
     const names = rows.map((row) => row.name);
-    // A field and a typed value are picked by name or by typing, never given a chain, and have lists of their own.
+    // A column and a literal are picked by name or by typing, never given an expression, and have
+    // lists of their own.
     for (const name of ['col', 'lit', 'then', 'otherwise']) {
       expect(names, name).not.toContain(name);
     }
@@ -306,11 +309,12 @@ describe('the functions the engine says may hold a chain of whole numbers', () =
     const ordered = others.slice();
     ordered.sort();
     expect(others).toEqual(ordered);
-    // The same functions the start list offers, so that every one the engine may refuse stays listed.
+    // The same functions the list where an expression begins offers, so that every one the engine
+    // may refuse stays listed.
     expect(names).toEqual(startOffers(catalogue, atStart).map((row) => row.name));
   });
 
-  it('carry no reason for a function that may hold the chain', () => {
+  it('carry no reason for a function that may hold the expression', () => {
     for (const name of ['coalesce', 'concat_str', 'date', 'datetime', 'from_epoch']) {
       expect(named(name), name).toMatchObject({ stoppedBy: null, reason: null });
     }
@@ -322,12 +326,12 @@ describe('the functions the engine says may hold a chain of whole numbers', () =
       stoppedBy: 'engine',
       reason: 'polars.element takes no expression to put a chain in',
     });
-    // Polars reads the first two values of a range as dates or moments.
+    // Polars takes the first two values of a range as `Date` or `Datetime` values.
     expect(named('date_range')).toMatchObject({
       stoppedBy: 'engine',
       reason: "'start' must be Date or Datetime, got Int64",
     });
-    // A whole number is no test of a condition, by the rule the engine names.
+    // An integer is no test of a condition, by the rule the engine names.
     expect(named('when')).toMatchObject({
       stoppedBy: 'engine',
       reason: "a condition's predicate must be Boolean",
@@ -350,7 +354,7 @@ const field = (dtype: string): CandidateRequest => ({ kind: 'field', dtype });
 const input = (dtype: string, list = false): CandidateRequest => ({ kind: 'input', dtype, list });
 
 describe('the candidates that fit a slot', () => {
-  it('are each given the dtype the engine gave them, and whether a chain may end at them', () => {
+  it('are each given the dtype the engine gave them, and whether an expression may end at them', () => {
     // The candidates are the ones the host's snapshot of the fits of a predicate was asked about.
     const boolean = field('Boolean');
     const number = field('Int64');
@@ -364,7 +368,7 @@ describe('the candidates that fit a slot', () => {
     const fits = prepareFits(candidates, decodeFits(fitsStartFixture), true);
     const fit = (candidate: CandidateRequest) => fits.get(candidateKey(candidate));
 
-    // A predicate is a Boolean: every candidate may stand to be continued, and a number may not
+    // A predicate is a Boolean: every candidate may stand to be continued, and an integer may not
     // end it.
     expect(fit(boolean)).toEqual({ dtype: 'Boolean', reason: null, ends: { kind: 'allowed' } });
     expect(fit(number)).toMatchObject({ dtype: 'Int64', reason: null, ends: { kind: 'refused' } });
@@ -378,7 +382,7 @@ describe('the candidates that fit a slot', () => {
     const fits = prepareFits(candidates, decodeFits(fitsArgumentFixture), false);
     const reasons = candidates.map((candidate) => fits.get(candidateKey(candidate))?.reason);
 
-    // `offset_by` takes text: a field of whole numbers is no duration.
+    // `offset_by` takes a string: a column of integers is no duration.
     expect(reasons.map((reason) => reason === null)).toEqual([true, false, true]);
     expect(reasons[1]).toContain('expected `String`');
     expect(fits.get(candidateKey(text))?.ends).toBeNull();
@@ -393,16 +397,17 @@ describe('the candidates that fit a slot', () => {
 describe('the options of an entry', () => {
   const options = prepareOptions(decodeOptions(optionsFixture));
 
-  it('start with the first word that is not the default and that Polars allows', () => {
+  it('are first set to the first word that is not the default and that Polars allows', () => {
     // A choice whose default is `inner`: the next word is `left`.
     expect(options.get('how')).toMatchObject({ default: 'inner', starter: 'left', stuck: null });
-    // Beside a cross join every flag is refused: Polars takes no keys, and no option of them.
+    // Beside a cross join every Boolean option is refused: Polars takes no keys, and no option of
+    // them.
     expect(options.get('coalesce')).toMatchObject({ default: 'unset', starter: null });
     expect(options.get('coalesce')?.stuck).toContain('cross join');
   });
 
-  it('start with the word the engine says, not one the editor picks from the words', () => {
-    // An option the engine says starts with `right`, though `left` is the first other word and
+  it('are first set to the word the engine says, not one the editor picks from the words', () => {
+    // An option the engine says is first set to `right`, though `left` is the first other word and
     // Polars allows it: the editor does not choose between the words itself.
     const stuckBecause: RefusalView = {
       source: { by: 'structure' },
@@ -447,7 +452,7 @@ describe('the options of an entry', () => {
     expect(validate?.words.map((word) => word.word)).toEqual(['m:m', 'm:1', '1:m', '1:1']);
   });
 
-  it('are the flags and choices a step sets, as the words of the engine’s option table', () => {
+  it('are the Boolean and choice options a step sets, as the words of the engine’s option table', () => {
     const join = catalogue.entries.get('LazyFrame.join');
     if (join === undefined) throw new Error('no join');
     expect(
@@ -496,7 +501,7 @@ describe('where a slot stands', () => {
     expect(within(NO_POSITIONS, null)).toEqual([]);
   });
 
-  it('starts an expression with a call that follows nothing', () => {
+  it('begins an expression with a call that follows no value', () => {
     expect(startRequest([{ kind: 'outer', name: 'sort' }])).toEqual({
       positions: [{ kind: 'outer', name: 'sort' }],
       after: { kind: 'start' },
@@ -504,8 +509,9 @@ describe('where a slot stands', () => {
   });
 });
 
-describe('how the engine read a typed text', () => {
-  // `1.5` typed into the argument of `dt.offset_by`, where the engine allows text and not a number.
+describe('how the engine parsed typed input', () => {
+  // `1.5` typed into the argument of `dt.offset_by`, where the engine allows a string and not a
+  // float.
   const asArgument = decodeReadings(typedExpressionFixture);
 
   it('gives each reading the literal and the dtype the engine gave it', () => {
@@ -529,15 +535,15 @@ describe('how the engine read a typed text', () => {
     expect(number?.kind === 'read' ? number.reason : null).toContain('expected `String`');
   });
 
-  it('says whether a chain may end at a reading only where it stands as the start of one', () => {
+  it('says whether an expression may end at a reading only where the reading begins one', () => {
     const [, text] = prepareReadings(asArgument, true);
     expect(text).toMatchObject({ kind: 'read', ends: { kind: 'allowed' } });
   });
 
-  it('says whether the chain a reading starts may end, not whether the call it is given to may', () => {
-    // `1.5` typed where it is the start of a filter's predicate and the argument of `shift`: the
-    // call may end a chain and gives a value for each row, and the number and the text may not
-    // end a predicate.
+  it('says whether the expression a reading begins may end, not whether the call it is given to may', () => {
+    // `1.5` typed where it begins a filter's predicate and where it is the argument of `shift`: the
+    // call may end an expression and gives a value for each row, and the float and the string may
+    // not end a predicate.
     const readings = prepareReadings(decodeReadings(typedStartAndArgumentFixture), true);
     expect(readings).toHaveLength(2);
     for (const reading of readings) {
@@ -573,7 +579,7 @@ describe('how the engine read a typed text', () => {
     ]);
   });
 
-  it('gives the first line of why a text is not what it was typed into', () => {
+  it('gives the first line of why typed input is not what it was typed into', () => {
     const [unread] = prepareReadings(decodeReadings(typedUnreadFixture), false);
     expect(unread).toEqual({
       kind: 'unread',
@@ -586,7 +592,7 @@ describe('how the engine read a typed text', () => {
     expect(prepareReadings(longer, false)).toEqual([{ kind: 'unread', reason: 'not a date' }]);
   });
 
-  it('has nothing to say of a text that reads as nothing', () => {
+  it('has nothing to say of typed input the engine gives no reading', () => {
     expect(prepareReadings({ readings: [] }, false)).toEqual([]);
   });
 });

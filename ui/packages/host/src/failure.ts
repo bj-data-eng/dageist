@@ -2,7 +2,7 @@
  * @file How a failed command reaches the view. The host rejects a command
  * with its kind beside its message, and both hosts reject with a `HostError`
  * that carries the kind, so that a feature decides on the kind and never on
- * the text.
+ * the message.
  */
 
 import type { ErrorKind, Host } from './contract';
@@ -35,7 +35,7 @@ export class HostError extends Error {
 export type EngineState = 'stopped' | 'outOfMemory' | 'panicked' | 'unavailable';
 
 /**
- * What `reason` says of the engine, by the kind of the failure and never by its text, or `null`
+ * What `reason` says of the engine, by the kind of the failure and never by its message, or `null`
  * when it says nothing: a failure of another kind, or something that is not the host's.
  */
 export function engineStateOf(reason: unknown): EngineState | null {
@@ -148,7 +148,7 @@ function wordsOf(reason: unknown): string {
 
 /**
  * Turns what a command rejected with into the `HostError` the view sees. A
- * failure of the contract keeps its kind. Anything else, such as the text
+ * failure of the contract keeps its kind. Anything else, such as the message
  * Tauri words itself for arguments it cannot read, is a `failed` command that
  * keeps what it said, and what was wrong with it as a failure.
  */

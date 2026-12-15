@@ -1,7 +1,7 @@
 /**
  * @file The readers every decoder is made of. The host sends JSON, which
  * TypeScript can only call `unknown`. A decoder checks the value against the
- * contract and returns it typed, or refuses it with the place and the reason,
+ * contract and returns it typed, or refuses it with the path and the reason,
  * so a change of shape on the host's side fails where it is read and not
  * somewhere far from it.
  *
@@ -30,15 +30,15 @@ export type Decode<T> = (value: unknown, path: string) => T;
 /** The fields of a JSON object, each one still unread. */
 export type Fields = Readonly<Record<string, unknown>>;
 
-/** The place the whole value is found at. */
+/** The path of the whole value. */
 export const ROOT = '$';
 
-/** The place of the field `name` of the object at `path`. */
+/** The path of the field `name` of the object at `path`. */
 export function fieldPath(path: string, name: string): string {
   return `${path}.${name}`;
 }
 
-/** The place of the item `index` of the list at `path`. */
+/** The path of the item `index` of the list at `path`. */
 export function itemPath(path: string, index: number): string {
   return `${path}[${String(index)}]`;
 }

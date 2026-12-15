@@ -15,18 +15,18 @@ const BY = [parameterSegment('by')];
 const MAPPING = [parameterSegment('mapping')];
 
 describe('where a dropped thing lands', () => {
-  it('is the place it was put down at, among the things in view', () => {
+  it('is the index it was put down at, among the things in view', () => {
     expect(landing(0, 2, 3)).toBe(2);
     expect(landing(2, 0, 3)).toBe(0);
     expect(landing(1, 2, 3)).toBe(2);
   });
 
-  it('is nothing when it was put back where it was', () => {
+  it('is `null` when it was put back where it was', () => {
     expect(landing(1, 1, 3)).toBeNull();
   });
 
-  it('is nothing when it was put down on what is not in view or on nothing', () => {
-    // Three fields are held and two stand in view, so the third is folded away behind a count.
+  it('is `null` when it was put down on what is not in view or on nothing', () => {
+    // Three columns are held and two stand in view, so the third is folded away behind a count.
     expect(landing(0, 2, 2)).toBeNull();
     expect(landing(2, 0, 2)).toBeNull();
     expect(landing(-1, 0, 2)).toBeNull();
@@ -54,17 +54,17 @@ describe('the edit a drop makes', () => {
 
 const anything = (): boolean => true;
 
-describe('the fields of a list that picks fields', () => {
+describe('the columns of a list that picks columns', () => {
   const all = ['a', 'b', 'c', 'd'];
 
-  it('list the fields held first, in the order the document holds them, then the others', () => {
+  it('list the columns held first, in the order the document holds them, then the others', () => {
     expect(fieldsInOrder(all, ['c', 'a'], anything)).toEqual({
       ticked: ['c', 'a'],
       others: ['b', 'd'],
     });
   });
 
-  it('list a field held twice once, and one that is not among the fields', () => {
+  it('list a column held twice once, and one that is not among the columns', () => {
     expect(fieldsInOrder(all, ['x', 'b', 'x', 'b'], anything)).toEqual({
       ticked: ['x', 'b'],
       others: ['a', 'c', 'd'],
@@ -79,14 +79,14 @@ describe('the fields of a list that picks fields', () => {
   });
 });
 
-describe('the rows of a list of fields while it is open', () => {
+describe('the rows of a list of columns while it is open', () => {
   const all = ['a', 'b', 'c', 'd', 'e'];
 
-  it('start with the fields held, in the order the document holds them, as a block', () => {
+  it('begin with the columns held, in the order the document holds them, as a block', () => {
     expect(openingLayout(all, ['d', 'b'])).toEqual({ order: ['d', 'b', 'a', 'c', 'e'], block: 2 });
   });
 
-  it('keep every place when a row is ticked or unticked', () => {
+  it('keep every index when a row is ticked or unticked', () => {
     const layout = openingLayout(all, ['d', 'b']);
     // `e` is ticked: it stays last, and the block does not take it in.
     expect(shownRows(layout, all, ['d', 'b', 'e'], anything)).toEqual(['d', 'b', 'a', 'c', 'e']);
@@ -110,7 +110,7 @@ describe('the rows of a list of fields while it is open', () => {
     ]);
   });
 
-  it('show a field held that the layout does not know, and no field that is gone', () => {
+  it('show a column held that the layout does not know, and no column that is gone', () => {
     const layout = openingLayout(all, ['b']);
     expect(shownRows(layout, ['a', 'b'], ['b', 'x'], anything)).toEqual(['b', 'a', 'x']);
     expect(shownRows(layout, ['a', 'b'], ['b'], anything)).toEqual(['b', 'a']);
@@ -123,7 +123,7 @@ describe('dropping a row of the block', () => {
   const layout = openingLayout(all, held);
   const shown = shownRows(layout, all, held, anything);
 
-  it('moves the field in the document and the row in the layout at once', () => {
+  it('moves the column in the document and the row in the layout at once', () => {
     // The rows are c, a, d, b, e. Dropping `c` on `d` puts it where `d` stands.
     expect(dragInBlock(layout, held, shown, 0, 2)).toEqual({
       move: { from: 0, to: 2 },
@@ -135,7 +135,7 @@ describe('dropping a row of the block', () => {
     });
   });
 
-  it('counts places among the rows shown when what was typed narrows the list', () => {
+  it('counts indices among the rows shown when what was typed narrows the list', () => {
     const narrowed = shownRows(layout, all, held, (name) => name !== 'a');
     expect(dragInBlock(layout, held, narrowed, 0, 1)?.move).toEqual({ from: 0, to: 2 });
   });

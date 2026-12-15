@@ -44,7 +44,7 @@ function named(...ids: string[]): DocumentStepView[] {
 /** The way to the expression a column is made from, in a `with_columns`. */
 const COLUMN: Path = [parameterSegment('named_exprs'), valueSegment(0)];
 
-/** The place a link stands in, in a select, after a value of `dtype`. */
+/** The position a method stands at, in a select, after a value of `dtype`. */
 function selectAfter(dtype: string, shape: 'one' | 'many' | 'counted') {
   return {
     context: { outer: 'select', nested: null },
@@ -108,7 +108,7 @@ describe('the rows each step kept and the first values it added', () => {
     expect(stepOf(prepared, 'pivot').rows).toEqual({ received: 7, kept: 2 });
   });
 
-  it('are the first values of each column a step changed, as one line of the text the engine wrote', () => {
+  it('are the first values of each column a step changed, as one line of the strings the engine wrote', () => {
     // A null is a dash, and a column with more values than are shown ends in an ellipsis.
     expect(stepOf(prepared, 'step_index').first).toEqual(
       new Map([['step_index', '1, 2, 3, 4, …']]),
@@ -128,7 +128,7 @@ describe('the rows each step kept and the first values it added', () => {
     );
   });
 
-  it('are nothing for a step the engine did not count, or could not run on the rows', () => {
+  it('are `null` for a step the engine did not count, or could not run on the rows', () => {
     const variants = decodeRun(variantsFixture);
     const run = prepareRun(named(...variants.steps.map((step) => step.id)), variants);
 
@@ -187,19 +187,19 @@ describe('a step the engine could not run on the rows', () => {
     });
   });
 
-  it('is nothing for the steps that were counted', () => {
+  it('is `null` for the steps that were counted', () => {
     for (const step of prepared.steps) {
       expect(step, step.id).toMatchObject({ rowsProblem: null });
     }
   });
 });
 
-describe('the dtype the editor shows after each link of a chain', () => {
-  it('is the engine’s dtype after the start and after each method, with where each stands', () => {
+describe('the dtype the editor shows after each method of an expression', () => {
+  it('is the engine’s dtype after what the expression begins with and after each method, with where each stands', () => {
     expect(stepOf(prepared, 'step_index').chains.get(pathKey(COLUMN))).toEqual({
       source: 'String',
       links: ['UInt32', 'UInt32'],
-      // After a text, then after a count, for each row, twice.
+      // After a string, then after a count, for each row, twice.
       places: [
         selectAfter('String', 'many'),
         selectAfter('UInt32', 'many'),
@@ -214,7 +214,7 @@ describe('the dtype the editor shows after each link of a chain', () => {
     });
   });
 
-  it('is the dtype of the condition, for a chain that starts from a when', () => {
+  it('is the dtype of the condition, for an expression that begins with a when', () => {
     const test: Path = [
       ...COLUMN,
       { kind: 'start' },
@@ -228,7 +228,7 @@ describe('the dtype the editor shows after each link of a chain', () => {
     });
   });
 
-  it('is the dtype of the input a chain starts from, with the methods that follow it', () => {
+  it('is the dtype of the input an expression begins with, with the methods that follow it', () => {
     expect(stepOf(prepared, 'holiday_count').chains.get(pathKey(COLUMN))).toEqual({
       source: 'Date',
       links: ['UInt32'],
@@ -238,14 +238,14 @@ describe('the dtype the editor shows after each link of a chain', () => {
     });
   });
 
-  it('is nothing where the engine gives no dtype', () => {
+  it('is `null` where the engine gives no dtype', () => {
     // `element` has no dtype outside the cell of a pivot.
     expect(
       stepOf(prepared, 'pivot').chains.get(pathKey([parameterSegment('aggregate_function')])),
     ).toMatchObject({ source: null, links: [null] });
   });
 
-  it('holds the arguments of a method as chains of their own, by their ways', () => {
+  it('holds the arguments of a method as expressions of their own, by their ways', () => {
     const other: Path = [...COLUMN, linkSegment(0), parameterSegment('other')];
 
     expect(stepOf(prepared, 'days_open').chains.get(pathKey(other))).toMatchObject({
@@ -256,7 +256,8 @@ describe('the dtype the editor shows after each link of a chain', () => {
 });
 
 describe('a refusal', () => {
-  // The documents sorted, then a sum of a text column, which the tables refuse, then a step never run.
+  // The documents sorted, then a sum of a string column, which the tables refuse, then a step never
+  // run.
   const run = prepareRun(named('sort', 'total', 'after'), decodeRun(refusedFixture));
 
   it('is shown on the way it marks: here, the method the engine refused', () => {
@@ -290,7 +291,7 @@ describe('a refusal', () => {
     expect(stepOf(run, 'sort')).toMatchObject({ status: 'valid', problem: null });
   });
 
-  it('has no dtype for the chain, as a step the tables refuse is not planned', () => {
+  it('has no dtype for the expression, as a step the tables refuse is not planned', () => {
     expect(stepOf(run, 'total').chains.get(pathKey(COLUMN))).toMatchObject({
       source: null,
       links: [],
@@ -328,17 +329,17 @@ describe('a refusal', () => {
     );
   });
 
-  it('shows the dtype in and the dtype out of a link of a step that was planned, not a class', () => {
+  it('shows the dtype in and the dtype out of a method of a step that was planned, not a class', () => {
     const planned = stepOf(prepared, 'step_index').chains.get(pathKey(COLUMN));
 
     expect(linkHint(planned, 0)).toBe('String → UInt32');
     expect(linkHint(planned, 1)).toBe('UInt32 → UInt32');
   });
 
-  it('shows nothing of a link whose place the walk did not give, or of a chain the engine did not report', () => {
+  it('shows nothing of a method whose position the walk did not give, or of an expression the engine did not report', () => {
     const refusedChain = stepOf(run, 'total').chains.get(pathKey(COLUMN));
 
-    // The place after the refused link is not known, and nothing stands after it.
+    // The position after the refused method is not known, and no method stands after it.
     expect(linkHint(refusedChain, 1)).toBeNull();
     expect(linkHint(undefined, 0)).toBeNull();
   });
@@ -388,7 +389,7 @@ describe('what the engine says of why it refused', () => {
 describe('a step with a parameter that is not set', () => {
   const run = prepareRun(named('sort', 'later', 'after'), decodeRun(incompleteFixture));
 
-  it('is said to be incomplete, naming the parameter at the place the report gives', () => {
+  it('is said to be incomplete, naming the parameter at the location the report gives', () => {
     expect(run.steps.map((step) => step.status)).toEqual(['valid', 'incomplete', 'notRun']);
     expect(stepOf(run, 'later').problem).toBe('Parameter `n` is not set.');
     expect(stepOf(run, 'later').problemAt).toEqual([
@@ -399,7 +400,7 @@ describe('a step with a parameter that is not set', () => {
     ]);
   });
 
-  it('keeps the places of the chain before the hole, where the argument would stand', () => {
+  it('keeps the positions of the expression before the hole, where the argument would stand', () => {
     // The shift stands after the timestamp, for each row.
     expect(stepOf(run, 'later').chains.get(pathKey(COLUMN))?.places[0]).toEqual(
       selectAfter('Datetime(us)', 'many'),
@@ -415,7 +416,7 @@ describe('a step with a parameter that is not set', () => {
   });
 });
 
-describe('a step that is incomplete at a place that names no parameter', () => {
+describe('a step that is incomplete at a location that names no parameter', () => {
   const incomplete = decodeRun(incompleteFixture);
   const run = prepareRun(named('sort', 'later', 'after'), {
     ...incomplete,
@@ -458,7 +459,7 @@ describe('the arguments that are at their default', () => {
 describe('the words for a step that has no rows', () => {
   const step = stepOf(prepared, 'sort');
 
-  it('follow the kind of the failure, not its text', () => {
+  it('follow the kind of the failure, not its message', () => {
     expect(rowsFailure('noSuchStep', 'there is no step "x"', null)).toBe(
       'The selected step is not in the step document yet.',
     );
@@ -500,7 +501,7 @@ describe('the rows shown after a step is chosen', () => {
     );
   });
 
-  it('are nothing yet when the answer is for another step, whether it holds rows or a failure', () => {
+  it('are `null` yet when the answer is for another step, whether it holds rows or a failure', () => {
     const failed = new HostError('rows_after_step', 'refused', 'previewing the rows: …');
 
     expect(
@@ -521,7 +522,7 @@ describe('the rows shown after a step is chosen', () => {
     ).toEqual({ kind: 'message', text: 'the reason' });
   });
 
-  it('keep the text of a failure that is not the host’s', () => {
+  it('keep the message of a failure that is not the host’s', () => {
     expect(
       rowsToShow(
         { step: 'sort', outcome: { ok: false, error: new Error('no network') } },
@@ -635,7 +636,7 @@ describe('what stands at the end of a step’s row', () => {
     });
   });
 
-  it('is nothing for a step that says nothing there, and for one that is not accepted', () => {
+  it('is `null` for a step that says nothing there, and for one that is not accepted', () => {
     expect(rowEndOf(stepCall('sort'), stepOf(prepared, 'sort'))).toBeNull();
     const refused = decodeRun(refusedFixture);
     const run = prepareRun(named(...refused.steps.map((step) => step.id)), refused);

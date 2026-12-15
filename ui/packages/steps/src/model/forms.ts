@@ -76,7 +76,10 @@ export function formName(form: Form): string {
   return DTYPE_WORDS[form].name;
 }
 
-/** Returns the dtype the argument is, or the dtype of its first entry that holds one, which a cast of every column starts with. */
+/**
+ * Returns the dtype the argument is, or the dtype of its first entry that holds one, which a cast
+ * of every column is first given.
+ */
 function firstDtype(argument: ArgumentView | undefined): string | null {
   if (argument?.kind === 'dtype') return argument.name;
   if (argument?.kind !== 'pairs') return null;
@@ -86,16 +89,19 @@ function firstDtype(argument: ArgumentView | undefined): string | null {
   return null;
 }
 
-/** Returns the dtype a cast of every column starts with where none is held: text, or else the first dtype the engine lists. */
+/**
+ * Returns the dtype a cast of every column is first given where none is held: `String`, or else the
+ * first dtype the engine lists.
+ */
 function fallbackDtype(listed: readonly string[]): string | null {
   return listed.includes(TEXT_DTYPE) ? TEXT_DTYPE : (listed[0] ?? null);
 }
 
 /**
  * Returns the two forms of the parameter, each as the row that holds the parameter in it. Pairs to
- * one dtype starts with the dtype of the first entry that has one, or else `String` where the
- * engine lists it and the first dtype it lists where not; one dtype to pairs starts with no entries, since a dtype for every column does not
- * name a column.
+ * one dtype takes the dtype of the first entry that has one, or else `String` where the engine
+ * lists it and the first dtype it lists where not; one dtype to pairs has no entries, since a dtype
+ * for every column does not name a column.
  */
 export function formChoices(
   argument: ArgumentView | undefined,

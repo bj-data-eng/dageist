@@ -40,7 +40,7 @@ describe('the groups a list is made of', () => {
     expect(titles(groups)).toEqual(['functions', 'inputs', 'fields']);
   });
 
-  it('hold the options of a function first where it has some, then the functions, inputs and fields', () => {
+  it('hold the options of a function first where it has some, then the functions, inputs and columns', () => {
     const makers = {
       options: made('options'),
       values: made('values'),
@@ -72,7 +72,7 @@ describe('the groups a list is made of', () => {
     expect(titles(listedGroups({ word: 'method', options: false }, makers))).toEqual(['methods']);
   });
 
-  it('hold the functions that may hold the chain so far after the methods, where there is a value to put in one', () => {
+  it('hold the functions that may hold the expression so far after the methods, where there is a value to put in one', () => {
     const makers = { methods: made('methods'), wraps: made('wraps') };
 
     expect(titles(listedGroups({ word: 'insertion', wraps: true }, makers))).toEqual([
@@ -109,11 +109,11 @@ describe('the groups a list is made of', () => {
   });
 });
 
-describe('the group of functions that may hold the chain so far', () => {
+describe('the group of functions that may hold the expression so far', () => {
   const catalogue = indexCatalogue(decodeCatalogue(catalogueFixture));
   const ready = { state: 'ready', answer: decodeWraps(wrapsValueFixture) } as const;
 
-  it('has a row for each function the engine answered, with its reason where it may not hold the chain', () => {
+  it('has a row for each function the engine answered, with its reason where it may not hold the expression', () => {
     const [group] = wrapFunctions(catalogue, ready, true, '', () => undefined);
     expect(group?.title).toBe('Pass the expression to a function');
     const row = (label: string) => group?.offers.find((offered) => offered.label === label);
@@ -148,7 +148,7 @@ describe('the group of functions that may hold the chain so far', () => {
   });
 });
 
-/** The rows that offer what was typed as the engine read it, in the fixture the host wrote. */
+/** The rows that offer what was typed as the engine parsed it, in the fixture the host wrote. */
 function rowsOf(typed: string, fixture: unknown, starts = false) {
   return readingRows(
     typed,
@@ -157,8 +157,8 @@ function rowsOf(typed: string, fixture: unknown, starts = false) {
   );
 }
 
-describe('the rows that offer what was typed as the engine read it', () => {
-  it('has a row for a flag, in the colour of a value, and one for the text, each by its own id', () => {
+describe('the rows that offer what was typed as the engine parsed it', () => {
+  it('has a row for a Boolean, in the colour of a value, and one for the string, each by its own id', () => {
     const rows = rowsOf('True', typedFlagFixture);
     expect(rows.map((row) => [row.id, row.label, row.look, row.note])).toEqual([
       ['flag', 'True', 'plain', 'Boolean'],
@@ -166,7 +166,7 @@ describe('the rows that offer what was typed as the engine read it', () => {
     ]);
   });
 
-  it('has a row for a list as the engine wrote it, with its dtype, and one for the text, which is refused where a list is looked up', () => {
+  it('has a row for a list as the engine wrote it, with its dtype, and one for the string, which is refused where a list is looked up', () => {
     const rows = rowsOf('[1, 2]', typedListFixture);
     expect(rows.map((row) => [row.id, row.label, row.look, row.note])).toEqual([
       ['list', '[1, 2]', 'plain', 'List(Int64)'],
@@ -176,7 +176,7 @@ describe('the rows that offer what was typed as the engine read it', () => {
     expect(rows[1]?.reason).toContain('is_in');
   });
 
-  it('says why a list that Python reads as no one dtype is not read, in a row of its own that cannot be picked', () => {
+  it('says why a list that Python gives no one dtype is not parsed, in a row of its own that cannot be picked', () => {
     const picked: string[] = [];
     const rows = readingRows(
       '[1, "a"]',

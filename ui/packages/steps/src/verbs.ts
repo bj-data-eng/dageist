@@ -15,7 +15,10 @@ export function stepHead(catalogue: Catalogue, entry: string): string {
   return found?.head ?? found?.name ?? entry;
 }
 
-/** Returns what the catalogue says the step of `entry` does, or the empty text for an entry it lacks. */
+/**
+ * Returns what the catalogue says the step of `entry` does, or the empty string for an entry it
+ * lacks.
+ */
 export function stepNote(catalogue: Catalogue, entry: string): string {
   return catalogue.entries.get(entry)?.hint ?? '';
 }

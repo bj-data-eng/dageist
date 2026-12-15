@@ -1,8 +1,8 @@
 /**
  * @file The lines the table viewer writes under its heading. The figures in
- * them are text the host wrote, and are put into the line as they are. The one
- * figure the view measures itself, how long a block took to arrive, is the only
- * number written here.
+ * them are strings the host wrote, and are put into the line as they are. The
+ * one figure the view measures itself, how long a block took to arrive, is the
+ * only number written here.
  */
 
 import type { FiguresView } from '@dageist/host';

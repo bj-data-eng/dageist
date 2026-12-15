@@ -51,15 +51,15 @@ export function useEditorWindow(host: Host, node: string, graph: number, role: R
   const revision = state?.revision ?? null;
   const lastIndex = useRef(0);
 
-  // What is half done stays until its place is gone from the document or it is given its value, so
-  // that a change another window makes elsewhere does not take away what the person has begun.
+  // What is half done stays until its location is gone from the document or it is given its value,
+  // so that a change another window makes elsewhere does not take away what the person has begun.
   const { retain } = drafts;
   const document = state?.document ?? null;
   useEffect(() => {
     if (document !== null) retain((draft) => stillWanted(document, draft));
   }, [document, retain]);
 
-  // A chosen step that is gone is replaced by the step in its place, and none chosen is the first.
+  // A chosen step that is gone is replaced by the step at its index, and none chosen is the first.
   useEffect(() => {
     if (state === null) return;
     if (selectedIndex >= 0) {

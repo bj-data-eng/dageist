@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { belongsTo, returnTarget, tabLeaves } from './popoverTree';
 import type { Floating } from './popoverTree';
 
-/** Builds a popover whose panel and anchor hold the named places. */
+/** Builds a popover whose panel and anchor hold the named nodes. */
 function popover(
   anchorAt: string,
   inPanel: readonly string[],
@@ -51,7 +51,7 @@ describe('belongsTo', () => {
 
 /** Focus has nowhere to be when nothing has it, or the page does. */
 const lost = (place: string | null): boolean => place === null || place === 'body';
-/** A place is still there unless it is called gone. */
+/** A node is still there unless it is called gone. */
 const present = (place: string): boolean => place !== 'gone';
 
 describe('returnTarget', () => {

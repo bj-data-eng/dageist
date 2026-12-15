@@ -1,8 +1,8 @@
 /**
- * @file Reads what the host answers of the offers commands: the calls that
- * may stand at a place, the functions that may hold the chain so far, which candidates fit a slot, and what the options of
- * an entry may be set to. See `OffersView`, `FitsView` and `OptionsView` in
- * the contract.
+ * @file Reads what the host answers of the offers commands: the calls that may stand at a position,
+ * the functions that may hold the expression so far, which candidates fit a slot, and what the
+ * options of an entry may be set to. See `OffersView`, `FitsView` and `OptionsView` in the
+ * contract.
  */
 
 import type {
@@ -190,7 +190,7 @@ const readStepStarts: Decode<StepStartsView> = readRecord(['starts'], (fields, p
 /**
  * Reads what the host's `offers_at` command sent.
  *
- * @throws {DecodeError} When it is not the offers at a place, saying where and why.
+ * @throws {DecodeError} When it is not the offers at a position, saying where and why.
  */
 export function decodeOffers(value: unknown): OffersView {
   return readOffers(value, ROOT);
@@ -199,7 +199,8 @@ export function decodeOffers(value: unknown): OffersView {
 /**
  * Reads what the host's `wraps_at` command sent.
  *
- * @throws {DecodeError} When it is not the functions that may hold a chain, saying where and why.
+ * @throws {DecodeError} When it is not the functions that may hold an expression, saying where and
+ * why.
  */
 export function decodeWraps(value: unknown): WrapsView {
   return readWraps(value, ROOT);
@@ -217,7 +218,7 @@ export function decodeFits(value: unknown): FitsView {
 /**
  * Reads what the host's `read_typed` command sent.
  *
- * @throws {DecodeError} When it is not the readings of a typed text, saying where and why.
+ * @throws {DecodeError} When it is not the parsings of a typed string, saying where and why.
  */
 export function decodeReadings(value: unknown): ReadingsView {
   return readReadings(value, ROOT);
@@ -235,7 +236,8 @@ export function decodeOptions(value: unknown): OptionsView {
 /**
  * Reads what the host's `step_starts` command sent.
  *
- * @throws {DecodeError} When it is not what each step starts with, saying where and why.
+ * @throws {DecodeError} When it is not the entries of the steps that can be added, saying where and
+ * why.
  */
 export function decodeStepStarts(value: unknown): StepStartsView {
   return readStepStarts(value, ROOT);

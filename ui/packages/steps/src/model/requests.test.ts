@@ -37,8 +37,8 @@ const valueOf = (
   type,
 });
 
-describe('a typed literal as what an expression starts from', () => {
-  it('is the start of one word of the number or text, which an edit puts where the start was', () => {
+describe('a typed literal as what an expression begins with', () => {
+  it('is one word of the numeric or string literal, which an edit puts in place of what the expression began with', () => {
     expect(literalStart(integer(3))).toEqual({
       kind: 'literal',
       literal: { kind: 'integer', value: 3 },
@@ -70,28 +70,28 @@ describe('a typed literal as the argument of a parameter', () => {
     });
   });
 
-  it('is a number of the parameter’s own type where it takes an integer or a float', () => {
+  it('is an integer or a float of the parameter’s own type where it takes one', () => {
     expect(literalArgument(valueOf('integer'), integer(7))).toEqual({ kind: 'integer', value: 7 });
     expect(literalArgument(valueOf('float'), integer(7))).toEqual({ kind: 'float', value: 7 });
     expect(literalArgument(valueOf('float'), float(2.5))).toEqual({ kind: 'float', value: 2.5 });
   });
 
-  it('is no request where text is given for a parameter that takes a number', () => {
-    // There is no number in it to send, and a NaN is not one the engine could read.
+  it('is no request where a string is given for a parameter that takes an integer or a float', () => {
+    // There is no integer or float in it to send, and a NaN is not one the engine could parse.
     expect(literalArgument(valueOf('integer'), text('abc'))).toBeNull();
     expect(literalArgument(valueOf('float'), text('abc'))).toBeNull();
     expect(literalArgument(valueOf('integer'), integer(Number.NaN))).toBeNull();
     expect(literalArgument(valueOf('any'), float(Number.NaN))).toBeNull();
   });
 
-  it('is no request for a number that is not finite', () => {
+  it('is no request for a float that is not finite', () => {
     // JSON has no infinity, so it would reach the host as null.
     expect(literalArgument(valueOf('float'), float(Number.POSITIVE_INFINITY))).toBeNull();
     expect(literalArgument(valueOf('integer'), integer(Number.NEGATIVE_INFINITY))).toBeNull();
     expect(literalArgument(valueOf('any'), float(Number.POSITIVE_INFINITY))).toBeNull();
   });
 
-  it('is text where the parameter takes a string, written as the literal shows it if it is a number', () => {
+  it('is a string where the parameter takes a string, written as the literal shows it if it is numeric', () => {
     expect(literalArgument(valueOf('string'), text('Company A'))).toEqual({
       kind: 'string',
       value: 'Company A',
@@ -106,16 +106,16 @@ describe('a typed literal as the argument of a parameter', () => {
     expect(literalArgument(valueOf('any'), text('a'))).toEqual({ kind: 'string', value: 'a' });
     expect(literalArgument(valueOf('any'), integer(4))).toEqual({ kind: 'integer', value: 4 });
     expect(literalArgument(valueOf('any'), float(4.5))).toEqual({ kind: 'float', value: 4.5 });
-    // A float literal stays a float even where it is whole.
+    // A float literal stays a float even where its value is an integer.
     expect(literalArgument(valueOf('any'), float(4))).toEqual({ kind: 'float', value: 4 });
-    // A whole number too large to be held exactly is sent as a float.
+    // An integer too large to be held exactly is sent as a float.
     expect(literalArgument(valueOf('any'), integer(2 ** 60))).toEqual({
       kind: 'float',
       value: 2 ** 60,
     });
   });
 
-  it('is a flag where the parameter takes a value of any type, and no flag for a parameter that takes a number', () => {
+  it('is a Boolean where the parameter takes a value of any type, and no Boolean for a parameter that takes an integer or a float', () => {
     expect(literalArgument(valueOf('any'), flag(true))).toEqual({ kind: 'flag', value: true });
     expect(literalArgument(valueOf('anyorlist'), flag(false))).toEqual({
       kind: 'flag',
@@ -125,7 +125,7 @@ describe('a typed literal as the argument of a parameter', () => {
     expect(literalArgument(valueOf('float'), flag(true))).toBeNull();
   });
 
-  it('is a flag as one word of an expression, and a list as one, for a parameter that takes an expression', () => {
+  it('is a Boolean as one word of an expression, and a list as one, for a parameter that takes an expression', () => {
     expect(literalExpression(flag(true))).toEqual({
       kind: 'expression',
       expression: { kind: 'literal', literal: { kind: 'flag', value: true } },
@@ -165,7 +165,7 @@ describe('a typed literal as the argument of a parameter', () => {
       ],
     });
     expect(literalArgument(valueOf('anyorlist'), list([]))).toEqual({ kind: 'many', items: [] });
-    // A number that is not one is nothing the engine could read, in a list as alone.
+    // A NaN is no value the engine could parse, in a list as alone.
     expect(literalArgument(valueOf('anyorlist'), list([integer(1), float(Number.NaN)]))).toBeNull();
     expect(literalArgument(valueOf('any'), list([integer(1)]))).toBeNull();
     expect(literalArgument(valueOf('integer'), list([integer(1)]))).toBeNull();
@@ -184,7 +184,7 @@ describe('a typed literal as the argument of a parameter', () => {
     expect(literalArgument(valueOf('anyorlist'), float(Number.NaN))).toBeNull();
   });
 
-  it('is the text where the parameter takes a duration, a pattern, a time zone or a path', () => {
+  it('is the string where the parameter takes a duration, a pattern, a time zone or a path', () => {
     expect(literalArgument({ kind: 'duration' }, text('1d'))).toEqual({
       kind: 'duration',
       text: '1d',
@@ -235,7 +235,7 @@ describe('a picked word as the argument of a parameter', () => {
 });
 
 describe('the other arguments the editor builds', () => {
-  it('are a hole, a field, an input, a flag and lists', () => {
+  it('are a hole, a column, an input, a Boolean and lists', () => {
     expect(HOLE).toEqual({ kind: 'expression', expression: { kind: 'hole' } });
     expect(fieldArgument('document_id')).toEqual({
       kind: 'expression',

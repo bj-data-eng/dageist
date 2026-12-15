@@ -74,7 +74,7 @@ class Findings {
   }
 }
 
-/** The kind of start a kind of literal typed in makes, by the words of the census. */
+/** The kind each kind of literal makes an expression begin with, by the words of the census. */
 const TYPED_STARTS: Readonly<Record<string, string>> = {
   integer: 'typedInteger',
   float: 'typedFloat',
@@ -83,7 +83,10 @@ const TYPED_STARTS: Readonly<Record<string, string>> = {
   list: 'typedList',
 };
 
-/** Whether the grid test runs a start of the kind `kind`, and of the entry `entry` where it is a function. */
+/**
+ * Whether the grid test runs an expression that begins with the kind `kind`, and with the entry
+ * `entry` where it is a function.
+ */
 function runsStart(kind: string, entry: string | null = null): boolean {
   return STARTS.some((start) => start.kind === kind && (entry === null || start.name === entry));
 }
@@ -168,7 +171,7 @@ function formWords(form: CensusForm): string {
   return `${form.shape} of ${form.kind.kind}`;
 }
 
-/** Returns the slot of typed text as the kind of parameter it is typed into. */
+/** Returns the slot of typed input as the kind of parameter it is typed into. */
 function slotKind(slot: TypedKind): KindView {
   switch (slot.kind) {
     case 'expression':
@@ -188,7 +191,9 @@ function slotKind(slot: TypedKind): KindView {
   }
 }
 
-/** Holds the starts, and the literals typed in, against the starts the grid test runs. */
+/**
+ * Holds the kinds an expression begins with, and the literals, against those the grid test runs.
+ */
 function planStarts(census: Census, found: Findings): void {
   for (const start of census.starts) {
     switch (start.kind) {
@@ -198,7 +203,7 @@ function planStarts(census: Census, found: Findings): void {
         if (!runsStart(start.kind)) found.lacks(`start ${start.kind}`);
         break;
       case 'hole': {
-        // Nothing picked yet is one word, drawn as a slot to pick from.
+        // No value picked yet is one word, drawn as a slot to pick from.
         const drawing = valueDrawing(null, true);
         if (drawing.drawn !== 'word' || drawing.shape.kind !== 'unset') {
           found.lacks('start hole');
@@ -226,7 +231,10 @@ function planStarts(census: Census, found: Findings): void {
   }
 }
 
-/** The argument a document holds for a number, text or flag typed in, as the census names its kind. */
+/**
+ * The argument a document holds for a numeric, string or Boolean literal, as the census names its
+ * kind.
+ */
 function heldArgument(literal: string): ArgumentView | null {
   switch (literal) {
     case 'integer':
@@ -244,7 +252,10 @@ function heldArgument(literal: string): ArgumentView | null {
   }
 }
 
-/** Holds the numbers, texts and flags a document holds typed in, and the readings of typed text, against the starts and controls. */
+/**
+ * Holds the numeric, string and Boolean literals a document holds, and the parsings of typed input,
+ * against the kinds an expression begins with and the controls.
+ */
 function planTyped(census: Census, found: Findings): void {
   for (const value of census.typedValues) {
     const kind = Object.hasOwn(TYPED_STARTS, value.literal)
@@ -256,7 +267,7 @@ function planTyped(census: Census, found: Findings): void {
     } else if (!start.leads({ kind: 'value', dtype: value.dtype, shape: 'one' })) {
       found.lacks(`typed value ${value.literal}: its start leads nowhere to ${value.dtype}`);
     }
-    // A document that holds it must be shown by the words the model gives a typed value.
+    // A document that holds it must be shown by the words the model gives a literal.
     const held = heldArgument(value.literal);
     if (held === null) found.lacks(`typed value ${value.literal}: no argument`);
     else if (shownOf(held) === null) found.gap({ kind: 'shown', what: `literal ${value.literal}` });
@@ -273,7 +284,8 @@ function planTyped(census: Census, found: Findings): void {
     if (kind === undefined) {
       found.lacks(`${words}: no start`);
     } else if (reading.slot.kind === 'expression' && reading.dtype !== null) {
-      // A text typed where an expression starts is a start, which leads to the dtype the host gave it.
+      // A string typed where an expression begins is a first call, which leads to the dtype the
+      // host gave it.
       const { dtype } = reading;
       const start = STARTS.find((candidate) => candidate.kind === kind);
       if (start === undefined || !start.leads({ kind: 'value', dtype, shape: 'one' })) {
@@ -304,7 +316,8 @@ function planParameters(census: Census, found: Findings): void {
     if (!isDrawn(controlOf(parameterOf({ shape: 'one' }, kind)))) {
       found.lacks(`parameter kind ${word}: no control`);
     }
-    // A flag and a choice start with the word the engine's table of options gives, and no other kind does.
+    // A Boolean and a choice are first set to the word the engine's table of options gives, and no
+    // other kind is.
     if (startsWithEngineWord(kind) !== census.optionKinds.includes(word)) {
       found.lacks(`option kind ${word}`);
     }
@@ -331,7 +344,10 @@ function planParameters(census: Census, found: Findings): void {
   }
 }
 
-/** Holds the classes of dtype, the shapes and the kinds of place against the grid of places the engine was asked about. */
+/**
+ * Holds the classes of dtype, the shapes and the kinds of position against the grid of positions
+ * the engine was asked about.
+ */
 function planPlaces(census: Census, found: Findings): void {
   const classes = new Set<string>();
   const shapes = new Set<string>();
@@ -386,7 +402,7 @@ function causeOf(cause: string, refusal: unknown, reason: string): unknown {
   }
 }
 
-/** The place of a step the census builds, at the start of an expression. */
+/** The location of a step the census builds, at what an expression begins with. */
 function placeOf(index: number, id: string): unknown {
   return { stepIndex: index, stepId: id, path: [{ kind: 'start' }] };
 }
@@ -773,7 +789,10 @@ function withParameter(field: string, value: unknown): unknown {
   return replaced(catalogueFixture, ['entries', 0, 'parameters', 0, field], value);
 }
 
-/** What the editor shows as the dtype after the start of the expression at `key` in the only step of `run`, or `null`. */
+/**
+ * What the editor shows as the dtype after what the expression at `key` in the only step of `run`
+ * begins with, or `null`.
+ */
 export type DtypeShown = (run: RunView, key: string) => string | null;
 
 /** What the editor shows, as the model prepares the run. */
@@ -809,7 +828,7 @@ function planFamilies(census: Census, found: Findings, dtypeShown: DtypeShown): 
     if (run === null) continue;
     const dtype = dtypeShown(run, pathKey(place.path));
     if (word === 'dtype' && dtype !== 'Int64') found.lacks(`${words}: no dtype shown`);
-    // The dtypes of a chain that gives several columns are not shown, which is a gap; what is
+    // The dtypes of an expression that gives several columns are not shown, which is a gap; what is
     // unfinished, has no context or is refused has none to show, and the step says why.
     if (word === 'several' && dtype === null) {
       found.gap({ kind: 'shown', what: 'resolution several' });
@@ -837,7 +856,7 @@ function planFamilies(census: Census, found: Findings, dtypeShown: DtypeShown): 
     }
     const read = readOr(found, words, () => decodeCatalogue(withParameter('defaultSetting', held)));
     const parameter = read?.entries[0]?.parameters[0];
-    // A flag and a word are held as one the controls draw; any other setting is no default word.
+    // A Boolean and a word are held as one the controls draw; any other setting is no default word.
     if (
       parameter !== undefined &&
       (defaultWordOf(parameter) !== '') !== ['flag', 'word'].includes(word)
@@ -860,7 +879,7 @@ function planFamilies(census: Census, found: Findings, dtypeShown: DtypeShown): 
   /**
    * Reads an edit refused for `problem` with the host's decoder, which must read it as the thing
    * `is` says, and holds what the editor does with it to `expected`, which is written here by hand:
-   * it asks for the value of an option that starts with none, and tells the person every other
+   * it asks for the value of an option that has no first value, and tells the person every other
    * refusal.
    */
   const refusedFor = (

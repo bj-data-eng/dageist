@@ -10,7 +10,7 @@ import type { Decode } from '../src/decode';
 import { ROOT, readCount, readField, readList, readRecord, readString } from '../src/decode';
 import { readAfter, readContext } from '../src/decode-run';
 
-/** What the host wrote: each place, and which entries may stand there. */
+/** What the host wrote: each position, and which entries may stand there. */
 export interface Grid {
   /** The entries that stand in an expression, in the order of the bits. */
   readonly entries: readonly string[];
@@ -39,9 +39,11 @@ export function decodeGrid(value: unknown): Grid {
 }
 
 /**
- * Returns the entries that may stand at the place of the context `context` and the kind `after` of the grid.
+ * Returns the entries that may stand at the position of the context `context` and the kind `after`
+ * of the grid.
  *
- * @throws {Error} When the place is not in the grid, when its words are not as many as the entries need, or when a word is not a number of 32 bits.
+ * @throws {Error} When the position is not in the grid, when its words are not as many as the
+ * entries need, or when a word is not an unsigned integer of 32 bits.
  */
 export function allowedAt(grid: Grid, context: number, after: number): readonly string[] {
   const words = grid.allowed[context]?.[after];

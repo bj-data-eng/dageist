@@ -3,11 +3,11 @@
  *
  * The catalogue holds the steps and the words for each. The eight steps with a head written for
  * them come first, in their order; every other step the catalogue holds follows, so that a step
- * added to the catalogue is offered with no change here. A step with no head of its own draws, after
- * its name, the parameters that are its structure: those it cannot be run without and those the
- * engine's start gave a value that Polars has no default for. Its other parameters stay options
- * added from its name. A parameter the catalogue does not offer is never drawn. Whether any of it
- * is accepted is the engine's to say, never this file's.
+ * added to the catalogue is offered with no change here. A step with no head of its own draws,
+ * after its name, the parameters that are its structure: those it cannot be run without and those
+ * the engine gave a value, in the form the step is added in, that Polars has no default for. Its
+ * other parameters stay options added from its name. A parameter the catalogue does not offer is
+ * never drawn. Whether any of it is accepted is the engine's to say, never this file's.
  */
 
 import type { CallView, EntryView, ParameterView } from '@dageist/host';

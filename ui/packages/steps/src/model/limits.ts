@@ -1,17 +1,17 @@
 /**
  * @file The one list of what the step editor does not yet express of what the engine allows. Each
- * declared gap names what it covers, an entry, a place, a start, a parameter, a step, a parameter of
- * a step, an expression the walk gives no context, a kind of value typed in, or something a
- * document or a report holds that the editor does not show, and says why. Three tests find the
- * gaps, each of the kinds that `FOUND_BY` names for it, and fail on a gap that is found and not
- * declared, and on a gap that is declared and not found. The grid test runs the model's functions
- * for every place the engine was asked about; the census
- * test holds every variant the host lists against what the editor can draw; and the corpus test
- * rebuilds every piece of every document the engine made, and finds the steps, the parameters of
- * steps and the expressions without a context that the grid does not reach. The corpus test accepts any gap declared of a kind another test
- * finds, for a piece it cannot build: it only names the piece. A change of the engine or of the
- * catalogue that adds something the editor cannot draw, or a change of the editor that draws it,
- * changes this list.
+ * declared gap names what it covers, an entry, a position, what an expression begins with, a
+ * parameter, a step, a parameter of a step, an expression the walk gives no context, a kind of
+ * literal, or something a document or a report holds that the editor does not show, and says why.
+ * Three tests find the gaps, each of the kinds that `FOUND_BY` names for it, and fail on a gap that
+ * is found and not declared, and on a gap that is declared and not found. The grid test runs the
+ * model's functions for every position the engine was asked about; the census test holds every
+ * variant the host lists against what the editor can draw; and the corpus test rebuilds every part
+ * of every document the engine made, and finds the steps, the parameters of steps and the
+ * expressions without a context that the grid does not reach. The corpus test accepts any gap
+ * declared of a kind another test finds, for a part it cannot build: it only names the part. A
+ * change of the engine or of the catalogue that adds something the editor cannot draw, or a change
+ * of the editor that draws it, changes this list.
  *
  * A list shows an entry that is declared here as disabled, with the reason, where it lists the
  * entry at all.
@@ -19,34 +19,40 @@
 
 import type { EntryView } from '@dageist/host';
 
-/** The kinds of what an expression starts from, for a gap in what can follow a start. */
+/** The kinds of what an expression begins with, for a gap in what can follow it. */
 export type StartKind =
-  /** A field of the rows. */
+  /** A column of the rows. */
   | 'field'
   /** A connected single value. */
   | 'connectedValue'
   /** A connected list. */
   | 'connectedList'
-  /** A whole number typed in. */
+  /** An integer literal. */
   | 'typedInteger'
-  /** A number with a fraction typed in. */
+  /** A float literal. */
   | 'typedFloat'
-  /** Text typed in. */
+  /** A string literal. */
   | 'typedText'
-  /** A flag, which a document may hold typed in. */
+  /** A Boolean literal, which a document may hold. */
   | 'typedFlag'
-  /** A list of numbers, texts and flags, which a document may hold typed in. */
+  /** A list literal of integers, floats, strings and Booleans, which a document may hold. */
   | 'typedList'
-  /** A function that starts a chain. */
+  /** A function an expression begins with. */
   | 'function';
 
 /** What a declared gap covers. */
 export type Cover =
   /** An entry the engine allows that the editor cannot pick or make. */
   | { readonly kind: 'entry'; readonly entry: string }
-  /** A place that no word of the editor stands at: where the outer position or the nested one is not drawn. */
+  /**
+   * A position that no word of the editor stands at: where the outer position or the nested one is
+   * not drawn.
+   */
   | { readonly kind: 'place'; readonly outer: string; readonly nested: string | null }
-  /** What an expression starts from, after which the editor cannot add a method that the engine allows. */
+  /**
+   * What an expression begins with, after which the editor cannot add a method that the engine
+   * allows.
+   */
   | { readonly kind: 'start'; readonly start: StartKind }
   /** A parameter of an entry that its drawing does not set. */
   | { readonly kind: 'parameter'; readonly entry: string; readonly parameter: string }
@@ -58,7 +64,10 @@ export type Cover =
   | { readonly kind: 'step'; readonly entry: string }
   /** A parameter of a step that the editor draws neither in the step's head nor as an option. */
   | { readonly kind: 'stepParameter'; readonly entry: string; readonly parameter: string }
-  /** A kind of number, text or flag a document holds typed in, which the editor has no way to type. */
+  /**
+   * A kind of numeric, string or Boolean literal a document holds, which the editor has no way to
+   * type.
+   */
   | { readonly kind: 'typed'; readonly literal: string }
   /** What a document or a report holds that the editor does not show, by what it is. */
   | { readonly kind: 'shown'; readonly what: string };

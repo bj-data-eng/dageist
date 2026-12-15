@@ -63,7 +63,7 @@ export interface ConditionGroup {
 
 /**
  * Returns the group `expression` is, when it is a call of a function that makes one and nothing
- * else: a group with a method after it is drawn as the chain it is.
+ * else: a group with a method after it is drawn as the expression it is.
  */
 export function groupOf(expression: ExpressionView): ConditionGroup | null {
   const call = startCall(expression.start);
@@ -152,7 +152,9 @@ export interface LineChoice {
   readonly note: string;
 }
 
-/** What the list that adds a line offers, in order: a test, a group of each kind, and a chain. */
+/**
+ * What the list that adds a line offers, in order: a test, a group of each kind, and an expression.
+ */
 export function lineChoices(): readonly LineChoice[] {
   return [
     { kind: 'test', label: 'column == value', note: 'a comparison' },

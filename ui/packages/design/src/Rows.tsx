@@ -1,10 +1,10 @@
 /**
- * @file The pieces a row of code is set from: the ground it stands on, the
- * flow its words run in, a link of a chain, a dtype, the cells of a grid of
- * parameters, a word that cannot be pressed, a setting chosen from a short
- * list and what shows that a thing is being dragged. Each is drawn in the
- * styles of `blocks.css`, so what holds a row writes no class name of its own
- * for any of them.
+ * @file The parts a row of code is set from: the ground it stands on, the
+ * flow its words run in, a method of an expression, a dtype, the cells of a
+ * grid of parameters, a word that cannot be pressed, a setting chosen from a
+ * short list and what shows that a thing is being dragged. Each is drawn in
+ * the styles of `blocks.css`, so what holds a row writes no class name of its
+ * own for any of them.
  */
 
 import { cx } from './cx';
@@ -39,7 +39,7 @@ export function Flow({ children }: { readonly children: React.ReactNode }): Reac
   );
 }
 
-/** One link of a chain: the caret before a method and the method with what it takes. */
+/** One method of an expression: the caret before a method and the method with what it takes. */
 export function Link({
   ref,
   children,
@@ -107,7 +107,7 @@ export function Dragged({
 }: {
   /** Receives the element, which the drag is attached to. */
   readonly ref?: (element: HTMLElement | null) => void;
-  /** Whether it is being dragged to another place. */
+  /** Whether it is being dragged to another index. */
   readonly dragged: boolean;
   /** Whether it stands in a line of its own and not among words. */
   readonly block?: boolean;

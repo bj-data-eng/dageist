@@ -101,7 +101,7 @@ export function draftKey(purpose: Draft['kind'], stepId: string, way: string): s
 }
 
 /**
- * Returns whether a draft still has a place to go to in `document`: its step is there, and so is
+ * Returns whether a draft still has a location to go to in `document`: its step is there, and so is
  * the call that holds its parameter. An option that the document now gives is not a draft any more.
  */
 export function stillWanted(document: DocumentView, draft: Draft): boolean {

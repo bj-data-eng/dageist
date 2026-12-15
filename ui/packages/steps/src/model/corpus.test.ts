@@ -63,7 +63,7 @@ const WANTED: Wanted = {
 };
 
 // Every document the engine made by its own edits, with the report the host gives it, rebuilt from
-// what the model offers: for each piece, the action that made it. The expectations are written from
+// what the model offers: for each part, the action that made it. The expectations are written from
 // what the catalogue and the editor mean, not from what the run prints.
 const found = rebuildCorpus(DOCUMENTS, INPUTS, catalogue);
 
@@ -85,7 +85,7 @@ describe('the corpus the host wrote', () => {
     ]);
   });
 
-  it('holds every entry that stands in an expression, every step, every parameter the engine offers, every context, every kind of start, every outcome and every cause', () => {
+  it('holds every entry that stands in an expression, every step, every parameter the engine offers, every context, every kind of what an expression begins with, every outcome and every cause', () => {
     expect(missingFrom(heldBy(DOCUMENTS, INPUTS), WANTED)).toEqual([]);
   });
 
@@ -99,9 +99,10 @@ describe('the corpus the host wrote', () => {
 });
 
 describe('the corpus, rebuilt through the functions the components call', () => {
-  it('rebuilds every piece of every document, and finds nothing the model should offer an action for and does not', () => {
+  it('rebuilds every part of every document, and finds nothing the model should offer an action for and does not', () => {
     expect(found.failures).toEqual([]);
-    // A step, a start and a method are each a piece, and so is each argument and option.
+    // A step, what an expression begins with and a method are each a part, and so is each argument
+    // and option.
     expect(found.pieces).toBeGreaterThan(heldBy(DOCUMENTS, INPUTS).calls);
   });
 
@@ -125,14 +126,14 @@ describe('the corpus, rebuilt through the functions the components call', () => 
     expect(sorted(parameters)).toEqual(['LazyFrame.join on', 'LazyFrame.sort more_by']);
   });
 
-  it('finds no start that a method cannot follow, now that a connected value, a connected list and a typed value can have one added', () => {
+  it('finds that a method can follow whatever an expression begins with, now that a connected value, a connected list and a literal can have one added', () => {
     const starts = [...found.gaps.values()].flatMap((gap) =>
       gap.cover.kind === 'start' ? [gap.cover.start] : [],
     );
     expect(starts).toEqual([]);
   });
 
-  it('places every expression of a step that was run, and finds the one the walk gives no context', () => {
+  it('finds the context of every expression of a step that was run, and the one the walk gives no context', () => {
     // The engine walks the value of a keyword constraint of a filter or a remove and names no position for
     // it, so no list can be asked what may stand there: a declared gap. An expression of a step
     // that was not run has no walk at all, and the corpus holds none.
@@ -211,7 +212,7 @@ function withArgument(entry: string, parameter: string, value: ArgumentView): Co
 }
 
 describe('a corpus that lacks something, or holds what the editor cannot draw', () => {
-  it('fails the check of what it holds where it has no document that starts a chain from a function, and names the function', () => {
+  it('fails the check of what it holds where it has no document whose expression begins with a function, and names the function', () => {
     const thinner = without('polars.date_range');
 
     expect(missingFrom(heldBy(thinner, INPUTS), WANTED)).toEqual(
@@ -235,13 +236,13 @@ describe('a corpus that lacks something, or holds what the editor cannot draw', 
     );
   });
 
-  it('fails the check where no document starts a chain as the census lists, such as with nothing picked', () => {
+  it('fails the check where no document begins an expression as the census lists, such as with no value picked', () => {
     const picked = DOCUMENTS.filter((held) => !heldBy([held], INPUTS).starts.has('hole'));
 
     expect(missingFrom(heldBy(picked, INPUTS), WANTED)).toContain('start hole');
   });
 
-  it('finds a piece of a kind the editor cannot draw, and names the document that holds it', () => {
+  it('finds a part of a kind the editor cannot draw, and names the document that holds it', () => {
     // A parameter of pairs whose value is pairs again has no control. The corpus gives `Expr.filter`
     // its keyword constraints in one document.
     const base = entryOf('Expr.filter');
@@ -321,7 +322,7 @@ describe('a corpus that lacks something, or holds what the editor cannot draw', 
     });
   });
 
-  it('fails the check where a piece the corpus shows is not declared, such as an expression the walk gives no context', () => {
+  it('fails the check where a part the corpus shows is not declared, such as an expression the walk gives no context', () => {
     const declared = GAPS.filter(
       (gap) => !(gap.cover.kind === 'noContext' && gap.cover.entry === 'LazyFrame.remove'),
     );
@@ -339,8 +340,8 @@ describe('a corpus that lacks something, or holds what the editor cannot draw', 
     expect(compareCorpus(found, GAPS).stale).toEqual([]);
   });
 
-  it('fails the rebuild where an argument is not of the kind its control draws, and names the piece', () => {
-    // A flag a method is given, held as text where the control draws a flag.
+  it('fails the rebuild where an argument is not of the kind its control draws, and names the part', () => {
+    // A Boolean a method is given, held as a string where the control draws a Boolean.
     const odd = withArgument('Expr.arg_sort', 'descending', { kind: 'string', value: 'yes' });
     const run = rebuildCorpus([odd], INPUTS, catalogue);
 

@@ -1,8 +1,8 @@
 /**
  * @file Asks the host for the newest request only. The editor asks the engine
  * to run its steps whenever they change, which can be many times a second, so
- * the requests are held for a moment and the newest of them is the one that
- * is sent; at most one request is out at a time; what comes back for a
+ * the requests are held for a short delay and the newest of them is the one
+ * that is sent; at most one request is out at a time; what comes back for a
  * request that a newer one has replaced is dropped, so the view never shows
  * an older answer over a newer edit; and a request that failed in a way that
  * may pass, as when the host is not there yet, is asked again after a while.
@@ -30,7 +30,9 @@ const BROWSER_TIMERS: Timers = {
 export interface LatestOptions<Request, Answer> {
   /** How long a request is held for a newer one to replace it, in milliseconds. */
   readonly delay: number;
-  /** Tells requests that ask the same thing apart from the rest; the same text is the same request. */
+  /**
+   * Tells requests that ask the same thing apart from the rest; the same key is the same request.
+   */
   readonly keyOf: (request: Request) => string;
   /** Sends one request to the host. */
   readonly send: (request: Request) => Promise<Answer>;

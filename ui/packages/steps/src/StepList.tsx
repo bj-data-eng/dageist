@@ -1,7 +1,7 @@
 /**
  * @file The steps as an ordered list of rows that can be edited. Each step works on the rows of the
- * step before it. A step is dragged by its number to another place, and a faint step waits after the
- * last one. What is drawn is the document the host holds, and each change is sent as an edit.
+ * step before it. A step is dragged by its number to another index, and a faint step waits after
+ * the last one. What is drawn is the document the host holds, and each change is sent as an edit.
  */
 
 import { DragDropProvider } from '@dnd-kit/react';
@@ -31,10 +31,10 @@ import type { PreparedStep } from './model/report';
 import type { Origins } from './origins';
 import { OriginsContext, originsBefore } from './origins';
 
-/** What a step with no results before it has: no field made by a step. */
+/** What a step with no results before it has: no column made by a step. */
 const NO_ORIGINS: Origins = new Map();
 
-/** The chain and the list that adds a method to it, which the values of every step draw. */
+/** The expression and the list that adds a method to it, which the values of every step draw. */
 const CHAIN_DRAWING: ChainDrawing = { ChainBlocks, MethodInsertion };
 
 /** What a step list shows and reports. */
@@ -42,7 +42,7 @@ export interface StepListProps {
   readonly steps: readonly DocumentStepView[];
   /** What each step produced, in the same order. */
   readonly results: readonly PreparedStep[];
-  /** The columns of the table the steps start from. */
+  /** The columns of the table the steps begin from. */
   readonly source: Frame;
   readonly selectedId: string | null;
   /**
@@ -73,9 +73,10 @@ export function StepList({
   const dragSettings = useMemo(() => dragSettingsFor(styleNonce), [styleNonce]);
 
   const frameBefore = (index: number): Frame => results[index]?.before ?? source;
-  // Where each step's fields come from, for the hints that say so.
+  // Where each step's columns come from, for the hints that say so.
   const origins = originsBefore(results);
-  // What each step starts with at the end of the list, asked of the engine while its list is open.
+  // The entries of the steps that can be added at the end of the list, asked of the engine while
+  // its list is open.
   const endList = useListState();
   const endStarts = useStepStarts(endList.open, results.at(-1)?.after ?? source, node);
   const addStep = (at: number, entry: string, frame: FrameRequest): void => {
@@ -84,7 +85,7 @@ export function StepList({
       const added = sent.state.document.steps[at];
       if (added === undefined) return;
       onChoose(added.id);
-      // What is gone to first: the field of a new filter's comparison, or the step itself.
+      // What is gone to first: the column of a new filter's comparison, or the step itself.
       setFreshId(
         entry === 'LazyFrame.filter'
           ? freshKey(added.id, [parameterSegment(HEAD.filter.predicates), itemSegment(0)])

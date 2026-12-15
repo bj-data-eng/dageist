@@ -1,8 +1,8 @@
 /**
- * @file Dragging the fields of a list, and the entries of pairs, to another place. It is the
- * dragging the steps and a chain's methods have: the same drag-and-drop settings, picked up by
- * moving a few pixels so that a plain press still opens the word's list, and put down with one
- * edit of the engine. A thing is picked up by its first word, the field or the name it begins
+ * @file Dragging the columns of a list, and the entries of pairs, to another index. It is the
+ * dragging the steps and an expression's methods have: the same drag-and-drop settings, picked up
+ * by moving a few pixels so that a plain press still opens the word's list, and put down with one
+ * edit of the engine. A thing is picked up by its first word, the column or the name it begins
  * with. Where the drop lands, and which edit it makes, is decided in `model/ordering.ts`; this
  * only draws what is dragged and reports the pick-up and the put-down.
  */
@@ -27,7 +27,10 @@ import { DragSettingsContext, pointerOnly } from './Chain';
 import type { StepEdits } from './editor';
 import type { Reordering } from './model/ordering';
 
-/** Which of the things of one list is dragged: a plain item or entry, a field on the line, or a row of the list. */
+/**
+ * Which of the things of one list is dragged: a plain item or entry, a column on the line, or a row
+ * of the list.
+ */
 export type Part = 'thing' | 'line' | 'row';
 
 /** A thing put down: where it was picked up and where it was put down, among the things of its part. */
@@ -53,7 +56,7 @@ const BY_FIRST_WORD = GRIP.firstWord;
 /** A row of a list is picked up by its button. */
 const BY_ROW_BUTTON = GRIP.rowButton;
 
-/** The rows of a list of fields that can be dragged, by field. */
+/** The rows of a list of columns that can be dragged, by column. */
 export const DraggableRowsContext = createContext<ReadonlySet<string>>(new Set());
 
 /** Which list the things being dragged belong to, so that none leaves its list. */
@@ -62,19 +65,19 @@ const ListContext = createContext('');
 interface OrderedProps {
   /** Tells the list from every other, so that a thing cannot be put down in another list. */
   readonly list: string;
-  /** Says what was put down, when it was put in another place than it was picked up at. */
+  /** Says what was put down, when it was put at another index than it was picked up at. */
   readonly onDrop: (dropped: Dropped) => unknown;
   /**
-   * Whether the things are drawn by their places, so that the one at a place is another after a
+   * Whether the things are drawn by their indices, so that the one at an index is another after a
    * move. Dragging moves their elements itself, and React, which sees the same things at the same
-   * places, does not move them back, so the things are drawn again from the start once the edit
+   * indices, does not move them back, so the things are drawn again from scratch once the edit
    * has been made. Things drawn by what identifies them need no such thing.
    */
   readonly byPlace?: boolean;
   readonly children: React.ReactNode;
 }
 
-/** Holds the things of one list that can be dragged to another place within it. */
+/** Holds the things of one list that can be dragged to another index within it. */
 export function Ordered({
   list,
   onDrop,
@@ -170,7 +173,7 @@ export function DraggableThing({ index, children }: DraggableThingProps): React.
   );
 }
 
-/** Wraps a field of a list of fields that stands on the line, so that it can be dragged. */
+/** Wraps a column of a list of columns that stands on the line, so that it can be dragged. */
 export function DraggableField({ id, index, children }: EntryWrapProps): React.JSX.Element {
   const { ref, dragged } = useDraggable(id, index, 'line', BY_FIRST_WORD);
   return (
@@ -180,7 +183,7 @@ export function DraggableField({ id, index, children }: EntryWrapProps): React.J
   );
 }
 
-/** Wraps a row of a list of fields, so that a ticked row can be dragged. */
+/** Wraps a row of a list of columns, so that a ticked row can be dragged. */
 export function DraggableRow({ offer, index, children }: RowWrapProps): React.JSX.Element {
   // The rows that are not ticked stay where they are.
   const ticked = useContext(DraggableRowsContext).has(offer.label);

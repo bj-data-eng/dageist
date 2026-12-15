@@ -138,7 +138,7 @@ describe('the catalogue the host sends', () => {
     );
   });
 
-  it('is read with the pattern of a method as a kind of its own and the flag that makes it text', () => {
+  it('is read with the pattern of a method as a kind of its own and the Boolean parameter that makes it a literal string', () => {
     const entries = decodeCatalogue(catalogue).entries;
     const kindOf = (id: string, name: string) =>
       entries
@@ -158,7 +158,8 @@ describe('the catalogue the host sends', () => {
       kind: 'pattern',
       plainTextFlag: null,
     });
-    // The flag is a parameter of the same entry, which the editor draws as it draws any flag.
+    // The Boolean parameter is a parameter of the same entry, which the editor draws as it draws
+    // any Boolean.
     expect(kindOf('Expr.str.contains', 'literal')).toEqual({ kind: 'flag' });
   });
 
@@ -168,15 +169,16 @@ describe('the catalogue the host sends', () => {
       entries
         .find((entry) => entry.id === id)
         ?.parameters.find((parameter) => parameter.name === name)?.offered;
-    // A typed pattern that is none is refused whatever `strict` says, so the editor does not list it
-    // for `contains` and `find`, and a split's separator may be a column, which it decides for.
+    // A pattern literal that is `None` is refused whatever `strict` says, so the editor does not
+    // list it for `contains` and `find`, and a split's separator may be a column, which it decides
+    // for.
     expect(offered('Expr.str.contains', 'strict')).toBe(false);
     expect(offered('Expr.str.find', 'strict')).toBe(false);
     expect(offered('Expr.str.contains', 'literal')).toBe(true);
     expect(offered('Expr.str.split', 'strict')).toBe(true);
   });
 
-  it('is read with the time zone of a method as a kind of its own and whether it may be none', () => {
+  it('is read with the time zone of a method as a kind of its own and whether it may be `None`', () => {
     const entries = decodeCatalogue(catalogue).entries;
     const kindOf = (id: string, name: string) =>
       entries
@@ -191,7 +193,7 @@ describe('the catalogue the host sends', () => {
       kind: 'timeZone',
       none: null,
     });
-    // How a clock that is read twice is resolved is a choice of Polars' words.
+    // How an ambiguous local time is resolved is a choice of Polars' words.
     expect(kindOf('Expr.dt.replace_time_zone', 'ambiguous')).toMatchObject({ kind: 'choice' });
   });
 
@@ -356,7 +358,7 @@ describe('the comparisons of a test', () => {
     ]);
   });
 
-  it('are refused with the place of what is wrong', () => {
+  it('are refused with the path of what is wrong', () => {
     expect(refusal(without(catalogue, [], 'comparisons')).message).toBe(
       '$: is missing the key "comparisons"',
     );
@@ -406,7 +408,7 @@ describe('the default setting of a parameter', () => {
       refusal(replaced(catalogue, [...how, 'defaultSetting'], { kind: 'flag', value: 'yes' }))
         .message,
     ).toBe(`${here}.defaultSetting.value: must be a Boolean, not a string`);
-    // A number or text the engine reports comes with the words it is shown as.
+    // A numeric or string value the engine reports comes with the words it is shown as.
     expect(
       refusal(replaced(catalogue, [...how, 'defaultSetting'], { kind: 'integer', value: 1 }))
         .message,

@@ -203,7 +203,7 @@ export const HEAD = {
   with_columns: { named: 'named_exprs', exprs: 'exprs' },
   filter: { predicates: 'predicates' },
   sort: { by: 'by' },
-  // The keys, and the keys that are named. The calls after `group_by` are the step's links.
+  // The keys, and the keys that are named. The calls after `group_by` are the step's methods.
   group_by: { by: 'by', named: 'named_by' },
   select: { exprs: 'exprs' },
   rename: { mapping: 'mapping' },
@@ -225,8 +225,8 @@ export const CONDITION_TESTS: HeadName = HEAD.filter.predicates;
 
 /**
  * The parameters a step's head does not draw and that are not offered as options either: the
- * fields to order by are one list, so a second one for more fields is not offered, and the keys of
- * the two tables are one list each, so `on` for a shared key is not offered.
+ * columns to order by are one list, so a second one for more columns is not offered, and the keys
+ * of the two tables are one list each, so `on` for a shared key is not offered.
  */
 const NOT_OFFERED: Readonly<Record<Verb, readonly string[]>> = {
   with_columns: [],

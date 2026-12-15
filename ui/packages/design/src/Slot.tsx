@@ -1,10 +1,10 @@
 /**
- * @file The slot: a place that takes a value. At rest it shows what it holds
- * as a word, or several things as several words. A click opens the list it
- * is filled from. A slot whose word names the piece it stands in also offers,
- * at the foot of that list, what can be done to the piece. A slot that holds
+ * @file The slot: what takes a value. At rest it shows what it holds as a
+ * word, or several things as several words. A click opens the list it is
+ * filled from. A slot whose word names the part it stands in also offers,
+ * at the foot of that list, what can be done to the part. A slot that holds
  * several folds them to the room on its line and counts the rest, so a long
- * list is cut short before it would wrap.
+ * list is truncated before it would wrap.
  */
 
 import {
@@ -30,7 +30,7 @@ interface Listing {
   readonly describedAs: string;
   /** What the list's search box says while it is empty. */
   readonly placeholder: string;
-  /** Returns what the slot can take, for the text typed so far. */
+  /** Returns what the slot can take, for the string typed so far. */
   readonly offers: (typed: string) => readonly OfferGroup[];
   /** Whether the list is wide enough for a control at the end of its rows. */
   readonly wide?: boolean;
@@ -55,12 +55,12 @@ export interface SlotProps extends Listing {
   /** Whether the slot is a faint word that waits where the next thing goes. */
   readonly waits?: boolean;
   /**
-   * Whether the slot's word names the piece it stands in, as a method's name
-   * does. Its list then ends with what can be done to that piece.
+   * Whether the slot's word names the part it stands in, as a method's name
+   * does. Its list then ends with what can be done to that part.
    */
   readonly names?: boolean;
   /**
-   * Whether the list is what can be done to the piece the word names and nothing to choose from,
+   * Whether the list is what can be done to the part the word names and nothing to choose from,
    * so that it has no search box and no rows.
    */
   readonly actionsOnly?: boolean;
@@ -157,7 +157,7 @@ export function Slot({
 export interface Entry {
   /** Tells the entry from the others in its slot. */
   readonly id: string;
-  /** Whether the entry cannot be worked out, such as a field that is no longer there. */
+  /** Whether the entry cannot be worked out, such as a column that is no longer there. */
   readonly wrong: boolean;
   readonly blocks: ReadonlyArray<{
     readonly label: string;
@@ -179,7 +179,7 @@ export interface EntryWrapProps {
 export interface ManySlotProps extends Listing {
   readonly entries: readonly Entry[];
   /**
-   * Wraps each entry, for a caller that lets entries be dragged to another place. The wrapper
+   * Wraps each entry, for a caller that lets entries be dragged to another index. The wrapper
    * holds the entry and no more: the entry is what is folded away when the room is short.
    */
   readonly entryWrap?: React.ComponentType<EntryWrapProps> | undefined;
@@ -222,7 +222,7 @@ function roomFor(slot: HTMLElement): number {
 
 /**
  * Folds `slot` to the room it has: shows as many of its entries as fit on
- * the line, and a count of the rest, so a long list is cut short before it
+ * the line, and a count of the rest, so a long list is truncated before it
  * would wrap. The entries are measured, not counted, so long names fold
  * sooner than short ones.
  */
@@ -316,7 +316,7 @@ export function ManySlot({
           const drawn = (
             <span key={entry.id} data-dg-entry className="dg-entry">
               {entry.blocks.map((block, part) => (
-                // The words of an entry keep their places.
+                // The words of an entry keep their indices.
                 <span key={part}>
                   {part > 0 && <i className="dg-quiet">{between}</i>}
                   <Block

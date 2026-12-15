@@ -149,7 +149,7 @@ describe('the layout revision and the file chosen', () => {
     expect(() => decodePlaced({ layoutRevision: -1 })).toThrow(DecodeError);
   });
 
-  it('reads a chosen file, or nothing chosen', () => {
+  it('reads a chosen file, or `null` where none is chosen', () => {
     expect(decodeChosenFile(null)).toBeNull();
     expect(decodeChosenFile({ path: '/data/a.csv', format: 'csv' })).toEqual({
       path: '/data/a.csv',
@@ -158,7 +158,7 @@ describe('the layout revision and the file chosen', () => {
     expect(() => decodeChosenFile({ path: '/data/a.xlsx', format: 'excel' })).toThrow(DecodeError);
   });
 
-  it('reads a chosen folder, or nothing chosen', () => {
+  it('reads a chosen folder, or `null` where none is chosen', () => {
     expect(decodeChosenFolder(null)).toBeNull();
     expect(decodeChosenFolder('/work/documents')).toBe('/work/documents');
     expect(() => decodeChosenFolder({ path: '/work/documents' })).toThrow(DecodeError);

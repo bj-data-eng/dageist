@@ -8,7 +8,7 @@ import type { InsertsLine } from './actions';
 import { fieldArgument, listArgument } from './requests';
 import { joinTableAction, lineIntoNewListAction } from './actions';
 
-/** Requests that only say what they are, with the path they are made at as the place. */
+/** Requests that only say what they are, with the path they are made at as the location. */
 const make: InsertsLine = {
   setArgument: (path: Path, value: ValueRequest): EditRequest => ({
     kind: 'setArgument',
@@ -31,7 +31,7 @@ const make: InsertsLine = {
 const JOIN = { other: 'other', rightOn: 'right_on' };
 
 describe('picking the table of a join', () => {
-  it('is the pick and the new table first field as the right keys, in that order', () => {
+  it('is the pick and the new table first column as the right keys, in that order', () => {
     expect(joinTableAction(make, JOIN, 'customers', 'customer_id')).toEqual([
       make.setArgument([parameterSegment('other')], { kind: 'table', name: 'customers' }),
       make.setArgument(
@@ -41,7 +41,7 @@ describe('picking the table of a join', () => {
     ]);
   });
 
-  it('is the pick alone where the new table has no field to start the keys from', () => {
+  it('is the pick alone where the new table has no column to begin the keys from', () => {
     expect(joinTableAction(make, JOIN, 'customers', undefined)).toEqual([
       make.setArgument([parameterSegment('other')], { kind: 'table', name: 'customers' }),
     ]);

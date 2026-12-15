@@ -10,9 +10,9 @@ import { indexCatalogue } from './catalogue';
 import { controlOf } from './controls';
 import { valueDrawing } from './words';
 
-// The grid test's statement of which words stand at a place and which group of a list each entry
-// is picked from. It is test support, written from what the editor draws; no earlier version of it
-// existed to fail first.
+// The grid test's statement of which words stand at a position and which group of a list each
+// entry is picked from. It is test support, written from what the editor draws; no earlier version
+// of it existed to fail first.
 const catalogue = indexCatalogue(decodeCatalogue(catalogueFixture));
 
 /** The entry of the catalogue called `id`. */
@@ -22,19 +22,22 @@ function entryOf(id: string): EntryView {
   return found;
 }
 
-/** The place of a context after nothing, after a value, or inside a condition. */
+/**
+ * The position in a context at the beginning of an expression, after a value, or inside a
+ * condition.
+ */
 const SELECT: ContextView = { outer: 'select', nested: null };
 const START = { context: SELECT, after: { kind: 'start' } } as const;
 const VALUE = { context: SELECT, after: { kind: 'value', dtype: 'Int64', shape: 'many' } } as const;
 const CONDITION = { context: SELECT, after: { kind: 'condition', state: 'then' } } as const;
 
-/** Whether an argument stands where an expression starts at the context `outer` and `nested`. */
+/** Whether an argument stands where an expression begins at the context `outer` and `nested`. */
 function holds(outer: ContextView['outer'], nested: ContextView['nested']): boolean {
   return wordsAt(catalogue, { outer, nested }, 'start').some((word) => word.word === 'argument');
 }
 
-describe('the words that stand at a place', () => {
-  it('are a value slot, the start of a chain and an argument where an expression starts', () => {
+describe('the words that stand at a position', () => {
+  it('are a value slot, the word an expression begins with and an argument where an expression begins', () => {
     expect(wordsAt(catalogue, SELECT, 'start')).toEqual([
       { word: 'value', fromPath: true },
       { word: 'chainStart' },
@@ -101,7 +104,8 @@ describe('the words that stand at a place', () => {
 
   it('leave out the argument where no entry holds the position with its first parameter', () => {
     // A step whose first parameter is not the expressions it takes, as select's would be after a
-    // flag, holds its position with an option, and so does the one that shares the position.
+    // Boolean parameter, holds its position with an option, and so does the one that shares the
+    // position.
     const flag = entryOf('LazyFrame.sort').parameters.find(
       (parameter) => parameter.kind.kind === 'flag',
     );
@@ -137,12 +141,12 @@ describe('how an entry is picked', () => {
     expect(routeOf(entryOf('Expr.abs'))).toEqual({ route: 'group', group: 'methods' });
   });
 
-  it('is from the fields for `col` and from the typed values for `lit`', () => {
+  it('is from `fields` for `col` and from `values` for `lit`', () => {
     expect(routeOf(entryOf('polars.col'))).toEqual({ route: 'group', group: 'fields' });
     expect(routeOf(entryOf('polars.lit'))).toEqual({ route: 'group', group: 'values' });
   });
 
-  it('is from the functions for `when`, `element` and every other function a chain starts from', () => {
+  it('is from the functions for `when`, `element` and every other function an expression begins with', () => {
     for (const id of [
       'polars.when',
       'polars.element',
@@ -166,7 +170,7 @@ describe('how an entry is picked', () => {
     expect(routeOf(entryOf('LazyFrame.head'))).toEqual({ route: 'group', group: 'steps' });
   });
 
-  it('is with `when` for each link of a further case of a condition', () => {
+  it('is with `when` for each method of a further case of a condition', () => {
     for (const id of [
       'Then.when',
       'ChainedWhen.then',
@@ -178,25 +182,26 @@ describe('how an entry is picked', () => {
   });
 });
 
-describe('whether an entry can be picked at a place', () => {
-  it('is so for a method after a value, and not at the start of an expression', () => {
+describe('whether an entry can be picked at a position', () => {
+  it('is so for a method after a value, and not at the beginning of an expression', () => {
     expect(canPick(catalogue, entryOf('Expr.abs'), VALUE)).toBe(true);
     expect(canPick(catalogue, entryOf('Expr.abs'), START)).toBe(false);
   });
 
-  it('is so for a field, a typed value and `when` at the start of an expression', () => {
+  it('is so for a column, a literal and `when` at the beginning of an expression', () => {
     for (const id of ['polars.col', 'polars.lit', 'polars.when']) {
       expect(canPick(catalogue, entryOf(id), START), id).toBe(true);
     }
     expect(canPick(catalogue, entryOf('polars.col'), VALUE)).toBe(false);
   });
 
-  it('is so for the links of a condition, which come with `when`, inside a condition and nowhere else', () => {
+  it('is so for the methods of a condition, which come with `when`, inside a condition and nowhere else', () => {
     expect(canPick(catalogue, entryOf('When.then'), CONDITION)).toBe(true);
     expect(canPick(catalogue, entryOf('When.then'), START)).toBe(false);
     expect(canPick(catalogue, entryOf('Then.when'), CONDITION)).toBe(true);
     expect(canPick(catalogue, entryOf('Then.when'), START)).toBe(false);
-    // A function that starts a chain is picked where an expression starts, and nowhere after a value.
+    // A function an expression begins with is picked where an expression begins, and nowhere after
+    // a value.
     expect(canPick(catalogue, entryOf('polars.int_range'), START)).toBe(true);
     expect(canPick(catalogue, entryOf('polars.int_range'), VALUE)).toBe(false);
   });
@@ -211,8 +216,9 @@ describe('whether an entry can be picked at a place', () => {
     expect(canPick(without, entryOf('Expr.abs'), filter)).toBe(false);
   });
 
-  it('is not so for a link made with `when` where `when` cannot be picked in the same context', () => {
-    // Without the steps that draw the filter position there is no word, so `when` cannot start there.
+  it('is not so for a method made with `when` where `when` cannot be picked in the same context', () => {
+    // Without the steps that draw the filter position there is no word, so no expression can begin
+    // with `when` there.
     const without = {
       ...catalogue,
       entries: new Map([...catalogue.entries].filter(([id]) => id !== 'LazyFrame.filter')),
@@ -226,15 +232,15 @@ describe('whether an entry can be picked at a place', () => {
   });
 });
 
-describe('what can be done to the piece a slot draws', () => {
-  it('is adding and taking away for a chain, which a field is drawn as', () => {
+describe('what can be done to the part a slot draws', () => {
+  it('is adding and taking away for an expression, which a column is drawn as', () => {
     expect(actionsOfSlot(valueDrawing(chain(calls(col('document_id'))), true))).toEqual({
       add: true,
       remove: true,
     });
   });
 
-  it('is adding after it and taking it away, where the word is one of several, for a connected input, and taking away only for nothing picked', () => {
+  it('is adding after it and taking it away, where the word is one of several, for a connected input, and taking away only for no value picked', () => {
     expect(actionsOfSlot(valueDrawing(chain(input('as_of')), true), true)).toEqual({
       add: true,
       remove: true,

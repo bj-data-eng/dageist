@@ -1,10 +1,10 @@
 /**
  * @file Asks the engine what a list may offer, only while the list is open.
- * Each list has its own scheduler: the request is held for a moment so that
- * typing is one request, at most one is out at a time, the answer to a
+ * Each list has its own scheduler: the request is held for 120 milliseconds so
+ * that typing is one request, at most one is out at a time, the answer to a
  * request that a newer one has replaced is dropped, and a request that failed
  * because the host was not there is asked again, as the editor's runs are. A
- * list shows that it is waiting, not what was answered for another place.
+ * list shows that it is waiting, not what was answered for another position.
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -47,7 +47,7 @@ export function mayPass(error: unknown): boolean {
 
 /** What asking the engine for a list has come to. */
 export type Asked<Answer> =
-  /** Nothing is asked: the list is closed, or the place is not known. */
+  /** No request is asked: the list is closed, or the position is not known. */
   | { readonly state: 'idle' }
   /** The engine has not answered for this request yet. */
   | { readonly state: 'waiting' }
@@ -63,7 +63,7 @@ function wordsOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** What a request was answered with, by the request's text. */
+/** What a request was answered with, by the request's JSON. */
 interface Held<Answer> {
   readonly key: string;
   readonly outcome: Outcome<Answer>;
@@ -93,7 +93,7 @@ export function useAsk<Request, Answer>(
   useEffect(() => {
     wanted.current = request;
     if (request !== null) scheduler.current?.submit(request);
-    // The request is the same whenever its text is.
+    // The request is the same whenever its JSON is.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
@@ -127,7 +127,10 @@ export function useOffers(place: PlaceRequest | null): Asked<OffersView> {
   return useAsk(place, async (host, asked) => host.offersAt(asked));
 }
 
-/** Asks which functions may hold, as their first value, the chain that has come to `place`, while it is not `null`. */
+/**
+ * Asks which functions may hold, as their first value, the expression that has come to `place`,
+ * while it is not `null`.
+ */
 export function useWraps(place: PlaceRequest | null): Asked<WrapsView> {
   return useAsk(place, async (host, asked) => host.wrapsAt(asked));
 }
@@ -147,8 +150,8 @@ export function useOptions(ask: OptionsAsk | null): Asked<ReadonlyMap<string, Pr
 }
 
 /**
- * Asks which steps the engine can start on the table `frame` with the connected tables of
- * `node`, while `open`: the engine decides what each starts with, and the host makes the edit.
+ * Asks which steps the engine can add on the table `frame` with the connected tables of
+ * `node`, while `open`: the engine decides the form each is added in, and the host makes the edit.
  */
 export function useStepStarts(
   open: boolean,
@@ -170,7 +173,7 @@ export function useStepStarts(
 
 /** What the fits of candidates are asked about. */
 export interface FitSlot {
-  /** The positions that hold the expression a candidate would start, or `null`. */
+  /** The positions that hold the expression a candidate would begin, or `null`. */
   readonly start: FitsRequest['start'];
   /** The argument a candidate would be given, or `null`. */
   readonly argument: FitsRequest['argument'];
@@ -197,7 +200,10 @@ function useFitsOf(
   });
 }
 
-/** Returns the fields of `frame` and the connected values and lists of `node` as candidates, one for each dtype. */
+/**
+ * Returns the columns of `frame` and the connected values and lists of `node` as candidates, one
+ * for each dtype.
+ */
 export function listedCandidates(frame: Frame, node: NodeView): readonly CandidateRequest[] {
   const found = new Map<string, CandidateRequest>();
   for (const column of frame) {
@@ -218,11 +224,11 @@ export function listedCandidates(frame: Frame, node: NodeView): readonly Candida
 
 /** What a list asks about its candidates, and what it was told. */
 export interface CandidateFits {
-  /** The fields and the connected inputs, which a list is opened with. */
+  /** The columns and the connected inputs, which a list is opened with. */
   readonly listed: Asked<Fits>;
 }
 
-/** Asks which of the fields and inputs fit `slot`, while `open` and the slot is known. */
+/** Asks which of the columns and inputs fit `slot`, while `open` and the slot is known. */
 export function useCandidateFits(
   slot: FitSlot | null,
   open: boolean,
@@ -233,20 +239,22 @@ export function useCandidateFits(
   return { listed: useFitsOf(open ? slot : null, listed) };
 }
 
-/** What a text typed into a list is asked about: what it is typed into, and where it would stand. */
+/**
+ * What the input typed into a list is asked about: what it is typed into, and where it would stand.
+ */
 export interface TypedAsk {
   /** What is typed into the list's search box. */
   readonly text: string;
   /** What the list takes: an expression, or a literal of a kind. */
   readonly typed: TypedKind;
-  /** Where the readings would be given, or `null` where it is only the text that is read. */
+  /** Where the readings would be given, or `null` where only the typed input is parsed. */
   readonly slot: FitSlot | null;
 }
 
 /**
- * Asks the engine how `ask.text` reads as what it is typed into, while it
- * is not `null` and something is typed. The engine says which literals the
- * text is and their dtypes, or why it is not what is wanted; nothing here
+ * Asks the engine how it parses `ask.text` as what it is typed into, while
+ * it is not `null` and something is typed. The engine says which literals the
+ * input is and their dtypes, or why it is not what is wanted; nothing here
  * works that out.
  */
 export function useReadTyped(ask: TypedAsk | null): Asked<readonly PreparedReading[]> {

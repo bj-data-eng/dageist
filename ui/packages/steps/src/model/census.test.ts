@@ -32,8 +32,9 @@ function plus<Name extends ListName>(
 }
 
 describe('the census the host wrote', () => {
-  it('lists the kinds of start, of parameter and of option, the classes of dtype, the causes and rules of a refusal, the states of a step and the kinds of input and of value', () => {
-    // Each kind of start; a field, a connected value and list, a hole, five kinds of literal typed in.
+  it('lists the kinds of what an expression begins with, of parameter and of option, the classes of dtype, the causes and rules of a refusal, the states of a step and the kinds of input and of value', () => {
+    // Each kind of what an expression begins with: a column, a connected value and list, a hole,
+    // five kinds of literal.
     const starts = new Set(census.starts.map((start) => start.kind));
     expect(starts).toEqual(
       new Set(['field', 'connectedValue', 'connectedList', 'hole', 'typed', 'function']),
@@ -85,9 +86,9 @@ describe('the census the host wrote', () => {
   });
 
   it('shows the one gap that is left: the dtypes of an expression that gives several columns', () => {
-    // The document holds a number, text, a flag or a list as the value of `lit`; the host reads typed
-    // text as each of them, and the literal control shows each. A date, a time, a moment or a length
-    // of time is not held by a document.
+    // The document holds an integer, a float, a string, a Boolean or a list as the value of `lit`;
+    // the host parses typed input as each of them, and the literal control shows each. A `Date`, a
+    // `Time`, a `Datetime` or a `Duration` is not held by a document.
     expect(sorted([...planned.gaps.keys()])).toEqual(['shown resolution several']);
     expect(census.typedValues.filter((value) => !value.readable)).toEqual([]);
   });
@@ -102,9 +103,10 @@ describe('the census the host wrote', () => {
     expect(census.defaultKinds).toHaveLength(8);
   });
 
-  it('reads the typed text of a date and of a duration where a slot takes one, and no other moment', () => {
-    // A date is read as the text of the day with the class Date, in a slot that takes a date; a
-    // duration has no class. Neither is a start: an expression starts from a number or text.
+  it('parses the typed input of a date and of a duration where a slot takes one, and no other temporal value', () => {
+    // A date is parsed as the string of the day with the class Date, in a slot that takes a date; a
+    // duration has no class. Neither begins an expression: the literal an expression begins with is
+    // an integer, a float, a string, a Boolean or a list.
     const slots = census.typedReadings.map((reading) => reading.slot.kind);
     expect(slots).toContain('duration');
     expect(census.typedReadings).toContainEqual({
@@ -117,7 +119,7 @@ describe('the census the host wrote', () => {
 });
 
 describe('a variant the census gains that the editor lacks', () => {
-  it('is refused by the host’s decoder where it is a kind of start the contract does not name', () => {
+  it('is refused by the host’s decoder where it is a kind of what an expression begins with that the contract does not name', () => {
     const odd = { ...census, starts: [...census.starts, { kind: 'dateTime' }] };
 
     expect(() => decodeCensus(odd)).toThrow(DecodeError);
@@ -138,7 +140,7 @@ describe('a variant the census gains that the editor lacks', () => {
     ]);
   });
 
-  it('fails the check where it is a class of dtype, a shape or a state of a condition the grid has no place for', () => {
+  it('fails the check where it is a class of dtype, a shape or a state of a condition the grid does not hold', () => {
     expect(planFor(plus('dtypeClasses', 'Decimal(38, 9)')).unplanned).toEqual([
       'dtype class Decimal(38, 9): not in the grid',
     ]);
@@ -150,13 +152,13 @@ describe('a variant the census gains that the editor lacks', () => {
     ]);
   });
 
-  it('fails the check where it is a function that starts a chain and the grid test runs none of that name', () => {
+  it('fails the check where it is a function an expression begins with and the grid test runs none of that name', () => {
     expect(
       planFor(plus('starts', { kind: 'function', entry: 'polars.a_new_start' })).unplanned,
     ).toEqual(['start function polars.a_new_start']);
   });
 
-  it('fails the check where it is a typed value of a kind the grid test has no start for, such as a date', () => {
+  it('fails the check where it is a literal of a kind the grid test begins no expression with, such as a date', () => {
     const withDate: Census = {
       ...plus('typedValues', { literal: 'date', dtype: 'Date', readable: false }),
       starts: [...census.starts, { kind: 'typed', literal: 'date' }],
@@ -168,7 +170,8 @@ describe('a variant the census gains that the editor lacks', () => {
       'typed value date',
       'typed value date: no argument',
     ]);
-    // It is a gap too, since the host reads no typed text as one, and the check fails until it is declared.
+    // It is a gap too, since the host parses no typed input as one, and the check fails until it is
+    // declared.
     expect(compareCensus(run, GAPS)).toEqual({ undeclared: ['typed date'], stale: [] });
   });
 
@@ -245,7 +248,7 @@ describe('a family of variants the census gains that the editor lacks', () => {
       kind: 'shown',
       what: 'resolution several',
     });
-    // A flag and a list of values a document holds are shown, so nothing else is left unshown.
+    // A Boolean and a list of values a document holds are shown, so no other value is left unshown.
     expect([...planned.gaps.values()].filter((gap) => gap.kind === 'shown')).toHaveLength(1);
   });
 });
@@ -262,8 +265,8 @@ describe('a gap that goes stale when the editor draws what it lacked', () => {
   });
 });
 
-describe('a gap that appears when the host stops reading what the editor types', () => {
-  it('finds a gap for a flag and for a list that the host reads no typed text as', () => {
+describe('a gap that appears when the host stops parsing what the editor types', () => {
+  it('finds a gap for a Boolean and for a list that the host parses no typed input as', () => {
     const unreadable: Census = {
       ...census,
       typedValues: census.typedValues.map((value) =>
@@ -279,7 +282,7 @@ describe('a gap that appears when the host stops reading what the editor types',
     });
   });
 
-  it('finds no gap for a flag and a list that the host reads, which are typed values of the census', () => {
+  it('finds no gap for a Boolean and a list that the host parses, which are typed values of the census', () => {
     const kinds = census.typedValues.map((value) => value.literal);
     expect(kinds).toEqual(['integer', 'float', 'text', 'flag', 'list']);
     expect(census.typedValues.every((value) => value.readable)).toBe(true);

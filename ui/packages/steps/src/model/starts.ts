@@ -1,8 +1,8 @@
 /**
- * @file How a function that starts a chain is laid out, decided from its catalogue entry and from
- * what the document holds of it, and nothing else. The catalogue says which parameters a function
- * has, of which kind and shape, and which it must be given; this says which of them the editor
- * draws as a list of values on lines of its own, which as a named part on a line of its own,
+ * @file How a function an expression begins with is laid out, decided from its catalogue entry and
+ * from what the document holds of it, and nothing else. The catalogue says which parameters a
+ * function has, of which kind and shape, and which it must be given; this says which of them the
+ * editor draws as a list of values on lines of its own, which as a named part on a line of its own,
  * which as an option that follows the function's name, and which it does not draw. The components
  * draw what is returned and decide none of it.
  *
@@ -20,13 +20,13 @@ import { CONDITION_TESTS, conditionId } from './catalogue';
 import { expressionOf, givenOf, shapeOf } from './doc';
 
 /**
- * The colour the name of a function that starts a chain is written in, a call's own: the name of a
- * method keeps the colour of a function, which is nearly the ink, and a field and a typed value have
- * theirs, so a function that starts a chain reads as one.
+ * The colour the name of a function an expression begins with is written in, a call's own: the
+ * name of a method keeps the colour of a function, which is nearly the ink, and a column and a
+ * literal have theirs, so a function an expression begins with reads as one.
  */
 export const START_TONE: Tone = 'call';
 
-/** A list of values: each is a chain on a line of its own, and a faint word adds another. */
+/** A list of values: each is an expression on a line of its own, and a faint word adds another. */
 export interface ValueList {
   /** The parameter that holds the first value, where the catalogue has one beside the list. */
   readonly head: ParameterView | null;
@@ -34,7 +34,7 @@ export interface ValueList {
   readonly rest: ParameterView;
 }
 
-/** How the parameters of a function that starts a chain are drawn. */
+/** How the parameters of a function an expression begins with are drawn. */
 export interface StartLayout {
   /** The lists of values, in the order the catalogue gives them. */
   readonly lists: readonly ValueList[];
@@ -100,9 +100,9 @@ export function startLayoutOf(entry: EntryView | null): StartLayout {
 export type PartPlace = 'inline' | 'line';
 
 /**
- * Returns where the option `parameter` is drawn once it is given: an expression, which is a chain,
- * and pairs, which hold chains, each stand on a line of their own, and any other value follows the
- * function's name as a method's options follow the method's.
+ * Returns where the option `parameter` is drawn once it is given: an expression, and pairs, which
+ * hold expressions, each stand on a line of their own, and any other value follows the function's
+ * name as a method's options follow the method's.
  */
 export function placeOfPart(parameter: ParameterView): PartPlace {
   return parameter.kind.kind === 'expression' || parameter.kind.kind === 'pairs'
@@ -122,8 +122,8 @@ export function lineOptions(layout: StartLayout): readonly ParameterView[] {
 
 /**
  * Returns whether the function with `layout`, given what `call` holds, has anything to set on lines
- * of its own: a part it must be given, a list of values, or an option that is given and is a chain.
- * A function with none is drawn on one line, as a method is.
+ * of its own: a part it must be given, a list of values, or an option that is given and is an
+ * expression. A function with none is drawn on one line, as a method is.
  */
 export function hasLines(layout: StartLayout, call: CallView): boolean {
   return (
@@ -133,10 +133,10 @@ export function hasLines(layout: StartLayout, call: CallView): boolean {
   );
 }
 
-/** The values a list holds, each with the parameter it is held by and its place there. */
+/** The values a list holds, each with the parameter it is held by and its index there. */
 export interface ListedValue {
   readonly parameter: ParameterView;
-  /** The place among the items of `parameter`, or `null` for the parameter that holds one value. */
+  /** The index among the items of `parameter`, or `null` for the parameter that holds one value. */
   readonly item: number | null;
 }
 
@@ -154,8 +154,8 @@ export function valuesOf(list: ValueList, call: CallView): readonly ListedValue[
 
 /**
  * Returns what the values of the list that `of` names are called in a parameter that holds one
- * value for each: a field by its name, any other value by its place in the list. A value that
- * nothing is picked for is left out.
+ * value for each: a column by its name, any other value by its index in the list. A value with no
+ * pick is left out.
  */
 export function valueLabels(
   entry: EntryView | null,
@@ -204,11 +204,11 @@ export function openingOf(entry: EntryView | null): Opening {
 }
 
 /**
- * Returns what opens when a chain has been put inside the function `entry` as its first value: the
- * first thing the function must still be given besides that value, which is the first of its
- * parameters, in the catalogue's order, that takes an expression as the engine puts the chain in;
- * or nothing, where the function needs no more, since the chain it holds is already there to carry
- * on from.
+ * Returns what opens when an expression has been put inside the function `entry` as its first
+ * value: the first thing the function must still be given besides that value, which is the first
+ * of its parameters, in the catalogue's order, that takes an expression as the engine puts the
+ * expression in; or nothing, where the function needs no more, since the expression it holds is
+ * already there to carry on from.
  */
 export function openingAfterWrap(entry: EntryView | null): Opening {
   const layout = startLayoutOf(entry);

@@ -52,7 +52,7 @@ describe('the words the decoders read', () => {
   const cases: ReadonlyArray<{
     readonly list: string;
     readonly words: readonly string[];
-    /** Decodes a value with the word in the place that holds it. */
+    /** Decodes a value with the word in the field that holds it. */
     readonly accepts: (word: string) => unknown;
   }> = [
     {

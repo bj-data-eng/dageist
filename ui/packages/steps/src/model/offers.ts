@@ -1,5 +1,5 @@
 /**
- * @file Prepares what the engine says may stand at a place for the editor's
+ * @file Prepares what the engine says may stand at a position for the editor's
  * lists, and nothing else: the calls it offers grouped by family with their
  * hints and reasons, which candidates fit a slot, and what the options of an
  * entry may be set to. Every verdict is read off the engine's answer; no rule
@@ -37,13 +37,13 @@ export function refusalWords(refusal: RefusalView): string {
   return shortReason(refusal.reason);
 }
 
-/** Whether a chain may end where a call leaves it. */
+/** Whether an expression may end where a call leaves it. */
 export type Ends =
   | { readonly kind: 'allowed' }
   | { readonly kind: 'refused'; readonly reason: string }
   | { readonly kind: 'notKnown' };
 
-/** Returns whether the chain may end, from the engine's answer. */
+/** Returns whether the expression may end, from the engine's answer. */
 export function endsOf(ending: EndingView): Ends {
   switch (ending.kind) {
     case 'allowed':
@@ -60,7 +60,7 @@ export function endsOf(ending: EndingView): Ends {
 /** Who stopped a row from being picked. */
 export type Stopped = 'engine' | 'editor';
 
-/** One call the engine offers at a place, as a row of a list. */
+/** One call the engine offers at a position, as a row of a list. */
 export interface PreparedOffer {
   /** The identifier the catalogue gives the entry. */
   readonly id: string;
@@ -72,13 +72,18 @@ export interface PreparedOffer {
   readonly reason: string | null;
   /** Who stopped it: the engine refuses the call there, or the editor cannot draw it. */
   readonly stoppedBy: Stopped | null;
-  /** Whether a chain may end at the call. `notKnown` for a call that is refused. */
+  /** Whether an expression may end at the call. `notKnown` for a call that is refused. */
   readonly ends: Ends;
-  /** What a method that may stand starts with for its first parameter, if the tables allow Polars' default. */
+  /**
+   * What a method that may stand is first given for its first parameter, if the tables allow
+   * Polars' default.
+   */
   readonly argument: DefaultArgumentView | null;
-  /** The first parameter the method starts without giving, which holds Polars' default, or `null`. */
+  /**
+   * The first parameter left out when the method is added, which holds Polars' default, or `null`.
+   */
   readonly leftOut: string | null;
-  /** The parameters the method starts with as slots to fill, besides its argument. */
+  /** The parameters the method is added with as slots to fill, besides its argument. */
   readonly slots: readonly string[];
 }
 
@@ -139,9 +144,9 @@ export function methodFamilies(catalogue: Catalogue, view: OffersView): Prepared
 }
 
 /**
- * Returns whether the entry called `id` is a function the editor starts a chain from besides a
- * field and a typed value, which have lists of their own: `when`, which starts a condition, and
- * every function the catalogue gives to start an expression. The view keeps no list of which.
+ * Returns whether the entry called `id` is a function the editor begins an expression with besides
+ * a column and a literal, which have lists of their own: `when`, which begins a condition, and
+ * every function the catalogue gives to begin an expression. The view keeps no list of which.
  */
 function startsChain(catalogue: Catalogue, id: string): boolean {
   if (id === FIELD_ID || id === LITERAL_ID) return false;
@@ -151,7 +156,7 @@ function startsChain(catalogue: Catalogue, id: string): boolean {
 
 /**
  * Returns the offers of the functions ordered for a list: `when` first, which begins most
- * chains that are more than a value, then the others by the words the catalogue shows them by.
+ * expressions that are more than a value, then the others by the words the catalogue shows them by.
  */
 export function orderedStarts(offers: readonly PreparedOffer[]): PreparedOffer[] {
   const rank = (offered: PreparedOffer): number => (offered.id === conditionId('when') ? 0 : 1);
@@ -165,8 +170,8 @@ export function orderedStarts(offers: readonly PreparedOffer[]): PreparedOffer[]
 }
 
 /**
- * Prepares the functions of `view` that the editor starts a chain from besides a field, an input
- * and a typed value, which the engine allows or refuses at the place, each with the engine's
+ * Prepares the functions of `view` that the editor begins an expression with besides a column, an
+ * input and a literal, which the engine allows or refuses at the position, each with the engine's
  * reason where it refuses, in the order `orderedStarts` gives.
  */
 export function startOffers(catalogue: Catalogue, view: OffersView): PreparedOffer[] {
@@ -178,10 +183,11 @@ export function startOffers(catalogue: Catalogue, view: OffersView): PreparedOff
 }
 
 /**
- * Prepares the functions of `view` that the editor starts a chain from, which the engine allows or
- * refuses as the one that holds the chain so far as its first value, each with the engine's reason
- * where it refuses, in the order `orderedStarts` gives. A row says where a chain may not end, as the
- * rows of the start list do: it is the function alone that ends there, where nothing follows it.
+ * Prepares the functions of `view` that the editor begins an expression with, which the engine
+ * allows or refuses as the one that holds the expression so far as its first value, each with the
+ * engine's reason where it refuses, in the order `orderedStarts` gives. A row says where an
+ * expression may not end, as the rows of the list where an expression begins do: it is the function
+ * alone that ends there, where no method follows it.
  */
 export function wrapOffers(catalogue: Catalogue, view: WrapsView): PreparedOffer[] {
   return startOffers(catalogue, {
@@ -202,7 +208,7 @@ export interface PreparedFit {
   readonly dtype: string | null;
   /** Why the candidate cannot be picked, or `null` when it can. */
   readonly reason: string | null;
-  /** Whether a chain may end at the candidate, where it stands as the start of an expression. */
+  /** Whether an expression may end at the candidate, where the candidate begins an expression. */
   readonly ends: Ends | null;
 }
 
@@ -215,8 +221,8 @@ export function candidateKey(candidate: CandidateRequest): string {
  * Prepares what the engine said of `candidates`, in the order they were
  * asked, by the key of each. A candidate the tables cover no class of is not
  * refused: the engine says nothing of it, and the step it is in is judged when
- * it runs. `starts` says whether the candidates stand as the start of an
- * expression, which is when the verdict says whether a chain may end there.
+ * it runs. `starts` says whether the candidates begin an expression, which is
+ * when the verdict says whether the expression may end there.
  */
 export function prepareFits(
   candidates: readonly CandidateRequest[],
@@ -241,28 +247,28 @@ export function prepareFits(
   return prepared;
 }
 
-/** One way a typed text reads, as a row of a list shows it. */
+/** One way typed input is parsed, as a row of a list shows it. */
 export type PreparedReading =
   | {
       readonly kind: 'read';
-      /** What the text reads as. */
+      /** What the input is parsed as. */
       readonly literal: LiteralView;
       /** The dtype the engine gave it, or `null` where it has none. */
       readonly dtype: string | null;
       /** Why it cannot be picked in the slot that was asked about, or `null` when it can. */
       readonly reason: string | null;
-      /** Whether a chain may end at it, where it stands as the start of an expression. */
+      /** Whether an expression may end at it, where it begins an expression. */
       readonly ends: Ends | null;
     }
-  /** The text is not what it was typed into, for this reason. */
+  /** The input is not what it was typed into, for this reason. */
   | { readonly kind: 'unread'; readonly reason: string };
 
 /**
- * Prepares how the engine read a typed text, in the order it offers the
+ * Prepares how the engine parsed typed input, in the order it offers the
  * readings. A reading the tables cover no class of is not refused: the engine
  * says nothing of it in the slot, and the step it is in is judged when it
- * runs. `starts` says whether the readings stand as the start of an
- * expression, which is when the verdict says whether a chain may end there.
+ * runs. `starts` says whether the readings begin an expression, which is when
+ * the verdict says whether the expression may end there.
  */
 export function prepareReadings(view: ReadingsView, starts: boolean): readonly PreparedReading[] {
   return view.readings.map((reading): PreparedReading => {
@@ -286,7 +292,7 @@ export interface PreparedOption {
   /** The words it may be set to, with why Polars refuses each, or `null`. */
   readonly words: ReadonlyArray<{ readonly word: string; readonly reason: string | null }>;
   /**
-   * The word an option starts with when it is added, as the engine says. `null` where there
+   * The word an option is first set to when it is added, as the engine says. `null` where there
    * is none.
    */
   readonly starter: string | null;
@@ -302,7 +308,7 @@ export function prepareOptions(view: OptionsView): ReadonlyMap<string, PreparedO
       word: word.word,
       reason: word.refusal === null ? null : refusalWords(word.refusal),
     }));
-    // The engine says which word the option starts with, and why it cannot be added where none.
+    // The engine says which word the option is first set to, and why it cannot be added where none.
     prepared.set(option.parameter, {
       parameter: option.parameter,
       default: option.default,
@@ -316,7 +322,8 @@ export function prepareOptions(view: OptionsView): ReadonlyMap<string, PreparedO
 
 /**
  * Returns the options of `entry` that `given` sets to a word the engine's option table knows: a
- * flag, or a choice. The others are not words of that table, and the table is asked only of these.
+ * Boolean, or a choice. The others are not words of that table, and the table is asked only of
+ * these.
  */
 export function chosenOptions(entry: EntryView, given: readonly GivenView[]): ChosenOption[] {
   return entry.parameters.flatMap((parameter) => {

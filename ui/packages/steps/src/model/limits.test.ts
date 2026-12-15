@@ -12,7 +12,7 @@ import { GAPS, coverKey, editorLimit } from './limits';
 const catalogue = indexCatalogue(decodeCatalogue(catalogueFixture));
 
 describe('the declared gaps', () => {
-  it('are what a field, a typed value and a condition leave unset, what cannot follow a word, the parameters of a step that are not offered and several dtypes that are not shown', () => {
+  it('are what a column, a literal and a condition leave unset, what cannot follow a word, the parameters of a step that are not offered and several dtypes that are not shown', () => {
     expect(sorted(GAPS.map((gap) => coverKey(gap.cover)))).toEqual(
       sorted([
         'parameter ChainedThen.when constraints',
@@ -59,7 +59,7 @@ describe('the declared gaps', () => {
     expect(gaps[0]?.reason).toContain('several columns are not shown');
   });
 
-  it('are keyed by what they cover, so that two places or two parameters are two gaps', () => {
+  it('are keyed by what they cover, so that two positions or two parameters are two gaps', () => {
     expect(coverKey({ kind: 'place', outer: 'select', nested: null })).not.toBe(
       coverKey({ kind: 'place', outer: 'select', nested: 'over.order_by' }),
     );
@@ -80,7 +80,7 @@ function entry(id: string) {
 }
 
 describe('what a list says of an entry the editor cannot pick', () => {
-  it('is nothing for an entry the editor draws: a method, a field, a typed value, and every link of a condition with its further cases', () => {
+  it('is `null` for an entry the editor draws: a method, a column, a literal, and every method of a condition with its further cases', () => {
     for (const id of [
       'Expr.abs',
       'polars.col',

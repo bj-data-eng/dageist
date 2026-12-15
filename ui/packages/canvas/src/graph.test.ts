@@ -38,7 +38,7 @@ describe('the graph the application opens on', () => {
     ]);
   });
 
-  it('gives the transform a pin for the table it starts from and for each input', () => {
+  it('gives the transform a pin for the table it begins from and for each input', () => {
     const transform = graph.boxes.find((box) => box.id === TIMING);
     expect(transform?.slots.map((slot) => [slot.pin, slot.label, slot.takes])).toEqual([
       ['start', 'starts from', 'table'],
@@ -136,7 +136,7 @@ describe('a dragged connection', () => {
     });
   });
 
-  it('is nothing while either end is missing', () => {
+  it('is `null` while either end is missing', () => {
     expect(
       connectEdit(graph, { source: null, sourcePin: null, target: DOCUMENTS, targetPin: 'start' }),
     ).toBeNull();

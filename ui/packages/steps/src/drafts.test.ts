@@ -17,7 +17,7 @@ function item(step: string, path: Draft['place']['path']): Draft {
 describe('a draft that is half done', () => {
   it('is wanted while the step and the call that would hold its parameter are there', () => {
     expect(stillWanted(document, item('sort', [parameterSegment('by')]))).toBe(true);
-    // The parameter of a method deep in a chain: the call is the link.
+    // The parameter of a method deep in an expression: the call is the method.
     const inChain = [
       parameterSegment('named_exprs'),
       valueSegment(0),
@@ -36,14 +36,14 @@ describe('a draft that is half done', () => {
       parameterSegment('partition_by'),
     ];
     expect(stillWanted(document, item('step_index', missingLink))).toBe(false);
-    // A way that does not end at a parameter is not the place of a draft.
+    // A way that does not end at a parameter is not the location of a draft.
     expect(stillWanted(document, item('sort', [parameterSegment('by'), itemSegment(0)]))).toBe(
       false,
     );
   });
 
   it('is kept when something elsewhere in the document changes, as a step added before its step', () => {
-    // The place of a draft is the step by its name, so a step in front of it does not move it.
+    // The location of a draft is the step by its name, so a step in front of it does not move it.
     const moved = {
       steps: [
         { id: 'new', call: { entry: 'LazyFrame.head', arguments: [] }, links: [] },

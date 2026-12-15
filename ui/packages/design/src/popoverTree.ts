@@ -1,10 +1,11 @@
 /**
- * @file The pure decisions behind a popover's focus: whether a place belongs to
- * a popover and the lists opened from it, and where focus goes back to when it
- * closes. They take plain descriptions of the page, so they need no DOM.
+ * @file The pure decisions behind a popover's focus: whether a node of the page
+ * belongs to a popover and the lists opened from it, and where focus goes back
+ * to when it closes. They take plain descriptions of the page, so they need no
+ * DOM.
  */
 
-/** Something that holds places: an element, on the page. */
+/** Something that holds nodes: an element, on the page. */
 export interface Holder<Place> {
   readonly contains: (place: Place) => boolean;
 }
@@ -13,7 +14,7 @@ export interface Holder<Place> {
 export interface Floating<Place> {
   readonly panel: Holder<Place>;
   readonly anchor: Holder<Place>;
-  /** The anchor itself, as a place. */
+  /** The anchor itself, as a node. */
   readonly anchorAt: Place;
 }
 

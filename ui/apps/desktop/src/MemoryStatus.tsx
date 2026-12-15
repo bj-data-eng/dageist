@@ -1,7 +1,7 @@
 /**
  * @file The memory the machine uses and the engine worker holds, drawn at the foot of the side
  * panel beside the host's status. The host reads and writes every figure; this only asks for them
- * at a steady interval while they can be seen, and draws the text it is sent.
+ * at a steady interval while they can be seen, and draws the strings it is sent.
  */
 
 import { useEffect, useState } from 'react';

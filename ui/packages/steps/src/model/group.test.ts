@@ -38,7 +38,7 @@ describe('what a call on a group by is', () => {
 });
 
 describe('the layout of a step that groups', () => {
-  it('has the predicate that keeps groups and the call that finishes, each with its place among the links', () => {
+  it('has the predicate that keeps groups and the call that finishes, each with its index among the methods', () => {
     const step = groupedStep('LazyGroupBy.having as it is put into a group by');
     const layout = groupLayoutOf(catalogue, step);
     expect(layout.having?.call.entry).toBe('LazyGroupBy.having');
@@ -54,7 +54,7 @@ describe('the layout of a step that groups', () => {
     expect(layout.finishing?.at).toBe(0);
   });
 
-  it('is empty for a step with no links, which the engine does not hold of a group by', () => {
+  it('is empty for a step with no methods, which the engine does not hold of a group by', () => {
     const step = groupedStep('LazyFrame.group_by as it is added');
     const bare = groupLayoutOf(catalogue, { ...step, links: [] });
     expect(bare).toEqual({ having: null, finishing: null });
@@ -62,7 +62,7 @@ describe('the layout of a step that groups', () => {
 });
 
 describe('the call a way through a step reaches', () => {
-  it('is a call after `group_by` where the way begins with a link, and one inside its own call otherwise', () => {
+  it('is a call after `group_by` where the way begins with a method, and one inside its own call otherwise', () => {
     const step = groupedStep('LazyGroupBy.having as it is put into a group by');
     expect(callInStep(step, [linkSegment(0)])?.entry).toBe('LazyGroupBy.having');
     expect(callInStep(step, [linkSegment(1)])?.entry).toBe(step.links[1]?.entry);
@@ -97,7 +97,7 @@ describe('what the engine reports of a step that groups', () => {
     expect(outputDtypeOf(result, 'no such column')).toBeNull();
   });
 
-  it('is nothing at the end of a row that was not counted, or of a step that was not accepted', () => {
+  it('is `null` at the end of a row that was not counted, or of a step that was not accepted', () => {
     const found = documents.find((held) => held.name === 'LazyFrame.group_by as it is added');
     if (found === undefined) throw new Error('no such document');
     const [step] = found.document.steps;
