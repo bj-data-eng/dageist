@@ -844,7 +844,7 @@ export interface WalkedExpressionView {
   readonly place: PlaceView;
   /** `null` where no named position holds the expression. */
   readonly context: ContextView | null;
-  /** The call the expression begins with, then each method. */
+  /** What the expression begins with, then each method. */
   readonly calls: readonly StandingView[];
   /**
    * The position of each method, and after them the position a method added at the end
