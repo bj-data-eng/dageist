@@ -91,7 +91,7 @@ fn a_filter_by_more_says_how_many_must_hold_and_by_nothing_says_a_condition_is_t
     let one = || compare("Expr.eq", "a", whole(1));
     assert_eq!(filter(vec![one(), one(), one()]), "all of 3 conditions");
     assert_eq!(filter(vec![]), "condition");
-    // A constraint is a field equal to a value; with a predicate it is a second condition.
+    // A constraint is a column equal to a value; with a predicate it is a second condition.
     let constrained = step(
         "s",
         "LazyFrame.filter",
@@ -111,7 +111,7 @@ fn a_filter_by_more_says_how_many_must_hold_and_by_nothing_says_a_condition_is_t
 
 #[test]
 fn what_is_worked_out_or_not_yet_picked_is_said_so() {
-    // A comparison of a worked-out field, a chain, and a hole.
+    // A comparison of a worked-out column, a chain, and a hole.
     let worked = field_then("a", vec![call("Expr.is_null", json!({}))]);
     assert_eq!(filter(vec![worked]), "…");
     let shifted = compare(
@@ -123,11 +123,11 @@ fn what_is_worked_out_or_not_yet_picked_is_said_so() {
     let hole = json!({ "expression": { "start": { "hole": null }, "then": [
         call("Expr.eq", json!({ "other": { "expression": { "start": { "hole": null }, "then": [] } } })),
     ] } });
-    assert_eq!(filter(vec![hole]), "field == value");
+    assert_eq!(filter(vec![hole]), "column == value");
 }
 
 #[test]
-fn a_list_of_fields_names_up_to_three_and_otherwise_counts_them() {
+fn a_list_of_column_names_is_named_up_to_three_and_otherwise_counted() {
     let select = |names: &[&str]| {
         summary(step(
             "s",
@@ -135,10 +135,10 @@ fn a_list_of_fields_names_up_to_three_and_otherwise_counts_them() {
             json!({ "exprs": many(names.iter().map(|name| field(name)).collect()) }),
         ))
     };
-    assert_eq!(select(&[]), "no fields");
+    assert_eq!(select(&[]), "no columns");
     assert_eq!(select(&["a"]), "a");
     assert_eq!(select(&["a", "b", "c"]), "a, b, c");
-    assert_eq!(select(&["a", "b", "c", "d"]), "4 fields");
+    assert_eq!(select(&["a", "b", "c", "d"]), "4 columns");
     // What is worked out is `…`.
     let worked = step(
         "s",
@@ -157,7 +157,7 @@ fn a_list_of_fields_names_up_to_three_and_otherwise_counts_them() {
         sort(&["document_id", "timestamp"]),
         "by document_id, timestamp"
     );
-    assert_eq!(sort(&["a", "b", "c", "d", "e"]), "by 5 fields");
+    assert_eq!(sort(&["a", "b", "c", "d", "e"]), "by 5 columns");
 }
 
 #[test]
@@ -175,7 +175,7 @@ fn a_rename_shows_up_to_two_renames_and_otherwise_the_names_renamed() {
     assert_eq!(rename(&[("a", "b")]), "a → b");
     assert_eq!(rename(&[("a", "b"), ("c", "d")]), "a → b, c → d");
     assert_eq!(rename(&[("a", "b"), ("c", "d"), ("e", "f")]), "a, c, e");
-    assert_eq!(rename(&[]), "no fields");
+    assert_eq!(rename(&[]), "no columns");
 }
 
 #[test]
@@ -225,7 +225,7 @@ fn a_column_that_is_added_is_named_and_several_are_listed() {
     };
     assert_eq!(added(&["new_column"]), "new_column");
     assert_eq!(added(&["a", "b"]), "a, b");
-    assert_eq!(added(&["a", "b", "c", "d"]), "4 fields");
+    assert_eq!(added(&["a", "b", "c", "d"]), "4 columns");
 }
 #[test]
 fn a_typed_value_is_written_as_python_writes_it() {
@@ -253,13 +253,13 @@ fn a_typed_value_is_written_as_python_writes_it() {
 
 #[test]
 fn a_name_or_a_value_that_looks_like_a_place_is_written_as_it_is() {
-    // The summary of a comparison is filled in one pass: a field called {value} and a text
+    // The summary of a comparison is filled in one pass: a column called {value} and a string
     // called {field} are not filled again.
     assert_eq!(
         filter(vec![compare("Expr.eq", "{value}", text("{field}"))]),
         "{value} == \"{field}\""
     );
-    // The same of a join, whose table and fields are filled together.
+    // The same of a join, whose table and columns are filled together.
     let join = step(
         "s",
         "LazyFrame.join",
@@ -295,7 +295,7 @@ fn the_names_of_a_list_are_separated_as_the_language_file_says() {
 }
 
 #[test]
-fn a_step_that_groups_is_the_fields_it_groups_by_whether_given_by_position_or_by_name() {
+fn a_step_that_groups_is_the_columns_it_groups_by_whether_given_by_position_or_by_name() {
     let by = |keys: Value, named_keys: Value| {
         let text = document(vec![crate::support::grouping(
             "g",
@@ -319,13 +319,13 @@ fn a_step_that_groups_is_the_fields_it_groups_by_whether_given_by_position_or_by
             many(vec![field("a"), field("b"), field("c"), field("d")]),
             named(vec![])
         ),
-        "by 4 fields"
+        "by 4 columns"
     );
 }
 
 #[test]
 fn any_other_step_is_said_by_the_first_thing_it_is_given_that_is_not_a_flag() {
-    // Worked out by hand: the fields of a list, up to three and otherwise counted; the names of
+    // Worked out by hand: the columns of a list, up to three and otherwise counted; the names of
     // pairs; a choice by its word; any other value as Python writes it; a flag is passed over.
     let said = |entry: &str, arguments: Value| summary(step("s", entry, arguments));
     let columns = |names: &[&str]| {
@@ -345,7 +345,7 @@ fn any_other_step_is_said_by_the_first_thing_it_is_given_that_is_not_a_flag() {
             "LazyFrame.drop",
             json!({ "columns": columns(&["a", "b", "c", "d"]) })
         ),
-        "4 fields"
+        "4 columns"
     );
     assert_eq!(
         said(

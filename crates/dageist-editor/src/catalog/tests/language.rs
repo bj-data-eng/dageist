@@ -410,7 +410,7 @@ fn a_language_file_with_a_summary_word_missing_or_in_the_wrong_place_is_refused(
     let words = Words::parse(without).expect("a language file");
     assert_eq!(words.say(SummaryPhrase::NoFields), "");
 
-    let wrong_place = english.replacen("{count} fields", "{number} fields", 1);
+    let wrong_place = english.replacen("{count} columns", "{number} columns", 1);
     assert_eq!(
         Words::parse(&wrong_place).unwrap_err(),
         WordsError::Places {
@@ -427,7 +427,7 @@ fn a_language_file_with_a_summary_word_missing_or_in_the_wrong_place_is_refused(
         }
     );
 
-    let absent = english.replacen("no_fields = \"no fields\"\n", "", 1);
+    let absent = english.replacen("no_fields = \"no columns\"\n", "", 1);
     assert_eq!(
         Words::parse(&absent).unwrap_err(),
         WordsError::Missing {
@@ -794,4 +794,80 @@ fn every_entry_is_in_a_part_whose_hints_are_held() {
         .map(|entry| entry.id().as_str())
         .collect();
     assert_eq!(outside, Vec::<&str>::new());
+}
+
+/// Every family title, dtype hint, step head and summary word of a language file that holds a
+/// phrase or word of the lists, and every summary word that calls a frame's columns fields. A
+/// summary word is held as it is said, each place filled by [`one_phrase_of_each`], so that the
+/// name of a place such as `{fields}` is not read as a word.
+fn titles_heads_and_summary_out_of_standard_terms(words: &Words) -> Vec<String> {
+    let mut texts = Vec::new();
+    for family in Family::ALL {
+        let title = words.family_title(family).unwrap_or_default().to_owned();
+        texts.push((format!("families.{}", family.key()), title));
+    }
+    for dtypes in Dtypes::ALL {
+        let hint = words.dtypes_hint(dtypes).unwrap_or_default().to_owned();
+        texts.push((format!("dtypes.{} hint", dtypes.key()), hint));
+    }
+    for entry in entries() {
+        if let Some(head) = words.entry_head(entry.id()) {
+            texts.push((format!("{} head", entry.id().as_str()), head.to_owned()));
+        }
+    }
+    let mut faults = Vec::new();
+    for phrase in one_phrase_of_each() {
+        let key = format!("summary.{}", phrase.word().key());
+        let said = words.say(phrase);
+        if words_of(&said)
+            .iter()
+            .any(|word| word == "field" || word == "fields")
+        {
+            faults.push(format!("{key}: \"{said}\" calls a frame's columns fields"));
+        }
+        texts.push((key, said));
+    }
+    let none = BTreeSet::new();
+    for (key, text) in texts {
+        for paraphrase in paraphrases_in(&text, &none) {
+            faults.push(format!("{key}: \"{text}\" holds \"{paraphrase}\""));
+        }
+    }
+    faults
+}
+
+#[test]
+fn a_title_head_or_summary_word_that_holds_a_paraphrase_or_calls_columns_fields_is_caught() {
+    let english = ENGLISH.lines().collect::<Vec<_>>().join("\n");
+    let faulty = english
+        .replacen(
+            "title = \"Rows · filter, gather, slice, shift, diff\"",
+            "title = \"Rows · some rows at other places\"",
+            1,
+        )
+        .replacen("hint = \"UTF-8 strings\"", "hint = \"text\"", 1)
+        .replacen("head = \"Fill nulls\"", "head = \"Fill empty values\"", 1)
+        .replacen(
+            "fields = \"{count} columns\"",
+            "fields = \"{count} fields\"",
+            1,
+        );
+    let words = Words::parse(&faulty).expect("a language file");
+    assert_eq!(
+        titles_heads_and_summary_out_of_standard_terms(&words),
+        [
+            "summary.fields: \"4 fields\" calls a frame's columns fields",
+            "families.rows: \"Rows · some rows at other places\" holds \"place\"",
+            "dtypes.String hint: \"text\" holds \"text\"",
+            "LazyFrame.fill_null head: \"Fill empty values\" holds \"empty value\"",
+        ]
+    );
+}
+
+#[test]
+fn the_family_titles_dtype_hints_step_heads_and_summary_words_are_in_standard_terms() {
+    assert_eq!(
+        titles_heads_and_summary_out_of_standard_terms(english()),
+        Vec::<String>::new()
+    );
 }

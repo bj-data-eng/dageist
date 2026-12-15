@@ -6,13 +6,13 @@
 changed = ["Expr.and_", "Expr.not_", "Expr.or_"]
 
 [families.steps]
-title = "Steps · change the table"
+title = "Steps · select, filter, with_columns, join"
 
 [families.aggregate]
-title = "Aggregate · one value"
+title = "Aggregation · sum, mean, min, max, count"
 
 [families.rows]
-title = "Rows · some rows, other rows, differences"
+title = "Rows · filter, gather, slice, shift, diff"
 
 [families.order]
 title = "Order · sort, reverse, rank"
@@ -21,61 +21,61 @@ title = "Order · sort, reverse, rank"
 title = "Cumulative"
 
 [families.rolling]
-title = "Rolling · statistics of a sliding window"
+title = "Rolling · rolling_mean, rolling_std, ewm_mean"
 
 [families.arithmetic]
 title = "Arithmetic"
 
 [families.maths]
-title = "Maths · roots, logarithms"
+title = "Maths · sqrt, cbrt, exp, log"
 
 [families.trigonometry]
-title = "Trigonometry · angles"
+title = "Trigonometry · sin, cos, tan, arctan"
 
 [families.rounding]
-title = "Rounding · places, whole numbers"
+title = "Rounding · round, truncate, ceil, floor"
 
 [families.temporal]
-title = "dt · dates and times"
+title = "dt · year, truncate, offset_by, strftime"
 
 [families.structs]
-title = "struct · the fields of a struct"
+title = "struct · field, rename_fields, unnest"
 
 [families.text]
-title = "str · case, trim, pad, replace"
+title = "str · to_lowercase, strip_chars, pad_start, replace"
 
 [families.pieces]
-title = "str · slice, split, join, length"
+title = "str · slice, split, join, len_chars"
 
 [families.search]
-title = "str · find, count, extract"
+title = "str · find, count_matches, extract"
 
 [families.window]
 title = "Window"
 
 [families.grouped]
-title = "Grouped · filter the groups, finish the grouping"
+title = "Group by · having, agg"
 
 [families.compare]
-title = "Comparison · true or false"
+title = "Comparison · eq, is_between, is_in, contains"
 
 [families.checks]
-title = "Checks · NaN, infinite, repeated"
+title = "Checks · is_nan, is_infinite, is_duplicated, is_unique"
 
 [families.logic]
 title = "Logic · and, or, not"
 
 [families.nulls]
-title = "Nulls · fill, drop, count"
+title = "Nulls · fill_null, drop_nulls, null_count"
 
 [families.conversion]
-title = "Conversion · dtype, swapped values"
+title = "Conversion · cast, replace, str.strptime, to_physical"
 
 [families.names]
-title = "Names · what a column is called"
+title = "Names · alias, prefix, suffix"
 
 [families.start]
-title = "Start · a column or a value"
+title = "Functions · col, lit, int_range, sum_horizontal"
 
 [families.condition]
 title = "Condition · when, then, otherwise"
@@ -90,47 +90,47 @@ hint = "integers and floats"
 
 [dtypes.integer]
 name = "integer"
-hint = "whole numbers"
+hint = "Int8 … Int128, UInt8 … UInt128"
 
 [dtypes.temporal]
 name = "temporal"
-hint = "dates, times and durations"
+hint = "Date, Datetime, Time and Duration"
 
 [dtypes.Datetime]
 name = "Datetime"
-hint = "a date with a time of day"
+hint = "naive or time-zone-aware, with a time unit"
 
 [dtypes.Date]
 name = "Date"
-hint = "a calendar date"
+hint = "days since the Unix epoch"
 
 [dtypes.Time]
 name = "Time"
-hint = "a time of day"
+hint = "nanoseconds since midnight"
 
 [dtypes.Duration]
 name = "Duration"
-hint = "a length of time"
+hint = "a time delta, with a time unit"
 
 [dtypes.String]
 name = "String"
-hint = "text"
+hint = "UTF-8 strings"
 
 [dtypes.Boolean]
 name = "Boolean"
-hint = "true or false"
+hint = "the values True and False"
 
 [dtypes.List]
 name = "List"
-hint = "a list of values of one dtype, of any length"
+hint = "variable-length lists of one inner dtype"
 
 [dtypes.Array]
 name = "Array"
-hint = "an array of values of one dtype, of one length"
+hint = "fixed-width arrays of one inner dtype"
 
 [dtypes.Struct]
 name = "Struct"
-hint = "a value that holds several named fields, each of its own dtype"
+hint = "named fields, each with its own dtype"
 
 [entries."ChainedThen.otherwise"]
 name = "otherwise"
@@ -1586,7 +1586,7 @@ hint = "column in which NaN values are considered"
 [entries."LazyFrame.drop_nulls"]
 name = "drop_nulls"
 hint = "frame without the rows that contain a null"
-head = "Drop empty rows"
+head = "Drop null rows"
 
 [entries."LazyFrame.drop_nulls".parameters.subset]
 name = "subset"
@@ -1595,7 +1595,7 @@ hint = "column in which null values are considered"
 [entries."LazyFrame.explode"]
 name = "explode"
 hint = "a row for each element of the List or Array columns"
-head = "Explode lists"
+head = "Explode columns"
 
 [entries."LazyFrame.explode".parameters.columns]
 name = "columns"
@@ -1643,7 +1643,7 @@ head = "First row"
 [entries."LazyFrame.gather"]
 name = "gather"
 hint = "rows at the given indices"
-head = "Rows at places"
+head = "Gather rows"
 
 [entries."LazyFrame.gather".parameters.indices]
 name = "indices"
@@ -1695,17 +1695,17 @@ hint = "number of rows to return"
 [entries."LazyFrame.count"]
 name = "count"
 hint = "number of non-null elements of each column"
-head = "Count values"
+head = "Count non-null values"
 
 [entries."LazyFrame.max"]
 name = "max"
 hint = "maximum value of each column"
-head = "Largest of each column"
+head = "Max of each column"
 
 [entries."LazyFrame.mean"]
 name = "mean"
 hint = "mean value of each column"
-head = "Average of each column"
+head = "Mean of each column"
 
 [entries."LazyFrame.median"]
 name = "median"
@@ -1715,12 +1715,12 @@ head = "Median of each column"
 [entries."LazyFrame.min"]
 name = "min"
 hint = "minimum value of each column"
-head = "Smallest of each column"
+head = "Min of each column"
 
 [entries."LazyFrame.null_count"]
 name = "null_count"
 hint = "number of null values in each column"
-head = "Count empty values"
+head = "Count nulls"
 
 [entries."LazyFrame.quantile"]
 name = "quantile"
@@ -1746,7 +1746,7 @@ equiprobable = "equiprobable"
 [entries."LazyFrame.std"]
 name = "std"
 hint = "standard deviation of each column"
-head = "Spread of each column"
+head = "Standard deviation of each column"
 
 [entries."LazyFrame.std".parameters.ddof]
 name = "ddof"
@@ -1755,7 +1755,7 @@ hint = "delta degrees of freedom: the divisor is N - ddof"
 [entries."LazyFrame.sum"]
 name = "sum"
 hint = "sum of each column"
-head = "Total of each column"
+head = "Sum of each column"
 
 [entries."LazyFrame.var"]
 name = "var"
@@ -1936,7 +1936,7 @@ hint = "raise an error if a column name is not in the schema"
 [entries."LazyFrame.reverse"]
 name = "reverse"
 hint = "rows in reverse order"
-head = "Reverse"
+head = "Reverse rows"
 
 [entries."LazyFrame.select"]
 name = "select"
@@ -1954,7 +1954,7 @@ hint = "more columns to select, each named by its keyword"
 [entries."LazyFrame.select_seq"]
 name = "select_seq"
 hint = "columns selected from the frame, the expressions run sequentially"
-head = "Select in order"
+head = "Select sequentially"
 
 [entries."LazyFrame.select_seq".parameters.exprs]
 name = "exprs"
@@ -1967,7 +1967,7 @@ hint = "more columns to select, each named by its keyword"
 [entries."LazyFrame.slice"]
 name = "slice"
 hint = "slice of the rows from offset"
-head = "Rows from a place"
+head = "Slice rows"
 
 [entries."LazyFrame.slice".parameters.offset]
 name = "offset"
@@ -2018,7 +2018,7 @@ hint = "number of rows to return"
 [entries."LazyFrame.top_k"]
 name = "top_k"
 hint = "the k rows with the largest values of by"
-head = "Highest rows"
+head = "Top k rows"
 
 [entries."LazyFrame.top_k".parameters.k]
 name = "k"
@@ -2035,7 +2035,7 @@ hint = "consider the k smallest of by instead of the largest"
 [entries."LazyFrame.bottom_k"]
 name = "bottom_k"
 hint = "the k rows with the smallest values of by"
-head = "Lowest rows"
+head = "Bottom k rows"
 
 [entries."LazyFrame.bottom_k".parameters.k]
 name = "k"
@@ -2052,7 +2052,7 @@ hint = "consider the k largest of by instead of the smallest"
 [entries."LazyFrame.cast"]
 name = "cast"
 hint = "columns cast to the given dtypes"
-head = "Convert columns"
+head = "Cast columns"
 
 [entries."LazyFrame.cast".parameters.dtypes]
 name = "dtypes"
@@ -2074,7 +2074,7 @@ hint = "number of rows, all null, in the cleared frame"
 [entries."LazyFrame.fill_null"]
 name = "fill_null"
 hint = "null values filled with value or by strategy"
-head = "Fill empty values"
+head = "Fill nulls"
 
 [entries."LazyFrame.fill_null".parameters.value]
 name = "value"
@@ -2191,7 +2191,7 @@ hint = "more columns to add, each named by its keyword"
 [entries."LazyFrame.with_columns_seq"]
 name = "with_columns_seq"
 hint = "columns added, the expressions run sequentially"
-head = "Add column in order"
+head = "Add column sequentially"
 
 [entries."LazyFrame.with_columns_seq".parameters.exprs]
 name = "exprs"
@@ -2204,7 +2204,7 @@ hint = "more columns to add, each named by its keyword"
 [entries."LazyFrame.with_row_index"]
 name = "with_row_index"
 hint = "row index added as the first column"
-head = "Number rows"
+head = "Add row index"
 
 [entries."LazyFrame.with_row_index".parameters.name]
 name = "name"
@@ -3041,8 +3041,8 @@ hint = "dtype of the resulting expression"
 # when the summary is written.
 
 [summary]
-no_fields = "no fields"
-fields = "{count} fields"
+no_fields = "no columns"
+fields = "{count} columns"
 sorted_by = "by {fields}"
 grouped_by = "by {fields}"
 joined_on = "{table} on {fields}"
@@ -3050,7 +3050,7 @@ pivoted_on = "on {field}"
 renamed = "{from} → {to}"
 every_column = "every column → {dtype}"
 compared = "{field} {sign} {value}"
-field = "field"
+field = "column"
 name = "name"
 value = "value"
 condition = "condition"

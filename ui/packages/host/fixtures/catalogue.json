@@ -2,11 +2,11 @@
   "families": [
     {
       "key": "steps",
-      "title": "Steps · change the table"
+      "title": "Steps · select, filter, with_columns, join"
     },
     {
       "key": "rows",
-      "title": "Rows · some rows, other rows, differences"
+      "title": "Rows · filter, gather, slice, shift, diff"
     },
     {
       "key": "order",
@@ -18,7 +18,7 @@
     },
     {
       "key": "rolling",
-      "title": "Rolling · statistics of a sliding window"
+      "title": "Rolling · rolling_mean, rolling_std, ewm_mean"
     },
     {
       "key": "arithmetic",
@@ -26,39 +26,39 @@
     },
     {
       "key": "maths",
-      "title": "Maths · roots, logarithms"
+      "title": "Maths · sqrt, cbrt, exp, log"
     },
     {
       "key": "trigonometry",
-      "title": "Trigonometry · angles"
+      "title": "Trigonometry · sin, cos, tan, arctan"
     },
     {
       "key": "rounding",
-      "title": "Rounding · places, whole numbers"
+      "title": "Rounding · round, truncate, ceil, floor"
     },
     {
       "key": "aggregate",
-      "title": "Aggregate · one value"
+      "title": "Aggregation · sum, mean, min, max, count"
     },
     {
       "key": "temporal",
-      "title": "dt · dates and times"
+      "title": "dt · year, truncate, offset_by, strftime"
     },
     {
       "key": "structs",
-      "title": "struct · the fields of a struct"
+      "title": "struct · field, rename_fields, unnest"
     },
     {
       "key": "text",
-      "title": "str · case, trim, pad, replace"
+      "title": "str · to_lowercase, strip_chars, pad_start, replace"
     },
     {
       "key": "pieces",
-      "title": "str · slice, split, join, length"
+      "title": "str · slice, split, join, len_chars"
     },
     {
       "key": "search",
-      "title": "str · find, count, extract"
+      "title": "str · find, count_matches, extract"
     },
     {
       "key": "window",
@@ -66,15 +66,15 @@
     },
     {
       "key": "grouped",
-      "title": "Grouped · filter the groups, finish the grouping"
+      "title": "Group by · having, agg"
     },
     {
       "key": "compare",
-      "title": "Comparison · true or false"
+      "title": "Comparison · eq, is_between, is_in, contains"
     },
     {
       "key": "checks",
-      "title": "Checks · NaN, infinite, repeated"
+      "title": "Checks · is_nan, is_infinite, is_duplicated, is_unique"
     },
     {
       "key": "logic",
@@ -82,19 +82,19 @@
     },
     {
       "key": "nulls",
-      "title": "Nulls · fill, drop, count"
+      "title": "Nulls · fill_null, drop_nulls, null_count"
     },
     {
       "key": "conversion",
-      "title": "Conversion · dtype, swapped values"
+      "title": "Conversion · cast, replace, str.strptime, to_physical"
     },
     {
       "key": "names",
-      "title": "Names · what a column is called"
+      "title": "Names · alias, prefix, suffix"
     },
     {
       "key": "start",
-      "title": "Start · a column or a value"
+      "title": "Functions · col, lit, int_range, sum_horizontal"
     },
     {
       "key": "condition",
@@ -14516,7 +14516,7 @@
       "family": "steps",
       "name": "bottom_k",
       "hint": "the k rows with the smallest values of by",
-      "head": "Lowest rows",
+      "head": "Bottom k rows",
       "lazy": true,
       "parameters": [
         {
@@ -14588,7 +14588,7 @@
       "family": "steps",
       "name": "cast",
       "hint": "columns cast to the given dtypes",
-      "head": "Convert columns",
+      "head": "Cast columns",
       "lazy": true,
       "parameters": [
         {
@@ -14682,7 +14682,7 @@
       "family": "steps",
       "name": "count",
       "hint": "number of non-null elements of each column",
-      "head": "Count values",
+      "head": "Count non-null values",
       "lazy": true,
       "parameters": []
     },
@@ -14772,7 +14772,7 @@
       "family": "steps",
       "name": "drop_nulls",
       "hint": "frame without the rows that contain a null",
-      "head": "Drop empty rows",
+      "head": "Drop null rows",
       "lazy": true,
       "parameters": [
         {
@@ -14801,7 +14801,7 @@
       "family": "steps",
       "name": "explode",
       "hint": "a row for each element of the List or Array columns",
-      "head": "Explode lists",
+      "head": "Explode columns",
       "lazy": true,
       "parameters": [
         {
@@ -14919,7 +14919,7 @@
       "family": "steps",
       "name": "fill_null",
       "hint": "null values filled with value or by strategy",
-      "head": "Fill empty values",
+      "head": "Fill nulls",
       "lazy": true,
       "parameters": [
         {
@@ -15104,7 +15104,7 @@
       "family": "steps",
       "name": "gather",
       "hint": "rows at the given indices",
-      "head": "Rows at places",
+      "head": "Gather rows",
       "lazy": true,
       "parameters": [
         {
@@ -15735,7 +15735,7 @@
       "family": "steps",
       "name": "max",
       "hint": "maximum value of each column",
-      "head": "Largest of each column",
+      "head": "Max of each column",
       "lazy": true,
       "parameters": []
     },
@@ -15746,7 +15746,7 @@
       "family": "steps",
       "name": "mean",
       "hint": "mean value of each column",
-      "head": "Average of each column",
+      "head": "Mean of each column",
       "lazy": true,
       "parameters": []
     },
@@ -15768,7 +15768,7 @@
       "family": "steps",
       "name": "min",
       "hint": "minimum value of each column",
-      "head": "Smallest of each column",
+      "head": "Min of each column",
       "lazy": true,
       "parameters": []
     },
@@ -15779,7 +15779,7 @@
       "family": "steps",
       "name": "null_count",
       "hint": "number of null values in each column",
-      "head": "Count empty values",
+      "head": "Count nulls",
       "lazy": true,
       "parameters": []
     },
@@ -16158,7 +16158,7 @@
       "family": "steps",
       "name": "reverse",
       "hint": "rows in reverse order",
-      "head": "Reverse",
+      "head": "Reverse rows",
       "lazy": true,
       "parameters": []
     },
@@ -16228,7 +16228,7 @@
       "family": "steps",
       "name": "select_seq",
       "hint": "columns selected from the frame, the expressions run sequentially",
-      "head": "Select in order",
+      "head": "Select sequentially",
       "lazy": true,
       "parameters": [
         {
@@ -16344,7 +16344,7 @@
       "family": "steps",
       "name": "slice",
       "hint": "slice of the rows from offset",
-      "head": "Rows from a place",
+      "head": "Slice rows",
       "lazy": true,
       "parameters": [
         {
@@ -16530,7 +16530,7 @@
       "family": "steps",
       "name": "std",
       "hint": "standard deviation of each column",
-      "head": "Spread of each column",
+      "head": "Standard deviation of each column",
       "lazy": true,
       "parameters": [
         {
@@ -16565,7 +16565,7 @@
       "family": "steps",
       "name": "sum",
       "hint": "sum of each column",
-      "head": "Total of each column",
+      "head": "Sum of each column",
       "lazy": true,
       "parameters": []
     },
@@ -16611,7 +16611,7 @@
       "family": "steps",
       "name": "top_k",
       "hint": "the k rows with the largest values of by",
-      "head": "Highest rows",
+      "head": "Top k rows",
       "lazy": true,
       "parameters": [
         {
@@ -17015,7 +17015,7 @@
       "family": "steps",
       "name": "with_columns_seq",
       "hint": "columns added, the expressions run sequentially",
-      "head": "Add column in order",
+      "head": "Add column sequentially",
       "lazy": true,
       "parameters": [
         {
@@ -17074,7 +17074,7 @@
       "family": "steps",
       "name": "with_row_index",
       "hint": "row index added as the first column",
-      "head": "Number rows",
+      "head": "Add row index",
       "lazy": true,
       "parameters": [
         {

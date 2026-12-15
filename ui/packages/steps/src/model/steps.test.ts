@@ -52,13 +52,13 @@ describe('the steps the editor offers', () => {
     ]);
     expect(plain).toHaveLength(37);
     expect(plain.slice(0, 6)).toEqual([
-      // Add column in order, Average of each column, Clear table, Convert columns, Count empty
-      // values, Count values.
+      // Add column sequentially, Add row index, Bottom k rows, Cast columns, Clear table, Count
+      // non-null values.
       'LazyFrame.with_columns_seq',
-      'LazyFrame.mean',
-      'LazyFrame.clear',
+      'LazyFrame.with_row_index',
+      'LazyFrame.bottom_k',
       'LazyFrame.cast',
-      'LazyFrame.null_count',
+      'LazyFrame.clear',
       'LazyFrame.count',
     ]);
   });
