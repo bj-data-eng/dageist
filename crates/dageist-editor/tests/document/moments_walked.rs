@@ -309,7 +309,10 @@ fn a_moment_or_a_length_of_time_of_numbers_typed_in_is_no_join_key_because_polar
             "{function} {arguments}"
         );
         assert!(
-            refusal.refusal().reason().contains("alias"),
+            refusal
+                .refusal()
+                .reason()
+                .contains("`pl.datetime` or `pl.duration` of literals only"),
             "{}",
             refusal.refusal().reason()
         );

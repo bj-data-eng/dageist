@@ -120,7 +120,7 @@ fn every_call(holidays: &Value) -> Vec<Walk> {
 fn holidays_that_are_not_a_list_of_dates_are_refused_by_their_rule_beside_any_receiver() {
     let refused = [
         (
-            "a number typed without a dtype",
+            "a literal without an explicit dtype",
             lit(json!({ "integer": 1 }), None),
         ),
         (
@@ -237,7 +237,7 @@ fn the_refusal_names_the_dtype_the_holidays_are() {
     for (walk, got) in [
         (
             is_business_day(lit(json!({ "integer": 1 }), None)),
-            "a number typed without a dtype",
+            "a literal without an explicit dtype",
         ),
         (is_business_day(field("li")), "List(Int64)"),
         (is_business_day(field("d")), "Date"),
