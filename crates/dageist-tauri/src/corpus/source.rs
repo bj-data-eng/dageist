@@ -1,9 +1,9 @@
 //! The node the corpus runs on: one table with a column of every class of dtype the tables
 //! cover, a second table of the same, and a connected value and list.
 //!
-//! The document-timing sample has five columns of three dtypes, so a chain from it reaches few of the
-//! places the engine allows an entry at. A column of every class puts every method at the places
-//! the tables have lines for.
+//! The document-timing sample has five columns of three dtypes, so an expression from it reaches
+//! few of the contexts and values the engine allows an entry after. A column of every class puts
+//! every method after the values the tables have lines for.
 
 use std::collections::BTreeSet;
 
@@ -70,8 +70,9 @@ fn table(classes: &BTreeSet<Representative>, name: fn(Representative) -> String)
     DataFrame::new(ROWS, columns).expect("columns of one length")
 }
 
-/// The classes of the columns a document that reads the table by place is given, in the order the
-/// table holds them: four, so that `first`, `last` and the places `nth` is given by default are in it.
+/// The classes of the columns a document that selects columns by index is given, in the order the
+/// table holds them: four, so that `first`, `last` and the indices `nth` is given by default are in
+/// it.
 const PLACED: [Representative; 4] = [
     Representative::Int64,
     Representative::Float64,
@@ -83,7 +84,7 @@ const PLACED: [Representative; 4] = [
 /// table, which it names by the words of [`column_of`] and [`right_column_of`].
 fn classes_named(document: &Document) -> (BTreeSet<Representative>, BTreeSet<Representative>) {
     fn in_call(call: &Call, names: &mut BTreeSet<String>) {
-        // A start that reads the table by place names no column, and needs some to read.
+        // A first call that selects columns by index names no column, and needs some to read.
         if matches!(
             call.entry_id(),
             "polars.first" | "polars.last" | "polars.nth"
@@ -171,7 +172,7 @@ pub(super) fn inputs(other: &BTreeSet<Representative>) -> Inputs {
     inputs
 }
 
-/// What the engine says of `document` without running the rows: the walk of every step, and
+/// What the engine says of `document` without execution: the walk of every step, and
 /// whether Polars accepts it.
 pub(super) fn report(document: &Document) -> dageist_editor::document::Report {
     let editor_request = RequestContext::within(std::time::Duration::from_secs(60));

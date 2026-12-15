@@ -19,7 +19,7 @@ fn frame_columns() -> Vec<String> {
 }
 
 /// The document with the step `id` added as the editor adds it: what the engine starts it with,
-/// and nothing given that it leaves to be picked.
+/// and no argument given that it leaves to be picked.
 pub(super) fn added(id: &str) -> Document {
     let columns = frame_columns();
     let tables = vec![OTHER.to_owned(), ON_COLUMNS.to_owned()];
@@ -36,7 +36,7 @@ pub(super) fn added(id: &str) -> Document {
         .unwrap_or_else(|error| panic!("{id} is not added: {error}"))
 }
 
-/// The place of the only step of `document`.
+/// The location of the only step of `document`.
 pub(super) fn step_place(document: &Document) -> Place {
     Place::of_step(0, Some(document.steps()[0].id().clone()))
 }

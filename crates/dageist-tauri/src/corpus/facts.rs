@@ -1,6 +1,6 @@
 //! What the corpus holds, read back from the documents and the reports alone: each call of each
-//! expression, with the place the walk says it stands at and what it says of it. The tests hold
-//! these against the engine's own tables, not against what the corpus was made from.
+//! expression, with the context and the value the walk says it follows and what it says of it. The
+//! tests hold these against the engine's own tables, not against what the corpus was made from.
 
 use dageist_engine_contract::{Place, Segment, Start, Value};
 use serde_json::Value as Json;
@@ -11,7 +11,7 @@ use super::documents::{Held, held_at};
 /// What a call of an expression follows, as the walk reports it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(super) enum Follows {
-    /// Nothing: the call starts the expression.
+    /// No value: the call begins the expression.
     Start,
     /// A value of this class of dtype, in this shape.
     Value { dtype: String, shape: String },
@@ -75,7 +75,7 @@ fn verdict_of(json: &Json) -> Verdict {
     }
 }
 
-/// The place a report names, in the engine's terms.
+/// The location a report names, in the engine's terms.
 fn place_of(json: &Json) -> Place {
     let index = usize::try_from(json["stepIndex"].as_u64().expect("a step")).expect("a number");
     let mut place = Place::of_step(index, None);
@@ -113,7 +113,8 @@ pub(super) fn facts(documents: &[&Reported]) -> Vec<Fact> {
                     }
                 });
                 let calls = walked["calls"].as_array().expect("calls");
-                // The walk has a call for the start, though a start that is no call has no entry.
+                // The walk has a call for what the expression begins with, though one that is no
+                // call has no entry.
                 let start = match expression.start() {
                     Start::Call(call) => Some(call),
                     Start::Input(_) | Start::Hole => None,

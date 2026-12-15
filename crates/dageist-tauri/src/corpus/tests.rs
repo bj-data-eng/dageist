@@ -98,9 +98,10 @@ fn no_sample_of_the_corpus_holds_a_number_past_3() {
                         }
                     }
                 }
-                // A flag that is given is the corpus's own for a flag: true. The table the corpus
-                // runs on is all null, so what is drawn is nulls: no value of a column is read
-                // beside it, and the connected list, which holds values, is not what it follows.
+                // A Boolean that is given is the corpus's own for a Boolean: `true`. The table the
+                // corpus runs on is all null, so what is drawn is nulls: no value of a column is
+                // read beside it, and the connected list, which holds values, is not what it
+                // follows.
                 if matches!(
                     call.argument("with_replacement"),
                     Some(Value::Flag(Some(true)))
@@ -146,7 +147,8 @@ fn held() -> &'static [Fact] {
     FACTS.get_or_init(|| facts(&documents()))
 }
 
-/// The calls of a document: its steps, and every start and link of every expression inside them.
+/// The calls of a document: its steps, and every first call and method of every expression inside
+/// them.
 fn calls_of(document: &Document) -> Vec<&Call> {
     fn in_value<'a>(value: &'a Value, found: &mut Vec<&'a Call>) {
         match value {
@@ -183,17 +185,17 @@ fn calls_of(document: &Document) -> Vec<&Call> {
     found
 }
 
-/// The methods the engine allows after a value of a shape at some place that the corpus holds at
-/// no place the walk allows them, each with why. A method the engine allows after a count of
-/// values only with an argument that meets the count is one the corpus can give no such argument
-/// of: a list of many values is refused by the rule that the values a call meets meet in count,
-/// and the argument that `is_in` is allowed is a collection imploded, which the corpus does not
-/// give; the other array of `arr.dot` and the places of `list.gather` are in the same case, a
-/// column of many values or a number that Polars refuses as no array and no list. A field
-/// read after a count of structs is the other: the values that differ are counted by `value_counts`,
-/// whose fields are the column's own name and the count, so the one name the corpus gives a field
-/// is no field of it. Renaming the fields is the third: a method added to a chain is given no names,
-/// and a struct is refused names that are not as many as its fields.
+/// The methods the engine allows after a value of a shape in some context that the corpus holds
+/// nowhere the walk allows them, each with why. A method the engine allows after a count of values
+/// only with an argument that meets the count is one the corpus can give no such argument of: a
+/// list of many values is refused by the rule that the values a call meets meet in count, and the
+/// argument that `is_in` is allowed is a collection imploded, which the corpus does not give; the
+/// other array of `arr.dot` and the indices of `list.gather` are in the same case, a column of many
+/// values or a number that Polars refuses as no array and no list. A field read after a count of
+/// structs is the other: the values that differ are counted by `value_counts`, whose fields are the
+/// column's own name and the count, so the one name the corpus gives a field is no field of it.
+/// Renaming the fields is the third: a method added to an expression is given no names, and a
+/// struct is refused names that are not as many as its fields.
 const NOT_PLACED: [(&str, &str); 7] = [
     ("Expr.arr.dot", "counted"),
     ("Expr.is_in", "counted"),
@@ -204,8 +206,8 @@ const NOT_PLACED: [(&str, &str); 7] = [
     ("Expr.struct.rename_fields", "one"),
 ];
 
-/// What the engine allows of the methods, by the entry and the word of the shape, over every place
-/// of the grid.
+/// What the engine allows of the methods, by the entry and the word of the shape, over every
+/// context and value of the grid.
 fn allowed_methods() -> BTreeSet<(&'static str, &'static str)> {
     let grid = grid();
     let mut found = BTreeSet::new();
@@ -378,7 +380,7 @@ fn every_kind_of_start_the_census_lists_is_held() {
         .expect("starts")
         .iter()
         .collect();
-    // Which starts of the corpus's documents there are, in the census's words.
+    // What the expressions of the corpus's documents begin with, in the census's words.
     let mut found: HashSet<String> = HashSet::new();
     for held in documents() {
         starts_of(&held.model, &mut found);
@@ -396,7 +398,7 @@ fn every_kind_of_start_the_census_lists_is_held() {
     }
 }
 
-/// Notes how each chain of `document` starts, in the census's words.
+/// Notes what each expression of `document` begins with, in the census's words.
 fn starts_of(document: &Document, found: &mut HashSet<String>) {
     fn in_value(value: &Value, found: &mut HashSet<String>) {
         match value {
@@ -482,11 +484,11 @@ fn the_corpus_holds_each_outcome_of_a_step_each_state_of_its_rows_and_each_cause
     assert_eq!(rows, words("rowsStates"));
 }
 
-/// The rules that no document of the corpus is refused by, each with why. The offers at a place
-/// give a call three rules and the walk the others the corpus meets, among them those of a pattern,
-/// a duration, a time zone, a range, a join's keys, a window given a count of values, a replacement
-/// and two moments of different zones, for each of which a document is made by editing one that is
-/// allowed. These are the rest.
+/// The rules that no document of the corpus is refused by, each with why. The offers give a call
+/// three rules where it stands and the walk the others the corpus meets, among them those of a
+/// pattern, a duration, a time zone, a range, a join's keys, a window given a count of values, a
+/// replacement and two `Datetime`s of different time zones, for each of which a document is made by
+/// editing one that is allowed. These are the rest.
 const NOT_HELD: &[(&str, &str)] = &[
     (
         "column-place-is-in-the-table",
@@ -673,7 +675,8 @@ fn rules_in(json: &Json, found: &mut BTreeSet<String>) {
 #[test]
 fn the_corpus_holds_a_refusal_by_each_rule_and_each_stage_of_polars_the_tables_give() {
     let grid = grid();
-    // Every refusal the tables give a call at a place of the grid, by its source.
+    // Every refusal the tables give a call in a context and after a value of the grid, by its
+    // source.
     let mut given: BTreeSet<String> = BTreeSet::new();
     for context in 0..grid.contexts.len() {
         for after in 0..grid.afters.len() {
@@ -696,8 +699,9 @@ fn the_corpus_holds_a_refusal_by_each_rule_and_each_stage_of_polars_the_tables_g
         .filter(|source| !held_refusals.contains(*source))
         .collect();
     assert_eq!(unheld, Vec::<&String>::new());
-    // The stage of a table that ran on no rows refuses no call at a place: what Polars refuses
-    // only there it refuses at the schema or on the rows of the other tables as well.
+    // The stage of a table that ran on no rows refuses no call where it stands: what Polars
+    // refuses only there it refuses at schema resolution or at execution on the other tables as
+    // well.
     for stage in [Stage::Schema, Stage::Rows] {
         assert!(
             given.contains(&format!("polars {}", stage.name())),
@@ -890,7 +894,7 @@ fn every_document_writes_as_text_that_reads_back_as_the_same_document() {
 
 #[test]
 fn the_snapshot_is_what_the_host_reports() {
-    // What the node is connected to, which the starts that are inputs name.
+    // What the node is connected to, which the expressions that begin with an input name.
     let inputs = serde_json::to_value(
         crate::node::inputs_view(
             &super::source::inputs(&Representative::ALL.into_iter().collect()),

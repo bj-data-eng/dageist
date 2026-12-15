@@ -1,5 +1,6 @@
-//! What the engine says of every entry at every place: the offers of all 45 contexts, each at
-//! nothing, at every class of dtype in each shape, and at each state of a condition.
+//! What the engine says of every entry in every context after everything it can follow: the
+//! offers of all 45 contexts, each at the beginning of an expression, after every class of dtype
+//! in each shape, and after each state of a condition.
 //!
 //! The corpus plans from it, which is the engine's own answer, and its tests hold the corpus
 //! against it. Asking the engine for it takes a while, so it is asked once for the whole test
@@ -13,7 +14,7 @@ use dageist_editor::allowed::{self, After, ConditionState, OfferPlace};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{RefusalSource, RequestContext};
 
-/// What the engine says of one entry at one place.
+/// What the engine says of one entry in one context, after one of the grid's `afters`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Cell {
     /// It may stand there, and gives this class of dtype where the tables know it, in this shape.
@@ -27,11 +28,11 @@ pub(super) enum Cell {
     Refused(RefusalSource),
 }
 
-/// The offers at every place.
+/// The offers in every context, after each of `afters`.
 pub(super) struct Grid {
     /// Every context, as the tables list them.
     pub contexts: Vec<Context>,
-    /// Every kind of what an expression may have.
+    /// Every `After`: what an expression may have so far.
     pub afters: Vec<After>,
     /// The entries that stand in an expression, in the catalogue's order.
     pub entries: Vec<&'static Entry>,
@@ -40,8 +41,8 @@ pub(super) struct Grid {
 }
 
 impl Grid {
-    /// What the engine says of the entry numbered `entry` at the `after`th kind of the `context`th
-    /// context.
+    /// What the engine says of the entry numbered `entry` after the `after`th of `afters`, in the
+    /// `context`th context.
     pub(super) fn cell(&self, context: usize, after: usize, entry: usize) -> Cell {
         self.cells[context][after][entry]
     }
@@ -54,7 +55,7 @@ impl Grid {
             .expect("every context is in the grid")
     }
 
-    /// The number of the kind `after`.
+    /// The index of `after` in `afters`.
     pub(super) fn after_at(&self, after: After) -> usize {
         self.afters
             .iter()
@@ -71,7 +72,7 @@ impl Grid {
     }
 }
 
-/// Every kind of what an expression may have, in the order the grid is written in.
+/// Every `After`, in the order the grid is written in.
 fn afters() -> Vec<After> {
     let mut afters = vec![After::Start];
     for dtype in Representative::ALL {
@@ -83,7 +84,7 @@ fn afters() -> Vec<After> {
     afters
 }
 
-/// What the engine says at every place of `context`.
+/// What the engine says in `context` after each of `afters`.
 fn row(context: Context, afters: &[After]) -> Vec<Vec<Cell>> {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
@@ -136,7 +137,7 @@ fn build() -> Grid {
     }
 }
 
-/// The offers at every place, asked once.
+/// The offers in every context after each `After`, asked once.
 pub(super) fn grid() -> &'static Grid {
     static GRID: OnceLock<Grid> = OnceLock::new();
     GRID.get_or_init(build)

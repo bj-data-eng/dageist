@@ -1,5 +1,5 @@
-//! The documents of chains: each entry that stands in an expression, at each kind of place it
-//! stands at, and each kind of start.
+//! The documents of expressions: each entry that stands in an expression, in each context and
+//! after each kind of value it stands after, and each way an expression begins.
 
 use dageist_editor::document::{checked_expression, field_start};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -17,7 +17,7 @@ use super::parameters::{given_parameters, with_all_parameters};
 use super::reach::{Plan, reach};
 use super::source::{LIST, VALUE, column_of};
 
-/// The class a place is of, where it is of a value.
+/// The class of dtype of what a call follows, where it follows a value.
 fn class_of(after: After) -> Representative {
     match after {
         After::Value { dtype, .. } => dtype,
@@ -25,7 +25,8 @@ fn class_of(after: After) -> Representative {
     }
 }
 
-/// What the corpus plans from: the engine's offers, and the places each context reaches.
+/// What the corpus plans from: the engine's offers, and the classes and shapes each context
+/// reaches.
 pub(super) struct Planner<'a> {
     pub grid: &'a Grid,
     reached: BTreeMap<usize, HashMap<(Representative, Shape), Plan>>,
@@ -39,7 +40,7 @@ impl<'a> Planner<'a> {
         }
     }
 
-    /// The places of the `context`th context a chain can be brought to.
+    /// The classes and shapes an expression in the `context`th context can be brought to.
     pub(super) fn reach(&mut self, context: usize) -> &HashMap<(Representative, Shape), Plan> {
         let grid = self.grid;
         self.reached
@@ -47,7 +48,7 @@ impl<'a> Planner<'a> {
             .or_insert_with(|| reach(grid, grid.contexts[context]))
     }
 
-    /// The document that holds the chain of `plan` in `context`, and where the chain is.
+    /// The document that holds the expression of `plan` in `context`, and its location.
     pub(super) fn chain(&self, context: Context, plan: &Plan) -> (Document, Place) {
         let hosted = host_in(context, plan.root);
         let start = source_of(context.outer(), plan.root);
@@ -65,9 +66,9 @@ impl<'a> Planner<'a> {
         (document, hosted.at)
     }
 
-    /// The places, in the order of the grid, where the engine allows the entry numbered `entry`
-    /// after a value of `shape` that a chain can be brought to: first those where an expression
-    /// may end at it, then the others, at most `most` of each: the context, the class.
+    /// The contexts and classes, in the order of the grid, where the engine allows the entry
+    /// numbered `entry` after a value of `shape` that an expression can be brought to: first those
+    /// where an expression may end at it, then the others, at most `most` of each.
     pub(super) fn places(
         &mut self,
         entry: usize,
@@ -104,7 +105,7 @@ fn context_words(context: Context) -> String {
     context.name()
 }
 
-/// The document where the function `id` starts the chain in the `context`th context.
+/// The document where the function `id` begins the expression in the `context`th context.
 fn function_starts(planner: &Planner<'_>, id: &'static str, context: usize) -> Case {
     let found = planner.grid.contexts[context];
     let hosted = host_in(found, Representative::Int64);
@@ -115,30 +116,30 @@ fn function_starts(planner: &Planner<'_>, id: &'static str, context: usize) -> C
     }
 }
 
-/// The first context in which the engine allows the entry numbered `entry` to start a chain.
+/// The first context in which the engine allows the entry numbered `entry` to begin an expression.
 fn first_start(grid: &Grid, entry: usize) -> Option<usize> {
     let start = grid.after_at(After::Start);
     (0..grid.contexts.len())
         .find(|context| matches!(grid.cell(*context, start, entry), Cell::Allowed { .. }))
 }
 
-/// How many places a method is tried at, of each of the two kinds, before the walk is taken to
-/// disagree with the tables everywhere.
+/// How many contexts and classes a method is tried in, of each of the two kinds, before the walk
+/// is taken to disagree with the tables everywhere.
 const PLACES_TRIED: usize = 8;
 
-/// How many methods a chain of the corpus has at most besides the one it is made for.
+/// How many methods an expression of the corpus has at most besides the one it is made for.
 const MOST_LINKS: usize = 7;
 
-/// What a chain of methods was made of: its context, where it starts, and each method with the
-/// place it stands at.
+/// What an expression of methods was made of: its context, the class of the column it begins
+/// from, and each method with what it follows.
 struct Made {
     context: usize,
     root: Representative,
     links: Vec<(&'static str, After)>,
 }
 
-/// Which methods the walk says may stand where a chain puts them, by the entry and the shape of
-/// the value it follows.
+/// Which methods the walk says may stand where an expression puts them, by the entry and the
+/// shape of the value it follows.
 type Covered = HashSet<(&'static str, Shape)>;
 
 /// What the documents hold so far: the methods that the walk allows at a shape of value, and the
@@ -156,7 +157,7 @@ fn needs_arguments(entry: &dageist_catalog::Entry) -> bool {
     })
 }
 
-/// The shape a place is of, where it is a value.
+/// The shape of what a call follows, where it follows a value.
 fn shape_of(after: After) -> Option<Shape> {
     match after {
         After::Value { shape, .. } => Some(shape),
@@ -164,8 +165,8 @@ fn shape_of(after: After) -> Option<Shape> {
     }
 }
 
-/// The chain that holds the method `target` at a place after a value of `class` and `shape` in
-/// the `context`th context, and as many methods after it as the engine allows and no chain has
+/// The expression that holds the method `target` after a value of `class` and `shape` in the
+/// `context`th context, and as many methods after it as the engine allows and no expression has
 /// held yet, up to [`MOST_LINKS`].
 fn long_chain(
     planner: &mut Planner<'_>,
@@ -209,14 +210,14 @@ fn long_chain(
         // streaming engine once a method takes a value out of each list, on the all-null columns
         // the corpus runs on, though the walk allows it: any reduction of them panics at the check
         // of the dtype of its values, or at an `Option::unwrap` (a Polars bug candidate, #292). The
-        // chain ends at that method.
+        // expression ends at that method.
         if links.iter().any(|(link, _)| *link == "Expr.list.diff")
             && !gives_class.name().starts_with("List")
             && !gives_class.name().starts_with("Array")
         {
             break;
         }
-        // The next method: the first the engine allows here that no chain holds yet.
+        // The next method: the first the engine allows here that no expression holds yet.
         let at = planner.grid.after_at(after);
         next = (0..planner.grid.entries.len()).find(|candidate| {
             let held = planner.grid.entries[*candidate];
@@ -250,8 +251,8 @@ fn made_document(planner: &Planner<'_>, made: &Made) -> (Document, Place) {
 }
 
 /// The documents of every entry that stands in an expression: each method after each shape of
-/// value that the engine allows it after and a chain can be brought to, in chains that hold as
-/// many methods as they can; each function where it starts a chain.
+/// value that the engine allows it after and an expression can be brought to, in expressions that
+/// hold as many methods as they can; each function where it begins an expression.
 pub(super) fn entry_cases(
     planner: &mut Planner<'_>,
     only: Option<&str>,
@@ -280,7 +281,7 @@ pub(super) fn entry_cases(
                         let (document, at) = made_document(planner, &made);
                         let document = filled(&document);
                         let held = standings(&document, &made);
-                        // The method the chain is for stands where the walk says it does.
+                        // The method the expression is for stands where the walk says it does.
                         let allows =
                             made.links
                                 .iter()
@@ -311,7 +312,7 @@ pub(super) fn entry_cases(
                         &mut coverage.parameters,
                     );
                     // What a parameter given to a method does to what follows it is the walk's to
-                    // say, so what the chain holds is read from the finished document.
+                    // say, so what the expression holds is read from the finished document.
                     for ((link, _), (follows, allowed)) in
                         made.links.iter().zip(standings(&document, &made))
                     {
@@ -402,7 +403,7 @@ fn standings(document: &Document, made: &Made) -> Vec<(Option<Shape>, bool)> {
     let Some(step) = reported.steps().first() else {
         return vec![(None, false); made.links.len()];
     };
-    // The chain is the expression whose walk has the most calls: its arguments are walked too.
+    // The expression made is the one whose walk has the most calls: its arguments are walked too.
     let walked = step
         .walk()
         .expressions()
@@ -431,9 +432,9 @@ fn allowed_links(document: &Document, made: &Made) -> Vec<bool> {
         .collect()
 }
 
-/// The documents of the kinds of start besides a function: a field, a connected value or list,
-/// a number, text or flag typed in, and nothing picked yet; each alone, and with a method after
-/// it where the engine allows one.
+/// The documents of the ways an expression begins besides a function: a column, a connected value
+/// or list, an integer, float, string or Boolean literal, and an expression still to be picked;
+/// each alone, and with a method after it where the engine allows one.
 pub(super) fn start_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     let select = Context::step(Outer::Select);
     let context = planner.grid.context_at(select);
@@ -540,7 +541,7 @@ pub(super) fn start_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             });
         }
     }
-    // Nothing picked yet: the step is incomplete, and nothing follows.
+    // An expression still to be picked: the step is incomplete, and no method follows.
     cases.push(Case {
         name: "nothing picked to start the chain".to_owned(),
         document: hosted.document.clone(),
@@ -548,12 +549,12 @@ pub(super) fn start_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     cases
 }
 
-/// The start that is a call of `polars.lit` that holds `value`.
+/// The first call `polars.lit` of an expression, holding the literal `value`.
 fn typed(value: Value) -> Start {
     Start::Call(call("polars.lit", vec![("value", value)]))
 }
 
-/// The documents of conditions: a `when` with every link of a condition the catalogue has, in
+/// The documents of conditions: a `when` with every call of a condition the catalogue has, in
 /// the order they come to, and a condition that ends and is followed by a method.
 pub(super) fn condition_cases(planner: &Planner<'_>) -> Vec<Case> {
     let select = Context::step(Outer::Select);
@@ -586,7 +587,7 @@ pub(super) fn condition_cases(planner: &Planner<'_>) -> Vec<Case> {
             .set_argument(&hosted.at, Value::Expression(expression))
             .expect("the condition is put in the step")
     };
-    // Every parameter the engine offers of the `when` and of the links that start a further case.
+    // Every parameter the engine offers of the `when` and of the calls that begin a further case.
     let every_parameter = |document: Document| {
         let mut document = with_all_parameters(
             &document,
@@ -647,7 +648,7 @@ fn first_method(grid: &Grid, context: Context, after: After) -> Option<&'static 
         .map(|(_, entry)| entry.id().as_str())
 }
 
-/// One document for each context: the chain starts there and goes no further, so that every
+/// One document for each context: the expression begins there and has no method, so that every
 /// position that holds an expression, and every way inside one, has a document of its own.
 pub(super) fn context_cases(planner: &Planner<'_>) -> Vec<Case> {
     planner
@@ -666,14 +667,14 @@ pub(super) fn context_cases(planner: &Planner<'_>) -> Vec<Case> {
         .collect()
 }
 
-/// How many places a method is tried at in a context before the walk is taken to disagree with
-/// the tables there.
+/// How many classes and shapes a method is tried after in a context before the walk is taken to
+/// disagree with the tables there.
 const TRIED_IN_A_CONTEXT: usize = 12;
 
-/// One chain that holds a method in each context but a select's own, which holds all of them: the
-/// first method that needs nothing given that the engine allows there after a value of a class
-/// and shape that a chain can be brought to, and that the walk of the document allows too. A
-/// context in which the engine allows no method has none.
+/// One expression that holds a method in each context but a select's own, which holds all of
+/// them: the first method that needs no argument that the engine allows there after a value of a
+/// class and shape that an expression can be brought to, and that the walk of the document allows
+/// too. A context in which the engine allows no method has none.
 pub(super) fn context_method_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     let grid = planner.grid;
     let select = grid.context_at(Context::step(Outer::Select));
@@ -735,7 +736,7 @@ pub(super) fn context_method_cases(planner: &mut Planner<'_>) -> Vec<Case> {
 }
 
 /// The documents that give an entry the parameters no chain has given it: the method after a
-/// value it is allowed after, or the function that starts a chain, with every parameter the
+/// value it is allowed after, or the function that begins an expression, with every parameter the
 /// engine offers.
 pub(super) fn parameter_cases(planner: &mut Planner<'_>, coverage: &mut Coverage) -> Vec<Case> {
     let mut cases = Vec::new();
@@ -769,7 +770,8 @@ pub(super) fn parameter_cases(planner: &mut Planner<'_>, coverage: &mut Coverage
                     class,
                     shape,
                 );
-                // Only the method itself: what follows it in a long chain is not what is asked.
+                // Only the method itself: what follows it in a long expression is not what is
+                // asked.
                 let made = Made {
                     links: made
                         .links

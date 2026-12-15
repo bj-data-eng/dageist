@@ -47,9 +47,9 @@ pub(super) fn sample(kind: Kind, outer: Outer) -> Value {
 
 /// The argument for `parameter`, one of its kind, in the shape it holds them.
 pub(super) fn sample_for(parameter: &Parameter, outer: Outer) -> Value {
-    // A cut of an array made as an array panics in Polars where a row holds no array, as every
-    // row of the tables does: the cuts that make an array are held to Polars by the grids of the
-    // lists, and the corpus gives the flag as the cut that makes a list.
+    // A head, slice or tail of an `Array` with `as_array` set panics in Polars where a row holds
+    // no array, as every row of the tables does: the forms that give an `Array` are held to
+    // Polars by the grids of the lists, and the corpus sets `as_array` to give a `List`.
     if parameter.name() == "as_array" {
         return Value::Flag(Some(false));
     }
@@ -57,7 +57,8 @@ pub(super) fn sample_for(parameter: &Parameter, outer: Outer) -> Value {
     if parameter.name() == "json_path" {
         return Value::String("$.a".to_owned());
     }
-    // The new names of the two fields of the struct the tables measure, or of its first two places.
+    // The new names of the two fields of the struct the tables measure, or of a list's first two
+    // elements.
     if parameter.kind() == Kind::Value(ValueType::String)
         && parameter.shape() == Shape::Many
         && matches!(parameter.name(), "names" | "fields")
@@ -74,7 +75,7 @@ pub(super) fn sample_for(parameter: &Parameter, outer: Outer) -> Value {
     }
 }
 
-/// Whether `value` is an expression with nothing picked, or a list of them.
+/// Whether `value` is an expression still to be picked, or a list of them.
 fn is_unpicked(value: &Value) -> bool {
     match value {
         Value::Expression(expression) => {
@@ -108,7 +109,7 @@ pub(super) fn with_required(document: &Document, place: &Place, outer: Outer) ->
                 Value::Many(vec![one])
             }
         } else if call.entry_id() == "Expr.str.strptime" && parameter.name() == "dtype" {
-            // `strptime` makes a date, a moment or a time of day, and refuses any other dtype.
+            // `strptime` makes a `Date`, a `Datetime` or a `Time`, and refuses any other dtype.
             Value::Dtype(DocumentDtype::parse("Date", TimeZonePolicy::Validate).expect("a dtype"))
         } else {
             sample_for(parameter, outer)
@@ -138,13 +139,13 @@ pub(super) fn give(document: &Document, place: &Place, parameter: &str, value: V
 /// What an argument still to be picked is given, in the order the choices are tried.
 #[derive(Debug, Clone, Copy)]
 enum Fill {
-    /// A field of a class the tables allow for the parameter after the value the call follows.
+    /// A column of a class the tables allow for the parameter after the value the call follows.
     Argument,
-    /// The same number or text on every row.
+    /// A literal: the same integer, float or string on every row.
     Literal(&'static Literal),
-    /// A field of a class.
+    /// A column of a class.
     Field(Representative),
-    /// The first value of a field of a class, which is one value.
+    /// The first value of a column of a class, which is one value.
     First(Representative),
 }
 
@@ -152,7 +153,7 @@ const WHOLE: Literal = Literal::Integer(1);
 const FRACTION: Literal = Literal::Float(0.5);
 
 fn fills() -> Vec<Fill> {
-    // `Literal::String` owns its text, so it is written where it is used.
+    // `Literal::String` owns its string, so it is written where it is used.
     vec![
         Fill::Argument,
         Fill::Literal(&WHOLE),
@@ -241,7 +242,7 @@ fn value_of(
     }
 }
 
-/// The expression parameters of the call at `place` that nothing is picked for.
+/// The expression parameters of the call at `place` that are still to be picked.
 fn unpicked(document: &Document, place: &Place) -> Vec<&'static Parameter> {
     let call = call_at(document, place);
     entry(call.entry_id())
@@ -253,7 +254,7 @@ fn unpicked(document: &Document, place: &Place) -> Vec<&'static Parameter> {
 }
 
 /// Whether the engine's walk says the call numbered `index` of the expression at `expression`
-/// may stand where it does, counting the start as the first.
+/// may stand where it does, counting the expression's first call as the first.
 fn is_allowed(document: &Document, expression: &Place, index: usize) -> bool {
     let reported = report(document);
     reported
@@ -277,7 +278,7 @@ fn is_allowed(document: &Document, expression: &Place, index: usize) -> bool {
 
 /// The document with the arguments of the call at `place` that are still to be picked given
 /// expressions that the walk allows the call with, where some are. The call is the `index`th of
-/// the expression at `expression`, counting its start as the first. `receiver` is the class of
+/// the expression at `expression`, counting its first call as the first. `receiver` is the class of
 /// the value it follows.
 pub(super) fn settle(
     document: &Document,

@@ -1,5 +1,5 @@
 //! The documents the engine refuses: each cause a step can be refused for, and each refusal the
-//! tables give a call at a place that a chain can be brought to.
+//! tables give a call in a context and after a value that an expression can be brought to.
 
 use dageist_catalog::Applies;
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
@@ -18,9 +18,10 @@ use super::documents::{
 use super::grid::Cell;
 use super::source::{OTHER, column_of, right_column_of};
 
-/// The documents of the causes that no call at a place gives: a table that is not connected, an
-/// input that is no value or list, a step with something still to be picked, one that Polars accepts
-/// and cannot run on the rows, and the step that follows each step that is refused or fails.
+/// The documents of the causes that no call gives where it stands: a table that is not connected,
+/// an input that is no value or list, a step with something still to be picked, one that Polars
+/// accepts at schema resolution and fails on at execution, and the step that follows each step
+/// that is refused or fails.
 pub(super) fn cause_cases() -> Vec<Case> {
     let whole = column_of(Representative::Int64);
     let unknown_table = one_step(
@@ -31,7 +32,7 @@ pub(super) fn cause_cases() -> Vec<Case> {
             ("right_on", Value::Many(vec![field(&whole)])),
         ],
     );
-    // The connected table is no value or list, so an expression cannot start from it.
+    // The connected table is no value or list, so an expression cannot begin with it.
     let unknown_input = one_step(
         "LazyFrame.select",
         vec![(
@@ -41,10 +42,10 @@ pub(super) fn cause_cases() -> Vec<Case> {
             )]),
         )],
     );
-    // Polars accepts whole numbers raised to a power below nothing when it works out the schema, and
-    // cannot run it on the rows, for it takes the exponent as an unsigned number: no table says so,
-    // and the steps after it are not counted. A step that takes every 0th row is refused by a rule
-    // and is no such step.
+    // Polars accepts an integer raised to a negative power at schema resolution, and fails on it at
+    // execution, for it takes the exponent as an unsigned integer: no table says so, and the steps
+    // after it are not counted. A step that takes every 0th row is refused by a rule and is no such
+    // step.
     let below_nothing = checked_expression(
         Start::Call(call("polars.lit", vec![("value", Value::Integer(-1))])),
         vec![],
@@ -111,7 +112,7 @@ pub(super) fn cause_cases() -> Vec<Case> {
     cases
 }
 
-/// A document of one `select` of the expression `start`, followed by the calls `links`.
+/// A document of one `select` of the expression `start`, followed by the methods `links`.
 fn selected(start: Call, links: Vec<Call>) -> Document {
     let expression = checked_expression(Start::Call(start), links).expect("a chain");
     one_step(
@@ -120,10 +121,10 @@ fn selected(start: Call, links: Vec<Call>) -> Document {
     )
 }
 
-/// The documents of a list typed in, one that Python's constructor of a series reads and those it
-/// refuses whatever the values: elements of a kind it does not read as one, a dtype of one value given to the list, and
-/// elements of a kind the dtype given does not read. The engine's own tables say none of them: no
-/// call at a place is refused for the list, so the refusal is made by hand.
+/// The documents of a list literal, one that Python's `Series` constructor accepts and those it
+/// refuses whatever the values: elements with no common dtype, the dtype of one value given to the
+/// list, and elements the dtype given does not hold. The engine's own tables say none of them: no
+/// call is refused where it stands for the list, so the refusal is made by hand.
 fn typed_list_cases() -> Vec<Case> {
     let lit = |items: Vec<Value>, dtype: Option<&str>| {
         let mut given = vec![Given::new("value", Value::Many(items))];
@@ -156,8 +157,9 @@ fn typed_list_cases() -> Vec<Case> {
     ]
 }
 
-/// The document of a week mask of seven days that are all off, which Polars refuses when it collects
-/// the rows, on a table with rows or none, and which no call at a place gives, for the tables measure the mask at its default.
+/// The document of a week mask of seven days that are all `False`, which Polars refuses at
+/// execution, on a table with rows or with none, and which no call gives where it stands, for the
+/// tables measure the mask at its default.
 fn week_mask_cases() -> Vec<Case> {
     let date = column_of(Representative::Date);
     let start = call("polars.col", vec![("name", Value::Columns(vec![date]))]);
@@ -174,8 +176,9 @@ fn week_mask_cases() -> Vec<Case> {
     }]
 }
 
-/// The documents of keys and flags that Python refuses before it asks Polars. No call at a place
-/// gives them: the tables measure the flags at their default and a ranking by one key.
+/// The documents of keys and Boolean parameters that Python refuses before it asks Polars. No call
+/// gives them where it stands: the tables measure the Boolean parameters at their default and a
+/// ranking by one key.
 fn key_cases() -> Vec<Case> {
     let integer = column_of(Representative::Int64);
     let key = || {
@@ -224,11 +227,12 @@ fn key_cases() -> Vec<Case> {
     ]
 }
 
-/// The documents of a unique and a fill that Python refuses before it asks Polars, or Polars refuses
-/// when it collects the rows, whatever they are: a unique given a list of no key and one given a key
-/// that is a number written alone, a fill given a value and a strategy, neither, and a limit beside a
-/// value, and a shift of a struct filled with a number. No call at a place gives them: the tables
-/// measure a step by its options and not by the keys, the value or the fill it is given.
+/// The documents of a unique and a fill that Python refuses before it asks Polars, or Polars
+/// refuses at execution, whatever they are: a unique given a list of no key and one
+/// given a key that is a number written alone, a fill given a value and a strategy, neither, and a
+/// limit beside a value, and a shift of a struct filled with a number. No call gives them where it
+/// stands: the tables measure a step by its options and not by the keys, the value or the fill it
+/// is given.
 fn unique_cases() -> Vec<Case> {
     let number = || {
         Value::Expression(
@@ -322,12 +326,12 @@ fn unique_cases() -> Vec<Case> {
     ]
 }
 
-/// The documents of the steps that turn the elements of a list into rows, the fields of a struct into
-/// columns and columns into rows, that Polars refuses when it plans or runs them whatever the rows: an
-/// explode of no column and of a column that is no list or array, an unnest of a column that is no struct and of a
-/// struct whose field meets the name of a column the step keeps, and an unpivot that names a column
-/// of the table, and a gather whose places are the text of a column. No call at a place gives them: the
-/// tables measure no step by the columns it names.
+/// The documents of the steps that turn the elements of a list into rows, the fields of a struct
+/// into columns and columns into rows, that Polars refuses at schema resolution or execution
+/// whatever the rows: an explode of no column and of a column that is no list or array, an unnest
+/// of a column that is no struct and of a struct whose field meets the name of a column the step
+/// keeps, and an unpivot that names a column of the table, and a gather whose indices are a string
+/// column. No call gives them where it stands: the tables measure no step by the columns it names.
 fn reshape_cases() -> Vec<Case> {
     let whole = column_of(Representative::Int64);
     let struct_column = column_of(Representative::Struct);
@@ -400,9 +404,9 @@ fn reshape_cases() -> Vec<Case> {
     ]
 }
 
-/// The document of holidays that are a date and not a list of dates, which Polars refuses when it
-/// works out the schema and which no call at a place gives, for the tables measure the holidays at
-/// their default.
+/// The document of holidays that are a date and not a list of dates, which Polars refuses at schema
+/// resolution and which no call gives where it stands, for the tables measure the holidays at their
+/// default.
 fn holidays_cases() -> Vec<Case> {
     let date = column_of(Representative::Date);
     let start = call(
@@ -427,12 +431,12 @@ fn holidays_cases() -> Vec<Case> {
     }]
 }
 
-/// How many places a refusal is tried at before it is given up.
+/// How many contexts and classes a refusal is tried in before it is given up.
 const TRIES: usize = 12;
 
-/// The documents of the refusals the tables give a call: the first place, in the order of the
-/// grid, where a chain can be brought to and the walk gives the call the same refusal, for each
-/// rule and each stage of Polars that refuses one.
+/// The documents of the refusals the tables give a call: the first context and class, in the order
+/// of the grid, that an expression can be brought to and where the walk gives the call the same
+/// refusal, for each rule and each stage of Polars that refuses one.
 pub(super) fn call_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     let grid = planner.grid;
     let mut sources: Vec<RefusalSource> = Vec::new();
@@ -518,7 +522,7 @@ pub(super) fn call_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     cases
 }
 
-/// The documents of the refusals the tables give a function at the start of a chain: the first
+/// The documents of the refusals the tables give a function that begins an expression: the first
 /// context, in the order of the grid, where the walk gives the function the same refusal, for each
 /// source not held yet.
 fn start_cases(planner: &Planner<'_>, done: &mut Vec<RefusalSource>) -> Vec<Case> {
@@ -588,9 +592,9 @@ fn refused_the_same(document: &Document, index: usize, source: RefusalSource) ->
 }
 
 /// A method of a select that the tables allow, given arguments that a rule of the walk, not of the
-/// offers at a place, refuses: the chain brought to a value of `class` and `shape`, then `id`, with
-/// each of `arguments` set on it. It gives the document, where the chain is and how many methods the
-/// chain has.
+/// offers where it stands, refuses: the expression brought to a value of `class` and `shape`, then
+/// `id`, with each of `arguments` set on it. It gives the document, the expression's location and
+/// how many methods the expression has.
 fn method_chain(
     planner: &mut Planner<'_>,
     class: Representative,
@@ -640,16 +644,16 @@ fn method_given(
     method_chain(planner, class, shape, id, arguments).0
 }
 
-/// The expression of a number or text typed in.
+/// The expression of a literal.
 fn typed(literal: &Literal) -> Value {
     Value::Expression(literal_expression(literal).expect("a literal"))
 }
 
-/// The documents refused by a rule that the walk applies to what a call is given or to the keys of a
-/// join, which the offers at a place do not give a call: a pattern, a duration and a time zone that
-/// are not valid, a range that cannot be made, a text padded with zeros to a width the engine does not hold, a
-/// key that is no elementwise, two pairs of keys named alike, a window given a count of values, and
-/// a value looked up in a column of its own dtype.
+/// The documents refused by a rule that the walk applies to what a call is given or to the keys of
+/// a join, which the offers do not give a call where it stands: a pattern, a duration and a time
+/// zone that are not valid, a range that cannot be made, a string padded with zeros to a width the
+/// engine does not hold, a key that is no elementwise, two pairs of keys named alike, a window
+/// given a count of values, and a value looked up in a column of its own dtype.
 pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     let whole = column_of(Representative::Int64);
     let text = |words: &str| typed(&Literal::String(words.to_owned()));
@@ -724,8 +728,8 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         ),
     });
 
-    // A moment of one zone beside one of another: a column of a zone, moved to another, compared
-    // with the column of the first.
+    // A `Datetime` of one time zone beside one of another: a column of a zone, moved to another,
+    // compared with the column of the first.
     let (moved, at, methods) = method_chain(
         planner,
         Representative::DatetimeZoned,
@@ -761,7 +765,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         document: filled(&zoned),
     });
 
-    // A range with a step of nothing cannot be made.
+    // A range with a step of zero cannot be made.
     let hosted = host_in(Context::step(Outer::Select), Representative::Int64);
     let range = with_start(
         &hosted.document,
@@ -783,7 +787,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         document: filled(&range),
     });
 
-    // A text padded with zeros to more characters than Polars writes, which it panics on.
+    // A string padded with zeros to more characters than Polars writes, which it panics on.
     cases.push(Case {
         name: "a text padded with zeros to a width the engine does not hold".to_owned(),
         document: method_given(
@@ -856,7 +860,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             &format!("{},{finishing}", having(&column(&boolean, ""))),
         )),
     });
-    // Text is no value Polars casts to a Boolean to keep a group.
+    // A string is no value Polars casts to a Boolean to keep a group.
     let first = r#"{"entry":"Expr.first","arguments":{}}"#;
     cases.push(Case {
         name: "a having that gives text".to_owned(),

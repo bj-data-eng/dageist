@@ -1,7 +1,7 @@
-//! Which places a chain can be brought to, and by which methods: the engine's offers read as a
-//! graph. A chain starts from a field of the class of dtype it is for, or from `element` in a
-//! pivot, and each method the engine allows after a value of one class and shape and says gives
-//! another is an edge to it.
+//! Which classes and shapes an expression can be brought to, and by which methods: the engine's
+//! offers taken as a graph. An expression begins with a column of the class of dtype it is for, or
+//! with `element` in a pivot, and each method the engine allows after a value of one class and
+//! shape and says gives another is an edge to it.
 
 use std::collections::{HashMap, VecDeque};
 
@@ -11,17 +11,17 @@ use dageist_editor::allowed::After;
 
 use super::grid::{Cell, Grid};
 
-/// What a chain is made of to stand after a value: where it starts, and the methods that follow,
-/// each with what it follows.
+/// What an expression is made of to stand after a value: what it begins with, and the methods that
+/// follow, each with what it follows.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Plan {
-    /// The class of the field the chain starts from, or of the values of the pivot's group.
+    /// The class of the column the expression begins with, or of the values of the pivot's group.
     pub root: Representative,
-    /// The methods, in order, each with the place it stands at.
+    /// The methods, in order, each with what it follows.
     pub links: Vec<(&'static str, After)>,
 }
 
-/// The function that starts a chain in `outer`: a field, or `element` in a pivot.
+/// The function that begins an expression in `outer`: `polars.col`, or `polars.element` in a pivot.
 pub(super) const fn starting_entry(outer: Outer) -> &'static str {
     match outer {
         Outer::PivotAggregate => "polars.element",
@@ -29,14 +29,14 @@ pub(super) const fn starting_entry(outer: Outer) -> &'static str {
     }
 }
 
-/// The classes and shapes a chain in `context` can be brought to, by the way the engine's offers
-/// lead from a start, shortest first and, among equals, in the catalogue's order.
+/// The classes and shapes an expression in `context` can be brought to, by the way the engine's
+/// offers lead from its first call, shortest first and, among equals, in the catalogue's order.
 pub(super) fn reach(grid: &Grid, context: Context) -> HashMap<(Representative, Shape), Plan> {
     let at = grid.context_at(context);
     let start = grid.after_at(After::Start);
     let source = grid.entry_at(starting_entry(context.outer()));
     // A way is made of the methods that need the least given first, so that a prefix is not made
-    // of calls whose arguments are the matter of the chain.
+    // of calls whose arguments are the matter of the expression.
     let mut order: Vec<usize> = (0..grid.entries.len())
         .filter(|number| grid.entries[*number].applies() == Applies::Expression)
         .collect();
