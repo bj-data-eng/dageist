@@ -828,7 +828,7 @@ fn flags_grid() -> Verdicts<Outcome> {
             functions(
                 "function",
                 |which| which.flag().is_some(),
-                "the function takes no flag",
+                "the function takes no Boolean parameter",
             ),
             |point, which| point.call(*which),
         )

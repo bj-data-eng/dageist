@@ -500,7 +500,7 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().one_of("start", NO_CLASS),
-            "Polars takes only a date as `start` of a count, and refuses Binary, Categorical and
+            "Polars takes only a date as `start` of a count, and refuses Binary, Categorical and \
              Enum, which the tables have no class for, so the walk does not tell what the call \
              takes of one (#237)",
         )
@@ -512,7 +512,7 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().one_of("end", NO_CLASS),
-            "Polars takes only a date as `end` of a count, and refuses Binary, Categorical and
+            "Polars takes only a date as `end` of a count, and refuses Binary, Categorical and \
              Enum, which the tables have no class for, so the walk does not tell what the call \
              takes of one (#237)",
         )
@@ -716,7 +716,7 @@ fn the_number_of_days_in_every_form_is_what_polars_says() {
                     )
                 ))
                 .then(|| {
-                    "the number of days is read beside a `Date` or a `Datetime`, which the grid of
+                    "the number of days is read beside a `Date` or a `Datetime`, which the grid of \
                          the receivers crosses with every class"
                         .to_owned()
                 })

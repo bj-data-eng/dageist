@@ -228,7 +228,7 @@ fn methods() -> Choices<(&'static Entry, DurationUse)> {
     )
     .leave_out(
         "the rolling methods of a length of time",
-        "a window's length follows the key beside it, an integer as much as a datetime, and is
+        "a window's length follows the key beside it, an integer as much as a datetime, and is \
          held with its key by the rolling grids",
     )
     .leave_out(

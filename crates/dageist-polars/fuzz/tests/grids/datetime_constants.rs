@@ -167,7 +167,7 @@ fn zones() -> Choices<&'static str> {
         "a datetime of the extreme years made in a time zone is computed through the offset of the \
          zone by chrono in every unit, which the grid of range counts holds where it panics; and \
          in nanoseconds Polars makes the datetime as it makes a naive one and then moves it by the \
-         offset, which wraps without a word where the datetime is at an edge of what nanoseconds
+         offset, which wraps without a word where the datetime is at an edge of what nanoseconds \
          hold, as 2262-04-11 23:47:16 in New York comes out as 1677: a difference in what Polars \
          gives that the walk does not judge, and no panic",
     )

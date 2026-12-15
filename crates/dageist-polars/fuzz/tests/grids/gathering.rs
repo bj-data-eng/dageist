@@ -994,7 +994,7 @@ fn flags_grid() -> Verdicts<Outcome> {
             functions(
                 "function",
                 Which::orders,
-                "it takes no flag of how to order the rows",
+                "it takes no Boolean parameter of how to order the rows",
             ),
             |point, which| point.call(*which),
         )
@@ -1022,7 +1022,7 @@ fn flags_on_one_grid() -> Verdicts<Outcome> {
             functions(
                 "function",
                 Which::orders,
-                "it takes no flag of how to order the rows",
+                "it takes no Boolean parameter of how to order the rows",
             ),
             |point, which| point.call(*which),
         )

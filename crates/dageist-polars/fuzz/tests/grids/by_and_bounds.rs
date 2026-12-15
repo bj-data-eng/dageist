@@ -648,7 +648,7 @@ fn chained_grid() -> Verdicts<Outcome> {
         .axis(
             Choices::of("form", [("a column", Form::Column)]).leave_out(
                 "every other form",
-                "the bound drops what it follows, whatever form that is: the grid of the contexts
+                "the bound drops what it follows, whatever form that is: the grid of the contexts \
                  crosses every form with one bound",
             ),
             |point, form| point.form = Some(*form),
@@ -993,7 +993,7 @@ fn known() -> Vec<Known<Kind>> {
                     .one_of("method", ["Expr.bottom_k_by", "Expr.top_k_by"])
                     .contains_one_of("operand", [" one value"]),
                 "the first value of a column of a table with no rows is a null, which is no count \
-                 Polars reads at execution: the rows decide, and the walk reads one value of a
+                 Polars reads at execution: the rows decide, and the walk reads one value of a \
                  column as the count it is on a table that has a row",
             )
             .saying("the table with no rows: invalid value of 'k' in top_k"),
@@ -1095,7 +1095,7 @@ fn known() -> Vec<Known<Kind>> {
                     .is("receiver", "Date"),
                 "a key that is one value, as the dot product is, is taken whole by Polars and not \
                  evaluated in what orders the rows, so what it multiplies is not met, where the \
-                 walk refuses the product of a date by an integer as it does where it is
+                 walk refuses the product of a date by an integer as it does where it is \
                  evaluated: stricter by design",
             )
             .saying("not allowed on"),

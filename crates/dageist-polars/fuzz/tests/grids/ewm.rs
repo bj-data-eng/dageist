@@ -678,7 +678,7 @@ fn known() -> Vec<Known<Kind>> {
                         ],
                     ),
                 "Polars does not resolve the dtype of what a sort key or a join key follows, so it \
-                 sorts by the standard deviation or the variance of a duration, which it
+                 sorts by the standard deviation or the variance of a duration, which it \
                  refuses as a value of a select, where the walk refuses it by the tables: stricter \
                  by design",
             )
