@@ -1426,6 +1426,9 @@ fn known_of_the_calls_after() -> Vec<Known<Kind>> {
 fn known() -> Vec<Known<Kind>> {
     let mut known = known_unbuildable();
     known.extend(known_of_the_calls_after());
+    known.push(super::samples::known_a_sample_the_rows_decide(
+        Pattern::new().is("call after", "Expr.sample"),
+    ));
     known.extend(
         [
             Known::new(

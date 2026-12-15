@@ -2235,6 +2235,23 @@ pub(super) const ENTRIES: &[Entry] = &[
         kind: EntryKind::Expression,
     },
     Entry {
+        id: EntryId("Expr.list.sample"),
+        family: Family::Rows,
+        accepts: LIST,
+        parameters: &[
+            optional("n", Kind::Expression(INTEGER), Shape::One, "None").with_role(Role::Count),
+            optional("fraction", Kind::Expression(NUMERIC), Shape::One, "None")
+                .keyword_only()
+                .with_role(Role::Share)
+                .given_in_place_of("n"),
+            flag("with_replacement", "False").keyword_only(),
+            flag("shuffle", "None").keyword_only(),
+            optional("seed", Kind::Value(ValueType::Integer), Shape::One, "None").keyword_only(),
+        ],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
         id: EntryId("Expr.list.set_difference"),
         family: Family::Compare,
         accepts: LIST,
@@ -3110,6 +3127,28 @@ pub(super) const ENTRIES: &[Entry] = &[
             Kind::Value(ValueType::Integer),
             Shape::One,
         )],
+        laziness: Laziness::Lazy,
+        kind: EntryKind::Expression,
+    },
+    Entry {
+        id: EntryId("Expr.sample"),
+        family: Family::Rows,
+        accepts: ANY,
+        parameters: &[
+            optional("n", Kind::Expression(INTEGER), Shape::One, "None")
+                .with_role(Role::Count)
+                .not_broadcasting()
+                .reading_one_value(OneValue::Scalar),
+            optional("fraction", Kind::Expression(NUMERIC), Shape::One, "None")
+                .keyword_only()
+                .with_role(Role::Share)
+                .not_broadcasting()
+                .reading_one_value(OneValue::Scalar)
+                .given_in_place_of("n"),
+            flag("with_replacement", "False").keyword_only(),
+            flag("shuffle", "None").keyword_only(),
+            optional("seed", Kind::Value(ValueType::Integer), Shape::One, "None").keyword_only(),
+        ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },

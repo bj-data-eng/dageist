@@ -26,6 +26,7 @@ mod nulls;
 mod parsing;
 mod registry;
 mod reinterpret;
+mod sample;
 mod sorted_and_shuffled;
 mod starts;
 mod statistics;

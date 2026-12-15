@@ -1106,7 +1106,12 @@ pub fn subject_of(entry: &catalog::Entry) -> Option<&'static str> {
 /// option of the table, and the walk reads it. `roll` of `add_business_days` is what a start that is
 /// no business day gives, and `raise` refuses it where the rows are read: a date of the sample is a
 /// Sunday, so the tables measure the call with `forward`, which the dates do not decide.
-pub const NOT_MEASURED: [(&str, &str); 19] = [
+/// `with_replacement` of `sample` and of the sample of a list is set where the tables measure the
+/// call, as a table of no rows has no value for a sample without replacement to take, which
+/// Polars refuses; the walk allows the call either way, and the rows decide which a count is.
+pub const NOT_MEASURED: [(&str, &str); 21] = [
+    ("Expr.sample", "with_replacement"),
+    ("Expr.list.sample", "with_replacement"),
     ("polars.corr", "method"),
     ("polars.corr", "propagate_nans"),
     ("Expr.str.strptime", "strict"),

@@ -2754,6 +2754,9 @@ fn the_walk_takes_a_count_or_a_length_typed_in_as_polars_does_when_the_rows_run(
     known.push(known_one_value_given_the_column());
     known.push(known_date_past_its_range().shared());
     known.extend(known_length_methods().into_iter().map(Known::shared));
+    known.push(super::samples::known_a_sample_the_rows_decide(
+        Pattern::new().one_of("parameter", ["Expr.sample(n)", "Expr.sample(fraction)"]),
+    ));
     count_grid().assert_agree(&known, 1_000);
 }
 
@@ -2765,6 +2768,9 @@ fn a_number_typed_without_a_dtype_beside_a_moment_is_taken_as_polars_takes_it_wh
     known.extend(known_overflows());
     known.push(known_one_value_given_the_column());
     known.extend(known_length_methods().into_iter().map(Known::shared));
+    known.push(super::samples::known_a_sample_the_rows_decide(
+        Pattern::new().one_of("parameter", ["Expr.sample(n)", "Expr.sample(fraction)"]),
+    ));
     moment_grid().assert_agree(&known, 1_000);
 }
 
@@ -2885,6 +2891,9 @@ fn at_the_rows_of_every_cell_the_walk_takes_a_literal_by_the_role_of_its_paramet
 {
     let mut known = known_literal_grid();
     known.extend(known_literal_refused_on_the_rows());
+    known.push(super::samples::known_a_sample_the_rows_decide(
+        Pattern::new().one_of("parameter", ["Expr.sample(n)", "Expr.sample(fraction)"]),
+    ));
     literal_grid(Depth::Rows).assert_agree(&known, 1_000_000);
 }
 

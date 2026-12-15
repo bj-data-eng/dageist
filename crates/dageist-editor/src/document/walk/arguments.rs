@@ -11,7 +11,8 @@ use dageist_catalog::allowed::{
     Nested, Outer, Position as Slot, Representative, Shape, rule_refusal_because,
 };
 use dageist_catalog::call::{
-    fill_given_refused, key_flags_refused, reinterpret_given_refused, unique_keys_refused,
+    fill_given_refused, key_flags_refused, reinterpret_given_refused, sample_given_refused,
+    unique_keys_refused,
 };
 use dageist_catalog::{Entry, Kind};
 use dageist_engine_contract::{
@@ -120,6 +121,10 @@ impl Walker<'_> {
             })
             .or_else(|| {
                 reinterpret_given_refused(call, admitted_entry(call))
+                    .and_then(|(parameter, rule, said)| Some((parameter?, rule, said)))
+            })
+            .or_else(|| {
+                sample_given_refused(call, admitted_entry(call))
                     .and_then(|(parameter, rule, said)| Some((parameter?, rule, said)))
             });
         // What `fill_null` and `reinterpret` are given is refused as Python refuses it, at the

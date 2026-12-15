@@ -642,7 +642,8 @@ impl Parameter {
 
     /// The same parameter, which Python takes in place of the optional parameter `other`: one
     /// of the two is given and not both, as `fill_null`'s `strategy` is given in place of its
-    /// `value` and `reinterpret`'s `dtype` in place of its `signed`. A step that gives it does
+    /// `value`, `reinterpret`'s `dtype` in place of its `signed` and `sample`'s `fraction` in
+    /// place of its `n`, an expression for an expression. A step that gives it does
     /// not give `other`, so what the tables measured of the method with `other` does not judge
     /// it.
     const fn given_in_place_of(mut self, other: &'static str) -> Self {

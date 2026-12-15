@@ -987,8 +987,12 @@
       "statement": "the mean, the median, a quantile, the standard deviation and the variance of the values in a window may not be asked of a struct: Polars casts the struct to numbers field by field, and panics where it reads the rows, whatever the window, the key and the fields, in both its engines; take the statistic of a field of the struct"
     },
     {
+      "name": "sample-takes-n-or-a-fraction",
+      "statement": "`sample` is given `n` or a `fraction`, and not both: Python refuses both with `cannot specify both `n` and `fraction`` before it asks Polars, whatever the values, the receiver, the table and the engine, on a table with rows or none, even where both are 0, in the method of an expression and in the method of a list alike; a call given neither takes one value, as `n` is 1 unless it is given; and a null typed in is given, as it is no `None` of Python's"
+    },
+    {
       "name": "seed-is-unsigned",
-      "statement": "the seed of `hash`, `rank`, `rolling_rank`, `rolling_rank_by` and `shuffle`, where it is typed in, is a whole number from nothing: Python passes it to Polars as an unsigned whole number of 64 bits and refuses a seed below nothing before it asks Polars, whatever the values, the method of a rank and the engine, on a table with rows or none"
+      "statement": "the seed of `hash`, `rank`, `rolling_rank`, `rolling_rank_by`, `sample`, `list.sample` and `shuffle`, where it is typed in, is a whole number from nothing: Python passes it to Polars as an unsigned whole number of 64 bits and refuses a seed below nothing before it asks Polars, whatever the values, the method of a rank and the engine, on a table with rows or none"
     },
     {
       "name": "shift-fill-meets-the-shifted-dtype",

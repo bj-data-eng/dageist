@@ -695,6 +695,18 @@ fn counted_by(link: &Call, counting: Counting, held: Option<Count>) -> Count {
                 _ => at_most(None),
             }
         }
+        // As many as `n` says where it is a whole number typed in, and one where neither it nor a
+        // fraction is given; a fraction, a float, a text, the length of the table and an
+        // aggregate are a count the walk does not say.
+        Counting::Sampled => {
+            if link.argument("fraction").is_some() {
+                Count::NotKnown
+            } else if link.argument("n").is_none() {
+                Count::Exactly(1)
+            } else {
+                natural(whole_number(link, "n")).map_or(Count::NotKnown, Count::Exactly)
+            }
+        }
         // Counted by what they are given, before this is asked.
         Counting::TheArgument(_)
         | Counting::TheArguments

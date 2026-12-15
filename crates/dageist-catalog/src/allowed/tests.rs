@@ -252,6 +252,9 @@ fn the_context_table_has_a_line_for_every_entry_that_is_not_a_step_in_every_cont
             // A dtype given in place of a flag is not a form of its own: the plain cell stands for
             // it, as `reinterpret` is elementwise whatever it is given.
             Kind::Dtype => 0,
+            // An expression given in place of an expression, as `sample`'s `fraction` is of its `n`,
+            // is no form of its own either: both are counted, and the grids of the places hold it.
+            Kind::Expression(_) => 0,
             other => panic!("{other:?} is given in place of a parameter and is no choice"),
         })
         .sum::<usize>();
@@ -762,7 +765,8 @@ const fn next_rule(rule: Rule) -> Option<Rule> {
         Rule::ReplacementValuesMatchInNumber => Some(Rule::RollingKeyMatchesTheValues),
         Rule::RollingKeyMatchesTheValues => Some(Rule::RollingMinSamplesFitsTheWindow),
         Rule::RollingMinSamplesFitsTheWindow => Some(Rule::RollingValuesAreNotAStruct),
-        Rule::RollingValuesAreNotAStruct => Some(Rule::SeedIsUnsigned),
+        Rule::RollingValuesAreNotAStruct => Some(Rule::SampleTakesNOrAFraction),
+        Rule::SampleTakesNOrAFraction => Some(Rule::SeedIsUnsigned),
         Rule::SeedIsUnsigned => Some(Rule::ShiftFillMeetsTheShiftedDtype),
         Rule::ShiftFillMeetsTheShiftedDtype => Some(Rule::StrptimeDtypeIsATime),
         Rule::StrptimeDtypeIsATime => Some(Rule::StructArithmeticNeedsNumbers),

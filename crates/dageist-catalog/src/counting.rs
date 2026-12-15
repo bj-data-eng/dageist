@@ -50,6 +50,10 @@ pub enum Counting {
     /// array of width 0 gives one null that `empty_as_null` asks for: `explode`, `list.explode`
     /// and `arr.explode`.
     TheElements,
+    /// As many values as `n` says, or one where neither `n` nor a `fraction` is given, exactly,
+    /// with replacement or without it (without it, Polars refuses a count above what it follows):
+    /// `sample`. A fraction gives a count that the walk does not say.
+    Sampled,
     /// As many values as the arguments fix, where a function starts an expression: the bounds and
     /// the step or interval of a range, the number of samples of a linear space, the times a value
     /// is repeated, and the ones or the zeros made. The walk works the count out of the arguments that are typed in.
@@ -75,6 +79,7 @@ impl Counting {
             "Expr.filter" | "Expr.arg_true" | "polars.arg_where" => Self::TheCondition,
             "Expr.append" => Self::Followed("other"),
             "Expr.extend_constant" => Self::Extended("n"),
+            "Expr.sample" => Self::Sampled,
             "Expr.gather" => Self::TheArgument("indices"),
             "Expr.search_sorted" => Self::TheArgument("element"),
             "Expr.diff"

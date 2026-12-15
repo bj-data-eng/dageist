@@ -1169,7 +1169,18 @@ fn a_parameter_that_polars_reads_as_one_value_is_given_one_as_polars_asks_in_a_s
                  beyond the one value `get` reads, so Polars refuses it when the rows run: the \
                  data decide, as for the place of `gather`",
             )
-            .saying("out of bounds")],
+            .saying("out of bounds"),
+            Known::new(
+                VerdictKind::Disagrees,
+                Pattern::new()
+                    .one_of("parameter", ["Expr.sample(n)", "Expr.sample(fraction)"])
+                    .is("argument", "one value")
+                    .is("place", "window"),
+                "the grid gives the count the first value of a column, one value, which a window \
+                 over the groups of the sample's rows takes a larger sample than a group holds of, \
+                 so Polars refuses it when the rows run: the rows of each group decide",
+            )
+            .saying("cannot take a larger sample than the total population")],
             80,
         );
 }

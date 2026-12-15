@@ -59,6 +59,88 @@ pub(super) fn zfill_width(length: Expr) -> Result<Expr, BuildError> {
     ))
 }
 
+/// The words of the refusal of a sample with replacement of more values than the tests ask of Polars.
+#[cfg(feature = "test-util")]
+pub(super) const SAMPLE_WITH_REPLACEMENT_HELD: &str = "a sample with replacement is held to a thousand values and a fraction of 3 where the adapter is built for tests, because Polars draws all its values at once and refuses no size first";
+
+/// The most values a test asks of a sample with replacement in one count.
+#[cfg(feature = "test-util")]
+const MOST_SAMPLED_COUNT: f64 = 1_000.0;
+
+/// The largest fraction a test asks of a sample with replacement.
+#[cfg(feature = "test-util")]
+const MOST_SAMPLED_FRACTION: f64 = 3.0;
+
+/// The last backstop of the tests, which only a build with the `test-util` feature has: refuses a
+/// sample with replacement whose `n` writes a number above 1,000 or whose `fraction` writes one
+/// above 3.0, or one that is not a number or is no finite number, before the sample is built.
+/// `with_replacement` is whether the flag is set, where one it cannot read is taken as set.
+///
+/// Polars draws every value of a sample with replacement at once and refuses no size first, so a
+/// path to it that the harness's guards do not read fails here, where the document writes the size.
+/// It sees what an expression writes: a number typed in, anywhere inside it, with a column, a cast,
+/// the length of the table and the first, last, least and greatest value of one passed. Any other
+/// node, arithmetic, a sum, a cut, a closure, and a literal that is a series or no number reads, holds
+/// the call. The values of a column are the guards' to read. A null typed in is no number and is
+/// passed: Polars draws nothing for it. The product, built without the feature, has no such check
+/// and refuses no size.
+///
+/// # Errors
+///
+/// A [`BuildError::WrongKind`] with the fixed words of [`SAMPLE_WITH_REPLACEMENT_HELD`], at the
+/// parameter that is held.
+#[cfg(feature = "test-util")]
+pub(super) fn sample_with_replacement(
+    with_replacement: bool,
+    n: Option<&Expr>,
+    fraction: Option<&Expr>,
+) -> Result<(), BuildError> {
+    if !with_replacement {
+        return Ok(());
+    }
+    for (parameter, expression, most) in [
+        ("n", n, MOST_SAMPLED_COUNT),
+        ("fraction", fraction, MOST_SAMPLED_FRACTION),
+    ] {
+        if expression.is_some_and(|expression| writes_a_size_past(expression, most)) {
+            return Err(BuildError::WrongKind {
+                parameter: parameter.into(),
+                expected: SAMPLE_WITH_REPLACEMENT_HELD.into(),
+                found: "a size the tests do not ask".into(),
+            });
+        }
+    }
+    Ok(())
+}
+
+/// Whether `expression` is more than a size of at most `most`: a node that is no literal, column,
+/// cast, length or end of values, or a literal that is more than `most`, no finite number, or no
+/// number at all.
+#[cfg(feature = "test-util")]
+fn writes_a_size_past(expression: &Expr, most: f64) -> bool {
+    use polars::prelude::AggExpr;
+
+    expression.into_iter().any(|part| match part {
+        Expr::Column(_) | Expr::Len | Expr::Cast { .. } => false,
+        Expr::Agg(
+            AggExpr::First(_)
+            | AggExpr::FirstNonNull(_)
+            | AggExpr::Last(_)
+            | AggExpr::LastNonNull(_)
+            | AggExpr::Min { .. }
+            | AggExpr::Max { .. },
+        ) => false,
+        Expr::Literal(value) => match value.to_any_value() {
+            Some(AnyValue::Null) => false,
+            Some(number) => number
+                .extract::<f64>()
+                .is_none_or(|number| !number.is_finite() || number > most),
+            None => true,
+        },
+        _ => true,
+    })
+}
+
 /// Wraps `count`, the number of times `repeat` repeats its value, in a check that ends the run where
 /// the first value of the count is one that Polars' streaming engine cannot read as a size, which it
 /// unwraps and panics on, and passes the count on unchanged otherwise. A count typed in is left as it
@@ -611,5 +693,94 @@ mod tests {
                 "{shapes:?}"
             );
         }
+    }
+
+    /// Whether the check holds a sample with replacement given `n` and `fraction`.
+    fn held(n: Option<Expr>, fraction: Option<Expr>) -> bool {
+        match sample_with_replacement(true, n.as_ref(), fraction.as_ref()) {
+            Ok(()) => false,
+            Err(BuildError::WrongKind { expected, .. }) => {
+                assert_eq!(expected, SAMPLE_WITH_REPLACEMENT_HELD);
+                true
+            }
+            Err(other) => panic!("another refusal: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_sample_with_replacement_of_more_than_a_thousand_values_or_a_fraction_above_3_is_held() {
+        assert!(held(Some(lit(1_001_i64)), None));
+        assert!(held(None, Some(lit(3.5_f64))));
+        assert!(!held(Some(lit(1_000_i64)), None));
+        assert!(!held(None, Some(lit(3.0_f64))));
+        assert!(!held(Some(lit(1_i64)), Some(lit(0.5_f64))));
+        // The words are fixed and say nothing of the number.
+        let error = sample_with_replacement(true, Some(&lit(1_001_i64)), None)
+            .expect_err("a size past what the tests ask");
+        assert!(!error.to_string().contains("1001"), "{error}");
+    }
+
+    #[test]
+    fn the_same_sizes_without_replacement_are_built() {
+        for (n, fraction) in [
+            (lit(1_001_i64), lit(3.5_f64)),
+            (lit(1_000_i64), lit(3.0_f64)),
+        ] {
+            assert!(sample_with_replacement(false, Some(&n), Some(&fraction)).is_ok());
+        }
+        assert!(sample_with_replacement(false, Some(&lit(f64::NAN)), None).is_ok());
+    }
+
+    #[test]
+    fn a_number_that_is_not_finite_or_is_past_the_bound_inside_a_cast_or_a_sum_is_held() {
+        assert!(held(Some(lit(f64::INFINITY)), None));
+        assert!(held(None, Some(lit(f64::NAN))));
+        assert!(held(Some(lit("1001")), None));
+        assert!(!held(Some(lit("1000")), None));
+        assert!(held(Some(lit("many")), None));
+        assert!(held(
+            Some(lit(1_001_i64).cast(polars::prelude::DataType::Int32)),
+            None
+        ));
+        assert!(held(Some(lit(1_001_i64) + lit(1_i64)), None));
+        // Each number is within the bound and what they make is not, so a calculation is held.
+        assert!(held(Some(lit(600_i64) + lit(600_i64)), None));
+        assert!(held(
+            Some(lit(1_000_i64) * lit(1_000_i64) * lit(1_000_i64)),
+            None
+        ));
+        assert!(held(None, Some(lit(2.0_f64) * lit(2.0_f64))));
+    }
+
+    #[test]
+    fn a_closure_a_sum_a_cut_and_a_series_are_held_and_a_column_a_length_and_the_ends_are_built() {
+        let closure = col("a").map(Ok, |_, field| Ok(field.clone()));
+        assert!(held(Some(closure), None));
+        assert!(held(Some(col("a").sum()), None));
+        assert!(held(Some(col("a").head(Some(1))), None));
+        assert!(held(Some(lit(Series::new("s".into(), [1_i64, 2]))), None));
+        assert!(!held(Some(col("a")), Some(col("b"))));
+        assert!(!held(Some(polars::prelude::len()), None));
+        assert!(!held(Some(col("a").first()), None));
+        assert!(!held(Some(col("a").last()), None));
+        assert!(!held(Some(col("a").min()), None));
+        assert!(!held(Some(col("a").max()), None));
+        assert!(!held(
+            Some(col("a").cast(polars::prelude::DataType::Float64)),
+            None
+        ));
+    }
+
+    #[test]
+    fn a_duration_of_1_a_float32_fraction_and_a_null_typed_in_are_built() {
+        use polars::prelude::{LiteralValue, Null};
+        let one = Expr::Literal(LiteralValue::Scalar(polars::prelude::Scalar::new(
+            polars::prelude::DataType::Duration(polars::prelude::TimeUnit::Microseconds),
+            AnyValue::Duration(1, polars::prelude::TimeUnit::Microseconds),
+        )));
+        assert!(!held(Some(one), None));
+        assert!(!held(None, Some(lit(0.5_f32))));
+        assert!(!held(Some(lit(Null {})), None));
+        assert!(!held(None, Some(lit(Null {}))));
     }
 }

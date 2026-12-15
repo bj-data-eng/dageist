@@ -176,8 +176,7 @@ pub fn left_out() -> &'static [LeftOut] {
 //   - `list.agg`, `eval` and `filter` and `arr.agg` and `eval` take a body whose `element()` is
 //     one list's elements, a position that no table is measured in and that gives what its body
 //     gives; `list.item` is the body `element().item()`;
-//   - `list.sample` draws at random, which two runs do not repeat, and `list.to_map` gives a dtype
-//     that is not a class.
+//   - `list.to_map` gives a dtype that is not a class.
 // - `polars.concat` takes several tables, which are no receiver of a step: a step is a method
 //   of the table before it, and a function that gives a table from a list of them is not an
 //   entry of any applies-to the catalogue has.
@@ -260,7 +259,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.list.eval", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.filter", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.item", Reason::NotYetCatalogued),
-    LeftOut::new("Expr.list.sample", Reason::NotYetCatalogued),
     LeftOut::new("Expr.list.to_map", Reason::NotYetCatalogued),
     LeftOut::new("Expr.map.contains_key", Reason::NotYetCatalogued),
     LeftOut::new("Expr.map.entries", Reason::NotYetCatalogued),
@@ -301,7 +299,6 @@ const LEFT_OUT: &[LeftOut] = &[
     LeftOut::new("Expr.reshape", Reason::NotYetCatalogued),
     LeftOut::new("Expr.rolling", Reason::NotYetCatalogued),
     LeftOut::new("Expr.rolling_map", Reason::TakesPythonFunction),
-    LeftOut::new("Expr.sample", Reason::NotYetCatalogued),
     LeftOut::new("Expr.str.decode", Reason::NotYetCatalogued),
     LeftOut::new("Expr.str.json_decode", Reason::NotYetCatalogued),
     LeftOut::new("Expr.struct.__getitem__", Reason::NotYetCatalogued),

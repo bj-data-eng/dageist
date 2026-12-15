@@ -1216,3 +1216,33 @@ fn reinterpret_is_written_and_read_back_as_the_call_python_makes() {
         assert_eq!(write(&document).expect("written"), text, "{text}");
     }
 }
+
+/// `sample` and the sample of a list are written as the Polars calls they are, `n` by position
+/// where it is first and every other parameter by the keyword Python takes it by, and read back as
+/// the document they were written from. A call that gives both `n` and a `fraction` is written as it
+/// is read, for it is the walk and not the text that refuses it.
+#[test]
+fn sample_and_list_sample_are_written_and_read_back_as_the_calls_python_makes() {
+    for text in [
+        "lf.select(pl.col(\"a\").sample())\n",
+        "lf.select(pl.col(\"a\").sample(2))\n",
+        "lf.select(pl.col(\"a\").sample(fraction=0.5))\n",
+        "lf.select(pl.col(\"a\").sample(2, with_replacement=True))\n",
+        "lf.select(pl.col(\"a\").sample(2, shuffle=False, seed=1))\n",
+        "lf.select(pl.col(\"a\").sample(shuffle=None))\n",
+        "lf.select(pl.col(\"a\").sample(seed=0))\n",
+        "lf.select(pl.col(\"a\").sample(2, fraction=0.5))\n",
+        "lf.select(pl.first().sample(1))\n",
+        "lf.select(pl.nth(1).sample(fraction=1.0))\n",
+        "lf.select(pl.col(\"a\").list.sample())\n",
+        "lf.select(pl.col(\"a\").list.sample(2, with_replacement=True))\n",
+        "lf.select(pl.col(\"a\").list.sample(fraction=0.5, seed=1))\n",
+        "lf.select(pl.col(\"a\").list.sample(2, fraction=0.5))\n",
+        "lf.select(pl.first().list.sample(1))\n",
+        "lf.select(pl.nth(1).list.sample(fraction=1.0))\n",
+    ] {
+        let document = read(text, TimeZonePolicy::Validate)
+            .unwrap_or_else(|problem| panic!("{text}: {problem:?}"));
+        assert_eq!(write(&document).expect("written"), text, "{text}");
+    }
+}

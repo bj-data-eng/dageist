@@ -3096,6 +3096,30 @@ hint = "the values in a random order"
 name = "seed"
 label = "random seed"
 
+[entries."Expr.sample"]
+name = "sample"
+hint = "some of the values, picked at random: a count or a share of them"
+
+[entries."Expr.sample".parameters.n]
+name = "n"
+label = "values"
+
+[entries."Expr.sample".parameters.fraction]
+name = "fraction"
+label = "share of the values"
+
+[entries."Expr.sample".parameters.with_replacement]
+name = "with_replacement"
+label = "a value can be picked again"
+
+[entries."Expr.sample".parameters.shuffle]
+name = "shuffle"
+label = "in random order"
+
+[entries."Expr.sample".parameters.seed]
+name = "seed"
+label = "random seed"
+
 [entries."Expr.sort_by"]
 name = "sort_by"
 hint = "the values in the order of other values"
@@ -3943,6 +3967,30 @@ hint = "number of different values in each list"
 [entries."Expr.list.reverse"]
 name = "list.reverse"
 hint = "the values of each list in reverse order"
+
+[entries."Expr.list.sample"]
+name = "list.sample"
+hint = "some of the values of each list, picked at random"
+
+[entries."Expr.list.sample".parameters.n]
+name = "n"
+label = "values"
+
+[entries."Expr.list.sample".parameters.fraction]
+name = "fraction"
+label = "share of the values"
+
+[entries."Expr.list.sample".parameters.with_replacement]
+name = "with_replacement"
+label = "a value can be picked again"
+
+[entries."Expr.list.sample".parameters.shuffle]
+name = "shuffle"
+label = "in random order"
+
+[entries."Expr.list.sample".parameters.seed]
+name = "seed"
+label = "random seed"
 
 [entries."Expr.list.set_difference"]
 name = "list.set_difference"

@@ -144,7 +144,9 @@ fn argument_for(entry: &Entry, parameter: &str, value: Expr) -> Argument {
 /// So are the patterns of `contains_any` and `replace_many`, and what `replace_many` replaces them
 /// by, which Polars reads as one list for the whole column and refuses a list for each row of:
 /// "must be a scalar value".
-pub(super) const SCALAR_ONLY: [(&str, &str); 40] = [
+pub(super) const SCALAR_ONLY: [(&str, &str); 42] = [
+    ("Expr.sample", "n"),
+    ("Expr.sample", "fraction"),
     ("Expr.shift", "n"),
     ("Expr.shift", "fill_value"),
     ("Expr.diff", "n"),
@@ -445,6 +447,12 @@ fn companions(
         // A place past the end is a null, where Polars refuses it as the data decide: a table of no
         // rows has no place at all, so a call that refuses one runs on none of them.
         ("Expr.gather" | "Expr.get", _) => vec![("null_on_oob", Argument::Flag(Some(true)))],
+        // A sample is drawn with replacement, which a table of no rows does not refuse: without it
+        // Polars refuses a sample larger than what it follows, as the rows decide, and the default of
+        // one value on no rows. A table of no rows has nothing to follow.
+        ("Expr.sample" | "Expr.list.sample", _) => {
+            vec![("with_replacement", Argument::Flag(Some(true)))]
+        }
         // Every second value: the count that the method takes is a number typed in.
         ("Expr.gather_every", _) => vec![("n", Argument::Integer(2))],
         // The same for a list, whose count is an expression, where the offset is tested.
@@ -1453,7 +1461,10 @@ fn forms(entry: &'static Entry) -> Vec<Form> {
         // A dtype given in place of another parameter is no form of its own: `reinterpret` is
         // elementwise whatever it is given, so `signed` and `dtype` stand alike in every place and
         // the plain cell stands for the dtype form. The grid of the places holds that claim.
-        if parameter.kind() == Kind::Dtype {
+        // So is an expression given in place of another: `sample`'s `fraction` stands for its `n`,
+        // both are counted and a place does not read one differently. The grid of the places holds
+        // that claim.
+        if parameter.kind() == Kind::Dtype || matches!(parameter.kind(), Kind::Expression(_)) {
             continue;
         }
         let Kind::Choice(words) = parameter.kind() else {

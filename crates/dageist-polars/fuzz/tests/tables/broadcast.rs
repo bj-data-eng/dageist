@@ -152,7 +152,9 @@ fn found(entry: &'static Entry, name: &str) -> Option<(Representative, Represent
 /// replaces it, and refuses a literal text beside them for a table with no rows, which the tables
 /// count as refused, so a literal receiver measures nothing of them. A list or an array of one
 /// value is the first of a column of them, for the tables make no literal of one.
-const AGGREGATE_RECEIVER: [(&str, &str); 20] = [
+const AGGREGATE_RECEIVER: [(&str, &str); 22] = [
+    ("Expr.list.sample", "n"),
+    ("Expr.list.sample", "fraction"),
     ("Expr.str.replace", "value"),
     ("Expr.str.replace_all", "value"),
     ("Expr.list.contains", "item"),

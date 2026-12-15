@@ -279,6 +279,37 @@ fn unique_cases() -> Vec<Case> {
             ),
         },
         Case {
+            name: "a sample given a count and a fraction".to_owned(),
+            document: selected(
+                call(
+                    "polars.col",
+                    vec![(
+                        "name",
+                        Value::Columns(vec![column_of(Representative::Int64)]),
+                    )],
+                ),
+                vec![Call::from_parts(
+                    "Expr.sample",
+                    vec![
+                        Given::new("n", number()),
+                        Given::new(
+                            "fraction",
+                            Value::Expression(
+                                checked_expression(
+                                    Start::Call(call(
+                                        "polars.lit",
+                                        vec![("value", Value::Float(0.5))],
+                                    )),
+                                    vec![],
+                                )
+                                .expect("a number"),
+                            ),
+                        ),
+                    ],
+                )],
+            ),
+        },
+        Case {
             name: "a struct shifted with a number as its fill".to_owned(),
             document: selected(
                 call(

@@ -16,8 +16,10 @@ workspace = true
 # `InProcessEngine::{frame_from_lazy, frame_native, working_rows_from_native,
 # working_rows_native, table_native, parquet_table_native, connected_column_from_native}` and
 # `polars_types::polars_example_dtype`. Off by default, so the audited API is what the product
-# uses. This package's own tests turn it on through the dev-dependency on itself, and a package
-# that tests against the engine turns it on in its dependency on this one.
+# uses. It also holds the builders of `sample` and `list.sample` to a sample with replacement of a
+# thousand values and a fraction of 3, a last backstop for the tests that builds nothing past it;
+# the product refuses no size. This package's own tests turn it on through the dev-dependency on
+# itself, and a package that tests against the engine turns it on in its dependency on this one.
 test-util = []
 
 [dependencies]

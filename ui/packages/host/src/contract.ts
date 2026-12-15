@@ -759,6 +759,7 @@ export const RULE_NAMES = [
   'pivot-aggregate-reads-no-column',
   'reinterpret-takes-signed-or-a-dtype',
   'open-number-is-not-reinterpreted',
+  'sample-takes-n-or-a-fraction',
 ] as const;
 
 /** The name of a rule the engine holds that Polars does not. */

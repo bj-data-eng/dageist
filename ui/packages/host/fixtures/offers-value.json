@@ -3099,6 +3099,22 @@
       "slots": []
     },
     {
+      "entry": "Expr.list.sample",
+      "verdict": {
+        "kind": "refused",
+        "refusal": {
+          "source": {
+            "by": "polars",
+            "stage": "schema"
+          },
+          "reason": "expected List data type for list operation, got: Datetime('μs')"
+        }
+      },
+      "argument": null,
+      "leftOut": null,
+      "slots": []
+    },
+    {
       "entry": "Expr.list.set_difference",
       "verdict": {
         "kind": "refused",
@@ -4355,6 +4371,20 @@
       },
       "argument": null,
       "leftOut": null,
+      "slots": []
+    },
+    {
+      "entry": "Expr.sample",
+      "verdict": {
+        "kind": "allowed",
+        "result": "Datetime(us)",
+        "shape": "counted",
+        "ending": {
+          "kind": "allowed"
+        }
+      },
+      "argument": null,
+      "leftOut": "n",
       "slots": []
     },
     {

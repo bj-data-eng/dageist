@@ -494,6 +494,25 @@ pub fn reinterpret_given_refused(
     Some((given.dtype.then_some("dtype"), rule, said))
 }
 
+/// What `sample` and the sample of a list are refused for, as Python refuses them before it asks
+/// Polars: a call that gives both `n` and `fraction`, at the `fraction`, whatever the values; a null
+/// typed in is given. None for any other entry, and for a call that gives one of the two or neither.
+#[must_use]
+pub fn sample_given_refused(
+    call: &Call,
+    entry: &Entry,
+) -> Option<(Option<&'static str>, Rule, String)> {
+    if !matches!(entry.id().as_str(), "Expr.sample" | "Expr.list.sample") {
+        return None;
+    }
+    let given = crate::allowed::SampleGiven {
+        n: call.argument("n").is_some(),
+        fraction: call.argument("fraction").is_some(),
+    };
+    let (rule, said) = crate::allowed::forbids_sample_given(given)?;
+    Some((Some("fraction"), rule, said))
+}
+
 /// How many keys a call holds for the parameter `of`, which a parameter of flags is one for each of:
 /// the items of the parameter and of the starred parameter that follows it in Python's signature,
 /// where it has one. An argument that is no list is one key, and a parameter not given holds none.
