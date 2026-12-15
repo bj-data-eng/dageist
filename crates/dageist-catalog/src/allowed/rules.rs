@@ -73,7 +73,7 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // Polars refuses several columns as ambiguous and none as empty. Beside another predicate
         // each column the expression expands to is a predicate of its own, which Polars takes.
         Rule::OneColumnIsNeeded => {
-            "The only predicate of a `filter` must give one column, which `struct.unnest` of a `Struct` of zero or several fields does not. Read one field with `struct.field`."
+            "The only predicate of a `filter` must give one column, which `struct.unnest` of a `Struct` of zero or several fields, and `struct.field` of several names, do not. Read one field with `struct.field`."
         }
         // Polars refuses two expressions that write one name.
         Rule::WrittenNamesAreDistinct => {
@@ -141,13 +141,15 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // as `int_range`, `repeat` or `linear_space`), Polars' streaming engine sizes the groups
         // from a column of a table pruned to no column and panics on
         // `input_schema.get_at_index(0).unwrap()`
-        // (`crates/polars-stream/src/physical_plan/lower_group_by.rs:1244`, Python Polars 2.2.0).
+        // (`crates/polars-stream/src/physical_plan/lower_group_by.rs:1244`, Python Polars 2.2.0)
+        // where the finish reads no column either, as `len` does; `agg` with an aggregation of a
+        // column, of a literal or with none is planned without the panic.
         // The engine asks Polars' own expression analysis of each key, against the table the step
         // reads, whether it reads the table and whether it is one value; a key Polars cannot
         // resolve is not one value. A window function among the keys is
         // `group-window-reads-the-table`'s.
         Rule::GroupKeysDependOnTheTable => {
-            "A `group_by` finished by `len`, or by `agg` with no aggregation, needs a key that reads the table, or keys of one value each. Use a key that reads a column, or add the values in a step before the `group_by`."
+            "A `group_by` finished by `len` needs a key that reads the table, or keys of one value each. Use a key that reads a column, or add the values in a step before the `group_by`."
         }
         // A key is named by the column it reads or its `alias`, an aggregation likewise; Polars
         // refuses two of one name, as a key and an aggregation of the same column are.
@@ -238,12 +240,17 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
             "A join key, or the key of `over` in `agg` or `having`, must be elementwise, compare no column with null or a literal its dtype cannot hold, and `replace` with no column. Add the column with `with_columns` in a step before."
         }
         // Polars cannot replace a literal by values for each row, and refuses the map of one value
-        // beside many as of another length. `dt.replace`, `str.splitn` and `str.split_exact` are
-        // refused the values of the group in `agg`, and in `having` beside another value, and an
-        // aggregation in `having`; `sort_by` is refused them where it stands alone in `agg`;
-        // `replace` and `replace_strict` are refused both everywhere.
+        // beside many as of another length. Of a literal: the parts of `dt.replace` and `by` of
+        // `str.splitn` and `str.split_exact` are refused the values of the group in `agg`, and in
+        // `having` beside another value, and an aggregation in `having`; `by` of `sort_by` is
+        // refused the values of the group where it stands alone in `agg`; `old` and `new` of
+        // `replace` and `replace_strict` are refused the values of the group and an aggregation
+        // everywhere; `default` of `replace_strict` and `value` of `str.replace` and
+        // `str.replace_all` are refused the values of the group in `agg`, and in `having` beside
+        // another value, and an aggregation everywhere. An aggregation that follows the method
+        // lifts the refusal, except for `old` and `new`.
         Rule::LiteralBesideValuesInAGroup => {
-            "In `agg`, `having` and a `pivot` aggregate, `dt.replace`, `str.splitn`, `str.split_exact`, `sort_by`, `replace`, `replace_strict`, `str.replace` and `str.replace_all` of a literal take no argument read from the group. Apply the method to a column."
+            "In `agg`, `having` or a `pivot` aggregate, a literal cannot always be mapped, replaced or sorted by values read from the group, and `replace` and `replace_strict` never take them as `old` or `new`. Use a column instead."
         }
         Rule::LookupListIsTyped => {
             "a value made of literals alone, or that reads a whole number other than an Int32, may not be looked up with is_in in a list gathered from numbers typed without a dtype, as a repeat of one is, or what the calls that keep it open make of it, nor in what the calls that keep a list make of such a list: Polars makes the set to look in as a series of the open dtype, which it cannot make, and panics, for a value of literals; the open numbers fall back to an Int32, which a whole number of another dtype is refused beside, or panics beside where a group by or a window runs it in memory, so give the numbers a dtype, or cast the column to an Int32"
@@ -344,17 +351,19 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::WindowInputIsNotCounted => {
             "The expression before `over` must be as long as its group. Use an elementwise expression, or set `mapping_strategy` to `join` or `explode`."
         }
-        // Polars refuses the length of the window's output.
+        // Polars refuses the length of the window's output. Only the parts of `dt.replace` widen
+        // one value so; another method of one value given a column is met with each row in a
+        // window.
         Rule::WindowInputIsNotWidened => {
-            "The expression before `over` must be as long as its input; a method of one value given a column argument, such as `dt.replace` of a literal, is longer. Give the method an argument of one value, or apply it to a column."
+            "The expression before `over` must not hold `dt.replace` of one value given a part as long as the table. Give each part one value, or apply `dt.replace` to a column."
         }
         Rule::MomentsShareAZone => {
             "moments that are compared, subtracted, filled, bound by one another, met by the least, the greatest, the sum, the mean or the first that is not null of several expressions, gathered into a list or an array, the two expressions of a rolling correlation or covariance, or given as the values of a condition or as a replacement's new values and default, must be in one time zone: Polars finds no dtype that two zones have in common, and fails where a shift is filled with a moment of another zone"
         }
-        // Polars reads the parameter as one value. For `n` and `fill_value` of `shift` and `n` of
-        // `diff` it cannot tell before execution that a value a method took of one value is one.
+        // Polars reads the parameter as one value, and cannot tell before execution that a value a
+        // method such as `head` selects is one; an aggregation it can tell is one.
         Rule::ParameterTakesOneValue => {
-            "The parameter must be one value. Write a literal, or an aggregation of a column; `n` and `fill_value` of `shift` and `n` of `diff` take no aggregation."
+            "The parameter must be one value, and not one selected by a method such as `head`, `filter` or `unique`. Write a literal, or an aggregation such as `sum` or `first`."
         }
         Rule::PatternIsValid => "a pattern must be a valid regular expression",
         Rule::NanosecondMomentIsHeld => {
@@ -379,7 +388,7 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // where it holds none its streaming engine gives an empty result. `rolling_skew` and
         // `rolling_kurtosis` give null for it and are not refused.
         Rule::RollingMinSamplesFitsTheWindow => {
-            "`min_samples` of a rolling window other than `rolling_skew` and `rolling_kurtosis` must be `<= window_size`."
+            "`min_samples` of `rolling_sum`, `rolling_min`, `rolling_max`, `rolling_mean`, `rolling_median`, `rolling_std`, `rolling_var`, `rolling_quantile`, `rolling_rank`, `rolling_corr` and `rolling_cov` must be `<= window_size`."
         }
         // Polars casts the `Struct` to numbers field by field and panics at execution, whatever the
         // window, the key and the fields, in the in-memory and the streaming engine.

@@ -342,7 +342,7 @@ pub fn rule_forbids_a_key_known_not_elementwise(context: Context) -> Result<(), 
 
 /// The refusal of a literal that a method of a group maps or replaces the values of, given values
 /// beside it, which the caller has found: `given` says what the parameter was given, as `the values
-/// of the group` or `one value that an aggregate gave`.
+/// of the group` or `an aggregation`.
 ///
 /// # Errors
 ///
@@ -370,8 +370,9 @@ pub fn rule_forbids_a_folded_function_in_a_join_key(context: Context) -> Result<
 }
 
 /// The refusal of a parameter that Polars reads as one value and is given another, which the caller
-/// has found: `given` says what it was given, as `the rows`, `a count of values` or `one value that
-/// a method took of one value`.
+/// has found: `given` says what it was given, as "an expression as long as the table", "an
+/// expression whose length depends on the data" or "a value selected by a method such as `head`
+/// or `filter`".
 ///
 /// # Errors
 ///

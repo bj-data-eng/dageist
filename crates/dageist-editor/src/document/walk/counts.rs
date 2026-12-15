@@ -829,8 +829,9 @@ pub(super) fn gives_other_numbers_of_values(
 }
 
 /// The first parameter of `entry` that Polars reads as one value and is given another, with what it
-/// was given: the rows, a count of values, or, for a parameter that must be a scalar, one value that a
-/// method took of one value. An expression that was not walked to its end is not judged.
+/// was given: "an expression as long as the table", "an expression whose length depends on the data"
+/// or, for a parameter that must be a scalar, "a value selected by a method such as `head` or
+/// `filter`". An expression that was not walked to its end is not judged.
 pub(super) fn given_other_than_one_value<'a>(
     entry: &'a Entry,
     arguments: &[(String, Operand)],
@@ -846,7 +847,7 @@ pub(super) fn given_other_than_one_value<'a>(
             Shape::Many => "an expression as long as the table",
             Shape::Counted => "an expression whose length depends on the data",
             Shape::One if operand.taken.scalar && how == dageist_catalog::OneValue::Scalar => {
-                "an aggregation"
+                "a value selected by a method such as `head` or `filter`"
             }
             Shape::One => return None,
         };
@@ -1110,8 +1111,8 @@ fn beside_a_literal(entry: &str, parameter: &str) -> Option<Beside> {
 }
 
 /// The first parameter of `entry` that a literal receiver is given values beside, in what a group by
-/// evaluates in `outer`, standing alone or not, which Polars refuses, with what it was given: the
-/// values of the group, or one value that an aggregate gave.
+/// evaluates in `outer`, standing alone or not, which Polars refuses, with what it was given:
+/// `the values of the group`, or `an aggregation`.
 pub(super) fn given_values_beside_a_literal<'a>(
     entry: &Entry,
     arguments: &'a [(String, Operand)],
