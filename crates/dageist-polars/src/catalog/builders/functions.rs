@@ -4,6 +4,7 @@ use super::super::refusals::repeat_count;
 use super::super::{Argument, Arguments, BuildError, backend_error};
 use super::datetimes::time_unit;
 use super::reading::{optional_dtype, refused, required_columns, whole};
+use crate::polars_types::python_dtype_name;
 use dageist_catalog::KindName;
 use dageist_catalog::choices::{AMBIGUOUS, CLOSED, EPOCH_UNIT, TIME_UNIT};
 use dageist_catalog::moment::{Part as MomentPart, Parts as MomentParts, nanosecond_refusal};
@@ -135,11 +136,27 @@ fn typed_by_elements(values: &[AnyValue<'static>], kinds: Kinds) -> Result<DataT
         return Ok(DataType::Null);
     };
     if kinds.null && kinds.count() > 1 {
+        // Python gives such a list the first of `String`, `Float64` and `Int64` that one of its
+        // values has, and names the first value of another dtype.
+        let dtype = if kinds.text {
+            DataType::String
+        } else if kinds.float {
+            DataType::Float64
+        } else {
+            DataType::Int64
+        };
+        let other = values
+            .iter()
+            .find(|value| !value.is_null() && value.dtype() != dtype);
         return Err(PolarsError::InvalidOperation(
-            format!(
-                "unexpected value while building Series of type {first}; found values of more \
-                 than one dtype beside a null"
-            )
+            match other {
+                Some(value) => format!(
+                    "unexpected value while building Series of type {dtype:?}; found value of \
+                     type {:?}: {value}",
+                    value.dtype()
+                ),
+                None => format!("unexpected value while building Series of type {dtype:?}"),
+            }
             .into(),
         ));
     }
@@ -170,7 +187,7 @@ pub(crate) fn typed_list(
         Some(DataType::Null) => return Ok(Scalar::new(DataType::Null, AnyValue::Null)),
         Some(_) => {
             return Err(refused(
-                "Python Polars builds a list literal with a `List` or `Null` dtype only; set `dtype` to a `List` dtype, or remove it",
+                "Python Polars makes a list literal a `List` or an `Array`, or a null given `Null`; set `dtype` to a `List` dtype, or remove it",
             ));
         }
     }
@@ -582,8 +599,9 @@ fn moment_elements(
         other => {
             return Err(PolarsError::InvalidOperation(
                 format!(
-                    "a list literal of `{other}` takes integers; Python Polars reads a string as \
-                     null in it"
+                    "a list literal of `{}` takes integers; Python Polars reads a string as null \
+                     in it",
+                    python_dtype_name(other)
                 )
                 .into(),
             ));
@@ -594,8 +612,9 @@ fn moment_elements(
     if read.null_count() > strings.null_count() {
         return Err(PolarsError::InvalidOperation(
             format!(
-                "Python Polars casts the strings of a list literal to `{element}` strictly: each \
-                 must be a valid `{element}` in the format of the first"
+                "Python Polars casts the strings of a list literal to `{name}` strictly: each \
+                 must be a valid `{name}` in the format of the first",
+                name = python_dtype_name(element)
             )
             .into(),
         ));
