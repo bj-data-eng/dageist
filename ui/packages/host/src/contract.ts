@@ -844,7 +844,7 @@ export interface WalkedExpressionView {
   readonly place: PlaceView;
   /** `null` where no named position holds the expression. */
   readonly context: ContextView | null;
-  /** After what the expression begins with, then after each method. */
+  /** The call the expression begins with, then each method. */
   readonly calls: readonly StandingView[];
   /**
    * The position of each method, and after them the position a method added at the end
@@ -1352,9 +1352,9 @@ export type EditRequest =
   | { readonly kind: 'setStart'; readonly expression: EditPlace; readonly start: StartRequest }
   | { readonly kind: 'startWith'; readonly expression: EditPlace; readonly entry: string }
   /**
-   * The expression up to and including the method or the first call at `place` made the first value
-   * of the function `entry`, which the expression begins with instead; the methods after `place`
-   * follow it.
+   * The expression up to and including the method at `place`, or what it begins with where `place`
+   * is that, made the first value of the function `entry`, which the expression begins with
+   * instead; the methods after `place` follow it.
    */
   | { readonly kind: 'wrapChain'; readonly place: EditPlace; readonly entry: string }
   | {
@@ -1775,8 +1775,8 @@ export interface Host {
    */
   readonly optionOffers: (entry: string, chosen: readonly ChosenOption[]) => Promise<OptionsView>;
   /**
-   * Asks the form each step of the list is added in to a table with the columns and the
-   * connected tables of `request`: the arguments the engine gives it.
+   * Asks which entries of the list of steps can be added to a table with the columns and the
+   * connected tables of `request`.
    */
   readonly stepStarts: (request: StepStartsRequest) => Promise<StepStartsView>;
   /** Opens a working window of `keys` whole keys of the sample table, held in memory. */

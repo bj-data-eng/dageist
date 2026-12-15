@@ -2,9 +2,9 @@
  * @file Test support: reads `census.json`, which the host's tests write from the Rust types: every
  * variant the step editor has to handle. It is not something the host sends, so it is not part of
  * the package's front door. The lists of words are read as words, so that a variant the engine adds
- * reaches the view's test, which holds each against what the editor can draw; a first call of a
- * kind the census does not know, or a slot or a kind of parameter of a shape it lacks, is refused
- * here.
+ * reaches the view's test, which holds each against what the editor can draw; what an expression
+ * begins with, of a kind the census does not know, or a slot or a kind of parameter of a shape it
+ * lacks, is refused here.
  */
 
 import type { TypedKind } from '../src/contract';

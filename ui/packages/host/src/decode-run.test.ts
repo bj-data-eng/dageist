@@ -472,7 +472,7 @@ describe('the report built by hand for the variants no document gives together',
     expect(refusedCause('polars')).toEqual({ kind: 'polars', reason: 'the reason' });
   });
 
-  it('reads the case of a refusal, whether or not it has a dtype, and none at the step itself', () => {
+  it('reads the case of a refusal, whether or not it has a dtype, and `null` at the step itself', () => {
     const caseOf = (id: string): unknown => {
       const outcome = stepNamed(run, id).outcome;
       return outcome.status === 'refused' ? outcome.case : undefined;

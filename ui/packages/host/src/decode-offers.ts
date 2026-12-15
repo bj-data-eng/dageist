@@ -236,7 +236,8 @@ export function decodeOptions(value: unknown): OptionsView {
 /**
  * Reads what the host's `step_starts` command sent.
  *
- * @throws {DecodeError} When it is not the form each step is added in, saying where and why.
+ * @throws {DecodeError} When it is not the entries of the steps that can be added, saying where and
+ * why.
  */
 export function decodeStepStarts(value: unknown): StepStartsView {
   return readStepStarts(value, ROOT);

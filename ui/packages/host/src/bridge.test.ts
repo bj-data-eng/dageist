@@ -187,7 +187,7 @@ describe('the host that calls the bridge', () => {
     expect(sent[0]).toMatchObject({ path: '/bridge/wraps_at', body: place });
   });
 
-  it('sends the columns and the tables a new step is added on, and decodes the form each step is added in', async () => {
+  it('sends the columns and the tables a new step is added on, and decodes the entries of the steps that can be added', async () => {
     bridgeAnswers(() => jsonResponse(startsFixture));
     const request = { columns: ['document_id', 'owner'], tables: ['step_names'] };
 
