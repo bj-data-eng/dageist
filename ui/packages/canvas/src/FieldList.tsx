@@ -1,6 +1,6 @@
 /**
- * @file A table's fields under a header that folds them away: "Fields" with
- * how many there are, then one field to a line with its dtype. The header
+ * @file A table's columns under a header that folds them away: "Columns" with
+ * how many there are, then one column to a line with its dtype. The header
  * opens and shuts the list; it starts open.
  */
 
@@ -9,12 +9,12 @@ import { useState } from 'react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger, cn } from '@dageist/design';
 import type { FieldView } from '@dageist/host';
 
-/** What a list of fields shows. */
+/** What a list of columns shows. */
 export interface FieldListProps {
   readonly fields: readonly FieldView[];
 }
 
-/** Shows `fields` as lines under a "Fields" header that opens and shuts them. */
+/** Shows `fields`, the columns, as lines under a "Columns" header that opens and shuts them. */
 export function FieldList({ fields }: FieldListProps): React.JSX.Element {
   const [open, setOpen] = useState(true);
   return (
@@ -26,7 +26,7 @@ export function FieldList({ fields }: FieldListProps): React.JSX.Element {
         >
           ▸
         </span>
-        <span>Fields</span>
+        <span>Columns</span>
         <span className="tabular-nums">{fields.length}</span>
       </CollapsibleTrigger>
       <CollapsibleContent>

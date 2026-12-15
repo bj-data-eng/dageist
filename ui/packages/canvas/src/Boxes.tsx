@@ -95,14 +95,14 @@ function Field({
   );
 }
 
-/** The node's name, which double-clicking turns into a field that renames it. */
+/** The node's name, which double-clicking turns into an input that renames it. */
 function Name({ box }: { readonly box: CanvasBox }): React.JSX.Element {
   const { rename } = useGraphActions();
   const [editing, setEditing] = useState(false);
   if (!editing) {
     return (
       <BaseNodeHeaderTitle
-        title="Double-click to rename"
+        title={`Double-click to rename ${box.name}`}
         onDoubleClick={() => {
           setEditing(true);
         }}
@@ -118,10 +118,10 @@ function Name({ box }: { readonly box: CanvasBox }): React.JSX.Element {
   };
   return (
     <input
-      // The field is shown because the name was double-clicked, so it takes the keys at once.
+      // The input is shown because the name was double-clicked, so it takes the keys at once.
       // oxlint-disable-next-line jsx-a11y/no-autofocus
       autoFocus
-      aria-label="Name"
+      aria-label="Node name"
       defaultValue={box.name}
       // The whole name is selected, so that typing replaces it.
       onFocus={(event) => {
@@ -142,7 +142,7 @@ function Name({ box }: { readonly box: CanvasBox }): React.JSX.Element {
 /** What fills a slot, in words: the node it reads, and the column or value. */
 function fromText(slot: BoxSlot, nameOf: (node: string) => string): string {
   const { from } = slot;
-  if (from === null) return 'not connected';
+  if (from === null) return 'Not connected';
   switch (from.kind) {
     case 'table':
       return nameOf(from.node);
@@ -152,6 +152,20 @@ function fromText(slot: BoxSlot, nameOf: (node: string) => string): string {
       return `${nameOf(from.node)} · ${from.name}`;
     default:
       return from satisfies never;
+  }
+}
+
+/** What a slot's pin is called: the table it takes, or the input and what it takes. */
+function slotTitle(slot: BoxSlot): string {
+  switch (slot.slot.kind) {
+    case 'start':
+      return 'Table the steps start from';
+    case 'input':
+      return `Input ${slot.label}, which takes a ${slot.takes}`;
+    case 'written':
+      return 'Table the output writes';
+    default:
+      return slot.slot satisfies never;
   }
 }
 
@@ -172,7 +186,9 @@ function ColumnPicker({
   return (
     <Popover anchor={anchor} onDismiss={onDismiss}>
       <div className="flex max-h-(--popover-room) min-w-56 flex-col overflow-y-auto rounded-lg border border-line bg-panel py-1 text-[12px] shadow-lg">
-        {tables.length === 0 && <p className="m-0 px-3 py-1.5 text-muted">No table fits.</p>}
+        {tables.length === 0 && (
+          <p className="m-0 px-3 py-1.5 text-muted">No table has a column for {slot.label}</p>
+        )}
         {tables.map((table) => (
           <div key={table} className="flex flex-col">
             <p className="m-0 px-3 pt-1.5 pb-0.5 text-muted">{nameOf(table)}</p>
@@ -214,7 +230,7 @@ function SlotLine({
       type="target"
       position={Position.Left}
       id={slot.pin}
-      title={`${slot.label}, takes a ${slot.takes}`}
+      title={slotTitle(slot)}
       className="min-h-[24px]"
       labelClassName="flex flex-1 min-w-0 items-center gap-2 pr-3"
       label={
@@ -231,7 +247,7 @@ function SlotLine({
           {slot.takes === 'list' && (
             <BoxButton
               ref={setPicker}
-              label="column…"
+              label="Column…"
               title={`Read ${slot.label} from a column`}
               onPress={() => {
                 setPicking(true);
@@ -280,14 +296,14 @@ function OutputLine({ output }: { readonly output: BoxOutput }): React.JSX.Eleme
         type="source"
         position={Position.Right}
         id={output.pin}
-        title="the table it gives"
+        title="Table the node gives"
         className="min-h-[22px] pl-3"
-        // The table's pin stays level with its first line, the header of its fields.
+        // The table's pin stays level with its first line, the header of its columns.
         handleClassName="top-[11px]!"
         labelClassName="flex-1 px-0 pr-3"
         label={
           output.columns === null ? (
-            <span className="text-[12px] text-muted">table · columns not known yet</span>
+            <span className="text-[12px] text-muted">Table · schema not resolved yet</span>
           ) : (
             <FieldList fields={output.columns} />
           )
@@ -300,7 +316,7 @@ function OutputLine({ output }: { readonly output: BoxOutput }): React.JSX.Eleme
       type="source"
       position={Position.Right}
       id={output.pin}
-      title={`the value ${output.name}`}
+      title={`Value ${output.name}`}
       className="min-h-[22px] pl-3"
       labelClassName="flex-1 px-0 pr-3"
       label={<Field name={output.name} dtype={output.dtype} ink="text-input-ink" />}
@@ -318,9 +334,9 @@ function ParameterEditor({ box }: { readonly box: CanvasBox }): React.JSX.Elemen
         <div key={value.name} className="flex items-center gap-2">
           <span className="w-24 truncate font-mono text-input-ink">{value.name}</span>
           <input
-            // A text the host changed is drawn afresh.
+            // A literal the host changed is drawn afresh.
             key={value.text}
-            aria-label={`The text of ${value.name}`}
+            aria-label={`Literal of ${value.name}`}
             defaultValue={value.text}
             className="min-w-0 flex-1 rounded border border-line bg-canvas px-1 font-mono text-value outline-none"
             onBlur={(event) => {
@@ -334,7 +350,7 @@ function ParameterEditor({ box }: { readonly box: CanvasBox }): React.JSX.Elemen
           <span className="shrink-0 font-mono text-dtype">{value.dtype}</span>
           <BoxButton
             label="×"
-            title={`Remove ${value.name}`}
+            title={`Remove the value ${value.name}`}
             onPress={() => {
               removeParameter(box.id, value.name);
             }}
@@ -359,13 +375,13 @@ function ParameterEditor({ box }: { readonly box: CanvasBox }): React.JSX.Elemen
         >
           <input
             name="name"
-            aria-label="The new value's name"
+            aria-label="Name of the new value"
             placeholder="name"
             className="w-20 rounded border border-line bg-canvas px-1 font-mono outline-none"
           />
           <select
             name="dtype"
-            aria-label="The new value's dtype"
+            aria-label="Dtype of the new value"
             className="rounded border border-line bg-canvas font-mono text-dtype"
           >
             {parameterDtypes.map((dtype) => (
@@ -374,21 +390,22 @@ function ParameterEditor({ box }: { readonly box: CanvasBox }): React.JSX.Elemen
           </select>
           <input
             name="text"
-            aria-label="The new value's text"
-            placeholder="value"
+            aria-label="Literal of the new value"
+            placeholder="literal"
             className="w-20 min-w-0 flex-1 rounded border border-line bg-canvas px-1 font-mono outline-none"
           />
           <button
             type="submit"
+            title="Add the value"
             className="nodrag rounded-md border border-line-strong px-2 text-muted hover:text-ink"
           >
-            add
+            Add
           </button>
         </form>
       ) : (
         <BoxButton
-          label="+ value"
-          title="Add a value"
+          label="+ Value"
+          title={`Add a value to ${box.name}`}
           className="self-start"
           onPress={() => {
             setAdding(true);
@@ -432,7 +449,7 @@ export function GraphBox({ data, selected }: NodeProps<GraphBoxNode>): React.JSX
           <Name box={box} />
           <BoxButton
             label="×"
-            title={`Remove ${box.name}`}
+            title={`Remove the node ${box.name}`}
             onPress={() => {
               actions.remove(box.id);
             }}
@@ -461,9 +478,9 @@ export function GraphBox({ data, selected }: NodeProps<GraphBoxNode>): React.JSX
                 type="target"
                 position={Position.Left}
                 id={NEW_INPUT_PIN}
-                title="drop a wire here to add an input"
+                title="Drop a wire to add an input"
                 className="min-h-[22px]"
-                label={<span className="text-[12px] text-muted">+ input</span>}
+                label={<span className="text-[12px] text-muted">+ Input</span>}
               />
             )}
           </BaseNodeContent>
@@ -504,15 +521,15 @@ export function GraphBox({ data, selected }: NodeProps<GraphBoxNode>): React.JSX
           {(box.kind === 'source' || box.kind === 'transform') && (
             <>
               <BoxButton
-                label="+ transform"
-                title="Add a transform that starts from this table"
+                label="+ Transform"
+                title={`Add a transform that reads the table of ${box.name}`}
                 onPress={() => {
                   actions.addFollowing(box.id, 'transform');
                 }}
               />
               <BoxButton
-                label="+ output"
-                title="Add an output that writes this table"
+                label="+ Output"
+                title={`Add an output that writes the table of ${box.name}`}
                 onPress={() => {
                   actions.addFollowing(box.id, 'output');
                 }}

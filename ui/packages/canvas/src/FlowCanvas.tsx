@@ -343,6 +343,8 @@ function Flow({
               <button
                 key={kind}
                 type="button"
+                title={`Add a ${kind} node`}
+                aria-label={`Add a ${kind} node`}
                 className="cursor-pointer rounded-md border border-line-strong bg-panel px-2.5 py-1 text-[12px] text-muted hover:bg-hover hover:text-ink"
                 onClick={() => {
                   // A box added on its own stands in the middle of what is on screen.
@@ -363,7 +365,7 @@ function Flow({
             <Panel position="bottom-center">
               <button
                 type="button"
-                title="Dismiss"
+                title="Dismiss the message"
                 className="cursor-pointer rounded-lg border border-line bg-panel px-3 py-1.5 text-[13px] text-danger"
                 onClick={() => {
                   setNotice(null);
@@ -519,7 +521,7 @@ export function FlowCanvas({ host, onEditSteps, onGraph }: FlowCanvasProps): Rea
             <>
               {' '}
               <button type="button" className="cursor-pointer underline" onClick={retry}>
-                Retry
+                Restart the engine
               </button>
             </>
           )}
