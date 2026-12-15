@@ -2953,164 +2953,175 @@ to judge yet, so that list offers them unjudged.
 
 `dt.replace_time_zone` and `dt.convert_time_zone` take a time zone, which is a parameter of a kind
 of its own: a name of the time zone database, such as `Europe/Berlin` or `UTC`, or a fixed offset
-such as `+01:00`, which Polars reads as the zone of the database that has it. It is typed in, and
-the engine does not know the database: it asks Polars, which reads a zone before it builds a
-method of a moment, and `check_time_zone` gives the zone or Polars' reason, up to the first blank
-line, where the text is none: the name, how to look the names up, and nothing of the hint at what was
-meant, which is not about the text.
+such as `+01:00`, which Polars takes as the time zone of the database that has it. It is a string
+literal, and the engine does not know the database: it asks Polars, which parses a time zone
+before it builds a method of a `Datetime`, and `check_time_zone` gives the time zone or Polars'
+reason, up to the first blank line, where the string is no time zone: the name, how to look the
+names up, and nothing of the hint at what was meant, which is not about the string.
 
-- A text that is no time zone is refused where the step is built, at the parameter, with Polars'
-  reason, and where the walk asks, by the named rule `time-zone-is-valid`, whatever follows it.
+- A string that is no time zone is refused where the step is built, at the parameter, with
+  Polars' reason, and where the walk asks, by the named rule `time-zone-is-valid`, whatever
+  follows it.
 - The selector `*` is a spelling of a dtype that stands for every zone, which the resolver keeps apart and a
-  dtype may hold, and no zone a moment is made in: `dt.replace_time_zone` and `str.to_datetime` given it are
-  refused by Polars where they read a row. The walk refuses it for `str.to_datetime`, where the format holds no
+  dtype may hold, and no time zone a `Datetime` is made in: `dt.replace_time_zone` and `str.to_datetime` given
+  it are refused by Polars where they read a row. The walk refuses it for `str.to_datetime`, where the format
+  holds no
   offset, by the same rule, `time-zone-is-valid`; `dt.convert_time_zone` takes it, as Polars does.
-- Python's `replace_time_zone` takes `None` for the zone, which takes the zone off a moment and keeps
-  its clock. The parameter says so, `takes_no_time_zone`, and the document writes it as a time
-  zone that is null, which the editor draws as the word `None` below the typed zones. `convert_time_zone`
-  takes a zone only, and a document that gives it none is refused at the parameter. Polars reads the
-  empty text as no zone, so `replace_time_zone` given it takes the zone off, and `convert_time_zone` given it
-  gives the zone UTC, which the walk says.
-- A moment is held in a zone or in none, so what the method gives depends on the zone it is given:
-  a moment in the zone, and in none where it is given none. The tables, which were measured with the
-  zone `UTC`, say only that a moment is given, so the walk says the rest: the dtype of the call is
-  not known until the zone is, for a method that takes none, and is then a `Datetime` with the
+- Python's `replace_time_zone` takes `None` for the zone, which makes a `Datetime` naive and keeps its
+  local time. The parameter says so, `takes_no_time_zone`, and the document writes it as a time zone that
+  is null, which the editor draws as the word `None` below the entered time zones. `convert_time_zone`
+  takes a zone only, and a document that gives it none is refused at the parameter. Polars takes the
+  empty string as no time zone, so `replace_time_zone` given it makes the `Datetime` naive, and
+  `convert_time_zone` given it gives the zone UTC, which the walk says.
+- A `Datetime` is time-zone-aware or naive, so what the method gives depends on the time zone it is
+  given: a `Datetime` in the time zone, and a naive one where it is given none. The tables, which
+  were measured with the time zone `UTC`, say only that a `Datetime` is given, so the walk says the
+  rest: the dtype of the call is not known until the zone is, for a method that takes none, and is
+  then a `Datetime` with the
   zone as Polars reads it, or without one.
-- Polars finds no dtype that a moment in one zone and a moment in another have in common, so it refuses to
-  compare them (`eq`, `ne`, `lt`, `le`, `gt`, `ge`, `eq_missing`, `ne_missing`), to subtract them, to fill one
-  with the other (`fill_null`), to bound one by the other (`is_between`), to give both as the values of a
-  condition, `then` and `otherwise` and each `then` of a chain of them, and to give a replacement new values
-  and a default of two zones. A shift filled with a moment of another zone it cannot place either: Polars
-  accepts it eagerly and, on the streaming engine, panics when the rows run for a column of moments, and shifts a moment of one value, which
-  the fuzz target excuses by a [limit](#what-the-tables-are-checked-against). It refuses a moment in a zone and one in none too, which
-  the tables, measured on `UTC` and on no zone, say for the methods they measure. They measure no
-  condition, so the values of a condition with one of each are not refused yet (#121). The tables cannot say the rest, so the walk follows the
-  zone of a moment along its chain, from the column or the literal to each call that gives one or keeps it,
-  and of each value of a condition, and refuses an operand that is in another zone than what it is met with,
+- Polars finds no supertype of a `Datetime` in one time zone and a `Datetime` in another, so it refuses to compare them
+  (`eq`, `ne`, `lt`, `le`, `gt`, `ge`, `eq_missing`, `ne_missing`), to subtract them, to fill one with the other
+  (`fill_null`), to bound one by the other (`is_between`), to give both as the values of a condition, `then` and
+  `otherwise` and each `then` of a series of them, and to give a replacement new values and a default of two zones. A
+  shift filled with a `Datetime` of another time zone it cannot place either: Polars accepts it eagerly and, on the
+  streaming engine, panics at execution for a `Datetime` column, and shifts a `Datetime` of one value, which the fuzz
+  target excuses by a [limit](#what-the-tables-are-checked-against). It refuses a time-zone-aware `Datetime` and a naive
+  one too, which the tables, measured on `UTC` and on no zone, say for the methods they measure. They measure no
+  condition, so the values of a condition with one of each are not refused yet (#121). The tables cannot say the rest,
+  so the walk follows the time zone of a `Datetime` along its expression, from the column or the literal to each call
+  that gives one or keeps it, and of each value of a condition, and refuses an operand that is in another zone than what
+  it is met with,
   by the named rule `moments-share-a-zone`, with the two zones. What an operand is met with is the value
   the method follows for a comparison, a difference, a fill and the bounds of an interval, the expression beside it for
   `min_horizontal`, `max_horizontal`, `sum_horizontal`, `mean_horizontal` and `coalesce`, and the new values
   for the default of a replacement, whose own receiver is no matter: its zone is the new values'. `clip`,
   `replace`, `is_in` and a fill by a strategy are not refused it: Polars keeps the zone of what they follow.
-- `base_utc_offset` and `dst_offset` read the offsets of the zone a moment has, so Polars refuses
-  a moment that has none, when the rows run.
-- `ambiguous` of `replace_time_zone` says which of the two times a clock that is read twice stands
-  for, where the clocks go back, or that it is refused or none, and `non_existent` what a clock that
-  is never read, where they go forward, gives. Both are choices of Polars' words. The tables
-  measured them with a zone that has neither gap nor repeat, so what they say of the words is that
-  Polars takes them; a step that meets a clock Polars refuses is refused when the rows run.
+- `base_utc_offset` and `dst_offset` read the offsets of the time zone a `Datetime` has, so
+  Polars refuses a naive `Datetime` at execution.
+- `ambiguous` of `replace_time_zone` says which of the two instants an ambiguous local time stands
+  for, where the clocks go back, or that it is refused or null, and `non_existent` what a
+  non-existent local time, where they go forward, gives. Both are choices of Polars' words. The
+  tables measured them with a zone that has neither gap nor repeat, so what they say of the words is
+  that Polars takes them; a step that meets a local time Polars refuses is refused at execution.
 
-### The Parts Of A Moment
+### The Parts Of A Temporal Value
 
-The `dt` namespace is a family of its own, Temporal, under Polars' own names, which the tables say
-what each takes and gives.
+The `dt` namespace is a family of its own, `Temporal`, under Polars' own names, which the tables
+say what each takes and gives.
 
-- **Taking a moment apart.** `year`, `iso_year`, `quarter`, `month`, `week`, `weekday`, `day`,
-  `ordinal_day`, `century`, `millennium`, `days_in_month`, `is_leap_year` and `month_end` take a date or
-  a moment, and `hour`, `minute`, `second`, `millisecond`, `microsecond` and `nanosecond` a moment or a
-  time of day. `weekday` is Monday 1, `week` the ISO week, and `second` has the fraction of the second
-  where `fractional` is set, as Python writes it, which is the nanoseconds over a billion added to the
+- **Taking a temporal value apart.** `year`, `iso_year`, `quarter`, `month`, `week`, `weekday`, `day`,
+  `ordinal_day`, `century`, `millennium`, `days_in_month`, `is_leap_year` and `month_end` take a `Date`
+  or a `Datetime`, and `hour`, `minute`, `second`, `millisecond`, `microsecond` and `nanosecond` a
+  `Datetime` or a `Time`. `weekday` is Monday 1, `week` the ISO week, and `second` has the fraction of
+  the second where `fractional` is set, as Python writes it, which is the nanoseconds over a billion
+  added to the
   second.
-- **Counting a length of time.** `total_days`, `total_hours`, `total_minutes`, `total_seconds`,
-  `total_milliseconds`, `total_microseconds` and `total_nanoseconds` take a duration and give whole
-  numbers, or with a fraction where `fractional` is set.
-- **Counting a moment.** `timestamp` gives the count since the start of 1970 in a unit and `epoch` also
-  in seconds and in days, which Python works out of the others, so the catalogue does. Polars counts a
-  number or a `Boolean` as the moment it stands for, so the tables allow `timestamp` of them; a time of
-  day, a duration and text it refuses. `cast_time_unit` holds a moment or a duration in another unit.
-- **Combining, cutting and moving.** `combine` puts a time of day on a date or a moment, `truncate`
-  and `round` cut and round to a period, `offset_by` moves, and `replace` sets the parts it is given
-  and keeps the rest. A part not given is left as it was, so the method starts with all of them left
-  out. Polars meets a value of one row, a literal, with each of the many values of a part where it is
-  selected, but not where a window follows: the window maps what it is given to as many values as it has
-  rows, and the value a part widened is refused for the length of its output. The catalogue says so of each
-  part, `broadcasts_in_a_window`, and the walk follows whether the value a chain has was widened by one,
+- **Counting a `Duration`.** `total_days`, `total_hours`, `total_minutes`, `total_seconds`,
+  `total_milliseconds`, `total_microseconds` and `total_nanoseconds` take a `Duration` and give
+  integers, or floats where `fractional` is set.
+- **Counting a `Datetime`.** `timestamp` gives the count since the Unix epoch in a time unit and
+  `epoch` also in seconds and in days, which Python works out of the others, so the catalogue does.
+  Polars counts a number or a `Boolean` as the `Datetime` it stands for, so the tables allow
+  `timestamp` of them; a `Time`, a `Duration` and a `String` it refuses. `cast_time_unit` holds a
+  `Datetime` or a `Duration` in another time unit.
+- **Combining, truncating and moving.** `combine` puts a `Time` on a `Date` or a `Datetime`, `truncate` and
+  `round` truncate and round to a period, `offset_by` moves, and `replace` sets the parts it is given and
+  keeps the rest. A part not given is left as it was, so the method starts with all of them left out.
+  Polars meets a value of one row, a literal, with each of the many values of a part where it is selected,
+  but not where a window follows: the window maps what it is given to as many values as it has rows, and
+  the value a part widened is refused for the length of its output. The catalogue says so of each part,
+  `broadcasts_in_a_window`, and the walk follows whether the value an expression has was widened by one,
   through the calls that keep it many, and refuses a window that is given it, by the named rule
   `window-input-is-not-widened`.
-- **Writing.** `strftime` and `to_string` write a moment as text by a format, or, for `to_string` given
-  none, by ISO, which separates the date and the time of day by a space and by `T` where the format is
-  `iso:strict`. A format is text typed in, and Polars says when it can write it: a year of a time of
-  day, an hour of a date, a field that does not exist and anything but `iso` and `polars` for a
-  duration are refused when the rows run, and the tables, which measured `iso`, do not say so, so a
+- **Writing.** `strftime` and `to_string` write a `Datetime` as a string by a format string, or, for
+  `to_string` given none, by ISO, which separates the date and the time by a space and by `T` where the
+  format is `iso:strict`. A format is a string literal, and Polars says when it can write it: a year of
+  a `Time`, an hour of a `Date`, a directive that does not exist and anything but `iso` and `polars`
+  for a `Duration` are refused at execution, and the tables, which measured `iso`, do not say so, so a
   limit holds it. `strftime` takes a format, which Python's `to_string` takes optionally.
 
-### Making A Moment
+### Making A Temporal Value
 
-`polars.date`, `time`, `datetime`, `duration` and `from_epoch` start a chain of a moment or a length of
-time that they make of parts or of a count, under Polars' own names, in the Start family beside `col`
-and `lit`. Python builds each of them out of other calls, and the catalogue builds them as it does:
+`polars.date`, `time`, `datetime`, `duration` and `from_epoch` are top-level functions that make a
+temporal value of parts or of a count, under Polars' own names, in the `Start` family beside `col` and
+`lit`. Python builds each of them out of other calls, and the catalogue builds them as it does:
 
-- `date` and `time` make a moment of their parts and keep its date or its time of day, named `date` and
+- `date` and `time` make a `Datetime` of their parts and keep its date or its time, named `date` and
   `time`; a part not given is the number 0, and a time is of the first of January 1970.
-- `datetime` makes a moment in the `time_unit` and the `time_zone` it is given, none by default,
-  and `ambiguous` says which of the two times of a clock read twice it stands for.
-- `duration` makes a length of time of weeks, days, hours and the rest, in microseconds, or in
+- `datetime` makes a `Datetime` in the `time_unit` and the `time_zone` it is given, none by
+  default, and `ambiguous` says which of the two instants of an ambiguous local time it stands
+  for.
+- `duration` makes a `Duration` of weeks, days, hours and the rest, in microseconds, or in
   nanoseconds where `nanoseconds` is given and no `time_unit` is, as Python infers it.
-- `from_epoch` reads a count since the start of 1970 as a date for `d`, as a moment in microseconds for
-  seconds and milliseconds, which it scales by an `Int64`, and as a moment in the unit for the others.
+- `from_epoch` turns a count since the Unix epoch into a `Date` for `d`, a `Datetime` in microseconds
+  for seconds and milliseconds, which it scales by an `Int64`, and a `Datetime` in the time unit for
+  the others.
 
 The tables hold them with no receiver, as [above](#which-combinations-polars-allows) says. The
-walk judges each argument by its own line, and a start gives one value where each argument is one
-value and a value for each row where one is not, so a date made of numbers typed in is one value that a
-select puts beside a column, and a date of a column has a date for each row. A `from_epoch` reads
-what it is given by the `time_unit`, so its options are measured on each dtype of its column: a count of
-days reads a date that a count of seconds, which multiplies it, refuses. What Polars says of a part that is
-no part of a calendar, a month of 13 or a day of 0, it says when the rows run, so the tables, which
-measured the values of one column, do not say it, and a limit holds it; a Boolean is a part, for
-true is one, and a row of false is the rows' to say. Polars names a moment and a length of time by the
-first of their parts, so they are named so for the keys of a join, and not known where every part is a
-number typed in, which Polars folds into a literal where the values fit.
+walk judges each argument by its own line, and such a function gives one value where each argument is one
+value and a value for each row where one is not, so a date made of numeric literals is one value that a
+select puts beside a column, and a date of a column has a date for each row. A `from_epoch` reads what it
+is given by the `time_unit`, so its options are measured on each dtype of its column: a count of days reads
+a date that a count of seconds, which multiplies it, refuses. What Polars says of a part that is no part of
+a calendar, a month of 13 or a day of 0, it says at execution, so the tables, which measured the values of
+one column, do not say it, and a limit holds it; a Boolean is a part, for true is one, and a row of false
+is the rows' to say. Polars names a `Datetime` and a `Duration` by the first of their parts, so they are
+named so for the keys of a join, and not known where every part is a numeric literal, which Polars folds
+into a literal where the values fit.
 
 ### The Duration String
 
-The methods of the `dt` namespace that move, cut and round a moment by a length of time, `dt.offset_by`,
-`dt.truncate` and `dt.round`, take it as an expression that holds a duration string such as `1mo`,
-`2d12h` or `-3h`, which may be a column of them, so it is not a parameter of a kind of its own. The
-catalogue names the parameter as one that holds a duration string, and the method that reads it: the
-move, the cut or the round.
+The methods of the `dt` namespace that move, truncate and round a `Datetime` by a duration,
+`dt.offset_by`, `dt.truncate` and `dt.round`, take it as an expression that holds a duration string such
+as `1mo`, `2d12h` or `-3h`, which may be a column of them, so it is not a parameter of a kind of its
+own. The catalogue names the parameter as one that holds a duration string, and the method that reads
+it: the move, the truncation or the round.
 
-Where the expression is text typed in and nothing more, the engine asks Polars whether it reads it,
-and does not parse one itself. `check_duration` runs the method on one moment with the text and
-gives Polars' reason where it refuses, in Polars' words, up to the first blank line: a text with no
-amount or no unit, a unit that does not exist, a second sign, or, of the cut and the round, a length
-below zero. Polars refuses some of them only for the dtype of what it is given to, so the moment is
-of the dtype that the value before the method has: a `Date` cannot be cut by a length of days and
-hours together, nor by a length of nothing, where a `Datetime` can, and a length of a nanosecond is
-none to a moment counted in microseconds, which Polars' rounding divides by and panics on, as it divides
-by every length it is given that is none in the unit of a moment with no zone or in UTC.
+Where the expression is a string literal and nothing more, the engine asks Polars whether it parses
+it, and does not parse one itself. `check_duration` runs the method on one `Datetime` with the
+string and gives Polars' reason where it refuses, in Polars' words, up to the first blank line: a
+string with no amount or no unit, a unit that does not exist, a second sign, or, of the truncation
+and the round, a negative length. Polars refuses some of them only for the dtype of what it is given
+to, so the value asked is of the dtype that the value before the method has: a `Date` cannot be
+truncated by a length of days and hours together, nor by a length of zero, where a `Datetime` can,
+and a length of a nanosecond is zero to a `Datetime` counted in microseconds, which Polars' rounding
+divides by and panics on, as it divides by every length it is given that is zero in the time unit of
+a naive `Datetime` or one in UTC.
 
 A round by such a length is refused before Polars is asked, in the words Polars gives of a range that rounds
-down to zero, for Polars panics on it. A round by a length that is no text typed in, a column or a text
-made of another, is refused of such a moment as well, for the rows may hold a length of nothing and the
-document cannot tell. A cut or a move by a length of nothing runs and is not refused, for Polars runs it:
-a cut returns the moment as it is where the length is none, and a move adds nothing, and neither divides by
-the length. A moment with a zone is asked, for Polars refuses a length of nothing in its own words. The build works the dtype out from the schema, unit and zone included, where it traces the
-dtypes, and asks on a `Datetime` counted in nanoseconds otherwise; the walk follows the unit of a moment
-along its chain, from the column or the literal to each call that keeps it or gives it, so that what
-the tables, which were measured on microseconds, name `Datetime(us)` is named by the unit the chain has
-after a method of the `dt` namespace that keeps it. A unit that no such method gives is not followed
-past the method that does not keep it, and a method outside the namespace is named as the tables name
+down to zero, for Polars panics on it. A round by a length that is no string literal, a column or a string made of
+another, is refused of such a `Datetime` as well, for the rows may hold a length of zero and the document cannot tell. A
+truncation or a move by a length of zero runs and is not refused, for Polars runs it: a truncation returns the
+`Datetime` as it is where the length is zero, and a move adds nothing, and neither divides by the length. A
+time-zone-aware `Datetime` is asked, for Polars refuses a length of zero in its own words. The build works the dtype out
+from the schema, unit and zone included, where it traces the dtypes, and asks on a `Datetime` counted in nanoseconds
+otherwise; the walk follows the time unit of a `Datetime` along its expression, from the column or the literal to each
+call that keeps it or gives it, so that what the tables, which were measured on microseconds, name `Datetime(us)` is
+named by the time unit the expression has after a method of the `dt` namespace that keeps it. A time unit that no such
+method gives is not followed past the method that does not keep it, and a method outside the namespace is named as the
+tables name
 it. An amount whose units add up to more than an `i64` of
 nanoseconds is refused before Polars is asked, in every build, as [an entered duration
 is](#how-an-entered-string-is-read).
 
-- A duration typed in that Polars refuses is refused where the step is built, at the parameter that
-  holds it, and where the walk asks, by the named rule `duration-is-valid`, whatever follows it.
-- A duration that is a column is Polars' to read, row by row, when the rows run, and the tables
-  measured the text of the sample's rows, which is `1d` and `2d`. The target gives a duration that is
-  a column only that column, for the text of the others is no duration, which is the person's to
+- A duration string literal that Polars refuses is refused where the step is built, at the
+  parameter that holds it, and where the walk asks, by the named rule `duration-is-valid`, whatever
+  follows it.
+- A duration that is a column is Polars' to parse, row by row, at execution, and the tables measured
+  the strings of the sample's rows, which is `1d` and `2d`. The target gives a duration that is a
+  column only that column, for the strings of the others are no duration, which is the person's to
   give and not a mistake of the tables.
 - The parameter of the move is `by`; that of the cut and the round is `every`.
 
 The window of the rolling methods of `_by`, such as `rolling_mean_by`, is a duration string too, and the
-parameter that holds it is a duration in the catalogue. It is read with the key it follows, which decides
-what the text may be, and so the key's dtype and not the dtype of the values the window holds: for a key that is
-a whole number of 32 or 64 bits the window is a count of rows written with `i`, as `2i`, and for a date or a moment it is a
-length of time of the other units, as `2d`. The engine asks Polars whether it reads the text on a key of
-that dtype with `rolling_sum_by`, which reads the length of a window as every method of `_by` does, and the
-walk refuses the text that Polars does not read by the rule `duration-is-valid`. A key of another dtype is
-refused by the tables, whatever the text is, and the length is not asked of Polars for it.
-The half-life of `ewm_mean_by` and `ewm_sum_by` is read the same way, with the key it follows, and is asked of Polars
+parameter that holds it is a duration in the catalogue. It is read with the key it follows, which decides what the
+string may be, and so the key's dtype and not the dtype of the values the window holds: for a key that is an integer of
+32 or 64 bits the window is a count of rows written with `i`, as `2i`, and for a `Date` or a `Datetime` it is a duration
+of the other units, as `2d`. The engine asks Polars whether it parses the string on a key of that dtype with
+`rolling_sum_by`, which reads the length of a window as every method of `_by` does, and the walk refuses the string that
+Polars does not parse by the rule `duration-is-valid`. A key of another dtype is refused by the tables, whatever the
+string is, and the length is not asked of Polars for it. The half-life of `ewm_mean_by` and `ewm_sum_by` is read the
+same way, with the key it follows, and is asked of Polars
 with `ewm_mean_by`.
 
 ### How A Typed Text Is Read
