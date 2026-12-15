@@ -45,7 +45,8 @@ impl PartialEq for Key {
 }
 
 impl Key {
-    /// Returns a key only for a start-only chain of supported transforms over a regular file.
+    /// Returns a key only for a lineage of supported transforms over a regular file, whose steps
+    /// are each one `LazyFrame` method without `links`.
     pub(super) fn read(session: &Session, target: &NodeId) -> Option<Self> {
         let lineage = Lineage::supported(session, target)?;
         let version = SourceVersion::observe(Path::new(&lineage.file.path))?;
@@ -188,7 +189,7 @@ fn simple_column(value: &Value) -> bool {
             if names.len() == 1 && ordinary_name(&names[0]))
 }
 
-/// The start-only operations exercised by the preparation path.
+/// The `LazyFrame` methods, each a step without `links`, that the preparation path exercises.
 fn supports(document: &Document) -> bool {
     document.steps().iter().all(|step| {
         if !step.links().is_empty() {
@@ -240,7 +241,7 @@ impl fmt::Debug for PreparedInput {
 }
 
 impl PreparedInput {
-    /// Collects at most `row_limit` working rows of the bindings' start.
+    /// Collects at most `row_limit` working rows of the bindings' `start` table.
     pub(super) fn load(
         bindings: &Bindings,
         row_limit: usize,

@@ -8,7 +8,7 @@ use dageist_graph::{Edit, Graph, NodeId, Reference, Slot};
 /// The most characters of a value a message shows.
 const SHOWN: usize = 40;
 
-/// `text` on one line, its runs of spaces and line breaks as one space, and cut to the first
+/// `text` on one line, its runs of spaces and line breaks as one space, and truncated to the first
 /// [`SHOWN`] characters with `…` after them when it is longer.
 fn short(text: &str) -> String {
     let line = text.split_whitespace().collect::<Vec<_>>().join(" ");

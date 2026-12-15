@@ -29,7 +29,7 @@ use crate::worked_cache::{CacheWalk, WorkedCache, WorkedCacheStage};
 pub enum Problem {
     /// The node lacks a connection or a file.
     Gap(Gap),
-    /// A source's file could not be read; the text says why.
+    /// A source's file could not be read; the message says why.
     FileUnreadable(String),
     /// A value of a Parameters node is not a value of its dtype.
     ParameterUnreadable {
@@ -52,7 +52,7 @@ pub enum Problem {
         /// The column.
         column: String,
     },
-    /// A slot's input could not be connected; the text says why.
+    /// A slot's input could not be connected; the message says why.
     InputUnreadable {
         /// The slot.
         slot: Slot,
@@ -62,7 +62,7 @@ pub enum Problem {
     /// A step of the transform is refused or still to be completed, so the
     /// transform gives no table. Its steps' report says which and why.
     StepsStopped,
-    /// The transform's table could not be planned; the text says why.
+    /// Schema resolution of the transform's table failed; the message says why.
     RunFailed(String),
 }
 
