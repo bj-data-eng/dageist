@@ -1241,12 +1241,12 @@ fn known() -> Vec<Known<Kind>> {
 }
 
 #[test]
-fn every_receiver_of_a_conversion_of_text_is_what_polars_says() {
+fn every_receiver_of_a_string_conversion_is_what_polars_says() {
     receivers_grid().assert_agree(&known(), 1_000);
 }
 
 #[test]
-fn a_conversion_of_text_is_what_polars_says_in_every_place() {
+fn a_string_conversion_is_what_polars_says_in_every_context() {
     places_grid().assert_agree(&known(), 2_400);
 }
 
@@ -1278,7 +1278,7 @@ fn a_conversion_given_no_format_in_a_join_key_is_what_polars_says() {
 }
 
 #[test]
-fn every_format_of_a_conversion_into_a_time_is_what_polars_says() {
+fn every_format_of_a_conversion_to_a_temporal_dtype_is_what_polars_says() {
     formats_grid().assert_agree(&known(), 1_800);
 }
 
@@ -1309,7 +1309,7 @@ fn known_moments() -> Vec<Known<Kind>> {
 }
 
 #[test]
-fn every_unit_zone_and_word_of_ambiguous_of_a_moment_is_what_polars_says() {
+fn every_time_unit_time_zone_and_ambiguous_of_a_datetime_is_what_polars_says() {
     moments_grid().assert_agree(&known_moments(), 40_000);
 }
 
@@ -1436,6 +1436,6 @@ fn every_base_of_to_integer_is_what_polars_says() {
 }
 
 #[test]
-fn every_setting_of_a_conversion_of_text_is_what_python_and_polars_say() {
+fn every_setting_of_a_string_conversion_is_what_python_and_polars_say() {
     settings_grid().assert_agree(&known(), 400);
 }
