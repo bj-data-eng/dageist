@@ -1130,7 +1130,7 @@ fn a_condition_that_holds_twice(inner: &Value, array: &str) -> Value {
 
 /// A call of the `list` or the `arr` namespace that the tables refuse, and a call after a list or
 /// an array class that they refuse, is not built, so what Polars does with the plan is not asked:
-/// it works out the schema of a condition without the call that is shared by both of its branches
+/// it resolves the schema of a condition without the call that is shared by both of its branches
 /// and accepts it, and its optimizer then panics on the plan, as it does of a `list` method given
 /// an array. Every method, of every class, is shared so by a condition after a column, and after
 /// one value taken of a column of two levels, which the tables lose the dtype of.

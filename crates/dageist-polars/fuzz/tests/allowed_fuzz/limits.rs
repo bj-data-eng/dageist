@@ -120,8 +120,8 @@ pub enum Limit {
     ///   does, and of the string of a count or an index, made by a fill with a string literal after
     ///   the call that counts, or of the numbers of a group cast or filled to a string by the first
     ///   call, which a fill, a reverse, a sort, a drop of the nulls, a running maximum or minimum
-    ///   or one value picked may follow, and which parse as the numbers, or of the values of a
-    ///   group formatted by a first call with a format of digits alone, as the year, which parse as
+    ///   or one value picked may follow, and which cast to the numbers, or of the values of a
+    ///   group formatted by a first call with a format of digits alone, as the year, which cast to
     ///   numbers, or of what a column of the dtype Null is compared or calculated with, which stays
     ///   null.
     ///
@@ -7058,8 +7058,8 @@ mod tests {
 
     #[test]
     fn a_pivot_aggregate_is_excused_for_a_date_written_as_digits_and_for_no_other_format() {
-        // `element().dt.to_string("%Y").skew()`: the year of a date formatted alone parses as a
-        // number, where the tables measured the sample's strings, which no number parses.
+        // `element().dt.to_string("%Y").skew()`: the year of a date formatted alone casts to a
+        // number, where the tables measured the sample's strings, which do not cast to a number.
         assert_eq!(
             excused_by_kept("uncovered-a-group-aggregate--a-date-written-as-digits.case"),
             vec![Limit::AGroupAggregate]
