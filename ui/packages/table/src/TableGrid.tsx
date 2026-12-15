@@ -2,7 +2,7 @@
  * @file Draws a table as a scrolling grid. Only the block of rows and columns
  * around the visible area exists in the page; scrolling past it fetches the
  * next block. The host writes every cell, the number of every row and the report
- * of every block as text, and the grid draws them as they are.
+ * of every block as a string, and the grid draws them as they are.
  *
  * To assistive technology it is a table, not a grid: it is read, never
  * edited, and its cells take no focus, so the grid pattern's promise of
@@ -10,7 +10,7 @@
  * The scroller is the one tab stop, and the browser scrolls it from the
  * keyboard (arrows, Page Up and Down, Home and End), which the scroll mapping
  * follows as it follows any scroll. Only a block of rows and columns is drawn,
- * so every row and cell says its place in the whole table, and the table says
+ * so every row and cell says its index in the whole table, and the table says
  * how many rows and columns it has.
  */
 
@@ -111,9 +111,9 @@ function BodyRows({
   numeric,
 }: {
   readonly columns: BlockView['columns'];
-  /** The place in the table of the block's first row, from zero. */
+  /** The index in the table of the block's first row, from zero. */
   readonly firstRow: number;
-  /** The place in the table of the block's first column, from zero. */
+  /** The index in the table of the block's first column, from zero. */
   readonly firstColumn: number;
   readonly numbers: readonly string[];
   readonly numeric: readonly boolean[];
@@ -122,7 +122,7 @@ function BodyRows({
     <>
       {numbers.map((_number, row) => (
         <div
-          // A row keeps its place from one block to the next, so React updates the cells in
+          // A row keeps its position from one block to the next, so React updates the cells in
           // place and does not build the rows again; the number of a row changes with the block.
           key={row}
           role="row"
@@ -339,7 +339,7 @@ export function TableGrid({
           ))}
         </div>
         <div
-          // The place of a row is said by the row itself.
+          // The index of a row is said by the row itself.
           aria-hidden="true"
           className="sticky left-0 z-10 overflow-clip border-r border-line-strong bg-raised"
           style={{ width: GUTTER_WIDTH, height: rowsHeight }}
@@ -347,7 +347,7 @@ export function TableGrid({
           <div ref={numbers} className="absolute inset-x-0 top-0">
             {(drawn?.sent.numbers ?? []).map((number, at) => (
               <div
-                // A row number keeps its place from one block to the next, as the rows do.
+                // A row number keeps its position from one block to the next, as the rows do.
                 key={at}
                 className="absolute inset-x-0 px-2.5 text-right text-muted"
                 style={{

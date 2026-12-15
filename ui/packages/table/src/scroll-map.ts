@@ -14,7 +14,7 @@
 
 /** The stretch at each end where the two ranges match pixel for pixel. */
 const END_ZONE = 20_000;
-/** How far the thumb may drift from its place between the end zones, in pixels. */
+/** How far the thumb may drift from its position between the end zones, in pixels. */
 const DRIFT_LIMIT = 1500;
 
 /** The two ranges and the size of one page of rows, all in pixels. */
