@@ -33,7 +33,7 @@ impl Comment {
     }
 }
 
-/// An expression, with the stretch of the text it was read from.
+/// An expression, with the span of the source text it was parsed from.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Expr {
     /// Where the expression stands.

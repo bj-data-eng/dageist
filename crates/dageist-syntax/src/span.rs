@@ -11,7 +11,8 @@ pub struct Position {
 }
 
 impl Position {
-    /// The position at `line` and `column`, both counted from 1, and `offset` bytes into the text.
+    /// The position at `line` and `column`, both counted from 1, and `offset` bytes into the
+    /// source text.
     #[must_use]
     pub const fn new(line: usize, column: usize, offset: usize) -> Self {
         Self {
