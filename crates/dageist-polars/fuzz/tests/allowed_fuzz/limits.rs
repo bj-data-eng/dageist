@@ -116,7 +116,7 @@ pub enum Limit {
     /// - the tables refusing a failed conversion, which Polars allows, in a pivot's aggregate, of
     ///   the values a replacement lists, of a cast of a literal, or of a cast that follows a
     ///   comparison or an arithmetic with a null or a bitwise call of integers given a null, and of
-    ///   a skew or a kurtosis in the same places, which cast what they follow to a float as a cast
+    ///   a skew or a kurtosis in those contexts, which cast what they follow to a float as a cast
     ///   does, and of the string of a count or an index, made by a fill with a string literal after
     ///   the call that counts, or of the numbers of a group cast or filled to a string by the first
     ///   call, which a fill, a reverse, a sort, a drop of the nulls, a running maximum or minimum
