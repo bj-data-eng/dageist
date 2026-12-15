@@ -214,7 +214,7 @@ fn a_null_is_a_missing_cell_whatever_the_dtype() {
 }
 
 #[test]
-fn a_block_of_a_selection_holds_only_the_columns_asked_for_as_text() {
+fn a_block_of_a_selection_holds_only_the_columns_asked_for_as_strings() {
     let folder = Folder::new("selection");
     write_table(&folder);
     let window = Table::load_keys(&folder.path, "key", 4).expect("the window loads");

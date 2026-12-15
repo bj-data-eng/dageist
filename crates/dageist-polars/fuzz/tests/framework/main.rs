@@ -90,7 +90,7 @@ fn the_table_a_join_takes_holds_every_column_under_its_other_name() {
 }
 
 #[test]
-fn the_edges_of_every_class_of_whole_numbers_are_written_as_whole_numbers_or_as_text() {
+fn the_edges_of_every_integer_class_are_written_as_integers_or_as_strings() {
     let integers = literals::edge_integers();
     let texts = literals::edge_texts();
     for class in literals::whole_classes() {
@@ -175,7 +175,7 @@ fn every_scalar_class_is_a_dtype_a_literal_is_given_or_is_named_as_left_out() {
 }
 
 #[test]
-fn every_place_the_tables_measure_is_on_the_axis_or_named_as_left_out() {
+fn every_context_the_tables_measure_is_on_the_axis_or_named_as_left_out() {
     let axis = places::places("place");
     for context in Context::all() {
         assert!(accounted(&axis, &context.name()), "{context}");
@@ -184,7 +184,7 @@ fn every_place_the_tables_measure_is_on_the_axis_or_named_as_left_out() {
 }
 
 #[test]
-fn a_column_of_whole_numbers_is_allowed_at_every_place_that_takes_a_value() {
+fn an_integer_column_is_allowed_in_every_context_that_takes_a_value() {
     // `n` is an integer column with a repeat: Polars takes it as a value, a key and a sort key; a
     // filter, a having and a condition's predicate need a Boolean, and refuse it, a condition's
     // predicate only at execution.
@@ -237,7 +237,7 @@ fn one_cell_grid() -> dageist_fuzz::grid::Grid<()> {
 }
 
 #[test]
-fn an_item_the_walk_gives_no_expression_is_held_to_what_polars_plans_for_it() {
+fn an_item_the_walk_gives_no_expression_is_held_to_what_polars_resolves_for_it() {
     let nothing = || {
         chain(
             call("polars.nth", json!({ "indices": many(Vec::new()) })),
@@ -291,7 +291,7 @@ fn an_item_the_walk_gives_no_expression_is_held_to_what_polars_plans_for_it() {
 }
 
 #[test]
-fn the_other_names_of_a_step_are_held_where_an_item_gives_no_expression_and_polars_plans_none() {
+fn the_other_names_of_a_step_are_held_where_an_item_gives_no_expression_and_polars_resolves_no_column() {
     let nothing = || {
         chain(
             call("polars.nth", json!({ "indices": many(Vec::new()) })),
@@ -601,7 +601,7 @@ fn a_change_in_what_projection_pushdown_selects_is_not_masked_by_the_plan_leaf()
 }
 
 #[test]
-fn the_values_a_conversion_names_as_it_fails_are_not_part_of_the_failure() {
+fn the_values_a_failing_cast_names_are_not_part_of_the_failure() {
     let failure = |values: &str| {
         format!(
             "conversion from `struct[2]` to `struct[2]` failed in column 'c' for 1 out of 3 \
@@ -716,7 +716,7 @@ fn one_cell(label: &str) -> Case {
 }
 
 #[test]
-fn a_dtype_the_walk_leaves_open_agrees_with_what_polars_plans_only_where_it_is_open() {
+fn a_dtype_the_walk_leaves_open_agrees_with_what_polars_resolves_only_where_it_is_open() {
     use dageist_polars_fuzz::judge::agrees_where_open;
     assert!(agrees_where_open("Int64", "Int64"));
     assert!(!agrees_where_open("Int64", "Int32"));
@@ -736,7 +736,7 @@ fn a_dtype_the_walk_leaves_open_agrees_with_what_polars_plans_only_where_it_is_o
 }
 
 #[test]
-fn the_dtype_the_walk_claims_for_the_end_of_an_expression_is_held_to_what_polars_plans() {
+fn the_dtype_the_walk_claims_for_the_end_of_an_expression_is_held_to_what_polars_resolves() {
     use dageist_polars_fuzz::judge::exact_end_dtype_difference;
     let case = |label: &str, calls: Vec<serde_json::Value>| {
         let column = World::get().column(label);
@@ -768,7 +768,7 @@ fn the_dtype_the_walk_claims_for_the_end_of_an_expression_is_held_to_what_polars
 }
 
 #[test]
-fn the_dtype_the_walk_claims_for_a_start_alone_is_held_to_what_polars_plans_at_the_start() {
+fn the_dtype_the_walk_claims_for_a_first_call_alone_is_held_to_what_polars_resolves_after_it() {
     use dageist_catalog::allowed::dtype_name;
     use dageist_engine_contract::Place;
     use dageist_polars_fuzz::ask::{Said, Traced};
@@ -820,7 +820,7 @@ fn the_dtype_the_walk_claims_for_a_start_alone_is_held_to_what_polars_plans_at_t
 }
 
 #[test]
-fn a_dtype_the_walk_claims_that_polars_does_not_plan_is_a_difference_in_words() {
+fn a_dtype_the_walk_claims_that_polars_does_not_resolve_is_a_difference_in_words() {
     use dageist_polars_fuzz::judge::exact_dtype_difference;
     assert_eq!(exact_dtype_difference("Int64", "Int64"), None);
     assert_eq!(
