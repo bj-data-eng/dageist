@@ -2,7 +2,7 @@
 
 use std::{error::Error, fmt, slice};
 
-/// The tick unit of a datetime or duration.
+/// The time unit of a `Datetime` or `Duration`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TimeUnit {
     /// A billion ticks per second.
@@ -46,7 +46,7 @@ impl fmt::Display for TimeUnit {
     }
 }
 
-/// The runtime type of a field or value.
+/// The dtype of a field or value.
 ///
 /// Its display spelling is the dtype spelling used by execution diagnostics.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -77,15 +77,15 @@ pub enum Dtype {
     Float32,
     /// A double-precision float.
     Float64,
-    /// Unicode text.
+    /// A UTF-8 string.
     String,
     /// A Boolean value.
     Boolean,
     /// A null with no more specific dtype.
     Null,
-    /// A calendar date.
+    /// A date.
     Date,
-    /// A time of day.
+    /// A time.
     Time,
     /// A datetime with a tick unit and an optional time zone.
     Datetime(TimeUnit, Option<String>),
@@ -93,9 +93,9 @@ pub enum Dtype {
     Duration(TimeUnit),
     /// A decimal with a precision followed by a scale.
     Decimal(usize, usize),
-    /// A variable-length list of the given element dtype.
+    /// A variable-length list of the given inner dtype.
     List(Box<Dtype>),
-    /// A fixed-width array of the given element dtype.
+    /// A fixed-width array of the given inner dtype.
     Array(Box<Dtype>, usize),
     /// A struct with fields in their declared order.
     Struct(Vec<Field>),

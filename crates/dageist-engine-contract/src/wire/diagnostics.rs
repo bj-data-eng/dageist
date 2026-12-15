@@ -436,16 +436,16 @@ pub enum WireBuildError {
         /// The underlying diagnostic.
         error: WireDurationError,
     },
-    /// A moment made in nanoseconds that they do not hold, or of a part the rows decide.
+    /// A `Datetime` in `ns` out of range for it, or with a component that is not a literal.
     NanosecondMoment {
         /// The words that refuse it.
         reason: String,
     },
-    /// A count or a length typed in that passes a limit of one call.
+    /// A count or a length given as a literal that exceeds a limit of one call.
     OverLimit {
         /// The parameter name.
         parameter: String,
-        /// The limit it passes.
+        /// The limit it exceeds.
         limit: Limit,
         /// What it asks for.
         requested: u64,
@@ -609,7 +609,7 @@ pub enum WireRunCause {
         /// The refusal.
         refusal: WireRefusal,
     },
-    /// The engine rejected the step when it planned the step's schema.
+    /// The engine rejected the step when it resolved the step's schema.
     Planning {
         /// The backend failure.
         error: WireEngineError,
@@ -714,7 +714,7 @@ impl From<WireRangeEndpoint> for RangeEndpoint {
     }
 }
 
-/// A calendar unit refused inside a clock range.
+/// A calendar unit refused inside a time range.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WireCalendarUnit {
     /// Years.
@@ -801,7 +801,7 @@ pub enum WireRangeError {
         /// The authored interval.
         interval: String,
     },
-    /// A clock range uses a calendar unit.
+    /// A time range uses a calendar unit.
     TimeIntervalUnit {
         /// The calendar unit.
         unit: WireCalendarUnit,
@@ -813,7 +813,7 @@ pub enum WireRangeError {
         /// The requested precision.
         unit: WireTimeUnit,
     },
-    /// A moment made in nanoseconds that they do not hold, or of a part the rows decide.
+    /// A `Datetime` in `ns` out of range for it, or with a component that is not a literal.
     NanosecondMoment {
         /// The words that refuse it.
         reason: String,
@@ -831,7 +831,7 @@ impl WireRangeError {
     /// # Errors
     ///
     /// Returns an error if a dtype cannot be represented or the reported calendar
-    /// unit is outside the closed set that clock ranges refuse.
+    /// unit is outside the closed set that time ranges refuse.
     pub fn from_model(error: &RangeError) -> Result<Self, ModelError> {
         Ok(match error {
             RangeError::ZeroStep => Self::ZeroStep {},

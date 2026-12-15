@@ -186,7 +186,7 @@ pub struct ControlStream {
 pub enum StoppableCall {
     /// A read of working rows.
     WorkingRows,
-    /// A document executed as a plan, which the editor walks.
+    /// A document whose schema is resolved, which the editor walks.
     Plan,
 }
 
@@ -488,7 +488,7 @@ struct DecisionEncodingFields<'a> {
 /// The time budget of a request or a decision, as a fixed-width decimal string.
 ///
 /// The sender samples the budget after it has encoded the operation, so that the time the
-/// encoding took is not the receiver's to spend. The text has the same width whatever the value,
+/// encoding took is not the receiver's to spend. The string has the same width whatever the value,
 /// so the sender writes the sample over the placeholder it encoded, without moving a byte or
 /// checking the payload's limit again, and the budget never changes whether a body is streamed.
 mod budget {
@@ -499,7 +499,7 @@ mod budget {
     /// The digits of the largest 64-bit value.
     pub(super) const WIDTH: usize = 20;
 
-    /// The encoded placeholder: the field's name and its text for a budget of zero.
+    /// The encoded placeholder: the field's name and its string for a budget of zero.
     pub(super) const MARKER: &[u8] = br#""remaining_ms":"00000000000000000000""#;
 
     pub(super) fn digits(value: u64) -> [u8; WIDTH] {

@@ -147,7 +147,7 @@ fn a_panic_of_polars_keeps_its_message_and_place_and_is_one_a_worker_may_send() 
     assert_eq!(WireEngineError::from_model(&restored), wire);
     assert_eq!(WireEngineError::from_model(&restored.duplicate()), wire);
 
-    // A panic whose place is not known says so by the absence of one, and is kept long as is.
+    // A panic whose location is not known says so by the absence of one, and is kept long as is.
     let placeless = EngineError::panicked(PolarsPanic::new("overflow", None));
     assert_eq!(placeless.to_string(), "Polars panicked: overflow");
     let wire = WireEngineError::from_model(&placeless);

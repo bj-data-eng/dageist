@@ -21,7 +21,7 @@ use super::{
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum WireQuery {
-    /// Resolves the dtype of an untyped literal.
+    /// Resolves the dtype of a literal without an explicit dtype.
     LiteralDtype {
         /// The authored literal.
         value: WireLiteralValue,
@@ -33,7 +33,7 @@ pub enum WireQuery {
         /// The requested authored dtype.
         dtype: WireDocumentDtype,
     },
-    /// Reads a date into canonical display text.
+    /// Parses a date into its canonical display string.
     ReadDate {
         /// The authored date.
         text: String,
@@ -43,7 +43,7 @@ pub enum WireQuery {
         /// The authored pattern.
         text: String,
     },
-    /// Checks whether a JSONPath text is read by the engine.
+    /// Checks whether a JSONPath string is parsed by the engine.
     CheckJsonPath {
         /// The authored path.
         text: String,
@@ -70,11 +70,11 @@ pub enum WireQuery {
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum WireQueryAnswer {
-    /// The untyped literal's resolved dtype, when known.
+    /// The resolved dtype of the literal without an explicit dtype, when known.
     LiteralDtype(WireResult<Option<WireDtype>, WireLiteralError>),
     /// The checked cast value.
     TypedLiteral(WireResult<WireScalar, WireLiteralError>),
-    /// Canonical date text.
+    /// Canonical date string.
     ReadDate(WireResult<String, WireDateReadError>),
     /// The regular-expression validation.
     CheckPattern(WireResult<(), WirePatternError>),
@@ -237,15 +237,15 @@ impl WireQueryAnswer {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum WireDurationUse {
-    /// The amount a moment moves.
+    /// The offset a `Date` or `Datetime` is shifted by.
     Offset,
-    /// The periods a moment is truncated to.
+    /// The periods a `Date` or `Datetime` is truncated to.
     Cut,
-    /// The periods a moment is rounded to.
+    /// The periods a `Date` or `Datetime` is rounded to.
     Round,
-    /// The length of the window of a rolling method of a length of time.
+    /// The length of the window of a rolling method over a time-based window.
     Window,
-    /// The half-life of an exponentially weighted method of a length of time.
+    /// The `half_life` of an exponentially weighted method by a key.
     HalfLife,
 }
 
@@ -277,17 +277,17 @@ impl From<WireDurationUse> for DurationUse {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum WireMomentDtype {
-    /// A day without a clock or zone.
+    /// A `Date`.
     Date,
-    /// A datetime with its tick unit and observed optional zone spelling.
+    /// A `Datetime` with its time unit and observed optional time zone spelling.
     Datetime {
-        /// The tick unit.
+        /// The time unit.
         unit: WireTimeUnit,
         /// The optional zone spelling.
         #[serde(deserialize_with = "required_option")]
         zone: Option<String>,
     },
-    /// A whole number of 32 or 64 bits, which a window counts rows of.
+    /// An `Int32` or `Int64` key, whose window counts rows.
     Counted,
     /// The receiver is not known.
     Unknown,
@@ -493,11 +493,11 @@ pub enum WireRangeRequest {
         /// The authored unit if supplied.
         #[serde(deserialize_with = "required_option")]
         time_unit: Option<WireTimeUnit>,
-        /// The authored zone text if supplied.
+        /// The authored zone string if supplied.
         #[serde(deserialize_with = "required_option")]
         time_zone: Option<String>,
     },
-    /// A range of times of day.
+    /// A range of times.
     Time(WireTemporalRange),
 }
 

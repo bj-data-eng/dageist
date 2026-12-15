@@ -56,13 +56,13 @@ impl std::error::Error for NonFiniteFloat {}
 /// An authored literal before a dtype is resolved. Floats compare by their bits.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LiteralValue {
-    /// A whole number as written in a document.
+    /// An integer as written in a document.
     Integer(i64),
     /// A number written as a float.
     Float(FiniteFloat),
     /// The contents of a string.
     String(String),
-    /// A truth value.
+    /// A Boolean.
     Boolean(bool),
     /// A null without an attached dtype.
     Null,
@@ -97,9 +97,9 @@ impl LiteralValue {
 pub enum ScalarValue {
     /// A null, whose dtype belongs to the scalar.
     Null,
-    /// A signed whole number. The scalar's dtype determines its width.
+    /// A signed integer. The scalar's dtype determines its width.
     Integer(i128),
-    /// An unsigned whole number. The scalar's dtype determines its width.
+    /// An unsigned integer. The scalar's dtype determines its width.
     Unsigned(u128),
     /// The exact IEEE 754 binary16 bits.
     Float16(u16),
@@ -109,7 +109,7 @@ pub enum ScalarValue {
     Float64(u64),
     /// The contents of a string.
     String(String),
-    /// A truth value.
+    /// A Boolean.
     Boolean(bool),
     /// Days since 1970-01-01.
     Date(i32),
@@ -119,7 +119,7 @@ pub enum ScalarValue {
     Datetime(i64),
     /// Signed elapsed ticks. The dtype carries the unit.
     Duration(i64),
-    /// Ordered elements, each of the scalar's list element dtype.
+    /// Ordered elements, each of the inner dtype of the scalar's list dtype.
     List(Vec<Scalar>),
 }
 
@@ -134,17 +134,17 @@ pub struct Scalar {
 /// Why a resolved value cannot be represented as a scalar.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ScalarError {
-    /// The dtype, or an element dtype in a list, belongs to the backend.
+    /// The dtype, or the inner dtype of a list, belongs to the backend.
     UnsupportedDtype(Dtype),
-    /// The payload has another kind than the dtype requires.
+    /// The payload is of another variant than the dtype requires.
     MismatchedValue(Dtype),
-    /// A whole number exceeds its dtype's width, or a time lies outside one day.
+    /// An integer exceeds its dtype's width, or a time lies outside one day.
     OutOfRange(Dtype),
     /// An element has a different dtype from the one the list requires.
     ListElementDtype {
         /// The zero-based element index.
         index: usize,
-        /// The declared element dtype.
+        /// The declared inner dtype.
         expected: Dtype,
         /// The dtype carried by the element.
         found: Dtype,
@@ -183,7 +183,7 @@ impl Scalar {
     ///
     /// # Errors
     ///
-    /// For a dtype outside scalar exchange, a mismatched payload, a whole number or time out of
+    /// For a dtype outside scalar exchange, a mismatched payload, an integer or time out of
     /// range, or a list element of another dtype.
     pub fn new(dtype: Dtype, value: ScalarValue) -> Result<Self, ScalarError> {
         check_value(&dtype, &value)?;

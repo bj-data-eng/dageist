@@ -13,9 +13,9 @@ use std::num::{NonZeroU8, NonZeroU32, NonZeroU64};
 /// A setting that is not a value the engine can be given.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SettingError {
-    /// A worker cannot run on no threads.
+    /// A worker cannot run on 0 threads.
     NoThreads,
-    /// An amount of memory cannot be no megabytes.
+    /// An amount of memory cannot be 0 megabytes.
     NoMegabytes,
     /// A share of the machine's memory is from one percent to all of it.
     PercentOutOfRange(u8),
@@ -45,7 +45,7 @@ impl ThreadCount {
     ///
     /// # Errors
     ///
-    /// [`SettingError::NoThreads`] for none.
+    /// [`SettingError::NoThreads`] for 0.
     pub const fn new(threads: u32) -> Result<Self, SettingError> {
         match NonZeroU32::new(threads) {
             Some(threads) => Ok(Self(threads)),
@@ -77,7 +77,7 @@ impl Megabytes {
     ///
     /// # Errors
     ///
-    /// [`SettingError::NoMegabytes`] for none.
+    /// [`SettingError::NoMegabytes`] for 0.
     pub const fn new(megabytes: u64) -> Result<Self, SettingError> {
         match NonZeroU64::new(megabytes) {
             Some(megabytes) => Ok(Self(megabytes)),
@@ -112,7 +112,7 @@ impl MachinePercent {
     ///
     /// # Errors
     ///
-    /// [`SettingError::PercentOutOfRange`] for none and for more than all of it.
+    /// [`SettingError::PercentOutOfRange`] for 0 and for more than 100.
     pub const fn new(percent: u8) -> Result<Self, SettingError> {
         match NonZeroU8::new(percent) {
             Some(percent) if percent.get() <= 100 => Ok(Self(percent)),

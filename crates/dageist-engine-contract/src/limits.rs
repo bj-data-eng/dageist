@@ -35,8 +35,8 @@ pub const MAX_WORKING_ROWS: usize = 100_000;
 /// The most values one connected column may hold.
 pub const MAX_COLUMN_VALUES: usize = 1_000_000;
 /// The widest `str.zfill` the engine takes, in characters. Polars writes the zeros through a
-/// formatting width of 16 bits, and panics where the padding, the width less the characters of the
-/// text, is wider than this, in every build. A text of enough characters could be padded to more,
+/// formatting width of 16 bits, and panics where the padding, the width less the length of the
+/// string, is wider than this, in every build. A string long enough could be padded to more,
 /// but the engine holds the width, which it can tell and the padding it cannot.
 pub const MAX_ZFILL_CHARACTERS: u64 = 65_535;
 /// The most keys a generated sample may have. The application's own sample has 400,000.
@@ -94,7 +94,7 @@ pub enum Limit {
     LiveWindows,
     /// The estimated bytes of all live working rows.
     LiveWorkingBytes,
-    /// The characters a text is padded with zeros to by one call of `str.zfill`.
+    /// The characters a string is padded with zeros to by one call of `str.zfill`.
     ZfillCharacters,
 }
 

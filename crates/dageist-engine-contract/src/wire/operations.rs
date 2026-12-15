@@ -1017,7 +1017,7 @@ define_operations! {
     capability: Frames,
     deadline: engine;
 
-    /// Read the text of a graph parameter.
+    /// Read the string of a graph parameter.
     ReadParameter {
         /// The parameter's authored dtype spelling.
         dtype: String,

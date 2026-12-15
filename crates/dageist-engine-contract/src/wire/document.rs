@@ -55,7 +55,7 @@ impl WireDocumentRequest {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum WireDocumentMode {
-    /// Plan from a lazy frame.
+    /// Resolve the schema from a lazy frame.
     Plan {
         /// The source frame.
         source: WireHandle,
@@ -121,7 +121,7 @@ impl WireWalkTurn {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum WireDecision {
-    /// Run exactly one admitted step.
+    /// Execute exactly one admitted step.
     Allow {
         /// Document index of the admitted step.
         index: u64,
@@ -129,9 +129,9 @@ pub enum WireDecision {
         id: WireStepId,
         /// Ordinal of its turn.
         ordinal: u64,
-        /// The admitted starting call.
+        /// The admitted call the step begins with.
         call: WireCall,
-        /// Admitted links in execution order.
+        /// Admitted methods in execution order.
         links: Vec<WireCall>,
         /// Whether the step is admitted through unjudged syntax.
         unjudged: bool,
@@ -220,7 +220,7 @@ pub enum WireDocumentExecution {
         /// Engine-owned preview data, with its byte estimate.
         #[serde(deserialize_with = "required_option")]
         rows: Option<WireWorkingRows>,
-        /// Refusal observed while running the preview.
+        /// Refusal observed while executing the preview.
         #[serde(deserialize_with = "required_option")]
         refusal: Option<WireStepRefusal>,
     },
@@ -270,7 +270,7 @@ pub struct WireNativeStep {
     pub id: WireStepId,
     /// Expression dtype observations.
     pub expressions: Vec<WireExpressionDtypes>,
-    /// Planning outcome.
+    /// Schema resolution outcome.
     pub outcome: WireNativeOutcome,
     /// Row observations, when requested and reached.
     pub rows: WireStepRows,
@@ -316,7 +316,7 @@ impl WireNativeStep {
     }
 }
 
-/// Dtype observations for an expression's start and each ordered link.
+/// Dtype observations for what an expression begins with and each of its methods in order.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WireExpressionDtypes {
@@ -405,7 +405,7 @@ pub struct WireStepRefusal {
 }
 
 impl WireStepRefusal {
-    /// Encode the refusal, preserving its exact place and typed cause.
+    /// Encode the refusal, preserving its exact location and typed cause.
     ///
     /// # Errors
     ///
@@ -421,7 +421,7 @@ impl WireStepRefusal {
     ///
     /// # Errors
     ///
-    /// Returns an error if the refusal's place is invalid.
+    /// Returns an error if the refusal's location is invalid.
     pub fn into_model(self) -> Result<StepRefusal, ModelError> {
         Ok(StepRefusal::new(
             self.place.into_model()?,
@@ -430,11 +430,11 @@ impl WireStepRefusal {
     }
 }
 
-/// The observed result of planning one step.
+/// The observed result of resolving the schema of one step.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum WireNativeOutcome {
-    /// The step planned successfully.
+    /// The step's schema was resolved.
     Valid {
         /// Exact ordered schema after the step.
         schema: WireSchema,
@@ -443,7 +443,7 @@ pub enum WireNativeOutcome {
     },
     /// The step was refused.
     Refused {
-        /// Exact place and cause.
+        /// Exact location and cause.
         refusal: WireStepRefusal,
     },
 }

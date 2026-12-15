@@ -43,16 +43,16 @@ impl<'a, E: LocalPolarsQuestions + 'a> EngineContext<'a, E> {
 
 /// The source and execution mode of one transaction.
 pub enum DocumentMode<'a> {
-    /// Plan the document over a frame.
+    /// Resolve the schema of the document over a frame.
     Plan {
         /// The source of the first step.
         source: &'a Frame,
-        /// A cooperative stop between steps, which discards the run.
+        /// A cooperative stop between steps, which discards the transaction.
         stop: &'a dyn Fn() -> bool,
     },
-    /// Plan, then run each accepted step once over these held working rows.
+    /// Resolve the schema, then execute each accepted step once over these held working rows.
     Counted(&'a WorkingRows),
-    /// Plan the declared prefix over held rows and collect a bounded preview.
+    /// Resolve the schema of the declared prefix over held rows and collect a bounded preview.
     Preview {
         /// The held rows before the document's first step.
         source: &'a WorkingRows,
@@ -87,7 +87,7 @@ pub struct AllowedStep<'a> {
     pub ordinal: usize,
     /// The initial call.
     pub call: &'a Call,
-    /// Grouping links in the document's order.
+    /// Grouping methods in the document's order.
     pub links: &'a [Call],
     /// Whether the walk left part of the step unjudged.
     pub unjudged: bool,
@@ -120,13 +120,13 @@ pub struct NativeStep {
     pub id: StepId,
     /// The dtypes resolved while building its expressions.
     pub expressions: Vec<ExpressionDtypes>,
-    /// The planning result.
+    /// The result of schema resolution.
     pub outcome: NativeOutcome,
-    /// What a counted run observed of the step's rows.
+    /// What a counted execution observed of the step's rows.
     pub rows: StepRows,
 }
 
-/// What the backend observed while planning a step.
+/// What the backend observed while resolving a step's schema.
 #[derive(Debug)]
 pub enum NativeOutcome {
     /// The step was accepted.
@@ -136,27 +136,27 @@ pub enum NativeOutcome {
         /// The columns added or replaced, in output order.
         changes: Vec<ColumnChange>,
     },
-    /// The first admitted step the backend could not plan.
+    /// The first admitted step the backend could not resolve the schema of.
     Refused(StepRefusal),
 }
 
 /// The completed native part of the document operation.
 #[derive(Debug)]
 pub enum DocumentExecution {
-    /// A planned or counted report, through its last admitted step.
+    /// A report of schema resolution or of a counted execution, through its last admitted step.
     Report {
         /// The schema before the first step.
         source: Schema,
         /// Native observations, in step order.
         steps: Vec<NativeStep>,
-        /// The full planned output, if all steps were accepted.
+        /// The full output frame, if all steps were accepted.
         output: Option<Frame>,
     },
     /// A preview transaction.
     Preview {
         /// The preview rows, if all prefix steps were accepted.
         rows: Option<WorkingRows>,
-        /// A native planning refusal, if the editor admitted a step Polars refused.
+        /// A refusal at schema resolution, if the editor admitted a step Polars refused.
         refusal: Option<StepRefusal>,
     },
 }

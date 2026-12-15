@@ -14,7 +14,7 @@ pub enum FileFormat {
 pub struct ColumnInfo {
     /// The column's name.
     pub name: String,
-    /// The column's Polars type, as Polars prints it.
+    /// The column's Polars dtype, as Polars prints it.
     pub data_type: String,
     /// Whether the column holds numbers, which a table draws against the
     /// right of the cell.
@@ -31,7 +31,7 @@ pub struct TableMetadata {
 }
 
 /// A block of a table: the rows asked for, limited to the columns asked for, as an
-/// Arrow IPC stream whose cells are all text.
+/// Arrow IPC stream whose cells are all strings.
 ///
 /// It knows how many rows and columns it holds, which can be fewer rows than were
 /// asked for where the table ends.
@@ -61,8 +61,8 @@ impl Block {
         self.columns
     }
 
-    /// Returns the block as the bytes of an Arrow IPC stream. Every column is
-    /// text: each cell is written as Polars writes the value, as in a preview,
+    /// Returns the block as the bytes of an Arrow IPC stream. Every column holds
+    /// strings: each cell is written as Polars writes the value, as in a preview,
     /// and a null is a missing cell.
     #[must_use]
     pub fn ipc(&self) -> &[u8] {
