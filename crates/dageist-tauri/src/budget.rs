@@ -12,7 +12,7 @@ use dageist_engine_contract::RequestContext;
 /// A kind of work the host asks of the engine, with the time the whole of it may take.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Work {
-    /// A question about the steps, such as which calls fit a place.
+    /// A question about the steps, such as which calls fit a position.
     Question,
     /// Working the graph out, with the run of a document or a read of a node that comes with
     /// it. The deadline covers every engine call of the work, including the walk the core makes

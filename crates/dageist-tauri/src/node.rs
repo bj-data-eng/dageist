@@ -100,7 +100,7 @@ pub struct NodeView {
     inputs: Vec<InputView>,
 }
 
-/// The rows after a step, every cell as text and a null as `null`.
+/// The rows after a step, every cell as a string and a null as `null`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct RowsView {
     columns: Vec<FieldView>,
@@ -116,7 +116,7 @@ fn failed(what: &str, error: impl std::fmt::Display) -> ErrorView {
 /// # Errors
 ///
 /// When the graph has no such transform, or the table its steps start from is not connected or
-/// gives nothing.
+/// gives no table.
 #[cfg(test)]
 pub(crate) fn bindings_of(
     session: &Session,

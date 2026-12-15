@@ -198,7 +198,7 @@ fn a_step_added_is_started_by_the_engine_and_the_revision_moves_on() {
         .filter_map(|step| step["id"].as_str())
         .collect();
     assert_eq!(ids, ["sort", "filter", "earlier"]);
-    // A new filter starts as an equality of a field and a value still to be picked.
+    // A new filter starts as an equality of a column and a value still to be picked.
     assert_eq!(
         steps[1]["call"]["arguments"][0],
         json!({ "parameter": "predicates", "value": { "kind": "many", "items": [{
@@ -317,7 +317,7 @@ fn a_method_inserted_where_the_report_says_it_stands_gets_the_default_the_tables
     assert_eq!(links[1]["arguments"], json!([]));
 }
 
-/// The way to the number the shift of `small_text` is given, which is typed in.
+/// The way to the number the shift of `small_text` is given, which is a literal.
 fn shifted_by() -> Value {
     json!([
         { "kind": "parameter", "name": "named_exprs" },
@@ -383,7 +383,8 @@ fn a_typed_value_that_starts_an_expression_with_methods_is_retyped_with_its_meth
             "standing": null
         }),
     );
-    // The number is typed again where it stands: the start is another value and the method stays.
+    // The number is typed again where it stands: the first call is another literal and the method
+    // stays.
     make(
         2,
         json!({
@@ -430,7 +431,8 @@ fn a_chain_wrapped_in_a_function_is_its_first_value_and_the_methods_after_it_fol
             "standing": null
         }),
     );
-    // The chain up to and including the shift goes inside `coalesce`; the `abs` stays after it.
+    // The expression up to and including the shift goes inside `coalesce`; the `abs` stays after
+    // it.
     make(
         2,
         json!({
@@ -766,7 +768,7 @@ fn an_edit_the_engine_refuses_is_answered_with_its_place_and_its_kind_and_change
         answer["message"],
         "step \"nowhere\": no step at the index given: the step document has 2 steps"
     );
-    // A place that is out of date names the step that is there.
+    // A location that is out of date names the step that is there.
     let answer = edit(
         documents_clone(&documents),
         1,
@@ -898,8 +900,8 @@ fn a_dtype_in_a_zone_outside_the_database_is_read_under_the_policy_the_engine_wa
                     "{failed:?}"
                 );
             }
-            // The bypass keeps the zone, so the request is read as an edit, which the engine then
-            // refuses for the place it names: a parameter that holds no dtype.
+            // The bypass keeps the zone, so the request parses as an edit, which the engine then
+            // refuses for the location it names: a parameter that holds no dtype.
             TimeZonePolicy::Bypass => {
                 assert!(made.expect("the request reads").is_err());
             }
@@ -928,7 +930,7 @@ fn ordered_text() -> String {
 #[test]
 fn an_item_and_an_entry_moved_are_edited_by_their_places_and_the_order_follows() {
     let documents = documents_of(&ordered_text());
-    // The first key of the sort goes after the second, and takes its descending flag along.
+    // The first key of the sort goes after the second, and takes its `descending` Boolean along.
     let answer = edit(
         documents_clone(&documents),
         1,
@@ -1060,14 +1062,14 @@ fn a_step_that_groups_is_sent_with_the_calls_after_group_by_and_a_step_that_does
     let sent = state(&documents_of(&grouped_text()));
     let step = &sent["document"]["steps"][0];
     assert_eq!(step["call"]["entry"], "LazyFrame.group_by");
-    // The calls after group_by are sent as the links of an expression are, in order.
+    // The calls after group_by are sent as the methods of an expression are, in order.
     assert_eq!(
         step["links"],
         json!([{ "entry": "LazyGroupBy.len", "arguments": [
             { "parameter": "name", "value": { "kind": "string", "value": "rows" } }
         ] }])
     );
-    // The run names the table the chain gives.
+    // The run names the table the expression gives.
     let run = &sent["run"]["steps"][0];
     assert_eq!(run["outcome"]["status"], "valid");
     let sorted = state(&documents_of(&small_text()));
@@ -1112,7 +1114,7 @@ fn the_calls_after_group_by_are_edited_by_their_places_in_the_step() {
         answer["document"]["steps"][0]["links"],
         json!([{ "entry": "LazyGroupBy.sum", "arguments": [] }])
     );
-    // An argument of a call after group_by is set at the place of the call.
+    // An argument of a call after group_by is set at the location of the call.
     let answer = edit(
         documents_clone(&documents),
         1,
@@ -1223,7 +1225,7 @@ fn the_places_an_edit_is_asked_at_are_the_places_a_report_gives() {
 
 #[test]
 fn a_place_that_names_no_step_or_names_one_without_its_identifier_is_not_a_request() {
-    // An edit works inside a step. A place with no step, or one without the identifier that
+    // An edit works inside a step. A location with no step, or one without the identifier that
     // checks it is the step the person saw, is refused when it is read, not answered as a step
     // that is not there.
     for place in [

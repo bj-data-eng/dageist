@@ -1,10 +1,10 @@
 //! The census of every variant the step editor has to handle, written for the view's tests.
 //!
 //! The view draws what the host sends and decides nothing about it, so each thing the engine can
-//! send is a variant the view needs a plan for: a kind of start, of parameter, of option, a class of
-//! dtype, a cause of a refusal, a state of a step and of its rows, a kind of input and of value the
-//! rows show. This module lists them all, from the Rust types, for the view's test to hold against
-//! what it can draw.
+//! send is a variant the view needs a plan for: a kind of first call, of parameter, of option, a
+//! class of dtype, a cause of a refusal, a state of a step and of its rows, a kind of input and of
+//! value the rows show. This module lists them all, from the Rust types, for the view's test to
+//! hold against what it can draw.
 //!
 //! Each list comes from the type that owns it, and a variant added to that type must reach the list
 //! without a hand edit:
@@ -51,7 +51,7 @@ use crate::document::{
 use crate::node::{InputView, OriginView};
 use crate::offers::{TypedRequest, ValueTypeRequest, read_view};
 
-/// Lists the samples of every variant of a type, from the one place that names them.
+/// Lists the samples of every variant of a type, from the one definition that names them.
 ///
 /// Each arm is `Variant => samples`, where `samples` is anything that iterates the values that
 /// stand for the variant. The macro expands a `match` over the type with one arm for each name and
@@ -182,7 +182,7 @@ enum Before {
     NotRun,
 }
 
-/// Every state of what came before, from the one place that names them.
+/// Every state of what came before, from the one definition that names them.
 fn befores() -> Vec<Before> {
     every_variant!(Before;
         Nothing => [Before::Nothing],
@@ -282,7 +282,7 @@ fn states() -> Vec<Value> {
     found
 }
 
-// Where an expression starts.
+// What an expression begins with.
 
 fn inputs() -> Vec<InputView> {
     every_variant!(InputView;
@@ -306,8 +306,8 @@ fn inputs() -> Vec<InputView> {
     )
 }
 
-/// What an expression that starts from the input is, in the editor's words: a table is no start,
-/// because a step brings it in whole and no expression reads it.
+/// What an expression that begins with the input is, in the editor's words: a table is no first
+/// call, because a step brings it in whole and no expression reads it.
 const fn input_start(input: &InputView) -> Option<&'static str> {
     match input {
         InputView::Table { .. } => None,
@@ -324,7 +324,7 @@ fn origins() -> Vec<OriginView> {
     )
 }
 
-/// A chain starts with a function that makes an expression or with a condition.
+/// An expression begins with a function that makes an expression or with a condition.
 const fn starts_a_chain(kind: EntryKind) -> bool {
     match kind {
         EntryKind::Function | EntryKind::Condition => true,
@@ -340,8 +340,8 @@ const fn starts_a_chain(kind: EntryKind) -> bool {
 
 // The literals a document holds, and the host reads.
 
-/// What a value a document holds is, where it is a number, text, a flag or a list typed in, in the words
-/// of the editor, and `None` for every other kind of value.
+/// What a value a document holds is, where it is a numeric, string, Boolean or list literal, in the
+/// words of the editor, and `None` for every other kind of value.
 const fn typed_word(value: &Held) -> Option<&'static str> {
     match value {
         Held::Integer(_) => Some("integer"),
@@ -407,9 +407,9 @@ fn literals() -> Vec<Literal> {
     )
 }
 
-/// The class of dtype Polars gives a number, text, flag or list typed in, as a document holds it. A
-/// number or text is a literal the host reads, which the engine asks Polars about; a flag is a
-/// Boolean, and a list of whole numbers is a list of 64-bit ones.
+/// The class of dtype Polars gives a numeric, string, Boolean or list literal, as a document holds
+/// it. A numeric or string literal is one the host parses, which the engine asks Polars about; a
+/// Boolean literal is a `Boolean`, and a list of integers is a list of 64-bit ones.
 fn typed_class(
     value: &Held,
     questions: QuestionContext<'_>,
@@ -419,8 +419,8 @@ fn typed_class(
         Held::Float(number) => Literal::Float(*number).class(questions),
         Held::String(text) => Literal::String(text.clone()).class(questions),
         Held::Flag(_) => Ok(Some(Representative::Boolean)),
-        // A list typed in is one value of the dtype of a list that Python's constructor of a
-        // series gives its elements, which the walk reads as they are typed: a whole number in a
+        // A list literal is one value of the dtype of a list that Python's constructor of a
+        // series gives its elements, which the walk reads as they are typed: an integer in a
         // list is of 64 bits, where one typed alone is settled by Polars as one of 32.
         Held::Many(items) => {
             let elements: Option<Vec<ListElement>> = items
@@ -453,8 +453,8 @@ fn typed_class(
     }
 }
 
-/// The kinds of number, text, flag or list that `polars.lit` takes typed in a document, each with the
-/// class of dtype Polars gives it and whether the host reads typed text as one.
+/// The kinds of numeric, string, Boolean or list literal that `polars.lit` takes in a document,
+/// each with the class of dtype Polars gives it and whether the host parses a typed string as one.
 fn typed_values(questions: QuestionContext<'_>) -> Vec<Value> {
     let lit = dageist_catalog::entry("polars.lit").expect("the catalogue has lit");
     let readable: BTreeSet<&str> = literals().iter().map(literal_word).collect();
@@ -473,9 +473,9 @@ fn typed_values(questions: QuestionContext<'_>) -> Vec<Value> {
         .collect()
 }
 
-// What typed text is read as.
+// What a typed string is parsed as.
 
-/// The types of literal a slot may take, from the one place that names them.
+/// The types of literal a slot may take, from the one definition that names them.
 fn value_types() -> Vec<ValueTypeRequest> {
     every_variant!(ValueTypeRequest;
         Integer => [ValueTypeRequest::Integer],
@@ -498,7 +498,7 @@ fn typed_slots() -> Vec<TypedRequest> {
     )
 }
 
-/// The slot a text is typed into, as the contract names it.
+/// The slot a string is typed into, as the contract names it.
 fn slot_json(typed: TypedRequest) -> Value {
     match typed {
         TypedRequest::Expression => json!({ "kind": "expression" }),
@@ -520,7 +520,7 @@ fn slot_json(typed: TypedRequest) -> Value {
     }
 }
 
-/// Texts typed into a slot, one for each way the slot can read, or fail to read, what is typed.
+/// Strings typed into a slot, one for each way the slot can parse, or fail to parse, what is typed.
 const fn texts(typed: TypedRequest) -> &'static [&'static str] {
     match typed {
         TypedRequest::Expression
@@ -546,8 +546,8 @@ const fn texts(typed: TypedRequest) -> &'static [&'static str] {
     }
 }
 
-/// How each slot that takes typed text reads it: the kind of literal and the class of dtype of
-/// each reading, or none for a text it does not read.
+/// How each slot that takes a typed string parses it: the kind of literal and the class of dtype of
+/// each reading, or `None` for a string it does not parse.
 fn typed_readings(questions: QuestionContext<'_>) -> Vec<Value> {
     let mut found: Vec<Value> = Vec::new();
     for typed in typed_slots() {
@@ -659,7 +659,7 @@ fn kinds() -> Vec<Kind> {
 }
 
 /// How a parameter of this kind is set as an option, in the words of the engine's table of
-/// options: only a flag and a choice have words to be set to.
+/// options: only a Boolean and a choice have words to be set to.
 const fn option_word(kind: Kind) -> Option<&'static str> {
     match kind {
         Kind::Flag => Some("flag"),
@@ -733,7 +733,7 @@ fn after_word(after: After) -> String {
     word(&super::after_view(after), "kind")
 }
 
-/// What a cell of the rows is: text, or null, which has none.
+/// What a cell of the rows is: a string, or null, which has no string.
 const fn cell_word(cell: &Option<String>) -> &'static str {
     match cell {
         Some(_) => "text",
@@ -746,7 +746,7 @@ fn cells() -> Vec<&'static str> {
     [Some(String::new()), None].iter().map(cell_word).collect()
 }
 
-// What the host sends besides the start of a chain.
+// What the host sends besides the first call of an expression.
 
 fn resolutions() -> Vec<ResolutionView> {
     every_variant!(ResolutionView;
@@ -813,7 +813,7 @@ fn problems() -> Vec<ProblemView> {
     )
 }
 
-/// What a place can name, one for each thing and one for each kind of value.
+/// What a location can name, one for each thing and one for each kind of value.
 fn things() -> Vec<ThingView> {
     every_variant!(ThingView;
         Step => [ThingView::Step],
@@ -861,11 +861,12 @@ fn edit_answers() -> Vec<&'static str> {
     )
 }
 
-/// What a chain in a document starts from, as the editor names the kinds of start.
+/// What an expression in a document begins with, as the editor names the kinds of first call.
 fn starts(typed_values: &[Value]) -> Vec<Value> {
     every_variant!(Start;
         Call => {
-            // A field, a number, text or flag typed in, or another function that starts a chain.
+            // A column, a numeric, string or Boolean literal, or another function that begins an
+            // expression.
             let mut called = vec![json!({ "kind": "field" })];
             called.extend(
                 typed_values

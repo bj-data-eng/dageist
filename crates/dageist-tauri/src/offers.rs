@@ -1,16 +1,17 @@
 //! Commands that answer what the step editor may offer: which calls may stand
-//! at a place, which values fit a slot, how a text typed into a slot reads,
-//! what an entry's options may be set to, and what a new step starts with.
+//! where an expression stands, which values fit a slot, how a string typed into
+//! a slot parses, what an entry's options may be set to, and what a new step
+//! starts with.
 //!
 //! The engine's tables of allowed combinations decide every answer, and the
-//! engine reads every typed text; this module translates what the engine says
-//! into serializable views and the view's requests into what the engine is
+//! engine parses every typed string; this module translates what the engine
+//! says into serializable views and the view's requests into what the engine is
 //! asked. The shapes mirror `OffersView`, `FitsView`, `ReadingsView` and
-//! `OptionsView` in `ui/packages/host/src/contract.ts`, and `StepStartsView` for
-//! the starts of new steps.
+//! `OptionsView` in `ui/packages/host/src/contract.ts`, and `StepStartsView`
+//! for the steps that can be added.
 //!
-//! A request names a place the way the engine's walk reports one: the
-//! positions that hold the expression, outermost first, and what the
+//! A request names where a call would stand the way the engine's walk reports
+//! it: the positions that hold the expression, outermost first, and what the
 //! expression has so far. The positions are the words the catalogue gives each
 //! expression parameter, so the view never works out which context a slot
 //! stands in.
@@ -120,7 +121,7 @@ fn context_of(positions: &[PositionRequest]) -> Result<Context, ErrorView> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) enum AfterRequest {
-    /// Nothing: a call would start the expression.
+    /// No value yet: a call would begin the expression.
     Start,
     /// A value of a class of dtype, and a shape.
     Value {
@@ -184,7 +185,7 @@ pub(crate) enum CandidateRequest {
 }
 
 /// The argument a candidate would be given: a parameter of a method that
-/// stands at a place.
+/// stands where `place` says.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct ArgumentRequest {
@@ -232,12 +233,12 @@ impl From<ValueTypeRequest> for ValueType {
     }
 }
 
-/// What a text is typed into: the kinds of parameter that take a typed value,
+/// What a string is typed into: the kinds of parameter that take a typed value,
 /// written as the catalogue writes the kind of a parameter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) enum TypedRequest {
-    /// An expression: a number or text stands in it.
+    /// An expression: a numeric or string literal stands in it.
     Expression,
     /// A literal of a type.
     Value {
@@ -267,9 +268,9 @@ impl From<TypedRequest> for Typed {
     }
 }
 
-/// A number, text, flag or list that a call is given, with the words the engine shows it as: what
-/// the view puts in a block, since the view words no value of its own. A list holds the views of
-/// its items, which are none of them a list.
+/// A literal that a call is given, an integer, a float, a string, a Boolean or a list, with the
+/// words the engine shows it as: what the view puts in a block, since the view words no value of
+/// its own. A list holds the views of its items, which are none of them a list.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 enum LiteralView {
@@ -329,7 +330,7 @@ struct DefaultArgumentView {
     literal: LiteralView,
 }
 
-/// An entry and whether it may stand at the place.
+/// An entry and whether it may stand where the call was asked about.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct EntryOfferView {
@@ -346,28 +347,29 @@ struct EntryOfferView {
     slots: Vec<&'static str>,
 }
 
-/// Every call that stands in an expression, offered or refused at a place.
+/// Every call that stands in an expression, offered or refused where it would stand.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub(crate) struct OffersView {
-    /// The place that was asked about, as the engine took it.
+    /// Where the call would stand, as the engine took it.
     place: OfferPlaceView,
     /// One for each entry that stands in an expression, ordered by identifier.
     entries: Vec<EntryOfferView>,
 }
 
-/// A function and whether it may hold the chain that has come to a place as its first value.
+/// A function and whether it may hold the expression so far as its first argument.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 struct WrapOfferView {
     entry: &'static str,
     verdict: VerdictView,
 }
 
-/// Every function that starts an expression, offered or refused as the one that holds a chain.
+/// Every function that begins an expression, offered or refused as the one that holds the
+/// expression so far.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub(crate) struct WrapsView {
-    /// The place of the chain so far, as the engine took it.
+    /// Where the expression so far stands, as the engine took it.
     place: OfferPlaceView,
-    /// One for each function that starts an expression, ordered by identifier.
+    /// One for each function that begins an expression, ordered by identifier.
     entries: Vec<WrapOfferView>,
 }
 
@@ -392,25 +394,25 @@ pub(crate) struct FitsView {
     fits: Vec<FitView>,
 }
 
-/// One way a typed text reads.
+/// One way a typed string parses.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 enum ReadingView {
-    /// The text reads as this literal, which has this dtype where Polars gives it one, and
+    /// The string parses as this literal, which has this dtype where Polars gives it one, and
     /// what the tables say of it where a slot was given. The slot judges the literal the
-    /// document would hold, which the document writes as text where it holds no date, so a
+    /// document would hold, which the document writes as a string where it holds no date, so a
     /// date reads with the dtype `Date` and is judged as the `String` that carries it.
     Read {
         literal: LiteralView,
         dtype: Option<&'static str>,
-        /// Boxed, as a fit is much larger than the reason of a text that is not read.
+        /// Boxed, as a fit is much larger than the reason of a string that does not parse.
         fit: Option<Box<FitView>>,
     },
-    /// The text is not what it was typed into, for this reason.
+    /// The string does not parse as what it was typed into, for this reason.
     Unread { reason: String },
 }
 
-/// How a text typed into a slot reads, each way in the order the slot offers it.
+/// How a string typed into a slot parses, each way in the order the slot offers it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub(crate) struct ReadingsView {
     readings: Vec<ReadingView>,
@@ -438,13 +440,13 @@ struct OptionView {
     words: Vec<OptionWordView>,
 }
 
-/// The flags and choices of an entry.
+/// The Boolean options and choices of an entry.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub(crate) struct OptionsView {
     options: Vec<OptionView>,
 }
 
-/// An entry of the list that starts a step.
+/// An entry of the list of steps that can be added.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 struct StepStartView {
     entry: &'static str,
@@ -514,9 +516,9 @@ pub fn offers_view(
     })
 }
 
-/// Every function that starts an expression, offered or refused as the one that holds, as its
-/// first value, the chain an expression found by following `positions` has come to: `after` is
-/// what the chain has so far.
+/// Every function that begins an expression, offered or refused as the one that holds, as its
+/// first argument, the expression found by following `positions` as it stands so far: `after` is
+/// what it has so far.
 pub fn wraps_view(
     positions: &[PositionRequest],
     after: AfterRequest,
@@ -623,7 +625,7 @@ pub fn fits_view(
     Ok(FitsView { fits })
 }
 
-/// How `text` reads typed into `typed`, each way the engine reads it, and for each that reads,
+/// How `text` parses typed into `typed`, each way the engine parses it, and for each that reads,
 /// what the tables say of it in the slot an expression found by following `start` and the
 /// argument `argument` name, when either is given.
 pub fn read_view(
@@ -658,7 +660,7 @@ pub fn read_view(
     Ok(ReadingsView { readings })
 }
 
-/// The flags and choices of the entry `entry`, each with its default and what
+/// The Boolean options and choices of the entry `entry`, each with its default and what
 /// Polars says of every word it may be set to, beside the options already
 /// `chosen`.
 pub fn options_view(entry: &str, chosen: &[ChosenOptionRequest]) -> Result<OptionsView, ErrorView> {
@@ -733,8 +735,8 @@ pub fn offers_answer(
     )
 }
 
-/// Answers which functions may hold the chain that has come to the place `positions` and `after`
-/// name, asking the engine of `workspace`. Both transports answer through it.
+/// Answers which functions may hold the expression so far, where `positions` and `after` name
+/// it, asking the engine of `workspace`. Both transports answer through it.
 pub fn wraps_answer(
     workspace: &Workspace,
     positions: &[PositionRequest],
@@ -765,7 +767,7 @@ pub fn fits_answer(
     )
 }
 
-/// Answers how `text` reads typed into `typed`, asking the engine of `workspace`. Both transports
+/// Answers how `text` parses typed into `typed`, asking the engine of `workspace`. Both transports
 /// answer through it.
 pub fn readings_answer(
     workspace: &Workspace,
@@ -796,8 +798,8 @@ pub async fn offers_at<R: Runtime>(
         .await
 }
 
-/// Answers which functions may hold, as their first value, the chain an expression found by
-/// following `positions`, outermost first, has come to, where it has `after`.
+/// Answers which functions may hold, as their first argument, the expression found by following
+/// `positions`, outermost first, as it stands so far, where it has `after`.
 #[tauri::command]
 pub async fn wraps_at<R: Runtime>(
     app: AppHandle<R>,
@@ -808,7 +810,7 @@ pub async fn wraps_at<R: Runtime>(
         .await
 }
 
-/// Answers which of `candidates` fit a slot: an expression that starts where
+/// Answers which of `candidates` fit a slot: an expression that stands where
 /// `start` says, the argument `argument` names, or both.
 #[tauri::command]
 pub async fn candidate_fits<R: Runtime>(
@@ -828,8 +830,8 @@ pub async fn candidate_fits<R: Runtime>(
     .await
 }
 
-/// Answers how `text` reads typed into `typed`, and where a slot is given, whether each reading
-/// fits it: an expression that starts where `start` says, the argument `argument` names, or both.
+/// Answers how `text` parses typed into `typed`, and where a slot is given, whether each reading
+/// fits it: an expression that stands where `start` says, the argument `argument` names, or both.
 #[tauri::command]
 pub async fn read_typed<R: Runtime>(
     app: AppHandle<R>,
@@ -850,7 +852,7 @@ pub async fn read_typed<R: Runtime>(
     .await
 }
 
-/// Answers what the flags and choices of `entry` may be set to, beside the
+/// Answers what the Boolean options and choices of `entry` may be set to, beside the
 /// options already `chosen`.
 #[tauri::command(async)]
 pub fn option_offers(

@@ -10,7 +10,7 @@
 //! Each command is a `POST` to `/bridge/<command>` of the command's arguments
 //! as a JSON object. It answers `200` with the command's JSON, or with a block's
 //! frame for `table_block`, and `422` with the command's own
-//! `{ "kind": string, "message": string }` when the command fails, the kind being
+//! `{ "kind": string, "message": string }` when the command fails, the `kind` being
 //! one of the closed list the view decides on. A request that is not a
 //! command of the bridge is refused before any command runs: `403` for a peer or
 //! `Host` that is not the bridge's own loopback address and port, `404` for a

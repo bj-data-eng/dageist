@@ -78,7 +78,7 @@ fn bridge(folder: &SampleFolder, port: u16) -> Bridge {
     )
 }
 
-/// What came back: the status, the head's text and the body.
+/// What came back: the status, the head as a string and the body.
 struct Reply {
     status: u16,
     head: String,
@@ -383,7 +383,8 @@ fn an_unknown_name_in_an_offers_request_is_refused_with_its_kind() {
     assert_eq!(reply.status, 422);
     assert_eq!(reply.json()["kind"], "unknownName");
 
-    // A name the catalogue lacks in the slot a text is typed into is refused by the command.
+    // A name the catalogue lacks, in the argument a typed string is read for, is refused by the
+    // command.
     let reply = call(
         &bridge,
         "read_typed",
@@ -451,7 +452,7 @@ fn a_step_the_document_lacks_is_refused_with_its_kind() {
     assert!(reply.message().contains("there is no step"));
 }
 
-/// The place of the step `index`, called `id`, as an edit names it.
+/// The location of the step at index `index`, with the id `id`, as an edit names it.
 fn step_place(index: usize, id: &str) -> Value {
     json!({ "stepIndex": index, "stepId": id, "path": [] })
 }

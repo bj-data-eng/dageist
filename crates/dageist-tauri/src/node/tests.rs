@@ -109,7 +109,7 @@ fn vocabulary() -> Value {
     Value::Object(words.clone())
 }
 
-/// The text of the timing corpus's steps.
+/// The text form of the timing corpus's steps.
 pub(crate) fn steps_text() -> &'static str {
     static TEXT: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     TEXT.get_or_init(crate::graph::tests::corpus_steps)
@@ -275,7 +275,8 @@ fn filter_text() -> String {
     .to_string()
 }
 
-/// A date part of text, which passes the schema and fails on rows, then a step that waits for it.
+/// A date part of a string, which passes schema resolution and fails at execution, then a step
+/// that waits for it.
 fn failing_text() -> String {
     json!({ "version": 1, "steps": [
         { "id": "date", "call": { "entry": "LazyFrame.with_columns", "arguments": {
@@ -314,7 +315,7 @@ fn the_run_command_reports_the_columns_a_step_added_or_replaced() {
         steps[4]["outcome"]["changes"],
         json!([change("resolved_day", "added")])
     );
-    // The sort and the join: nothing, then the days each step may take.
+    // The sort and the join: no change, then the days each step may take.
     assert_eq!(steps[0]["outcome"]["changes"], json!([]));
     assert_eq!(
         steps[7]["outcome"]["changes"],
@@ -330,7 +331,7 @@ fn the_run_command_reports_the_columns_a_step_added_or_replaced() {
             change("Complete", "added"),
         ])
     );
-    // A column the step writes is replaced, even as the text it was.
+    // A column the step writes is replaced, even as the string it was.
     let written = run_text(filter_text());
     assert_eq!(
         written["steps"][1]["outcome"]["changes"],
@@ -424,7 +425,7 @@ fn a_step_polars_cannot_run_on_the_rows_fails_there_and_the_steps_after_it_name_
         "Polars says what it could not do: {}",
         steps[0]["count"]
     );
-    // The step after it is valid and was not run on the rows, which it says by naming the step.
+    // The step after it is valid and was not executed, which it says by naming the step.
     assert_eq!(steps[1]["outcome"]["status"], "valid");
     assert_eq!(
         steps[1]["count"],
@@ -526,7 +527,7 @@ fn a_step_the_tables_record_polars_refusing_is_reported_at_its_link_and_the_next
     assert_eq!(steps[0]["outcome"]["status"], "valid");
     let refused = &steps[1]["outcome"];
     assert_eq!(refused["status"], "refused");
-    // The sum is the first link, after the start, of the pair's value.
+    // The sum is the first method, after the first call, of the pair's value.
     assert_eq!(
         refused["place"],
         json!({
@@ -554,7 +555,7 @@ fn a_step_the_tables_record_polars_refusing_is_reported_at_its_link_and_the_next
         steps[2]["outcome"],
         json!({ "status": "notRun", "blockedBy": "total" })
     );
-    // The refusal is the walk's, at the same place.
+    // The refusal is the walk's, at the same location.
     let walk = &steps[1]["walk"];
     assert_eq!(walk["refusal"]["place"], refused["place"]);
     assert_eq!(walk["refusal"]["atEnd"], false);
@@ -566,7 +567,8 @@ fn a_step_with_something_still_to_be_picked_is_incomplete_at_it_and_the_next_is_
     let answer = run_text(incomplete_text());
     let steps = &answer["steps"];
     assert_eq!(steps[0]["outcome"]["status"], "valid");
-    // The shift's argument `n`, whose start is the hole, in the first link of the pair's value.
+    // The shift's argument `n`, an expression still to be picked, in the first method of the pair's
+    // value.
     assert_eq!(
         steps[1]["outcome"],
         json!({
@@ -631,8 +633,8 @@ fn the_walk_reports_the_fields_of_the_struct_each_place_follows() {
                 .is_some_and(|path| path.len() == 2)
         })
         .expect("the item");
-    // The first place follows the column of text, which holds no fields; the one a link added at
-    // the end would follow is the struct of the values and their counts, written as the engine
+    // The first position follows the string column, which holds no fields; the one a method added
+    // at the end would follow is the struct of the values and their counts, written as the engine
     // writes it.
     assert_eq!(item["fields"][0], Value::Null);
     assert_eq!(

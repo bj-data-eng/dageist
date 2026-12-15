@@ -338,8 +338,8 @@ fn every_start_is_a_field_an_input_a_typed_value_a_function_or_nothing_yet() {
             "typed",
         ])
     );
-    // The functions are the entries of the catalogue that start a chain, `when` among them, and
-    // not `col` and `lit`, which are the field and the typed value.
+    // The functions are the entries of the catalogue that begin an expression, `when` among them,
+    // and not `col` and `lit`, which are the field and the typed value.
     let catalogue = committed("catalogue.json");
     let known: BTreeSet<&str> = catalogue["entries"]
         .as_array()
@@ -360,7 +360,8 @@ fn every_start_is_a_field_an_input_a_typed_value_a_function_or_nothing_yet() {
         assert!(known.contains(entry), "{entry}");
         assert!(!["polars.col", "polars.lit"].contains(entry));
     }
-    // Every entry the catalogue gives to functions starts a chain, except the two drawn as words.
+    // Every entry the catalogue gives to functions begins an expression, except the two drawn as
+    // words.
     let catalogued: BTreeSet<&str> = catalogue["entries"]
         .as_array()
         .expect("entries")
@@ -396,7 +397,7 @@ fn a_typed_value_is_a_number_text_flag_or_list_and_the_host_reads_each_of_them()
             ("list", true)
         ]
     );
-    // The class Polars gives each, which the readings the host wrote of typed text hold as well.
+    // The class Polars gives each, which the readings the host wrote of typed strings hold as well.
     assert_eq!(values[0]["dtype"], "Int32");
     assert_eq!(values[1]["dtype"], "Float64");
     assert_eq!(values[2]["dtype"], "String");
@@ -407,8 +408,8 @@ fn a_typed_value_is_a_number_text_flag_or_list_and_the_host_reads_each_of_them()
 #[test]
 fn typed_text_is_read_as_a_flag_only_as_python_writes_one_and_never_as_a_moment_the_document_cannot_hold()
  {
-    // What the host reads of the words that would be a moment is text, in every slot, and of a
-    // flag written in any case but Python's.
+    // What the host parses of the words that would be a `Datetime` is a string, in every slot, and
+    // of a Boolean written in any case but Python's.
     for text in ["true", "TRUE", "2026-03-10T10:00:00", "10:00:00"] {
         for reading in typed_readings_of(text) {
             assert!(
@@ -429,7 +430,7 @@ fn typed_text_is_read_as_a_flag_where_python_writes_one_and_a_list_where_python_
     }
     assert!(typed_readings_of_in("[1, 2]", "expression").contains(&"list".to_owned()));
     assert!(typed_readings_of_in("[1, 2]", "anyorlist").contains(&"list".to_owned()));
-    // A value of any type takes no list, and a slot of one kind reads neither.
+    // A value of any type takes no list, and a slot of one kind parses neither.
     assert!(!typed_readings_of_in("[1, 2]", "any").contains(&"list".to_owned()));
     for slot in ["integer", "float", "string", "date"] {
         let read = typed_readings_of_in("True", slot);
@@ -437,7 +438,7 @@ fn typed_text_is_read_as_a_flag_where_python_writes_one_and_a_list_where_python_
     }
 }
 
-/// How the slot named `slot` reads `text`: the kind of literal, or `unread`.
+/// How the slot named `slot` parses `text`: the kind of literal, or `unread`.
 fn typed_readings_of_in(text: &str, slot: &str) -> Vec<String> {
     use crate::offers::{TypedRequest, ValueTypeRequest, read_view};
 
@@ -473,7 +474,7 @@ fn typed_readings_of_in(text: &str, slot: &str) -> Vec<String> {
         .collect()
 }
 
-/// How each slot reads `text`: the kind of literal, or `unread`.
+/// How each slot parses `text`: the kind of literal, or `unread`.
 fn typed_readings_of(text: &str) -> Vec<String> {
     use crate::offers::{TypedRequest, ValueTypeRequest, read_view};
 
@@ -550,10 +551,12 @@ fn every_reading_the_host_wrote_of_typed_text_is_among_the_census_readings() {
             assert!(pairs.contains(&pair), "{file}: {pair:?}");
         }
     }
-    // A text read as a date is the text of the day with the class Date, and a duration has no class.
+    // A string parsed as a date is the string of the day with the class Date, and a duration has no
+    // class.
     assert!(pairs.contains(&("text".to_owned(), "Date".to_owned())));
     assert!(pairs.contains(&("text".to_owned(), "none".to_owned())));
-    // A reading that fails to read is listed with no literal, for each slot that can refuse a text.
+    // A reading that fails to parse is listed with no literal, for each slot that can refuse a
+    // string.
     assert!(readings.iter().any(|reading| reading["literal"].is_null()));
 }
 
@@ -702,7 +705,7 @@ fn every_resolution_default_and_answer_the_host_reported_is_in_the_census() {
 fn the_words_written_by_hand_are_those_the_host_wrote_in_its_snapshots() {
     // `kind_word`, `value_type_word`, `shape_word`, `typed_word`, `literal_word`, `before_word`
     // and `slot_json` are exhaustive matches that write a word; the snapshots of the catalogue,
-    // the readings of typed text and the reports hold the words the host serializes.
+    // the readings of typed strings and the reports hold the words the host serializes.
     let held = census();
     let catalogue = committed("catalogue.json");
     let mut kinds = BTreeSet::new();

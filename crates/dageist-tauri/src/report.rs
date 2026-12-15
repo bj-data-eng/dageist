@@ -1,7 +1,7 @@
 //! What running a step document reported, as the view receives it.
 //!
 //! The engine runs the document and reports each step: whether it is valid
-//! and the table it gives, the dtype after each link of each expression, and
+//! and the table it gives, the dtype after each method of each expression, and
 //! what the tables of allowed combinations say of every call. This module
 //! translates that into one serializable value. It mirrors `RunView` and the
 //! types beside it in `ui/packages/host/src/contract.ts`; the view decodes it
@@ -50,7 +50,7 @@ impl FieldView {
     }
 }
 
-/// The first values of a column or a list, each as the text Polars writes it
+/// The first values of a column or a list, each as the string Polars writes it
 /// and a null as `null`, and how many more follow them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ValuesView {
@@ -118,10 +118,10 @@ fn column_values_view(column: &ColumnValues) -> ColumnValuesView {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub(crate) enum CountView {
-    /// The step was not run on rows: the run read none, or a step before it
+    /// The step was not executed: the run read no rows, or a step before it
     /// was refused or incomplete, or the step was.
     NotCounted,
-    /// Polars accepts the step, and it was not run on the rows because the step
+    /// Polars accepts the step, and it was not executed because the step
     /// called `failed` before it could not be.
     NotReached { failed: String },
     /// The step was given `received` rows and kept `kept`.
@@ -131,8 +131,8 @@ pub(crate) enum CountView {
         /// The first values of each column the step added or replaced.
         first: Vec<ColumnValuesView>,
     },
-    /// Polars accepted the step and could not run it on the rows, for this
-    /// reason.
+    /// Polars accepted the step at schema resolution and it failed at execution,
+    /// for this reason.
     Failed { reason: String },
 }
 
@@ -165,9 +165,9 @@ pub(crate) enum SegmentView {
     Key { index: usize },
     /// The value of an entry of pairs.
     Value { index: usize },
-    /// The start of an expression.
+    /// The first call of an expression.
     Start,
-    /// A link of an expression, counted from the first after its start.
+    /// A method of an expression, counted from the first after its first call.
     Link { index: usize },
 }
 
@@ -182,8 +182,8 @@ fn segment_view(segment: &Segment) -> SegmentView {
     }
 }
 
-/// A place in a document: a step, then the way down through its arguments.
-/// Both are absent for a place in the document outside its steps.
+/// A location in a document: a step, then the way down through its arguments.
+/// Both are absent for a location in the document outside its steps.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlaceView {
@@ -192,8 +192,8 @@ pub struct PlaceView {
     path: Vec<SegmentView>,
 }
 
-/// A place an edit is asked at: a step by its number and its identifier, then the way down
-/// through its arguments, as the report gives a place. An edit works inside a step, so a request
+/// A location an edit is asked at: a step by its index and its identifier, then the way down
+/// through its arguments, as the report gives a location. An edit works inside a step, so a request
 /// that names no step, or names one without its identifier, is not a request.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -204,7 +204,7 @@ pub(crate) struct EditPlace {
 }
 
 impl EditPlace {
-    /// The place this view names.
+    /// The location this view names.
     ///
     /// # Errors
     ///
@@ -233,7 +233,7 @@ pub(crate) fn place_view(place: &Place) -> PlaceView {
     }
 }
 
-/// What an expression has, up to one of its links.
+/// What an expression has, up to one of its methods.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 enum ResolutionView {
@@ -243,7 +243,7 @@ enum ResolutionView {
     Several { dtypes: Vec<String> },
     /// A condition that still lacks its `then`.
     Unfinished,
-    /// An expression that starts from `element`, which has no dtype outside
+    /// An expression that begins with `element`, which has no dtype outside
     /// the context that evaluates it.
     NoContext,
     /// Polars refuses the expression up to here, with this reason.
@@ -266,7 +266,7 @@ fn resolution_view(resolution: &Resolution) -> ResolutionView {
     }
 }
 
-/// The dtype of an expression at its start and after each of its links.
+/// The dtype of an expression after its first call and after each of its methods.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 struct ExpressionDtypesView {
     place: PlaceView,
@@ -282,7 +282,7 @@ fn expression_dtypes_view(expression: &ExpressionDtypes) -> ExpressionDtypesView
     }
 }
 
-/// How many values a chain gives.
+/// How many values an expression gives.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum ValueShapeView {
@@ -324,7 +324,7 @@ const fn condition_state_view(state: ConditionState) -> ConditionStateView {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub(crate) enum AfterView {
-    /// Nothing: the call starts an expression.
+    /// No value yet: the call begins an expression.
     Start,
     /// A value of a dtype class, which an expression method follows.
     Value {
@@ -415,7 +415,7 @@ pub(crate) enum RefusalSourceView {
 pub(crate) struct RefusalView {
     source: RefusalSourceView,
     reason: String,
-    /// The rule's statement, or dageist's own words that begin a reason of Polars; none for a
+    /// The rule's statement, or dageist's own words that begin a reason of Polars; `None` for a
     /// refusal of the shape of an expression and for Polars' error alone.
     statement: Option<String>,
     /// dageist's own words of the case after the statement, such as a rule's clause.
@@ -473,7 +473,7 @@ fn ending_view(ending: &Ending) -> EndingView {
 pub(crate) enum VerdictView {
     /// It may, and gives this.
     Allowed {
-        /// The dtype the chain has after it, where the call decides it.
+        /// The dtype the expression has after it, where the call decides it.
         result: Option<String>,
         shape: ValueShapeView,
         ending: EndingView,
@@ -508,20 +508,20 @@ struct StandingView {
 struct WalkedExpressionView {
     place: PlaceView,
     context: Option<ContextView>,
-    /// The start, then each link.
+    /// The first call, then each method.
     calls: Vec<StandingView>,
-    /// The place of each link, and after them the place a link added at the
-    /// end would have; absent where the context or what comes before is not
+    /// Where each method stands, and after them where a method added at the
+    /// end would stand; absent where the context or what comes before is not
     /// known.
     places: Vec<Option<OfferPlaceView>>,
-    /// The struct each of the places follows, in the same order, written as the engine writes it
-    /// with its fields where the walk knows them; none where the value there is no struct.
+    /// The struct each of the `places` follows, in the same order, written as the engine writes
+    /// it with its fields where the walk knows them; `None` where the value there is no struct.
     fields: Vec<Option<StructView>>,
     ending: Option<EndingView>,
 }
 
-/// A struct a place follows: the dtype as the engine writes it, which is `Struct` alone where the
-/// walk does not know what it holds, and its fields.
+/// A struct one of the `places` follows: the dtype as the engine writes it, which is `Struct` alone
+/// where the walk does not know what it holds, and its fields.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 struct StructView {
     dtype: String,
@@ -591,7 +591,7 @@ struct WalkRefusalView {
     /// Whether the expression there may not end where it does, and not that a
     /// call may not stand.
     at_end: bool,
-    /// What the refused call was applied to, with its dtype; none where the place is the step
+    /// What the refused call was applied to, with its dtype; `None` where the location is the step
     /// itself.
     case: Option<CaseView>,
 }
@@ -645,7 +645,7 @@ fn walk_view(
 enum CauseView {
     /// The step names a table that is not connected.
     UnknownTable { name: String },
-    /// An expression starts from an input that is not a connected value or
+    /// An expression begins with an input that is not a connected value or
     /// list.
     UnknownInput { name: String },
     /// The catalogue could not build the call.
@@ -684,7 +684,7 @@ enum OutcomeView {
         changes: Vec<ColumnChangeView>,
     },
     /// The step was refused, here, for this reason. The case is what the refused call was
-    /// applied to, with its dtype; none where the place is the step itself.
+    /// applied to, with its dtype; `None` where the location is the step itself.
     #[serde(rename_all = "camelCase")]
     Refused {
         place: PlaceView,
@@ -748,7 +748,7 @@ pub struct StepReportView {
     /// could be built.
     expressions: Vec<ExpressionDtypesView>,
     walk: WalkView,
-    /// The places of the step's arguments that are what their parameter holds
+    /// The locations of the step's arguments that are what their parameter holds
     /// when it is not given, whether or not the step ran.
     at_default: Vec<PlaceView>,
 }
@@ -785,7 +785,7 @@ pub struct RunView {
 }
 
 impl RunView {
-    /// The view of what running `document` reported, whose places are places in it.
+    /// The view of what running `document` reported, whose locations are locations in it.
     pub fn of_report(report: &Report, document: &Document) -> Self {
         let source = dageist_catalog::allowed::describe_columns(report.source());
         // Each step receives the table of the last step before it that is valid, and the first

@@ -3,13 +3,13 @@
 //! The session holds each transform's document and its revision. A window asks for both with
 //! `node_document`, naming the transform, and changes the document by sending an edit with the
 //! revision it was made against: the host refuses one made against another revision, so a
-//! place from an earlier document never lands on a step that has taken its identifier.
+//! location from an earlier document never lands on a step that has taken its identifier.
 //! Each edit is a call of the engine's editing API, which the engine checks as it makes
 //! it; this module only reads the request and writes the answer. The shapes mirror
 //! `DocumentStateView`, `EditAnswerView` and the types beside them in
 //! `ui/packages/host/src/contract.ts`.
 //!
-//! One command takes every edit, tagged by its kind, so that the check of the revision,
+//! One command takes every edit, tagged by its `kind`, so that the check of the revision,
 //! the run of the edited document and the answer are written once, not for each edit the
 //! engine makes.
 //!
@@ -56,7 +56,7 @@ pub struct GivenView {
     value: ArgumentView,
 }
 
-/// Where an expression starts.
+/// What an expression begins with.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum StartView {
@@ -64,7 +64,7 @@ pub enum StartView {
     Call { call: CallView },
     /// A connected value or list, by name.
     Input { name: String },
-    /// Nothing picked yet.
+    /// An expression still to be picked.
     Hole,
 }
 
@@ -80,7 +80,7 @@ pub struct EntryView {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum ArgumentView {
-    /// A chain: where it starts, then the links after it.
+    /// An expression: what it begins with, then its methods, in `links`.
     Expression {
         start: StartView,
         links: Vec<CallView>,
@@ -89,11 +89,11 @@ pub enum ArgumentView {
     Columns { names: Vec<String> },
     /// The name of a field of a struct.
     Field { name: String },
-    /// A whole number, as the engine shows it.
+    /// An integer, as the engine shows it.
     Integer { shown: String },
-    /// A number with a fraction, as the engine shows it.
+    /// A float, as the engine shows it.
     Float { shown: String },
-    /// Text.
+    /// A string.
     String { value: String },
     /// True, false, or unset.
     Flag { value: Option<bool> },
@@ -105,7 +105,7 @@ pub enum ArgumentView {
     Duration { text: String },
     /// A regular expression, as typed.
     Pattern { text: String },
-    /// A time zone as typed, or none.
+    /// A time zone as typed, or `None`.
     TimeZone { zone: Option<String> },
     /// The name of a connected table.
     Table { name: String },
@@ -118,7 +118,8 @@ pub enum ArgumentView {
 }
 
 /// One step of the document: its call, and, for a step that groups, the calls on the group by that
-/// follow `group_by`, which an expression holds as its links. A step that does not group has none.
+/// follow `group_by`, which an expression holds as its `links`. A step that does not group has
+/// none.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct StepView {
     id: String,
@@ -230,8 +231,8 @@ pub struct DocumentStateView {
 
 // -- What an edit is asked for -------------------------------------------------------------
 
-/// A typed number, text, flag or list that an expression is made of. A list holds items that are
-/// none of them a list: the model refuses one that is.
+/// A literal that an expression is made of: an integer, a float, a string, a Boolean or a list. A
+/// list holds no item that is a list: the model refuses one that is.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) enum LiteralRequest {
@@ -258,13 +259,13 @@ impl LiteralRequest {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) enum ExpressionRequest {
-    /// Nothing picked yet.
+    /// An expression still to be picked.
     Hole,
     /// The column called `name`.
     Field { name: String },
     /// The connected input called `name`.
     Input { name: String },
-    /// A number or text.
+    /// A literal.
     Literal { literal: LiteralRequest },
 }
 
@@ -280,7 +281,7 @@ impl ExpressionRequest {
     }
 }
 
-/// What an expression starts from, for an edit that changes only that.
+/// What an expression begins with, for an edit that changes only that.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) enum StartRequest {
@@ -291,7 +292,7 @@ pub(crate) enum StartRequest {
     Field {
         name: String,
     },
-    /// A number or text typed in, which an expression that has methods is retyped by.
+    /// A literal, which an expression that has methods is retyped by.
     Literal {
         literal: LiteralRequest,
     },
@@ -390,7 +391,7 @@ pub(crate) struct FrameRequest {
     tables: Vec<String>,
 }
 
-/// One edit of the document, by the engine's name for it, with the place it is made at.
+/// One edit of the document, by the engine's name for it, with the location it is made at.
 /// Each is a call of the engine's editing API on the document the host holds.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
@@ -451,9 +452,9 @@ pub(crate) enum EditRequest {
     UngroupItem { item: EditPlace },
     /// A group made a group of another function, with the tests it held.
     SwapGroup { group: EditPlace, entry: String },
-    /// A further case put into a condition that starts from `when`.
+    /// A further case put into a condition that begins with `when`.
     InsertCase { condition: EditPlace, at: usize },
-    /// A further case taken away from a condition that starts from `when`.
+    /// A further case taken away from a condition that begins with `when`.
     RemoveCase { condition: EditPlace, at: usize },
     /// An entry put into pairs.
     InsertEntry {
@@ -466,18 +467,18 @@ pub(crate) enum EditRequest {
     RemoveEntry { entry: EditPlace },
     /// An entry of pairs moved to the position `to`.
     MoveEntry { entry: EditPlace, to: usize },
-    /// What an expression starts from, changed.
+    /// What an expression begins with, changed.
     SetStart {
         expression: EditPlace,
         start: StartRequest,
     },
-    /// An expression made to start from a function.
+    /// An expression made to begin with a function.
     StartWith {
         expression: EditPlace,
         entry: String,
     },
-    /// The chain up to a link or the start made the first value of a function that starts the
-    /// expression instead.
+    /// The expression up to a method, or its first call, made the first argument of a function that
+    /// begins the expression instead.
     WrapChain { place: EditPlace, entry: String },
     /// A method put into an expression.
     InsertLink {
@@ -486,15 +487,15 @@ pub(crate) enum EditRequest {
         entry: String,
         standing: Option<PlaceRequest>,
     },
-    /// A link made a link of another method.
+    /// A method swapped for another method.
     SwapLink {
         link: EditPlace,
         entry: String,
         standing: Option<PlaceRequest>,
     },
-    /// A link taken away.
+    /// A method taken away.
     RemoveLink { link: EditPlace },
-    /// A link moved to the position `to`.
+    /// A method moved to the position `to`.
     MoveLink { link: EditPlace, to: usize },
     /// A call of a group by, such as `having`, put into a step that groups.
     InsertGroupCall {
@@ -513,7 +514,7 @@ fn bad_place(error: impl std::fmt::Display) -> ErrorView {
 }
 
 /// The result of an edit: the edited document, or why the engine refused it. A request the host
-/// cannot read as an edit is not either: it is a failed command.
+/// cannot parse as an edit is not either: it is a failed command.
 type Made = Result<Document, EditError>;
 
 impl EditRequest {
@@ -521,7 +522,7 @@ impl EditRequest {
     ///
     /// # Errors
     ///
-    /// When the request names a place, a dtype or a position the engine has no word for: that is
+    /// When the request names a location, a dtype or a position the engine has no word for: that is
     /// no edit of the engine's to refuse.
     fn make(&self, document: &Document, questions: QuestionContext<'_>) -> Result<Made, ErrorView> {
         let policy = questions.time_zone_policy();
@@ -694,7 +695,7 @@ impl ValueKindView {
     ];
 }
 
-/// What a place names, by the word the engine's list gives it.
+/// What a location names, by the word the engine's list gives it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub(crate) enum ThingView {
@@ -748,7 +749,7 @@ impl ThingView {
     ];
 }
 
-/// What an edit needs the place to name, by the word the engine's list gives it.
+/// What an edit needs the location to name, by the word the engine's list gives it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum WantedView {
@@ -803,36 +804,36 @@ impl WantedView {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub(crate) enum ProblemView {
-    /// The place names a step the document does not have.
+    /// The location names a step the document does not have.
     NoStep { steps: usize },
-    /// The place names a step by an identifier the step at its number does not have.
+    /// The location names a step by an identifier the step at its index does not have.
     StepChanged { found: String },
-    /// Nothing is at the place.
+    /// Nothing is at the location.
     Nothing,
     /// What is there has no such part.
     DoesNotFit { found: ThingView },
-    /// The place names another kind of thing than the edit works on.
+    /// The location names another kind of thing than the edit works on.
     WrongPlace { needs: WantedView, found: ThingView },
     /// The parameter holds no value for each item of another.
     NotPerItem,
     /// The parameter has no default for the items it has no value for.
     NoDefault,
-    /// A position past the end.
+    /// An index out of bounds.
     OutOfRange { index: usize, len: usize },
     /// An entry the catalogue lacks.
     UnknownEntry { entry: String },
     /// An entry that starts no step.
     NoStart { entry: &'static str },
-    /// A function that takes no expression a chain could be the first value of.
+    /// A function with no expression parameter that an expression could be the first argument of.
     TakesNoChain { entry: &'static str },
     /// An expression or entry that is no group of conditions; `entry` is null for an expression
-    /// that starts with no call.
+    /// that begins with no call.
     NotAGroup { entry: Option<&'static str> },
-    /// An expression that does not start from `when`, as a condition does.
+    /// An expression that does not begin with `when`, as a condition does.
     NotACondition { entry: Option<&'static str> },
     /// An option Polars refuses every other word of.
     CannotAdd { reason: String },
-    /// An option that starts with nothing a document holds: it needs its value.
+    /// An option whose starting value is none a document can hold: it needs its value.
     NeedsValue { parameter: &'static str },
     /// The model refuses the result.
     Refused { reason: String },
@@ -921,7 +922,7 @@ pub enum EditAnswerView {
 // -- Answers -------------------------------------------------------------------------------
 
 /// The revision a host starts its session at: the milliseconds from the Unix epoch to `now`,
-/// a whole number far below what the view holds exactly. A page that outlives its host holds a
+/// an integer far below what the view holds exactly. A page that outlives its host holds a
 /// revision of that host, so each start of a host is at a revision a page of an earlier one
 /// cannot hold, unless that host made as many edits as there were milliseconds before the next
 /// one started. Edits then count up from it by one.
@@ -1111,8 +1112,8 @@ fn prepared_state(
 ///
 /// # Errors
 ///
-/// A command that fails is a `stale` revision, a transform the graph lacks, a list with no edit
-/// in it, a request that names a place or a dtype the engine has no word for, or a failure to run
+/// A command that fails is a `stale` revision, a transform the graph lacks, a list with no edit in
+/// it, a request that names a location or a dtype the engine has no word for, or a failure to run
 /// the document.
 pub fn edit_view(
     workspace: &Workspace,

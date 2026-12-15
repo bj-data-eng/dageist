@@ -336,7 +336,7 @@ fn wait_until(what: &str, mut ended: impl FnMut() -> bool) {
     }
 }
 
-/// The text of a cell of a step's rows.
+/// A cell of a step's rows, as a string.
 fn cell<'a>(rows: &'a Value, column: &str, row: usize) -> &'a str {
     let at = rows["columns"]
         .as_array()

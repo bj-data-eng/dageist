@@ -449,7 +449,7 @@ fn columns_say_which_of_them_hold_numbers() {
     );
 }
 
-/// The bytes as lowercase hexadecimal text.
+/// The bytes as a lowercase hexadecimal string.
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }

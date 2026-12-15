@@ -1,8 +1,8 @@
 //! The frame a block of a table travels in.
 //!
 //! The engine writes a block as the bytes of an Arrow IPC stream whose cells
-//! are text. The view also shows the number of each row and a report of the
-//! block, and writes neither: both are text from here. A frame holds them in
+//! are strings. The view also shows the number of each row and a report of the
+//! block, and writes neither: both are strings from here. A frame holds them in
 //! front of the Arrow bytes:
 //!
 //! 1. four bytes, the length of the header, as a big-endian number;
@@ -23,7 +23,7 @@ pub(crate) const CONTENT_TYPE: &str = "application/vnd.dageist.block";
 /// What a frame says of its block.
 #[derive(Debug, Serialize)]
 struct Header {
-    /// The number of each row of the block, counting from 1, as text.
+    /// The number of each row of the block, counting from 1, as a string.
     numbers: Vec<String>,
     /// The block in a line: its rows and columns, the size of its Arrow bytes
     /// and the time the engine took to build them.

@@ -96,7 +96,7 @@ impl TakesView {
     }
 }
 
-/// A place on a node a reference fills.
+/// A position on a node a reference fills.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub enum SlotView {
@@ -331,11 +331,11 @@ pub struct NodeBoxView {
     /// What the node is set to, in a few words.
     summary: String,
     slots: Vec<SlotStateView>,
-    /// For a transform, what may feed a new input; nothing for other kinds.
+    /// For a transform, what may feed a new input; `None` for other kinds.
     new_input: Option<Vec<FitView>>,
     /// The columns of the table the node gives or would write, when they are known.
     columns: Option<Vec<FieldView>>,
-    /// A Parameters node's values; none for other kinds.
+    /// A Parameters node's values; empty for other kinds.
     parameters: Vec<ParameterView>,
     file: Option<FileView>,
     /// What keeps the node from being worked out, in words.
@@ -482,7 +482,7 @@ fn unknown(error: impl std::fmt::Display) -> ErrorView {
     ErrorView::of(ErrorKind::UnknownName, error.to_string())
 }
 
-/// `text` read as a node id.
+/// `text` parsed as a node id.
 pub(crate) fn known_id(text: &str) -> Result<NodeId, ErrorView> {
     NodeId::new(text).map_err(unknown)
 }

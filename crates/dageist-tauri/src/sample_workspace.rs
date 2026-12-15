@@ -2,10 +2,11 @@
 //! repository, which the build embeds, unpacked once into the application's data folder and made
 //! a workspace there, so that edits to it and its history are kept from one start to the next.
 //!
-//! The workspace is made whole in a folder of its own beside its place and then moved into place
-//! by one rename, so its place holds either nothing or the whole sample: two starts that unpack
-//! at once both make one, and the one that moves second keeps the first's. A start that stops
-//! part way leaves its folder beside the place, which a later start removes once it is old.
+//! The workspace is made whole in a folder of its own beside its destination and then moved into
+//! place by one rename, so its destination holds either nothing or the whole sample: two starts
+//! that unpack at once both make one, and the one that moves second keeps the first's. A start
+//! that stops part way leaves its folder beside the destination, which a later start removes once
+//! it is old.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -27,8 +28,8 @@ pub(crate) fn sample_root(data: &Path) -> PathBuf {
     data.join("samples").join("orders")
 }
 
-/// Makes the sample workspace in `root` from the embedded files, unless something is there
-/// already, which is then the sample as it was left. An empty folder in its place is no sample.
+/// Makes the sample workspace in `root` from the embedded files, unless something is there already,
+/// which is then the sample as it was left. An empty folder at its destination is no sample.
 ///
 /// # Errors
 ///
@@ -68,8 +69,8 @@ pub(crate) fn unpack(root: &Path) -> Result<(), ErrorView> {
         .map_err(|error| ErrorView::new(format!("making the sample workspace: {error}")))
     });
     let _ = std::fs::remove_dir_all(&files);
-    // An empty folder in the place is removed first, since not every system renames onto one; a
-    // folder another start has filled stays, and the rename then keeps it.
+    // An empty folder at the destination is removed first, since not every system renames onto one;
+    // a folder another start has filled stays, and the rename then keeps it.
     let _ = std::fs::remove_dir(root);
     let moved = unpacked.and_then(|()| match std::fs::rename(&made, root) {
         Ok(()) => Ok(()),
