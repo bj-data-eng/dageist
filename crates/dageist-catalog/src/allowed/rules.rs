@@ -335,7 +335,7 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // another value, and an aggregation everywhere. An aggregation that follows the method
         // lifts the refusal, except for `old` and `new`.
         Rule::LiteralBesideValuesInAGroup => {
-            "In `agg`, `having` or a `pivot` aggregate, `dt.replace`, `str.splitn`, `str.split_exact`, `sort_by`, `str.replace`, `str.replace_all`, `replace` and `replace_strict` of a literal may be refused values read from the group. Use a column."
+            "In `agg`, `having` or a `pivot` aggregate, `old` and `new` of `replace` and `replace_strict` of a literal never take values read from the group or an aggregation; another parameter named here takes them only where an aggregation follows. Use a column."
         }
         // Polars builds the set to look in as a Series of the dynamic dtype, which it cannot build,
         // and panics, where the expression is made of literals; the literals fall back to Int32,
@@ -535,7 +535,7 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // `dt.replace` widen one value so; another method of one value given a column is met with
         // each row in a window.
         Rule::WindowInputIsNotWidened => {
-            "The expression before `over` must not hold `dt.replace` of one value given one of `year` to `microsecond` as long as the table. Give each one value, or apply `dt.replace` to a column."
+            "The expression before `over` must not apply `dt.replace` to one value with any of `year` to `microsecond` as long as the table. Give each of these parameters one value, or apply `dt.replace` to a column."
         }
         // Polars finds no supertype of two time zones at schema resolution, and fails where `shift`
         // is filled with a value of another time zone. The bounds of a range may not be naive
@@ -616,7 +616,10 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
 }
 
 /// The rules whose clause, the words that follow the statement in a refusal, is Polars' or
-/// Python's own error and not dageist's words.
+/// Python's own error and not dageist's words. The list is kept by rule: a rule whose sites append
+/// clauses of both kinds, Polars' error at one site and dageist's words at another, such as
+/// `range-is-valid`, `typed-list-elements-fit-their-dtype` and `struct-arithmetic-needs-numbers`,
+/// stays out of it, so that its clauses are drawn as dageist's words.
 const CLAUSES_QUOTING_POLARS: &[Rule] = &[
     Rule::KeyFlagsAreOneForEachKey,
     Rule::RollingMinSamplesFitsTheWindow,
