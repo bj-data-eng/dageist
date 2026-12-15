@@ -2518,9 +2518,9 @@ fn every_list_column() -> Vec<String> {
 }
 
 /// Why the grids that cross every context and every way to follow a column hold the lists and
-/// arrays of each kind of element and no other class: crossing every class with every context and
-/// every receiver is about five times the cells, which the grid of the same parameters in `select`
-/// holds whole.
+/// arrays of each kind of inner dtype and no other class: crossing every class with every context
+/// and every receiver is about five times the cells, which the grid of the same parameters in
+/// `select` holds whole.
 const SHORTER_LIST_OF_COLUMNS: &str = "for the cost of crossing every class with every context and \
      every receiver, which is about five times these cells: this grid holds the lists and arrays \
      of each kind of element the lists hold, and the grid in select holds every class";
