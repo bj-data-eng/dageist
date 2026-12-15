@@ -1250,10 +1250,18 @@ pub fn forbids_shift_fill(shifted: Shifted, fill: ShiftFill) -> Option<(Rule, St
             shifted => !takes_any_dtype(shifted),
         },
     };
+    // The shifted dtype is the case's; the fill's is not, so the clause names it.
+    let given = match fill {
+        ShiftFill::OpenNumber => "a literal without an explicit dtype".to_owned(),
+        ShiftFill::Class(class) => format!("`{}`", class.name()),
+        ShiftFill::Opaque(Opaque::Binary) => "`Binary`".to_owned(),
+        ShiftFill::Opaque(Opaque::Categorical) => "`Categorical`".to_owned(),
+        ShiftFill::Opaque(Opaque::Enum) => "`Enum`".to_owned(),
+    };
     refused.then(|| {
         (
             Rule::ShiftFillMeetsTheShiftedDtype,
-            "no supertype of the shifted dtype and `fill_value`".to_owned(),
+            format!("`fill_value` is {given}"),
         )
     })
 }
@@ -1609,15 +1617,17 @@ pub fn forbids_argument(
     }
     // The angle of a point is asked of the two values it is given: the first stands as the receiver
     // and the second as the argument, and the first alone is judged beside one of its own dtype.
+    // The clause names the parameter that is given the `Struct`: the first, `y`, stands as the
+    // receiver.
     if entry == "polars.arctan2"
         && matches!(parameter, "y" | "x")
-        && let Some(struct_) = [receiver, argument]
+        && let Some((given, struct_)) = [("y", receiver), (parameter, argument)]
             .into_iter()
-            .find(|dtype| matches!(dtype, Dtype::Struct(_)))
+            .find(|(_, dtype)| matches!(dtype, Dtype::Struct(_)))
     {
         return Some((
             Rule::AngleIsNotOfAStruct,
-            format!("`arctan2` of `{}`", dtype_name(struct_)),
+            format!("`{given}` `{}`", dtype_name(struct_)),
         ));
     }
     (entry == "Expr.is_in"

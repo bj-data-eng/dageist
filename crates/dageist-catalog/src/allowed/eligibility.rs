@@ -239,10 +239,10 @@ pub fn default_word(parameter: &catalog::Parameter) -> Option<String> {
 /// document that holds it is refused before Polars is asked.
 ///
 /// # Errors
-/// The rule that forbids it, with what the element lacks.
+/// The rule that forbids it, alone: the dtype at fault is the receiver's, which the case shows.
 pub fn rule_forbids_a_receiver(entry: &Entry, receiver: &Dtype) -> Result<(), Refusal> {
     match rules::forbids_receiver(entry.id().as_str(), receiver) {
-        Some((rule, said)) => Err(rule_refusal_because(rule, &said)),
+        Some((rule, _)) => Err(rule_refusal(rule)),
         None => Ok(()),
     }
 }
@@ -263,12 +263,8 @@ pub fn refuse_a_receiver_not_judged(
 ) -> Result<(), Refusal> {
     let id = entry.id().as_str();
     let depends_on_the_element = SENSITIVE.contains(&id) || is_of_nested_dtypes(id);
-    let not_measured = || {
-        rule_refusal_because(
-            Rule::ElementDtypeIsMeasured,
-            &format!("`{id}` on `{}`", dtype_name(receiver)),
-        )
-    };
+    // The method and the receiver's dtype are the case, so the rule is raised alone.
+    let not_measured = || rule_refusal(Rule::ElementDtypeIsMeasured);
     let Some(class) = Representative::of(receiver) else {
         // A list or an array of what has no class: of lists, of arrays, of structs.
         return if depends_on_the_element && matches!(receiver, Dtype::List(_) | Dtype::Array(..)) {
@@ -892,10 +888,7 @@ pub fn on_receiver(
     if let Some(class) = receiver
         && read_as(id, class).is_none()
     {
-        return Err(rule_refusal_because(
-            Rule::ElementDtypeIsMeasured,
-            &format!("`{id}` on `{class}`"),
-        ));
+        return Err(rule_refusal(Rule::ElementDtypeIsMeasured));
     }
     // What two expressions meet in is what the pair says: the lines of one alone say nothing of a
     // pair, which Polars may refuse where each runs alone.
@@ -925,17 +918,20 @@ pub fn on_receiver(
         // answer depends on the element is refused after a class it is not measured on: Polars is
         // not asked of it, and may panic.
         match tables.dtype(id, parameter, receiver, argument) {
-            Looked::NotJudged => {
-                let unmeasured = [receiver, argument]
-                    .into_iter()
-                    .flatten()
-                    .find(|class| read_as(id, *class).is_none())
-                    .map_or_else(String::new, |class| class.to_string());
-                Err(rule_refusal_because(
-                    Rule::ElementDtypeIsMeasured,
-                    &format!("`{id}` with `{unmeasured}`"),
-                ))
-            }
+            // The argument's dtype is not the case's, so it is named; the receiver's is the
+            // case's, so the rule is raised alone.
+            Looked::NotJudged => match (parameter, argument) {
+                (Some(parameter), Some(argument))
+                    if receiver.is_none_or(|receiver| read_as(id, receiver).is_some())
+                        && read_as(id, argument).is_none() =>
+                {
+                    Err(rule_refusal_because(
+                        Rule::ElementDtypeIsMeasured,
+                        &format!("`{parameter}` `{argument}`"),
+                    ))
+                }
+                _ => Err(rule_refusal(Rule::ElementDtypeIsMeasured)),
+            },
             Looked::Missing => Err(missing()),
             Looked::Line(Outcome::Refused(reason)) => Err(recorded_refusal(&reason)),
             Looked::Line(Outcome::Allowed(produces)) => Ok(ReceiverFit::of(produces.as_ref())),
@@ -1102,14 +1098,16 @@ fn meet(
         .ok_or_else(|| Refusal::structure(format!("{id} has no parameter {name}")))?;
     match tables.dtype(id, Some(parameter), Some(met), Some(class)) {
         Looked::NotJudged => {
-            let unmeasured = [met, class]
+            let unmeasured = [(arguments[0].0, met), (name, class)]
                 .into_iter()
-                .find(|class| read_as(id, *class).is_none())
-                .map_or_else(String::new, |class| class.to_string());
-            Err(rule_refusal_because(
-                Rule::ElementDtypeIsMeasured,
-                &format!("`{id}` with `{unmeasured}`"),
-            ))
+                .find(|(_, class)| read_as(id, *class).is_none());
+            Err(match unmeasured {
+                Some((name, class)) => rule_refusal_because(
+                    Rule::ElementDtypeIsMeasured,
+                    &format!("`{name}` `{class}`"),
+                ),
+                None => rule_refusal(Rule::ElementDtypeIsMeasured),
+            })
         }
         Looked::Missing => Err(Refusal::structure(format!(
             "the tables hold nothing for {id} on {met} beside {class}"
