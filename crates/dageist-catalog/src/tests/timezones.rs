@@ -19,10 +19,10 @@ fn only_the_zone_of_a_call_that_localizes_converts_or_makes_a_moment_is_a_time_z
         })
         .collect();
     named.sort_unstable();
-    // The signatures of `api/polars/python.txt`: `time_zone: str | None` of `replace_time_zone`, which
-    // takes the zone off with `None`, `time_zone: str` of `convert_time_zone`, which does not, and
-    // `time_zone: str | None` of `str.to_datetime`, of `polars.datetime` and of
-    // `polars.datetime_range`, which make a moment of none where it is not given.
+    // The signatures of `api/polars/python.txt`: `time_zone: str | None` of `replace_time_zone`,
+    // which takes the time zone off with `None`, `time_zone: str` of `convert_time_zone`, which
+    // does not, and `time_zone: str | None` of `str.to_datetime`, of `polars.datetime` and of
+    // `polars.datetime_range`, which make a naive `Datetime` where it is not given.
     assert_eq!(
         named,
         [

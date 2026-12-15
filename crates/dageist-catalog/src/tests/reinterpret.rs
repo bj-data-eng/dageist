@@ -30,9 +30,9 @@ fn dtype(word: &str) -> Value {
 }
 
 /// A call given neither is refused at the call, which has no parameter to put the refusal at, and a
-/// call given both at the `dtype`; a `signed` written as none is not given, so it is refused with
-/// nothing beside it and taken beside a dtype, and a dtype is given whether the tables have a class
-/// of it or not.
+/// call given both at the `dtype`; a `signed` written as `None` is not given, so it is refused with
+/// no argument beside it and taken beside a dtype, and a dtype is given whether the tables have a
+/// class of it or not.
 #[test]
 fn reinterpret_is_refused_at_the_call_for_neither_and_at_the_dtype_for_both() {
     let refused = |arguments: Vec<Given>| {

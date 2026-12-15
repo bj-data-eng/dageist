@@ -1,4 +1,4 @@
-//! A default read as a value, against Python's own literal syntax and against
+//! A default parsed as a value, against Python's own literal syntax and against
 //! every default the inventory writes.
 
 use crate::{DefaultValue, Kind, ParameterDefault, Role, Shape, entries};
@@ -41,7 +41,7 @@ fn python_literals_are_read_as_python_writes_them() {
         ("' '", text(" ")),
         ("'{}'", text("{}")),
         ("'m:m'", text("m:m")),
-        // Python writes a text holding a double quote in single quotes, and the reverse.
+        // Python writes a string holding a double quote in single quotes, and the reverse.
         ("'\"'", text("\"")),
         ("\"it's\"", text("it's")),
         ("'it\\'s'", text("it's")),
@@ -85,7 +85,7 @@ fn what_python_writes_otherwise_is_not_read_as_a_value() {
         "[]",
         "[1]",
         "{'a': 1}",
-        // Numbers this reading does not take: other bases, and beyond the types held.
+        // Numeric literals this parser does not take: other bases, and beyond the types held.
         "0x10",
         "0b1",
         "1__0",
@@ -95,7 +95,7 @@ fn what_python_writes_otherwise_is_not_read_as_a_value() {
         "9223372036854775808",
         "1e999",
         "1j",
-        // Text prefixes, joined literals, and escapes that are not read.
+        // String prefixes, concatenated literals, and escapes that are not parsed.
         "b'x'",
         "r'x'",
         "'a' 'b'",
@@ -160,8 +160,9 @@ fn every_default_the_catalogue_writes_is_read_as_the_value_its_kind_holds() {
                         "{context}"
                     );
                 }
-                // A week mask's default is the tuple of seven flags Python writes, which the builder
-                // gives where none is: no value of the kind, a list of flags, reads it.
+                // A week mask's default is the tuple of seven Booleans Python writes, which the
+                // builder gives where none is: no value of the argument kind, a list of Booleans,
+                // parses it.
                 (Kind::Flag, DefaultValue::Other) => {
                     assert!(parameter.shape() == Shape::Many, "{context}");
                 }
@@ -179,7 +180,7 @@ fn every_default_the_catalogue_writes_is_read_as_the_value_its_kind_holds() {
                 (Kind::Choice(_), value) => {
                     assert_eq!(value, &DefaultValue::Unset, "{context}");
                 }
-                // A starred parameter, and `**`, hold nothing when not given, and a mapping that
+                // A starred parameter, and `**`, hold no item when not given, and a mapping that
                 // Python takes as `None`, as the dtypes of `polars.struct`, is not given.
                 (Kind::Pairs(..), value) => {
                     let unset = parameter.default() == ParameterDefault::Python("None");
@@ -271,10 +272,10 @@ fn every_default_of_the_inventory_that_python_writes_as_a_literal_is_read() {
             defaults += 1;
             let first = python.chars().next().expect("a default is written");
             // Only a literal begins with a digit, a sign, a dot or a quote; a name, a call, a
-            // tuple or a list begins with something else. What is not read must not be one.
+            // tuple or a list begins with something else. What is not parsed must not be one.
             let literal = first.is_ascii_digit() || matches!(first, '-' | '+' | '.' | '\'' | '"');
-            // `math.e` is the one name that is read, as the number it is, and `NO_DEFAULT` is
-            // read as unset.
+            // `math.e` is the one name that is parsed, as the number it is, and `NO_DEFAULT` is
+            // parsed as unset.
             let literal = literal || python == "math.e";
             let value = read(python);
             assert_eq!(
@@ -296,7 +297,7 @@ fn every_default_of_the_inventory_that_python_writes_as_a_literal_is_read() {
 fn only_the_rows_a_method_counts_and_the_bases_of_log_and_to_integer_are_expressions_with_a_default_that_is_a_value()
  {
     // The document judges an expression to be at its default only for a parameter that counts
-    // rows and has a whole number for its default (`Role::Count`), which is `shift(n=1)`. The
+    // rows and has an integer for its default (`Role::Count`), which is `shift(n=1)`. The
     // base of `log` defaults to Euler's number, and an expression of that number is not judged
     // to be at it: the editor draws the base inline, where "same as the default" is not said.
     // Another expression parameter that gets a default has to be looked at there first: the first

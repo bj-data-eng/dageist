@@ -117,7 +117,7 @@ fn a_text_beside_whole_numbers_or_flags_is_no_date_a_list_reads() {
 
 #[test]
 fn a_null_among_kinds_python_cannot_read_makes_the_widest_the_dtype_and_names_the_first_it_refuses()
-{
+ {
     // Python's words for each, as its constructor of a series says them without the value.
     for (elements, said) in [
         (
@@ -169,13 +169,13 @@ fn the_words_of_an_element_no_dtype_reads_are_pythons_only_where_python_says_the
             .expect_err("refused")
             .1
     };
-    // A number or a text dtype is refused in the words of Python's constructor of a series.
+    // A numeric or a string dtype is refused in the words of Python's constructor of a series.
     assert_eq!(
         said(&[Float], Dtype::Int8),
         "unexpected value while building Series of type Int8; found value of type Float64"
     );
-    // Python says another thing of a number with a fraction given to a moment, and of a text given
-    // to a length of time it says nothing but a null, which the engine does not repeat as its own.
+    // Python says another thing of a float given to a `Datetime`, and of a string given to a
+    // `Duration` it says only a null, which the engine does not repeat as its own.
     assert_eq!(
         said(&[Float], Dtype::Date),
         "a float given as an element of `List(Date)`"
@@ -189,8 +189,8 @@ fn the_words_of_an_element_no_dtype_reads_are_pythons_only_where_python_says_the
         said(&[Text], duration),
         "a string given as an element of `List(Duration)`"
     );
-    // A mix of texts and numbers given to a moment is the engine's words too, naming the first
-    // element that is not of the kind of the first.
+    // A mix of strings and numeric values given to a `Datetime` is the engine's words too, naming
+    // the first element that is not of the dtype of the first.
     assert_eq!(
         said(&[Whole, Text], Dtype::Time),
         "a string given as an element of `List(Time)`"

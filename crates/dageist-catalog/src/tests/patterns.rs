@@ -11,7 +11,7 @@ fn a_flag_that_makes_a_pattern_plain_text_is_a_flag_of_the_same_entry_with_a_def
             let Some(flag) = parameter.plain_text_flag() else {
                 continue;
             };
-            // The separator of a split is an expression, which text typed in makes a pattern.
+            // The separator of a split is an expression, which a string literal makes a pattern.
             let id = entry.id().as_str();
             assert!(
                 parameter.kind() == Kind::Pattern
@@ -40,7 +40,7 @@ fn a_flag_that_makes_a_pattern_plain_text_is_a_flag_of_the_same_entry_with_a_def
 #[test]
 fn the_methods_that_take_literal_are_those_whose_pattern_is_plain_text_by_it() {
     // The signatures of `api/polars/python.txt`: each method that takes `literal` has a pattern
-    // that the flag makes plain text, and no other method has a flag for it.
+    // that the Boolean makes a literal string, and no other method has a Boolean for it.
     for id in [
         "Expr.str.contains",
         "Expr.str.count_matches",

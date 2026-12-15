@@ -22,8 +22,9 @@ fn literal(value: Value, dtype: Option<Dtype>) -> Expression {
     )
 }
 
-/// Only a number or a flag with no dtype and nothing after it is Python's bare value: the document
-/// writes each other literal as an expression, with its dtype, and Python reads it as one.
+/// Only a numeric or Boolean literal without an explicit dtype and with no method after it is
+/// Python's bare value: the document writes each other literal as an expression, with its dtype,
+/// and Python reads it as one.
 #[test]
 fn only_a_number_or_a_flag_with_no_dtype_is_a_bare_value() {
     assert_eq!(
@@ -65,7 +66,7 @@ fn only_a_number_or_a_flag_with_no_dtype_is_a_bare_value() {
 }
 
 /// The columns Python's `LazyFrame.fill_null` fills of each Python type, as `lazyframe/frame.py` of
-/// Python Polars 2.2.0 picks them: a bool fills the Boolean columns, an int the whole numbers, the
+/// Python Polars 2.2.0 picks them: a bool fills the Boolean columns, an int the integers, the
 /// floats and the decimals where `matches_supertype` is set and `Int64` where it is not, a float the
 /// same and `Float64`, and each the columns of the dtype Null.
 #[test]
@@ -201,10 +202,11 @@ fn a_bare_number_or_flag_is_refused_as_a_key_of_a_unique_and_a_typed_one_is_not(
     assert_eq!(keyed(literal(Value::Integer(1), Some(Dtype::Int64))), None);
 }
 
-/// Where the rule of the fill of a shift refuses: a number typed without a dtype beside a list, an
-/// array, a struct, a binary, a categorical or an enum, a value of any class but text and the dtype
-/// Null beside a binary, a categorical or an enum, and a value of such a dtype beside every dtype but
-/// text, the dtype Null and its own, a nested one included; and what it leaves to the tables.
+/// Where the rule of the fill of a shift refuses: a numeric literal without an explicit dtype
+/// beside a list, an array, a struct, a binary, a categorical or an enum, a value of any class but
+/// `String` and the dtype Null beside a binary, a categorical or an enum, and a value of such a
+/// dtype beside every dtype but `String`, the dtype Null and its own, a nested one included; and
+/// what it leaves to the tables.
 #[test]
 fn a_shift_is_refused_a_fill_that_has_no_dtype_in_common_and_the_rest_is_left_to_the_tables() {
     use Representative as R;
@@ -217,8 +219,8 @@ fn a_shift_is_refused_a_fill_that_has_no_dtype_in_common_and_the_rest_is_left_to
         Shifted::Class(R::Struct),
     ];
     let opaque = [Opaque::Binary, Opaque::Categorical, Opaque::Enum];
-    // A number typed without a dtype is refused beside every nested dtype (a list, an array, a struct)
-    // and every dtype of no class (a binary, a categorical, an enum).
+    // A numeric literal without an explicit dtype is refused beside every nested dtype (a list, an
+    // array, a struct) and every dtype of no class (a binary, a categorical, an enum).
     for shifted in nested.into_iter().chain(opaque.map(Shifted::Opaque)) {
         assert!(refused(shifted, ShiftFill::OpenNumber), "{shifted:?}");
     }
@@ -236,8 +238,8 @@ fn a_shift_is_refused_a_fill_that_has_no_dtype_in_common_and_the_rest_is_left_to
             "{class:?}"
         );
     }
-    // A value of a class beside a nested dtype, a text and the dtype Null among them, is not refused by
-    // this rule: it is left to the tables.
+    // A value of a class beside a nested dtype, a string and the dtype Null among them, is not
+    // refused by this rule: it is left to the tables.
     for shifted in nested {
         for class in [R::Int64, R::String, R::Date, R::Null, R::Struct, list] {
             assert!(
@@ -247,7 +249,7 @@ fn a_shift_is_refused_a_fill_that_has_no_dtype_in_common_and_the_rest_is_left_to
         }
     }
     // A value of a class beside a binary, a categorical or an enum has a dtype in common only where
-    // it is a text or the dtype Null.
+    // it is a string or the dtype Null.
     for shifted in opaque.map(Shifted::Opaque) {
         for class in [
             R::Int64,
@@ -272,8 +274,9 @@ fn a_shift_is_refused_a_fill_that_has_no_dtype_in_common_and_the_rest_is_left_to
         assert!(!refused(shifted, ShiftFill::Class(R::String)));
         assert!(!refused(shifted, ShiftFill::Class(R::Null)));
     }
-    // A value of a binary, a categorical or an enum fills its own dtype, a text and the dtype Null, and
-    // no other: a null typed as one is that value, so a list, an array or a struct is refused it too.
+    // A value of a binary, a categorical or an enum fills its own dtype, `String` and the dtype
+    // Null, and no other: a null with such an explicit dtype is that value, so a list, an array or
+    // a struct is refused it too.
     for fill in opaque {
         for shifted in opaque {
             assert_eq!(

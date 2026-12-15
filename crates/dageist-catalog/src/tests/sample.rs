@@ -27,7 +27,7 @@ fn given_a_number(parameter: &'static str) -> Given {
     Given::new(parameter, Value::Integer(1))
 }
 
-/// The refusal is at the `fraction` in either entry, a null typed in counts as given, and no other
+/// The refusal is at the `fraction` in either entry, a null literal counts as given, and no other
 /// entry is refused by it.
 #[test]
 fn sample_is_refused_at_the_fraction_for_both_in_either_entry_and_no_other_entry_is() {
@@ -57,9 +57,9 @@ fn sample_is_refused_at_the_fraction_for_both_in_either_entry_and_no_other_entry
     assert!(sample_given_refused(&other, entry("Expr.head").expect("an entry")).is_none());
 }
 
-/// The marks of the two entries: the count and the share are roles, the share is given in place of
-/// the count, `Expr.sample` reads each as one value and the sample of a list does not, and only the
-/// sample of values is counted as a count of its own.
+/// The marks of the two entries: the count and the fraction are roles, the fraction is given in
+/// place of the count, `Expr.sample` takes each as one value and the sample of a list does not, and
+/// only the sample of values is counted as a count of its own.
 #[test]
 fn the_entries_of_a_sample_carry_the_marks_that_say_how_each_parameter_is_read() {
     for id in ["Expr.sample", "Expr.list.sample"] {

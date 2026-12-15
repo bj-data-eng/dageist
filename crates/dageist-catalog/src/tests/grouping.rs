@@ -15,7 +15,7 @@ fn the_calls_of_a_grouping_are_entries_of_their_own_kind_and_family() {
             "{id}: the Grouped family is the methods of a lazy group by"
         );
     }
-    // `group_by` is a step of the list that starts the chain, and `having` is the one call
+    // `group_by` is a step of the list that begins the grouped step, and `having` is the one call
     // that continues it.
     assert_eq!(
         entry("LazyFrame.group_by").expect("an entry").kind(),
