@@ -154,14 +154,14 @@
       "grouped": null,
       "family": "condition",
       "name": "otherwise",
-      "hint": "the value where no condition holds",
+      "hint": "default value of the when-then-otherwise expression",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "statement",
           "shown": "statement",
-          "hint": "value when none holds",
+          "hint": "value where all conditions are false",
           "kind": {
             "kind": "expression"
           },
@@ -186,14 +186,14 @@
       "grouped": null,
       "family": "condition",
       "name": "when",
-      "hint": "another condition",
+      "hint": "another condition of the when-then-otherwise expression",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "predicates",
           "shown": "predicates",
-          "hint": "conditions",
+          "hint": "conditions for the next statement, combined with &",
           "kind": {
             "kind": "expression"
           },
@@ -213,7 +213,7 @@
         {
           "name": "constraints",
           "shown": "constraints",
-          "hint": "columns equal to",
+          "hint": "equality conditions column = value, combined with &",
           "kind": {
             "kind": "pairs",
             "key": {
@@ -242,14 +242,14 @@
       "grouped": null,
       "family": "condition",
       "name": "then",
-      "hint": "the value where that condition holds",
+      "hint": "value for the condition before it",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "statement",
           "shown": "statement",
-          "hint": "value when it holds",
+          "hint": "value where the condition is true",
           "kind": {
             "kind": "expression"
           },
@@ -17542,14 +17542,14 @@
       "grouped": null,
       "family": "condition",
       "name": "otherwise",
-      "hint": "the value where no condition holds",
+      "hint": "default value of the when-then-otherwise expression",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "statement",
           "shown": "statement",
-          "hint": "value when none holds",
+          "hint": "value where all conditions are false",
           "kind": {
             "kind": "expression"
           },
@@ -17574,14 +17574,14 @@
       "grouped": null,
       "family": "condition",
       "name": "when",
-      "hint": "another condition",
+      "hint": "another condition of the when-then-otherwise expression",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "predicates",
           "shown": "predicates",
-          "hint": "conditions",
+          "hint": "conditions for the next statement, combined with &",
           "kind": {
             "kind": "expression"
           },
@@ -17601,7 +17601,7 @@
         {
           "name": "constraints",
           "shown": "constraints",
-          "hint": "columns equal to",
+          "hint": "equality conditions column = value, combined with &",
           "kind": {
             "kind": "pairs",
             "key": {
@@ -17630,14 +17630,14 @@
       "grouped": null,
       "family": "condition",
       "name": "then",
-      "hint": "the value where the condition holds",
+      "hint": "value for the condition before it",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "statement",
           "shown": "statement",
-          "hint": "value when it holds",
+          "hint": "value where the condition is true",
           "kind": {
             "kind": "expression"
           },
@@ -17662,14 +17662,14 @@
       "grouped": null,
       "family": "start",
       "name": "all_horizontal",
-      "hint": "whether every one of the values given holds, row by row",
+      "hint": "logical AND horizontally across columns",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "exprs",
           "shown": "exprs",
-          "hint": "values",
+          "hint": "columns to use in the aggregation",
           "kind": {
             "kind": "expression"
           },
@@ -17691,14 +17691,14 @@
       "grouped": null,
       "family": "start",
       "name": "any_horizontal",
-      "hint": "whether any one of the values given holds, row by row",
+      "hint": "logical OR horizontally across columns",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "exprs",
           "shown": "exprs",
-          "hint": "values",
+          "hint": "columns to use in the aggregation",
           "kind": {
             "kind": "expression"
           },
@@ -17720,14 +17720,14 @@
       "grouped": null,
       "family": "start",
       "name": "arctan2",
-      "hint": "the angle of the point x, y in radians, row by row",
+      "hint": "angle in radians between the positive x-axis and the ray from the origin to (x, y)",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "y",
           "shown": "y",
-          "hint": "up",
+          "hint": "y coordinate of the point",
           "kind": {
             "kind": "expression"
           },
@@ -17744,7 +17744,7 @@
         {
           "name": "x",
           "shown": "x",
-          "hint": "across",
+          "hint": "x coordinate of the point",
           "kind": {
             "kind": "expression"
           },
@@ -17766,14 +17766,14 @@
       "grouped": null,
       "family": "start",
       "name": "arg_sort_by",
-      "hint": "the row each place in order comes from, ordered by several values",
+      "hint": "row indices that would sort the columns",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "exprs",
           "shown": "exprs",
-          "hint": "ordered by",
+          "hint": "columns to arg sort by",
           "kind": {
             "kind": "expression"
           },
@@ -17790,7 +17790,7 @@
         {
           "name": "more_exprs",
           "shown": "more_exprs",
-          "hint": "then by",
+          "hint": "more columns to arg sort by",
           "kind": {
             "kind": "expression"
           },
@@ -17807,7 +17807,7 @@
         {
           "name": "descending",
           "shown": "descending",
-          "hint": "largest first",
+          "hint": "sort in descending order",
           "kind": {
             "kind": "flag"
           },
@@ -17829,7 +17829,7 @@
         {
           "name": "nulls_last",
           "shown": "nulls_last",
-          "hint": "empty values last",
+          "hint": "put null values last",
           "kind": {
             "kind": "flag"
           },
@@ -17851,7 +17851,7 @@
         {
           "name": "multithreaded",
           "shown": "multithreaded",
-          "hint": "on several threads",
+          "hint": "sort using multiple threads",
           "kind": {
             "kind": "flag"
           },
@@ -17872,7 +17872,7 @@
         {
           "name": "maintain_order",
           "shown": "maintain_order",
-          "hint": "equal values keep their order",
+          "hint": "keep the input order of equal elements",
           "kind": {
             "kind": "flag"
           },
@@ -17898,14 +17898,14 @@
       "grouped": null,
       "family": "start",
       "name": "arg_where",
-      "hint": "the place of each row where a condition is true",
+      "hint": "indices where condition is true",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "condition",
           "shown": "condition",
-          "hint": "condition",
+          "hint": "Boolean expression to evaluate",
           "kind": {
             "kind": "expression"
           },
@@ -17922,7 +17922,7 @@
         {
           "name": "eager",
           "shown": "eager",
-          "hint": "as a series",
+          "hint": "evaluate immediately and return a Series; needs a Series argument",
           "kind": {
             "kind": "flag"
           },
@@ -17948,14 +17948,14 @@
       "grouped": null,
       "family": "start",
       "name": "business_day_count",
-      "hint": "the business days from the start up to the end, row by row",
+      "hint": "number of business days from start to end, not including end",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "start",
           "shown": "start",
-          "hint": "from",
+          "hint": "start dates",
           "kind": {
             "kind": "expression"
           },
@@ -17972,7 +17972,7 @@
         {
           "name": "end",
           "shown": "end",
-          "hint": "up to",
+          "hint": "end dates, not counted",
           "kind": {
             "kind": "expression"
           },
@@ -17989,7 +17989,7 @@
         {
           "name": "week_mask",
           "shown": "week_mask",
-          "hint": "days that count, Monday first",
+          "hint": "days of the week that count, Monday first",
           "kind": {
             "kind": "flag"
           },
@@ -18006,7 +18006,7 @@
         {
           "name": "holidays",
           "shown": "holidays",
-          "hint": "days that do not count",
+          "hint": "holidays that are not business days",
           "kind": {
             "kind": "expression"
           },
@@ -18028,14 +18028,14 @@
       "grouped": null,
       "family": "start",
       "name": "coalesce",
-      "hint": "the first value given that is not missing, row by row",
+      "hint": "first non-null value of the columns, left to right",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "exprs",
           "shown": "exprs",
-          "hint": "first value",
+          "hint": "columns to coalesce",
           "kind": {
             "kind": "expression"
           },
@@ -18052,7 +18052,7 @@
         {
           "name": "more_exprs",
           "shown": "more_exprs",
-          "hint": "other values",
+          "hint": "more columns to coalesce",
           "kind": {
             "kind": "expression"
           },
@@ -18069,7 +18069,7 @@
         {
           "name": "eager",
           "shown": "eager",
-          "hint": "as a series",
+          "hint": "evaluate immediately and return a Series; needs a Series argument",
           "kind": {
             "kind": "flag"
           },
@@ -18095,14 +18095,14 @@
       "grouped": null,
       "family": "start",
       "name": "col",
-      "hint": "a column of the table",
+      "hint": "expression representing the columns named",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "name",
           "shown": "name",
-          "hint": "column",
+          "hint": "column to represent",
           "kind": {
             "kind": "column"
           },
@@ -18119,7 +18119,7 @@
         {
           "name": "more_names",
           "shown": "more_names",
-          "hint": "more columns",
+          "hint": "more columns to represent",
           "kind": {
             "kind": "column"
           },
@@ -18141,14 +18141,14 @@
       "grouped": null,
       "family": "start",
       "name": "concat_arr",
-      "hint": "the values given, gathered into an array for each row",
+      "hint": "columns concatenated horizontally into one Array column",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "exprs",
           "shown": "exprs",
-          "hint": "first value",
+          "hint": "columns to concatenate into one Array column",
           "kind": {
             "kind": "expression"
           },
@@ -18165,7 +18165,7 @@
         {
           "name": "more_exprs",
           "shown": "more_exprs",
-          "hint": "other values",
+          "hint": "more columns to concatenate",
           "kind": {
             "kind": "expression"
           },
@@ -18187,14 +18187,14 @@
       "grouped": null,
       "family": "start",
       "name": "concat_list",
-      "hint": "the values given, gathered into a list for each row",
+      "hint": "columns concatenated horizontally into one List column",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "exprs",
           "shown": "exprs",
-          "hint": "first value",
+          "hint": "columns to concatenate into one List column",
           "kind": {
             "kind": "expression"
           },
@@ -18211,7 +18211,7 @@
         {
           "name": "more_exprs",
           "shown": "more_exprs",
-          "hint": "other values",
+          "hint": "more columns to concatenate",
           "kind": {
             "kind": "expression"
           },
@@ -18233,14 +18233,14 @@
       "grouped": null,
       "family": "start",
       "name": "concat_str",
-      "hint": "the text of each value given, joined row by row",
+      "hint": "columns concatenated horizontally into one String column",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "exprs",
           "shown": "exprs",
-          "hint": "first value",
+          "hint": "columns to concatenate into one String column",
           "kind": {
             "kind": "expression"
           },
@@ -18257,7 +18257,7 @@
         {
           "name": "more_exprs",
           "shown": "more_exprs",
-          "hint": "other values",
+          "hint": "more columns to concatenate",
           "kind": {
             "kind": "expression"
           },
@@ -18274,7 +18274,7 @@
         {
           "name": "separator",
           "shown": "separator",
-          "hint": "between them",
+          "hint": "string to separate the values of each column with",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -18297,7 +18297,7 @@
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "hint": "skip missing values",
+          "hint": "ignore null values instead of propagating them",
           "kind": {
             "kind": "flag"
           },
@@ -18323,14 +18323,14 @@
       "grouped": null,
       "family": "start",
       "name": "corr",
-      "hint": "how far two sets of values rise and fall together, as one value",
+      "hint": "Pearson or Spearman rank correlation of a and b",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "a",
           "shown": "a",
-          "hint": "first values",
+          "hint": "first of the two columns",
           "kind": {
             "kind": "expression"
           },
@@ -18347,7 +18347,7 @@
         {
           "name": "b",
           "shown": "b",
-          "hint": "second values",
+          "hint": "second of the two columns",
           "kind": {
             "kind": "expression"
           },
@@ -18364,7 +18364,7 @@
         {
           "name": "method",
           "shown": "method",
-          "hint": "of",
+          "hint": "correlation method",
           "kind": {
             "kind": "choice",
             "words": [
@@ -18395,7 +18395,7 @@
         {
           "name": "propagate_nans",
           "shown": "propagate_nans",
-          "hint": "keep not-a-number values",
+          "hint": "NaN in the output for any NaN in the input",
           "kind": {
             "kind": "flag"
           },
@@ -18416,7 +18416,7 @@
         {
           "name": "eager",
           "shown": "eager",
-          "hint": "as a series",
+          "hint": "evaluate immediately and return a Series; needs a Series argument",
           "kind": {
             "kind": "flag"
           },
@@ -18442,14 +18442,14 @@
       "grouped": null,
       "family": "start",
       "name": "cov",
-      "hint": "how much two sets of values vary together, as one value",
+      "hint": "covariance of a and b",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "a",
           "shown": "a",
-          "hint": "first values",
+          "hint": "first of the two columns",
           "kind": {
             "kind": "expression"
           },
@@ -18466,7 +18466,7 @@
         {
           "name": "b",
           "shown": "b",
-          "hint": "second values",
+          "hint": "second of the two columns",
           "kind": {
             "kind": "expression"
           },
@@ -18483,7 +18483,7 @@
         {
           "name": "ddof",
           "shown": "ddof",
-          "hint": "count less",
+          "hint": "delta degrees of freedom: the divisor is N - ddof",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -18506,7 +18506,7 @@
         {
           "name": "eager",
           "shown": "eager",
-          "hint": "as a series",
+          "hint": "evaluate immediately and return a Series; needs a Series argument",
           "kind": {
             "kind": "flag"
           },
@@ -18532,14 +18532,14 @@
       "grouped": null,
       "family": "start",
       "name": "cum_sum_horizontal",
-      "hint": "the running sum of the values given along each row, as a field for each",
+      "hint": "cumulative sum horizontally across columns, as a Struct",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "exprs",
           "shown": "exprs",
-          "hint": "values",
+          "hint": "columns to use in the aggregation",
           "kind": {
             "kind": "expression"
           },
@@ -18561,14 +18561,14 @@
       "grouped": null,
       "family": "start",
       "name": "date",
-      "hint": "a date made of a year, a month and a day",
+      "hint": "Date from year, month and day",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "year",
           "shown": "year",
-          "hint": "year",
+          "hint": "year of the result",
           "kind": {
             "kind": "expression"
           },
@@ -18585,7 +18585,7 @@
         {
           "name": "month",
           "shown": "month",
-          "hint": "month",
+          "hint": "month of the year, 1 to 12",
           "kind": {
             "kind": "expression"
           },
@@ -18602,7 +18602,7 @@
         {
           "name": "day",
           "shown": "day",
-          "hint": "day",
+          "hint": "day of the month, 1 to 31",
           "kind": {
             "kind": "expression"
           },
@@ -18624,14 +18624,14 @@
       "grouped": null,
       "family": "start",
       "name": "date_range",
-      "hint": "the dates from a start to an end, an interval apart",
+      "hint": "range of Date values from start to end, in steps of interval",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "start",
           "shown": "start",
-          "hint": "from",
+          "hint": "lower bound of the range",
           "kind": {
             "kind": "expression"
           },
@@ -18648,7 +18648,7 @@
         {
           "name": "end",
           "shown": "end",
-          "hint": "to",
+          "hint": "upper bound of the range",
           "kind": {
             "kind": "expression"
           },
@@ -18665,7 +18665,7 @@
         {
           "name": "interval",
           "shown": "interval",
-          "hint": "every",
+          "hint": "interval of the range periods in full days, such as 1d or 1mo",
           "kind": {
             "kind": "duration"
           },
@@ -18687,7 +18687,7 @@
         {
           "name": "closed",
           "shown": "closed",
-          "hint": "ends included",
+          "hint": "which sides of the range are closed (inclusive)",
           "kind": {
             "kind": "choice",
             "words": [
@@ -18726,7 +18726,7 @@
         {
           "name": "eager",
           "shown": "eager",
-          "hint": "as a series",
+          "hint": "evaluate immediately and return a Series",
           "kind": {
             "kind": "flag"
           },
@@ -18752,14 +18752,14 @@
       "grouped": null,
       "family": "start",
       "name": "datetime",
-      "hint": "a moment made of a date and a time of day",
+      "hint": "Datetime from year, month, day and time components",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "year",
           "shown": "year",
-          "hint": "year",
+          "hint": "year of the result",
           "kind": {
             "kind": "expression"
           },
@@ -18776,7 +18776,7 @@
         {
           "name": "month",
           "shown": "month",
-          "hint": "month",
+          "hint": "month of the year, 1 to 12",
           "kind": {
             "kind": "expression"
           },
@@ -18793,7 +18793,7 @@
         {
           "name": "day",
           "shown": "day",
-          "hint": "day",
+          "hint": "day of the month, 1 to 31",
           "kind": {
             "kind": "expression"
           },
@@ -18810,7 +18810,7 @@
         {
           "name": "hour",
           "shown": "hour",
-          "hint": "hour",
+          "hint": "hour of the day, 0 to 23",
           "kind": {
             "kind": "expression"
           },
@@ -18827,7 +18827,7 @@
         {
           "name": "minute",
           "shown": "minute",
-          "hint": "minute",
+          "hint": "minute of the hour, 0 to 59",
           "kind": {
             "kind": "expression"
           },
@@ -18844,7 +18844,7 @@
         {
           "name": "second",
           "shown": "second",
-          "hint": "second",
+          "hint": "second of the minute, 0 to 59",
           "kind": {
             "kind": "expression"
           },
@@ -18861,7 +18861,7 @@
         {
           "name": "microsecond",
           "shown": "microsecond",
-          "hint": "microsecond",
+          "hint": "microsecond of the second, 0 to 999999",
           "kind": {
             "kind": "expression"
           },
@@ -18878,7 +18878,7 @@
         {
           "name": "time_unit",
           "shown": "time_unit",
-          "hint": "unit",
+          "hint": "time unit of the resulting Datetime",
           "kind": {
             "kind": "choice",
             "words": [
@@ -18913,12 +18913,12 @@
         {
           "name": "time_zone",
           "shown": "time_zone",
-          "hint": "in",
+          "hint": "time zone of the resulting Datetime",
           "kind": {
             "kind": "timeZone",
             "none": {
               "shown": "None",
-              "hint": "a moment of no time zone"
+              "hint": "naive Datetime"
             }
           },
           "shape": {
@@ -18934,7 +18934,7 @@
         {
           "name": "ambiguous",
           "shown": "ambiguous",
-          "hint": "a clock read twice is",
+          "hint": "how an ambiguous datetime at a DST transition is resolved",
           "kind": {
             "kind": "choice",
             "words": [
@@ -18978,14 +18978,14 @@
       "grouped": null,
       "family": "start",
       "name": "datetime_range",
-      "hint": "the moments from a start to an end, an interval apart",
+      "hint": "range of Datetime values from start to end, in steps of interval",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "start",
           "shown": "start",
-          "hint": "from",
+          "hint": "lower bound of the range",
           "kind": {
             "kind": "expression"
           },
@@ -19002,7 +19002,7 @@
         {
           "name": "end",
           "shown": "end",
-          "hint": "to",
+          "hint": "upper bound of the range",
           "kind": {
             "kind": "expression"
           },
@@ -19019,7 +19019,7 @@
         {
           "name": "interval",
           "shown": "interval",
-          "hint": "every",
+          "hint": "interval of the range periods, such as 1h or 1d",
           "kind": {
             "kind": "duration"
           },
@@ -19041,7 +19041,7 @@
         {
           "name": "closed",
           "shown": "closed",
-          "hint": "ends included",
+          "hint": "which sides of the range are closed (inclusive)",
           "kind": {
             "kind": "choice",
             "words": [
@@ -19080,7 +19080,7 @@
         {
           "name": "time_unit",
           "shown": "time_unit",
-          "hint": "unit",
+          "hint": "time unit of the resulting Datetime",
           "kind": {
             "kind": "choice",
             "words": [
@@ -19111,12 +19111,12 @@
         {
           "name": "time_zone",
           "shown": "time_zone",
-          "hint": "in",
+          "hint": "time zone of the resulting Datetime",
           "kind": {
             "kind": "timeZone",
             "none": {
               "shown": "None",
-              "hint": "moments of no time zone, or of the zone of the bounds"
+              "hint": "Datetime in the time zone of start and end, naive where they are naive"
             }
           },
           "shape": {
@@ -19132,7 +19132,7 @@
         {
           "name": "eager",
           "shown": "eager",
-          "hint": "as a series",
+          "hint": "evaluate immediately and return a Series",
           "kind": {
             "kind": "flag"
           },
@@ -19158,14 +19158,14 @@
       "grouped": null,
       "family": "start",
       "name": "duration",
-      "hint": "a length of time made of weeks, days, hours and the like",
+      "hint": "Duration from weeks, days, hours and smaller components",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "weeks",
           "shown": "weeks",
-          "hint": "weeks",
+          "hint": "number of weeks",
           "kind": {
             "kind": "expression"
           },
@@ -19182,7 +19182,7 @@
         {
           "name": "days",
           "shown": "days",
-          "hint": "days",
+          "hint": "number of days",
           "kind": {
             "kind": "expression"
           },
@@ -19199,7 +19199,7 @@
         {
           "name": "hours",
           "shown": "hours",
-          "hint": "hours",
+          "hint": "number of hours",
           "kind": {
             "kind": "expression"
           },
@@ -19216,7 +19216,7 @@
         {
           "name": "minutes",
           "shown": "minutes",
-          "hint": "minutes",
+          "hint": "number of minutes",
           "kind": {
             "kind": "expression"
           },
@@ -19233,7 +19233,7 @@
         {
           "name": "seconds",
           "shown": "seconds",
-          "hint": "seconds",
+          "hint": "number of seconds",
           "kind": {
             "kind": "expression"
           },
@@ -19250,7 +19250,7 @@
         {
           "name": "milliseconds",
           "shown": "milliseconds",
-          "hint": "milliseconds",
+          "hint": "number of milliseconds",
           "kind": {
             "kind": "expression"
           },
@@ -19267,7 +19267,7 @@
         {
           "name": "microseconds",
           "shown": "microseconds",
-          "hint": "microseconds",
+          "hint": "number of microseconds",
           "kind": {
             "kind": "expression"
           },
@@ -19284,7 +19284,7 @@
         {
           "name": "nanoseconds",
           "shown": "nanoseconds",
-          "hint": "nanoseconds",
+          "hint": "number of nanoseconds",
           "kind": {
             "kind": "expression"
           },
@@ -19301,7 +19301,7 @@
         {
           "name": "time_unit",
           "shown": "time_unit",
-          "hint": "unit",
+          "hint": "time unit of the resulting Duration",
           "kind": {
             "kind": "choice",
             "words": [
@@ -19337,7 +19337,7 @@
       "grouped": null,
       "family": "start",
       "name": "element",
-      "hint": "each value of the cell being combined",
+      "hint": "element being evaluated in an eval or filter expression",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -19348,14 +19348,14 @@
       "grouped": null,
       "family": "start",
       "name": "first",
-      "hint": "the first column of the table",
+      "hint": "first column of the context, or the first value of the given columns",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "columns",
           "shown": "columns",
-          "hint": "columns",
+          "hint": "columns to take the first value of",
           "kind": {
             "kind": "column"
           },
@@ -19377,14 +19377,14 @@
       "grouped": null,
       "family": "start",
       "name": "format",
-      "hint": "a text written from a template, with each {} replaced by a value, row by row",
+      "hint": "args formatted as a string by the placeholders of f_string",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "f_string",
           "shown": "f_string",
-          "hint": "template",
+          "hint": "string with placeholders of the form {}, {index} or {name}",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -19402,7 +19402,7 @@
         {
           "name": "args",
           "shown": "args",
-          "hint": "values",
+          "hint": "expressions that fill the placeholders",
           "kind": {
             "kind": "expression"
           },
@@ -19424,14 +19424,14 @@
       "grouped": null,
       "family": "start",
       "name": "from_epoch",
-      "hint": "a date or a moment from a count since 1970",
+      "hint": "Date or Datetime from a count since the Unix epoch",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "column",
           "shown": "column",
-          "hint": "count",
+          "hint": "epoch timestamps to parse into a Date or Datetime",
           "kind": {
             "kind": "expression"
           },
@@ -19448,7 +19448,7 @@
         {
           "name": "time_unit",
           "shown": "time_unit",
-          "hint": "unit",
+          "hint": "time unit of the count since the Unix epoch",
           "kind": {
             "kind": "choice",
             "words": [
@@ -19496,14 +19496,14 @@
       "grouped": null,
       "family": "start",
       "name": "int_range",
-      "hint": "whole numbers from a start up to, not including, an end",
+      "hint": "range of integers from start to end, end exclusive",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "start",
           "shown": "start",
-          "hint": "from",
+          "hint": "start of the range, inclusive",
           "kind": {
             "kind": "expression"
           },
@@ -19525,7 +19525,7 @@
         {
           "name": "end",
           "shown": "end",
-          "hint": "up to",
+          "hint": "end of the range, exclusive",
           "kind": {
             "kind": "expression"
           },
@@ -19542,7 +19542,7 @@
         {
           "name": "step",
           "shown": "step",
-          "hint": "step",
+          "hint": "step size of the range",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -19565,7 +19565,7 @@
         {
           "name": "dtype",
           "shown": "dtype",
-          "hint": "as dtype",
+          "hint": "dtype of the resulting column",
           "kind": {
             "kind": "dtype"
           },
@@ -19582,7 +19582,7 @@
         {
           "name": "eager",
           "shown": "eager",
-          "hint": "as a series",
+          "hint": "evaluate immediately and return a Series",
           "kind": {
             "kind": "flag"
           },
@@ -19608,14 +19608,14 @@
       "grouped": null,
       "family": "start",
       "name": "last",
-      "hint": "the last column of the table",
+      "hint": "last column of the context, or the last value of the given columns",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "columns",
           "shown": "columns",
-          "hint": "columns",
+          "hint": "columns to take the last value of",
           "kind": {
             "kind": "column"
           },
@@ -19637,7 +19637,7 @@
       "grouped": null,
       "family": "start",
       "name": "len",
-      "hint": "the number of rows, as one value",
+      "hint": "number of rows in the context",
       "head": null,
       "lazy": true,
       "parameters": []
@@ -19648,14 +19648,14 @@
       "grouped": null,
       "family": "start",
       "name": "linear_space",
-      "hint": "a number of values evenly spaced from a start to an end",
+      "hint": "num_samples evenly spaced points from start to end",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "start",
           "shown": "start",
-          "hint": "from",
+          "hint": "lower bound of the range",
           "kind": {
             "kind": "expression"
           },
@@ -19672,7 +19672,7 @@
         {
           "name": "end",
           "shown": "end",
-          "hint": "to",
+          "hint": "upper bound of the range",
           "kind": {
             "kind": "expression"
           },
@@ -19689,7 +19689,7 @@
         {
           "name": "num_samples",
           "shown": "num_samples",
-          "hint": "how many",
+          "hint": "number of samples in the output sequence",
           "kind": {
             "kind": "expression"
           },
@@ -19706,7 +19706,7 @@
         {
           "name": "closed",
           "shown": "closed",
-          "hint": "ends included",
+          "hint": "which sides of the interval are closed (inclusive)",
           "kind": {
             "kind": "choice",
             "words": [
@@ -19745,7 +19745,7 @@
         {
           "name": "eager",
           "shown": "eager",
-          "hint": "as a series",
+          "hint": "evaluate immediately and return a Series",
           "kind": {
             "kind": "flag"
           },
@@ -19771,14 +19771,14 @@
       "grouped": null,
       "family": "start",
       "name": "lit",
-      "hint": "a value written out",
+      "hint": "expression representing a literal value",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "value",
           "shown": "value",
-          "hint": "value",
+          "hint": "value used as a literal",
           "kind": {
             "kind": "value",
             "type": "anyorlist"
@@ -19796,7 +19796,7 @@
         {
           "name": "dtype",
           "shown": "dtype",
-          "hint": "as dtype",
+          "hint": "dtype of the resulting column",
           "kind": {
             "kind": "dtype"
           },
@@ -19813,7 +19813,7 @@
         {
           "name": "allow_object",
           "shown": "allow_object",
-          "hint": "allow any object",
+          "hint": "use the Object dtype where the dtype is unknown, instead of raising an error",
           "kind": {
             "kind": "flag"
           },
@@ -19839,14 +19839,14 @@
       "grouped": null,
       "family": "start",
       "name": "max_horizontal",
-      "hint": "the greatest of the values given, row by row",
+      "hint": "maximum horizontally across columns",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "exprs",
           "shown": "exprs",
-          "hint": "values",
+          "hint": "columns to use in the aggregation",
           "kind": {
             "kind": "expression"
           },
@@ -19868,14 +19868,14 @@
       "grouped": null,
       "family": "start",
       "name": "mean_horizontal",
-      "hint": "the mean of the values given, row by row",
+      "hint": "mean horizontally across columns",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "exprs",
           "shown": "exprs",
-          "hint": "values",
+          "hint": "columns to use in the aggregation",
           "kind": {
             "kind": "expression"
           },
@@ -19892,7 +19892,7 @@
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "hint": "skip missing values",
+          "hint": "ignore null values instead of propagating them",
           "kind": {
             "kind": "flag"
           },
@@ -19918,14 +19918,14 @@
       "grouped": null,
       "family": "start",
       "name": "min_horizontal",
-      "hint": "the least of the values given, row by row",
+      "hint": "minimum horizontally across columns",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "exprs",
           "shown": "exprs",
-          "hint": "values",
+          "hint": "columns to use in the aggregation",
           "kind": {
             "kind": "expression"
           },
@@ -19947,14 +19947,14 @@
       "grouped": null,
       "family": "start",
       "name": "nth",
-      "hint": "the columns at the places counted, from the end where a place is below nothing",
+      "hint": "nth columns of the context",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "indices",
           "shown": "indices",
-          "hint": "places",
+          "hint": "indices of the columns to retrieve",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -19972,7 +19972,7 @@
         {
           "name": "strict",
           "shown": "strict",
-          "hint": "every place is in the table",
+          "hint": "raise an error for an out-of-bounds index instead of ignoring it",
           "kind": {
             "kind": "flag"
           },
@@ -19998,14 +19998,14 @@
       "grouped": null,
       "family": "start",
       "name": "ones",
-      "hint": "a column of ones, a number of them",
+      "hint": "column of length n filled with ones",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "n",
           "shown": "n",
-          "hint": "times",
+          "hint": "length of the resulting column",
           "kind": {
             "kind": "expression"
           },
@@ -20022,7 +20022,7 @@
         {
           "name": "dtype",
           "shown": "dtype",
-          "hint": "as dtype",
+          "hint": "dtype of the resulting column",
           "kind": {
             "kind": "dtype"
           },
@@ -20039,7 +20039,7 @@
         {
           "name": "eager",
           "shown": "eager",
-          "hint": "as a series",
+          "hint": "evaluate immediately and return a Series",
           "kind": {
             "kind": "flag"
           },
@@ -20065,14 +20065,14 @@
       "grouped": null,
       "family": "start",
       "name": "repeat",
-      "hint": "one value repeated a number of times",
+      "hint": "column of length n filled with value",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "value",
           "shown": "value",
-          "hint": "value",
+          "hint": "value to repeat",
           "kind": {
             "kind": "expression"
           },
@@ -20089,7 +20089,7 @@
         {
           "name": "n",
           "shown": "n",
-          "hint": "times",
+          "hint": "length of the resulting column",
           "kind": {
             "kind": "expression"
           },
@@ -20106,7 +20106,7 @@
         {
           "name": "dtype",
           "shown": "dtype",
-          "hint": "as dtype",
+          "hint": "dtype of the resulting column",
           "kind": {
             "kind": "dtype"
           },
@@ -20123,7 +20123,7 @@
         {
           "name": "eager",
           "shown": "eager",
-          "hint": "as a series",
+          "hint": "evaluate immediately and return a Series",
           "kind": {
             "kind": "flag"
           },
@@ -20149,14 +20149,14 @@
       "grouped": null,
       "family": "start",
       "name": "rolling_corr",
-      "hint": "how far two sets of values rise and fall together, over a sliding window",
+      "hint": "rolling correlation of a and b over a fixed-size window",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "a",
           "shown": "a",
-          "hint": "first values",
+          "hint": "first of the two columns",
           "kind": {
             "kind": "expression"
           },
@@ -20173,7 +20173,7 @@
         {
           "name": "b",
           "shown": "b",
-          "hint": "second values",
+          "hint": "second of the two columns",
           "kind": {
             "kind": "expression"
           },
@@ -20190,7 +20190,7 @@
         {
           "name": "window_size",
           "shown": "window_size",
-          "hint": "values in the window",
+          "hint": "length of the window in number of elements",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -20208,7 +20208,7 @@
         {
           "name": "min_samples",
           "shown": "min_samples",
-          "hint": "values needed",
+          "hint": "number of non-null values in the window before a result is computed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -20231,14 +20231,14 @@
       "grouped": null,
       "family": "start",
       "name": "rolling_cov",
-      "hint": "how much two sets of values vary together, over a sliding window",
+      "hint": "rolling covariance of a and b over a fixed-size window",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "a",
           "shown": "a",
-          "hint": "first values",
+          "hint": "first of the two columns",
           "kind": {
             "kind": "expression"
           },
@@ -20255,7 +20255,7 @@
         {
           "name": "b",
           "shown": "b",
-          "hint": "second values",
+          "hint": "second of the two columns",
           "kind": {
             "kind": "expression"
           },
@@ -20272,7 +20272,7 @@
         {
           "name": "window_size",
           "shown": "window_size",
-          "hint": "values in the window",
+          "hint": "length of the window in number of elements",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -20290,7 +20290,7 @@
         {
           "name": "min_samples",
           "shown": "min_samples",
-          "hint": "values needed",
+          "hint": "number of non-null values in the window before a result is computed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -20308,7 +20308,7 @@
         {
           "name": "ddof",
           "shown": "ddof",
-          "hint": "count less",
+          "hint": "delta degrees of freedom: the divisor is N - ddof",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -20336,14 +20336,14 @@
       "grouped": null,
       "family": "start",
       "name": "row_index",
-      "hint": "the place of each row, counted from 0, under a name",
+      "hint": "sequence of integers with the length of the context",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "name",
           "shown": "name",
-          "hint": "named",
+          "hint": "name of the resulting column",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -20371,14 +20371,14 @@
       "grouped": null,
       "family": "start",
       "name": "struct",
-      "hint": "a struct that holds the values given, each as a field named as it is",
+      "hint": "columns collected into a Struct column",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "exprs",
           "shown": "exprs",
-          "hint": "values",
+          "hint": "columns to collect into the Struct column",
           "kind": {
             "kind": "expression"
           },
@@ -20395,7 +20395,7 @@
         {
           "name": "schema",
           "shown": "schema",
-          "hint": "dtype of each field",
+          "hint": "schema that defines the dtypes of the Struct fields",
           "kind": {
             "kind": "pairs",
             "key": {
@@ -20419,7 +20419,7 @@
         {
           "name": "eager",
           "shown": "eager",
-          "hint": "as a series",
+          "hint": "evaluate immediately and return a Series",
           "kind": {
             "kind": "flag"
           },
@@ -20440,7 +20440,7 @@
         {
           "name": "named_exprs",
           "shown": "named_exprs",
-          "hint": "values with a field name",
+          "hint": "more columns to collect into the Struct, each named by its keyword",
           "kind": {
             "kind": "pairs",
             "key": {
@@ -20469,14 +20469,14 @@
       "grouped": null,
       "family": "start",
       "name": "sum_horizontal",
-      "hint": "the sum of the values given, row by row",
+      "hint": "sum horizontally across columns",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "exprs",
           "shown": "exprs",
-          "hint": "values",
+          "hint": "columns to use in the aggregation",
           "kind": {
             "kind": "expression"
           },
@@ -20493,7 +20493,7 @@
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "hint": "skip missing values",
+          "hint": "ignore null values instead of propagating them",
           "kind": {
             "kind": "flag"
           },
@@ -20519,14 +20519,14 @@
       "grouped": null,
       "family": "start",
       "name": "time",
-      "hint": "a time of day made of an hour, a minute and the like",
+      "hint": "Time from hour, minute, second and microsecond",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "hour",
           "shown": "hour",
-          "hint": "hour",
+          "hint": "hour of the day, 0 to 23",
           "kind": {
             "kind": "expression"
           },
@@ -20543,7 +20543,7 @@
         {
           "name": "minute",
           "shown": "minute",
-          "hint": "minute",
+          "hint": "minute of the hour, 0 to 59",
           "kind": {
             "kind": "expression"
           },
@@ -20560,7 +20560,7 @@
         {
           "name": "second",
           "shown": "second",
-          "hint": "second",
+          "hint": "second of the minute, 0 to 59",
           "kind": {
             "kind": "expression"
           },
@@ -20577,7 +20577,7 @@
         {
           "name": "microsecond",
           "shown": "microsecond",
-          "hint": "microsecond",
+          "hint": "microsecond of the second, 0 to 999999",
           "kind": {
             "kind": "expression"
           },
@@ -20599,14 +20599,14 @@
       "grouped": null,
       "family": "start",
       "name": "time_range",
-      "hint": "the times of day from a start to an end, an interval apart",
+      "hint": "range of Time values from start to end, in steps of interval",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "start",
           "shown": "start",
-          "hint": "from",
+          "hint": "lower bound of the range",
           "kind": {
             "kind": "expression"
           },
@@ -20623,7 +20623,7 @@
         {
           "name": "end",
           "shown": "end",
-          "hint": "to",
+          "hint": "upper bound of the range",
           "kind": {
             "kind": "expression"
           },
@@ -20640,7 +20640,7 @@
         {
           "name": "interval",
           "shown": "interval",
-          "hint": "every",
+          "hint": "interval of the range periods, such as 1h or 1d",
           "kind": {
             "kind": "duration"
           },
@@ -20662,7 +20662,7 @@
         {
           "name": "closed",
           "shown": "closed",
-          "hint": "ends included",
+          "hint": "which sides of the range are closed (inclusive)",
           "kind": {
             "kind": "choice",
             "words": [
@@ -20701,7 +20701,7 @@
         {
           "name": "eager",
           "shown": "eager",
-          "hint": "as a series",
+          "hint": "evaluate immediately and return a Series",
           "kind": {
             "kind": "flag"
           },
@@ -20727,14 +20727,14 @@
       "grouped": null,
       "family": "condition",
       "name": "when",
-      "hint": "choose a value by a condition",
+      "hint": "start of a when-then-otherwise expression",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "predicates",
           "shown": "predicates",
-          "hint": "conditions",
+          "hint": "conditions for the next statement, combined with &",
           "kind": {
             "kind": "expression"
           },
@@ -20754,7 +20754,7 @@
         {
           "name": "constraints",
           "shown": "constraints",
-          "hint": "columns equal to",
+          "hint": "equality conditions column = value, combined with &",
           "kind": {
             "kind": "pairs",
             "key": {
@@ -20783,14 +20783,14 @@
       "grouped": null,
       "family": "start",
       "name": "zeros",
-      "hint": "a column of zeros, a number of them",
+      "hint": "column of length n filled with zeros",
       "head": null,
       "lazy": true,
       "parameters": [
         {
           "name": "n",
           "shown": "n",
-          "hint": "times",
+          "hint": "length of the resulting column",
           "kind": {
             "kind": "expression"
           },
@@ -20807,7 +20807,7 @@
         {
           "name": "dtype",
           "shown": "dtype",
-          "hint": "as dtype",
+          "hint": "dtype of the resulting column",
           "kind": {
             "kind": "dtype"
           },
@@ -20824,7 +20824,7 @@
         {
           "name": "eager",
           "shown": "eager",
-          "hint": "as a series",
+          "hint": "evaluate immediately and return a Series",
           "kind": {
             "kind": "flag"
           },
