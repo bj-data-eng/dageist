@@ -48,8 +48,13 @@
 //!    document). In a document of several steps a size that is not a literal is unread, because a
 //!    step before it can make any column and any length.
 //!
-//! A document that cannot be read as lines of JSON and names a sample is held back: the guard fails
-//! closed. A case that is held back is no cell to run, and `Case` makes it unbuildable.
+//! The text is read as one JSON value, indented or not, and only where it is not one value, line by
+//! line (a case's text is several lines, tables first); a text that parses whole holds every
+//! fragment a line of it would. Where a line cannot be read, the text is held back if it contains
+//! `sample` or a backslash followed by `u`, since the document reader decodes `\u` escapes and takes
+//! deeper nesting than `serde_json` does, so the text may name a sample in a way the guard cannot
+//! see: the guard fails closed. A case that is held back is no cell to run, and `Case` makes it
+//! unbuildable.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -78,13 +83,33 @@ const READ_DTYPES: [&str; 16] = [
 /// The entries that end an expression with one of its values, which a size reads through.
 const ENDS: [&str; 4] = ["Expr.first", "Expr.last", "Expr.min", "Expr.max"];
 
-/// Whether `text` names a call of a sample, which a text that cannot be read is held back for.
-fn names_a_sample(text: &str) -> bool {
-    SAMPLES.iter().any(|entry| text.contains(entry))
+/// Whether `text` may name a call of a sample, which a text that cannot be read is held back for:
+/// it contains `sample`, or a backslash followed by `u`, with which the document reader decodes
+/// the name of an entry that this scan cannot.
+fn may_name_a_sample(text: &str) -> bool {
+    text.contains("sample") || text.contains("\\u")
+}
+
+/// The fragments of JSON that `text` holds: the whole of it as one value, or, where it is not one
+/// value, each of its lines that is not blank and can be read. Whether a line could not be read is
+/// the second of the pair.
+fn fragments(text: &str) -> (Vec<Value>, bool) {
+    if let Ok(whole) = serde_json::from_str::<Value>(text) {
+        return (vec![whole], false);
+    }
+    let mut read = Vec::new();
+    let mut unread = false;
+    for line in text.lines().filter(|line| !line.trim().is_empty()) {
+        match serde_json::from_str::<Value>(line) {
+            Ok(parsed) => read.push(parsed),
+            Err(_) => unread = true,
+        }
+    }
+    (read, unread)
 }
 
 /// The arguments of each call of a sample in `text` that gives `with_replacement` another word than
-/// false, or `None` where `text` names a sample and cannot be read as lines of JSON.
+/// false, or `None` where `text` may name a sample and cannot be read as JSON.
 fn samples_that_replace(text: &str) -> Option<Vec<Value>> {
     fn scan(value: &Value, found: &mut Vec<Value>) {
         match value {
@@ -106,21 +131,20 @@ fn samples_that_replace(text: &str) -> Option<Vec<Value>> {
             _ => {}
         }
     }
-    let mut found = Vec::new();
-    for line in text.lines().filter(|line| !line.trim().is_empty()) {
-        match serde_json::from_str::<Value>(line) {
-            Ok(parsed) => scan(&parsed, &mut found),
-            Err(_) if names_a_sample(text) => return None,
-            Err(_) => {}
-        }
+    let (read, unread) = fragments(text);
+    if unread && may_name_a_sample(text) {
+        return None;
     }
+    let mut found = Vec::new();
+    read.iter().for_each(|parsed| scan(parsed, &mut found));
     Some(found)
 }
 
 /// Whether the document `text` has exactly one step. A text whose steps cannot be read has not.
 fn is_one_step(text: &str) -> bool {
-    text.lines()
-        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+    fragments(text)
+        .0
+        .iter()
         .find_map(|parsed| parsed.get("steps")?.as_array().map(Vec::len))
         == Some(1)
 }
@@ -342,7 +366,7 @@ pub fn past_what_is_asked_of_step(
 ) -> bool {
     let text = match Document::new(vec![step.clone()]) {
         Ok(document) => document.write(),
-        Err(_) => return names_a_sample(&format!("{step:?}")),
+        Err(_) => return may_name_a_sample(&format!("{step:?}")),
     };
     match samples_that_replace(&text) {
         Some(calls) if calls.is_empty() => return false,
@@ -381,11 +405,10 @@ fn connected_names(text: &str) -> Vec<String> {
         }
     }
     let mut found = Vec::new();
-    for line in text.lines() {
-        if let Ok(parsed) = serde_json::from_str::<Value>(line) {
-            scan(&parsed, &mut found);
-        }
-    }
+    fragments(text)
+        .0
+        .iter()
+        .for_each(|parsed| scan(parsed, &mut found));
     found
 }
 
@@ -816,6 +839,66 @@ mod tests {
         assert!(held(&document(vec![before, past]), &three()));
     }
 
+    /// The document of a select with a sample with replacement given `n`, written over lines the
+    /// way a person indents it.
+    fn indented(n: i64) -> String {
+        let text = sampled("Expr.sample", replacing(json!({ "n": whole(n) })));
+        let parsed: Value = serde_json::from_str(&text).expect("JSON");
+        serde_json::to_string_pretty(&parsed).expect("text")
+    }
+
+    #[test]
+    fn an_indented_document_is_read_whole_and_held_by_the_size_of_its_sample() {
+        // A text of several lines that parses as one value holds what a compact one does: the
+        // size decides, and not that the lines do not parse alone.
+        assert!(indented(17).lines().count() > 10);
+        assert!(held(&indented(17), &three()));
+        assert!(!held(&indented(2), &three()));
+        // The same document is one step, so a column is read in it.
+        let text = sampled("Expr.sample", replacing(json!({ "n": column("a") })));
+        let parsed: Value = serde_json::from_str(&text).expect("JSON");
+        let indented = serde_json::to_string_pretty(&parsed).expect("text");
+        let big = df!("a" => [1_i64, 3_000_000_000]).expect("a table");
+        assert!(held(&indented, &big));
+        assert!(!held(&indented, &three()));
+    }
+
+    #[test]
+    fn an_entry_written_with_an_escape_is_read_as_the_sample_it_names() {
+        // `\u0061` is an `a`: the text parses, and the entry is `Expr.sample`.
+        let escaped = |n: i64| {
+            sampled("Expr.sample", replacing(json!({ "n": whole(n) })))
+                .replace("Expr.sample", "Expr.s\\u0061mple")
+        };
+        assert!(escaped(2).contains("\\u0061"));
+        assert!(held(&escaped(17), &three()));
+        assert!(!held(&escaped(2), &three()));
+        let pretty = |n: i64| {
+            let parsed: Value = serde_json::from_str(&escaped(n)).expect("JSON");
+            serde_json::to_string_pretty(&parsed)
+                .expect("text")
+                .replace("Expr.sample", "Expr.s\\u0061mple")
+        };
+        assert!(held(&pretty(17), &three()));
+        assert!(!held(&pretty(2), &three()));
+    }
+
+    #[test]
+    fn an_indented_text_that_does_not_parse_and_names_a_sample_is_held() {
+        // A trailing comma, which the guard cannot read: the text is held whatever it asks.
+        let broken = |n: i64| indented(n).replacen("\n  ]", ",\n  ]", 1);
+        let text = broken(2);
+        assert!(serde_json::from_str::<Value>(&text).is_err());
+        assert!(held(&text, &three()));
+        assert!(held(&broken(17), &three()));
+        // The name written with an escape, which a scan of the words cannot find.
+        let escaped = text.replace("Expr.sample", "Expr.s\\u0061mple");
+        assert!(!escaped.contains("Expr.sample"));
+        assert!(held(&escaped, &three()));
+        // No sample and no escape: nothing to hold.
+        assert!(!held("{\n  \"steps\": [],\n}", &three()));
+    }
+
     #[test]
     fn a_text_that_cannot_be_read_and_names_a_sample_is_held() {
         assert!(past_what_is_asked("Expr.sample {", &[&three()], &[]));
@@ -870,6 +953,109 @@ mod tests {
         let with_list = Connections::new().list("l", list);
         assert!(!of_connections(&text, &three(), &alone));
         assert!(of_connections(&text, &three(), &with_list));
+    }
+
+    /// A size that reads the column `k` of the tables, given as the `n` of a sample with
+    /// replacement of `entry`.
+    fn sized_by_k(entry: &str) -> String {
+        sampled(entry, replacing(json!({ "n": column("k") })))
+    }
+
+    #[test]
+    fn a_number_in_a_connected_table_is_read_for_a_size_that_reads_a_column() {
+        let big = df!("k" => [1_i64, 3_000_000_000]).expect("a table");
+        let small = df!("k" => [1_i64, 3]).expect("a table");
+        for entry in SAMPLES {
+            let text = sized_by_k(entry);
+            let connected = |table: DataFrame| Connections::new().table("other", table);
+            assert!(of_connections(&text, &three(), &connected(big.clone())));
+            assert!(!of_connections(&text, &three(), &connected(small.clone())));
+            assert!(!(of_connections(&text, &three(), &Connections::new())));
+        }
+    }
+
+    #[test]
+    fn a_step_that_names_a_connected_table_is_read_through_what_is_connected() {
+        use polars::prelude::IntoLazy;
+        let big = df!("k" => [1_i64, 3_000_000_000]).expect("a table");
+        let small = df!("k" => [1_i64, 3]).expect("a table");
+        let joined = |entry: &str| {
+            let key = chain(
+                column_call("a"),
+                vec![call(entry, replacing(json!({ "n": column("k") })))],
+            );
+            let text = document(vec![step(
+                "j",
+                "LazyFrame.join",
+                json!({
+                    "other": { "table": "other" },
+                    "left_on": many(vec![key]),
+                    "right_on": many(vec![chain(column_call("k"), Vec::new())]),
+                }),
+            )]);
+            Document::read(&text, crate::asked_policy()).expect("a document")
+        };
+        for entry in SAMPLES {
+            let document = joined(entry);
+            let step = &document.steps()[0];
+            let with = |table: &DataFrame| {
+                let table = table.clone();
+                let tables = move |name: &str| (name == "other").then(|| table.clone().lazy());
+                past_what_is_asked_of_step(step, &three(), Connected::tables(&tables))
+            };
+            assert!(with(&big), "{entry}");
+            assert!(!(with(&small)), "{entry}");
+            // A name that nothing is connected as holds the step, which cannot be read.
+            let none = |_: &str| None;
+            assert!(
+                past_what_is_asked_of_step(step, &three(), Connected::tables(&none)),
+                "{entry}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_number_in_a_list_an_array_or_a_struct_column_is_read_for_a_size_that_reads_a_column() {
+        use polars::prelude::{IntoSeries, PlSmallStr};
+        let inner = || Series::new(PlSmallStr::EMPTY, vec![1_i64, 3_000_000_000]);
+        let list = Series::new("k".into(), vec![inner()]);
+        let array = list
+            .cast(&DataType::Array(Box::new(DataType::Int64), 2))
+            .expect("an array column");
+        let record = df!("x" => [1_i64], "y" => [3_000_000_000_i64])
+            .expect("a table")
+            .into_struct("k".into())
+            .into_series();
+        for (class, column_of_it) in [("List", list), ("Array", array), ("Struct", record)] {
+            let table = DataFrame::new(1, vec![column_of_it.into()]).expect("a table");
+            for entry in SAMPLES {
+                assert!(
+                    held(&sized_by_k(entry), &table),
+                    "{entry} of a {class} column"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_with_replacement_given_as_an_expression_is_read_as_set() {
+        let flag_as_literal = |set: bool| {
+            chain(
+                call("polars.lit", json!({ "value": doc::flag(set) })),
+                Vec::new(),
+            )
+        };
+        for entry in SAMPLES {
+            let given = |flag: Value| {
+                let arguments = json!({ "n": whole(17), "with_replacement": flag });
+                held(&sampled(entry, arguments), &three())
+            };
+            // An expression that happens to be false is read as set, so the size is held; only the
+            // literal `false` says that the sample does not replace.
+            assert!(given(flag_as_literal(false)), "{entry}");
+            assert!(!(given(doc::flag(false))), "{entry}");
+            assert!(given(doc::flag(true)), "{entry}");
+        }
     }
 
     #[test]
