@@ -592,15 +592,18 @@ pub enum Limit {
     /// each told to is no longer refused for them: what the sample follows is why. A control that
     /// the guard of the harness holds is no control, and shows nothing.
     ASampleBeyondWhatItFollows,
-    /// `index_of` reads its element as the dtype of the values it follows and refuses an element
-    /// that is a literal without an explicit dtype that it cannot cast to that dtype without a
-    /// loss: a float literal beside a float dtype of fewer than 64 bits, an integer literal of 2^11
-    /// or more in magnitude beside `Float16`, of 2^24 or more beside `Float32` and of 2^53 or more
-    /// beside `Float64`, and an expression that is itself a literal without an explicit dtype,
-    /// whose words say `to dyn` or `from dyn`. Polars refusing the schema with those words in a
-    /// case with an `index_of`, where the case run again with the element of each made a null,
-    /// which every dtype takes, is no longer refused for them: the literal is why, where the
-    /// tables read the literal as the dtype of the values it follows.
+    /// `index_of` casts its element to the dtype of the values it follows without a loss and
+    /// refuses an element that is a literal without an explicit dtype that does not cast so: a
+    /// float literal beside a float dtype of fewer than 64 bits, and an integer literal of 2^11 or
+    /// more in magnitude beside `Float16`, of 2^24 or more beside `Float32` and of 2^53 or more
+    /// beside `Float64`. Polars' words are "cannot cast <integer> losslessly to <dtype>" or
+    /// "cannot cast losslessly from dyn float to <dtype>". A receiver that is itself a literal
+    /// without an explicit dtype, which an integer literal is cast to ("cannot cast <integer>
+    /// losslessly to dyn float"), is excused too; an element with an explicit dtype beside such a
+    /// receiver ("cannot cast losslessly from f32 to dyn float") is not. Polars refusing the
+    /// schema with those words in a case with an `index_of`, where the case run again with the
+    /// element of each made a null, which every dtype takes, is no longer refused for them: the
+    /// literal is why, where the tables read the literal as the dtype of the values it follows.
     AnElementTheReceiverCannotTake,
 }
 
@@ -833,7 +836,7 @@ impl Limit {
                 "a sample without replacement larger than what it follows is refused by Polars when the rows run, as a fraction of lists outside 0 to 1 is whatever the rows are, and so is the default of one on a table of no rows, where the tables measured one drawn with replacement"
             }
             Self::AnElementTheReceiverCannotTake => {
-                "Polars casts the element of index_of to the dtype of the values it follows without a loss and refuses a literal without an explicit dtype that does not cast so: a float beside a float dtype of fewer than 64 bits, an integer of 2^11, 2^24 or 2^53 or more in magnitude beside Float16, Float32 or Float64, and an expression that is itself such a literal, where the tables read the literal as the dtype of the values"
+                "Polars casts the element of index_of to the dtype of the values it follows without a loss and refuses a literal without an explicit dtype that does not cast so: a float beside a float dtype of fewer than 64 bits, and an integer of 2^11, 2^24 or 2^53 or more in magnitude beside Float16, Float32 or Float64; a receiver that is itself a literal without an explicit dtype, which an integer literal is cast to, is excused too, and an element with an explicit dtype beside it is not; the tables read the literal as the dtype of the values"
             }
             Self::AStructTakenForAPredicate => {
                 "Polars compares a struct field by field and gives a struct, which a condition takes for its predicate and runs neither branch for, where the tables measured the comparison as giving a Boolean and judged the branches"
@@ -5359,8 +5362,9 @@ fn refused_for_a_sample_beyond_what_it_follows_with_samples_that_replace(
 /// Whether the reason is Polars' refusal of an element that is a literal without an explicit dtype,
 /// which it cannot cast to the dtype of the values `index_of` follows without a loss: a float
 /// literal beside a float dtype of fewer than 64 bits, an integer literal a float dtype's mantissa
-/// does not hold, or an expression that is itself such a literal. The refusal of a literal with a
-/// dtype of its own, or of a string, says the dtypes it casts between, and is not it.
+/// does not hold, or an integer literal cast to a receiver that is itself a literal without an
+/// explicit dtype ("cannot cast <integer> losslessly to dyn float"). The refusal of an element with
+/// a dtype of its own, or of a string, says the dtypes it casts between, and is not it.
 fn says_an_open_number_does_not_cast_without_a_loss(reason: &str) -> bool {
     reason.starts_with("cannot cast losslessly from dyn float to ")
         || reason
@@ -13981,6 +13985,7 @@ mod tests {
         // between, and the tables refuse it already: it is no number without a dtype.
         for reason in [
             "cannot cast losslessly from f64 to f32",
+            "cannot cast losslessly from f32 to dyn float",
             "cannot cast losslessly from str to f64",
             "cannot cast 1 losslessly",
             "another refusal",
