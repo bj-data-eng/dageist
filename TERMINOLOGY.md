@@ -1,0 +1,102 @@
+# Terminology
+
+dageist is written for people who work with dataframes professionally. Every
+text it shows or holds uses the terms that reader already knows: the view,
+refusals and errors, documentation, comments, test names and identifiers.
+
+## The standard
+
+1. **Polars' API and documentation** (`vendor/polars/py-polars`) for anything
+   Polars names: dtypes, methods, namespaces, parameters, contexts and engines.
+2. **Established data-engineering usage** where Polars has no term.
+3. **dageist's own terms**, listed [below](#dageists-own-terms), where neither
+   has one.
+
+## Rules
+
+- **Use the standard term. Never paraphrase it.** A term is not replaced by a
+  description of what it means.
+- **One term per concept, one concept per term**, across every crate, the view
+  and the documentation.
+- **Write Polars' names as Polars writes them**, in code font where the text
+  allows it: `ignore_nulls`, `str.to_datetime`, `Int64`. A parameter's label
+  is its Polars name. A hint may explain a name, in standard terms, but does
+  not stand in for it.
+- **Use no deprecated Polars term** (`min_samples`, not `min_periods`).
+- **Write quantities in notation**: `0`, `n >= 1`, `0 < alpha <= 1`,
+  `2^64 - 1`, negative, non-zero.
+- **A new term enters this file in the change that introduces it.**
+
+## Terms
+
+| Write | Not |
+| --- | --- |
+| null; `ignore_nulls`, `nulls_last` | empty value, nothing, none |
+| NaN (a float value, not a null) | not a number |
+| integer; `Int8` … `Int128`, `UInt8` … `UInt128` | whole number |
+| float; `Float16`, `Float32`, `Float64` | a number with a fraction, a number |
+| Boolean | flag, true-or-false value |
+| string; `String` | text, a text, texts |
+| `Datetime`; naive, time-zone-aware; time unit | moment, a moment of no time zone |
+| `Date`, `Time`, `Duration` | a calendar day, a time of day, a length of time |
+| `List`, `Array` (fixed width), `Struct` and its fields | a list of one length, a value of several parts |
+| dtype; supertype | kind, the dtype two values meet in |
+| column (of a frame); field (of a `Struct` only); row | field for a frame's column |
+| expression; method; namespace (`str`, `dt`, `list`, `arr`, `struct`, `name`) | chain, link, start, piece |
+| parameter; argument; literal; literal without an explicit dtype | typed in, written without a dtype |
+| context (`select`, `with_columns`, `filter`, `group_by`/`agg`, `over`) | place an expression stands |
+| aggregation; elementwise; window function (`over`) | a method that gives one value, a method that keeps the rows |
+| index, indices; offset; length | place, places |
+| cast; `strict` | converted, read as |
+| truncate; round; bitwise | cut, bit by bit |
+| out of bounds; `null_on_oob` | past the end |
+| regular expression, pattern; format string | a text that matches, a text of the form |
+| Unix epoch | the start of 1970 |
+| schema resolution (`collect_schema`); execution (`collect`) | plans the step, runs the rows |
+| the in-memory engine, the streaming engine (Polars') | both its engines |
+| ambiguous, non-existent (datetimes at a DST transition) | a clock read twice, a clock never read |
+| negative; non-zero; zero; empty | below nothing, other than nothing, nothing |
+
+## dageist's own terms
+
+| Term | Meaning |
+| --- | --- |
+| workspace | A folder holding a graph, its step documents and their history. |
+| graph | The directed acyclic graph of nodes on the canvas. |
+| node | One source, transform, output or parameters node in the graph. |
+| step | One operation on a table inside a transform, such as `join` or `filter`. |
+| step document | The ordered steps of one transform, as stored. |
+| table | The tabular data a source, a transform or a step gives: a Polars `DataFrame` or `LazyFrame`. |
+| catalogue | The Polars operations dageist offers, with their parameters. |
+| rule | A named constraint dageist enforces on a step document. |
+| refusal | dageist's answer that a step, expression or argument is not valid, with its reason. |
+| engine | dageist's process that runs Polars. Polars' own engines are always named in full. |
+| host; view | The Tauri application; the React interface it serves. |
+
+## Messages
+
+**A refusal** is shown as three parts:
+
+- **The statement**, fixed for its rule: the constraint, then what to write
+  instead, in one or two sentences.
+- **The case**: the expression at the refusal's location, and its dtype.
+- **Polars' own error**, quoted, where there is one.
+
+```text
+`explode` takes List or Array columns only. Cast the column to a List, or remove it from `columns`.
+At: quantity (Int64)
+Polars: `explode` operation not supported for dtype `Int64`
+```
+
+The evidence for a rule stays out of the message: which Polars engine refuses,
+whether at schema resolution or execution, on which builds, and how the rule
+was measured. It belongs in the rule's code comment, its grid and its `Known`
+lines.
+
+**A hint** in a list is a fragment in standard terms that names the result:
+"rolling mean over a time-based window", not "average of the values within a
+length of time". It starts lowercase and ends without a full stop.
+
+**A label, title or status** names the action and its object, or the state
+and what it concerns: "Add a join key", "Required parameter `on` is not set".
+It never says "something", "here" or "this" for a thing it could name.

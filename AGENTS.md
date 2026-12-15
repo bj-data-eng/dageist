@@ -17,6 +17,12 @@ follows the Pragmatic TypeScript Guidelines (`pisct:pragmatic-typescript`);
 its type check, lint and format check are required gates for every change
 under `ui/`. The view is built with React, Tailwind CSS and Vite.
 
+Every text dageist shows or holds follows [TERMINOLOGY.md](TERMINOLOGY.md): the
+view, refusals and errors, documentation, comments, test names and identifiers.
+It sets the standard terms, dageist's own terms and the parts of a message. New
+text follows it now; [#463](https://github.com/bj-data-eng/dageist/issues/463)
+brings existing text to it.
+
 ## Repository Identity And Ownership
 
 This repository owns the host-independent `dageist` core in `src/`, the
@@ -106,6 +112,7 @@ and current source establishes behavior.
 | View toolchain, scripts and compiler settings | [ui/package.json](ui/package.json), [ui/package-lock.json](ui/package-lock.json), [ui/tsconfig.json](ui/tsconfig.json), [ui/tsconfig.node.json](ui/tsconfig.node.json) |
 | View lint rules, formatter settings and test settings | [ui/.oxlintrc.json](ui/.oxlintrc.json), [ui/.oxfmtrc.json](ui/.oxfmtrc.json), [ui/vitest.config.ts](ui/vitest.config.ts) |
 | Architecture and integration boundaries | [docs/explanation.md](docs/explanation.md) |
+| The terms every text uses, dageist's own terms and the parts of a refusal's message | [TERMINOLOGY.md](TERMINOLOGY.md) |
 | Documentation navigation and source locations | [README.md](README.md), [docs/reference.md](docs/reference.md) |
 | Licensing and dependency attribution | [LICENSE](LICENSE), [NOTICE.md](NOTICE.md) |
 | Public API audits, their targets and the pinned rustdoc toolchain | [api/generator/](api/generator/src/lib.rs) |
