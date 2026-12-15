@@ -42,7 +42,7 @@ impl NodeId {
         Self(uuid::Uuid::now_v7().hyphenated().to_string())
     }
 
-    /// Reads `text` as a node id.
+    /// Parses `text` as a node id.
     ///
     /// # Errors
     ///
@@ -82,7 +82,7 @@ const NAME_LIMIT: usize = 80;
 pub struct Name(String);
 
 impl Name {
-    /// Reads `text` as a node's name, without the spaces around it.
+    /// Parses `text` as a node's name, without the spaces around it.
     ///
     /// # Errors
     ///
@@ -177,7 +177,7 @@ fn identifier_of(text: &str, fallback: &str) -> String {
 pub struct InputName(String);
 
 impl InputName {
-    /// Reads `text` as an input name.
+    /// Parses `text` as an input name.
     ///
     /// # Errors
     ///
@@ -215,7 +215,7 @@ impl fmt::Display for InputName {
 pub struct ParameterName(String);
 
 impl ParameterName {
-    /// Reads `text` as a parameter name.
+    /// Parses `text` as a parameter name.
     ///
     /// # Errors
     ///
