@@ -2294,12 +2294,17 @@ impl Walker<'_> {
                                 && operand.known
                                 && operand.reliable
                         })
-                        .map(|(_, operand)| (operand.shape, operand.count));
-                    for part in parts {
+                        .map(|(name, operand)| (name, (operand.shape, operand.count)));
+                    for (name, part) in parts {
                         match meet(meeting, part) {
                             Some(met) => meeting = met,
                             None => {
-                                let refusal = rule_refusal(Rule::ValuesMeetInCount);
+                                // The case is the condition; the parameter that does not meet is
+                                // what it does not show.
+                                let refusal = rule_refusal_because(
+                                    Rule::ValuesMeetInCount,
+                                    &format!("`{name}`"),
+                                );
                                 let refusal = if involves_a_list {
                                     refusal_of_a_connected_list(&refusal)
                                 } else {
