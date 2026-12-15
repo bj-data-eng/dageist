@@ -410,7 +410,7 @@ fn a_language_file_with_a_summary_word_missing_or_in_the_wrong_place_is_refused(
     let words = Words::parse(without).expect("a language file");
     assert_eq!(words.say(SummaryPhrase::NoFields), "");
 
-    let wrong_place = english.replacen("{count} fields", "{number} fields", 1);
+    let wrong_place = english.replacen("{count} columns", "{number} columns", 1);
     assert_eq!(
         Words::parse(&wrong_place).unwrap_err(),
         WordsError::Places {
@@ -427,7 +427,7 @@ fn a_language_file_with_a_summary_word_missing_or_in_the_wrong_place_is_refused(
         }
     );
 
-    let absent = english.replacen("no_fields = \"no fields\"\n", "", 1);
+    let absent = english.replacen("no_fields = \"no columns\"\n", "", 1);
     assert_eq!(
         Words::parse(&absent).unwrap_err(),
         WordsError::Missing {
