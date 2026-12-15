@@ -1,7 +1,7 @@
-//! One expression written as text: on one line, as the document it stands in writes it.
+//! One expression written in the text form: on one line, as the document it stands in writes it.
 //!
-//! The expected texts are written by hand from the form the crate documents, and the timing
-//! corpus's expressions are held to the text [`write`] gives of the whole document.
+//! The expected strings are written by hand from the form the crate documents, and the timing
+//! corpus's expressions are held to what [`write`] gives of the whole document.
 
 use dageist_editor::document::Document;
 use dageist_engine_contract::{Call, Expression, Place, Segment, Start, TimeZonePolicy, Value};
@@ -9,7 +9,7 @@ use dageist_text::{write, write_expression};
 
 use dageist_test_support::corpus::timing_steps;
 
-/// Every expression `value` holds, itself and those inside its calls, each with its place.
+/// Every expression `value` holds, itself and those inside its calls, each with its `Place`.
 fn expressions_in<'a>(value: &'a Value, place: &Place, found: &mut Vec<(&'a Expression, Place)>) {
     let under = |segment| place.clone().then(segment);
     match value {
@@ -50,7 +50,7 @@ fn expressions_of_call<'a>(
     }
 }
 
-/// The text without the layout [`write`] gives it: no white space, and no comma before a closing
+/// The string without the layout [`write`] gives it: no white space, and no comma before a closing
 /// bracket, which an item written to a line of its own is given.
 fn unlaid(text: &str) -> String {
     let mut bare: String = text.chars().filter(|c| !c.is_whitespace()).collect();

@@ -1,4 +1,5 @@
-//! Why a text was not read as a document, and why a document was not written as text.
+//! Why source text was not read as a document, and why a document was not written in the text
+//! form.
 
 use std::fmt;
 
@@ -7,7 +8,7 @@ use dageist_editor::document::DocumentRefusal;
 use dageist_engine_contract::{DtypeError, Place};
 use dageist_syntax::{Span, SyntaxProblem};
 
-/// A text that was not read as a document: where, and why.
+/// Source text that was not read as a document: where, and why.
 #[derive(Debug)]
 pub struct ReadError {
     span: Span,
@@ -19,7 +20,7 @@ impl ReadError {
         Self { span, problem }
     }
 
-    /// The stretch of the text that is refused, by line and column.
+    /// The span of the source text that is refused, by line and column.
     #[must_use]
     pub const fn span(&self) -> Span {
         self.span
@@ -40,12 +41,12 @@ impl fmt::Display for ReadError {
 
 impl std::error::Error for ReadError {}
 
-/// Why a text was not read as a document.
+/// Why source text was not read as a document.
 #[derive(Debug)]
 pub enum Problem {
-    /// The text is not the notation: see [`dageist_syntax::parse`].
+    /// The source text is not in the notation: see [`dageist_syntax::parse`].
     Syntax(SyntaxProblem),
-    /// The text does not start from `lf`, the table the steps run on.
+    /// The source text does not begin with `lf`, the table the steps run on.
     NotOnTheFrame,
     /// A step or a method named and not called, such as `lf.sort` or `.str` at the end.
     NotCalled,
@@ -60,29 +61,29 @@ pub enum Problem {
         /// Why the catalogue has no entry for it.
         reason: Reason,
     },
-    /// More arguments by position than the call takes.
+    /// More positional arguments than the call takes.
     TooManyArguments {
         /// The entry called.
         entry: &'static str,
-        /// How many it takes by position.
+        /// How many positional arguments it takes.
         takes: usize,
     },
     /// A `*` or `**` where the call has no starred parameter for it, or before something that is
     /// not a list or a dict written out.
     Spread,
-    /// Text where an expression goes. Python Polars reads it as a column in some methods and as a
-    /// literal in others, so the text says which with `pl.col` or `pl.lit`.
+    /// A string where an expression goes. Python Polars takes it as a column name in some methods
+    /// and as a literal in others, so the text form says which with `pl.col` or `pl.lit`.
     TextForAnExpression,
-    /// `None` where an expression goes. Python Polars reads it as the parameter left out where the
-    /// parameter defaults to `None`, and refuses it elsewhere, so the text leaves the argument out
-    /// or writes `pl.lit(None)`.
+    /// `None` where an expression goes. Python Polars takes it as the parameter left out where the
+    /// parameter defaults to `None`, and refuses it elsewhere, so the text form leaves the argument
+    /// out or writes `pl.lit(None)`.
     NoneForAnExpression,
-    /// A literal followed by methods, such as `(1).abs()`, which Python calls on the number.
+    /// A literal followed by methods, such as `(1).abs()`, which Python calls on the Python `int`.
     MethodOfALiteral,
-    /// A whole number no 64-bit integer holds, as written.
+    /// An integer literal that no 64-bit integer holds, as written.
     NumberOutOfRange(String),
-    /// A name that stands for something else where an input would: `lf`, `pl`, `dg` or a word of
-    /// Python's own.
+    /// A name that stands for something else where an input would: `lf`, `pl`, `dg` or a Python
+    /// keyword.
     ReservedName(String),
     /// What is written is not of the form the parameter holds.
     Form {
@@ -100,9 +101,10 @@ pub enum Problem {
     /// A dtype the document cannot hold, or one written in no form of Python Polars.
     Dtype(DtypeError),
     /// What the engine's constructors refuse, which an edit in the step editor is refused for too:
-    /// an argument the catalogue does not take, a call that cannot stand where it is, a link of a
-    /// condition out of its order, a step name given twice. The refusal's place is within the
-    /// call, expression or document the constructor was making; the span says where in the text.
+    /// an argument the catalogue does not take, a call that cannot stand where it is, a method of
+    /// a `pl.when` expression out of its order, a step name given twice. The refusal's location is
+    /// within the call, expression or document the constructor was making; the span says where in
+    /// the source text.
     Refused(DocumentRefusal),
 }
 
@@ -179,7 +181,8 @@ const fn reason_words(reason: Reason) -> &'static str {
     }
 }
 
-/// A document that was not written as text: a name in it that the text cannot hold bare.
+/// A document that was not written in the text form: a name in it that the text form cannot hold
+/// as a bare name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WriteError {
     place: Place,

@@ -1,6 +1,7 @@
-//! Documents written as text and read back, with each kind of refusal and its span and reason.
+//! Documents written in the text form and read back, with each type of refusal and its span and
+//! reason.
 //!
-//! The expected texts are written by hand from the form the crate documents; the expected
+//! The expected strings are written by hand from the form the crate documents; the expected
 //! documents are made by the engine's edits, as the step editor makes them, not by the reader.
 
 use dageist_catalog::Reason;
@@ -619,8 +620,8 @@ fn the_methods_that_take_another_list_are_written_as_python_takes_them_and_read_
 #[test]
 fn a_list_of_plain_values_given_to_a_method_that_takes_another_list_is_the_list_typed_in_python_reads()
  {
-    // Python reads `[1, 2]` given where it takes another list or the places to gather as the list
-    // typed in that `pl.lit([1, 2])` is, one value, and not as two numbers each an expression.
+    // Python takes `[1, 2]` given where it takes another list or the indices to gather as the list
+    // literal that `pl.lit([1, 2])` is, one value, and not as two integer expressions.
     for (bare, typed) in [
         (
             "lf.with_columns(pl.col(\"a\").list.set_union([1, 2]))\n",
@@ -677,10 +678,10 @@ fn a_list_given_to_concat_that_holds_an_expression_is_still_several_values() {
 
 #[test]
 fn a_list_of_texts_given_to_concat_is_refused_and_never_read_as_a_list_typed_in() {
-    // Python reads a list whose first item is a text as columns to join, and only a list of other
-    // plain values as one more list. The reader takes no text as a column, so it refuses `["b", "c"]`
-    // as a text where an expression goes, and reads it as no list typed in, which would be another
-    // meaning than Python's.
+    // Python reads a list whose first item is a string as columns to concatenate, and only a list
+    // of other plain values as one more list. The reader takes no string as a column name, so it
+    // refuses `["b", "c"]` as a string where an expression goes, and does not read it as a list
+    // literal, which would be another meaning than Python's.
     let refused = read(
         "lf.with_columns(pl.col(\"a\").list.concat([\"b\", \"c\"]))\n",
         TimeZonePolicy::Validate,
@@ -691,13 +692,14 @@ fn a_list_of_texts_given_to_concat_is_refused_and_never_read_as_a_list_typed_in(
         "{:?}",
         refused.problem()
     );
-    // The columns it stands for, written as columns, are read, and are no list typed in.
+    // The columns it stands for, written as columns, are read, and are no list literal.
     let columns = "lf.with_columns(pl.col(\"a\").list.concat([pl.col(\"b\"), pl.col(\"c\")]))\n";
     let typed = "lf.with_columns(pl.col(\"a\").list.concat(pl.lit([\"b\", \"c\"])))\n";
     let columns = read(columns, TimeZonePolicy::Validate).expect("read");
     let typed = read(typed, TimeZonePolicy::Validate).expect("read");
     assert_ne!(columns, typed);
-    // A first item that is a number makes the whole list one typed in, a text among the rest too.
+    // A first item that is an integer makes the whole list one list literal, a string among the
+    // rest too.
     let numbers_first = read(
         "lf.with_columns(pl.col(\"a\").list.concat([1, \"b\"]))\n",
         TimeZonePolicy::Validate,
@@ -769,9 +771,9 @@ fn a_frame_aggregate_given_its_options_is_written_and_read_as_python_takes_them(
     }
 }
 
-/// A list of keys and a flag for each key are written as Python takes them, for the steps that keep
-/// the rows of the highest and the lowest keys, the methods that rank the values of a column and the
-/// function that gives the places of the rows, and read back as the document they were written from.
+/// A list of keys and a Boolean for each key are written as Python takes them, for `top_k` and
+/// `bottom_k`, `top_k_by` and `bottom_k_by`, and `arg_sort_by`, which gives the indices of the
+/// sorted rows, and read back as the document they were written from.
 #[test]
 fn lists_of_keys_and_flags_are_written_and_read_as_python_takes_them() {
     for text in [
@@ -794,8 +796,8 @@ fn lists_of_keys_and_flags_are_written_and_read_as_python_takes_them() {
     );
 }
 
-/// A list of flags is read as the list it is, whatever its length: the walk, and not the reader,
-/// refuses a list that is not one flag for each key.
+/// A list of Booleans is read as the list it is, whatever its length: the walk, and not the
+/// reader, refuses a list that is not one Boolean for each key.
 #[test]
 fn a_list_of_flags_of_another_length_is_read_and_left_to_the_walk() {
     let text = "lf.top_k(2, by=[pl.col(\"a\"), pl.col(\"b\")], reverse=[True])\n";
@@ -804,8 +806,8 @@ fn a_list_of_flags_of_another_length_is_read_and_left_to_the_walk() {
 }
 
 /// The steps that fill, shift, clear and uniquify a table, each as Python takes its options: the
-/// count and the fill of a shift, a number written alone as the value of a fill, and the keys of a
-/// unique as a list. Reading what is written gives the same document back.
+/// count and the fill of a shift, a numeric literal written alone as the value of a fill, and the
+/// keys of a unique as a list. Reading what is written gives the same document back.
 #[test]
 fn the_frame_fills_are_written_and_read_as_python_takes_them() {
     for (text, again) in [
@@ -925,8 +927,8 @@ fn the_steps_that_remove_gather_and_run_in_order_are_written_as_python_takes_the
     }
 }
 
-/// Python makes `Series("", places, dtype=Int64)` of any list, so a list that holds a null is valid
-/// there; a document holds no null among the whole numbers of a list, and the reader refuses it.
+/// Python makes `Series("", indices, dtype=Int64)` of any list, so a list that holds a null is
+/// valid there; a document holds no null among the integers of a list, and the reader refuses it.
 #[test]
 fn a_list_of_anything_but_whole_numbers_given_to_gather_is_refused_at_the_item() {
     for (text, end, words) in [
@@ -968,9 +970,10 @@ fn a_list_of_anything_but_whole_numbers_given_to_gather_is_refused_at_the_item()
     }
 }
 
-/// `alias` and each method of `name` are written as Python calls them, `literal` of `replace` by its
-/// keyword where a flag is given, and read back as the document they were written from, with the
-/// characters that a text escapes or a replacement reads: a quote, a backslash and a dollar sign.
+/// `alias` and each method of `name` are written as Python calls them, `literal` of `replace` by
+/// its keyword where a Boolean is given, and read back as the document they were written from,
+/// with the characters that a string literal escapes or a replacement string reads: a quote, a
+/// backslash and a dollar sign.
 #[test]
 fn alias_and_the_methods_of_name_are_written_as_python_calls_them_and_read_back() {
     for text in [
@@ -1044,10 +1047,11 @@ fn the_methods_of_name_that_take_a_python_function_are_refused_with_their_reason
     );
 }
 
-/// The six starts that name the column they give, or read the table by place, are written as Python
-/// calls them: the name of `row_index` and the count and the dtype of `ones` and `zeros` as they are
-/// given, the dtype by its keyword, `first` and `last` bare or given names, and the places of `nth` with `strict` by its
-/// keyword where it is given; each is read back as the document it was written from.
+/// The six functions that name the column they give, or select columns by index, are written as
+/// Python calls them: the name of `row_index` and the count and the dtype of `ones` and `zeros` as
+/// they are given, the dtype by its keyword, `first` and `last` bare or given names, and the
+/// indices of `nth` with `strict` by its keyword where it is given; each is read back as the
+/// document it was written from.
 #[test]
 fn the_starts_that_name_a_column_or_read_it_by_place_are_written_as_python_calls_them_and_read_back()
  {
@@ -1104,8 +1108,8 @@ fn eager_of_ones_and_zeros_is_read_and_written_as_a_keyword_and_left_to_the_step
 }
 
 /// `is_sorted`, `get`, `rle`, `to_physical` and `arr.reverse` are written as the Polars calls they
-/// are and read back as the document they were written from, a flag that is none written `None`, a
-/// flag that is left out left out, and a place written alone as a number.
+/// are and read back as the document they were written from, a Boolean parameter set to `None`
+/// written `None`, one that is left out left out, and an index written alone as an integer.
 #[test]
 fn the_five_value_methods_are_written_and_read_back_as_the_calls_python_makes() {
     for text in [
@@ -1127,9 +1131,9 @@ fn the_five_value_methods_are_written_and_read_back_as_the_calls_python_makes() 
     }
 }
 
-/// `explode`, `list.explode` and `arr.explode` are written as the Polars calls they are, each flag as the
-/// keyword Python takes it by and left out where the call leaves it to its default, and read back
-/// as the document they were written from.
+/// `explode`, `list.explode` and `arr.explode` are written as the Polars calls they are, each
+/// Boolean parameter as the keyword Python takes it by and left out where the call leaves it to
+/// its default, and read back as the document they were written from.
 #[test]
 fn the_explodes_are_written_and_read_back_as_the_calls_python_makes() {
     for text in [
@@ -1153,12 +1157,12 @@ fn the_explodes_are_written_and_read_back_as_the_calls_python_makes() {
     }
 }
 
-/// `set_sorted` and `shuffle` are written as the Polars calls they are, each flag of `set_sorted` as
-/// the keyword Python takes it by and left out where the call leaves it to its default, the seed of
-/// `shuffle` left out where there is none and written alone as the number it is where there is one (it
-/// is Python's first parameter, so a keyword is read as the same call and written as the number),
-/// at a column named and at a column read by its place, and read back as the document they were
-/// written from.
+/// `set_sorted` and `shuffle` are written as the Polars calls they are, each Boolean parameter of
+/// `set_sorted` as the keyword Python takes it by and left out where the call leaves it to its
+/// default, the seed of `shuffle` left out where it is `None` and written alone as the integer it
+/// is where it is set (it is Python's first parameter, so a keyword is read as the same call and
+/// written as the integer), at a column named and at a column selected by its index, and read back
+/// as the document they were written from.
 #[test]
 fn set_sorted_and_shuffle_are_written_and_read_back_as_the_calls_python_makes() {
     for text in [
@@ -1192,10 +1196,10 @@ fn set_sorted_and_shuffle_are_written_and_read_back_as_the_calls_python_makes() 
 }
 
 /// `reinterpret` is written as the Polars call it is, `signed` and `dtype` each by the keyword
-/// Python takes it by, at a column named and at a column read by its place, and read back as the
-/// document it was written from. A `signed` written as none is written as it is, beside a `dtype`
-/// and alone, and a call that gives neither is written as it is read, for it is the walk and not the
-/// text that refuses it.
+/// Python takes it by, at a column named and at a column selected by its index, and read back as
+/// the document it was written from. A `signed` written as `None` is written as it is, beside a
+/// `dtype` and alone, and a call that gives neither is written as it is read, for it is the walk
+/// and not the text form that refuses it.
 #[test]
 fn reinterpret_is_written_and_read_back_as_the_call_python_makes() {
     for text in [
@@ -1217,10 +1221,10 @@ fn reinterpret_is_written_and_read_back_as_the_call_python_makes() {
     }
 }
 
-/// `sample` and the sample of a list are written as the Polars calls they are, `n` by position
-/// where it is first and every other parameter by the keyword Python takes it by, and read back as
-/// the document they were written from. A call that gives both `n` and a `fraction` is written as it
-/// is read, for it is the walk and not the text that refuses it.
+/// `sample` and `list.sample` are written as the Polars calls they are, `n` by position where it
+/// is first and every other parameter by the keyword Python takes it by, and read back as the
+/// document they were written from. A call that gives both `n` and a `fraction` is written as it
+/// is read, for it is the walk and not the text form that refuses it.
 #[test]
 fn sample_and_list_sample_are_written_and_read_back_as_the_calls_python_makes() {
     for text in [

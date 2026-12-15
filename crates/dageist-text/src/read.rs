@@ -1,4 +1,4 @@
-//! Reading a text as a step document, through the constructors the step editor's edits use.
+//! Reading source text as a step document, through the constructors the step editor's edits use.
 
 use std::str::FromStr;
 
@@ -20,20 +20,21 @@ use crate::spans::{self, CallSpans, ExpressionSpans, Parts, ValueSpans};
 
 /// Reads `text` as a step document, strictly.
 ///
-/// The text is a chain on `lf`, the table the steps run on: each call after it is a step, a method
-/// of `LazyFrame`. Every name resolves to an entry of the catalogue, every argument to a parameter
-/// of it, as Python binds them, and every value is read as its parameter's kind takes it; the
-/// document is then made with the constructors an edit in the step editor uses, so that what they
-/// refuse, the text is refused for. See the crate's documentation for the form of the text.
+/// The source text is a sequence of method calls on `lf`, the table the steps run on: each call
+/// after it is a step, a method of `LazyFrame`. Every name resolves to an entry of the catalogue,
+/// every argument to a parameter of it, as Python binds them, and every value is read as its
+/// parameter's `Kind` takes it; the document is then made with the constructors an edit in the
+/// step editor uses, so that what they refuse, the source text is refused for. See the crate's
+/// documentation for the text form.
 ///
 /// The time zones of dtypes are read under `policy`, which is the one the engine that runs the
 /// document resolves them under.
 ///
 /// # Errors
 ///
-/// When the text is not the notation, names what the catalogue lacks or leaves out, gives an
-/// argument the catalogue refuses, or puts a call where it cannot stand. The error has the span of
-/// the part of the text refused, and the reason.
+/// When the source text is not in the notation, names what the catalogue lacks or leaves out,
+/// gives an argument the catalogue refuses, or puts a call where it cannot stand. The error has
+/// the span of the part of the source text refused, and the reason.
 pub fn read(text: &str, policy: TimeZonePolicy) -> Result<Document, ReadError> {
     let source = dageist_syntax::parse(text)
         .map_err(|error| ReadError::new(error.span(), Problem::Syntax(error.problem().clone())))?;
@@ -133,11 +134,12 @@ const fn refused(span: Span, refusal: DocumentRefusal) -> ReadError {
     ReadError::new(span, Problem::Refused(refusal))
 }
 
-/// Attributes of a chain up to a call: a step, a function or a method, such as `.str.contains(…)`.
+/// Attributes of a `Chain` up to a call: a step, a function or a method, such as
+/// `.str.contains(…)`.
 #[derive(Default)]
 struct Group<'a> {
     names: Vec<(&'a str, Span)>,
-    /// Each comment before an attribute's dot, with the attribute's place in the group.
+    /// Each comment before an attribute's dot, with the attribute's index in the group.
     comments: Vec<(usize, &'a Comment)>,
     call: Option<(&'a [Argument], Span)>,
 }
@@ -176,8 +178,8 @@ impl<'a> Group<'a> {
     }
 }
 
-/// The links of a chain as groups, each of attributes and the call after them. Attributes at the
-/// end with no call are a group with none.
+/// The `Link`s of a `Chain` as groups, each of attributes and the call after them. Attributes at
+/// the end with no call are a group with no call.
 fn groups(links: &[Link]) -> Result<Vec<Group<'_>>, ReadError> {
     let mut groups = Vec::new();
     let mut current: Option<Group<'_>> = None;
@@ -333,7 +335,7 @@ fn bind(
             break;
         }
     }
-    // A starred or double-starred parameter's place is kept free until all of it is read.
+    // A starred or double-starred parameter's position is kept free until all of it is read.
     let mut bound: Vec<Option<Bound>> = Vec::new();
     let mut star_at = None;
     let mut pairs_at = None;
@@ -491,14 +493,15 @@ fn read_bound(
     written: &Expr,
     policy: TimeZonePolicy,
 ) -> Result<Bound, ReadError> {
-    // Python reads a list of plain values given where a list is met or a list of places is taken
-    // as one list typed in, `pl.lit` of it, and not as the values of the list each as an expression.
+    // Python takes a list of plain values given where another list or a list of indices is taken
+    // as one list literal, `pl.lit` of it, and not as one expression for each value of the list.
     let typed = takes_a_list_typed_in(entry, parameter)
         .then(|| typed_list(entry, written))
         .flatten();
     let written = typed.as_ref().unwrap_or(written);
     let (value, spans) = match (parameter.shape(), &written.kind) {
-        // The places `LazyFrame.gather` takes as a list of whole numbers, which Python makes a series of.
+        // The indices `LazyFrame.gather` takes as a list of integers, which Python makes a
+        // `Series` of.
         (Shape::One, ExprKind::List(list)) if parameter.takes_a_list_of_whole_numbers() => {
             read_list(Kind::Value(ValueType::Integer), list, written.span, policy)?
         }
@@ -525,9 +528,9 @@ fn read_bound(
 }
 
 /// Whether `parameter` of `entry` is one that Python takes a list of plain values for as the list
-/// typed in that `pl.lit` of it is: the other list a method meets or joins, the places `gather`
-/// takes, the other array of `arr.dot`, and the patterns, and what replaces them, that a method of
-/// text matches many of at once.
+/// literal that `pl.lit` of it is: the other list of `list.concat` and the `list.set_*` methods,
+/// the indices `list.gather` takes, the other array of `arr.dot`, and the patterns, and their
+/// replacements, that a `str` method matches many of at once.
 fn takes_a_list_typed_in(entry: &Entry, parameter: &Parameter) -> bool {
     matches!(
         (entry.id().as_str(), parameter.name()),
@@ -552,10 +555,10 @@ fn takes_a_list_typed_in(entry: &Entry, parameter: &Parameter) -> bool {
 }
 
 /// What Python makes of a list of plain values given to `parameter` of `entry`, where it takes it
-/// for a list typed in: `pl.lit(list)`, which `arr.dot` makes an array of the length of the list,
-/// `pl.lit(list).list.to_array(len(list))`. A list that `concat` is given whose first item is a text
-/// is a list of columns, which Python reads as one, so it is none of these; the list of an `Expr`
-/// or a `Series` is no list of plain values.
+/// as a list literal: `pl.lit(list)`, which `arr.dot` makes an `Array` of the list's length,
+/// `pl.lit(list).list.to_array(len(list))`. A list that `concat` is given whose first item is a
+/// string is a list of column names, which Python reads as columns, so it is none of these; the
+/// list of an `Expr` or a `Series` is no list of plain values.
 fn typed_list(entry: &Entry, written: &Expr) -> Option<Expr> {
     let ExprKind::List(items) = &written.kind else {
         return None;
@@ -693,7 +696,7 @@ fn form(kind: Kind, written: &Expr) -> ReadError {
     )
 }
 
-/// One value of `kind`, as it is written. A form the kind does not hold, where there is a value
+/// One value of `kind`, as it is written. A form the `Kind` does not hold, where there is a value
 /// of its own, is read as that value, for the catalogue to refuse with its reason.
 fn read_kind(
     kind: Kind,
@@ -794,8 +797,8 @@ fn literal_value(kind: Kind, value: &LiteralValue, written: &Expr) -> Result<Val
     })
 }
 
-/// An expression: a chain from `pl.<function>(…)`, an input or `...`, or a number, `True` or
-/// `False` alone, which is `pl.lit` of it.
+/// An expression: one that begins with `pl.<function>(…)`, an input or `...`, or a numeric
+/// literal, `True` or `False` alone, which is `pl.lit` of it.
 fn read_expression(
     written: &Expr,
     policy: TimeZonePolicy,
@@ -824,7 +827,7 @@ fn read_expression(
     }
 }
 
-/// `pl.lit` of a number, `True` or `False` written alone.
+/// `pl.lit` of a numeric literal, `True` or `False` written alone.
 fn literal_expression(
     value: &LiteralValue,
     written: &Expr,
