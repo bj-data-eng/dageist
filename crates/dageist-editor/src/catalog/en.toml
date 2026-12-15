@@ -4290,7 +4290,7 @@ hint = "field names"
 
 [entries."Expr.value_counts"]
 name = "value_counts"
-hint = "Struct of each unique value and its count"
+hint = "Struct of each unique value and its count or proportion"
 
 [entries."Expr.value_counts".parameters.sort]
 name = "sort"
@@ -5136,7 +5136,7 @@ hint = "values extended with n copies of value"
 
 [entries."Expr.extend_constant".parameters.value]
 name = "value"
-hint = "literal to extend with; None extends with nulls"
+hint = "literal or unit expression to extend with; None extends with nulls"
 
 [entries."Expr.extend_constant".parameters.n]
 name = "n"
