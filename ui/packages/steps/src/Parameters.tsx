@@ -211,7 +211,7 @@ export function FlagDrawing({
       names={names ?? false}
       openNow={useIsFresh(openId)}
       describedAs={describedAs}
-      placeholder="Search True and False"
+      placeholder="Search true and false"
       offers={(typed) => [
         titled(
           null,
@@ -893,7 +893,7 @@ function ManyDrawing({ parameter, argument, path, around }: ListProps): React.JS
       <ColumnsDrawing
         frame={around.frame}
         names={names}
-        empty="field"
+        empty="column"
         describedAs={describe(parameter)}
         openId={freshKey(step.id, path)}
         list={`fields:${step.id}:${pathKey(path)}`}
@@ -1309,6 +1309,8 @@ function heldWord(argument: ArgumentView | undefined): string {
 function EachDrawing({ parameter, argument, path, around }: ListProps): React.JSX.Element {
   const edits = useStepEdits();
   const { kind, shape } = parameter;
+  // The parameter whose items this one holds a value for.
+  const of = shape.shape === 'perItem' ? shape.of : parameter.shown;
   const items = shape.shape === 'perItem' ? around.items(shape.of) : [];
   // The path of the call the parameter is of: the way to the parameter, without it.
   const callPath = path.slice(0, -1);
@@ -1364,17 +1366,17 @@ function EachDrawing({ parameter, argument, path, around }: ListProps): React.JS
   return (
     <ManySlot
       entries={entries}
-      empty="no items"
+      empty={`no items of ${of}`}
       describedAs={describe(parameter)}
-      placeholder="Search the items"
+      placeholder={`Search the items of ${of}`}
       wide
       offers={(typed): OfferGroup[] => [
         titled(
-          `${parameter.shown} for every item`,
+          `${parameter.shown} for every item of ${of}`,
           all.filter((row) => matches(typed, row.label)),
         ),
         counted(
-          `${parameter.shown} for each item`,
+          `${parameter.shown} for each item of ${of}`,
           items
             .map((item, index) => ({ item, index }))
             .filter(({ item }) => matches(typed, item))

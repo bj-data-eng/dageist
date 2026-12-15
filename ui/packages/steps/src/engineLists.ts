@@ -28,7 +28,7 @@ import { listsOf } from './model/words';
 const WAITING = 'waiting for the engine';
 
 /** What a list says where the place it would ask about is not known yet. */
-const NOT_KNOWN = 'the engine has not reported on the position yet';
+const NOT_KNOWN = 'the engine has not reported on the position in the expression yet';
 
 /** Returns one row that says why the list has no offers, for a list that has none to show. */
 function saying(label: string, reason: string): Offer {

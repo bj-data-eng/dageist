@@ -861,12 +861,12 @@ export function ChainBlocks({
                       describedAs={
                         first
                           ? `Function ${text}, which the expression begins with`
-                          : `Function ${text} of ${pair}`
+                          : `Method ${text} of ${pair}`
                       }
-                      placeholder="Search the functions"
+                      placeholder={first ? 'Search the functions' : 'Search the methods'}
                       offers={(typed) => [
                         titled(
-                          'Functions',
+                          first ? 'Functions' : 'Methods',
                           matches(typed, text, hint)
                             ? [offer(text, 'function', hint, () => undefined)]
                             : [],
