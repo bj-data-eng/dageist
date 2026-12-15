@@ -865,7 +865,7 @@ fn a_repeated_argument_is_checked_for_kind_before_it_is_refused_as_repeated() {
                 parameter,
                 expected,
                 found,
-            }) if parameter.as_ref() == "named_exprs" && expected.as_ref() == "an expression" && found.as_ref() == "a whole number"
+            }) if parameter.as_ref() == "named_exprs" && expected.as_ref() == "an expression" && found.as_ref() == "an integer"
         ));
     };
     assert_wrong_kind(&refusal);
@@ -917,7 +917,7 @@ fn field_list_argument_refusals_keep_the_document_path() {
                     parameter: known,
                     expected,
                     found,
-                }) if expected.as_ref() == "a field name" && found.as_ref() == "a whole number" && known.as_ref() == name
+                }) if expected.as_ref() == "a `Struct` field name" && found.as_ref() == "an integer" && known.as_ref() == name
             ));
             assert_eq!(refusal.place().path(), [parameter(name), Segment::Item(0)]);
         }

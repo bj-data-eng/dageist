@@ -2,6 +2,7 @@
 
 use std::fmt;
 
+use dageist_catalog::KindName;
 use dageist_engine_contract::{EngineError, Refusal};
 
 use super::super::error::{Cause, DocumentRefusal, Place, Segment};
@@ -226,15 +227,15 @@ pub enum ValueKind {
     Expression,
     /// Names of input columns.
     Columns,
-    /// The name of a field of a struct.
+    /// The name of a field of a `Struct`.
     Field,
-    /// A whole number.
+    /// An integer.
     Integer,
-    /// A number.
+    /// A float.
     Float,
-    /// Text.
+    /// A string.
     String,
-    /// A flag.
+    /// A Boolean.
     Flag,
     /// One word of a closed set.
     Choice,
@@ -282,23 +283,24 @@ impl ValueKind {
 
     const fn words(self) -> &'static str {
         match self {
-            Self::Expression => "an expression",
-            Self::Columns => "column names",
-            Self::Field => "a field name",
-            Self::Integer => "a whole number",
-            Self::Float => "a number",
-            Self::String => "text",
-            Self::Flag => "a flag",
-            Self::Choice => "a choice",
-            Self::Dtype => "a dtype",
-            Self::Duration => "a duration",
-            Self::Pattern => "a pattern",
-            Self::TimeZone => "a time zone",
-            Self::Table => "a table",
-            Self::Path => "a path",
-            Self::Pairs => "pairs",
-            Self::List => "a list",
+            Self::Expression => KindName::Expression,
+            Self::Columns => KindName::ColumnNames,
+            Self::Field => KindName::FieldName,
+            Self::Integer => KindName::Integer,
+            Self::Float => KindName::Float,
+            Self::String => KindName::String,
+            Self::Flag => KindName::Boolean,
+            Self::Choice => KindName::Choice,
+            Self::Dtype => KindName::Dtype,
+            Self::Duration => KindName::DurationString,
+            Self::Pattern => KindName::RegularExpression,
+            Self::TimeZone => KindName::TimeZone,
+            Self::Table => KindName::Table,
+            Self::Path => KindName::Path,
+            Self::Pairs => KindName::Dict,
+            Self::List => KindName::List,
         }
+        .name()
     }
 }
 

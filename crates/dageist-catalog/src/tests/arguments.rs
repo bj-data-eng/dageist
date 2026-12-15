@@ -76,14 +76,14 @@ fn an_argument_of_another_kind_than_its_parameter_is_refused_with_both_named() {
             "other",
             Argument::Integer,
             "an expression",
-            "a whole number",
+            "an integer",
         ),
         (
             "Expr.first",
             "ignore_nulls",
             Argument::Text,
-            "a flag",
-            "text",
+            "a Boolean",
+            "a string",
         ),
         (
             "LazyFrame.join",
@@ -96,26 +96,38 @@ fn an_argument_of_another_kind_than_its_parameter_is_refused_with_both_named() {
             "LazyFrame.join",
             "suffix",
             Argument::Integer,
-            "text",
-            "a whole number",
+            "a string",
+            "an integer",
         ),
-        ("polars.col", "name", Argument::Text, "column names", "text"),
-        ("polars.lit", "dtype", Argument::Text, "a dtype", "text"),
+        (
+            "polars.col",
+            "name",
+            Argument::Text,
+            "column names",
+            "a string",
+        ),
+        ("polars.lit", "dtype", Argument::Text, "a dtype", "a string"),
         (
             "polars.lit",
             "value",
             Argument::Columns,
-            "a number, text, a flag or a list of them",
+            "an integer, float, string or Boolean literal, or a list literal of them",
             "column names",
         ),
         (
             "Expr.dt.total_days",
             "fractional",
             Argument::Choice("true".to_owned()),
-            "a flag",
-            "a choice",
+            "a Boolean",
+            "one of the parameter's options",
         ),
-        ("LazyFrame.join", "how", Argument::Text, "a choice", "text"),
+        (
+            "LazyFrame.join",
+            "how",
+            Argument::Text,
+            "one of the parameter's options",
+            "a string",
+        ),
     ];
     for (id, parameter, argument, expected, found) in cases {
         let error =
@@ -155,7 +167,7 @@ fn a_parameter_of_shape_many_takes_a_list_and_each_item_must_fit() {
                 &error,
                 ArgumentErrorKind::WrongKind {
                     expected: "an expression",
-                    found: "a flag",
+                    found: "a Boolean",
                     ..
                 }
             ),
@@ -215,8 +227,8 @@ fn a_parameter_per_item_takes_one_argument_or_a_list_of_them() {
             error,
             ArgumentErrorKind::WrongKind {
                 parameter: "descending",
-                expected: "a flag",
-                found: "a whole number"
+                expected: "a Boolean",
+                found: "an integer"
             }
         ),
         "{error:?}"
@@ -230,7 +242,13 @@ fn a_parameter_per_item_takes_one_argument_or_a_list_of_them() {
     )
     .expect_err("an item that is not a flag");
     assert!(
-        matches!(error, ArgumentErrorKind::WrongKind { found: "text", .. }),
+        matches!(
+            error,
+            ArgumentErrorKind::WrongKind {
+                found: "a string",
+                ..
+            }
+        ),
         "{error:?}"
     );
 }
@@ -259,7 +277,7 @@ fn pairs_are_checked_on_each_side() {
             error,
             ArgumentErrorKind::WrongKind {
                 parameter: "mapping",
-                expected: "text",
+                expected: "a string",
                 found: "an expression"
             }
         ),
@@ -404,8 +422,8 @@ fn a_later_wrong_kind_takes_precedence_over_duplicate_names() {
         error.into_kind(),
         ArgumentErrorKind::WrongKind {
             parameter: "descending",
-            expected: "a flag",
-            found: "text"
+            expected: "a Boolean",
+            found: "a string"
         }
     ));
 }
