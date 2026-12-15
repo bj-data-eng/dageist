@@ -27,7 +27,7 @@ pub enum Kind {
 }
 
 impl Kind {
-    /// The dtype Polars gives a column of this kind.
+    /// The dtype Polars gives a column of this field dtype.
     pub fn dtype(&self) -> DataType {
         match self {
             Self::Scalar(inner) => polars_example_dtype(inner.class()),

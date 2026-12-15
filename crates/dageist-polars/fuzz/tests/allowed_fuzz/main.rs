@@ -1,17 +1,15 @@
 //! A property target that checks the tables of allowed combinations against
 //! Polars.
 //!
-//! The tables record what Polars does with each method on each dtype, in each
-//! place an expression stands, and with each pair of options, measured one
-//! combination at a time. This target makes the combinations they were not
-//! measured as: chains several links deep from a column or a literal, expressions
-//! inside others (conditions, `over`'s keys), the places a step holds them and
-//! sets of options. It predicts each case from the tables and the named rules
-//! alone, runs it through the step document on rows of those dtypes, or, where
-//! the walk refuses it and the step document does not run it, asks Polars of it
-//! directly, and compares the two. A disagreement is reduced to its smallest case and kept as
-//! the bytes of the case, which the step document's own writer makes, so it can
-//! be replayed.
+//! The tables record what Polars does with each method on each dtype, in each context an expression
+//! stands in, and with each pair of options, measured one combination at a time. This target makes
+//! the combinations they were not measured as: expressions several methods deep from a column or a
+//! literal, expressions inside others (conditions, `over`'s keys), the contexts a step holds them
+//! in and sets of options. It predicts each case from the tables and the named rules alone,
+//! executes it through the step document on rows of those dtypes, or, where the walk refuses it and
+//! the step document does not execute it, asks Polars of it directly, and compares the two. A
+//! disagreement is reduced to its smallest case and kept as the bytes of the case, which the step
+//! document's own writer makes, so it can be replayed.
 //!
 //! The fixed seed below runs with the engine's tests. [`a_campaign`] runs more
 //! on request, focused on chosen methods where it is asked to be, and
@@ -91,8 +89,8 @@ fn regressions() -> PathBuf {
 /// megabytes.
 const APPLICATION_STACK: usize = 2 << 20;
 
-/// The stack a case runs on. A build without debug assertions, as the application is built, runs
-/// it on the stack the application gives the engine, so a chain that overflows it is found: it
+/// The stack a case runs on. A build without debug assertions, as the application is built, runs it
+/// on the stack the application gives the engine, so an expression that overflows it is found: it
 /// ends the process, and the case is the file `current.case` among the kept evidence. A debug
 /// build's frames are many times larger, so it runs a case on 256 megabytes.
 const CASE_STACK: usize = if cfg!(debug_assertions) {
@@ -156,7 +154,7 @@ fn assert_no_findings(report: &Report) {
     }
 }
 
-/// The whole number that `text` says `name` is, or why it is not one.
+/// The integer that the string `text` says `name` is, or why it is not one.
 fn whole_number(name: &str, text: &str) -> Result<u64, String> {
     text.trim()
         .replace('_', "")
@@ -164,8 +162,8 @@ fn whole_number(name: &str, text: &str) -> Result<u64, String> {
         .map_err(|_| format!("{name} is {text:?}, which is not a whole number"))
 }
 
-/// The whole number `name` is set to, if it is set. A setting that is no number is refused
-/// rather than ignored.
+/// The integer `name` is set to, if it is set. A setting that is no number is refused rather than
+/// ignored.
 fn env_whole(name: &str) -> Option<u64> {
     let text = match std::env::var(name) {
         Ok(text) => text,

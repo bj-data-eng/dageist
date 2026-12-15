@@ -3,14 +3,12 @@
 //! the dtypes under test (`a`, `b`, `ra`, `rb`) hold a null in the middle one,
 //! and the same tables without rows are the empty ones.
 //!
-//! The left table has `a`, of the dtype under test, `b`, of the dtype that
-//! stands for an argument, and columns that give an expression something to
-//! test, group and order by: `f` (`Boolean`), `k` (whole numbers with a
-//! repeat), `g` (text with a repeat), `h` (text that groups the first two rows)
-//! and `u` (whole numbers all different), and `key`, a column of the dtype a
-//! join key must have. The other table has the same under the names `ra`,
-//! `rb`, `rf`, `rk`, `rg`, `rh`, so that an expression evaluated against the
-//! wrong table finds no column.
+//! The left table has `a`, of the dtype under test, `b`, of the dtype that stands for an argument,
+//! and columns that give an expression something to test, group and order by: `f` (`Boolean`), `k`
+//! (integers with a repeat), `g` (strings with a repeat), `h` (strings that group the first two
+//! rows) and `u` (integers all different), and `key`, a column of the dtype a join key must have.
+//! The other table has the same under the names `ra`, `rb`, `rf`, `rk`, `rg`, `rh`, so that an
+//! expression evaluated against the wrong table finds no column.
 
 use dageist_catalog::allowed::{Inner, Representative};
 use dageist_engine_contract::Inputs;
@@ -74,8 +72,8 @@ fn integer_list(values: [Option<&[i64]>; 3], name: &str) -> Series {
     .with_name(name.into())
 }
 
-/// The three rows of a column of `dtype`: a value, a null and a value. Text is
-/// a duration in days, so it can offset a date.
+/// The three rows of a column of `dtype`: a value, a null and a value. A string is a duration in
+/// days, so it can offset a date.
 fn column(dtype: Representative, name: &str) -> Series {
     match dtype {
         Representative::String => Series::new(name.into(), [Some("1d"), None, Some("2d")]),
@@ -160,8 +158,8 @@ fn list_of(inner: Inner, name: &str, equal_lengths: bool) -> Series {
         .with_name(name.into())
 }
 
-/// `dtype` as a column can hold it: a list whose element dtype Polars has not worked out is a list
-/// of nulls, for Polars panics making a column of the one it has not.
+/// `dtype` as a column can hold it: a list whose element dtype Polars has not resolved is a list of
+/// nulls, for Polars panics making a column of the one it has not.
 fn resolved(dtype: &DataType) -> DataType {
     match dtype {
         DataType::List(inner) => DataType::List(Box::new(match &**inner {
@@ -242,9 +240,8 @@ impl Frames {
         }
     }
 
-    /// Whether the column `name` of the left table, or of the other, holds a null
-    /// in the row `row`; `None` for a name that is no column of either, or a row
-    /// that is none.
+    /// Whether the column `name` of the left table, or of the other, holds a null in the row `row`;
+    /// `None` for a name that is no column of either, or a row that is out of bounds.
     pub fn holds_a_null_at(&self, name: &str, row: usize) -> Option<bool> {
         let column = self
             .rows
@@ -304,9 +301,9 @@ impl Frames {
         }
     }
 
-    /// The same tables with a null in the middle row of every column that holds none: the columns the
-    /// chains read for a test, a comparison or a length, which then give more than one value where
-    /// the sample's rows leave them one.
+    /// The same tables with a null in the middle row of every column that holds none: the columns
+    /// the expressions read for a test, a comparison or a length, which then give more than one
+    /// value where the sample's rows leave them one.
     pub fn with_nulls(self) -> Self {
         let mask = polars::prelude::BooleanChunked::new("".into(), [true, false, true]);
         let nulled = |frame: &DataFrame| {
@@ -417,9 +414,9 @@ mod tests {
 
     #[test]
     fn a_key_column_of_every_dtype_a_key_may_have_is_made_of_nulls() {
-        // The dtypes of a join's keys are what Polars gives them, and a list of text is one:
+        // The dtypes of a join's keys are what Polars gives them, and a list of strings is one:
         // making the column of nulls of such a dtype must not end the process. A dtype that Polars
-        // has not worked out, at any depth of lists and arrays, is a list of nulls.
+        // has not resolved, at any depth of lists and arrays, is a list of nulls.
         let unknown = || DataType::Unknown(UnknownKind::Any);
         let list = |inner: DataType| DataType::List(Box::new(inner));
         let array = |inner: DataType, width: usize| DataType::Array(Box::new(inner), width);

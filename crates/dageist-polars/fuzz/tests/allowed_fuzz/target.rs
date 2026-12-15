@@ -339,11 +339,11 @@ fn refused_in_memory_for_lengths(case: &Case, tables: Tables) -> Option<String> 
 }
 
 /// The outcome of a case where the rule that a replacement is given as many values as it takes
-/// refuses what Polars' streaming engine runs, which the in-memory engine, asked as a control of the
-/// part the rule refused on its own, refuses for those lengths. Both engines may drop the part
-/// where it stands, a sort key of one value as it is, so the control asks of the part alone, not of
-/// the step; a part the in-memory engine also runs settles nothing, nor does a part whose first
-/// calls the in-memory engine refuses for the same lengths.
+/// refuses what Polars' streaming engine runs, which the in-memory engine, asked as a control of
+/// the part the rule refused on its own, refuses for those lengths. The in-memory and the streaming
+/// engine may both drop the part where it stands, a sort key of one value as it is, so the control
+/// asks of the part alone, not of the step; a part the in-memory engine also runs settles nothing,
+/// nor does a part whose first calls the in-memory engine refuses for the same lengths.
 fn by_engine(case: &Case, refused: &Refused, rule: &str) -> Option<Result<CaseOutcome>> {
     if strict() || rule != REPLACEMENT_RULE {
         return None;
@@ -372,18 +372,18 @@ fn by_engine(case: &Case, refused: &Refused, rule: &str) -> Option<Result<CaseOu
     ))
 }
 
-/// Why the in-memory engine refuses the item of the step that holds the refused place for the
+/// Why the in-memory engine refuses the item of the step that holds the refused location for the
 /// lengths of a replacement, on rows of which every column holds a null, where it allows the part
-/// alone. A replacement of one value by columns gives a row for each value of `old` that equals
-/// it once `old` is cast to its dtype, which the check for duplicates in `old` does not see, so
-/// what follows it is given as many values as the data leave: the sample's rows make them the
-/// rows, where a null in each column makes them fewer. The streaming engine runs what the
-/// in-memory engine refuses for the same lengths.
+/// alone. A replacement of one value by columns gives a row for each value of `old` that equals it
+/// once `old` is cast to its dtype, which the check for duplicates in `old` does not see, so what
+/// follows it is given as many values as the data leave: the sample's rows make them the rows,
+/// where a null in each column makes them fewer. The streaming engine runs what the in-memory
+/// engine refuses for the same lengths.
 ///
 /// The refusal is the refused part's only where the part is a replacement, the item holds no other
 /// replacement than those of the part, and the refusal names the call the part ends in: another
-/// replacement of the item, in its start, its arguments or what follows the part, may be what the
-/// in-memory engine refuses, which says nothing of the part.
+/// replacement of the item, in its first call, its arguments or what follows the part, may be what
+/// the in-memory engine refuses, which says nothing of the part.
 fn refused_in_memory_where_the_data_leave_fewer(case: &Case, refused: &Refused) -> Option<String> {
     let (part, last) = chain_through_the_refused_call(case, refused)?;
     if !matches!(last.as_str(), "Expr.replace" | "Expr.replace_strict") {
@@ -402,7 +402,7 @@ fn refused_in_memory_where_the_data_leave_fewer(case: &Case, refused: &Refused) 
     reason.contains(&format!("`{name}`")).then_some(reason)
 }
 
-/// How many replacements an expression holds, in its chain and in the expressions its calls are
+/// How many replacements an expression holds, in its own calls and in the expressions its calls are
 /// given, at any depth.
 fn replacements_in(expression: &Expression) -> usize {
     let calls: Vec<&Call> = match expression.start() {
@@ -472,8 +472,8 @@ fn one_line(text: &str) -> String {
         })
         .collect();
     let line = line.split_whitespace().collect::<Vec<_>>().join(" ");
-    // The contract admits a trimmed line of no more than 4096 bytes: the cut is where either is
-    // reached, and a space the cut ends on is no part of it.
+    // The contract admits a trimmed line of no more than 4096 bytes: the line is truncated where
+    // either is reached, and a space it ends on is no part of it.
     let mut cut = String::new();
     for character in line.chars().take(3000) {
         if cut.len() + character.len_utf8() > 4096 {
@@ -485,10 +485,10 @@ fn one_line(text: &str) -> String {
 }
 
 /// Whether Polars refused at a call that comes after the one the tables could not be asked of, in
-/// the same chain: `why` names the place of that call before its colon, and `refused` is the place
-/// of Polars' refusal, which differ only by the number of the link. The dtype before the call that
-/// the tables were not told is not known, so what follows it is not asked either, and Polars may
-/// refuse one of those calls where the tables say nothing.
+/// the same expression: `why` names the location of that call before its colon, and `refused` is
+/// the location of Polars' refusal, which differ only by the index of the method. The dtype before
+/// the call that the tables were not told is not known, so what follows it is not asked either, and
+/// Polars may refuse one of those calls where the tables say nothing.
 fn is_a_later_call_of_the_chain(why: &str, refused: &str) -> bool {
     let link_of = |place: &str| -> Option<(String, usize)> {
         let (base, number) = place.rsplit_once(", link ")?;
@@ -504,9 +504,10 @@ fn is_a_later_call_of_the_chain(why: &str, refused: &str) -> bool {
 }
 
 /// Whether Polars refused at a call inside an expression of which the tables said they could not
-/// tell whether it may end: `why` names the place of the expression before its colon, and `refused`
-/// is the place of Polars' refusal, which is a call of it, its start or a link. What the expression's
-/// calls give is not known, so what Polars refuses of one of them contradicts nothing the tables say.
+/// tell whether it may end: `why` names the location of the expression before its colon, and
+/// `refused` is the location of Polars' refusal, which is a call of it, its first call or a method.
+/// What the expression's calls give is not known, so what Polars refuses of one of them contradicts
+/// nothing the tables say.
 fn is_inside_an_expression_that_may_not_end_for_all_the_tables_know(
     why: &str,
     refused: &str,
@@ -527,16 +528,14 @@ const A_PREFIX_POLARS_REFUSES: &str = "the tables allow it, Polars refuses it";
 /// What the tables predict of the dtypes, compared with what Polars says: the
 /// first difference, if there is one.
 fn dtype_difference(case: &Case, prediction: &Prediction, observed: &Observed) -> Option<String> {
-    // The runner works out the dtype of a prefix of an expression in a plain
-    // `select`, where `element` stands nowhere: what it says of a pivot's
-    // aggregate that holds `element` in a nested expression is not Polars'
-    // verdict on the pivot.
-    // A refusal predicted anywhere explains a prefix that Polars refuses: the
-    // case is refused, and the prefix is one place where it is. So does a refusal
-    // that Polars gives when it works out the schema at the very call the tables
-    // said they could not be asked about, for the expressions that hold the call:
-    // such an expression has the dtype its own calls give, and the tables did not
-    // say the call allows it. Another expression is refused for itself.
+    // The runner resolves the dtype of a prefix of an expression in a plain `select`, where
+    // `element` stands nowhere: what it says of a pivot's aggregate that holds `element` in a
+    // nested expression is not Polars' verdict on the pivot. A refusal predicted anywhere explains
+    // a prefix that Polars refuses: the case is refused, and the prefix is one location where it
+    // is. So does a refusal that Polars gives at schema resolution at the very call the tables said
+    // they could not be asked about, for the expressions that hold the call: such an expression has
+    // the dtype its own calls give, and the tables did not say the call allows it. Another
+    // expression is refused for itself.
     let refused_anyway = |expression: &Place| match &prediction.verdict {
         Verdict::Refuses(_) => true,
         Verdict::Undetermined(why) => observed.refusal.as_ref().is_some_and(|refusal| {
@@ -607,7 +606,7 @@ fn said_after<'a>(reason: &'a str, marker: &str) -> &'a str {
     said.split("\n\n").next().unwrap_or(said)
 }
 
-/// The rule that a duration typed in be one Polars reads.
+/// The rule that a duration literal be one Polars parses.
 const DURATION_RULE: &str = "duration-is-valid";
 
 /// The rule that a time zone be one Polars reads.
@@ -627,7 +626,7 @@ fn polars_words(rule: &str) -> &'static [&'static str] {
             "is not allowed in this context",
         ],
         "join-key-names-are-not-repeated" => &["repeated key names"],
-        // Polars makes a literal of a moment of numbers typed in and names it by an alias.
+        // Polars makes a literal of a `Datetime` made of numeric literals and names it by an alias.
         "folded-function-is-no-join-key" => &["'alias' is not allowed in a join key"],
         // The engine words a pattern it refuses with Polars' own words after its own, and
         // Polars words every refusal of a regular expression, which a size limit is one of,
@@ -664,7 +663,8 @@ fn refused_for_the_same_reason(refused: &Refused, refusal: &Refusal) -> bool {
     match &refused.source {
         Source::Polars => same_reason(&refused.source, tables, &refusal.reason),
         // The engine words a duration it refuses with Polars' own reason after its own statement.
-        // Polars says which of the two dtypes it cut, which is the one it holds the moments as.
+        // Polars names which of the two dtypes it truncated, which is the one it holds the
+        // `Datetime` values as.
         Source::Rule(rule) if *rule == DURATION_RULE => {
             let said = said_after(&refusal.reason, " is not a valid duration string: ");
             let alike = |text: &str| text.replace("a Datetime", "a Date");
@@ -811,7 +811,7 @@ impl CaseTarget for AllowedTarget {
         }
         // One column of the other table holds one dtype, so where Polars gives keys that are paired
         // with it different ones and refuses the join for the dtypes of the keys, no dtype of the
-        // column fits and the refusal is no matter of the tables. Polars joins whole numbers of
+        // column fits and the refusal is no matter of the tables. Polars joins integers of
         // different widths, so the keys differing is not enough.
         if observed.keys_conflict
             && observed
@@ -862,7 +862,7 @@ impl CaseTarget for AllowedTarget {
         // A step that groups that Polars refuses, and that the tables refuse or cannot say, is no
         // expression whose prefixes either gives the dtype of: the walk stops at the refusal and
         // what stands after it was not asked, and a default of the values of a group that Polars
-        // refuses when it runs the rows is a list in its schema, which the walk does not widen.
+        // refuses at execution is a list in its schema, which the walk does not widen.
         let both_refuse = !case.document.steps()[0].links().is_empty()
             && !matches!(prediction.verdict, Verdict::Allows)
             && observed.refusal.is_some();
@@ -1167,8 +1167,8 @@ mod tests {
     #[test]
     fn a_detail_cut_short_is_a_line_that_is_trimmed() {
         // The contract admits a detail that is trimmed, with no control character and no more than
-        // 4096 bytes. A detail cut at the 3000th character that is a space ends with it, which
-        // ended a campaign on a probe whose reason ran past it.
+        // 4096 bytes. A detail truncated at the 3000th character that is a space ends with it,
+        // which ended a campaign on a probe whose reason ran past it.
         let cut_at_a_space = format!("{} {}", "a".repeat(2999), "b".repeat(10));
         let line = one_line(&cut_at_a_space);
         assert_eq!(line, "a".repeat(2999));
@@ -1411,8 +1411,8 @@ mod tests {
     const RUNNING_SUM_OF_A_NULL: &str = r#"{"a":"Int16","b":"Null","revision":1}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"flag":null}}},"then":[{"entry":"Expr.cum_sum","arguments":{}}]}}]}}}}]}"#;
 
-    /// A filter of the whole number 1: the rule that a predicate be a `Boolean`
-    /// refuses it, and Polars does for the same reason.
+    /// A filter of the integer 1: the rule that a predicate be a `Boolean` refuses it, and Polars
+    /// does for the same reason.
     const FILTER_OF_A_NUMBER: &str = r#"{"a":"Date","b":"Int8","revision":1}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.filter","arguments":{"predicates":{"many":[{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"integer":1}}},"then":[]}}]}}}}]}"#;
 
@@ -1477,14 +1477,14 @@ mod tests {
     #[test]
     fn a_refusal_is_taken_for_the_calls_after_the_one_the_tables_cannot_be_asked_of_in_its_chain() {
         let blind = "step \"s\", exprs item 1, the start, predicates item 1, link 1: the dtype of an argument is not known";
-        // The call itself and the ones after it in the chain that holds it.
+        // The call itself and the ones after it in the expression that holds it.
         for refused in [
             "step \"s\", exprs item 1, the start, predicates item 1, link 1",
             "step \"s\", exprs item 1, the start, predicates item 1, link 2",
         ] {
             assert!(is_a_later_call_of_the_chain(blind, refused), "{refused}");
         }
-        // One before it, one of another chain, and a start have none to be taken for.
+        // One before it, one of another expression, and a first call have none to be taken for.
         for refused in [
             "step \"s\", exprs item 1, the start, predicates item 1, link 0",
             "step \"s\", exprs item 2, the start, predicates item 1, link 2",
@@ -1622,10 +1622,11 @@ mod tests {
 
     #[test]
     fn a_prefix_polars_refuses_at_the_call_the_tables_could_not_be_asked_about_is_no_difference() {
-        // `when(when(g + 1).then(a)).then(f).otherwise(a)`: the tables cannot say what a number
-        // given no dtype is added to text, and Polars refuses the sum when it works out the
-        // schema. The condition that holds it has the dtype of its values, and Polars refuses it
-        // for the call the tables could not judge, which is not a dtype the tables got wrong.
+        // `when(when(g + 1).then(a)).then(f).otherwise(a)`: the tables cannot say what a numeric
+        // literal without an explicit dtype gives added to a string, and Polars refuses the sum at
+        // schema resolution. The condition that holds it has the dtype of its values, and Polars
+        // refuses it for the call the tables could not judge, which is not a dtype the tables got
+        // wrong.
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(
             "tests/allowed_fuzz/regressions/fixed-a-prefix-refused-at-the-call-the-tables-could-not-be-asked-about.case",
         );
@@ -1666,7 +1667,7 @@ mod tests {
     }
 
     /// A join of the two keys `a` and `k` with the one column `key`, as the left keys of the dtypes
-    /// that `a` and `k` are: whole numbers of the widths the two are.
+    /// that `a` and `k` are: integers of the widths the two are.
     fn keys_sharing_a_column(first: &str, second: &str) -> &'static str {
         let key = |name: &str| {
             format!(
@@ -1759,7 +1760,7 @@ mod tests {
         let mut wrong = right.clone();
         for traced in &mut wrong.expressions {
             for held in &mut traced.links {
-                // The comparison gives a `Boolean`; say it gives whole numbers.
+                // The comparison gives a `Boolean`; say it gives integers.
                 if *held == Some(Representative::Boolean) {
                     *held = Some(Representative::Int64);
                 }
@@ -1816,9 +1817,9 @@ mod tests {
 
     #[test]
     fn a_gather_beyond_the_rows_is_a_case_the_tables_do_not_cover() {
-        // `select(g.gather(b))`: the tables measured a gather that gives a null for a place beyond
-        // the rows, and Polars refuses the place that the rows of a table give it when they run.
-        // The case is excused, and no disagreement.
+        // `select(g.gather(b))`: the tables measured a gather that gives a null for an index beyond
+        // the rows, and Polars refuses the index that the rows of a table give it at execution. The
+        // case is excused, and no disagreement.
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/allowed_fuzz/regressions/uncovered-a-gather-beyond-the-rows.case");
         let text: &'static str = Box::leak(
@@ -1872,8 +1873,9 @@ mod tests {
     #[test]
     fn an_element_the_receiver_cannot_take_is_a_case_the_tables_do_not_cover() {
         // `select(lit("0", Float32).index_of(lit(1.5)))`: Polars casts the element to the dtype of
-        // the values it follows without a loss and refuses a float without a dtype beside any
-        // dtype but `Float64`; the tables read the float as the dtype of the values.
+        // the values it follows without a loss and refuses a float literal without an explicit
+        // dtype beside any dtype but `Float64`; the tables read the float as the dtype of the
+        // values.
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(
             "tests/allowed_fuzz/regressions/uncovered-an-element-the-receiver-cannot-take.case",
         );
@@ -1979,7 +1981,7 @@ mod tests {
                 "step \"s\", exprs item 1, link 3"
             )
         );
-        // Another item, another place of the same one, and another reason are no explanation.
+        // Another item, another location of the same one, and another reason are no explanation.
         for refused in [
             "step \"s\", exprs item 2, the start",
             "step \"s\", exprs item 12, the start",

@@ -1,7 +1,7 @@
-//! Smaller cases that are valid cases, for the framework's reduction: a
-//! simpler dtype for `a` or `b`, a call, a link or an option left out, an
-//! argument that is only its start. Each is built through the document's own
-//! constructors, so what they refuse is not offered, and nothing is repaired.
+//! Smaller cases that are valid cases, for the framework's reduction: a simpler dtype for `a` or
+//! `b`, a call, a method or an option left out, an argument that is only its first call. Each is
+//! built through the document's own constructors, so what they refuse is not offered, and nothing
+//! is repaired.
 
 use dageist_catalog::allowed::{Inner, Representative};
 use dageist_editor::document::{Document, Step};
@@ -70,8 +70,8 @@ pub fn candidates(case: &Case) -> Vec<Case> {
         });
     }
     let step = &case.document.steps()[0];
-    // The step with its call made smaller, with one of its links made smaller, and with a link left
-    // out where the grouping stays finished.
+    // The step with its call made smaller, with one of its methods made smaller, and with a method
+    // left out where the grouping stays finished.
     let mut steps: Vec<Result<Step, _>> = Vec::new();
     for call in call_alternatives(step.call()) {
         steps.push(Step::chain(step.id().clone(), call, step.links().to_vec()));
@@ -99,7 +99,7 @@ pub fn candidates(case: &Case) -> Vec<Case> {
 }
 
 /// The fields of a struct column made simpler: the struct the tables measured, one field left out,
-/// and one field of another dtype than a whole number of the fewest bits.
+/// and one field of another dtype than an integer of the fewest bits.
 fn simpler_fields(fields: Option<&Fieldset>) -> Vec<Option<Fieldset>> {
     let Some(fields) = fields else {
         return Vec::new();

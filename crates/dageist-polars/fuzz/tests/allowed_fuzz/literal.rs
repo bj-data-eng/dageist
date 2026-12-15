@@ -1,11 +1,10 @@
 //! The literals of a case, which the tables measured as columns.
 //!
-//! A literal is one value, which Polars casts and broadcasts as it does not a
-//! column, and the tables measured an argument, or a start, as a column of the
-//! dtype. Where the tables refuse a part that holds a literal and Polars allows the
-//! step, the literal may be why, or it may be a part Polars skips, or a value of
-//! another dtype than the tables have. What tells them apart is the part with each
-//! literal a column of its dtype, which this module makes: the case run again
+//! A literal is one value, which Polars casts and broadcasts as it does not a column, and the
+//! tables measured an argument, or a first call, as a column of the dtype. Where the tables refuse
+//! a part that holds a literal and Polars allows the step, the literal may be why, or it may be a
+//! part Polars skips, or a value of another dtype than the tables have. What tells them apart is
+//! the part with each literal a column of its dtype, which this module makes: the case run again
 //! ([`super::limits`]), or the refused call alone ([`super::probe`]).
 
 use dageist_catalog::allowed::Representative;
@@ -19,8 +18,8 @@ fn is(call: &Call, id: &str) -> bool {
     call.entry_id() == id
 }
 
-/// Whether `expression` starts from a literal, or from a condition whose
-/// values are literals, which the tables did not measure as a start.
+/// Whether `expression` begins with a literal, or with a condition whose values are literals, which
+/// the tables did not measure as a first call.
 pub fn starts_from_a_literal(expression: &Expression) -> bool {
     match expression.start() {
         Start::Call(start) if is(start, "polars.lit") => true,
@@ -53,8 +52,7 @@ pub fn measured_literal(owner: &Call, parameter: &str, pivot: bool) -> bool {
     pivot || (is(owner, "Expr.shift") && matches!(parameter, "n" | "fill_value"))
 }
 
-/// The expressions a call is given, by parameter, and the place of each: the
-/// call is at `call`.
+/// The expressions a call is given, by parameter, and the location of each: the call is at `call`.
 pub fn placed_operands<'a>(call: &'a Call, at: &Place) -> Vec<(&'a str, Place, &'a Expression)> {
     fn collect<'a>(
         parameter: &'a str,
@@ -94,18 +92,16 @@ pub fn placed_operands<'a>(call: &'a Call, at: &Place) -> Vec<(&'a str, Place, &
     found
 }
 
-/// An expression that starts from a literal the tables did not measure, and where
-/// it is.
+/// An expression that begins with a literal the tables did not measure, and where it is.
 pub struct LiteralCause<'a> {
     pub place: Place,
     pub expression: &'a Expression,
 }
 
-/// The expressions that `call`, at `at`, is given and that start from a literal, except the
-/// literals the tables measured, and those inside what it is given, at any depth: Polars folds
-/// `b / null` into a null as it does a null that is given to a comparison, and a literal that
-/// the call it is given to is an operand of is as much a value of one as one that starts the
-/// operand.
+/// The expressions that `call`, at `at`, is given and that begin with a literal, except the
+/// literals the tables measured, and those inside what it is given, at any depth: Polars folds `b /
+/// null` into a null as it does a null that is given to a comparison, and a literal that the call
+/// it is given to is an operand of is as much a value of one as one that begins the operand.
 pub fn operand_causes<'a>(call: &'a Call, at: &Place, pivot: bool) -> Vec<LiteralCause<'a>> {
     let mut found = Vec::new();
     for (parameter, place, operand) in placed_operands(call, at) {
@@ -116,9 +112,9 @@ pub fn operand_causes<'a>(call: &'a Call, at: &Place, pivot: bool) -> Vec<Litera
     found
 }
 
-/// `expression`, at `place`, if it starts from a literal, and the expressions inside it that do.
-/// What stands for a literal is replaced whole, with the links that belong to it, so only the links
-/// after those are looked into.
+/// `expression`, at `place`, if it begins with a literal, and the expressions inside it that do.
+/// What stands for a literal is replaced whole, with the methods that belong to it, so only the
+/// methods after those are looked into.
 fn causes_inside<'a>(
     expression: &'a Expression,
     place: Place,
@@ -150,9 +146,8 @@ fn causes_inside<'a>(
     }
 }
 
-/// How many links of a chain that starts from a literal belong to what stands for
-/// the literal: none for a literal, and for a condition its values and the
-/// predicates between them.
+/// How many methods of an expression that begins with a literal belong to what stands for the
+/// literal: zero for a literal, and for a condition its values and the predicates between them.
 pub fn links_of_the_literal(expression: &Expression) -> usize {
     match expression.start() {
         Start::Call(start) if is(start, "polars.when") => expression
@@ -183,10 +178,9 @@ pub fn class_of(cause: &LiteralCause<'_>, observed: &Observed) -> Option<Represe
     }
 }
 
-/// `call` with each expression of `standing` a column that stands in for it, which
-/// is [`stand_in_column`] of its place in `standing`, counted from `first`. An
-/// expression is found by being the one the case holds, so `call` must be a part of
-/// the case.
+/// `call` with each expression of `standing` a column that stands in for it, which is
+/// [`stand_in_column`] of its index in `standing`, counted from `first`. An expression is found by
+/// being the one the case holds, so `call` must be a part of the case.
 pub fn call_with_columns(call: &Call, standing: &[&Expression], first: usize) -> Option<Call> {
     let given = call
         .arguments()
@@ -294,8 +288,8 @@ mod tests {
 
     #[test]
     fn a_condition_of_literals_stands_for_a_column_whatever_the_number_of_its_branches() {
-        // `when(f).then(null).when(f).then(null).when(f).then(null)`: the links of the condition,
-        // chained ones included, all go, and the column has none.
+        // `when(f).then(null).when(f).then(null).when(f).then(null)`: the methods of the condition,
+        // chained ones included, all go, and the column has no methods.
         let predicates =
             |name: &str| Value::Many(vec![Value::Expression(chain(column(name), Vec::new()))]);
         let then = || {
@@ -329,7 +323,7 @@ mod tests {
 
     #[test]
     fn the_literals_inside_an_operand_are_causes_at_any_depth_and_the_measured_ones_are_not() {
-        // `a <= b / null`: the null is given to a call of the operand, not the start of it.
+        // `a <= b / null`: the null is given to a call of the operand, not the first call of it.
         let operand = chain(
             column("b"),
             vec![given("Expr.truediv", chain(null(), Vec::new()))],

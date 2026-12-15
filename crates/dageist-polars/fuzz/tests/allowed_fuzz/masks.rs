@@ -83,7 +83,9 @@ const LITERAL_IN_A_SORT_KEY_OF_ONE_VALUE: &str = r#"{"a":"Date","b":"Date","revi
 const LITERAL_IN_A_SORT_KEY_OF_A_CONDITION: &str = r#"{"a":"Date","b":"Date","revision":1}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.sort","arguments":{"by":{"many":[{"expression":{"start":{"entry":"polars.when","arguments":{"predicates":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["h"]}}},"then":[{"entry":"Expr.le","arguments":{"other":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"flag":null},"dtype":{"dtype":"UInt8"}}},"then":[]}}}}]}}]}}},"then":[{"entry":"When.then","arguments":{"statement":{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"then":[]}}}}]}}]}}}}]}"#;
 
-/// A non-Boolean predicate in a sort key that is one value (`has_nulls`), which Polars drops: it never meets the predicate, which on its own it refuses for the comparison of text with a number.
+/// A non-Boolean predicate in a sort key that is one value (`has_nulls`), which Polars drops: it
+/// never meets the predicate, which on its own it refuses for the comparison of a string with a
+/// number.
 const A_SORT_KEY_OF_ONE_VALUE_WITH_A_NON_BOOLEAN_PREDICATE: &str = r#"{"a":"Date","b":"List(Int64)","revision":1}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.sort","arguments":{"by":{"many":[{"expression":{"start":{"entry":"polars.when","arguments":{"predicates":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["g"]}}},"then":[{"entry":"Expr.ne","arguments":{"other":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"float":1.5}}},"then":[]}}}},{"entry":"Expr.truediv","arguments":{"other":{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"then":[]}}}}]}}]}}},"then":[{"entry":"When.then","arguments":{"statement":{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"then":[]}}}},{"entry":"Expr.has_nulls","arguments":{}}]}}]}}}}]}"#;
 

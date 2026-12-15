@@ -1,9 +1,8 @@
-//! What Polars does with a case, through the step document's own runner: the
-//! step built and its schema worked out ([`Document::run`]), then its rows on
-//! three rows with a null in them ([`Document::rows`]), then on a table with no
-//! rows. A case is allowed only when all three succeed, as the tables count it. A step the walk
-//! refuses is not run by the step document, so [`asked`] asks Polars of it directly, the same
-//! three times.
+//! What Polars does with a case, through the step document's own runner: the step built and its
+//! schema resolved ([`Document::run`]), then its rows on three rows with a null in them
+//! ([`Document::rows`]), then on a table with no rows. A case is allowed only when all three
+//! succeed, as the tables count it. A step the walk refuses is not run by the step document, so
+//! [`asked`] asks Polars of it directly, the same three times.
 
 use std::cell::OnceCell;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -66,9 +65,9 @@ pub struct Refusal {
     pub reason: String,
 }
 
-/// What an expression had at its start or after a link, when it was built
-/// against the table's schema. Two of them are compared by [`Seen::agrees_with`] and not by `==`,
-/// since the comparison of their dtypes is not an equality.
+/// What an expression had after its first call or after a method, when it was built against the
+/// table's schema. Two of them are compared by [`Seen::agrees_with`] and not by `==`, since the
+/// comparison of their dtypes is not an equality.
 #[derive(Debug, Clone)]
 pub enum Seen {
     /// A single column of this dtype, its name as the tables write it, and
@@ -156,8 +155,8 @@ pub struct SeenExpression {
 }
 
 impl SeenExpression {
-    /// Whether the two stand in the same place and say the same of it, at its start and after
-    /// each link.
+    /// Whether the two stand in the same location and say the same of it, after its first call and
+    /// after each method.
     fn agrees_with(&self, other: &Self) -> bool {
         self.place == other.place
             && self.start.agrees_with(&other.start)
@@ -176,10 +175,10 @@ pub struct Observed {
     pub refusal: Option<Refusal>,
     /// The dtypes of the expressions, as far as they could be built.
     pub expressions: Vec<SeenExpression>,
-    /// Whether a column of the other table is paired with keys that Polars gives different
-    /// dtypes, or with a key of a dtype that no column can have, a struct with two fields of one
-    /// name. Polars refuses the join for that when no dtype of the column fits them all, which
-    /// the tables are not asked about, and joins whole numbers of different widths.
+    /// Whether a column of the other table is paired with keys that Polars gives different dtypes,
+    /// or with a key of a dtype that no column can have, a struct with two fields of one name.
+    /// Polars refuses the join for that when no dtype of the column fits them all, which the tables
+    /// are not asked about, and joins integers of different widths.
     pub keys_conflict: bool,
     /// Where the step engine and [`asked`] differ in what they say of a step the walk allows, when
     /// the case was observed with that check: they must say the same, or what the target takes of a
@@ -333,7 +332,7 @@ pub fn drift_between(engine: &Observed, asked: &Observed) -> Option<String> {
     None
 }
 
-/// `reason` with the refusal of a text replacement of more than the first match worded as a regex
+/// `reason` with the refusal of a `str.replace` of more than the first match worded as a regex
 /// replacement, which Polars words as a multivalue replacement where it splits its work another
 /// way, so that the two wordings of the one refusal compare as the same.
 fn one_wording_of_a_replacement(reason: &str) -> String {
@@ -585,12 +584,11 @@ fn key_expressions<'a>(document: &'a Document, parameter: &str) -> Vec<&'a Expre
     }
 }
 
-/// The dtype of each key column the other side is matched against, which is the
-/// dtype the chain it is paired with has: the join of a key with another dtype is
-/// refused for that, which is no matter of the tables. It is found by building the
-/// step once, as the report says what the chain has even when the join is
-/// refused. A column that no pair makes is of whole numbers. A column that two
-/// keys of different dtypes are paired with has the first's, and the join is said
+/// The dtype of each key column the other side is matched against, which is the dtype the
+/// expression it is paired with has: the join of a key with another dtype is refused for that,
+/// which is no matter of the tables. It is found by building the step once, as the report says what
+/// the expression has even when the join is refused. A column that no pair makes is of integers. A
+/// column that two keys of different dtypes are paired with has the first's, and the join is said
 /// to conflict.
 fn key_dtypes(
     case: &Case,
@@ -675,8 +673,8 @@ pub const MAX_STAND_INS: usize = 4;
 /// How the tables a probe runs on differ from the case's.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Tables {
-    /// The other table is the one the step starts from, for an expression that
-    /// a join's `right_on` holds, which reads that table's columns.
+    /// The other table is the one the step reads from, for an expression that a join's `right_on`
+    /// holds, which reads that table's columns.
     pub other_as_left: bool,
     /// A column of each of these classes stands in both tables, for a value of a
     /// dtype that the case's tables lack, named by
@@ -904,8 +902,8 @@ mod tests {
 
     #[test]
     fn a_group_by_key_that_holds_two_refusals_is_said_to_give_one_whichever_polars_names() {
-        // The year of a moment is out of range and the format of a moment with a time zone is
-        // refused: Polars names either, with the values of either row it meets first, so the
+        // The year of a `Datetime` is out of range and the format of a `Datetime` with a time zone
+        // is refused: Polars names either, with the values of either row it meets first, so the
         // engine and the asker are each run again and say the smallest of what they name.
         let case = Case::decode(
             br#"{"a":"Float64","b":"Float32","revision":1}
@@ -1144,7 +1142,7 @@ mod tests {
         }
     }
 
-    /// What the tables refuse of the case by a rule, which names it, and the place at which the
+    /// What the tables refuse of the case by a rule, which names it, and the location at which the
     /// asker, which the target asks of Polars apart from the engine, refuses it.
     fn refused_by(case: &Case) -> (&'static str, Option<Place>) {
         let Verdict::Refuses(refused) = predict(case).verdict else {
@@ -1168,8 +1166,8 @@ mod tests {
 
     #[test]
     fn the_asker_refuses_a_pattern_a_duration_and_a_time_zone_that_are_none_at_their_parameter() {
-        // Polars refuses a pattern only when the rows run, and panics on some durations, so the
-        // asker asks them of Polars before it builds the step, as the engine does.
+        // Polars refuses a pattern only at execution, and panics on some durations, so the asker
+        // asks them of Polars before it builds the step, as the engine does.
         let (rule, place) = refused_by(&selecting(
             "String",
             r#"{"entry":"Expr.str.contains","arguments":{"pattern":{"pattern":"(Comp"}}}"#,
@@ -1222,7 +1220,7 @@ mod tests {
 
     #[test]
     fn a_separator_that_is_plain_text_by_the_flag_is_allowed_by_the_engine_and_the_asker() {
-        // `(` is no regular expression, and `literal` makes it text.
+        // `(` is no regular expression, and `literal` makes it a literal string.
         let case = splitting_by_a_bracket(r#","literal":{"flag":true}"#);
         assert_eq!(predict(&case).verdict, Verdict::Allows);
         let observed = observe_checked(&case);
@@ -1241,20 +1239,20 @@ mod tests {
     #[test]
     fn a_separator_is_plain_text_by_the_default_of_literal_and_a_pattern_refused_at_it_where_it_is_false()
      {
-        // The default of `literal` of `split` is plain text, so `(` is a separator like another,
-        // and the engine and the asker allow it.
+        // The default of `literal` of `split` is a literal string, so `(` is a separator like
+        // another, and the engine and the asker allow it.
         let default = splitting_by_a_bracket("");
         assert_eq!(predict(&default).verdict, Verdict::Allows);
         let observed = observe_checked(&default);
         assert_eq!((&observed.refusal, &observed.drift), (&None, &None));
-        // Where the flag is false it is a pattern, which `(` is not, and both refuse it at `by`.
+        // Where `literal` is false it is a pattern, which `(` is not, and both refuse it at `by`.
         let pattern = splitting_by_a_bracket(r#","literal":{"flag":false}"#);
         let (rule, place) = refused_by(&pattern);
         assert_eq!(rule, "pattern-is-valid");
         assert!(parameter(&place, "by"), "{place:?}");
     }
 
-    /// The case of `dt.truncate` by the text `every` of a column `a` of `receiver`.
+    /// The case of `dt.truncate` by the string `every` of a column `a` of `receiver`.
     fn truncating(receiver: &str, every: &str) -> Case {
         selecting(
             receiver,
@@ -1266,22 +1264,23 @@ mod tests {
 
     #[test]
     fn a_duration_is_asked_for_the_moment_it_is_given_to_by_the_asker_as_by_the_engine() {
-        // Polars cuts a date by whole days only, and a moment in a zone by no length of days and
-        // hours together, where a moment with no zone takes both: what the asker refuses of a
-        // duration depends on the dtype of the value before the call, as the engine's does.
+        // Polars truncates a `Date` by whole days only, and a `Datetime` with a time zone by no
+        // duration of days and hours together, where a `Datetime` with no time zone takes both:
+        // what the asker refuses of a duration depends on the dtype of the value before the call,
+        // as the engine's does.
         let (rule, place) = refused_by(&truncating("Date", "2d12h"));
         assert_eq!(rule, "duration-is-valid");
         assert!(parameter(&place, "every"), "{place:?}");
-        // A date in a zone is a moment made of parts, as `polars.datetime` makes one.
+        // A date in a time zone is a `Datetime` made of parts, as `polars.datetime` makes one.
         let (rule, place) = refused_by(&kept(
             "fixed-a-length-of-days-and-hours-for-a-moment-in-a-zone.case",
         ));
         assert_eq!(rule, "duration-is-valid");
         assert!(parameter(&place, "every"), "{place:?}");
-        // A moment with no zone takes it, so the step is one the walk allows, and the engine and
-        // the asker agree. A moment chosen for the asker by the dtype where the duration is read
-        // could not be told from the engine's by a step the walk allows, but by this one: a date
-        // would refuse it.
+        // A `Datetime` with no time zone takes it, so the step is one the walk allows, and the
+        // engine and the asker agree. A `Datetime` chosen for the asker by the dtype where the
+        // duration is parsed could not be told from the engine's by a step the walk allows, but by
+        // this one: a date would refuse it.
         let plain = truncating("Datetime(us)", "2d12h");
         assert_eq!(predict(&plain).verdict, Verdict::Allows);
         let observed = observe_checked(&plain);
