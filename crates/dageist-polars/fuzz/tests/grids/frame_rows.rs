@@ -806,9 +806,9 @@ fn the_literal_indices_of_a_gather_are_what_polars_says() {
     gather_places_verdicts().assert_agree(&known_gather_places(), 1_000);
 }
 
-/// An expression of integers that tells apart what the indices are made of: the columns that are in
-/// the rows and past them, one value and the first rows of them, a sum, a column that is made, and
-/// several columns.
+/// An expression of integers that tells apart what the indices are made of: the columns of indices
+/// in bounds and out of bounds, one value and the first rows of them, a sum, a column that is made,
+/// and several columns.
 fn index_expressions() -> Vec<(&'static str, Value, Option<Expr>)> {
     let n = || col("n");
     let m = || col("m");

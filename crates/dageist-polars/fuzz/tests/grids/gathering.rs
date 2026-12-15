@@ -34,7 +34,7 @@
 //! - arrays and lists of datetimes, durations and decimals, of time zones and of precisions that
 //!   differ, and of those that nest one in another, gathered by `concat_list` and `concat_arr`
 //!   beside one another: the time unit, the time zone and the precision are read at every depth;
-//! - arrays of widths that differ, one to five, beside arrays of other element dtypes, a list and a
+//! - arrays of widths that differ, one to five, beside arrays of other inner dtypes, a list and a
 //!   null: `concat_arr` gives an array as wide as all of them together;
 //! - three expressions, and a call of more, each a column of a class of each kind, and a call of
 //!   more whose datetimes, durations and decimals are of different time units, time zones and

@@ -272,7 +272,8 @@ struct Point {
     /// The select that follows the step, which a cell asks of instead of the step itself: the call
     /// it makes of the column, or `None` for the column alone.
     then: Option<Option<&'static str>>,
-    /// The engine the rows run in, where the cell says: the one Polars picks otherwise.
+    /// The engine of Polars the query is executed in, where the cell says: the one Polars picks
+    /// otherwise.
     engine: Option<Engine>,
     /// What `fill_null` is given as its `value`, where the cell says which Python type it is.
     filler: Option<Filler>,

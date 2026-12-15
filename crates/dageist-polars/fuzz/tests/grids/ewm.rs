@@ -587,8 +587,7 @@ fn places_grid() -> Verdicts<Outcome> {
 }
 
 /// The grid of every context, over every receiver and each method of `_by` with its half-life,
-/// given
-/// a key of one class.
+/// given a key of one class.
 fn by_places_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("ewm-by-places")

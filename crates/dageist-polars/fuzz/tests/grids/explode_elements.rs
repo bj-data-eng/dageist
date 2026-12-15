@@ -855,9 +855,9 @@ pub(super) fn planned_dtype(case: &Case) -> Option<String> {
     }
 }
 
-/// Where the dtype of the first column execution of the select gives, on the table of three rows
-/// and on the empty table, in the engine the cell asks, is not the dtype Polars resolves for it at
-/// schema resolution: the words of how.
+/// Where the dtype of the first column that execution of the select gives, on the table of three
+/// rows and on the empty table, in the engine the cell asks, is not the dtype Polars resolves for
+/// it at schema resolution: the words of how.
 pub(super) fn rows_dtype_differ_from_the_plan(case: &Case, engine: Engine) -> Option<String> {
     let planned = planned_dtype(case)?;
     let step = &case.document.steps()[0];

@@ -778,9 +778,9 @@ fn given_known() -> Vec<Known<Kind>> {
              integer and a duration (2d) where it is a date or a datetime, and the filler gives \
              every call the duration 1d; a literal beside an operand is an integer literal without \
              an explicit dtype, which Polars infers as `Int32` and refuses the duration beside, \
-             where the walk leaves the dtype of such a key not known and does not tell the \
-             window's dtype from it, as it does for a key that is a column of a known class, which \
-             the grids of the rolling methods hold (#374)",
+             where the walk leaves the dtype of such a key not known and does not tell from it \
+             whether the window is a count of rows or a duration, as it does for a key that is a \
+             column of a known class, which the grids of the rolling methods hold (#374)",
         )
         .saying("duration must be a parsed integer"),
         Known::new(
@@ -793,9 +793,9 @@ fn given_known() -> Vec<Known<Kind>> {
              integer and a duration (2d) where it is a date or a datetime, and the filler gives \
              every call the duration 1d; the receiver, a literal beside an operand, is an integer \
              literal without an explicit dtype, whose dtype the walk leaves not known (#227) and \
-             does not reach the check of the arguments of a call beside, the window's dtype of a \
-             key that is a column of a known class included, which the grids of the rolling \
-             methods hold beside a receiver of a known dtype",
+             does not reach the check of the arguments of a call beside, whether the window of a \
+             key that is a column of a known class is a count of rows or a duration included, \
+             which the grids of the rolling methods hold beside a receiver of a known dtype",
         )
         .saying("duration must be a parsed integer"),
         Known::new(

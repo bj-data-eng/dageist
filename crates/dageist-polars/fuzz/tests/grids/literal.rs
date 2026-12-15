@@ -286,7 +286,7 @@ fn slice_with_default_length_or_offset_one() -> Verdicts<dageist_polars_fuzz::ju
 /// The parameters that are a count or a length, which Polars reads at execution.
 fn counts() -> Choices<Param> {
     axes::literal_parameters("parameter").keep_unless(|_, param| {
-        (!param.role().is_a_count()).then(|| "Polars reads it before the rows run".to_owned())
+        (!param.role().is_a_count()).then(|| "Polars reads it before execution".to_owned())
     })
 }
 
@@ -746,8 +746,8 @@ fn known_integers() -> Vec<Known<Kind>> {
              every call the duration 1d and, for the column of integers, an integer literal \
              without an explicit dtype as the key, which Polars infers as `Int32` and refuses the \
              duration beside; the walk leaves the dtype of such a key not known and does not tell \
-             the window's dtype from it, as it does for a key that is a column of a known class, \
-             which the grids of the rolling methods hold (#374)",
+             from it whether the window is a count of rows or a duration, as it does for a key \
+             that is a column of a known class, which the grids of the rolling methods hold (#374)",
         )
         .saying("duration must be a parsed integer"),
         Known::new(

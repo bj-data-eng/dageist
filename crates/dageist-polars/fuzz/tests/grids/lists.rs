@@ -278,7 +278,7 @@ fn inputs() -> Inputs {
     inputs
 }
 
-/// The element dtypes under the second level.
+/// The inner dtypes under the second level.
 const DEPTH_TWO_ELEMENTS: [Inner; 4] = [Inner::Null, Inner::Date, Inner::String, Inner::Int64];
 
 /// The name of the column of two levels of `prefix` over the element `element`.
@@ -287,7 +287,7 @@ fn depth_two_name(prefix: &str, element: Inner) -> String {
 }
 
 /// The columns of lists of lists, of lists of arrays, of lists of structs and of arrays of lists of
-/// each element dtype, where Polars builds them: a row holds one inner list, array or struct.
+/// each inner dtype, where Polars builds them: a row holds one inner list, array or struct.
 fn depth_two_columns() -> Vec<Column> {
     let mut columns = Vec::new();
     for element in DEPTH_TWO_ELEMENTS {
@@ -714,7 +714,7 @@ fn ask(case: &Case) -> Result<Found, String> {
     let (value, path) = case.document();
     let document = Document::read(&document(vec![value]), asked_policy())
         .map_err(|error| format!("unreadable: {error}"))?;
-    // A panic of Polars' is a refusal where the rows run, as the tables count it.
+    // A panic of Polars' is a refusal at execution, as the tables count it.
     let (report, panicked) = match panics::watch(|| {
         with_engine(|context| {
             document.run_on(
@@ -2787,7 +2787,7 @@ fn calls_among(wanted: impl Fn(&str) -> bool) -> Choices<ValueCall> {
     })
 }
 
-/// The columns of arrays, of every element dtype and of every width the sample holds, which the
+/// The columns of arrays, of every inner dtype and of every width the sample holds, which the
 /// grids of the slices and of the index `get` reads are asked of: a list or a struct is no array,
 /// and every method of the `arr` namespace refuses it, which the grid of the methods holds.
 fn array_columns() -> Choices<Held> {
@@ -2836,8 +2836,8 @@ fn few_arrays() -> Choices<Held> {
 /// The receivers of the grids of the slices of an array that make an array: the column, one value
 /// of it, and its first row. The rows of the column hold a null, which Polars makes the array of
 /// the slice from with a panic, and the one value of a table with no rows is a null too, so the
-/// first row is the receiver whose rows run on both tables: the walk's width and dtype are held to
-/// the rows there. The schema holds the width on every receiver; a rule that sees only the rows, as
+/// first row is the receiver executed on both tables: the walk's width and dtype are held to the
+/// rows there. The schema holds the width on every receiver; a rule that sees only the rows, as
 /// `array-cut-keeps-its-dtype` does, is held on a slice of one value or more only on the first row.
 const CUT_RECEIVERS: [Receiver; 3] = [Receiver::Column, Receiver::OneValue, Receiver::FirstRow];
 

@@ -15,7 +15,7 @@
 //! What the grids cross:
 //!
 //! - the receiver and the other list, each a column of every class and dtype of the world, lists
-//!   and arrays of every element dtype included: every class beside every class;
+//!   and arrays of every inner dtype included: every class beside every class;
 //! - the other expression in every form: a column, one value of it, its first row, a literal and a
 //!   typed null of the class, a numeric literal at the edges of the integers and of the floats
 //!   given each dtype or no explicit dtype, and a null given each dtype or no explicit dtype,

@@ -187,8 +187,7 @@ impl Cells {
         let (sender, lines) = channel();
         std::thread::spawn(move || {
             // Bytes, not a string: a line that is no valid UTF-8 is read as far as it goes, and the
-            // thread
-            // ends only where the output does.
+            // thread ends only where the output does.
             let mut reader = BufReader::new(output);
             let mut bytes = Vec::new();
             loop {

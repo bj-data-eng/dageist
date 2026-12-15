@@ -16,7 +16,7 @@
 //!   every class, followed by every call, and fixed expressions with explicit arguments,
 //!   conditional branches and longer expressions. Each is given once and twice, with a separate
 //!   control for an empty having;
-//! - no key or no aggregate, and method chains that do not end in one finishing call.
+//! - no key or no aggregate, and group bys whose calls do not end in one finishing call.
 //!
 //! A run judges every choice of every axis; what one leaves out it names, with why. A quick run
 //! keeps one call of each family and behaviour the tables measure, and one class of each kind
@@ -64,7 +64,7 @@ fn question() -> Question {
 
 const NESTED: [&str; 3] = ["List(", "Array(", "Struct("];
 
-/// Match a call on its own or as part of the label of a method chain or a pair of keys.
+/// Match a call on its own or as part of the label of an expression or a pair of keys.
 fn methods(axis: &'static str, entries: &[&str]) -> Pattern {
     if axis == "form" {
         let labels = entries
@@ -114,9 +114,9 @@ fn known_a_window_of_time_beside_a_whole_number_key(axis: &'static str) -> Known
          integer and a duration (2d) where it is a date or a datetime, and the filler gives every \
          call the duration 1d and, for these classes, an integer literal without an explicit dtype \
          as the key, which Polars infers as `Int32` and refuses the duration beside; the walk \
-         leaves the dtype of such a key not known and does not tell the window's dtype from it, as \
-         it does for a key that is a column of a known class, which the grids of the rolling \
-         methods hold (#374)",
+         leaves the dtype of such a key not known and does not tell from it whether the window is \
+         a count of rows or a duration, as it does for a key that is a column of a known class, \
+         which the grids of the rolling methods hold (#374)",
     )
     .saying("duration must be a parsed integer")
 }
@@ -653,10 +653,10 @@ fn known_nested_values(axis: &'static str) -> Vec<Known<Kind>> {
             Pattern::new().contains_one_of(axis, ["list.diff"]),
             "`diff` of a column of lists that are all null, as one chunk of the table's rows can \
              be, gives lists of Null where the schema says lists of the inner dtype, and a key \
-             made of it fails Polars' own check of the planned dtype, a `debug_assert!` in \
-             `polars-expr/src/hash_keys.rs`, which fires only in a build with debug assertions, as \
-             this one is, and a release build does not check: the data decide it, as the rows of a \
-             pivot's aggregate do",
+             made of it fails Polars' own check of the resolved schema's dtype, a `debug_assert!` \
+             in `polars-expr/src/hash_keys.rs`, which fires only in a build with debug assertions, \
+             as this one is, and a release build does not check: the data decide it, as the rows \
+             of a pivot's aggregate do",
         )
         .saying("df.columns().iter().zip(self.schema.iter_values())")
         .shared(),
@@ -674,9 +674,9 @@ fn known_nested_values(axis: &'static str) -> Vec<Known<Kind>> {
             Pattern::new().contains_one_of(axis, ["list.concat"]),
             "`concat` of a column and a numeric literal without an explicit dtype resolves to \
              lists of the column's dtype, where the result of execution holds the supertype with \
-             the number's, and a key made of it fails Polars' own check of the planned dtype, the \
-             `debug_assert!` of `polars-expr/src/hash_keys.rs`, which fires only in a build with \
-             debug assertions, as this one is: a Polars bug candidate, #292",
+             the number's, and a key made of it fails Polars' own check of the resolved schema's \
+             dtype, the `debug_assert!` of `polars-expr/src/hash_keys.rs`, which fires only in a \
+             build with debug assertions, as this one is: a Polars bug candidate, #292",
         )
         .saying("df.columns().iter().zip(self.schema.iter_values())")
         .shared(),
@@ -1656,7 +1656,7 @@ fn a_having_predicate_of_every_class_is_what_polars_says() {
 }
 
 // ---------------------------------------------------------------------------
-// No key, no aggregate, and method chains that are not well formed
+// No key, no aggregate, and group bys whose calls are not well formed
 
 #[derive(Default)]
 struct Bare {
@@ -1773,8 +1773,8 @@ fn a_method_chain_that_does_not_end_in_one_finishing_call_is_refused_before_pola
                     "agg, tail",
                 ],
             ),
-            "the document refuses a method chain that does not end in exactly one finishing call, \
-             with the reason, before Polars is asked",
+            "the document refuses a group by whose calls do not end in exactly one finishing \
+             call, with the reason, before Polars is asked",
         )
         .saying("not a document"),
         Known::new(
