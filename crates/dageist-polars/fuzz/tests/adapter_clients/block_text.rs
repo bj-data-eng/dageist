@@ -52,7 +52,7 @@ fn preview_of(frame: &DataFrame) -> Vec<(String, Vec<Option<String>>)> {
 }
 
 #[test]
-fn a_cell_of_every_dtype_class_parses_as_the_preview_writes_it() {
+fn a_cell_of_every_dtype_class_is_written_in_a_block_as_the_preview_writes_it() {
     let folder = Folder::new("preview");
     write_table(&folder);
     // What the preview works on is what Parquet gives back, so a dtype that

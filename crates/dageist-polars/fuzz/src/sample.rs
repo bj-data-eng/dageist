@@ -1057,7 +1057,7 @@ mod tests {
     }
 
     #[test]
-    fn a_with_replacement_given_as_an_expression_is_parsed_as_set() {
+    fn a_with_replacement_given_as_an_expression_is_taken_as_set() {
         let flag_as_literal = |set: bool| {
             chain(
                 call("polars.lit", json!({ "value": doc::flag(set) })),
@@ -1069,7 +1069,7 @@ mod tests {
                 let arguments = json!({ "n": whole(17), "with_replacement": flag });
                 held(&sampled(entry, arguments), &three())
             };
-            // An expression that happens to be false is read as set, so the size is held; only the
+            // An expression that happens to be false is taken as set, so the size is held; only the
             // literal `false` says that the sample does not replace.
             assert!(given(flag_as_literal(false)), "{entry}");
             assert!(!(given(doc::flag(false))), "{entry}");
