@@ -120,8 +120,8 @@ pub enum Limit {
     ///   does, and of the string of a count or an index, made by a fill with a string literal after
     ///   the call that counts, or of the numbers of a group cast or filled to a string by the first
     ///   call, which a fill, a reverse, a sort, a drop of the nulls, a running maximum or minimum
-    ///   or one value picked may follow, and which cast to the numbers, or of the values of a
-    ///   group formatted by a first call with a format of digits alone, as the year, which cast to
+    ///   or one value picked may follow, and which cast to the numbers, or of the values of a group
+    ///   formatted by a first call with a format of digits alone, as the year, which cast to
     ///   numbers, or of what a column of the dtype Null is compared or calculated with, which stays
     ///   null.
     ///
