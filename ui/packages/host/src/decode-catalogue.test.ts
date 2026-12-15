@@ -88,14 +88,14 @@ describe('the catalogue the host sends', () => {
       grouped: null,
       family: 'rows',
       name: 'shift',
-      hint: 'value n rows earlier',
+      hint: 'values shifted by n indices',
       head: null,
       lazy: true,
       parameters: [
         {
           name: 'n',
           shown: 'n',
-          hint: 'rows',
+          hint: 'number of indices to shift forward; negative shifts the other way',
           kind: { kind: 'expression' },
           shape: { shape: 'one' },
           default: { kind: 'integer', value: 1 },
@@ -106,7 +106,7 @@ describe('the catalogue the host sends', () => {
         {
           name: 'fill_value',
           shown: 'fill_value',
-          hint: 'fill with',
+          hint: 'value to fill the resulting nulls with',
           kind: { kind: 'expression' },
           shape: { shape: 'one' },
           default: { kind: 'none' },

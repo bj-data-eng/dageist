@@ -144,7 +144,7 @@ describe('the methods the engine offers after a timestamp', () => {
       'unique_counts',
       'value_counts',
     ]);
-    expect(offerNamed('shift')?.hint).toBe('value n rows earlier');
+    expect(offerNamed('shift')?.hint).toBe('values shifted by n indices');
   });
 
   it('are refused with the engine’s reason, which says who refused', () => {
