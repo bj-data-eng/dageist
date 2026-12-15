@@ -30,7 +30,7 @@ fn readings(text: &str, typed: Typed) -> Vec<Result<(Literal, Option<&'static st
 }
 
 #[test]
-fn a_date_reads_as_polars_reads_one_given_no_format_and_is_written_as_the_day() {
+fn a_date_parses_as_polars_parses_one_given_no_format_and_is_written_as_the_day() {
     let date = Typed::Value(ValueType::Date);
     let day = |value: &str| Ok((Literal::String(value.to_owned()), Some("Date")));
     // Year, month, day with each separator Polars lists, and day, month, year.
@@ -67,7 +67,7 @@ fn a_string_that_is_no_date_to_polars_is_refused_with_its_reason() {
 }
 
 #[test]
-fn a_date_is_read_as_polars_reads_it_when_it_runs_a_string() {
+fn a_date_is_parsed_as_polars_parses_it_from_a_string_column() {
     // The same strings given to `str.to_date` as a column executed by Polars: it parses exactly
     // those that the typed string is read as.
     let options = || StrptimeOptions::default();
@@ -95,7 +95,7 @@ fn a_date_is_read_as_polars_reads_it_when_it_runs_a_string() {
 }
 
 #[test]
-fn a_duration_reads_as_polars_reads_a_duration_string() {
+fn a_duration_parses_as_polars_parses_a_duration_string() {
     let duration = Typed::Duration;
     let kept = |value: &str| Ok((Literal::String(value.to_owned()), None));
     // Whole amounts of units one after another, each of the units Polars lists, a sign in front.
@@ -131,7 +131,7 @@ fn an_amount_too_large_for_polars_to_hold_is_no_duration_and_does_not_stop_the_e
 }
 
 #[test]
-fn a_duration_is_read_as_polars_reads_the_string_given_to_offset_by() {
+fn a_duration_is_parsed_as_polars_parses_the_string_given_to_offset_by() {
     // The strings a person types as a duration, given to `dt.offset_by` as a literal and executed
     // on a timestamp: Polars accepts those that are read as durations and refuses the rest.
     for typed in [
@@ -241,7 +241,7 @@ fn an_amount_that_does_not_fit_in_nanoseconds_is_no_duration_whatever_the_build(
 }
 
 #[test]
-fn a_duration_that_is_read_converts_to_nanoseconds_in_both_counts_without_overflowing() {
+fn a_duration_that_is_parsed_converts_to_nanoseconds_in_both_counts_without_overflowing() {
     // What Polars does with a duration it has parsed: its length, and the longest it may be. Both
     // are unchecked, so a build with overflow checks panics where a duration does not fit; each
     // duration that is read here, at the limits, converts.

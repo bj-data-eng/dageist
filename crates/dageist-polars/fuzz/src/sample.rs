@@ -864,7 +864,7 @@ mod tests {
     }
 
     #[test]
-    fn an_entry_written_with_an_escape_is_read_as_the_sample_it_names() {
+    fn an_entry_written_with_an_escape_is_parsed_as_the_sample_it_names() {
         // `\u0061` is an `a`: the text parses, and the entry is `Expr.sample`.
         let escaped = |n: i64| {
             sampled("Expr.sample", replacing(json!({ "n": whole(n) })))
@@ -1057,7 +1057,7 @@ mod tests {
     }
 
     #[test]
-    fn a_with_replacement_given_as_an_expression_is_read_as_set() {
+    fn a_with_replacement_given_as_an_expression_is_parsed_as_set() {
         let flag_as_literal = |set: bool| {
             chain(
                 call("polars.lit", json!({ "value": doc::flag(set) })),
