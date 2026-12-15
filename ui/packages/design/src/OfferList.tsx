@@ -265,7 +265,11 @@ export function OfferList({
               })}
             </section>
           ))}
-          {shown.length === 0 && <div className="dg-nothing">Nothing by that name.</div>}
+          {shown.length === 0 && (
+            <div className="dg-nothing">
+              {typed.trim() === '' ? 'No entries' : `No matches for “${typed.trim()}”`}
+            </div>
+          )}
         </div>
       )}
       {actions.length > 0 && (
