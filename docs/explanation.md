@@ -3750,7 +3750,7 @@ expression stands there as Polars evaluates it in a group by, and not as it does
 expression that aggregates, such as `col("a").sum()` or `len()`, gives one value for each group. One that
 does not, such as `col("a")` or `col("a") + 1`, gives the values of the group, a list for each group,
 as Polars does: the step's report gives its dtype as a `List` of what it gives in a select, and the
-hint of `agg` says that a chain that does not aggregate gives a list for each group. The shape the walk follows through the chain
+hint of `agg` says that an expression that is not an aggregation gives a `List` for each group. The shape the walk follows through the chain
 is the one it follows in a select, one value or as many as the rows, so the tables' lines for the
 contexts say what Polars accepts there and what each method gives for one value or for many, and
 a chain that ends in many values ends as a list. The report of an expression in these contexts is
