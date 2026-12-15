@@ -27,7 +27,7 @@ fn result_of(verdict: &Verdict) -> Option<String> {
 }
 
 #[test]
-fn a_split_gives_many_lists_of_text_and_a_join_gives_one_text() {
+fn a_split_gives_many_lists_of_strings_and_a_join_gives_one_string() {
     let place = select_after(Representative::String);
     let split = offer(
         entry("Expr.str.split"),
@@ -54,7 +54,7 @@ fn a_split_gives_many_lists_of_text_and_a_join_gives_one_text() {
 }
 
 #[test]
-fn a_split_is_offered_by_a_pattern_and_by_text_and_with_either_flag_beside_them() {
+fn a_split_is_offered_by_a_pattern_and_by_a_literal_string_and_with_either_boolean_beside_them() {
     assert!(options(entry("Expr.str.split"), &[("literal", "true")]).is_ok());
     let by_a_pattern = options(entry("Expr.str.split"), &[("literal", "false")]);
     assert!(by_a_pattern.is_ok(), "{by_a_pattern:?}");
@@ -69,7 +69,7 @@ fn a_split_is_offered_by_a_pattern_and_by_text_and_with_either_flag_beside_them(
 }
 
 #[test]
-fn text_a_join_makes_may_stand_in_a_select_beside_a_column_and_not_as_a_joins_own_key() {
+fn a_string_a_join_makes_may_stand_in_a_select_beside_a_column_and_not_as_a_joins_own_key() {
     let key = offer(
         entry("Expr.str.join"),
         &at(
@@ -111,7 +111,7 @@ fn given_a_literal(id: &str, parameter: &'static str, literal: Literal) -> Optio
 }
 
 #[test]
-fn a_whole_number_typed_as_a_count_is_that_dtype_and_text_is_what_the_call_gives() {
+fn an_integer_literal_given_as_a_count_is_that_dtype_and_a_string_is_what_the_call_gives() {
     for (id, parameter) in [
         ("Expr.str.head", "n"),
         ("Expr.str.tail", "n"),
@@ -128,7 +128,7 @@ fn a_whole_number_typed_as_a_count_is_that_dtype_and_text_is_what_the_call_gives
 }
 
 #[test]
-fn a_call_whose_pattern_names_the_fields_it_gives_gives_nothing_until_it_is_told_the_pattern() {
+fn a_call_whose_pattern_names_the_fields_it_gives_gives_no_dtype_until_it_is_told_the_pattern() {
     let place = select_after(Representative::String);
     let told = |pattern: &'static str| {
         offer(
@@ -197,7 +197,7 @@ fn the_options_of_the_methods_that_take_a_pattern_are_free_beside_each_other() {
 }
 
 #[test]
-fn a_whole_number_read_of_text_is_refused_for_a_dtype_that_is_no_whole_number() {
+fn an_integer_parsed_from_a_string_is_refused_for_a_dtype_that_is_no_integer() {
     let place = select_after(Representative::String);
     for word in ["Boolean", "Date", "Float64", "String"] {
         let verdict = offer(

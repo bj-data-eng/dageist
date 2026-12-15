@@ -37,7 +37,7 @@ fn float(value: f64) -> Result<(Literal, Option<&'static str>), Unread> {
 }
 
 #[test]
-fn a_number_typed_into_an_expression_reads_as_the_document_writes_it_and_as_text() {
+fn a_number_entered_for_an_expression_reads_as_the_document_writes_it_and_as_a_string() {
     // An integer is the narrowest integer dtype it fits, a number with a decimal point or an
     // exponent is a float, and the string itself is always a reading.
     for (typed, number) in [
@@ -60,7 +60,7 @@ fn a_number_typed_into_an_expression_reads_as_the_document_writes_it_and_as_text
 }
 
 #[test]
-fn white_space_around_a_number_is_not_part_of_it_and_the_text_is_kept_as_typed() {
+fn white_space_around_a_number_is_not_part_of_it_and_the_string_is_kept_as_entered() {
     assert_eq!(
         readings(" 5\t", Typed::Expression),
         [integer(5, "Int32"), text(" 5\t")]
@@ -68,7 +68,7 @@ fn white_space_around_a_number_is_not_part_of_it_and_the_text_is_kept_as_typed()
 }
 
 #[test]
-fn what_json_does_not_write_as_a_number_is_only_text() {
+fn what_json_does_not_write_as_a_number_is_only_a_string() {
     // A leading zero, a plus, a bare fractional part or exponent, more than one number, and
     // what is no number at all.
     for typed in [
@@ -84,7 +84,7 @@ fn what_json_does_not_write_as_a_number_is_only_text() {
 }
 
 #[test]
-fn a_whole_number_past_what_a_json_number_carries_exactly_reads_as_a_number_with_a_fraction() {
+fn an_integer_beyond_what_a_json_number_carries_exactly_reads_as_a_float() {
     // 2^53 - 1 is the largest integer every one of whose predecessors an f64 holds.
     assert_eq!(
         readings("9007199254740991", Typed::Expression)[0],
@@ -106,7 +106,7 @@ fn a_whole_number_past_what_a_json_number_carries_exactly_reads_as_a_number_with
 }
 
 #[test]
-fn nothing_typed_reads_as_nothing() {
+fn an_empty_string_reads_as_no_value() {
     for typed in [
         Typed::Expression,
         Typed::Value(ValueType::Integer),
@@ -123,7 +123,7 @@ fn nothing_typed_reads_as_nothing() {
 }
 
 #[test]
-fn a_slot_that_takes_a_whole_number_reads_one_and_says_why_it_is_not() {
+fn a_parameter_that_takes_an_integer_reads_one_and_says_why_it_is_not() {
     let whole = Typed::Value(ValueType::Integer);
     assert_eq!(readings("12", whole), [integer(12, "Int32")]);
     assert_eq!(
@@ -145,7 +145,7 @@ fn a_slot_that_takes_a_whole_number_reads_one_and_says_why_it_is_not() {
 }
 
 #[test]
-fn a_slot_that_takes_a_number_with_a_fraction_reads_a_whole_number_as_one() {
+fn a_parameter_that_takes_a_float_reads_an_integer_as_one() {
     let number = Typed::Value(ValueType::Float);
     assert_eq!(readings("2", number), [float(2.0)]);
     assert_eq!(readings("2.5", number), [float(2.5)]);
@@ -155,7 +155,7 @@ fn a_slot_that_takes_a_number_with_a_fraction_reads_a_whole_number_as_one() {
 }
 
 #[test]
-fn a_slot_that_takes_a_number_or_text_reads_a_number_and_then_text() {
+fn an_expression_that_takes_a_number_or_a_string_reads_a_number_and_then_a_string() {
     assert_eq!(
         readings("7", Typed::Value(ValueType::Any)),
         [integer(7, "Int32"), text("7")]
@@ -167,7 +167,7 @@ fn a_slot_that_takes_a_number_or_text_reads_a_number_and_then_text() {
 }
 
 #[test]
-fn a_slot_that_takes_text_reads_it_as_it_is_even_if_it_is_a_number() {
+fn a_parameter_that_takes_a_string_reads_it_as_it_is_even_if_it_is_a_number() {
     assert_eq!(readings("7", Typed::Value(ValueType::String)), [text("7")]);
     assert_eq!(
         readings("  two words ", Typed::Value(ValueType::String)),
@@ -176,7 +176,7 @@ fn a_slot_that_takes_text_reads_it_as_it_is_even_if_it_is_a_number() {
 }
 
 #[test]
-fn a_path_is_text_that_has_no_dtype() {
+fn a_path_is_a_string_that_has_no_dtype() {
     assert_eq!(
         readings("data/documents.parquet", Typed::Path),
         [Ok((
@@ -187,7 +187,7 @@ fn a_path_is_text_that_has_no_dtype() {
 }
 
 #[test]
-fn a_pattern_is_read_as_typed_and_has_no_dtype_even_where_it_is_no_regular_expression_yet() {
+fn a_pattern_is_read_as_entered_and_has_no_dtype_even_where_it_is_no_regular_expression_yet() {
     // The parameter reads what is entered as the pattern it is. Whether it is a regular
     // expression is for the step to say where it is built: a Boolean may make it a literal
     // string, and a pattern entered halfway is the person's to finish.
@@ -201,7 +201,7 @@ fn a_pattern_is_read_as_typed_and_has_no_dtype_even_where_it_is_no_regular_expre
 }
 
 #[test]
-fn the_words_that_say_why_a_text_is_not_read_are_those_a_person_reads() {
+fn the_words_that_say_why_a_string_is_not_read_are_those_a_person_reads() {
     for (why, words) in [
         (Unread::NotANumber, "not an integer or a float"),
         (
@@ -226,7 +226,7 @@ fn the_words_that_say_why_a_text_is_not_read_are_those_a_person_reads() {
 }
 
 #[test]
-fn the_smallest_and_largest_whole_numbers_an_i64_holds_are_read_without_overflowing() {
+fn the_smallest_and_largest_integers_an_i64_holds_are_read_without_overflowing() {
     // 2^53 - 1 is the largest integer read as one, on either side of zero; the numbers
     // beyond it, up to and including the ends of an i64, read as the float nearest to them,
     // and a parameter that takes an integer refuses them.
@@ -286,7 +286,7 @@ fn list(
 }
 
 #[test]
-fn a_flag_typed_as_python_writes_it_reads_as_a_flag_and_as_text() {
+fn a_boolean_entered_as_python_writes_it_reads_as_a_boolean_and_as_a_string() {
     for (typed, value) in [("True", true), ("False", false), (" True\t", true)] {
         assert_eq!(
             readings(typed, Typed::Expression),
@@ -307,7 +307,7 @@ fn a_flag_typed_as_python_writes_it_reads_as_a_flag_and_as_text() {
 }
 
 #[test]
-fn a_word_that_python_does_not_write_as_a_flag_is_only_text() {
+fn a_word_that_python_does_not_write_as_a_boolean_is_only_a_string() {
     // The text form of a document reads these two words and no other case of them.
     for typed in [
         "true",
@@ -327,7 +327,7 @@ fn a_word_that_python_does_not_write_as_a_flag_is_only_text() {
 }
 
 #[test]
-fn a_slot_that_takes_one_kind_of_value_reads_no_flag() {
+fn a_parameter_that_takes_one_type_of_value_reads_no_boolean() {
     assert_eq!(
         readings("True", Typed::Value(ValueType::Integer)),
         [Err(Unread::NotANumber)]
@@ -339,7 +339,7 @@ fn a_slot_that_takes_one_kind_of_value_reads_no_flag() {
 }
 
 #[test]
-fn a_list_of_numbers_texts_and_flags_reads_as_the_list_python_makes_of_them_and_as_text() {
+fn a_list_of_numbers_strings_and_booleans_reads_as_the_list_python_makes_of_them_and_as_a_string() {
     let items = |written: &str| match readings(written, Typed::Expression)
         .into_iter()
         .next()
@@ -417,7 +417,7 @@ fn a_list_python_cannot_read_as_one_dtype_is_refused_with_its_words() {
 }
 
 #[test]
-fn what_is_in_square_brackets_but_no_list_of_numbers_texts_and_flags_is_only_text() {
+fn what_is_in_square_brackets_but_no_list_of_numbers_strings_and_booleans_is_only_a_string() {
     for typed in [
         "[1, 2",
         "1, 2]",
@@ -445,7 +445,7 @@ fn what_is_in_square_brackets_but_no_list_of_numbers_texts_and_flags_is_only_tex
 }
 
 #[test]
-fn only_a_slot_that_takes_a_list_reads_one() {
+fn only_an_argument_that_takes_a_list_reads_one() {
     let written = "[1, 2]";
     assert!(matches!(
         readings(written, Typed::Value(ValueType::AnyOrList))[0],
@@ -471,7 +471,7 @@ fn only_a_slot_that_takes_a_list_reads_one() {
 }
 
 #[test]
-fn a_flag_and_a_list_are_shown_as_python_writes_them() {
+fn a_boolean_and_a_list_are_shown_as_python_writes_them() {
     assert_eq!(Literal::Flag(true).shown(), "True");
     assert_eq!(Literal::Flag(false).shown(), "False");
     assert_eq!(
@@ -488,7 +488,7 @@ fn a_flag_and_a_list_are_shown_as_python_writes_them() {
 }
 
 #[test]
-fn a_flag_and_a_list_make_the_literal_a_document_holds_and_a_list_of_lists_is_refused() {
+fn a_boolean_and_a_list_make_the_literal_a_document_holds_and_a_list_of_lists_is_refused() {
     use crate::document::literal_expression;
     use dageist_engine_contract::Value;
 

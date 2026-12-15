@@ -95,7 +95,7 @@ fn a_cast_given_no_dtype_gives_no_dtype_and_is_not_known_to_end_a_predicate() {
 }
 
 #[test]
-fn a_conversion_to_a_dtype_no_class_stands_for_gives_no_dtype() {
+fn a_strict_replacement_to_a_dtype_no_class_stands_for_gives_no_dtype() {
     // What a strict replacement gives is the dtype it is told to return, where a class is the
     // dtype's: a word that is no class is a dtype the walk holds no class of, so it says no dtype
     // of the result.

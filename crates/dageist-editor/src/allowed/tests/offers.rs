@@ -96,7 +96,7 @@ fn giving(id: &str, place: &OfferPlace, dtype: Representative) -> Verdict {
 }
 
 #[test]
-fn a_start_given_the_dtype_of_its_column_gives_it() {
+fn a_column_or_a_literal_given_its_dtype_gives_it() {
     let start = OfferPlace::new(Context::step(Outer::Select), After::Start);
     let unknown = verdict("polars.col", &start, &[]);
     assert_eq!(result_of(&unknown).as_deref(), None);
@@ -134,7 +134,7 @@ fn a_column_that_is_not_boolean_cannot_end_a_filters_predicate() {
 }
 
 #[test]
-fn a_literal_of_text_cannot_end_a_conditions_predicate() {
+fn a_string_literal_cannot_end_a_conditions_predicate() {
     let start = OfferPlace::new(
         Context::inside(Outer::Select, Nested::ConditionPredicate),
         After::Start,
@@ -175,7 +175,7 @@ fn the_values_of_a_condition_that_ends_in_otherwise_give_the_dtype_it_is_told() 
 }
 
 #[test]
-fn a_start_whose_arguments_decide_whether_it_ends_is_not_known_until_its_dtype_is_given() {
+fn a_function_whose_arguments_decide_whether_it_ends_is_not_known_until_its_dtype_is_given() {
     let ends = |verdict: &Verdict| verdict.allowance().expect("offered").can_end().clone();
     // A predicate needs a Boolean, which the column's dtype decides.
     let filter = OfferPlace::new(Context::step(Outer::Filter), After::Start);
@@ -217,7 +217,7 @@ fn a_start_whose_arguments_decide_whether_it_ends_is_not_known_until_its_dtype_i
 }
 
 #[test]
-fn a_start_that_its_arguments_do_not_decide_ends_without_its_dtype() {
+fn a_function_that_its_arguments_do_not_decide_ends_without_its_dtype() {
     // Any column ends a select's item.
     let select = OfferPlace::new(Context::step(Outer::Select), After::Start);
     let offered = verdict("polars.col", &select, &[]);
@@ -401,7 +401,7 @@ fn and_and_or_are_offered_only_where_some_operand_is_allowed() {
 }
 
 #[test]
-fn a_condition_link_is_offered_only_where_the_condition_has_come_to() {
+fn a_condition_method_is_offered_only_where_the_condition_has_come_to() {
     let place = |state| OfferPlace::new(Context::step(Outer::Select), After::Condition(state));
     let allowed = |id: &str, state| verdict(id, &place(state), &[]).is_allowed();
     assert!(allowed("When.then", ConditionState::When));
@@ -447,7 +447,7 @@ fn two_arguments_that_give_different_results_leave_the_result_unknown() {
 }
 
 #[test]
-fn a_part_given_to_replace_is_refused_for_what_polars_says_of_the_call_that_has_it() {
+fn a_component_given_to_replace_is_refused_for_what_polars_says_of_the_call_that_has_it() {
     // Polars casts a component that `dt.replace` is given before it is combined with the value it
     // follows, so a string given a string as the month is refused for the cast, at execution,
     // where the call with no component is refused for the string, as no `Datetime`.
@@ -481,7 +481,7 @@ fn a_part_given_to_replace_is_refused_for_what_polars_says_of_the_call_that_has_
 }
 
 #[test]
-fn a_part_given_to_replace_beside_an_option_is_refused_as_converted_too() {
+fn a_component_given_to_replace_beside_an_option_is_refused_as_cast_too() {
     // The option is measured with the value it follows alone, which is refused as no `Datetime`;
     // the component it is given beside is cast first, which is what Polars says of the call.
     let chosen = Chosen::default()
@@ -546,7 +546,7 @@ fn is_in_is_offered_after_a_value_of_every_class_where_a_collection_fits_it() {
 }
 
 #[test]
-fn the_entries_a_place_offers_are_those_that_can_follow_what_it_has() {
+fn the_entries_an_offer_place_offers_are_those_that_can_follow_what_it_has() {
     let listed = offers(&select_after(Representative::Datetime));
     let allowed = |id: &str| {
         listed
@@ -585,7 +585,7 @@ fn the_entries_a_place_offers_are_those_that_can_follow_what_it_has() {
 }
 
 #[test]
-fn a_function_is_offered_to_hold_a_chain_where_it_takes_a_value_of_what_the_chain_has() {
+fn a_function_is_offered_to_wrap_an_expression_where_it_takes_a_value_of_what_the_expression_gives() {
     let chain = select_after(Representative::Int64);
     let wrapping = wraps(&chain);
     let found = |id: &str| {
@@ -611,7 +611,7 @@ fn a_function_is_offered_to_hold_a_chain_where_it_takes_a_value_of_what_the_chai
 }
 
 #[test]
-fn a_function_is_refused_where_the_chain_has_no_value_yet() {
+fn a_function_is_refused_where_the_expression_has_no_value_yet() {
     for chain in [
         OfferPlace::new(Context::step(Outer::Select), After::Start),
         OfferPlace::new(
@@ -630,7 +630,7 @@ fn a_function_is_refused_where_the_chain_has_no_value_yet() {
 }
 
 #[test]
-fn a_condition_holds_a_chain_as_its_test_only_where_the_chain_gives_a_boolean() {
+fn a_condition_holds_an_expression_as_its_predicate_only_where_the_expression_gives_a_boolean() {
     let number = wraps(&select_after(Representative::Int64));
     let boolean = wraps(&select_after(Representative::Boolean));
     let when = |offered: &[crate::allowed::Offer]| {

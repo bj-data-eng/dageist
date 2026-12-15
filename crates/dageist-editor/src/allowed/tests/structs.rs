@@ -93,7 +93,7 @@ fn the_same_calls_on_a_struct_whose_fields_are_known_are_decided() {
 }
 
 #[test]
-fn a_struct_that_keeps_its_unknown_fields_is_not_made_undecided_by_a_call_that_names_none() {
+fn a_struct_that_keeps_its_unknown_fields_is_not_made_undecided_by_a_call_that_names_no_field() {
     // `is_null` and `value_counts` read no name, so what they say does not wait for the fields.
     for id in ["Expr.is_null", "Expr.value_counts"] {
         let verdict = offer(entry(id), &after_a_struct(), &Chosen::default());
@@ -460,7 +460,7 @@ fn rle_gives_the_length_of_each_run_before_its_value_as_a_struct_of_the_count_th
 }
 
 #[test]
-fn the_value_of_a_run_is_of_the_dtype_in_full_only_where_the_chain_knows_it() {
+fn the_value_of_a_run_is_of_the_dtype_in_full_only_where_the_expression_knows_it() {
     use dageist_engine_contract::TimeUnit;
     // A `Datetime`'s time unit is told by the expression, or its dtype is not claimed, as the time
     // unit may be any.
@@ -506,7 +506,7 @@ fn the_value_of_a_run_is_of_the_dtype_in_full_only_where_the_chain_knows_it() {
 }
 
 #[test]
-fn the_value_of_a_run_is_the_struct_or_the_array_it_follows_where_the_chain_knows_it() {
+fn the_value_of_a_run_is_the_struct_or_the_array_it_follows_where_the_expression_knows_it() {
     let fields = xy();
     assert_eq!(
         rle_fields(

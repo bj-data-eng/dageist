@@ -5,7 +5,7 @@ use super::local::offer;
 use dageist_catalog::allowed::{Inner, Representative};
 
 #[test]
-fn a_method_that_depends_on_the_element_is_refused_by_a_rule_after_a_class_it_is_not_measured_on() {
+fn a_method_that_depends_on_the_inner_dtype_is_refused_by_a_rule_after_a_class_it_is_not_measured_on() {
     use crate::allowed::{After, Chosen, OfferPlace, Verdict};
     use dageist_catalog::allowed::table::{SENSITIVE, measured_classes};
     use dageist_catalog::allowed::{Context, Outer, Shape};

@@ -31,7 +31,7 @@ fn argument(id: &str, parameter: &'static str, receiver: Representative) -> Slot
 }
 
 #[test]
-fn a_typed_literal_fits_where_the_dtype_polars_gives_it_does() {
+fn a_literal_fits_where_the_dtype_polars_gives_it_does() {
     // `dt.offset_by` takes a duration written as a string: a number is no duration.
     let by = argument("Expr.dt.offset_by", "by", Representative::Datetime);
     let text = fit(&Candidate::Literal(Literal::String("1d".to_owned())), &by).expect("a class");
@@ -59,7 +59,7 @@ fn a_typed_literal_fits_where_the_dtype_polars_gives_it_does() {
 }
 
 #[test]
-fn a_field_and_an_input_fit_by_the_class_of_their_dtype() {
+fn a_column_and_an_input_fit_by_the_class_of_their_dtype() {
     let by = argument("Expr.dt.offset_by", "by", Representative::Datetime);
     let input = |dtype| Candidate::Input {
         dtype,
@@ -77,7 +77,7 @@ fn a_field_and_an_input_fit_by_the_class_of_their_dtype() {
 }
 
 #[test]
-fn a_candidate_as_a_start_is_judged_by_the_context_it_stands_in() {
+fn a_candidate_that_begins_an_expression_is_judged_by_the_context_it_stands_in() {
     let filter = Slot::new(Some(Context::step(Outer::Filter)), None).expect("a slot");
     // A column is offered as what a predicate begins with, and may end it only if it is a Boolean.
     let number = fit(&Candidate::Field(Representative::Int64), &filter).expect("a class");
@@ -137,7 +137,7 @@ fn a_candidate_that_stands_and_is_an_argument_must_fit_both() {
 }
 
 #[test]
-fn a_candidate_with_no_class_cannot_be_judged_and_no_slot_has_no_place() {
+fn a_candidate_with_no_class_cannot_be_judged_and_a_slot_needs_a_context_or_an_argument() {
     let rows = argument("Expr.shift", "n", Representative::Int64);
     assert_eq!(
         fit(&Candidate::Literal(Literal::Float(f64::NAN)), &rows).map(|found| found.dtype()),
@@ -152,7 +152,7 @@ fn a_candidate_with_no_class_cannot_be_judged_and_no_slot_has_no_place() {
 }
 
 #[test]
-fn a_method_starts_with_polars_default_when_the_tables_allow_it() {
+fn a_method_is_added_with_polars_default_when_the_tables_allow_it() {
     let place = OfferPlace::new(select(), after(Representative::Int64));
     // `shift(n=1)`: one row, an integer.
     let shift = default_argument(entry("Expr.shift"), &place).expect("a default");
@@ -192,7 +192,7 @@ fn the_options_of_an_entry_come_with_their_default_and_the_words_it_may_be_set_t
 }
 
 #[test]
-fn a_flag_that_changes_nothing_here_is_in_the_signature_and_is_not_offered() {
+fn a_boolean_without_effect_on_a_pattern_literal_is_in_the_signature_and_is_not_offered() {
     use dageist_catalog::Kind;
     let parameter_names = |id: &str| -> Vec<&'static str> {
         entry(id)
@@ -268,7 +268,7 @@ fn a_word_is_refused_for_the_reason_polars_gives_beside_the_options_already_chos
 }
 
 #[test]
-fn an_option_starts_with_the_first_word_that_differs_from_its_default_and_polars_allows() {
+fn an_option_is_set_to_the_first_word_that_differs_from_its_default_and_polars_allows() {
     let starters = |id: &str, chosen: &[(&str, &str)]| -> Vec<(String, Option<String>)> {
         option_offers(entry(id), chosen)
             .iter()
@@ -416,7 +416,7 @@ fn a_candidate_that_stands_and_is_an_argument_is_refused_where_either_refuses() 
 }
 
 #[test]
-fn a_candidate_that_stands_and_is_an_argument_may_end_as_the_expression_it_starts_may() {
+fn a_candidate_that_stands_and_is_an_argument_may_end_as_the_expression_it_begins_may() {
     // `shift`'s `n` stands in a select, where the call it is given to may end an expression, and
     // the `1.0` given to it also begins the expression in a filter's predicate, which may not end
     // as a number. Whether the candidate's own expression may end is that expression's to say,
@@ -487,7 +487,7 @@ fn a_candidate_fits_the_operand_of_and_and_or_only_where_some_operand_suits_the_
 }
 
 #[test]
-fn a_flag_has_the_class_boolean_and_a_list_has_the_class_python_types_it_as() {
+fn a_boolean_literal_has_the_class_boolean_and_a_list_has_the_class_python_types_it_as() {
     let other = argument("Expr.is_in", "other", Representative::Int64);
     let ints = Literal::List(vec![Literal::Integer(1), Literal::Integer(2)]);
     let found = fit(&Candidate::Literal(ints.clone()), &other).expect("a class");
