@@ -340,7 +340,7 @@ fn forms(name: &'static str) -> Choices<Given> {
         }
     }
     axis.leave_out(
-        "with_replacement given none, or either flag given a string",
+        "with_replacement given none, or either Boolean given a string",
         "Python refuses it with a TypeError before Polars is asked, as it refuses a flag that is no \
          Boolean for any method; shuffle given none is accepted and is its default, which the grid \
          of the flags crosses",
@@ -767,7 +767,7 @@ fn place_calls() -> Choices<Given> {
         )
 }
 
-/// The calls of the grid of the places that give no replacement: not set, as every call but the
+/// The calls of the grid of the contexts that give no replacement: not set, as every call but the
 /// last is.
 const PLACE_CALLS_WITHOUT_REPLACEMENT: [&str; 7] = [
     "sample()",
@@ -1029,7 +1029,7 @@ fn known_of_the_panics() -> Vec<Known<Kind>> {
     vec![Known::new(
         Kind::PolarsPanicked,
         Pattern::new().contains_one_of("size", ["=2147483647 as Date", "=2147483647.0 as Date"]),
-        "Polars panics where a `Date` typed in is past the dates it holds, when it formats the \
+        "Polars panics where a `Date` literal is past the dates it holds, when it formats the \
          expression as it refuses the count or the fraction that is one, in the in-memory engine for \
          `Expr.sample` and in both engines for `Expr.list.sample`, and refuses a `Date` within \
          them as it refuses any other count (#292)",
@@ -1086,7 +1086,7 @@ pub(super) fn known_a_sample_given_a_column(pattern: Pattern) -> Known<Kind> {
 }
 
 /// A sample of what is one value, a value typed in, the first value of a column or the first row,
-/// of a count that is a number typed in above 1 and no replacement, which Polars refuses whatever
+/// of a count that is a number literal above 1 and no replacement, which Polars refuses whatever
 /// the rows are, where the walk knows the count of what the sample follows and allows it, as the
 /// pattern `pattern` names the cells. A count that the rows decide (the length of the table, the
 /// first value of a column, a sum) is no such cell: Polars takes it where the rows give no value.
@@ -1096,7 +1096,7 @@ fn known_of_a_count_the_arguments_fix(pattern: Pattern) -> Known<Kind> {
         pattern,
         "without replacement Polars refuses a sample of more values than it follows, and where the \
          walk knows the count of what the sample follows, one value typed in, the first value of a \
-         column or its first row, it allows a count typed in above it, which no rows change (#461)",
+         column or its first row, it allows a count literal above it, which no rows change (#461)",
     )
     .saying(POPULATION)
     .shared()
@@ -1368,7 +1368,7 @@ fn known_of_a_count_typed_as_a_boolean() -> Vec<Known<Kind>> {
                 .is("sample", FIRST_AS_BOOLEAN)
                 .one_of("in", ["select", "group keys"])
                 .is("beside", "a column"),
-            "a count typed as a Boolean is cast by Polars to 1, one value, which the streaming \
+            "a count given the dtype Boolean is cast by Polars to 1, one value, which the streaming \
              engine and the one it picks broadcast beside a column, and the walk reads no number of \
              it and refuses a count it does not know beside a column: stricter by design (#232)",
         )
@@ -1382,7 +1382,7 @@ fn known_of_a_count_typed_as_a_boolean() -> Vec<Known<Kind>> {
                     "beside",
                     besides_where(|values, _| matches!(values, 1 | 3)),
                 ),
-            "a count typed as a Boolean is cast by Polars to 1, one value, which the streaming \
+            "a count given the dtype Boolean is cast by Polars to 1, one value, which the streaming \
              engine and the one it picks broadcast to the rows of a column `with_columns` adds, and \
              the walk reads no number of it and refuses a count it does not know as such a column: \
              stricter by design (#232)",
@@ -1394,7 +1394,7 @@ fn known_of_a_count_typed_as_a_boolean() -> Vec<Known<Kind>> {
                 .is("sample", FIRST_AS_BOOLEAN)
                 .one_of("in", ["select", "group keys"])
                 .one_of("beside", samples_of_more()),
-            "a count typed as a Boolean is cast by Polars to 1, one value, which the in-memory \
+            "a count given the dtype Boolean is cast by Polars to 1, one value, which the in-memory \
              engine refuses beside more values as it refuses any count of one value that is not \
              the table's rows, and as a key of a group of more rows than it, and the walk reads no \
              number of it and allows it beside any count (#229)",

@@ -78,13 +78,13 @@ const MOST_SAMPLED_FRACTION: f64 = 3.0;
 ///
 /// Polars draws every value of a sample with replacement at once and refuses no size first, so a
 /// path to it that the harness's guards do not read fails here, where the document writes the size.
-/// It sees what an expression writes: a number typed in, anywhere inside it, with a column, the
+/// It sees what an expression writes: a number literal, anywhere inside it, with a column, the
 /// length of the table and the first, last, least and greatest value of one passed. Any other node
 /// holds the call: a cast, because a cast can change a number's unit (a literal cast to
 /// `Datetime("ms")` and then to `Datetime("ns")` is read by Polars as a thousand times as much),
 /// arithmetic, a sum, a cut, a closure, and a literal that is a series or no number reads. A literal
 /// with a dtype is built as a literal and has no cast node. The values of a column are the harness's
-/// guard to read; the guard holds every size this check holds, and more. A null typed in is no
+/// guard to read; the guard holds every size this check holds, and more. A null literal is no
 /// number and is passed: Polars draws nothing for it. The product, built without the feature, has no
 /// such check and refuses no size.
 ///
@@ -820,7 +820,7 @@ mod tests {
                 "n 16 as {dtype}"
             );
         }
-        // A Boolean and a null typed in, a float, and the length and the ends of a column.
+        // A Boolean and a null literal, a float, and the length and the ends of a column.
         assert!(!held(Some(lit(true)), None));
         assert!(!held(Some(lit(polars::prelude::Null {})), None));
         assert!(!held(Some(lit(16.0_f64)), Some(lit(3.0_f64))));

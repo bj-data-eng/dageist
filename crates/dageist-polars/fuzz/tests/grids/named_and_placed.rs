@@ -1509,7 +1509,7 @@ fn a_start_beside_items_that_read_no_column_is_named_as_polars_names_it_on_a_tab
 // a pivot's aggregate
 
 /// The starts of a pivot's aggregate: every start of the tables, and `element()`, which stands for
-/// the values of a cell of the pivot there and in no other place.
+/// the values of a cell of the pivot there and in no other context.
 fn pivot_starts() -> Choices<Value> {
     starts().with("element()", call("polars.element", json!({})))
 }

@@ -217,7 +217,7 @@ fn the_count_of_a_sample_meets_the_count_of_a_cut_and_of_another_sample_where_it
 }
 
 #[test]
-fn a_count_given_a_dtype_of_whole_numbers_is_read_and_one_given_another_dtype_is_not() {
+fn a_count_given_an_integer_dtype_is_read_and_one_given_another_dtype_is_not() {
     // `lit(2, Boolean)` is `true`, which Polars reads as a count of 1: the walk does not say it
     // is 2, so it meets a sample of one value and a sample of three alike.
     let typed = |dtype: &str| {
@@ -245,7 +245,7 @@ fn a_count_given_a_dtype_of_whole_numbers_is_read_and_one_given_another_dtype_is
             "Float64 beside {beside}"
         );
     }
-    // A dtype of whole numbers keeps the number: 2 of `Int8` is a count of 2.
+    // A dtype of integers keeps the number: 2 of `Int8` is a count of 2.
     assert_eq!(
         pair(sample(typed("Int8")), sample(whole(2))),
         None,

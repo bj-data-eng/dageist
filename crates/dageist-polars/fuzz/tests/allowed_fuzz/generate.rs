@@ -1943,7 +1943,7 @@ impl Gen<'_> {
     }
 
     /// What `parameter` of a sample is given: a count of at most 12 or a fraction of at most 3.0, as
-    /// a number typed in without a dtype. A document of two samples with replacement may still
+    /// a literal without an explicit dtype. A document of two samples with replacement may still
     /// draw more than the guard of the harness holds, and is drawn again.
     fn sample_size(&mut self, parameter: &str) -> Built {
         let value = if parameter == "n" {
@@ -2845,7 +2845,7 @@ impl Gen<'_> {
                     | "Expr.slice",
                     _,
                 ) => vec![self.cut(id, name)],
-                // How many values a sample draws, or what share of them: a number typed in that is
+                // How many values a sample draws, or what share of them: a number literal that is
                 // small whether or not it draws with replacement, which Polars draws at once and
                 // refuses no size of first. The cuts of the other methods give counts far larger.
                 ("Expr.sample" | "Expr.list.sample", "n" | "fraction") => {
@@ -4380,7 +4380,7 @@ mod tests {
                 assert!(
                     expression["then"].as_array().is_some_and(Vec::is_empty)
                         && literal["entry"] == "polars.lit",
-                    "{parameter} is no number typed in at offset {offset}: {size}"
+                    "{parameter} is no number literal at offset {offset}: {size}"
                 );
                 let number =
                     dageist_polars_fuzz::doc::numbers_written(&literal["arguments"]["value"])

@@ -594,7 +594,7 @@ pub enum Limit {
     ASampleBeyondWhatItFollows,
     /// `index_of` reads its element as the dtype of the values it follows and refuses an element
     /// that is a number without a dtype that it cannot cast to that dtype without a loss: a float
-    /// beside any dtype but `Float64`, whose value cannot be told to fit, and a whole number that
+    /// beside any dtype but `Float64`, whose value cannot be told to fit, and an integer that
     /// the dtype does not hold, or that a float's mantissa does not. Polars refusing the schema
     /// with those words in a case with an `index_of`, where the case run again with the element of
     /// each made a null, which every dtype takes, is no longer refused for them: the number is why,
@@ -5362,7 +5362,7 @@ fn says_an_open_number_does_not_cast_without_a_loss(reason: &str) -> bool {
             .is_some_and(|(number, _)| number.parse::<f64>().is_ok())
 }
 
-/// Whether the expression is a null typed in with no dtype, which every dtype takes.
+/// Whether the expression is a null literal with no dtype, which every dtype takes.
 fn is_a_null_literal(expression: &Expression) -> bool {
     expression.links().is_empty()
         && matches!(expression.start(), Start::Call(start)
@@ -13832,7 +13832,7 @@ mod tests {
         select(vec![chain_of(column("a"), vec![call(entry, arguments)])])
     }
 
-    /// A whole number typed in as an expression.
+    /// An integer literal as an expression.
     fn a_count(number: i64) -> Value {
         Value::Expression(chain_of(
             call("polars.lit", vec![("value", Value::Integer(number))]),
@@ -13970,7 +13970,7 @@ mod tests {
             said(Stage::Schema, "cannot cast 300 losslessly to i8"),
             vec![Limit::AnElementTheReceiverCannotTake]
         );
-        // What Polars says of an element that has a dtype, or of text, names the dtypes it casts
+        // What Polars says of an element that has a dtype, or of a string, names the dtypes it casts
         // between, and the tables refuse it already: it is no number without a dtype.
         for reason in [
             "cannot cast losslessly from f64 to f32",
