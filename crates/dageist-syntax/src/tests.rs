@@ -1,6 +1,6 @@
 use crate::{
     ArgumentKind, Comment, Expr, ExprKind, Link, LiteralValue, Position, Span, SyntaxProblem,
-    parse, print,
+    parse, print, print_line,
 };
 
 fn refused(text: &str) -> (SyntaxProblem, (usize, usize), (usize, usize)) {
@@ -368,6 +368,29 @@ fn a_nested_chain_too_long_for_its_line_prints_a_call_to_a_line() {
         print(&source.expression),
         "lf.with_columns(\n    pl.col(\"ordered_at_with_a_long_name\")\n    .shift(1)\n    .over(pl.col(\"customer_id_with_a_long_name\"))\n    .alias(\"previous_order\"),\n)\n"
     );
+}
+
+#[test]
+fn a_chain_of_any_length_prints_on_one_line_where_a_line_is_asked_for() {
+    let text = "pl.col(\"ordered_at_with_a_long_name\").shift(1).over(pl.col(\"customer_id_with_a_long_name\")).alias(\"previous_order\")";
+    let source = parse(text).expect("reads");
+    assert_eq!(print_line(&source.expression).as_deref(), Some(text));
+    let number = parse("(1).abs( )").expect("reads");
+    assert_eq!(print_line(&number.expression).as_deref(), Some("(1).abs()"));
+}
+
+#[test]
+fn an_expression_with_a_comment_has_no_line() {
+    let made = Expr::chain(
+        Expr::name("lf"),
+        vec![Link::Attribute {
+            dot: Span::default(),
+            name: "sort".to_owned(),
+            name_span: Span::default(),
+            comments: vec![Comment::new(" step: sort")],
+        }],
+    );
+    assert_eq!(print_line(&made), None);
 }
 
 #[test]

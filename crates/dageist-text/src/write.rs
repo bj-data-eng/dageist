@@ -76,6 +76,21 @@ pub fn write(document: &Document) -> Result<String, WriteError> {
     Ok(print(&Expr::chain(Expr::name(FRAME), links)))
 }
 
+/// One expression as text on one line, as [`write`] writes it inside a document: a number, `True`
+/// or `False` that is `pl.lit` of it alone bare, and otherwise its start and its links. `place` is
+/// where the document holds it, which an error names. [`write`] breaks an expression too long for
+/// its line across lines; this writes it on one, whatever its length.
+///
+/// # Errors
+///
+/// When the expression starts from an input named by what is no Python name, or by `lf`, `pl`,
+/// `dg` or a word of Python's own, which the text cannot hold bare.
+pub fn write_expression(expression: &Expression, place: &Place) -> Result<String, WriteError> {
+    let written = self::expression(expression, place)?;
+    Ok(dageist_syntax::print_line(&written)
+        .expect("an expression is written with no comment, which only a step's name has"))
+}
+
 /// Which steps are written with their names: those reading would name otherwise. Writing a name
 /// takes it before names are made, which can change what another step is made, so the steps to
 /// name are found again until no more are.

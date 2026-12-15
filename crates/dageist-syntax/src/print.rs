@@ -32,6 +32,13 @@ pub fn print(expression: &Expr) -> String {
     text
 }
 
+/// `expression` on one line, as [`print`] writes it where it fits on one, with no new line at its
+/// end; `None` where it holds a comment, which a line cannot hold.
+#[must_use]
+pub fn print_line(expression: &Expr) -> Option<String> {
+    flat(expression)
+}
+
 /// Whether the outermost chain is written broken at its links, which Python reads across lines
 /// only in brackets: where it has more than one call or a comment, or does not fit on a line and
 /// has more than one segment to break at.
