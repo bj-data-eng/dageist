@@ -14,9 +14,16 @@ use super::table::{
     dtype_name, has_a_subject, is_of_nested_dtypes, measured_classes, meets, read_as,
 };
 
-/// How the words of the refusal of a count of values begin, before the context it may not end.
-const COUNT_WORDS: &str = "a count of values that the data or the arguments decide, which is \
-     neither one value nor the table's rows, may not end an expression in";
+/// How the statement of the refusal of a count of values begins; [`count_statement`] adds the context
+/// the expression may not end in.
+const COUNT_WORDS: &str = "An expression whose length the data or the arguments decide, neither 1 \
+     nor the height of the table, cannot end in";
+
+/// The statement of the refusal of a count of values where `context` takes only one value or the
+/// table's rows: [`COUNT_WORDS`] and the context, in code font.
+fn count_statement(context: impl fmt::Display) -> String {
+    format!("{COUNT_WORDS} `{context}`")
+}
 
 /// Reads a recorded refusal, recovering the rule identity where a rule wrote it.
 #[must_use]
@@ -61,8 +68,8 @@ const SCHEMA_SAYS: &str = "the schema says ";
 const ROWS_GIVE: &str = " and the rows give ";
 
 /// The words [`refusal_of_a_connected_list`] puts before the refusal of a count it is given.
-const CONNECTED_LIST_WORDS: &str =
-    "a connected list is the values of another table, a count of its own and not this table's rows";
+const CONNECTED_LIST_WORDS: &str = "A connected list is a column of another table, of a length of \
+     its own and not the height of the step's table";
 
 /// A refusal's reason in its parts, as the step editor draws them: the statement, dageist's own
 /// words of the case, and Polars' or Python's own error.
@@ -168,7 +175,7 @@ fn polars_reason_parts(listed: Option<&str>, rest: &str) -> ReasonParts {
             .keys()
             .map(|(context, _)| *context)
         {
-            let words = format!("{COUNT_WORDS} {context}");
+            let words = count_statement(context);
             if let Some(error) = rest
                 .strip_prefix(words.as_str())
                 .and_then(|after| after.strip_prefix(CLAUSE_AFTER))
@@ -210,7 +217,7 @@ pub fn count_refusal(context: Context, shape: Shape) -> Option<Refusal> {
     };
     Some(Refusal::backend(
         reason.stage,
-        format!("{COUNT_WORDS} {context}{CLAUSE_AFTER}{}", reason.text),
+        format!("{}{CLAUSE_AFTER}{}", count_statement(context), reason.text),
     ))
 }
 
@@ -763,7 +770,7 @@ pub fn check_options(
                 .iter()
                 .map(catalog::Parameter::name)
                 .find(|parameter| parameter == name)
-                .ok_or_else(|| Refusal::structure(format!("{id} has no option {name}")))?;
+                .ok_or_else(|| Refusal::structure(format!("`{id}` has no parameter `{name}`")))?;
             named.push((name, (*value).to_owned()));
         }
         // The tables list the options of an entry in the order of its parameters.
@@ -897,10 +904,8 @@ pub fn on_receiver(
     }
     let stood_in_for = stood_in_for(entry, options);
     let missing = || match receiver {
-        Some(receiver) => {
-            Refusal::structure(format!("the tables hold nothing for {id} on {receiver}"))
-        }
-        None => Refusal::structure(format!("the tables hold nothing for {id}")),
+        Some(receiver) => Refusal::structure(format!("`{id}` is not supported on `{receiver}`")),
+        None => Refusal::structure(format!("`{id}` is not supported with the arguments given")),
     };
     let line = |parameter: Option<&'static str>, argument: Option<Representative>| {
         // What Polars deprecates is refused before it is asked, in the words of its rule.
@@ -967,7 +972,7 @@ pub fn on_receiver(
             .iter()
             .map(catalog::Parameter::name)
             .find(|parameter| parameter == name)
-            .ok_or_else(|| Refusal::structure(format!("{id} has no parameter {name}")))?;
+            .ok_or_else(|| Refusal::structure(format!("`{id}` has no parameter `{name}`")))?;
         // What stands after the first of a function that meets its expressions is judged with the
         // first, as a pair, where both are given.
         if is_met_after_the_first(entry, receiver, parameter) {
@@ -1095,7 +1100,7 @@ fn meet(
         .iter()
         .map(catalog::Parameter::name)
         .find(|parameter| *parameter == name)
-        .ok_or_else(|| Refusal::structure(format!("{id} has no parameter {name}")))?;
+        .ok_or_else(|| Refusal::structure(format!("`{id}` has no parameter `{name}`")))?;
     match tables.dtype(id, Some(parameter), Some(met), Some(class)) {
         Looked::NotJudged => {
             let unmeasured = [(arguments[0].0, met), (name, class)]
@@ -1110,7 +1115,7 @@ fn meet(
             })
         }
         Looked::Missing => Err(Refusal::structure(format!(
-            "the tables hold nothing for {id} on {met} beside {class}"
+            "`{id}` is not supported on `{met}` with `{class}`"
         ))),
         // The correlation of ranks, which `spearman` takes of each expression, is of any dtype that
         // ranks: the dtype `pearson` does not take is not refused, and what it gives of it is not
@@ -1404,8 +1409,8 @@ mod tests {
             seen += 1;
             let refusal = count_refusal(*context, Shape::Counted).expect("a refusal");
             let statement = format!(
-                "a count of values that the data or the arguments decide, which is neither one \
-                 value nor the table's rows, may not end an expression in {context}"
+                "An expression whose length the data or the arguments decide, neither 1 nor the \
+                 height of the table, cannot end in `{context}`"
             );
             assert_eq!(
                 parts_of(&refusal),
@@ -1417,8 +1422,8 @@ mod tests {
                 (
                     Some(statement),
                     Some(
-                        "a connected list is the values of another table, a count of its own and \
-                         not this table's rows"
+                        "A connected list is a column of another table, of a length of its own and \
+                         not the height of the step's table"
                             .to_owned()
                     ),
                     Some(reason.text.clone()),
@@ -1436,8 +1441,8 @@ mod tests {
             (
                 Some(rules::rule_statement(Rule::ValuesMeetInCount).to_owned()),
                 Some(
-                    "a connected list is the values of another table, a count of its own and not \
-                     this table's rows"
+                    "A connected list is a column of another table, of a length of its own and not \
+                     the height of the step's table"
                         .to_owned()
                 ),
                 None,

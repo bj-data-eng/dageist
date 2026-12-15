@@ -683,7 +683,7 @@ fn a_count_may_not_end_where_polars_takes_one_value_or_the_rows() {
         assert!(refusal.at_end(), "{place}");
         let said = refusal.refusal().reason();
         assert!(
-            said.contains("a count of values that the data or the arguments decide")
+            said.contains("An expression whose length the data or the arguments decide")
                 && said.contains("zip node received non-equal length inputs"),
             "{place}: {said}"
         );

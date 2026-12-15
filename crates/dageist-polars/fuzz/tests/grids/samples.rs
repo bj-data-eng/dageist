@@ -944,7 +944,7 @@ const POPULATION: &str = "cannot take a larger sample than the total population"
 const COUNT_WORDS: [&str; 3] = [
     "rule values-meet-in-count",
     "rule window-input-is-not-counted",
-    "which is neither one value nor the table's rows, may not end an expression in",
+    "neither 1 nor the height of the table, cannot end in",
 ];
 
 /// The patterns of the cells of one grid that give no replacement, from a pattern that names the

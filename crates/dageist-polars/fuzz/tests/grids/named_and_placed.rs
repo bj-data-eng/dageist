@@ -3439,7 +3439,7 @@ fn known_what_gives_none() -> Vec<Known<Kind>> {
             "the tables hold no line for `polars.struct` given a named input, so the walk refuses it by its \
              structure, where Polars allows it (#211)",
         )
-        .saying("the tables hold nothing for polars.struct"),
+        .saying("`polars.struct` is not supported"),
     );
     // `Expr.filter` beside the other values of its place.
     known.push(

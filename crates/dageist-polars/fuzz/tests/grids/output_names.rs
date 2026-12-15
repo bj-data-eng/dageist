@@ -2130,7 +2130,7 @@ fn known_starts_without_a_dtype() -> Vec<Known<Kind>> {
              constraint, whose value no context names, so the walk refuses the start by its \
              structure and compares no name of it, where Polars allows it (#179)",
         )
-        .saying("the tables hold nothing for Expr.filter"),
+        .saying("`Expr.filter` is not supported"),
     );
     known.push(
         Known::new(
@@ -2139,7 +2139,7 @@ fn known_starts_without_a_dtype() -> Vec<Known<Kind>> {
             "the tables hold nothing for `polars.struct` given named inputs, so the walk refuses \
              the start by its structure, where Polars allows it (#211)",
         )
-        .saying("the tables hold nothing for polars.struct"),
+        .saying("`polars.struct` is not supported"),
     );
     known
 }

@@ -370,8 +370,8 @@ fn condition_links_out_of_order_are_refused_at_the_link() {
             refusal.cause(),
             Cause::OutOfOrder {
                 entry: "Then.otherwise",
-                needs: "then",
-                found: "when"
+                needs: "`then`",
+                found: "`when`"
             }
         ),
         "{refusal}"
@@ -385,8 +385,8 @@ fn condition_links_out_of_order_are_refused_at_the_link() {
             refusal.cause(),
             Cause::OutOfOrder {
                 entry: "When.then",
-                needs: "when",
-                found: "then"
+                needs: "`when`",
+                found: "`then`"
             }
         ),
         "{refusal}"
@@ -400,7 +400,7 @@ fn condition_links_out_of_order_are_refused_at_the_link() {
             refusal.cause(),
             Cause::OutOfOrder {
                 entry: "Then.when",
-                needs: "then",
+                needs: "`then`",
                 found: "an expression"
             }
         ),
@@ -415,8 +415,8 @@ fn condition_links_out_of_order_are_refused_at_the_link() {
             refusal.cause(),
             Cause::OutOfOrder {
                 entry: "When.then",
-                needs: "when",
-                found: "chained when"
+                needs: "`when`",
+                found: "a chained `when`"
             }
         ),
         "{refusal}"
@@ -435,8 +435,8 @@ fn condition_links_out_of_order_are_refused_at_the_link() {
             refusal.cause(),
             Cause::OutOfOrder {
                 entry: "Then.otherwise",
-                needs: "then",
-                found: "chained then"
+                needs: "`then`",
+                found: "a chained `then`"
             }
         ),
         "{refusal}"
@@ -452,8 +452,8 @@ fn an_expression_method_on_a_condition_that_has_no_then_is_refused() {
             refusal.cause(),
             Cause::OutOfOrder {
                 entry: "Expr.is_null",
-                needs: "then",
-                found: "when"
+                needs: "`then`",
+                found: "`when`"
             }
         ),
         "{refusal}"

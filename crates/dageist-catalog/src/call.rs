@@ -52,9 +52,9 @@ impl CallPosition {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Step => "a step",
-            Self::Start => "the start of an expression",
-            Self::Link => "a link after the start of an expression",
-            Self::Grouped => "a call after group_by in a step that groups",
+            Self::Start => "the function an expression starts with",
+            Self::Link => "a method of an expression",
+            Self::Grouped => "a method after `group_by`",
         }
     }
 }
@@ -91,8 +91,8 @@ impl ConditionNeed {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Stage(stage) => stage.name(),
-            Self::Then => "then",
-            Self::KnownLink => "known link of a condition",
+            Self::Then => "`then`",
+            Self::KnownLink => "a condition method it can follow",
         }
     }
 }
@@ -113,10 +113,10 @@ impl ConditionStage {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Value => "an expression",
-            Self::When => "when",
-            Self::Then => "then",
-            Self::ChainedWhen => "chained when",
-            Self::ChainedThen => "chained then",
+            Self::When => "`when`",
+            Self::Then => "`then`",
+            Self::ChainedWhen => "a chained `when`",
+            Self::ChainedThen => "a chained `then`",
         }
     }
 
@@ -184,10 +184,10 @@ impl GroupStage {
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
-            Self::Ungrouped => "a step that does not group",
-            Self::Grouped => "a group by",
-            Self::Having => "a group by with its having",
-            Self::Finished => "a finished grouping",
+            Self::Ungrouped => "a step without `group_by`",
+            Self::Grouped => "`group_by`",
+            Self::Having => "`group_by` with `having`",
+            Self::Finished => "a finished `group_by`",
         }
     }
 

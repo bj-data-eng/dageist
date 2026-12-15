@@ -569,12 +569,13 @@ const COUNT_MEETING_RULES: [&str; 2] = ["values-meet-in-count", "window-input-is
 
 /// How the tables word the reason of a chain whose count of values may not end an expression
 /// where the context takes only one value or the table's rows.
-const A_COUNT_THAT_MAY_NOT_END: &str = "a count of values that the data or the arguments decide";
+const A_COUNT_THAT_MAY_NOT_END: &str =
+    "An expression whose length the data or the arguments decide";
 
 /// Whether the tables' reason is that a count of values may not end an expression, where Polars
 /// refused it for the lengths that did not match.
 pub fn is_a_count_that_may_not_end(tables: &str) -> bool {
-    tables.contains(A_COUNT_THAT_MAY_NOT_END) && tables.contains("may not end an expression")
+    tables.contains(A_COUNT_THAT_MAY_NOT_END) && tables.contains("cannot end in")
 }
 
 /// Whether Polars refused for values of lengths that do not meet what they meet, in the words of
@@ -4275,9 +4276,9 @@ mod tests {
 
     #[test]
     fn a_refusal_that_is_not_about_lengths_settles_no_count() {
-        let counted = "a count of values that the data or the arguments decide, which is neither \
-            one value nor the table's rows, may not end an expression in sort: lengths don't match: \
-            zip node received non-equal length inputs";
+        let counted = "An expression whose length the data or the arguments decide, neither 1 nor \
+            the height of the table, cannot end in `sort`: lengths don't match: zip node received \
+            non-equal length inputs";
         let rule = Source::Rule("values-meet-in-count");
         let window = Source::Rule("window-input-is-not-counted");
         for (source, tables) in [

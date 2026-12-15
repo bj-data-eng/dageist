@@ -14010,7 +14010,7 @@ mod tests {
             Segment::Parameter("predicates".to_owned()),
             Segment::Item(0),
         ]);
-        let reason = "it cannot end here: a count of values that the data or the arguments decide, which is neither one value nor the table's rows, may not end an expression in filter: lengths don't match: zip node received non-equal length inputs";
+        let reason = "it cannot end here: An expression whose length the data or the arguments decide, neither 1 nor the height of the table, cannot end in `filter`: lengths don't match: zip node received non-equal length inputs";
         // The values of a test of a struct are never null, so their count is one on any rows.
         let constant = filtered(chain(
             call(
@@ -14041,7 +14041,7 @@ mod tests {
             Segment::Parameter("predicates".to_owned()),
             Segment::Item(0),
         ]);
-        let reason = "it cannot end here: a count of values that the data or the arguments decide, which is neither one value nor the table's rows, may not end an expression in filter: lengths don't match: zip node received non-equal length inputs";
+        let reason = "it cannot end here: An expression whose length the data or the arguments decide, neither 1 nor the height of the table, cannot end in `filter`: lengths don't match: zip node received non-equal length inputs";
         let two = filtered(chain(
             call(
                 "polars.struct",
