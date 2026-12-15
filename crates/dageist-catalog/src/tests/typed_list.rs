@@ -116,7 +116,7 @@ fn a_string_beside_integers_or_booleans_is_no_date_a_list_parses() {
 }
 
 #[test]
-fn a_null_among_types_python_cannot_infer_makes_the_widest_the_dtype_and_names_the_first_it_refuses()
+fn a_null_among_types_python_cannot_infer_makes_the_widest_the_dtype_and_names_the_first_refused()
  {
     // Python's words for each, as its constructor of a series says them without the value.
     for (elements, said) in [
