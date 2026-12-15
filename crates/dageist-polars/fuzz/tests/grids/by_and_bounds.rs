@@ -871,7 +871,7 @@ pub(super) fn known_in_the_grids_of_every_method(axis: &'static str) -> Vec<Know
             Pattern::new().contains_one_of(axis, ["Expr.index_of"]),
             "Polars casts the element of index_of to the dtype of the receiver without a loss, and \
              refuses a number typed in without a dtype that the dtype cannot hold when it plans \
-             the step, which the walk does not read (#225)",
+             the step, which the walk does not read (#225, #504)",
         )
         .saying_one_of(&[
             "losslessly to i",
@@ -885,8 +885,9 @@ pub(super) fn known_in_the_grids_of_every_method(axis: &'static str) -> Vec<Know
             "Polars casts the element of index_of to the dtype of the receiver without a loss, and \
              refuses a number typed in without a dtype beside a Boolean, text, nulls, a list, an \
              array or a struct, or a value of another dtype beside a number typed in as the \
-             receiver, or a number with a fraction beside floats of fewer than 64 bits, where the \
-             walk allows it beside another dtype (#227)",
+             receiver, or a float typed in without a dtype, whether it has a fraction or not, beside \
+             floats of fewer than 64 bits, where the walk allows it beside another dtype (#227, \
+             #504)",
         )
         .saying_one_of(&[
             "losslessly to bool",
@@ -1059,9 +1060,9 @@ fn known() -> Vec<Known<Kind>> {
                     .is("receiver", "Float16")
                     .contains_one_of("operand", [" as none"]),
                 "Polars casts an element typed in without a dtype to the dtype of the receiver, \
-                 without a loss, and refuses a number that 16 bit floats cannot hold so: any number \
-                 written with a fraction, and the whole numbers 32768 and -32768, which the walk \
-                 does not read and allows (#225)",
+                 without a loss, and refuses a number that 16 bit floats cannot hold so: any float \
+                 typed in without a dtype, whether it has a fraction or not, and the whole numbers \
+                 32768 and -32768, which the walk does not read and allows (#225, #504)",
             )
             .saying("losslessly"),
             Known::new(

@@ -708,7 +708,7 @@ fn extension_is_past_what_is_asked(case: &Case) -> bool {
 /// Whether a sample with replacement in the case asks Polars for more values than the grids and the
 /// campaigns count, on the rows of any of the tables the case is run on: the sample, its rows
 /// again, with a null in each and tied. Polars draws such a sample at once and refuses no size first.
-fn sample_is_past_what_is_asked(case: &Case) -> bool {
+pub(super) fn sample_is_past_what_is_asked(case: &Case) -> bool {
     let text = case.document.write();
     [Rows::Sample, Rows::Repeated, Rows::Nulled, Rows::Tied]
         .into_iter()
@@ -1821,6 +1821,62 @@ mod tests {
         // The case is excused, and no disagreement.
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/allowed_fuzz/regressions/uncovered-a-gather-beyond-the-rows.case");
+        let text: &'static str = Box::leak(
+            std::fs::read_to_string(path)
+                .expect("a kept case")
+                .into_boxed_str(),
+        );
+        let (outcome, tally) = evaluated_and_tallied(text);
+        assert_eq!(outcome.kind(), dageist_fuzz::OutcomeKind::ExpectedRejection);
+        assert_eq!(counted(&tally, "excused by a limit"), Some(1), "{tally:?}");
+        assert_eq!(counted(&tally, "disagreeing").unwrap_or(0), 0, "{tally:?}");
+    }
+
+    #[test]
+    fn a_sample_beyond_what_it_follows_is_a_case_the_tables_do_not_cover() {
+        // `select(a.sample(n=4))` on three rows, and `select(a.list.sample(n=2))` over a list that
+        // holds one value: the tables measured a sample drawn with replacement, which Polars
+        // refuses when the sample is not drawn so and it follows fewer values. The case is excused,
+        // and no disagreement.
+        for name in [
+            "uncovered-a-sample-beyond-what-it-follows.case",
+            "uncovered-a-sample-beyond-what-it-follows--in-a-list-sample.case",
+        ] {
+            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/allowed_fuzz/regressions")
+                .join(name);
+            let text: &'static str = Box::leak(
+                std::fs::read_to_string(path)
+                    .expect("a kept case")
+                    .into_boxed_str(),
+            );
+            let (outcome, tally) = evaluated_and_tallied(text);
+            assert_eq!(
+                outcome.kind(),
+                dageist_fuzz::OutcomeKind::ExpectedRejection,
+                "{name}"
+            );
+            assert_eq!(
+                counted(&tally, "excused by a limit"),
+                Some(1),
+                "{name}: {tally:?}"
+            );
+            assert_eq!(
+                counted(&tally, "disagreeing").unwrap_or(0),
+                0,
+                "{name}: {tally:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_element_the_receiver_cannot_take_is_a_case_the_tables_do_not_cover() {
+        // `select(lit("0", Float32).index_of(lit(1.5)))`: Polars casts the element to the dtype of
+        // the values it follows without a loss and refuses a float without a dtype beside any
+        // dtype but `Float64`; the tables read the float as the dtype of the values.
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(
+            "tests/allowed_fuzz/regressions/uncovered-an-element-the-receiver-cannot-take.case",
+        );
         let text: &'static str = Box::leak(
             std::fs::read_to_string(path)
                 .expect("a kept case")

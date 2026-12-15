@@ -1942,6 +1942,25 @@ impl Gen<'_> {
         }
     }
 
+    /// What `parameter` of a sample is given: a count of at most 12 or a fraction of at most 3.0, as
+    /// a number typed in without a dtype. A document of two samples with replacement may still
+    /// draw more than the guard of the harness holds, and is drawn again.
+    fn sample_size(&mut self, parameter: &str) -> Built {
+        let value = if parameter == "n" {
+            Value::Integer(self.draw.pick(&SAMPLED_COUNTS))
+        } else {
+            Value::Float(self.draw.pick(&SAMPLED_FRACTIONS))
+        };
+        Built {
+            expression: checked_expression(
+                Start::Call(call("polars.lit", vec![("value", value)])),
+                Vec::new(),
+            )
+            .expect("a start"),
+            class: None,
+        }
+    }
+
     /// A share a quantile reads: the number 1 of a numeric dtype, which is the share of the largest
     /// value, or a number from 0 to 1 typed without a dtype, which Polars reads as the number it is.
     /// A share is a number, which is all the editor offers: Polars reads text and moments as
@@ -2764,6 +2783,11 @@ impl Gen<'_> {
         // Whether a reinterpretation is given a dtype, in place of `signed`: Python takes one of
         // them and refuses both and neither, which the grid of the forms holds.
         let reinterpret_by_dtype = id == "Expr.reinterpret" && self.draw.chance(45);
+        // Whether a sample is given a fraction, in place of a count: Python takes one of them and
+        // refuses both, which the grid of the forms holds, so the rule is not drawn as a refusal of
+        // its own.
+        let sample_by_fraction =
+            matches!(id, "Expr.sample" | "Expr.list.sample") && self.draw.chance(45);
         // Whether what a replacement replaces is a literal, which is one value, so what it is
         // replaced by must be one value too: Polars refuses values of two other lengths.
         let mut replaces_a_literal = self.host == Host::Pivot;
@@ -2778,6 +2802,10 @@ impl Gen<'_> {
                 ("Expr.clip", "upper_bound") => bounds != 0,
                 ("polars.struct", "exprs") => true,
                 ("Expr.fill_null", "value") => !fill_by_strategy,
+                ("Expr.sample" | "Expr.list.sample", "n") => {
+                    !sample_by_fraction && self.draw.chance(70)
+                }
+                ("Expr.sample" | "Expr.list.sample", "fraction") => sample_by_fraction,
                 // A strict replacement without a default is refused where a value is not listed,
                 // which depends on the rows, so one is sometimes given none and a limit holds the
                 // refusal.
@@ -2817,6 +2845,12 @@ impl Gen<'_> {
                     | "Expr.slice",
                     _,
                 ) => vec![self.cut(id, name)],
+                // How many values a sample draws, or what share of them: a number typed in that is
+                // small whether or not it draws with replacement, which Polars draws at once and
+                // refuses no size of first. The cuts of the other methods give counts far larger.
+                ("Expr.sample" | "Expr.list.sample", "n" | "fraction") => {
+                    vec![self.sample_size(name)]
+                }
                 // A quantile is one share from 0 to 1, which Polars refuses a column of for the
                 // exact quantile, and a column of numbers outside the range or holding a null for
                 // the approximate one: it is a number, and the tables measure it as one.
@@ -3615,6 +3649,12 @@ impl Gen<'_> {
     }
 }
 
+/// The counts a sample is drawn given, of at most 12.
+const SAMPLED_COUNTS: [i64; 8] = [0, 1, 1, 2, 3, 5, 7, 12];
+
+/// The fractions a sample is drawn given, of at most 3.0.
+const SAMPLED_FRACTIONS: [f64; 9] = [-0.5, 0.0, 0.25, 0.5, 0.9, 1.0, 1.5, 2.0, 3.0];
+
 /// The names a value that a struct is made of is given: those of the columns and of the fields of
 /// the sample, and a word.
 const NAMED_VALUES: [&str; 7] = ["a", "b", "x", "literal", "n", "total", "k"];
@@ -4286,6 +4326,78 @@ mod tests {
         assert!(
             with > 100,
             "{with} cases draw a method that the focus names"
+        );
+    }
+
+    #[test]
+    fn a_drawn_sample_is_never_given_a_size_past_the_caps_of_the_generator() {
+        // The generator alone is asked, with the focus that names both entries (`sample` names
+        // `Expr.sample` alone), so that the guard of the target is no layer that this test reads
+        // through: a document of two samples with replacement whose product the guard holds is
+        // drawn again by the target, as the tally "drawn again: a sample that is no cell to run"
+        // counts. No Polars is asked.
+        fn visit(value: &serde_json::Value, found: &mut Vec<(String, serde_json::Value)>) {
+            match value {
+                serde_json::Value::Object(map) => {
+                    let entry = map.get("entry").and_then(serde_json::Value::as_str);
+                    if let (Some(entry @ ("Expr.sample" | "Expr.list.sample")), Some(arguments)) =
+                        (entry, map.get("arguments"))
+                    {
+                        for parameter in ["n", "fraction"] {
+                            if let Some(size) = arguments.get(parameter) {
+                                found.push((parameter.to_owned(), size.clone()));
+                            }
+                        }
+                        assert!(
+                            arguments.get("n").is_none() || arguments.get("fraction").is_none(),
+                            "{entry} is given both a count and a fraction: {arguments}"
+                        );
+                    }
+                    map.values().for_each(|inside| visit(inside, found));
+                }
+                serde_json::Value::Array(items) => {
+                    items.iter().for_each(|inside| visit(inside, found))
+                }
+                _ => {}
+            }
+        }
+        let focus = Focus::parse("sample,list.sample").unwrap().unwrap();
+        let (mut counts, mut fractions) = (0, 0);
+        for offset in 0..10_000_u64 {
+            let Some(case) = generate(&entropy(offset), Some(&focus)) else {
+                continue;
+            };
+            let mut found = Vec::new();
+            for line in case.document.write().lines() {
+                visit(
+                    &serde_json::from_str(line).expect("a line of JSON"),
+                    &mut found,
+                );
+            }
+            for (parameter, size) in found {
+                let expression = &size["expression"];
+                let literal = &expression["start"];
+                assert!(
+                    expression["then"].as_array().is_some_and(Vec::is_empty)
+                        && literal["entry"] == "polars.lit",
+                    "{parameter} is no number typed in at offset {offset}: {size}"
+                );
+                let number =
+                    dageist_polars_fuzz::doc::numbers_written(&literal["arguments"]["value"])
+                        .into_iter()
+                        .fold(f64::MIN, f64::max);
+                if parameter == "n" {
+                    assert!(number <= 12.0, "n {number} at offset {offset}");
+                    counts += 1;
+                } else {
+                    assert!(number <= 3.0, "fraction {number} at offset {offset}");
+                    fractions += 1;
+                }
+            }
+        }
+        assert!(
+            counts > 100 && fractions > 100,
+            "{counts} counts, {fractions} fractions"
         );
     }
 

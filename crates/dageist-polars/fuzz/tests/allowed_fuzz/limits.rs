@@ -583,11 +583,28 @@ pub enum Limit {
     /// it once the element is a null of the dtype the list's values have: the null's dtype is then
     /// why.
     ANullElementOfACount,
+    /// A sample without replacement of more values than it follows is refused by Polars when the
+    /// rows run, as a fraction of the values of lists above 1 is whatever the rows are, and so is
+    /// the default of one value on a table of no rows, where the tables measured one drawn with
+    /// replacement. Polars refusing the schema, the rows or the empty table with the words for a
+    /// sample larger than the population or for a fraction outside 0 to 1, which have no place, in
+    /// a case with a sample that is not told to draw with replacement, where the case run again with
+    /// each told to is no longer refused for them: what the sample follows is why. A control that
+    /// the guard of the harness holds is no control, and shows nothing.
+    ASampleBeyondWhatItFollows,
+    /// `index_of` reads its element as the dtype of the values it follows and refuses an element
+    /// that is a number without a dtype that it cannot cast to that dtype without a loss: a float
+    /// beside any dtype but `Float64`, whose value cannot be told to fit, and a whole number that
+    /// the dtype does not hold, or that a float's mantissa does not. Polars refusing the schema
+    /// with those words in a case with an `index_of`, where the case run again with the element of
+    /// each made a null, which every dtype takes, is no longer refused for them: the number is why,
+    /// where the tables read the number as the dtype of the values it follows.
+    AnElementTheReceiverCannotTake,
 }
 
 impl Limit {
     /// Every limit, which the kept cases cover each by one.
-    pub const ALL: [Self; 47] = [
+    pub const ALL: [Self; 49] = [
         Self::AnExplodeChangesTheLengths,
         Self::ALiteral,
         Self::AGroupAggregate,
@@ -635,6 +652,8 @@ impl Limit {
         Self::AStructTakenForAPredicate,
         Self::AnArrayWidthTheListsDoNotHave,
         Self::ANullElementOfACount,
+        Self::ASampleBeyondWhatItFollows,
+        Self::AnElementTheReceiverCannotTake,
     ];
 
     /// Whether the limit is of what only a build with debug assertions does, which a
@@ -704,6 +723,8 @@ impl Limit {
             Self::AStructTakenForAPredicate => "a-struct-taken-for-a-predicate",
             Self::AnArrayWidthTheListsDoNotHave => "an-array-width-the-lists-do-not-have",
             Self::ANullElementOfACount => "a-null-element-of-a-count",
+            Self::ASampleBeyondWhatItFollows => "a-sample-beyond-what-it-follows",
+            Self::AnElementTheReceiverCannotTake => "an-element-the-receiver-cannot-take",
         }
     }
 
@@ -805,6 +826,12 @@ impl Limit {
             }
             Self::ANullElementOfACount => {
                 "the tables measure the element of a count of matches with a whole number, which cannot be converted to the dtype Null that a null given as the element is, nor compared with a list of another dtype than the null is written with, where Polars takes the null as the element"
+            }
+            Self::ASampleBeyondWhatItFollows => {
+                "a sample without replacement larger than what it follows is refused by Polars when the rows run, as a fraction of lists above 1 is whatever the rows are, and so is the default of one on a table of no rows, where the tables measured one drawn with replacement"
+            }
+            Self::AnElementTheReceiverCannotTake => {
+                "Polars casts the element of index_of to the dtype of the values it follows without a loss and refuses a number without a dtype that does not cast so, where the tables read such a number as the dtype of the values"
             }
             Self::AStructTakenForAPredicate => {
                 "Polars compares a struct field by field and gives a struct, which a condition takes for its predicate and runs neither branch for, where the tables measured the comparison as giving a Boolean and judged the branches"
@@ -4519,6 +4546,9 @@ fn applies(
             // refuses for lengths still when none does, and no drop is the cause either.
             unplaced(refusal)
                 && is_lengths(&refusal.reason)
+                // A sample refused for what it follows is a shape error of Polars too, whose cause
+                // is the sample's own limit.
+                && !says_a_sample_is_beyond_what_it_follows(&refusal.reason)
                 && (!held.iter().any(|(_, held)| explodes_in(held))
                     || refused_for_lengths_without_explodes(case) == Some(true))
                 && (!held.iter().any(|(_, held)| any_call(held, &is_a_drop))
@@ -5237,8 +5267,145 @@ fn applies(
                     == Some(true)
                 && polars_allows_the_null_typed_as_the_elements(case) == Some(true)
         }
+        (Limit::ASampleBeyondWhatItFollows, Disagreement::PolarsRefuses(refusal)) => {
+            // What a sample follows is why where Polars stops refusing for a sample past it once
+            // each is told to draw with replacement, as the tables measured it.
+            unplaced(refusal)
+                && matches!(refusal.stage, Stage::Schema | Stage::Rows | Stage::Empty)
+                && says_a_sample_is_beyond_what_it_follows(&refusal.reason)
+                && held
+                    .iter()
+                    .any(|(_, held)| any_call(held, &is_a_sample_that_may_not_replace))
+                && refused_for_a_sample_beyond_what_it_follows_with_samples_that_replace(case)
+                    == Some(false)
+        }
+        (Limit::AnElementTheReceiverCannotTake, Disagreement::PolarsRefuses(refusal)) => {
+            // The refusal is of the schema, which Polars works out where it casts the element,
+            // and the number is why where Polars stops refusing once each element is a null.
+            refusal.stage == Stage::Schema
+                && says_an_open_number_does_not_cast_without_a_loss(&refusal.reason)
+                && held
+                    .iter()
+                    .any(|(_, held)| any_call(held, &is_an_index_of_given_an_element))
+                && refused_for_an_open_number_with_null_elements(case) == Some(false)
+        }
         _ => false,
     }
+}
+
+/// The words of Polars for a sample larger than what it follows, without replacement.
+const A_SAMPLE_BEYOND_THE_POPULATION: &str =
+    "cannot take a larger sample than the total population";
+
+/// The words of Polars for a fraction of the values of a list outside 0 to 1, without replacement.
+const A_FRACTION_OUTSIDE_ZERO_TO_ONE: &str = "fraction must be between 0.0 and 1.0";
+
+/// Whether the reason is Polars' refusal of a sample without replacement for what it follows.
+fn says_a_sample_is_beyond_what_it_follows(reason: &str) -> bool {
+    reason.contains(A_SAMPLE_BEYOND_THE_POPULATION)
+        || reason.contains(A_FRACTION_OUTSIDE_ZERO_TO_ONE)
+}
+
+/// Whether the call is a sample that is not told to draw with replacement.
+fn is_a_sample_that_may_not_replace(call: &Call) -> bool {
+    matches!(call.entry_id(), "Expr.sample" | "Expr.list.sample")
+        && !matches!(
+            call.argument("with_replacement"),
+            Some(Value::Flag(Some(true)))
+        )
+}
+
+/// The case with every sample told to draw with replacement, which the tables measured, or none
+/// where the guard of the harness holds that case: a sample that draws more than the guard allows
+/// is never asked of Polars, so it is no control.
+fn case_with_samples_that_replace(case: &Case) -> Option<Case> {
+    let control = case_changed(case, &|call| {
+        if !is_a_sample_that_may_not_replace(call) {
+            return None;
+        }
+        let mut given: Vec<(&str, Value)> = call
+            .arguments()
+            .iter()
+            .filter(|given| given.parameter() != "with_replacement")
+            .map(|given| (given.parameter(), given.value().clone()))
+            .collect();
+        given.push(("with_replacement", Value::Flag(Some(true))));
+        checked_call(entry_of(call), given).ok()
+    })?;
+    (!super::target::sample_is_past_what_is_asked(&control)).then_some(control)
+}
+
+/// Whether Polars refuses the case for a sample past what it follows still when each sample draws
+/// with replacement: the sample is then no cause of the refusal. `None` where no sample can be told
+/// to, or where the control is a case that is not asked.
+fn refused_for_a_sample_beyond_what_it_follows_with_samples_that_replace(
+    case: &Case,
+) -> Option<bool> {
+    changed(case_with_samples_that_replace(case), case).map(|control| {
+        (0..RUNS).any(|_| {
+            observe(&control)
+                .refusal
+                .is_some_and(|refusal| says_a_sample_is_beyond_what_it_follows(&refusal.reason))
+        })
+    })
+}
+
+/// Whether the reason is Polars' refusal of an element that is a number without a dtype, which it
+/// cannot cast to the dtype of the values `index_of` follows without a loss: a float, or a whole
+/// number that the dtype does not hold. The refusal of a number with a dtype of its own, or of
+/// text, says the dtypes it casts between, and is not it.
+fn says_an_open_number_does_not_cast_without_a_loss(reason: &str) -> bool {
+    reason.starts_with("cannot cast losslessly from dyn float to ")
+        || reason
+            .strip_prefix("cannot cast ")
+            .and_then(|rest| rest.split_once(" losslessly to "))
+            .is_some_and(|(number, _)| number.parse::<f64>().is_ok())
+}
+
+/// Whether the expression is a null typed in with no dtype, which every dtype takes.
+fn is_a_null_literal(expression: &Expression) -> bool {
+    expression.links().is_empty()
+        && matches!(expression.start(), Start::Call(start)
+            if start.entry_id() == "polars.lit"
+                && matches!(start.argument("value"), Some(Value::Flag(None)))
+                && start.argument("dtype").is_none())
+}
+
+/// Whether the call is an `index_of` given an element that is not a null with no dtype.
+fn is_an_index_of_given_an_element(call: &Call) -> bool {
+    is(call, "Expr.index_of")
+        && operands(call)
+            .into_iter()
+            .any(|(parameter, element)| parameter == "element" && !is_a_null_literal(element))
+}
+
+/// The case with the element of each `index_of` made a null, which Polars takes beside any dtype.
+fn case_with_null_elements(case: &Case) -> Option<Case> {
+    case_changed(case, &|call| {
+        if !is_an_index_of_given_an_element(call) {
+            return None;
+        }
+        let mut given: Vec<(&str, Value)> = call
+            .arguments()
+            .iter()
+            .filter(|given| given.parameter() != "element")
+            .map(|given| (given.parameter(), given.value().clone()))
+            .collect();
+        given.push(("element", Value::Expression(a_null_literal()?)));
+        checked_call(entry_of(call), given).ok()
+    })
+}
+
+/// Whether Polars refuses the case for an element that does not cast without a loss still when
+/// each element is a null: the number is then no cause. `None` where no element can be made one.
+fn refused_for_an_open_number_with_null_elements(case: &Case) -> Option<bool> {
+    changed(case_with_null_elements(case), case).map(|control| {
+        (0..RUNS).any(|_| {
+            observe(&control).refusal.is_some_and(|refusal| {
+                says_an_open_number_does_not_cast_without_a_loss(&refusal.reason)
+            })
+        })
+    })
 }
 
 /// Whether the call is a condition with a predicate that holds a struct: one `polars.struct` makes,
@@ -13653,6 +13820,173 @@ mod tests {
                 "uncovered-a-null-element-of-a-count--a-null-typed-as-another-dtype.case"
             ),
             vec![Limit::ANullElementOfACount]
+        );
+    }
+
+    // ----- A sample beyond what it follows
+
+    const A_SAMPLE_BEYOND_SAID: &str = "cannot take a larger sample than the total population when `with_replacement=false` (sample size: 4, population: 3)";
+
+    /// `select(a.sample(<arguments>))`.
+    fn sampled(entry: &str, arguments: Vec<(&str, Value)>) -> Case {
+        select(vec![chain_of(column("a"), vec![call(entry, arguments)])])
+    }
+
+    /// A whole number typed in as an expression.
+    fn a_count(number: i64) -> Value {
+        Value::Expression(chain_of(
+            call("polars.lit", vec![("value", Value::Integer(number))]),
+            Vec::new(),
+        ))
+    }
+
+    #[test]
+    fn a_sample_beyond_what_it_follows_is_excused_where_each_sample_is_why() {
+        for name in [
+            "uncovered-a-sample-beyond-what-it-follows.case",
+            "uncovered-a-sample-beyond-what-it-follows--in-a-list-sample.case",
+        ] {
+            assert_eq!(
+                excused_by_kept(name),
+                vec![Limit::ASampleBeyondWhatItFollows],
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_sample_is_no_cause_where_it_draws_with_replacement_nor_where_nothing_is_sampled() {
+        let beyond = sampled("Expr.sample", vec![("n", a_count(4))]);
+        assert_eq!(
+            polars_refuses(&beyond, None, Stage::Rows, A_SAMPLE_BEYOND_SAID, Vec::new()),
+            vec![Limit::ASampleBeyondWhatItFollows]
+        );
+        // The share of a list outside 0 to 1 has its own words, which it is excused for too.
+        let share = sampled(
+            "Expr.list.sample",
+            vec![(
+                "fraction",
+                Value::Expression(chain_of(
+                    call("polars.lit", vec![("value", Value::Float(1.5))]),
+                    Vec::new(),
+                )),
+            )],
+        );
+        assert_eq!(
+            polars_refuses(
+                &share,
+                None,
+                Stage::Schema,
+                "fraction must be between 0.0 and 1.0, got: 1.5",
+                Vec::new()
+            ),
+            vec![Limit::ASampleBeyondWhatItFollows]
+        );
+        // Another refusal of the same case is excused by nothing, and a sample told to draw with
+        // replacement is no sample whose size is why.
+        assert_eq!(
+            polars_refuses(&beyond, None, Stage::Rows, "another refusal", Vec::new()),
+            Vec::<Limit>::new()
+        );
+        let replacing = sampled(
+            "Expr.sample",
+            vec![
+                ("n", a_count(4)),
+                ("with_replacement", Value::Flag(Some(true))),
+            ],
+        );
+        assert_eq!(
+            polars_refuses(
+                &replacing,
+                None,
+                Stage::Rows,
+                A_SAMPLE_BEYOND_SAID,
+                Vec::new()
+            ),
+            Vec::<Limit>::new()
+        );
+        let none = select(vec![chain(column("a"), &["Expr.cum_sum"])]);
+        assert_eq!(
+            polars_refuses(&none, None, Stage::Rows, A_SAMPLE_BEYOND_SAID, Vec::new()),
+            Vec::<Limit>::new()
+        );
+    }
+
+    #[test]
+    fn the_control_of_a_sample_is_none_where_the_guard_holds_the_case_it_would_ask() {
+        // A thousand and one values without replacement is a case that is asked, and refused for
+        // what it follows; the control draws them with replacement, which the guard holds, so that
+        // there is none and nothing is asked of Polars.
+        let past = sampled("Expr.sample", vec![("n", a_count(1_001))]);
+        assert_eq!(case_with_samples_that_replace(&past), None);
+        assert_eq!(
+            polars_refuses(&past, None, Stage::Rows, A_SAMPLE_BEYOND_SAID, Vec::new()),
+            Vec::<Limit>::new()
+        );
+        // Four values are asked with replacement, and a case that is told to already is its own.
+        let within = sampled("Expr.sample", vec![("n", a_count(4))]);
+        let control = case_with_samples_that_replace(&within).expect("a control");
+        assert!(
+            control
+                .document
+                .write()
+                .contains("\"with_replacement\":{\"flag\":true}")
+        );
+        assert_eq!(
+            changed(case_with_samples_that_replace(&control), &control),
+            None
+        );
+    }
+
+    // ----- An element the receiver cannot take
+
+    /// Polars' refusal of a float without a dtype beside `Float32`.
+    const A_DYN_FLOAT_SAID: &str = "cannot cast losslessly from dyn float to f32";
+
+    #[test]
+    fn an_element_the_receiver_cannot_take_is_excused_where_the_number_is_why() {
+        for name in [
+            "uncovered-an-element-the-receiver-cannot-take.case",
+            "uncovered-an-element-the-receiver-cannot-take--an-integer-a-float-does-not-hold.case",
+        ] {
+            assert_eq!(
+                excused_by_kept(name),
+                vec![Limit::AnElementTheReceiverCannotTake],
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_element_with_a_dtype_of_its_own_is_refused_by_the_tables_and_is_no_cause() {
+        let case = kept_case("uncovered-an-element-the-receiver-cannot-take.case");
+        let said =
+            |stage: Stage, reason: &str| polars_refuses(&case, None, stage, reason, Vec::new());
+        assert_eq!(
+            said(Stage::Schema, A_DYN_FLOAT_SAID),
+            vec![Limit::AnElementTheReceiverCannotTake]
+        );
+        assert_eq!(
+            said(Stage::Schema, "cannot cast 300 losslessly to i8"),
+            vec![Limit::AnElementTheReceiverCannotTake]
+        );
+        // What Polars says of an element that has a dtype, or of text, names the dtypes it casts
+        // between, and the tables refuse it already: it is no number without a dtype.
+        for reason in [
+            "cannot cast losslessly from f64 to f32",
+            "cannot cast losslessly from str to f64",
+            "cannot cast 1 losslessly",
+            "another refusal",
+        ] {
+            assert_eq!(said(Stage::Schema, reason), Vec::<Limit>::new(), "{reason}");
+        }
+        // The words are of the schema, which is where Polars works the cast out.
+        assert_eq!(said(Stage::Rows, A_DYN_FLOAT_SAID), Vec::<Limit>::new());
+        // No `index_of` is given the number, so nothing is why.
+        let none = select(vec![chain(column("a"), &["Expr.cum_sum"])]);
+        assert_eq!(
+            polars_refuses(&none, None, Stage::Schema, A_DYN_FLOAT_SAID, Vec::new()),
+            Vec::<Limit>::new()
         );
     }
 
