@@ -1132,7 +1132,7 @@ or the arguments decide how many, which is neither one nor the rows. A function 
 too: the [ranges and repeats](#ranges-and-repeats), whose count is the arguments' own. A method that takes some of the
 values it follows says so in the catalogue, as [`Counting`](../crates/dageist-catalog/src/counting.rs) names what decides:
 the count a parameter holds, a place and a length, every nth value, the data, the runs of equal values, a
-condition, an argument's values, or the elements of the lists or arrays it follows. Three rows decide the count of such a method by chance, so the dtype and option tables write `counted`
+condition, an argument's values, the values a sample draws, or the elements of the lists or arrays it follows. Three rows decide the count of such a method by chance, so the dtype and option tables write `counted`
 for it whatever the sample gives, and the context table measures it going on to one value, which every place
 takes, and ends it as the table of counts says.
 
@@ -1340,8 +1340,8 @@ and the grids of `value_methods.rs` hold them to Polars and to Python's own chec
   both such a seed and a `min_samples` above its `window_size` is refused for the seed. A document writes a whole
   number of 64 bits with a sign, so the seed it holds reaches `9223372036854775807` and no further, though Python and
   Polars take one up to `18446744073709551615`; the grid of the seeds, `seeds.rs`, built from every entry of the
-  catalogue that has a parameter named `seed`, leaves those seeds out. `sample` and `list.sample` take a seed too and
-  join the rule when they are catalogued.
+  catalogue that has a parameter named `seed`, leaves those seeds out. `sample` and `list.sample` take a seed too and the
+  rule holds it for them as for the others.
 - `set_sorted` marks the values it follows as in order, in the order and with the nulls where `descending` and
   `nulls_last` say, which Python takes as a `bool` and refuses `None` for. It keeps the values, the dtype and the count,
   takes every dtype in every place, and Polars does not check the claim: a claim that is false of the rows is the
@@ -1395,8 +1395,10 @@ and the grids of `value_methods.rs` hold them to Polars and to Python's own chec
   that gives neither takes one value. The catalogue marks `fraction` as given in place of `n`, so a grid that gives a
   call its parameters one at a time never gives both. `sample` reads `n` and `fraction` as one value, which the rule
   `parameter-takes-one-value` holds, and `list.sample` may be given a column, a count for each list. The count of
-  `sample` is its own way of counting, `Sampled`: as many values as `n` says where it is a whole number typed in, one where
-  neither is given, and not known for a fraction or any other `n`. Without replacement Polars refuses a sample of more
+  `sample` is its own way of counting, `Sampled`: as many values as `n` says, from an expression of at least one value
+  (with replacement an empty one gives none), where `n` is a whole number typed in with no dtype or one of whole numbers,
+  one where neither is given, and not known for a fraction, a number given another dtype (2 given `Boolean` is `true`,
+  which Polars casts to a count of 1) or any other `n`. Without replacement Polars refuses a sample of more
   values than it follows, which the rows decide, and on a table of no rows the default of one value too, so the tables
   measure a sample with replacement, as they measure a gather that gives a null for a place beyond the rows, and the walk
   allows the rest; the grids name the cells the rows decide, and those where the arguments fix the count, in lines of
@@ -3329,7 +3331,7 @@ brings in, while a document runs on the columns it reads.
   it after, one value, many values and a count of values, in the first context where
   the walk of the document allows it and, where it can, where an expression may end at
   it. A chain goes on for up to eight methods after the one it is made for, each one that
-  needs nothing given and that no chain held yet, so 603 chains hold all 366 methods at
+  needs nothing given and that no chain held yet, so 604 chains hold all 368 methods at
   every shape they stand after, but the seven pairs of a method and a shape that the tests
   declare, and 39 more chains hold a method in each of the other 38 contexts where the engine
   allows one: all but the keys of a window in a join's key and in a pivot's aggregate, which
@@ -4566,8 +4568,8 @@ case run again with the count made another and nothing else changed, which Polar
 twelve rows, which are the sample's three four times over; on four rows that tie, the second and the third
 twice, where the values that occur most and the values that differ are two, as the sample leaves them one or
 all; on the three rows with a null in the middle one of every column that holds none, where a test of a column,
-a comparison and a length, which the sample leaves as one value, are two; and with the number that decides each first, last, nth, placed or repeated count made 2 (`head`, `tail`,
-`limit`, `top_k`, `bottom_k`, `gather_every`, `slice`, `repeat`, `ones` and `zeros`), which is neither one value, which Polars
+a comparison and a length, which the sample leaves as one value, are two; and with the number that decides each first, last, nth, placed, sampled or repeated count made 2 (`head`, `tail`,
+`limit`, `top_k`, `bottom_k`, `gather_every`, `slice`, `sample`, `repeat`, `ones` and `zeros`), which is neither one value, which Polars
 broadcasts, nor the three rows. A part that Polars drops and whose count is by chance is asked
 apart from the case, where it is allowed on the sample. A refusal that stays when the count differs is
 not this: a count that is the rows whatever they are, as the values that occur most of the places that sort a
@@ -4679,7 +4681,8 @@ The methods that give [a count of values](#a-count-of-values) and the functions 
 drawn only where `DAGEIST_FUZZ_FOCUS` names them, so the fixed seed does not draw them. The gate stays, though the
 two kinds that a focused campaign found are now settled: a count that is the table's rows, or one value, by chance
 is stricter by design, and a count that Polars never evaluates is asked of the part apart from the case, both as
-above, and a `gather` that takes a place beyond the rows is a limit. Drawn in broad campaigns, the methods and the
+above, and a `gather` that takes a place beyond the rows, and a `sample` without replacement of more values than it
+follows, are limits. Drawn in broad campaigns, the methods and the
 functions found fifty-four disagreements in two campaigns of 20000 cases, at the machine's own thread count and at
 two, which no control settles, so broad campaigns would not pass. They are of these kinds:
 
@@ -4738,6 +4741,8 @@ These are what remains of the fuzz items of #129. The gate is lifted when a camp
 | Several counts in one item | Each control makes every count of an item another at once: the rows and the numbers that decide each of them. Where the item holds a count in more than one place, Polars refusing it for lengths then shows that a count is the rows by chance, and not that the one the tables refused is. A control that changes one count alone is possible only for a count a number typed in decides, and replacing the others would change what the refused count meets, so it is another case. The tables refusing a count, or a rule about counts doing so, in an item that holds a count in more than one place, which Polars allows on the sample's rows and refuses for lengths once the counts are made another. |
 | A count no rows change | A count of values that the data decide is one value, or the rows, by what the values are made of: a test of a struct is never null, a comparison with a null is null, a column of the dtype Null holds one value. No rows the sample can give, nor ties, nor a null in every column, make it another, so it is no count that is the rows by chance, and the controls above show nothing of it. The tables refusing a count, or a rule about counts doing so, which Polars allows on the sample's rows and on every control, in a case where no probe of the part, of the part alone or of the call apart from the case settles the refusal first. It is asked of a case that holds several counts as of one that holds a single count: the controls change every count, so Polars allowing the case on all of them shows that none is by chance; a control that Polars refuses leaves the case to the counts the rows decide. |
 | A gather beyond the rows | A gather takes places, and Polars refuses one beyond what it follows when the rows run, and every place when the table has none. The tables measured a gather that gives a null for such a place. Polars refusing the rows or the empty table with the words for a place out of bounds, with no place, in a case with a gather that is not told to give a null, where the case run again with each gather told to give one is no longer refused for them: the places the rows leave it are why. A case with no gather, another reason, or a gather that already gives a null is excused by nothing. |
+| A sample beyond what it follows | A sample without replacement draws no more values than it follows, and Polars refuses one that asks more when the rows run, as it refuses a fraction of the values of lists above 1 whatever the rows are, and the default of one value on a table of no rows. The tables measured a sample drawn with replacement, which draws any number of values. Polars refusing the schema, the rows or the empty table with the words for a sample larger than what it follows or for a fraction outside 0 to 1, with no place, in a case with a sample that is not told to draw with replacement, where the case run again with each told to is no longer refused for them: what the sample follows is why. The control is none where the guard of the harness holds the case it would ask, as a thousand and one values are, and shows nothing then. A case with no sample, another reason, or a sample that already draws with replacement is excused by nothing. |
+| An element the receiver cannot take | Polars casts the element of `index_of` to the dtype of the values it follows without a loss, and refuses a number typed in without a dtype that cannot be cast so: a float beside any dtype but `Float64`, whose value cannot be told to fit, and a whole number that the dtype does not hold, or that a float's mantissa does not. The tables read such a number as the dtype of the values. Polars refusing the schema with the words for it, "cannot cast losslessly from dyn float" or "cannot cast 16777217 losslessly", in a case with an `index_of` given an element that is no null, where the case run again with the element of each made a null, which every dtype takes, is no longer refused for them: the number is why. A number with a dtype of its own, or text, is refused by the tables already, and a case with no `index_of` or another reason is excused by nothing. |
 | A join key Polars does not run | Polars does not run the key of the left table in an inner join whose other table holds only null keys, which no key can match: it gives no rows, and a key it would refuse is never met. The tables measured the keys with columns of nulls on the other side. Polars refusing the join with its kind made a left join, which runs the key, for the reason the tables gave of a key of the join, where it allows the inner join. |
 | A struct taken for a predicate | Polars takes a struct for a condition's predicate, where a comparison with one, or a method of text on one, gives a struct and not a Boolean, and runs neither branch, so a part in a branch is never met. The tables measured a comparison as giving a Boolean, and judged the branches. The tables refusing a part of a branch of a condition whose predicate holds a struct or a call that makes one, which Polars allows, where the case run again with each predicate a flag that is true is refused for the same reason. |
 | A bitwise call in a join's key | Polars refuses some dtypes of `and_`, `or_` and `xor` when it works out the schema of a select, a filter or a sort key, and accepts them in a join's key, on either side: it checks the dtypes of a bitwise call there less than anywhere else (the pairs it accepts are listed below the table). The tables measured a bitwise call in select, and refuse it for the dtypes it is given; for an argument whose dtype they do not know, for one it might have. The tables refusing, with a reason that names the two dtypes of a bitwise call (`^ not allowed on date and i8`, `\| on Boolean and Int64 is not supported`), at an `and_`, `or_` or `xor` in one of a join's own keys, which Polars allows; the key is why only where Polars, asked to select the refused call on a column of each of the two dtypes the reason names, refuses it at that call for the tables' reason, which a call whose dtypes select accepts, a refusal about another call, a step that is no join and the key of a window do not meet. |
@@ -4863,7 +4868,8 @@ The grids are in `crates/dageist-polars/fuzz/tests/grids/`:
   with an aggregate and a call that keeps the values after it, as the column and as one value of it; each in each
   engine, on a table of three rows and of none.
 - `seeds.rs` holds the seed of every entry of the catalogue that has a parameter named `seed`: `hash`, `rank` with its
-  method `random` and with the one it is left to, `rolling_rank`, `rolling_rank_by` and `shuffle`; the whole numbers on
+  method `random` and with the one it is left to, `rolling_rank`, `rolling_rank_by`, `shuffle`, `sample` and
+  `list.sample`; the whole numbers on
   each side of nothing and at the edges of the number a document holds, a number with a fraction and a text, and a seed
   not set; a column of text, of a whole number and of a float as the receiver; each in each engine, on a table of three
   rows and of none.
@@ -4877,6 +4883,17 @@ The grids are in `crates/dageist-polars/fuzz/tests/grids/`:
   by each, beside values that hold a null and values that hold none, with every other method of `_by` named on the axis
   of the methods, a guard that fails where one is neither crossed nor named; each in each engine, on a table of three
   rows and of none.
+- `samples.rs` holds `sample` and `list.sample` in five grids: every class and dtype of the world as what they follow, in
+  the column, one value, the first row and a literal, with neither `n` nor `fraction`, each alone, both, an `n` that is a
+  column, a cut, an arithmetic, the length of the table, the first value, a sum and the length of an imploded column, and a
+  `fraction` that is a column and the first value of one, each with `with_replacement` not set, false and true; the
+  numbers typed as `n` and as `fraction` with each dtype a literal can be given, with and without replacement; the flags
+  `shuffle` and `with_replacement` and a seed; every place an expression stands, over three forms of a column and eight
+  calls, one of which gives both; and the counts, a sample without replacement and with it of the default and of one to
+  four values beside a column, a cut and another sample, in a select, in `with_columns` and as the keys of a group by,
+  where equal counts are allowed by both and unequal ones refused by both. A cell with replacement that the guard of the
+  harness holds is left out by name, with the reason that is about the harness; the same cell is asked without
+  replacement. Each in each engine, on a table of three rows and of none.
 - `reinterpret.rs` holds `reinterpret` in three grids: every class and dtype of the world as what it follows, in the
   column, one value, the first row and a literal, with a call that gives neither `signed` nor a `dtype`, `signed` as
   none, true and false, each dtype a document writes alone and beside `signed` as none, true and false; every place an

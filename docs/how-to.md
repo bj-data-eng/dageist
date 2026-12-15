@@ -1624,12 +1624,20 @@ such a call, in Python or through the engine:
 
 A sample with replacement draws all its values at once, from the count it is given, and refuses no size first: `n` is cast
 to a 32-bit count, so billions of values, and a `fraction` makes the length times the fraction. Without replacement Polars
-refuses a size past what it follows before it makes anything, so only a sample with replacement is held back. The guard in
-`crates/dageist-polars/fuzz/src/sample.rs` holds a case where a sample with replacement asks more than a thousand values or a
-fraction above 3, a size that no number typed in or column of the tables fixes, more than two such samples in one document or
-more than a million values in all; it is read from the document with no Polars, before the case is built, planned or run,
-and a grid's axis leaves out each such cell by name and asks the same numbers without replacement. The adapter's builders hold
-the same bound where they are built for tests, as a last backstop that no run is meant to reach.
+refuses a size past what it follows before it makes anything, so only a sample with replacement is held back, and no cell
+without replacement is left out for its size. A sample with replacement draws at most as many values as its size times
+what it is called on, for each column, group, window or list it samples, and none from an empty one, so the samples of a
+document draw at most the product of their sizes times the values they follow, whatever else the document does. The guard in
+`crates/dageist-polars/fuzz/src/sample.rs` holds that product to 16, a fraction to 3 and a document to two such samples,
+and reads a size only where it cannot be wrong: a literal of at most 16, a Boolean and a null counting as 1, with no method
+after it and a dtype that keeps its number, and, in a document of one step, the length of the table, or a column alone or
+with `first`, `last`, `min` or `max`. A cast, a string, arithmetic and any other size are unread, and so is a size that is
+not a literal in a document of several steps, and the guard holds the case where it cannot read one. The guard is read from
+the document with no Polars but the reading of the connected tables of a step, before the case is built, planned or run,
+and a grid's axis leaves out each cell that it holds by name and asks the same sizes without replacement. The adapter's
+builders hold a coarser bound where they are built for tests, a thousand values, a fraction of 3 and no cast in a size, as a
+last backstop that no run is meant to reach; the guard holds everything it holds. The worker-parity run asks the real worker,
+which is built without the feature, so there the guard stands and the builders' check does not.
 
 `str.zfill` panics on the padding, the width less the characters of the text, being past 65,535, and not on the width: `'a'`
 padded to 65,536 is written, with 65,536 characters, while `''` padded to 65,536 and `'a'` padded to 65,537 panic. A width

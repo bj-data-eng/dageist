@@ -235,7 +235,8 @@ leaves out.
   failing cells to show, as no cell of it can be built before it exists: its
   grid is committed with it or before it, no failing run is claimed, the
   report says so, and mutants of the entry, its rules and its builder show
-  that the grid fails for each. A change to an existing entry, rule or the
+  that for each mutant a grid fails, or a test fails where no grid can see
+  the difference. A change to an existing entry, rule or the
   harness in the same batch keeps the order. Every outcome other
   than agreement is a `Known` line with a true reason, scoped no wider than
   what it names. A change to a grid keeps or widens its coverage, shown by
