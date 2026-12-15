@@ -17,12 +17,12 @@
 //!
 //! [entries."Expr.shift"]
 //! name = "shift"                     # the shown name
-//! hint = "value n rows earlier"
+//! hint = "values shifted by n indices"
 //! # head = "Add column"              # frame steps only: the step's plain head
 //!
 //! [entries."Expr.shift".parameters.n]
 //! name = "n"
-//! hint = "rows"
+//! hint = "number of indices to shift forward; negative shifts the other way"
 //!
 //! [entries."Expr.over".parameters.mapping_strategy.choices]
 //! group_to_rows = "group_to_rows"    # choice word = shown word
