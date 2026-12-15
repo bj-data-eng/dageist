@@ -18,7 +18,7 @@ use polars::prelude::{Expr, IdxSize};
 fn index_size(parameter: &'static str, value: usize) -> Result<IdxSize, BuildError> {
     IdxSize::try_from(value).map_err(|_| BuildError::OutOfRange {
         parameter: parameter.into(),
-        expected: format!("{} `0 <= n <= {}`", KindName::Integer, IdxSize::MAX).into(),
+        expected: format!("{} `0 <= n <= 2^{} - 1`", KindName::Integer, IdxSize::BITS).into(),
     })
 }
 

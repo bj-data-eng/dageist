@@ -116,7 +116,7 @@ pub(super) fn per_item_flags(
         Some(Argument::Many(_)) => Err(BuildError::WrongKind {
             parameter: parameter.into(),
             expected: format!(
-                "{}, or a list of as many Booleans as `by` holds",
+                "{}, or a list of one Boolean for each key",
                 KindName::Boolean
             )
             .into(),
