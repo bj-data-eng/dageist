@@ -160,7 +160,7 @@ fn lists_of_the_table() -> [Value; 7] {
 }
 
 #[test]
-fn two_lists_typed_in_are_refused_where_polars_refuses_them_and_for_what_it_meets_first() {
+fn two_list_literals_are_refused_where_polars_refuses_them_and_for_what_it_meets_first() {
     let lists = lists_of_the_table();
     for (patterns, (patterns_name, row)) in lists.iter().zip(POLARS) {
         for ((replacements, (replacements_name, _)), said) in lists.iter().zip(POLARS).zip(row) {
@@ -179,7 +179,7 @@ fn two_lists_typed_in_are_refused_where_polars_refuses_them_and_for_what_it_meet
 }
 
 #[test]
-fn what_replaces_a_list_of_texts_is_one_text_or_as_many_as_they_are() {
+fn what_replaces_a_list_of_strings_is_one_string_or_as_many_as_they_are() {
     let rule = Some("replacement-list-meets-the-patterns");
     assert_eq!(
         refused_by(replacing(words(&["a", "b"]), words(&["1", "2", "3"]))).as_deref(),
@@ -200,7 +200,7 @@ fn what_replaces_a_list_of_texts_is_one_text_or_as_many_as_they_are() {
 }
 
 #[test]
-fn no_text_replaces_a_list_of_texts_and_an_empty_list_is_replaced_by_none_or_one() {
+fn no_string_replaces_a_list_of_strings_and_an_empty_list_is_replaced_by_none_or_one() {
     // Polars refuses a list of no replacement beside any pattern, since none broadcasts to them, and
     // a list of two beside none, since two do not broadcast to none, but takes none beside none.
     let rule = Some("replacement-list-meets-the-patterns");
@@ -224,7 +224,7 @@ fn no_text_replaces_a_list_of_texts_and_an_empty_list_is_replaced_by_none_or_one
 }
 
 #[test]
-fn a_list_of_texts_that_is_replaced_or_replaces_holds_no_null() {
+fn a_list_of_strings_that_is_replaced_or_replaces_holds_no_null() {
     let rule = Some("replacement-lists-hold-no-null");
     assert_eq!(
         refused_by(replacing(texts(&[Some("a"), None]), words(&["1", "2"]))).as_deref(),
@@ -247,7 +247,7 @@ fn a_list_of_texts_that_is_replaced_or_replaces_holds_no_null() {
 }
 
 #[test]
-fn a_null_list_typed_in_gives_nulls_whatever_the_other_list_holds() {
+fn a_null_list_literal_gives_nulls_whatever_the_other_list_holds() {
     for other in [
         listed(&[Some("a"), None]),
         listed(&[None]),
@@ -334,7 +334,7 @@ fn the_other_methods_take_a_null_among_their_patterns() {
 }
 
 #[test]
-fn a_list_typed_in_and_cut_is_no_list_typed_in_whose_length_is_read() {
+fn a_sliced_list_literal_is_no_list_literal_whose_length_is_read() {
     // Three strings truncated to two of them are as many as the two that replace them, which the
     // rule would refuse if it read the three.
     let cut = chain(
@@ -351,7 +351,7 @@ fn a_list_typed_in_and_cut_is_no_list_typed_in_whose_length_is_read() {
 }
 
 #[test]
-fn a_list_typed_in_of_numbers_is_refused_for_that_and_not_for_its_length() {
+fn a_list_literal_of_numbers_is_refused_for_that_and_not_for_its_length() {
     let numbers = chain(
         call(
             "polars.lit",
@@ -366,7 +366,7 @@ fn a_list_typed_in_of_numbers_is_refused_for_that_and_not_for_its_length() {
 }
 
 #[test]
-fn a_text_typed_in_as_a_list_is_no_list_whose_length_is_read() {
+fn a_string_literal_as_a_list_is_no_list_whose_length_is_read() {
     // A string where a list is wanted is refused for its dtype, and the number of the replacements
     // is no reason: the rule reads list literals only.
     let text = chain(
@@ -380,7 +380,7 @@ fn a_text_typed_in_as_a_list_is_no_list_whose_length_is_read() {
 }
 
 #[test]
-fn a_number_typed_in_is_no_list_so_a_null_beside_it_is_left_to_the_rule_of_no_list() {
+fn a_numeric_literal_is_no_list_so_a_null_beside_it_is_left_to_the_rule_of_no_list() {
     // A numeric literal without an explicit dtype stands where a list is wanted without its dtype
     // being known: it is no list literal, so the rules of the two lists read no pair that holds
     // it, and the walk says it cannot tell the dtype, which Polars refuses.

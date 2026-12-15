@@ -443,7 +443,7 @@ fn a_unique_is_refused_a_list_of_no_key_and_nothing_else() {
 }
 
 #[test]
-fn a_unique_is_refused_a_key_that_is_a_number_or_a_flag_written_alone() {
+fn a_unique_is_refused_a_key_that_is_a_number_or_a_boolean_written_alone() {
     let keyed = |key: Value| {
         walked(&one(
             "LazyFrame.unique",
@@ -1158,7 +1158,7 @@ fn a_cast_is_judged_as_strict_or_not_as_it_is_given() {
 /// The indices of a gather are integers: the walk refuses the class of any other column at the
 /// parameter that holds them, and takes an integer of every width and a list literal.
 #[test]
-fn a_gather_is_refused_indices_that_are_no_whole_number() {
+fn a_gather_is_refused_indices_that_are_no_integer() {
     let table = schema([
         ("i8", Dtype::Int8),
         ("i64", Dtype::Int64),

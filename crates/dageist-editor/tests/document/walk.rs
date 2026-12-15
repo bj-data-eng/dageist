@@ -107,7 +107,7 @@ fn item(name: &str, at: usize) -> Vec<Segment> {
 }
 
 #[test]
-fn each_link_of_a_select_item_follows_the_value_before_it() {
+fn each_method_of_a_select_item_follows_the_value_before_it() {
     let walk = walk_of(
         "LazyFrame.select",
         json!({ "exprs": many(vec![field_then(
@@ -400,7 +400,7 @@ fn a_column_that_is_not_boolean_is_refused_as_a_filters_predicate_by_a_rule() {
 }
 
 #[test]
-fn a_start_that_names_several_columns_has_no_dtype_and_is_not_known_to_end() {
+fn a_function_that_names_several_columns_has_no_dtype_and_is_not_known_to_end() {
     // `col("f", "a")` expands to one expression for each column, whatever the
     // first is: Polars refuses it as a predicate though `f` is a Boolean.
     let several = |first: &str, more: Vec<&str>| {
@@ -511,7 +511,7 @@ fn element_has_no_dtype_where_a_pivot_takes_values_from_several_columns() {
 }
 
 #[test]
-fn an_untyped_whole_number_is_the_dtype_polars_gives_it_and_is_no_predicate() {
+fn an_integer_literal_without_an_explicit_dtype_is_the_dtype_polars_gives_it_and_is_no_predicate() {
     // `lit(1)` is an `Int32` by itself, which Polars refuses as a filter predicate when it runs.
     let walk = walk_of(
         "LazyFrame.filter",
@@ -1606,7 +1606,7 @@ fn a_join_key_that_holds_a_single_value_beside_a_column_is_refused_by_a_rule() {
 }
 
 #[test]
-fn a_call_that_may_not_stand_where_it_does_is_the_first_refusal_and_stops_its_chain() {
+fn a_call_that_may_not_stand_where_it_does_is_the_first_refusal_and_stops_its_expression() {
     // A string has no running sum.
     let walk = walk_of(
         "LazyFrame.select",
@@ -1638,7 +1638,7 @@ fn from_input(name: &str, then: Vec<Value>) -> Value {
 }
 
 #[test]
-fn a_chain_that_starts_from_a_connected_value_is_walked_as_a_literal_of_its_dtype() {
+fn an_expression_that_begins_with_a_connected_value_is_walked_as_a_literal_of_its_dtype() {
     // A connected value is run as a literal of its dtype, so what is true of
     // `lit` of an integer is true of it: one value, and a test for a null
     // of one value is a Boolean, one value.
@@ -1862,7 +1862,7 @@ fn uses_that_take_a_count_of_values_stay_allowed_for_a_connected_list() {
 }
 
 #[test]
-fn a_connected_input_is_held_to_what_a_place_needs_of_the_dtype_it_gives() {
+fn a_connected_input_is_held_to_what_a_context_needs_of_the_dtype_it_gives() {
     // A filter's predicate is a Boolean, which a rule decides from the dtype.
     let predicate = |name: &str| {
         walk_of(

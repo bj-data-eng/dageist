@@ -26,7 +26,7 @@ fn a_trailing_comma_is_refused_where_it_stands() {
 }
 
 #[test]
-fn a_leading_zero_is_refused_at_the_start_of_the_number() {
+fn a_leading_zero_is_refused_at_the_beginning_of_the_number() {
     for (text, column) in [
         (r#"{"version":01}"#, 12),
         (r#"{"version":-01}"#, 12),
@@ -136,7 +136,7 @@ fn escapes_and_surrogate_pairs_read_as_the_characters_they_name() {
 }
 
 #[test]
-fn text_after_the_value_is_refused() {
+fn source_after_the_value_is_refused() {
     assert_eq!(
         syntax(r#"{"version":1,"steps":[]} x"#),
         (SyntaxProblem::TrailingText('x'), 1, 26)
@@ -149,7 +149,7 @@ fn text_after_the_value_is_refused() {
 }
 
 #[test]
-fn text_that_ends_too_soon_is_refused_at_its_end() {
+fn source_that_ends_too_soon_is_refused_at_its_end() {
     assert_eq!(syntax(""), (SyntaxProblem::EndOfText, 1, 1));
     assert_eq!(syntax(" \n "), (SyntaxProblem::EndOfText, 2, 2));
     assert_eq!(syntax(r#"{"version":1"#), (SyntaxProblem::EndOfText, 1, 13));
@@ -204,7 +204,7 @@ fn what_is_not_json_is_refused() {
 }
 
 #[test]
-fn the_place_counts_lines_by_newline_and_columns_by_character() {
+fn the_position_counts_lines_by_newline_and_columns_by_character() {
     // CRLF is one line break; the carriage return ends the line before it.
     assert_eq!(
         syntax("{\r\n\"a\":x}"),

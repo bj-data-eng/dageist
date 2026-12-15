@@ -65,7 +65,7 @@ fn moment_in_nanoseconds(year: Value) -> Value {
 }
 
 #[test]
-fn a_moment_in_nanoseconds_of_a_year_they_do_not_hold_or_a_column_is_refused_by_the_rule() {
+fn a_datetime_in_nanoseconds_of_a_year_they_do_not_hold_or_a_column_is_refused_by_the_rule() {
     // 2300 is past 2262, the last year nanoseconds hold, and a column may hold any year.
     for (probe, year) in [("2300", whole(2300)), ("a column", field("a"))] {
         let walk = walked(moment_in_nanoseconds(year), nothing_asked);
@@ -105,7 +105,7 @@ fn range_of_moments(unit: &str) -> Value {
 }
 
 #[test]
-fn a_range_the_engine_says_has_a_moment_nanoseconds_do_not_hold_is_refused_by_the_rule() {
+fn a_range_the_engine_says_has_a_datetime_nanoseconds_do_not_hold_is_refused_by_the_rule() {
     let walk = walked(range_of_moments("ns"), |_| {
         Err(RangeError::NanosecondMoment(
             "2300-01-01 is out of bounds for time unit `ns`".to_owned(),

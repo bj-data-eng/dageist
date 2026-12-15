@@ -68,7 +68,7 @@ fn a_place_made_for_another_document_is_refused_and_names_the_step_that_is_there
 }
 
 #[test]
-fn a_place_with_nothing_at_its_end_is_refused_at_the_segment_that_has_none() {
+fn a_place_with_no_part_at_its_end_is_refused_at_the_segment_that_has_none() {
     let document = document();
     let past = inside(1, "second", vec![parameter("columns"), Segment::Item(4)]);
     assert_refused(
@@ -128,7 +128,7 @@ fn a_segment_that_what_is_there_does_not_have_is_refused_and_says_what_is_there(
 }
 
 #[test]
-fn a_place_that_names_another_kind_of_thing_than_the_edit_needs_is_refused() {
+fn a_place_that_names_another_type_of_part_than_the_edit_needs_is_refused() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let document = document();
@@ -186,7 +186,7 @@ fn a_place_that_names_another_kind_of_thing_than_the_edit_needs_is_refused() {
 }
 
 #[test]
-fn a_position_past_the_end_is_refused_for_the_list_it_was_asked_in() {
+fn a_position_out_of_bounds_is_refused_for_the_list_it_was_asked_in() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let document = document();
@@ -380,7 +380,7 @@ fn a_per_key_value_is_refused_for_a_parameter_the_entry_does_not_have() {
 }
 
 #[test]
-fn a_link_is_not_moved_past_the_last_and_an_entry_is_not_put_past_the_end() {
+fn a_method_is_not_moved_beyond_the_last_and_an_entry_is_not_put_out_of_bounds() {
     let document = read(vec![
         step(
             "calc",

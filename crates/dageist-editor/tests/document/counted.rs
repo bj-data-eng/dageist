@@ -280,7 +280,7 @@ fn a_difference_gives_as_many_values_as_the_rows_unless_it_drops_the_first() {
 }
 
 #[test]
-fn a_chain_that_goes_on_to_an_aggregate_is_one_value_whatever_count_its_first_method_gives() {
+fn an_expression_that_goes_on_to_an_aggregate_is_one_value_whatever_count_its_first_method_gives() {
     for (name, calls) in [
         ("head", vec![head(2), call("Expr.sum", json!({}))]),
         (
@@ -607,7 +607,7 @@ fn the_values_where_a_condition_holds_are_a_count_even_of_one_value() {
 }
 
 #[test]
-fn a_count_may_stand_in_a_select_beside_nothing_that_is_the_rows() {
+fn a_count_may_stand_in_a_select_beside_no_expression_that_is_the_rows() {
     let alone = select_of(vec![on("a", vec![head(2)])]);
     assert_eq!(alone.refusal(), None);
     let with_one = select_of(vec![
@@ -937,7 +937,7 @@ fn a_replacement_of_one_value_is_not_given_a_count_of_more_than_one_to_meet_it()
 }
 
 #[test]
-fn a_search_gives_a_place_for_each_value_it_looks_for() {
+fn a_search_gives_an_index_for_each_value_it_looks_for() {
     // The sorted values of `a` are searched for one value, for the rows, and for a count.
     let typed = chain(
         call(
@@ -1250,7 +1250,7 @@ fn refused_by_the_bound_rule(walk: &Walk) -> bool {
 /// number open and through a condition whose values are such numbers, which the walk's tracker of
 /// an untyped number follows: `abs` keeps it open.
 #[test]
-fn the_bound_of_a_number_typed_without_a_dtype_is_refused_by_its_own_rule() {
+fn the_bound_of_a_numeric_literal_without_an_explicit_dtype_is_refused_by_its_own_rule() {
     let numbers = [json!({ "integer": 1 }), json!({ "float": 1.5 })];
     for bound_id in ["lower_bound", "upper_bound"] {
         for number in &numbers {

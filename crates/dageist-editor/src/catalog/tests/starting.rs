@@ -91,7 +91,7 @@ fn a_parameter_holds_when_it_is_not_given_what_polars_gives_it() {
 }
 
 #[test]
-fn a_parameter_that_is_added_starts_with_something_that_differs_from_its_default() {
+fn a_parameter_that_is_added_is_set_to_a_value_that_differs_from_its_default() {
     let cases = [
         // A Boolean parameter is set to the opposite of its default, and `true` where Polars
         // decides.
@@ -159,7 +159,7 @@ fn unset_list() -> Setting {
 }
 
 #[test]
-fn a_new_step_starts_with_what_it_cannot_be_built_without_still_to_be_given() {
+fn a_new_step_is_added_with_what_it_cannot_be_built_without_still_to_be_given() {
     assert_eq!(
         started("LazyFrame.sort", &["a", "b"], &[]),
         [("by", unset_list())]
@@ -214,7 +214,7 @@ fn a_new_step_starts_with_what_it_cannot_be_built_without_still_to_be_given() {
 }
 
 #[test]
-fn a_step_that_subsets_or_numbers_a_table_starts_with_only_what_it_cannot_do_without() {
+fn a_step_that_subsets_or_numbers_a_table_is_added_with_only_what_it_cannot_do_without() {
     // Each of these is complete as Polars executes it with no argument given: five rows, every
     // column of the table looked at, the rows as they are, a count from zero.
     for id in [
@@ -311,7 +311,7 @@ fn a_new_pivot_takes_the_first_table_for_its_columns_and_the_first_value_of_each
 }
 
 #[test]
-fn the_comparison_a_filter_starts_with_is_an_entry_that_takes_what_it_is_compared_with() {
+fn the_comparison_a_filter_is_added_with_is_an_entry_that_takes_what_it_is_compared_with() {
     let eq = entry("Expr.eq");
     assert!(
         eq.parameters()
@@ -321,7 +321,7 @@ fn the_comparison_a_filter_starts_with_is_an_entry_that_takes_what_it_is_compare
 }
 
 #[test]
-fn the_word_a_join_starts_with_is_a_word_of_how_that_differs_from_its_default() {
+fn the_word_a_join_is_added_with_is_a_word_of_how_that_differs_from_its_default() {
     let how = parameter("LazyFrame.join", "how");
     let default = default_setting(how);
     let dageist_catalog::Kind::Choice(words) = how.kind() else {
@@ -387,7 +387,7 @@ fn what_is_not_a_step_cannot_be_added_as_one() {
 }
 
 #[test]
-fn a_new_group_by_starts_with_the_call_that_finishes_it_and_every_call_of_a_group_by_starts() {
+fn a_new_group_by_is_added_with_the_call_that_finishes_it_and_every_call_of_a_group_by_can_be_added() {
     let columns = names(&["a", "b"]);
     let frame = StepFrame {
         columns: &columns,
@@ -451,7 +451,7 @@ fn a_new_group_by_starts_with_the_call_that_finishes_it_and_every_call_of_a_grou
 }
 
 #[test]
-fn every_argument_a_new_step_starts_with_is_a_parameter_of_its_entry() {
+fn every_argument_a_new_step_is_added_with_is_a_parameter_of_its_entry() {
     let columns = names(&["a", "b"]);
     let tables = names(&["t"]);
     let frame = StepFrame {
@@ -483,7 +483,7 @@ fn every_argument_a_new_step_starts_with_is_a_parameter_of_its_entry() {
 }
 
 #[test]
-fn a_method_starts_without_a_first_expression_a_step_need_not_give_and_python_leaves_to_none() {
+fn a_method_is_added_without_a_first_expression_a_step_need_not_give_and_python_leaves_to_none() {
     // `strip_chars(characters=None)` and its two sides, and `over(partition_by=None, ...)`: Python
     // leaves them out, and the method is complete as it is added.
     for (id, name) in [
@@ -497,7 +497,7 @@ fn a_method_starts_without_a_first_expression_a_step_need_not_give_and_python_le
 }
 
 #[test]
-fn a_parameter_that_must_be_given_or_has_a_value_by_default_is_not_left_out_at_the_start() {
+fn a_parameter_that_must_be_given_or_has_a_value_by_default_is_not_left_out_when_it_is_added() {
     for (id, name, why) in [
         // Python requires it.
         ("Expr.str.head", "n", "required"),
@@ -527,7 +527,7 @@ fn a_parameter_that_must_be_given_or_has_a_value_by_default_is_not_left_out_at_t
 }
 
 #[test]
-fn the_first_parameter_a_method_starts_without_is_named_by_the_allowed_module() {
+fn the_first_parameter_a_method_is_added_without_is_named_by_the_allowed_module() {
     use crate::allowed::left_out_at_start;
     assert_eq!(
         left_out_at_start(entry("Expr.str.strip_chars")),

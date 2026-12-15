@@ -168,7 +168,7 @@ fn the_bounds_of_an_interval_of_other_dtypes_are_not_known_to_have_a_supertype()
 }
 
 #[test]
-fn a_test_of_closeness_given_a_number_without_a_dtype_beside_a_date_does_not_say_what_it_gives() {
+fn a_test_of_closeness_given_a_numeric_literal_without_an_explicit_dtype_beside_a_date_does_not_say_what_it_gives() {
     // Polars refuses a date and a numeric literal without an explicit dtype as ambiguous for this
     // test, where it takes a typed number, so what the test gives of them is not said, as it is
     // beside a number, which the number adapts to.
@@ -269,7 +269,7 @@ fn arrays_given_a_cast_number(entry: &str, name: &str, target: &str, options: Va
 }
 
 #[test]
-fn a_number_typed_in_without_a_dtype_that_is_cast_has_the_dtype_it_is_cast_to() {
+fn a_numeric_literal_without_an_explicit_dtype_that_is_cast_has_the_dtype_it_is_cast_to() {
     // Python Polars 2.2.0: `pl.lit(2).cast(pl.Int8)` is an Int8, so the slice it gives is judged
     // where the number alone has no dtype the walk tells.
     let walked = arrays_given_a_cast_number(
@@ -283,7 +283,7 @@ fn a_number_typed_in_without_a_dtype_that_is_cast_has_the_dtype_it_is_cast_to() 
 }
 
 #[test]
-fn a_number_typed_in_without_a_dtype_that_is_cast_to_a_dtype_the_tables_do_not_cover_is_not_known()
+fn a_numeric_literal_without_an_explicit_dtype_that_is_cast_to_a_dtype_the_tables_do_not_cover_is_not_known()
 {
     // A list of lists is no representative dtype, so the dtype of the cast number is not told, and
     // the walk does not say what an array holding it gives.

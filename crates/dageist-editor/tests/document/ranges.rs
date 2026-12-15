@@ -99,7 +99,7 @@ fn moment_in(year: i64, month: i64, day: i64, hour: i64) -> Box<TemporalConstant
 }
 
 #[test]
-fn an_integer_range_asks_the_bounds_the_step_and_the_dtype_that_are_typed_in() {
+fn an_integer_range_asks_the_bounds_the_step_and_the_dtype_that_are_literals() {
     let range = start(
         "polars.int_range",
         json!({
@@ -149,7 +149,7 @@ fn an_integer_range_asks_a_bound_the_call_leaves_out_as_omitted_and_one_a_column
 }
 
 #[test]
-fn a_whole_number_that_is_cast_or_followed_by_a_method_is_dynamic_and_not_typed_in() {
+fn an_integer_that_is_cast_or_followed_by_a_method_is_dynamic_and_not_a_literal() {
     let cast = chain(
         call(
             "polars.lit",
@@ -244,7 +244,7 @@ fn a_date_range_asks_its_dates_interval_and_closure_as_authored() {
 }
 
 #[test]
-fn a_datetime_range_asks_its_moments_and_its_tick_unit_as_authored() {
+fn a_datetime_range_asks_its_datetimes_and_its_tick_unit_as_authored() {
     let range = start(
         "polars.datetime_range",
         json!({
@@ -272,7 +272,7 @@ fn a_datetime_range_asks_its_moments_and_its_tick_unit_as_authored() {
 }
 
 #[test]
-fn a_time_range_asks_its_times_of_day_and_one_bound_of_a_column_is_dynamic() {
+fn a_time_range_asks_its_times_and_one_bound_of_a_column_is_dynamic() {
     let time = |hour| start("polars.time", json!({ "hour": whole(hour) }));
     let range = start(
         "polars.time_range",
@@ -329,7 +329,7 @@ fn start_bound_of(request: &RangeRequest) -> &RangeBound<Box<TemporalConstant>> 
 }
 
 #[test]
-fn a_moment_asks_its_tick_unit_zone_and_ambiguity_as_authored() {
+fn a_datetime_asks_its_tick_unit_zone_and_ambiguity_as_authored() {
     for (word, unit) in [
         ("ns", TimeUnit::Nanoseconds),
         ("us", TimeUnit::Microseconds),

@@ -299,7 +299,7 @@ fn expression() -> dageist_engine_contract::Place {
 }
 
 #[test]
-fn a_further_case_goes_before_the_otherwise_and_renames_the_links_for_where_they_stand() {
+fn a_further_case_goes_before_the_otherwise_and_renames_the_methods_for_where_they_stand() {
     let document = read(vec![select(condition(vec![
         then("When.then", 1),
         then("Then.otherwise", 0),

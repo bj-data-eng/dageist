@@ -14,7 +14,7 @@ fn text(word: &str) -> Literal {
 }
 
 #[test]
-fn text_is_the_kind_of_argument_its_parameter_takes() {
+fn a_string_is_the_type_of_argument_its_parameter_takes() {
     let word = || text("1mo");
     assert_eq!(
         value_from_literal(&word(), Kind::Duration),
@@ -39,7 +39,7 @@ fn text_is_the_kind_of_argument_its_parameter_takes() {
 }
 
 #[test]
-fn a_number_is_the_kind_of_number_its_parameter_takes() {
+fn a_number_is_the_type_of_number_its_parameter_takes() {
     assert_eq!(
         value_from_literal(&Literal::Integer(3), Kind::Value(ValueType::Integer)),
         Value::Integer(3)
@@ -60,7 +60,7 @@ fn a_number_is_the_kind_of_number_its_parameter_takes() {
 }
 
 #[test]
-fn the_largest_whole_number_a_float_holds_exactly_is_still_a_number() {
+fn the_largest_integer_a_float_holds_exactly_is_still_a_number() {
     // 2^53 is the last integer below which every integer is exact.
     let exact = 1_i64 << 53;
     assert_eq!(
@@ -70,7 +70,7 @@ fn the_largest_whole_number_a_float_holds_exactly_is_still_a_number() {
 }
 
 #[test]
-fn a_whole_number_a_float_cannot_hold_exactly_stays_whole_for_the_model_to_refuse() {
+fn an_integer_a_float_cannot_hold_exactly_stays_an_integer_for_the_model_to_refuse() {
     // 2^53 + 1 is the first integer that has no float of its own.
     let inexact = (1_i64 << 53) + 1;
     assert_eq!(

@@ -165,7 +165,7 @@ fn the_count_of_the_rows_is_one_value_of_the_index_dtype() {
 }
 
 #[test]
-fn the_places_where_a_condition_holds_are_a_count_of_the_index_dtype() {
+fn the_indices_where_a_condition_holds_are_a_count_of_the_index_dtype() {
     // Python Polars 2.2.0: `pl.arg_where(f)` is the indices of the true rows, `UInt32`, and as few
     // as the rows the condition is; the condition `f.head(2)` is two values, so they are two at
     // most, and a condition of one value (here `a.sum() > 1`) at most one.
@@ -193,7 +193,7 @@ fn the_places_where_a_condition_holds_are_a_count_of_the_index_dtype() {
 }
 
 #[test]
-fn a_place_of_the_rows_is_a_value_for_each_row_whatever_the_keys_are() {
+fn an_index_of_the_rows_is_a_value_for_each_row_whatever_the_keys_are() {
     // Python Polars 2.2.0: `pl.arg_sort_by("a", "x")` is one `UInt32` for each of the table's rows.
     let walk = gathering("polars.arg_sort_by", &["a", "x"]);
     assert_eq!(walk.refusal(), None);
@@ -296,7 +296,7 @@ fn a_list_gathered_holds_what_its_expressions_meet_in() {
 }
 
 #[test]
-fn a_list_gathered_of_lists_typed_in_holds_what_they_hold() {
+fn a_list_gathered_of_list_literals_holds_what_they_hold() {
     // Python Polars 2.2.0: `pl.concat_list(pl.lit([1, 2]), pl.lit([3]))` is `List(Int64)`.
     let typed =
         |values: Vec<Value>| chain(call("polars.lit", json!({ "value": many(values) })), vec![]);
@@ -359,7 +359,7 @@ fn an_array_is_gathered_of_one_unit_at_every_depth() {
 }
 
 #[test]
-fn a_list_gathers_the_coarser_unit_of_the_moments_inside_what_it_gathers() {
+fn a_list_gathers_the_coarser_unit_of_the_datetimes_inside_what_it_gathers() {
     // Python Polars 2.2.0: `pl.concat_list` of a list of `Datetime` values in milliseconds beside
     // one in microseconds is `List(Datetime("ms"))`, of arrays of them
     // `List(Array(Datetime("ms"), 2))`, of a list of dates beside a list of `Datetime` values

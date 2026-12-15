@@ -61,7 +61,7 @@ fn join_with(extra: Json) -> Json {
 }
 
 #[test]
-fn a_flag_a_choice_and_text_are_at_the_default_when_they_equal_it() {
+fn a_boolean_a_choice_and_a_string_are_at_the_default_when_they_equal_it() {
     let join =
         |extra: Json, parameter: &str| is_default("LazyFrame.join", join_with(extra), parameter);
     assert!(join(
@@ -121,7 +121,7 @@ fn a_list_and_pairs_are_at_the_default_when_they_are_empty_and_the_default_is_em
 }
 
 #[test]
-fn a_single_flag_for_every_key_is_at_the_default_when_it_equals_it() {
+fn a_single_boolean_for_every_key_is_at_the_default_when_it_equals_it() {
     let sort = |descending: Json| {
         is_default(
             "LazyFrame.sort",
@@ -166,7 +166,7 @@ fn a_step_names_the_arguments_that_are_at_their_default() {
 }
 
 #[test]
-fn the_calls_inside_an_expression_name_theirs_at_the_place_of_their_link() {
+fn the_calls_inside_an_expression_name_theirs_at_the_position_of_their_method() {
     let shifted = step(
         "s",
         "LazyFrame.with_columns",

@@ -87,7 +87,7 @@ fn a_filter_by_one_comparison_is_that_comparison_with_its_sign() {
 }
 
 #[test]
-fn a_filter_by_more_says_how_many_must_hold_and_by_nothing_says_a_condition_is_to_be_picked() {
+fn a_filter_by_more_says_how_many_must_hold_and_by_no_condition_says_one_is_to_be_picked() {
     let one = || compare("Expr.eq", "a", whole(1));
     assert_eq!(filter(vec![one(), one(), one()]), "all of 3 conditions");
     assert_eq!(filter(vec![]), "condition");
@@ -252,7 +252,7 @@ fn a_typed_value_is_written_as_python_writes_it() {
 }
 
 #[test]
-fn a_name_or_a_value_that_looks_like_a_place_is_written_as_it_is() {
+fn a_name_or_a_value_that_looks_like_a_placeholder_is_written_as_it_is() {
     // The summary of a comparison is filled in one pass: a column called {value} and a string
     // called {field} are not filled again.
     assert_eq!(
@@ -324,7 +324,7 @@ fn a_step_that_groups_is_the_columns_it_groups_by_whether_given_by_position_or_b
 }
 
 #[test]
-fn any_other_step_is_said_by_the_first_thing_it_is_given_that_is_not_a_flag() {
+fn any_other_step_is_said_by_the_first_thing_it_is_given_that_is_not_a_boolean() {
     // Worked out by hand: the columns of a list, up to three and otherwise counted; the names of
     // pairs; a choice by its word; any other value as Python writes it; a Boolean is passed over.
     let said = |entry: &str, arguments: Value| summary(step("s", entry, arguments));

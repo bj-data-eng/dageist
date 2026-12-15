@@ -32,7 +32,7 @@ fn assert_reads_back(document: &Document, after: &str) {
 }
 
 #[test]
-fn a_new_step_of_every_entry_that_starts_one_reads_back_as_itself() {
+fn a_new_step_of_every_entry_that_can_be_added_reads_back_as_itself() {
     let (columns, tables) = (columns(), tables());
     let frame = StepFrame {
         columns: &columns,
@@ -63,7 +63,7 @@ fn a_new_step_of_every_entry_that_starts_one_reads_back_as_itself() {
 }
 
 #[test]
-fn a_link_of_every_method_of_the_catalogue_can_be_added_and_reads_back_as_itself() {
+fn a_call_of_every_method_of_the_catalogue_can_be_added_and_reads_back_as_itself() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let base = Document::read(

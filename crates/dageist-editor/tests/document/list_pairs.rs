@@ -261,7 +261,7 @@ fn a_set_of_a_list_of_nulls_is_not_met_by_nulls() {
 }
 
 #[test]
-fn a_set_of_two_lists_of_moments_gives_a_list_of_moments_whose_unit_the_walk_does_not_claim() {
+fn a_set_of_two_lists_of_datetimes_gives_a_list_of_datetimes_whose_unit_the_walk_does_not_claim() {
     let walk = walked(on(
         "moments",
         "Expr.list.set_union",
@@ -288,7 +288,7 @@ fn a_set_of_two_lists_of_moments_gives_a_list_of_moments_whose_unit_the_walk_doe
 }
 
 #[test]
-fn a_list_beside_a_list_of_whole_numbers_keeps_the_dtype_the_tables_measured() {
+fn a_list_beside_a_list_of_integers_keeps_the_dtype_the_tables_measured() {
     let walk = walked(on("whole", "Expr.list.set_union", "other", field("whole")));
     let result = walk
         .expressions()
@@ -305,7 +305,7 @@ fn a_list_beside_a_list_of_whole_numbers_keeps_the_dtype_the_tables_measured() {
 }
 
 #[test]
-fn a_column_that_is_no_list_is_not_given_for_the_places_of_gather() {
+fn a_column_that_is_no_list_is_not_given_for_the_indices_of_gather() {
     // Polars refuses a column of integers where it takes a list of indices, when it works out
     // the schema, and the tables hold that: no rule of the engine's is needed.
     assert_eq!(
@@ -327,7 +327,7 @@ fn typed_in_without_a_dtype() -> Value {
 }
 
 #[test]
-fn a_number_typed_in_is_no_list_of_places_no_array_and_no_value_beside_an_array() {
+fn a_numeric_literal_is_no_list_of_indices_no_array_and_no_value_beside_an_array() {
     let rule = Some("flat-number-is-no-list");
     assert_eq!(
         refused_by(on(

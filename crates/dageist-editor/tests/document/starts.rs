@@ -355,7 +355,7 @@ fn first_and_last_are_the_first_and_the_last_column_of_the_table() {
 }
 
 #[test]
-fn nth_gives_the_dtype_of_the_column_at_each_place_counted_from_either_end() {
+fn nth_gives_the_dtype_of_the_column_at_each_index_counted_from_either_end() {
     for (place, name, dtype) in [
         (0, "a", Dtype::Int64),
         (1, "b", Dtype::String),
@@ -381,7 +381,7 @@ fn nth_gives_the_dtype_of_the_column_at_each_place_counted_from_either_end() {
 }
 
 #[test]
-fn several_columns_are_named_in_the_order_the_places_are_written_and_have_no_dtype() {
+fn several_columns_are_named_in_the_order_the_indices_are_written_and_have_no_dtype() {
     // Python Polars 2.2.0: `pl.nth(-1, 0)` is `s` then `a`.
     let walk = selecting(nth(&[-1, 0], None));
     assert_eq!(rule_of(&walk), None);
@@ -398,7 +398,7 @@ fn several_columns_are_named_in_the_order_the_places_are_written_and_have_no_dty
 }
 
 #[test]
-fn a_place_the_table_lacks_is_refused_where_strict_and_a_table_of_no_column_has_no_first() {
+fn an_index_the_table_lacks_is_refused_where_strict_and_a_table_of_no_column_has_no_first() {
     // Python Polars 2.2.0: "cannot get the 5-th column when schema has 5 columns".
     for places in [
         vec![5],
@@ -459,7 +459,7 @@ fn given_names_first_and_last_are_one_value_of_each_column() {
 }
 
 #[test]
-fn name_keep_after_a_place_keeps_the_name_of_the_column_it_picks() {
+fn name_keep_after_an_index_keeps_the_name_of_the_column_it_picks() {
     let walk = selecting_then(nth(&[1], None), vec![call("Expr.name.keep", json!({}))]);
     assert_eq!(rule_of(&walk), None);
     assert_eq!(names_of(&walk), [named(&["b"]), named(&["b"])]);

@@ -547,7 +547,7 @@ fn sorted_by(by: &[&str], descending: &[bool]) -> Json {
 }
 
 #[test]
-fn the_per_key_values_of_a_method_in_a_chain_follow_its_keys_too() {
+fn the_per_key_values_of_a_method_in_an_expression_follow_its_keys_too() {
     let by = inside(
         0,
         "calc",
@@ -587,7 +587,7 @@ fn the_per_key_values_of_a_method_in_a_chain_follow_its_keys_too() {
 }
 
 #[test]
-fn a_list_of_values_of_the_wrong_length_is_cut_where_it_ends_and_its_stray_values_stay() {
+fn a_list_of_values_of_the_wrong_length_is_taken_as_far_as_it_goes_and_its_stray_values_stay() {
     let by = inside(0, "order", vec![parameter("by")]);
     let more = inside(0, "order", vec![parameter("more_by")]);
     // Four values for two keys: the stretch of the new keys is taken from where the keys of `by`
@@ -717,7 +717,7 @@ fn a_per_key_option_that_held_too_few_values_gives_the_default_to_the_keys_it_ha
 }
 
 #[test]
-fn a_flag_option_starts_with_the_word_that_is_not_its_default() {
+fn a_boolean_option_is_added_with_the_word_that_is_not_its_default() {
     let edited = read(vec![sort(json!({}))])
         .add_option(&step_at(0, "order"), "descending")
         .expect("added");
@@ -726,7 +726,7 @@ fn a_flag_option_starts_with_the_word_that_is_not_its_default() {
 }
 
 #[test]
-fn a_choice_option_starts_with_the_first_word_that_is_not_its_default() {
+fn a_choice_option_is_added_with_the_first_word_that_is_not_its_default() {
     let edited = read(vec![step(
         "joined",
         "LazyFrame.join",
@@ -778,7 +778,7 @@ fn an_option_that_is_already_given_is_left_as_it_is() {
 }
 
 #[test]
-fn an_option_that_takes_an_expression_starts_as_one_still_to_be_picked() {
+fn an_option_that_takes_an_expression_is_added_as_one_still_to_be_picked() {
     let edited = read(vec![step(
         "shifting",
         "LazyFrame.select",
@@ -802,7 +802,7 @@ fn an_option_that_takes_an_expression_starts_as_one_still_to_be_picked() {
 }
 
 #[test]
-fn an_option_that_is_typed_in_cannot_start_until_it_has_a_value() {
+fn an_option_that_takes_a_literal_cannot_be_added_until_it_has_a_value() {
     let document = read(vec![step("indexed", "LazyFrame.with_row_index", json!({}))]);
     let error = refused(document.add_option(&step_at(0, "indexed"), "name"));
     assert!(matches!(
@@ -850,7 +850,7 @@ fn parameter_named(name: &str) -> Segment {
 }
 
 #[test]
-fn a_test_added_to_a_filter_is_an_equality_with_nothing_picked() {
+fn a_test_added_to_a_filter_is_an_equality_with_no_part_picked() {
     let filter = |tests: Vec<Json>| {
         step(
             "kept",
@@ -994,7 +994,7 @@ fn a_key_moved_in_the_more_keys_of_a_sort_moves_its_value_of_the_per_key_option(
 }
 
 #[test]
-fn an_item_is_not_moved_to_a_position_that_is_not_one_or_from_a_place_that_is_not_an_item() {
+fn an_item_is_not_moved_to_a_position_that_is_not_one_or_from_a_position_that_is_not_an_item() {
     let document = read(vec![drop_columns()]);
     let list = inside(0, "dropped", vec![parameter("columns")]);
     let first = list.clone().then(Segment::Item(0));
@@ -1062,7 +1062,7 @@ fn shifted(n: Json) -> Json {
 }
 
 #[test]
-fn the_argument_of_a_link_inside_an_expression_is_set_by_its_place() {
+fn the_argument_of_a_method_inside_an_expression_is_set_through_the_expression() {
     let document = read(vec![shifted(whole(1))]);
     let n = inside(
         0,
@@ -1126,7 +1126,7 @@ fn a_float_literal_is_an_expression_of_a_float() {
 }
 
 #[test]
-fn an_argument_of_the_wrong_kind_is_refused_at_the_item_it_was_put_in() {
+fn an_argument_of_the_wrong_type_is_refused_at_the_item_it_was_put_in() {
     let error = refused(read(vec![drop_columns()]).set_argument(
         &inside(0, "dropped", vec![parameter("columns"), Segment::Item(0)]),
         Value::Integer(5),
@@ -1179,7 +1179,7 @@ fn gather(indices: Json) -> Json {
 }
 
 #[test]
-fn a_list_of_whole_numbers_typed_in_is_held_as_the_list_by_a_parameter_that_takes_one() {
+fn an_integer_list_literal_is_held_as_the_list_by_a_parameter_that_takes_one() {
     let document = read(vec![gather(whole(0))]);
     let list = |items: Vec<Literal>| {
         Value::Expression(literal_expression(&Literal::List(items)).expect("a list"))

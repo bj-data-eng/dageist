@@ -53,7 +53,7 @@ fn zero_padded(length: Value) -> Walk {
 }
 
 #[test]
-fn a_text_padded_with_zeros_past_the_width_polars_writes_is_refused_by_the_rule() {
+fn a_string_padded_with_zeros_past_the_width_polars_writes_is_refused_by_the_rule() {
     for length in [MOST_ZFILL + 1, 70_000, i64::from(i32::MAX)] {
         let walk = zero_padded(whole(length));
         assert_eq!(the_rule_of(&walk), RULE, "{length}");
@@ -71,7 +71,7 @@ fn a_text_padded_with_zeros_past_the_width_polars_writes_is_refused_by_the_rule(
 }
 
 #[test]
-fn a_text_padded_with_zeros_to_the_width_polars_writes_or_less_is_taken() {
+fn a_string_padded_with_zeros_to_the_width_polars_writes_or_less_is_taken() {
     for length in [0, 1, MOST_ZFILL - 1, MOST_ZFILL] {
         assert_eq!(zero_padded(whole(length)).refusal(), None, "{length}");
     }

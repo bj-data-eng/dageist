@@ -77,7 +77,7 @@ fn walked(expression: Value) -> Result<Option<Representative>, String> {
 }
 
 #[test]
-fn a_list_typed_in_without_a_dtype_is_a_list_of_the_dtype_its_elements_give() {
+fn a_list_literal_without_an_explicit_dtype_is_a_list_of_the_dtype_its_elements_give() {
     assert_eq!(
         walked(lit(&["whole", "whole"], None)),
         Ok(Some(Representative::List(Inner::Int64)))
@@ -93,7 +93,7 @@ fn a_list_typed_in_without_a_dtype_is_a_list_of_the_dtype_its_elements_give() {
 }
 
 #[test]
-fn a_list_typed_in_of_elements_python_does_not_read_as_one_dtype_is_refused_by_its_rule() {
+fn a_list_literal_of_elements_python_does_not_read_as_one_dtype_is_refused_by_its_rule() {
     for kinds in [
         vec!["whole", "text"],
         vec!["text", "whole"],
@@ -109,7 +109,7 @@ fn a_list_typed_in_of_elements_python_does_not_read_as_one_dtype_is_refused_by_i
 }
 
 #[test]
-fn a_list_typed_in_given_the_dtype_of_one_value_is_refused_by_its_rule() {
+fn a_list_literal_given_the_dtype_of_one_value_is_refused_by_its_rule() {
     assert_eq!(
         walked(lit(&["whole"], Some("Int64"))),
         Err("typed-list-is-given-a-list-dtype".to_owned())
@@ -137,7 +137,7 @@ fn elements_a_dtype_given_does_not_read_are_refused_by_their_rule_and_the_others
 }
 
 #[test]
-fn a_typed_list_is_what_is_in_looks_up_and_the_walk_gives_one_flag_for_each_row() {
+fn a_typed_list_is_what_is_in_looks_up_and_the_walk_gives_one_boolean_for_each_row() {
     let is_in = chain(
         col_call("n"),
         vec![call(
@@ -149,7 +149,7 @@ fn a_typed_list_is_what_is_in_looks_up_and_the_walk_gives_one_flag_for_each_row(
 }
 
 #[test]
-fn a_list_typed_in_of_what_is_no_value_is_no_document() {
+fn a_list_literal_of_what_is_no_value_is_no_document() {
     // An item that is an expression is refused where the document is read, by the type of the
     // value, so the walk never types a list of one.
     let item = chain(

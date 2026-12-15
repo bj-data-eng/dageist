@@ -125,7 +125,7 @@ fn a_name_repeated_on_one_side_only_is_not_refused() {
 }
 
 #[test]
-fn a_key_is_named_by_the_column_its_chain_starts_from_whatever_follows_it() {
+fn a_key_is_named_by_the_column_its_expression_begins_with_whatever_follows_it() {
     // Each expression below is named `k` on the left and `rk` on the right, as Polars
     // names it, so pairing it with the plain column makes the same pair twice.
     let chains = [

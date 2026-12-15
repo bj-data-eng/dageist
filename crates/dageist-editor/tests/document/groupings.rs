@@ -67,7 +67,7 @@ fn a_step_that_groups_is_written_back_exactly() {
 }
 
 #[test]
-fn a_chain_that_stops_before_a_finishing_call_is_refused_with_the_reason() {
+fn an_expression_that_stops_before_a_finishing_call_is_refused_with_the_reason() {
     for then in [vec![], vec![having()]] {
         let refusal = refused(vec![grouping("g", json!({ "by": by_k() }), then)]);
         assert!(
@@ -163,7 +163,7 @@ fn walk_of(then: Vec<Value>) -> dageist_editor::document::Walk {
 }
 
 #[test]
-fn a_number_typed_in_stands_alone_in_a_having_and_must_be_a_boolean_beside_another() {
+fn a_numeric_literal_stands_alone_in_a_having_and_must_be_a_boolean_beside_another() {
     let number = || crate::support::whole(1);
     let having = |predicates: Vec<Value>| {
         finish(

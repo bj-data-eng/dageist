@@ -95,7 +95,7 @@ fn a_float_is_written_and_read_back_with_the_same_bits() {
 }
 
 #[test]
-fn a_float_text_is_read_as_the_nearest_f64() {
+fn the_digits_of_a_float_are_read_as_the_nearest_f64() {
     // The oracle is the compiler's own reading of the same decimal.
     let cases: [(&str, f64); 8] = [
         ("0.21000000000000002", 0.210_000_000_000_000_02),
@@ -158,7 +158,7 @@ fn integers_read_and_write_across_the_whole_of_i64() {
 }
 
 #[test]
-fn a_whole_number_beyond_i64_is_no_integer_and_no_float() {
+fn an_integer_beyond_i64_is_neither_an_i64_nor_a_float() {
     let beyond = "9223372036854775808";
     for kind in ["integer", "float"] {
         let Err(ReadError::Refused(refusal)) =

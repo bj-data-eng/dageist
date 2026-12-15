@@ -128,7 +128,7 @@ fn the_limit_is_what_the_documentation_says() {
 }
 
 #[test]
-fn text_nested_up_to_the_limit_is_read_and_deeper_is_refused_at_the_bracket() {
+fn source_nested_up_to_the_limit_is_read_and_deeper_is_refused_at_the_bracket() {
     let prefix = r#"{"version":1,"steps":"#;
     for open in [
         MAX_NESTING - 2,

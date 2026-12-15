@@ -129,7 +129,7 @@ fn a_date_of_one_row_that_a_part_widens_is_no_input_of_a_window() {
 }
 
 #[test]
-fn moments_in_different_zones_are_no_operands_of_a_comparison_a_difference_or_a_fill() {
+fn datetimes_in_different_zones_are_no_operands_of_a_comparison_a_difference_or_a_fill() {
     // 02:00 in Berlin and in UTC are not the same dtype to Polars, which finds no dtype the two have
     // in common, so it refuses to compare, subtract or fill them, as it does for any two dtypes that
     // have none.
@@ -238,7 +238,7 @@ fn a_replacement_is_judged_by_its_new_values_and_its_default_and_not_by_the_valu
 }
 
 #[test]
-fn the_values_of_a_condition_and_a_fill_value_are_moments_in_one_zone() {
+fn the_values_of_a_condition_and_a_fill_value_are_datetimes_in_one_zone() {
     let berlin = || {
         let mut links = in_utc();
         links.push(in_zone("Expr.dt.convert_time_zone", Some("Europe/Berlin")));
@@ -275,7 +275,7 @@ fn the_values_of_a_condition_and_a_fill_value_are_moments_in_one_zone() {
 }
 
 #[test]
-fn the_values_of_a_chained_condition_are_moments_in_one_zone_whether_or_not_it_has_an_otherwise() {
+fn the_values_of_a_chained_condition_are_datetimes_in_one_zone_whether_or_not_it_has_an_otherwise() {
     // Polars meets the values of a condition where it works out the schema, so a `then` of an
     // expression that has another zone than the values before it is refused, with an `otherwise`
     // after it or not.

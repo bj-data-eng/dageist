@@ -257,7 +257,7 @@ fn three_expressions_of_one_class_meet_as_a_pair_and_of_more_classes_are_not_kno
 }
 
 #[test]
-fn a_number_typed_without_a_dtype_leaves_what_the_call_meets_in_unsaid() {
+fn a_numeric_literal_without_an_explicit_dtype_leaves_what_the_call_meets_in_unsaid() {
     // The tables hold no class for it beside another expression, so the walk does not guess.
     let open = selecting("polars.sum_horizontal", vec![whole(1), field("a")]);
     assert_eq!(open.refusal(), None);
@@ -266,7 +266,7 @@ fn a_number_typed_without_a_dtype_leaves_what_the_call_meets_in_unsaid() {
 }
 
 #[test]
-fn moments_in_two_zones_are_refused_where_the_call_meets_them_and_not_where_it_writes_them() {
+fn datetimes_in_two_zones_are_refused_where_the_call_meets_them_and_not_where_it_writes_them() {
     for function in [
         "polars.coalesce",
         "polars.min_horizontal",
@@ -426,7 +426,7 @@ fn arrays_of_two_widths_and_structs_of_two_sets_of_fields_are_met_in_none_that_i
 }
 
 #[test]
-fn a_moment_with_no_zone_met_in_none_is_one_of_the_two_ends_of_a_range_in_one_zone() {
+fn a_datetime_with_no_zone_met_in_none_is_one_of_the_two_ends_of_a_range_in_one_zone() {
     // The range of a `Datetime` with no zone to one in UTC is refused, as the ends of a range are
     // in one zone, where a call that meets `Datetime` values gives the first.
     let engine = FixtureEngine::with_range(|_| Ok(RangeCount::Exact(3)));
@@ -503,7 +503,7 @@ fn dtype_given(walk: &Walk) -> Option<Dtype> {
 }
 
 #[test]
-fn what_a_call_gives_of_moments_and_lengths_of_time_of_two_units_is_the_coarsest() {
+fn what_a_call_gives_of_datetimes_and_durations_of_two_units_is_the_coarsest() {
     // Python Polars 2.2.0: the least, the greatest, the first that is not null and a sum meet two
     // units in the coarser of them, whichever is written first.
     let moment = |unit, zone: Option<&str>| Dtype::Datetime(unit, zone.map(str::to_owned));
@@ -626,7 +626,7 @@ fn what_a_call_gives_of_decimals_is_the_precision_and_the_scale_polars_gives() {
 }
 
 #[test]
-fn what_a_call_gives_of_moments_in_a_zone_is_the_moment_in_that_zone() {
+fn what_a_call_gives_of_datetimes_in_a_zone_is_the_datetime_in_that_zone() {
     // Python Polars 2.2.0: `Datetime` values of one zone are met in it, whichever zone it is, and
     // in the coarser unit.
     let berlin = |unit| Dtype::Datetime(unit, Some("Europe/Berlin".to_owned()));

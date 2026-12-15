@@ -29,7 +29,7 @@ fn added(entry: &str) -> Value {
 }
 
 #[test]
-fn a_sort_starts_with_one_key_still_to_be_picked() {
+fn a_sort_is_added_with_one_key_still_to_be_picked() {
     assert_eq!(
         added("LazyFrame.sort"),
         step(
@@ -41,7 +41,7 @@ fn a_sort_starts_with_one_key_still_to_be_picked() {
 }
 
 #[test]
-fn a_filter_starts_with_an_equality_of_a_field_and_a_value_still_to_be_picked() {
+fn a_filter_is_added_with_an_equality_of_a_column_and_a_value_still_to_be_picked() {
     let equality = chain(
         json!({ "hole": null }),
         vec![call("Expr.eq", json!({ "other": hole() }))],
@@ -57,7 +57,7 @@ fn a_filter_starts_with_an_equality_of_a_field_and_a_value_still_to_be_picked() 
 }
 
 #[test]
-fn a_select_starts_by_keeping_every_column() {
+fn a_select_is_added_keeping_every_column() {
     assert_eq!(
         added("LazyFrame.select"),
         step(
@@ -69,7 +69,7 @@ fn a_select_starts_by_keeping_every_column() {
 }
 
 #[test]
-fn a_new_column_starts_as_new_column_holding_a_value_still_to_be_picked() {
+fn a_new_column_is_added_as_new_column_holding_a_value_still_to_be_picked() {
     assert_eq!(
         added("LazyFrame.with_columns"),
         step(
@@ -81,7 +81,7 @@ fn a_new_column_starts_as_new_column_holding_a_value_still_to_be_picked() {
 }
 
 #[test]
-fn a_join_starts_with_the_first_table_and_keeps_the_rows_that_have_no_match() {
+fn a_join_is_added_with_the_first_table_and_keeps_the_rows_that_have_no_match() {
     let columns = columns();
     let tables = vec!["documents".to_owned(), "members".to_owned()];
     let document = empty()
@@ -103,7 +103,7 @@ fn a_join_starts_with_the_first_table_and_keeps_the_rows_that_have_no_match() {
 }
 
 #[test]
-fn a_join_with_no_table_to_bring_in_starts_without_one() {
+fn a_join_with_no_table_to_bring_in_is_added_without_one() {
     let columns = columns();
     let document = empty()
         .add_step(0, "LazyFrame.join", &frame(&columns, &[]))
@@ -112,7 +112,7 @@ fn a_join_with_no_table_to_bring_in_starts_without_one() {
 }
 
 #[test]
-fn a_step_that_takes_nothing_to_start_has_no_arguments() {
+fn a_step_that_needs_no_argument_is_added_with_no_arguments() {
     assert_eq!(
         added("LazyFrame.head"),
         step("head", "LazyFrame.head", json!({}))
@@ -120,7 +120,7 @@ fn a_step_that_takes_nothing_to_start_has_no_arguments() {
 }
 
 #[test]
-fn a_new_step_goes_where_it_is_asked_and_the_others_keep_their_places() {
+fn a_new_step_goes_where_it_is_asked_and_the_others_keep_their_positions() {
     let columns = columns();
     let document = read(vec![select("first", &["a"]), select("last", &["b"])]);
     let edited = document
@@ -167,7 +167,7 @@ fn a_name_that_a_removed_step_had_is_free_again() {
 }
 
 #[test]
-fn swapping_a_step_keeps_its_name_and_place_and_starts_the_new_entry_afresh() {
+fn swapping_a_step_keeps_its_name_and_position_and_sets_the_new_entry_afresh() {
     let columns = columns();
     let document = read(vec![select("keep", &["a"]), select("swapped", &["b"])]);
     let edited = document

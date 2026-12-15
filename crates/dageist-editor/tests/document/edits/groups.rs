@@ -13,7 +13,7 @@ fn columns() -> Vec<String> {
 }
 
 #[test]
-fn a_new_group_by_starts_with_a_key_still_to_be_picked_and_the_call_that_finishes_it() {
+fn a_new_group_by_is_added_with_a_key_still_to_be_picked_and_the_call_that_finishes_it() {
     let columns = columns();
     let document = read(vec![])
         .add_step(
@@ -42,7 +42,7 @@ fn a_new_group_by_starts_with_a_key_still_to_be_picked_and_the_call_that_finishe
 }
 
 #[test]
-fn an_option_of_a_call_after_group_by_is_set_at_the_place_of_that_call() {
+fn an_option_of_a_call_after_group_by_is_set_at_the_position_of_that_call() {
     let document = read(vec![grouping(
         "g",
         json!({ "by": many(vec![field("k")]) }),
@@ -79,7 +79,7 @@ fn by_k() -> Value {
 }
 
 #[test]
-fn a_having_is_added_before_the_call_that_finishes_the_grouping_and_starts_with_a_test() {
+fn a_having_is_added_before_the_call_that_finishes_the_grouping_and_is_added_with_a_test() {
     let document = read(vec![grouping(
         "g",
         by_k(),

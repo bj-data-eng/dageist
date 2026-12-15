@@ -44,7 +44,7 @@ fn what_is_written_reads_back_as_the_same_document() {
 }
 
 #[test]
-fn text_in_another_field_order_is_written_as_the_same_json() {
+fn json_in_another_field_order_is_written_as_the_same_json() {
     let shuffled = r#"{"steps":[{"call":{"arguments":{"exprs":{"many":[]}},"entry":"LazyFrame.select"},"id":"a"}],"version":1}"#;
     let document = Document::read(shuffled, TimeZonePolicy::Validate).expect("a document");
     let (written, original): (Json, Json) = (
@@ -116,7 +116,7 @@ fn a_float_that_needs_all_seventeen_digits_reads_back_exactly() {
 }
 
 #[test]
-fn a_pattern_is_written_and_read_as_a_kind_of_its_own_and_one_that_is_no_regular_expression_is_read()
+fn a_pattern_is_written_and_read_as_a_type_of_its_own_and_one_that_is_no_regular_expression_is_read()
  {
     let step = |pattern: &str| {
         format!(

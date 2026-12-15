@@ -263,7 +263,7 @@ fn a_claim_of_an_order_is_an_elementwise_join_key() {
 /// Polars as an unsigned one: the rule `seed-is-unsigned` refuses one below zero in each of
 /// them, whatever the method of a rank, and takes no seed, zero and the largest a document holds.
 #[test]
-fn a_seed_below_nothing_is_refused_by_one_rule_in_every_method_that_takes_one() {
+fn a_seed_below_zero_is_refused_by_one_rule_in_every_method_that_takes_one() {
     let seeded = |entry: &str, seed: i64, others: Value| {
         let mut arguments = others;
         arguments["seed"] = json!({ "integer": seed });

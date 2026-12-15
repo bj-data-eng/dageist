@@ -138,7 +138,7 @@ fn a_call_that_is_no_name_method_keeps_the_name() {
 }
 
 #[test]
-fn the_text_of_a_name_is_cut_and_cased_as_polars_does_it() {
+fn the_string_of_a_name_is_stripped_and_cased_as_polars_does_it() {
     let strip_prefix =
         |word: &str| call("Expr.name.strip_prefix", json!({ "prefix": string(word) }));
     let strip_suffix =
@@ -170,7 +170,7 @@ fn the_text_of_a_name_is_cut_and_cased_as_polars_does_it() {
 }
 
 #[test]
-fn replace_gives_the_name_where_the_pattern_reads_as_the_text_it_is_and_none_where_it_does_not() {
+fn replace_gives_the_name_where_the_pattern_reads_as_the_string_it_is_and_none_where_it_does_not() {
     let after = |call: Value| names_of(vec![call])[1].clone();
     assert_eq!(after(replace("b", "x", None)), Some("Ax".to_owned()));
     assert_eq!(after(replace("", "-", None)), Some("-A-b-".to_owned()));
@@ -351,7 +351,7 @@ fn listed(words: &[&str]) -> Option<Vec<String>> {
 }
 
 #[test]
-fn a_start_that_names_several_columns_gives_each_the_name_a_call_gives_it() {
+fn a_function_that_names_several_columns_gives_each_the_name_a_call_gives_it() {
     let two_names = || call("polars.col", json!({ "name": { "columns": ["Ab", "k"] } }));
     let more_names = || {
         call(
@@ -481,7 +481,7 @@ fn concat_of(other: Value) -> Value {
 }
 
 #[test]
-fn keep_after_a_link_that_makes_one_function_of_its_columns_goes_back_to_the_first() {
+fn keep_after_a_method_that_makes_one_function_of_its_columns_goes_back_to_the_first() {
     // Polars: `col("a", "k").list.concat(col("m")).name.keep()` writes `a`.
     assert_eq!(
         kept(two_columns_call(), vec![concat_of(field("Ab"))]),

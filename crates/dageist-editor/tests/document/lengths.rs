@@ -154,7 +154,7 @@ fn a_correlation_and_a_covariance_of_two_columns_are_one_float() {
 }
 
 #[test]
-fn a_correlation_refuses_text_and_two_flags_but_takes_a_flag_beside_a_number() {
+fn a_correlation_refuses_a_string_and_two_booleans_but_takes_a_boolean_beside_a_number() {
     // Polars' streaming engine does not take a Boolean or a string of the pair, where a Boolean
     // beside a number is cast to one, as the tables measure.
     for entry in ["polars.corr", "polars.cov"] {
@@ -217,7 +217,7 @@ fn the_field() -> Value {
 }
 
 #[test]
-fn each_start_of_two_expressions_is_named_after_the_first_of_them() {
+fn each_function_of_two_expressions_is_named_after_the_first_of_them() {
     // Python Polars 2.2.0 names the call after its first expression, which an item that reads a
     // field of that name beside it repeats; a field written second does not name it.
     let two = |entry: &str, first: &str, second: &str, more: Value| {
@@ -312,7 +312,7 @@ fn append_without_an_upcast_refuses_a_part_of_the_dtype_that_differs() {
 }
 
 #[test]
-fn append_without_an_upcast_refuses_a_number_typed_without_a_dtype() {
+fn append_without_an_upcast_refuses_a_numeric_literal_without_an_explicit_dtype() {
     // Such a number is no dtype, and Polars refuses it beside a column of integers.
     let (_, refused) = walked(method(
         "a",
@@ -340,7 +340,7 @@ fn extend_constant_gives_the_values_it_follows_and_a_count_the_data_decide() {
 }
 
 #[test]
-fn extend_constant_reads_its_count_as_an_unsigned_whole_number() {
+fn extend_constant_reads_its_count_as_an_unsigned_integer() {
     let counted = |n: Value| {
         walked(method(
             "a",
@@ -414,7 +414,7 @@ fn extend_constant_reads_the_count_of_a_column_as_the_data_decide() {
 }
 
 #[test]
-fn the_places_of_the_true_values_of_a_flag_are_a_count_the_data_decide() {
+fn the_indices_of_the_true_values_of_a_boolean_are_a_count_the_data_decide() {
     let (gave, refused) = walked(method("f", "Expr.arg_true", json!({})));
     assert_eq!(refused, None);
     assert_eq!(gave, gives(Representative::UInt32, Shape::Counted));

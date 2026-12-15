@@ -106,7 +106,7 @@ const ENTRIES: [(&str, &str); 9] = [
 ];
 
 #[test]
-fn a_list_of_flags_that_is_not_one_for_each_key_is_refused_by_its_rule() {
+fn a_list_of_booleans_that_is_not_one_for_each_key_is_refused_by_its_rule() {
     for (id, parameter) in ENTRIES {
         for length in [0, 1, 3] {
             let walk = walk_of(id, parameter, flags(&vec![Some(true); length]));
@@ -120,7 +120,7 @@ fn a_list_of_flags_that_is_not_one_for_each_key_is_refused_by_its_rule() {
 }
 
 #[test]
-fn a_flag_of_the_list_that_is_not_set_is_refused_by_the_same_rule() {
+fn a_boolean_of_the_list_that_is_not_set_is_refused_by_the_same_rule() {
     for (id, parameter) in ENTRIES {
         let walk = walk_of(id, parameter, flags(&[Some(true), None]));
         assert_eq!(
@@ -132,7 +132,7 @@ fn a_flag_of_the_list_that_is_not_set_is_refused_by_the_same_rule() {
 }
 
 #[test]
-fn one_flag_or_a_flag_for_each_key_is_taken() {
+fn one_boolean_or_a_boolean_for_each_key_is_taken() {
     for (id, parameter) in ENTRIES {
         for given in [
             json!({ "flag": true }),
@@ -194,7 +194,7 @@ fn claimed_after(walk: &Walk, before: usize) -> (Option<Dtype>, Option<Represent
 }
 
 #[test]
-fn a_ranking_claims_the_moment_of_its_column_with_the_unit_and_the_zone_the_column_has() {
+fn a_ranking_claims_the_datetime_of_its_column_with_the_unit_and_the_zone_the_column_has() {
     // Python Polars 2.2.0, `top_k_by(["b"], 1)` and `bottom_k_by(["b"], 1)` plan the dtype of the
     // column in the unit and the zone it has: `Datetime('us', 'Asia/Tokyo')` of a column in Tokyo,
     // `Datetime('ms', 'UTC')`, `Datetime('ns', None)`, and a list of `Datetime` values in Tokyo

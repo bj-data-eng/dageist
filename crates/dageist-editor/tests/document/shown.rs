@@ -30,7 +30,7 @@ fn a_number_is_shown_as_python_writes_it() {
 }
 
 #[test]
-fn text_is_shown_as_it_is_with_nothing_quoted_or_escaped() {
+fn a_string_is_shown_as_it_is_with_no_character_quoted_or_escaped() {
     // The editor draws the quotation marks of a block that holds a string, so no character is added
     // or escaped, and the white space it was typed with stays.
     for typed in ["within", " a b ", "say \"hi\"\n\\ é\t", "", "1.0"] {
