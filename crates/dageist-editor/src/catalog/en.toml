@@ -1288,7 +1288,7 @@ hint = "length of the slice in characters"
 
 [entries."Expr.str.split"]
 name = "str.split"
-hint = "List of the substrings of each string split by by"
+hint = "List of the substrings of each string, split at each match of by"
 
 [entries."Expr.str.split".parameters.by]
 name = "by"
@@ -4246,7 +4246,7 @@ hint = "values with a field name"
 
 [entries."Expr.str.split_exact"]
 name = "str.split_exact"
-hint = "Struct of n + 1 fields from each string split by by n times"
+hint = "Struct of n + 1 fields from each string, split at the first n matches of by"
 
 [entries."Expr.str.split_exact".parameters.by]
 name = "by"
@@ -4262,7 +4262,7 @@ hint = "include the split string, by, in the results"
 
 [entries."Expr.str.splitn"]
 name = "str.splitn"
-hint = "Struct of at most n substrings of each string split by by, the last holding the remainder"
+hint = "Struct of at most n substrings of each string, split at matches of by, the last holding the remainder"
 
 [entries."Expr.str.splitn".parameters.by]
 name = "by"
@@ -4856,11 +4856,11 @@ NFKD = "NFKD"
 
 [entries."Expr.str.encode"]
 name = "str.encode"
-hint = "each string encoded with encoding"
+hint = "each string encoded as hex or base64"
 
 [entries."Expr.str.encode".parameters.encoding]
 name = "encoding"
-hint = "encoding to use"
+hint = "encoding to apply, hex or base64"
 
 [entries."Expr.str.encode".parameters.encoding.choices]
 hex = "hex"
