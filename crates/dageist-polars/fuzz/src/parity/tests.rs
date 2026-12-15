@@ -11,10 +11,10 @@ use super::ending::Ending;
 use super::order::{Columns, Freedom, Rows, Same};
 use super::{
     Compared, Difference, Failure, LIMIT, Leniency, compare_first_values, compare_previews, order,
-    settle, settle_crashed,
+    second_judge, settle, settle_crashed,
 };
 use crate::doc::{call, column, column_then, flag, integer, many, named, then, whole};
-use crate::judge::{Case, Connections};
+use crate::judge::{Case, Connections, Depth};
 
 fn case_of(entry: &str, arguments: Value) -> Case {
     Case::of_step(entry, arguments, DataFrame::empty(), Connections::new())
@@ -452,6 +452,49 @@ fn the_values_of_a_shuffle_that_is_given_a_seed_are_held_to_their_order() {
     );
 }
 
+/// What the document of a select of `a` and a call of `entry` leaves free, with the call written as
+/// a sample: a document that the catalogue is not asked about, for the freedom a document leaves is
+/// read of its text, so that what is held is the harness's reading of a seed and not an entry.
+fn freedom_of_a_sample(entry: &str, arguments: Value) -> Freedom {
+    let case = select_a(vec![call(entry, arguments)]);
+    let text = case.document.write().replace(entry, "Expr.sample");
+    Freedom::of_steps(&text).remove(0)
+}
+
+#[test]
+fn the_values_of_a_sample_given_no_seed_are_left_unchecked_where_they_differ() {
+    let freedom = freedom_of_a_sample("Expr.reverse", json!({}));
+    assert_eq!(freedom.values, columns(&[("a", true)]));
+    let own = |values: &[&str]| -> Vec<Option<String>> {
+        values.iter().map(|text| Some((*text).to_owned())).collect()
+    };
+    let (expected, found) = (own(&["x", "y"]), own(&["x", "z"]));
+    assert_eq!(
+        order::compare(&freedom, &["a"], &[&expected], &[&found], true),
+        Some(Same::Unchecked)
+    );
+    // The lengths of what is drawn still have to match.
+    let shorter = own(&["x"]);
+    assert_eq!(
+        order::compare(&freedom, &["a"], &[&expected], &[&shorter], true),
+        None
+    );
+}
+
+#[test]
+fn the_values_of_a_sample_given_a_seed_are_held_to_their_order() {
+    let freedom = freedom_of_a_sample("Expr.rank", json!({ "seed": integer(1) }));
+    assert_eq!(freedom.values, columns(&[]));
+    let own = |values: &[&str]| -> Vec<Option<String>> {
+        values.iter().map(|text| Some((*text).to_owned())).collect()
+    };
+    let (expected, found) = (own(&["x", "y"]), own(&["x", "z"]));
+    assert_eq!(
+        order::compare(&freedom, &["a"], &[&expected], &[&found], true),
+        None
+    );
+}
+
 #[test]
 fn values_a_call_picks_of_those_a_free_call_gives_are_left_unchecked_and_values_it_does_not_are_held()
  {
@@ -855,4 +898,39 @@ fn rows_a_sort_on_an_expression_gives_in_another_order_are_not_counted_as_a_grou
         order::compare(&grouped, &["k"], &[&expected], &[&found], true),
         Some(Same::RowsReordered)
     );
+}
+
+#[test]
+fn the_worker_is_not_asked_of_a_sample_with_replacement_past_what_is_asked() {
+    use dageist_editor::document::Document;
+    use polars::prelude::{NamedFrom, Series};
+
+    // The worker is a second way to ask Polars of a case, and no run asks for it; the guard stands
+    // here as a net. A thousand and one values, and a fraction of three and a half, on three rows
+    // are the least that is past it.
+    let working =
+        DataFrame::new(3, vec![Series::new("a".into(), [1_i64, 2, 3]).into()]).expect("a table");
+    for entry in ["Expr.sample", "Expr.list.sample"] {
+        for size in [("n", whole(1_001)), ("fraction", crate::doc::fraction(3.5))] {
+            let arguments = json!({ size.0: size.1, "with_replacement": flag(true) });
+            let text = crate::doc::document(vec![crate::doc::step(
+                "s",
+                "LazyFrame.select",
+                json!({ "exprs": many(vec![column_then("a", vec![call(entry, arguments)])]) }),
+            )]);
+            let case = Case {
+                document: Document::read(&text, crate::asked_policy()).expect("a document"),
+                working: working.clone(),
+                connections: Connections::new(),
+            };
+            let second = second_judge(&case, Depth::Rows, false);
+            assert_eq!(
+                second.words,
+                crate::doc::SAMPLE_NOT_ASKED,
+                "{entry} {}",
+                size.0
+            );
+            assert!(second.differs.is_none());
+        }
+    }
 }

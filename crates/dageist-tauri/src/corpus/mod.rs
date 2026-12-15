@@ -94,8 +94,9 @@ fn reported(cases: Vec<Case>) -> Vec<Reported> {
         .collect()
 }
 
-/// The corpus, in the files it is written to.
-pub(crate) fn corpus() -> Vec<Part> {
+/// The documents of the corpus as the planner makes them, by the file each is written to, before any
+/// of them is run.
+fn planned() -> Vec<(&'static str, Vec<Case>)> {
     let mut planner = chains::Planner::new(grid::grid());
     let mut coverage = chains::Coverage::default();
     let mut starts = chains::start_cases(&mut planner);
@@ -109,27 +110,24 @@ pub(crate) fn corpus() -> Vec<Part> {
     refused.extend(refused::call_cases(&mut planner));
     refused.extend(refused::rule_cases(&mut planner));
     let parts = vec![
-        Part {
-            file: "corpus-starts.json",
-            documents: reported(starts),
-        },
-        Part {
-            file: "corpus-methods.json",
-            documents: reported(methods),
-        },
-        Part {
-            file: "corpus-parameters.json",
-            documents: reported(parameters),
-        },
-        Part {
-            file: "corpus-steps.json",
-            documents: reported(steps::step_cases()),
-        },
-        Part {
-            file: "corpus-refused.json",
-            documents: reported(refused),
-        },
+        ("corpus-starts.json", starts),
+        ("corpus-methods.json", methods),
+        ("corpus-parameters.json", parameters),
+        ("corpus-steps.json", steps::step_cases()),
+        ("corpus-refused.json", refused),
     ];
+    parts
+}
+
+/// The corpus, in the files it is written to.
+pub(crate) fn corpus() -> Vec<Part> {
+    let parts: Vec<Part> = planned()
+        .into_iter()
+        .map(|(file, cases)| Part {
+            file,
+            documents: reported(cases),
+        })
+        .collect();
     let mut names = std::collections::BTreeSet::new();
     for part in &parts {
         for held in &part.documents {

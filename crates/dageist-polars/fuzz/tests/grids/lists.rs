@@ -1611,7 +1611,10 @@ const SET_ASIDE: [(&str, &str); 17] = [
     ),
     (
         "Expr.list.sample",
-        "it draws at random, which two runs do not repeat",
+        "its count and its fraction, with and without replacement, are crossed by `samples.rs`, which holds \
+         the size of a sample with replacement to what a cell asks of Polars; this grid crosses every \
+         setting with the literal edges, a flag set beside a count of 4294967295, and would ask Polars \
+         for a sample of billions of values",
     ),
     ("Expr.list.to_map", "it gives a dtype that is no class"),
     (
@@ -2919,4 +2922,29 @@ fn every_place_get_reads_of_an_array_is_within_its_width_as_polars_says() {
     )
     .judge(judge_value)
     .assert_agree(&known_cuts(), 60_588);
+}
+
+#[test]
+fn the_calls_that_cross_the_settings_with_the_literal_edges_hold_no_cell_of_list_sample() {
+    // A flag set beside a count of billions of values asks Polars for a sample of that size, which
+    // it draws at once with replacement, so the entry stays set aside however its parameters are
+    // read: the grids of the samples cross the flag with the numbers themselves.
+    assert!(
+        SET_ASIDE.iter().any(|(id, _)| *id == "Expr.list.sample"),
+        "Expr.list.sample is no longer set aside"
+    );
+    let calls = value_calls(|_| true);
+    assert!(
+        calls
+            .labels()
+            .all(|label| !label.starts_with("Expr.list.sample")),
+        "a cell of Expr.list.sample is crossed with the settings"
+    );
+    assert!(
+        calls
+            .left_out()
+            .iter()
+            .any(|left| left.label == "Expr.list.sample"),
+        "Expr.list.sample is not left out of the calls by name"
+    );
 }

@@ -144,7 +144,7 @@ fn argument_for(entry: &Entry, parameter: &str, value: Expr) -> Argument {
 /// So are the patterns of `contains_any` and `replace_many`, and what `replace_many` replaces them
 /// by, which Polars reads as one list for the whole column and refuses a list for each row of:
 /// "must be a scalar value".
-const SCALAR_ONLY: [(&str, &str); 40] = [
+pub(super) const SCALAR_ONLY: [(&str, &str); 40] = [
     ("Expr.shift", "n"),
     ("Expr.shift", "fill_value"),
     ("Expr.diff", "n"),

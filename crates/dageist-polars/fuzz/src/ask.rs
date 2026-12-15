@@ -68,6 +68,26 @@ impl<'a> Connected<'a> {
     }
 }
 
+/// What a connected name holds, read for its size.
+pub(crate) enum Named {
+    Table(DataFrame),
+    List(polars::prelude::Series),
+}
+
+impl Connected<'_> {
+    /// What the name `name` is connected as: a table, or the one value or list that a literal
+    /// makes. `None` where nothing is connected as it, or Polars cannot give what it is.
+    pub(crate) fn named(&self, name: &str) -> Option<Named> {
+        if let Some(table) = (self.tables)(name) {
+            return table.collect().ok().map(Named::Table);
+        }
+        let literal = (self.literals)(name)?;
+        let frame = DataFrame::empty().lazy().select([literal]).collect().ok()?;
+        let column = frame.columns().first()?;
+        Some(Named::List(column.as_materialized_series().clone()))
+    }
+}
+
 type Tables<'a> = Connected<'a>;
 
 /// What an expression has, up to one of its links, as Polars works it out.
@@ -286,9 +306,25 @@ pub fn claimed_classes(
     (start, links)
 }
 
+/// The refusal of a step that holds a sample with replacement of more than the grids and the
+/// campaigns count, which Polars is not asked of.
+fn held_back_sample(step: &Step, index: usize) -> Refused {
+    Refused {
+        place: Place::of_step(index, Some(step.id().clone())),
+        reason: crate::doc::SAMPLE_NOT_ASKED.to_owned(),
+        at_build: true,
+    }
+}
+
 /// Plans `step`, the `index`th of a document, on `source`, and works out the dtypes of its
 /// expressions; `None` for a step that cannot be asked.
 pub fn plan(step: &Step, index: usize, source: &DataFrame, tables: Tables) -> Option<Planned> {
+    if crate::sample::past_what_is_asked_of_step(step, source, tables) {
+        return Some(Planned {
+            schema: Err(held_back_sample(step, index)),
+            traces: Vec::new(),
+        });
+    }
     let mut asking = Asking::new(step, index, source, tables, true);
     let built = match asking.step(step, source.clone().lazy()) {
         Ok(frame) => frame,
@@ -319,6 +355,9 @@ pub fn schema_of(
     source: &DataFrame,
     tables: Tables,
 ) -> Option<Result<SchemaRef, Refused>> {
+    if crate::sample::past_what_is_asked_of_step(step, source, tables) {
+        return Some(Err(held_back_sample(step, index)));
+    }
     let mut asking = Asking::new(step, index, source, tables, false);
     let built = match asking.step(step, source.clone().lazy()) {
         Ok(frame) => frame,
@@ -354,6 +393,9 @@ pub fn collect_on(
     tables: Tables,
     limit: usize,
 ) -> Result<DataFrame, String> {
+    if crate::sample::past_what_is_asked_of_step(step, working, tables) {
+        return Err(crate::doc::SAMPLE_NOT_ASKED.to_owned());
+    }
     let mut asking = Asking::new(step, index, working, tables, true);
     let frame = match asking.step(step, working.clone().lazy()) {
         Ok(frame) => frame,

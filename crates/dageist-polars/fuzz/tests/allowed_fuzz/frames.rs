@@ -368,6 +368,18 @@ impl Frames {
         inputs
     }
 
+    /// Every table a case is run on or connected to: the left table with rows and without, the
+    /// other table with rows and without, and the values a pivot makes columns for.
+    pub fn held(&self) -> [&DataFrame; 5] {
+        [
+            &self.rows,
+            &self.empty,
+            &self.other_rows,
+            &self.other_empty,
+            &self.on_columns,
+        ]
+    }
+
     /// The connected table `name`, with rows or without, as [`inputs`](Self::inputs) connects it,
     /// for a step that is built without the engine.
     pub fn table(&self, name: &str, empty: bool) -> Option<LazyFrame> {

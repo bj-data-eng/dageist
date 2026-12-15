@@ -46,6 +46,7 @@ mod replace;
 mod rolling;
 mod round_every;
 mod round_receivers;
+mod samples;
 mod seeds;
 mod shift_fill;
 mod shift_places;

@@ -2,6 +2,8 @@
 
 #[path = "artifacts.rs"]
 mod artifacts;
+#[path = "bound.rs"]
+mod bound;
 #[path = "broadcast.rs"]
 mod broadcast;
 #[path = "build.rs"]

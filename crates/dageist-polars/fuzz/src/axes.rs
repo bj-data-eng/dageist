@@ -271,7 +271,26 @@ pub fn filler_of(
 /// When a needed parameter is of a kind no grid gives a value of.
 pub fn arguments(param: &Param, varied: &Value, column: &Column) -> Result<Value, String> {
     let mut arguments = serde_json::Map::new();
+    let varied_parameter = param
+        .entry
+        .parameters()
+        .iter()
+        .find(|parameter| parameter.name() == param.name());
+    let varied_in_place_of = varied_parameter.and_then(|parameter| parameter.in_place_of());
+    let varied_is_an_expression =
+        varied_parameter.is_some_and(|parameter| matches!(parameter.kind(), Kind::Expression(_)));
     for parameter in param.entry.parameters() {
+        // An expression that Python takes in place of the varied expression, or that the varied one
+        // is taken in place of, is not given beside it: a call that gives both is refused whatever
+        // they are, and every cell would say so.
+        if varied_is_an_expression
+            && matches!(parameter.kind(), Kind::Expression(_))
+            && parameter.name() != param.name()
+            && (parameter.in_place_of() == Some(param.name())
+                || varied_in_place_of == Some(parameter.name()))
+        {
+            continue;
+        }
         let value = if parameter.name() == param.name() {
             match parameter.shape() {
                 dageist_catalog::Shape::Many => doc::many(vec![varied.clone()]),

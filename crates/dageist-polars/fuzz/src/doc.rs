@@ -161,6 +161,23 @@ pub fn document(steps: Vec<Value>) -> String {
 /// worker's settings bound and no grid or campaign asks.
 pub const MOST_EXTENSION: f64 = 70_000.0;
 
+/// The most a sample with replacement may ask in one count: `n`, or the length times a fraction,
+/// which Polars draws at once and refuses no size of first.
+pub const MOST_SAMPLED_COUNT: f64 = 1_000.0;
+
+/// The largest fraction a sample with replacement may be asked.
+pub const MOST_SAMPLED_FRACTION: f64 = 3.0;
+
+/// The most samples with replacement one document may hold.
+pub const MOST_SAMPLES_WITH_REPLACEMENT: usize = 2;
+
+/// The most values the samples with replacement of one case may make together.
+pub const MOST_SAMPLED: f64 = 1_000_000.0;
+
+/// The words of why a case is not asked: it holds a sample with replacement of more values than
+/// the grids and the campaigns count.
+pub const SAMPLE_NOT_ASKED: &str = "Polars draws a sample with replacement of as many values as it is told at once and refuses no size first, so a sample with replacement of more than a thousand values, of a fraction above 3, of a size no number typed in or column of the tables fixes, or a third such sample in a document, is no cell to run";
+
 /// The first whole number that no count of `extend_constant` reads: 2^64, which is cast to null.
 pub const PAST_COUNTS: f64 = 18_446_744_073_709_551_616.0;
 
