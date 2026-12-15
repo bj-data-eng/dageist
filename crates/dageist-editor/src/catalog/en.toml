@@ -238,27 +238,27 @@ hint = "cotangent of an angle in radians"
 
 [entries."Expr.cum_count"]
 name = "cum_count"
-hint = "running count"
+hint = "cumulative count of the non-null values"
 
 [entries."Expr.cum_count".parameters.reverse]
 name = "reverse"
-hint = "from the end"
+hint = "reverse the operation"
 
 [entries."Expr.cum_max"]
 name = "cum_max"
-hint = "running maximum"
+hint = "cumulative maximum"
 
 [entries."Expr.cum_max".parameters.reverse]
 name = "reverse"
-hint = "from the end"
+hint = "reverse the operation"
 
 [entries."Expr.cum_sum"]
 name = "cum_sum"
-hint = "running total"
+hint = "cumulative sum"
 
 [entries."Expr.cum_sum".parameters.reverse]
 name = "reverse"
-hint = "from the end"
+hint = "reverse the operation"
 
 [entries."Expr.degrees"]
 name = "degrees"
@@ -651,159 +651,159 @@ hint = "complementary error function"
 
 [entries."Expr.ewm_mean"]
 name = "ewm_mean"
-hint = "moving average that weighs the latest values most"
+hint = "exponentially weighted moving average"
 
 [entries."Expr.ewm_mean".parameters.com]
 name = "com"
-hint = "centre of mass"
+hint = "decay as center of mass: alpha = 1 / (1 + com), com >= 0"
 
 [entries."Expr.ewm_mean".parameters.span]
 name = "span"
-hint = "span"
+hint = "decay as span: alpha = 2 / (span + 1), span >= 1"
 
 [entries."Expr.ewm_mean".parameters.half_life]
 name = "half_life"
-hint = "rows to fall to a half"
+hint = "decay as half-life: alpha = 1 - exp(-ln(2) / half_life), half_life > 0"
 
 [entries."Expr.ewm_mean".parameters.alpha]
 name = "alpha"
-hint = "smoothing factor, above 0 to 1"
+hint = "smoothing factor, 0 < alpha <= 1"
 
 [entries."Expr.ewm_mean".parameters.adjust]
 name = "adjust"
-hint = "divide the weights by their sum"
+hint = "divide by a decaying adjustment factor in the beginning periods"
 
 [entries."Expr.ewm_mean".parameters.min_samples]
 name = "min_samples"
-hint = "values needed"
+hint = "minimum number of observations in the window for a non-null result"
 
 [entries."Expr.ewm_mean".parameters.ignore_nulls]
 name = "ignore_nulls"
-hint = "weigh by the places of the values that are not null"
+hint = "ignore null values when calculating the weights"
 
 [entries."Expr.ewm_mean_by"]
 name = "ewm_mean_by"
-hint = "moving average over a length of time that weighs the latest values most"
+hint = "time-based exponentially weighted moving average"
 
 [entries."Expr.ewm_mean_by".parameters.by]
 name = "by"
-hint = "key the weights follow"
+hint = "column of times for the time decay"
 
 [entries."Expr.ewm_mean_by".parameters.half_life]
 name = "half_life"
-hint = "length to fall to a half"
+hint = "duration over which an observation decays to half its value"
 
 [entries."Expr.ewm_sum"]
 name = "ewm_sum"
-hint = "moving sum that weighs the latest values most"
+hint = "exponentially weighted moving sum"
 
 [entries."Expr.ewm_sum".parameters.com]
 name = "com"
-hint = "centre of mass"
+hint = "decay as center of mass: alpha = 1 / (1 + com), com >= 0"
 
 [entries."Expr.ewm_sum".parameters.span]
 name = "span"
-hint = "span"
+hint = "decay as span: alpha = 2 / (span + 1), span >= 1"
 
 [entries."Expr.ewm_sum".parameters.half_life]
 name = "half_life"
-hint = "rows to fall to a half"
+hint = "decay as half-life: alpha = 1 - exp(-ln(2) / half_life), half_life > 0"
 
 [entries."Expr.ewm_sum".parameters.alpha]
 name = "alpha"
-hint = "smoothing factor, above 0 to 1"
+hint = "smoothing factor, 0 < alpha <= 1"
 
 [entries."Expr.ewm_sum".parameters.min_samples]
 name = "min_samples"
-hint = "values needed"
+hint = "minimum number of observations in the window for a non-null result"
 
 [entries."Expr.ewm_sum".parameters.ignore_nulls]
 name = "ignore_nulls"
-hint = "weigh by the places of the values that are not null"
+hint = "ignore null values when calculating the weights"
 
 [entries."Expr.ewm_sum_by"]
 name = "ewm_sum_by"
-hint = "moving sum over a length of time that weighs the latest values most"
+hint = "time-based exponentially weighted moving sum"
 
 [entries."Expr.ewm_sum_by".parameters.by]
 name = "by"
-hint = "key the weights follow"
+hint = "column of times for the time decay"
 
 [entries."Expr.ewm_sum_by".parameters.half_life]
 name = "half_life"
-hint = "length to fall to a half"
+hint = "duration over which an observation decays to half its value"
 
 [entries."Expr.ewm_std"]
 name = "ewm_std"
-hint = "moving standard deviation that weighs the latest values most"
+hint = "exponentially weighted moving standard deviation"
 
 [entries."Expr.ewm_std".parameters.com]
 name = "com"
-hint = "centre of mass"
+hint = "decay as center of mass: alpha = 1 / (1 + com), com >= 0"
 
 [entries."Expr.ewm_std".parameters.span]
 name = "span"
-hint = "span"
+hint = "decay as span: alpha = 2 / (span + 1), span >= 1"
 
 [entries."Expr.ewm_std".parameters.half_life]
 name = "half_life"
-hint = "rows to fall to a half"
+hint = "decay as half-life: alpha = 1 - exp(-ln(2) / half_life), half_life > 0"
 
 [entries."Expr.ewm_std".parameters.alpha]
 name = "alpha"
-hint = "smoothing factor, above 0 to 1"
+hint = "smoothing factor, 0 < alpha <= 1"
 
 [entries."Expr.ewm_std".parameters.adjust]
 name = "adjust"
-hint = "divide the weights by their sum"
+hint = "divide by a decaying adjustment factor in the beginning periods"
 
 [entries."Expr.ewm_std".parameters.bias]
 name = "bias"
-hint = "not corrected for few values"
+hint = "do not correct for statistical bias"
 
 [entries."Expr.ewm_std".parameters.min_samples]
 name = "min_samples"
-hint = "values needed"
+hint = "minimum number of observations in the window for a non-null result"
 
 [entries."Expr.ewm_std".parameters.ignore_nulls]
 name = "ignore_nulls"
-hint = "weigh by the places of the values that are not null"
+hint = "ignore null values when calculating the weights"
 
 [entries."Expr.ewm_var"]
 name = "ewm_var"
-hint = "moving variance that weighs the latest values most"
+hint = "exponentially weighted moving variance"
 
 [entries."Expr.ewm_var".parameters.com]
 name = "com"
-hint = "centre of mass"
+hint = "decay as center of mass: alpha = 1 / (1 + com), com >= 0"
 
 [entries."Expr.ewm_var".parameters.span]
 name = "span"
-hint = "span"
+hint = "decay as span: alpha = 2 / (span + 1), span >= 1"
 
 [entries."Expr.ewm_var".parameters.half_life]
 name = "half_life"
-hint = "rows to fall to a half"
+hint = "decay as half-life: alpha = 1 - exp(-ln(2) / half_life), half_life > 0"
 
 [entries."Expr.ewm_var".parameters.alpha]
 name = "alpha"
-hint = "smoothing factor, above 0 to 1"
+hint = "smoothing factor, 0 < alpha <= 1"
 
 [entries."Expr.ewm_var".parameters.adjust]
 name = "adjust"
-hint = "divide the weights by their sum"
+hint = "divide by a decaying adjustment factor in the beginning periods"
 
 [entries."Expr.ewm_var".parameters.bias]
 name = "bias"
-hint = "not corrected for few values"
+hint = "do not correct for statistical bias"
 
 [entries."Expr.ewm_var".parameters.min_samples]
 name = "min_samples"
-hint = "values needed"
+hint = "minimum number of observations in the window for a non-null result"
 
 [entries."Expr.ewm_var".parameters.ignore_nulls]
 name = "ignore_nulls"
-hint = "weigh by the places of the values that are not null"
+hint = "ignore null values when calculating the weights"
 
 [entries."Expr.exp"]
 name = "exp"
@@ -815,7 +815,7 @@ hint = "first value"
 
 [entries."Expr.first".parameters.ignore_nulls]
 name = "ignore_nulls"
-hint = "skip empty values"
+hint = "return the first non-null value"
 
 [entries."Expr.floor"]
 name = "floor"
@@ -859,7 +859,7 @@ hint = "last value"
 
 [entries."Expr.last".parameters.ignore_nulls]
 name = "ignore_nulls"
-hint = "skip empty values"
+hint = "return the last non-null value"
 
 [entries."Expr.le"]
 name = "le"
@@ -931,31 +931,31 @@ hint = "or"
 
 [entries."Expr.over"]
 name = "over"
-hint = "within each group"
+hint = "expression computed over the given groups"
 
 [entries."Expr.over".parameters.partition_by]
 name = "partition_by"
-hint = "group by"
+hint = "columns to group by"
 
 [entries."Expr.over".parameters.more_exprs]
 name = "more_exprs"
-hint = "and by"
+hint = "more columns to group by"
 
 [entries."Expr.over".parameters.order_by]
 name = "order_by"
-hint = "ordered by"
+hint = "columns to order the rows within each group by before evaluating the expression"
 
 [entries."Expr.over".parameters.descending]
 name = "descending"
-hint = "descending"
+hint = "order by order_by in descending order"
 
 [entries."Expr.over".parameters.nulls_last]
 name = "nulls_last"
-hint = "empty values last"
+hint = "put nulls last when ordering by order_by"
 
 [entries."Expr.over".parameters.mapping_strategy]
 name = "mapping_strategy"
-hint = "result per"
+hint = "how the aggregation result of each group is mapped back to the rows"
 
 [entries."Expr.over".parameters.mapping_strategy.choices]
 group_to_rows = "group_to_rows"
@@ -1000,15 +1000,15 @@ hint = "significant figures"
 
 [entries."Expr.shift"]
 name = "shift"
-hint = "value n rows earlier"
+hint = "values shifted by n indices"
 
 [entries."Expr.shift".parameters.n]
 name = "n"
-hint = "rows"
+hint = "number of indices to shift forward; negative shifts the other way"
 
 [entries."Expr.shift".parameters.fill_value]
 name = "fill_value"
-hint = "fill with"
+hint = "value to fill the resulting nulls with"
 
 [entries."Expr.sign"]
 name = "sign"
@@ -3098,27 +3098,27 @@ hint = "random seed"
 
 [entries."Expr.sample"]
 name = "sample"
-hint = "some of the values, picked at random: a count or a share of them"
+hint = "random sample of the values"
 
 [entries."Expr.sample".parameters.n]
 name = "n"
-hint = "values"
+hint = "number of items to return; cannot be used with fraction"
 
 [entries."Expr.sample".parameters.fraction]
 name = "fraction"
-hint = "share of the values"
+hint = "fraction of items to return; cannot be used with n"
 
 [entries."Expr.sample".parameters.with_replacement]
 name = "with_replacement"
-hint = "a value can be picked again"
+hint = "allow values to be sampled more than once"
 
 [entries."Expr.sample".parameters.shuffle]
 name = "shuffle"
-hint = "in random order"
+hint = "shuffle the sampled values explicitly"
 
 [entries."Expr.sample".parameters.seed]
 name = "seed"
-hint = "random seed"
+hint = "seed for the random number generator"
 
 [entries."Expr.sort_by"]
 name = "sort_by"
@@ -3190,15 +3190,15 @@ hint = "random seed"
 
 [entries."Expr.diff"]
 name = "diff"
-hint = "value less the one n rows earlier"
+hint = "first discrete difference between values n slots apart"
 
 [entries."Expr.diff".parameters.n]
 name = "n"
-hint = "rows"
+hint = "number of slots to shift for the difference"
 
 [entries."Expr.diff".parameters.null_behavior]
 name = "null_behavior"
-hint = "empty values"
+hint = "how null values are handled"
 
 [entries."Expr.diff".parameters.null_behavior.choices]
 ignore = "ignore"
@@ -3206,115 +3206,115 @@ drop = "drop"
 
 [entries."Expr.head"]
 name = "head"
-hint = "the first n values"
+hint = "first n values"
 
 [entries."Expr.head".parameters.n]
 name = "n"
-hint = "values"
+hint = "number of rows to return"
 
 [entries."Expr.limit"]
 name = "limit"
-hint = "the first n values, as head"
+hint = "first n values, an alias for head"
 
 [entries."Expr.limit".parameters.n]
 name = "n"
-hint = "values"
+hint = "number of rows to return"
 
 [entries."Expr.tail"]
 name = "tail"
-hint = "the last n values"
+hint = "last n values"
 
 [entries."Expr.tail".parameters.n]
 name = "n"
-hint = "values"
+hint = "number of rows to return"
 
 [entries."Expr.slice"]
 name = "slice"
-hint = "the values from a place, for a length"
+hint = "slice of the values from offset"
 
 [entries."Expr.slice".parameters.offset]
 name = "offset"
-hint = "start at"
+hint = "start index; negative indexing is supported"
 
 [entries."Expr.slice".parameters.length]
 name = "length"
-hint = "values"
+hint = "length of the slice"
 
 [entries."Expr.top_k"]
 name = "top_k"
-hint = "the k largest values"
+hint = "the k largest elements"
 
 [entries."Expr.top_k".parameters.k]
 name = "k"
-hint = "values"
+hint = "number of elements to return"
 
 [entries."Expr.bottom_k"]
 name = "bottom_k"
-hint = "the k smallest values"
+hint = "the k smallest elements"
 
 [entries."Expr.bottom_k".parameters.k]
 name = "k"
-hint = "values"
+hint = "number of elements to return"
 
 [entries."Expr.gather_every"]
 name = "gather_every"
-hint = "every nth value"
+hint = "every n-th value from offset"
 
 [entries."Expr.gather_every".parameters.n]
 name = "n"
-hint = "every"
+hint = "gather every n-th row"
 
 [entries."Expr.gather_every".parameters.offset]
 name = "offset"
-hint = "start at"
+hint = "index to start at"
 
 [entries."Expr.gather"]
 name = "gather"
-hint = "the values at the given places"
+hint = "values at the given indices"
 
 [entries."Expr.gather".parameters.indices]
 name = "indices"
-hint = "places"
+hint = "indices of the values to take"
 
 [entries."Expr.gather".parameters.null_on_oob]
 name = "null_on_oob"
-hint = "empty past the end"
+hint = "null for an out-of-bounds index instead of an error"
 
 [entries."Expr.filter"]
 name = "filter"
-hint = "the values where a condition holds"
+hint = "values where the predicates are true"
 
 [entries."Expr.filter".parameters.predicates]
 name = "predicates"
-hint = "conditions"
+hint = "Boolean expressions to filter by, combined with &"
 
 [entries."Expr.filter".parameters.constraints]
 name = "constraints"
-hint = "columns equal to"
+hint = "equality conditions column = value, combined with &"
 
 [entries."Expr.unique"]
 name = "unique"
-hint = "each different value once"
+hint = "unique values"
 
 [entries."Expr.unique".parameters.maintain_order]
 name = "maintain_order"
-hint = "keep the order"
+hint = "keep the order of the input"
 
 [entries."Expr.mode"]
 name = "mode"
-hint = "the values that occur most often"
+hint = "most occurring value or values"
 
 [entries."Expr.mode".parameters.maintain_order]
 name = "maintain_order"
-hint = "keep the order"
+hint = "keep the order of the input"
 
 [entries."Expr.arg_unique"]
 name = "arg_unique"
-hint = "the place of the first of each different value"
+hint = "index of the first occurrence of each unique value"
 
 [entries."Expr.unique_counts"]
 name = "unique_counts"
-hint = "how often each different value occurs"
+hint = "count of each unique value, in the order of appearance"
 
 [entries."Expr.is_in"]
 name = "is_in"
@@ -3351,15 +3351,15 @@ hint = "largest first"
 
 [entries."Expr.pct_change"]
 name = "pct_change"
-hint = "how much a value grew from the one n rows earlier"
+hint = "percentage change, as a fraction, from the most recent non-null element at least n periods before"
 
 [entries."Expr.pct_change".parameters.n]
 name = "n"
-hint = "rows"
+hint = "number of periods to shift for the percent change"
 
 [entries."Expr.rle_id"]
 name = "rle_id"
-hint = "counts up each time the value changes"
+hint = "distinct integer ID for each run of identical values, starting at 0"
 
 [entries."Expr.n_unique"]
 name = "n_unique"
@@ -3518,19 +3518,19 @@ hint = "number of different values, found quickly and nearly"
 
 [entries."Expr.cum_min"]
 name = "cum_min"
-hint = "running minimum"
+hint = "cumulative minimum"
 
 [entries."Expr.cum_min".parameters.reverse]
 name = "reverse"
-hint = "from the end"
+hint = "reverse the operation"
 
 [entries."Expr.cum_prod"]
 name = "cum_prod"
-hint = "running product"
+hint = "cumulative product"
 
 [entries."Expr.cum_prod".parameters.reverse]
 name = "reverse"
-hint = "from the end"
+hint = "reverse the operation"
 
 [entries."Expr.bitwise_and"]
 name = "bitwise_and"
@@ -3854,15 +3854,15 @@ hint = "each list without its empty values"
 
 [entries."Expr.explode"]
 name = "explode"
-hint = "each element of each list or array as a value of its own, and a column that is neither as it is"
+hint = "a row for each element of a List or Array"
 
 [entries."Expr.explode".parameters.empty_as_null]
 name = "empty_as_null"
-hint = "an empty list or array gives a null"
+hint = "explode an empty List or Array into a null"
 
 [entries."Expr.explode".parameters.keep_nulls]
 name = "keep_nulls"
-hint = "a null list or array gives a null"
+hint = "explode a null List or Array into a null"
 
 [entries."Expr.list.explode"]
 name = "list.explode"
@@ -4290,63 +4290,63 @@ hint = "field names"
 
 [entries."Expr.value_counts"]
 name = "value_counts"
-hint = "a struct of each different value and how often it occurs"
+hint = "Struct of each unique value and its count"
 
 [entries."Expr.value_counts".parameters.sort]
 name = "sort"
-hint = "most often first"
+hint = "sort the output by count, in descending order"
 
 [entries."Expr.value_counts".parameters.parallel]
 name = "parallel"
-hint = "in parallel"
+hint = "execute the computation in parallel"
 
 [entries."Expr.value_counts".parameters.name]
 name = "name"
-hint = "name of the count"
+hint = "name of the count column"
 
 [entries."Expr.value_counts".parameters.normalize]
 name = "normalize"
-hint = "as a share of all"
+hint = "return relative frequencies normalized to 1.0 instead of counts"
 
 [entries."Expr.rolling_sum"]
 name = "rolling_sum"
-hint = "sum of the values in the window"
+hint = "rolling sum over a fixed-size window"
 
 [entries."Expr.rolling_sum".parameters.window_size]
 name = "window_size"
-hint = "values in the window"
+hint = "length of the window in number of elements"
 
 [entries."Expr.rolling_sum".parameters.weights]
 name = "weights"
-hint = "weights of the values"
+hint = "weights multiplied elementwise with the values in the window"
 
 [entries."Expr.rolling_sum".parameters.min_samples]
 name = "min_samples"
-hint = "values needed"
+hint = "number of non-null values in the window before a result is computed"
 
 [entries."Expr.rolling_sum".parameters.center]
 name = "center"
-hint = "result in the middle of the window"
+hint = "set the labels at the center of the window"
 
 [entries."Expr.rolling_sum_by"]
 name = "rolling_sum_by"
-hint = "sum of the values within a length of time"
+hint = "rolling sum over a time-based window"
 
 [entries."Expr.rolling_sum_by".parameters.by]
 name = "by"
-hint = "key the window follows"
+hint = "column the window is based on: Datetime, Date, Int64, Int32, UInt64 or UInt32"
 
 [entries."Expr.rolling_sum_by".parameters.window_size]
 name = "window_size"
-hint = "length of the window"
+hint = "length of the window in the duration string language, such as 1h, 7d or 3i"
 
 [entries."Expr.rolling_sum_by".parameters.min_samples]
 name = "min_samples"
-hint = "values needed"
+hint = "number of non-null values in the window before a result is computed"
 
 [entries."Expr.rolling_sum_by".parameters.closed]
 name = "closed"
-hint = "bounds included"
+hint = "which sides of the time-based window are closed (inclusive)"
 
 [entries."Expr.rolling_sum_by".parameters.closed.choices]
 both = "both"
@@ -4356,43 +4356,43 @@ none = "none"
 
 [entries."Expr.rolling_min"]
 name = "rolling_min"
-hint = "lowest of the values in the window"
+hint = "rolling minimum over a fixed-size window"
 
 [entries."Expr.rolling_min".parameters.window_size]
 name = "window_size"
-hint = "values in the window"
+hint = "length of the window in number of elements"
 
 [entries."Expr.rolling_min".parameters.weights]
 name = "weights"
-hint = "weights of the values"
+hint = "weights multiplied elementwise with the values in the window"
 
 [entries."Expr.rolling_min".parameters.min_samples]
 name = "min_samples"
-hint = "values needed"
+hint = "number of non-null values in the window before a result is computed"
 
 [entries."Expr.rolling_min".parameters.center]
 name = "center"
-hint = "result in the middle of the window"
+hint = "set the labels at the center of the window"
 
 [entries."Expr.rolling_min_by"]
 name = "rolling_min_by"
-hint = "lowest of the values within a length of time"
+hint = "rolling minimum over a time-based window"
 
 [entries."Expr.rolling_min_by".parameters.by]
 name = "by"
-hint = "key the window follows"
+hint = "column the window is based on: Datetime, Date, Int64, Int32, UInt64 or UInt32"
 
 [entries."Expr.rolling_min_by".parameters.window_size]
 name = "window_size"
-hint = "length of the window"
+hint = "length of the window in the duration string language, such as 1h, 7d or 3i"
 
 [entries."Expr.rolling_min_by".parameters.min_samples]
 name = "min_samples"
-hint = "values needed"
+hint = "number of non-null values in the window before a result is computed"
 
 [entries."Expr.rolling_min_by".parameters.closed]
 name = "closed"
-hint = "bounds included"
+hint = "which sides of the time-based window are closed (inclusive)"
 
 [entries."Expr.rolling_min_by".parameters.closed.choices]
 both = "both"
@@ -4402,43 +4402,43 @@ none = "none"
 
 [entries."Expr.rolling_max"]
 name = "rolling_max"
-hint = "highest of the values in the window"
+hint = "rolling maximum over a fixed-size window"
 
 [entries."Expr.rolling_max".parameters.window_size]
 name = "window_size"
-hint = "values in the window"
+hint = "length of the window in number of elements"
 
 [entries."Expr.rolling_max".parameters.weights]
 name = "weights"
-hint = "weights of the values"
+hint = "weights multiplied elementwise with the values in the window"
 
 [entries."Expr.rolling_max".parameters.min_samples]
 name = "min_samples"
-hint = "values needed"
+hint = "number of non-null values in the window before a result is computed"
 
 [entries."Expr.rolling_max".parameters.center]
 name = "center"
-hint = "result in the middle of the window"
+hint = "set the labels at the center of the window"
 
 [entries."Expr.rolling_max_by"]
 name = "rolling_max_by"
-hint = "highest of the values within a length of time"
+hint = "rolling maximum over a time-based window"
 
 [entries."Expr.rolling_max_by".parameters.by]
 name = "by"
-hint = "key the window follows"
+hint = "column the window is based on: Datetime, Date, Int64, Int32, UInt64 or UInt32"
 
 [entries."Expr.rolling_max_by".parameters.window_size]
 name = "window_size"
-hint = "length of the window"
+hint = "length of the window in the duration string language, such as 1h, 7d or 3i"
 
 [entries."Expr.rolling_max_by".parameters.min_samples]
 name = "min_samples"
-hint = "values needed"
+hint = "number of non-null values in the window before a result is computed"
 
 [entries."Expr.rolling_max_by".parameters.closed]
 name = "closed"
-hint = "bounds included"
+hint = "which sides of the time-based window are closed (inclusive)"
 
 [entries."Expr.rolling_max_by".parameters.closed.choices]
 both = "both"
@@ -4448,43 +4448,43 @@ none = "none"
 
 [entries."Expr.rolling_mean"]
 name = "rolling_mean"
-hint = "average of the values in the window"
+hint = "rolling mean over a fixed-size window"
 
 [entries."Expr.rolling_mean".parameters.window_size]
 name = "window_size"
-hint = "values in the window"
+hint = "length of the window in number of elements"
 
 [entries."Expr.rolling_mean".parameters.weights]
 name = "weights"
-hint = "weights of the values"
+hint = "weights normalized to sum to 1, multiplied elementwise with the window"
 
 [entries."Expr.rolling_mean".parameters.min_samples]
 name = "min_samples"
-hint = "values needed"
+hint = "number of non-null values in the window before a result is computed"
 
 [entries."Expr.rolling_mean".parameters.center]
 name = "center"
-hint = "result in the middle of the window"
+hint = "set the labels at the center of the window"
 
 [entries."Expr.rolling_mean_by"]
 name = "rolling_mean_by"
-hint = "average of the values within a length of time"
+hint = "rolling mean over a time-based window"
 
 [entries."Expr.rolling_mean_by".parameters.by]
 name = "by"
-hint = "key the window follows"
+hint = "column the window is based on: Datetime, Date, Int64, Int32, UInt64 or UInt32"
 
 [entries."Expr.rolling_mean_by".parameters.window_size]
 name = "window_size"
-hint = "length of the window"
+hint = "length of the window in the duration string language, such as 1h, 7d or 3i"
 
 [entries."Expr.rolling_mean_by".parameters.min_samples]
 name = "min_samples"
-hint = "values needed"
+hint = "number of non-null values in the window before a result is computed"
 
 [entries."Expr.rolling_mean_by".parameters.closed]
 name = "closed"
-hint = "bounds included"
+hint = "which sides of the time-based window are closed (inclusive)"
 
 [entries."Expr.rolling_mean_by".parameters.closed.choices]
 both = "both"
@@ -4494,43 +4494,43 @@ none = "none"
 
 [entries."Expr.rolling_median"]
 name = "rolling_median"
-hint = "middle of the values in the window"
+hint = "rolling median over a fixed-size window"
 
 [entries."Expr.rolling_median".parameters.window_size]
 name = "window_size"
-hint = "values in the window"
+hint = "length of the window in number of elements"
 
 [entries."Expr.rolling_median".parameters.weights]
 name = "weights"
-hint = "weights of the values"
+hint = "weights multiplied elementwise with the values in the window"
 
 [entries."Expr.rolling_median".parameters.min_samples]
 name = "min_samples"
-hint = "values needed"
+hint = "number of non-null values in the window before a result is computed"
 
 [entries."Expr.rolling_median".parameters.center]
 name = "center"
-hint = "result in the middle of the window"
+hint = "set the labels at the center of the window"
 
 [entries."Expr.rolling_median_by"]
 name = "rolling_median_by"
-hint = "middle of the values within a length of time"
+hint = "rolling median over a time-based window"
 
 [entries."Expr.rolling_median_by".parameters.by]
 name = "by"
-hint = "key the window follows"
+hint = "column the window is based on: Datetime, Date, Int64, Int32, UInt64 or UInt32"
 
 [entries."Expr.rolling_median_by".parameters.window_size]
 name = "window_size"
-hint = "length of the window"
+hint = "length of the window in the duration string language, such as 1h, 7d or 3i"
 
 [entries."Expr.rolling_median_by".parameters.min_samples]
 name = "min_samples"
-hint = "values needed"
+hint = "number of non-null values in the window before a result is computed"
 
 [entries."Expr.rolling_median_by".parameters.closed]
 name = "closed"
-hint = "bounds included"
+hint = "which sides of the time-based window are closed (inclusive)"
 
 [entries."Expr.rolling_median_by".parameters.closed.choices]
 both = "both"
@@ -4540,47 +4540,47 @@ none = "none"
 
 [entries."Expr.rolling_std"]
 name = "rolling_std"
-hint = "how far the values in the window spread from their average"
+hint = "rolling standard deviation over a fixed-size window"
 
 [entries."Expr.rolling_std".parameters.window_size]
 name = "window_size"
-hint = "values in the window"
+hint = "length of the window in number of elements"
 
 [entries."Expr.rolling_std".parameters.weights]
 name = "weights"
-hint = "weights of the values"
+hint = "weights normalized to sum to 1, multiplied elementwise with the window"
 
 [entries."Expr.rolling_std".parameters.ddof]
 name = "ddof"
-hint = "count less"
+hint = "delta degrees of freedom: the divisor is N - ddof"
 
 [entries."Expr.rolling_std".parameters.min_samples]
 name = "min_samples"
-hint = "values needed"
+hint = "number of non-null values in the window before a result is computed"
 
 [entries."Expr.rolling_std".parameters.center]
 name = "center"
-hint = "result in the middle of the window"
+hint = "set the labels at the center of the window"
 
 [entries."Expr.rolling_std_by"]
 name = "rolling_std_by"
-hint = "how far the values within a length of time spread from their average"
+hint = "rolling standard deviation over a time-based window"
 
 [entries."Expr.rolling_std_by".parameters.by]
 name = "by"
-hint = "key the window follows"
+hint = "column the window is based on: Datetime, Date, Int64, Int32, UInt64 or UInt32"
 
 [entries."Expr.rolling_std_by".parameters.window_size]
 name = "window_size"
-hint = "length of the window"
+hint = "length of the window in the duration string language, such as 1h, 7d or 3i"
 
 [entries."Expr.rolling_std_by".parameters.min_samples]
 name = "min_samples"
-hint = "values needed"
+hint = "number of non-null values in the window before a result is computed"
 
 [entries."Expr.rolling_std_by".parameters.closed]
 name = "closed"
-hint = "bounds included"
+hint = "which sides of the time-based window are closed (inclusive)"
 
 [entries."Expr.rolling_std_by".parameters.closed.choices]
 both = "both"
@@ -4590,51 +4590,51 @@ none = "none"
 
 [entries."Expr.rolling_std_by".parameters.ddof]
 name = "ddof"
-hint = "count less"
+hint = "delta degrees of freedom: the divisor is N - ddof"
 
 [entries."Expr.rolling_var"]
 name = "rolling_var"
-hint = "square of how far the values in the window spread from their average"
+hint = "rolling variance over a fixed-size window"
 
 [entries."Expr.rolling_var".parameters.window_size]
 name = "window_size"
-hint = "values in the window"
+hint = "length of the window in number of elements"
 
 [entries."Expr.rolling_var".parameters.weights]
 name = "weights"
-hint = "weights of the values"
+hint = "weights normalized to sum to 1, multiplied elementwise with the window"
 
 [entries."Expr.rolling_var".parameters.ddof]
 name = "ddof"
-hint = "count less"
+hint = "delta degrees of freedom: the divisor is N - ddof"
 
 [entries."Expr.rolling_var".parameters.min_samples]
 name = "min_samples"
-hint = "values needed"
+hint = "number of non-null values in the window before a result is computed"
 
 [entries."Expr.rolling_var".parameters.center]
 name = "center"
-hint = "result in the middle of the window"
+hint = "set the labels at the center of the window"
 
 [entries."Expr.rolling_var_by"]
 name = "rolling_var_by"
-hint = "square of how far the values within a length of time spread from their average"
+hint = "rolling variance over a time-based window"
 
 [entries."Expr.rolling_var_by".parameters.by]
 name = "by"
-hint = "key the window follows"
+hint = "column the window is based on: Datetime, Date, Int64, Int32, UInt64 or UInt32"
 
 [entries."Expr.rolling_var_by".parameters.window_size]
 name = "window_size"
-hint = "length of the window"
+hint = "length of the window in the duration string language, such as 1h, 7d or 3i"
 
 [entries."Expr.rolling_var_by".parameters.min_samples]
 name = "min_samples"
-hint = "values needed"
+hint = "number of non-null values in the window before a result is computed"
 
 [entries."Expr.rolling_var_by".parameters.closed]
 name = "closed"
-hint = "bounds included"
+hint = "which sides of the time-based window are closed (inclusive)"
 
 [entries."Expr.rolling_var_by".parameters.closed.choices]
 both = "both"
@@ -4644,19 +4644,19 @@ none = "none"
 
 [entries."Expr.rolling_var_by".parameters.ddof]
 name = "ddof"
-hint = "count less"
+hint = "delta degrees of freedom: the divisor is N - ddof"
 
 [entries."Expr.rolling_quantile"]
 name = "rolling_quantile"
-hint = "the value a share of the values in the window fall below"
+hint = "rolling quantile over a fixed-size window"
 
 [entries."Expr.rolling_quantile".parameters.quantile]
 name = "quantile"
-hint = "share, from 0 to 1"
+hint = "quantile, 0 <= quantile <= 1"
 
 [entries."Expr.rolling_quantile".parameters.interpolation]
 name = "interpolation"
-hint = "between two values"
+hint = "interpolation method of the quantile"
 
 [entries."Expr.rolling_quantile".parameters.interpolation.choices]
 nearest = "nearest"
@@ -4668,39 +4668,39 @@ equiprobable = "equiprobable"
 
 [entries."Expr.rolling_quantile".parameters.window_size]
 name = "window_size"
-hint = "values in the window"
+hint = "length of the window in number of elements"
 
 [entries."Expr.rolling_quantile".parameters.weights]
 name = "weights"
-hint = "weights of the values"
+hint = "weights multiplied elementwise with the values in the window"
 
 [entries."Expr.rolling_quantile".parameters.min_samples]
 name = "min_samples"
-hint = "values needed"
+hint = "number of non-null values in the window before a result is computed"
 
 [entries."Expr.rolling_quantile".parameters.center]
 name = "center"
-hint = "result in the middle of the window"
+hint = "set the labels at the center of the window"
 
 [entries."Expr.rolling_quantile_by"]
 name = "rolling_quantile_by"
-hint = "the value a share of the values within a length of time fall below"
+hint = "rolling quantile over a time-based window"
 
 [entries."Expr.rolling_quantile_by".parameters.by]
 name = "by"
-hint = "key the window follows"
+hint = "column the window is based on: Datetime, Date, Int64, Int32, UInt64 or UInt32"
 
 [entries."Expr.rolling_quantile_by".parameters.window_size]
 name = "window_size"
-hint = "length of the window"
+hint = "length of the window in the duration string language, such as 1h, 7d or 3i"
 
 [entries."Expr.rolling_quantile_by".parameters.quantile]
 name = "quantile"
-hint = "share, from 0 to 1"
+hint = "quantile, 0 <= quantile <= 1"
 
 [entries."Expr.rolling_quantile_by".parameters.interpolation]
 name = "interpolation"
-hint = "between two values"
+hint = "interpolation method of the quantile"
 
 [entries."Expr.rolling_quantile_by".parameters.interpolation.choices]
 nearest = "nearest"
@@ -4712,11 +4712,11 @@ equiprobable = "equiprobable"
 
 [entries."Expr.rolling_quantile_by".parameters.min_samples]
 name = "min_samples"
-hint = "values needed"
+hint = "number of non-null values in the window before a result is computed"
 
 [entries."Expr.rolling_quantile_by".parameters.closed]
 name = "closed"
-hint = "bounds included"
+hint = "which sides of the time-based window are closed (inclusive)"
 
 [entries."Expr.rolling_quantile_by".parameters.closed.choices]
 both = "both"
@@ -4726,15 +4726,15 @@ none = "none"
 
 [entries."Expr.rolling_rank"]
 name = "rolling_rank"
-hint = "the place of each value among those in the window"
+hint = "rolling rank over a fixed-size window"
 
 [entries."Expr.rolling_rank".parameters.window_size]
 name = "window_size"
-hint = "values in the window"
+hint = "length of the window in number of elements"
 
 [entries."Expr.rolling_rank".parameters.method]
 name = "method"
-hint = "ties"
+hint = "method that assigns ranks to tied elements"
 
 [entries."Expr.rolling_rank".parameters.method.choices]
 average = "average"
@@ -4745,31 +4745,31 @@ random = "random"
 
 [entries."Expr.rolling_rank".parameters.seed]
 name = "seed"
-hint = "random seed"
+hint = "random seed used when method is random"
 
 [entries."Expr.rolling_rank".parameters.min_samples]
 name = "min_samples"
-hint = "values needed"
+hint = "number of non-null values in the window before a result is computed"
 
 [entries."Expr.rolling_rank".parameters.center]
 name = "center"
-hint = "result in the middle of the window"
+hint = "set the labels at the center of the window"
 
 [entries."Expr.rolling_rank_by"]
 name = "rolling_rank_by"
-hint = "the place of each value among those within a length of time"
+hint = "rolling rank over a time-based window"
 
 [entries."Expr.rolling_rank_by".parameters.by]
 name = "by"
-hint = "key the window follows"
+hint = "column the window is based on: Datetime, Date, Int64, Int32, UInt64 or UInt32"
 
 [entries."Expr.rolling_rank_by".parameters.window_size]
 name = "window_size"
-hint = "length of the window"
+hint = "length of the window in the duration string language, such as 1h, 7d or 3i"
 
 [entries."Expr.rolling_rank_by".parameters.method]
 name = "method"
-hint = "ties"
+hint = "method that assigns ranks to tied elements"
 
 [entries."Expr.rolling_rank_by".parameters.method.choices]
 average = "average"
@@ -4780,15 +4780,15 @@ random = "random"
 
 [entries."Expr.rolling_rank_by".parameters.seed]
 name = "seed"
-hint = "random seed"
+hint = "random seed used when method is random"
 
 [entries."Expr.rolling_rank_by".parameters.min_samples]
 name = "min_samples"
-hint = "values needed"
+hint = "number of non-null values in the window before a result is computed"
 
 [entries."Expr.rolling_rank_by".parameters.closed]
 name = "closed"
-hint = "bounds included"
+hint = "which sides of the time-based window are closed (inclusive)"
 
 [entries."Expr.rolling_rank_by".parameters.closed.choices]
 both = "both"
@@ -4798,47 +4798,47 @@ none = "none"
 
 [entries."Expr.rolling_skew"]
 name = "rolling_skew"
-hint = "how lopsided the values in the window are"
+hint = "rolling skewness over a fixed-size window"
 
 [entries."Expr.rolling_skew".parameters.window_size]
 name = "window_size"
-hint = "values in the window"
+hint = "length of the window in number of elements"
 
 [entries."Expr.rolling_skew".parameters.bias]
 name = "bias"
-hint = "not corrected for few values"
+hint = "do not correct for statistical bias"
 
 [entries."Expr.rolling_skew".parameters.min_samples]
 name = "min_samples"
-hint = "values needed"
+hint = "number of non-null values in the window before a result is computed"
 
 [entries."Expr.rolling_skew".parameters.center]
 name = "center"
-hint = "result in the middle of the window"
+hint = "set the labels at the center of the window"
 
 [entries."Expr.rolling_kurtosis"]
 name = "rolling_kurtosis"
-hint = "how heavy the tails of the values in the window are"
+hint = "rolling kurtosis over a fixed-size window"
 
 [entries."Expr.rolling_kurtosis".parameters.window_size]
 name = "window_size"
-hint = "values in the window"
+hint = "length of the window in number of elements"
 
 [entries."Expr.rolling_kurtosis".parameters.fisher]
 name = "fisher"
-hint = "less 3, as for a bell curve"
+hint = "use Fisher's definition (normal is 0.0), not Pearson's (3.0)"
 
 [entries."Expr.rolling_kurtosis".parameters.bias]
 name = "bias"
-hint = "not corrected for few values"
+hint = "do not correct for statistical bias"
 
 [entries."Expr.rolling_kurtosis".parameters.min_samples]
 name = "min_samples"
-hint = "values needed"
+hint = "number of non-null values in the window before a result is computed"
 
 [entries."Expr.rolling_kurtosis".parameters.center]
 name = "center"
-hint = "result in the middle of the window"
+hint = "set the labels at the center of the window"
 
 [entries."Expr.str.normalize"]
 name = "str.normalize"
@@ -4936,35 +4936,35 @@ hint = "where highest"
 
 [entries."Expr.top_k_by"]
 name = "top_k_by"
-hint = "the k values where other values are highest"
+hint = "the elements at the k largest values of by"
 
 [entries."Expr.top_k_by".parameters.by]
 name = "by"
-hint = "ranked by"
+hint = "columns that determine the k largest"
 
 [entries."Expr.top_k_by".parameters.k]
 name = "k"
-hint = "values"
+hint = "number of elements to return"
 
 [entries."Expr.top_k_by".parameters.reverse]
 name = "reverse"
-hint = "take the lowest keys instead"
+hint = "consider the k smallest of by instead of the largest"
 
 [entries."Expr.bottom_k_by"]
 name = "bottom_k_by"
-hint = "the k values where other values are lowest"
+hint = "the elements at the k smallest values of by"
 
 [entries."Expr.bottom_k_by".parameters.by]
 name = "by"
-hint = "ranked by"
+hint = "columns that determine the k smallest"
 
 [entries."Expr.bottom_k_by".parameters.k]
 name = "k"
-hint = "values"
+hint = "number of elements to return"
 
 [entries."Expr.bottom_k_by".parameters.reverse]
 name = "reverse"
-hint = "take the highest keys instead"
+hint = "consider the k largest of by instead of the smallest"
 
 [entries."Expr.dot"]
 name = "dot"
@@ -5120,31 +5120,31 @@ hint = "skip missing values"
 
 [entries."Expr.append"]
 name = "append"
-hint = "the values, then the values of another expression"
+hint = "values followed by the values of other"
 
 [entries."Expr.append".parameters.other]
 name = "other"
-hint = "followed by"
+hint = "expression to append"
 
 [entries."Expr.append".parameters.upcast]
 name = "upcast"
-hint = "meet different types in one"
+hint = "cast both Series to the same supertype"
 
 [entries."Expr.extend_constant"]
 name = "extend_constant"
-hint = "the values, then one value repeated n times"
+hint = "values extended with n copies of value"
 
 [entries."Expr.extend_constant".parameters.value]
 name = "value"
-hint = "followed by"
+hint = "literal to extend with; None extends with nulls"
 
 [entries."Expr.extend_constant".parameters.n]
 name = "n"
-hint = "times"
+hint = "number of values to add"
 
 [entries."Expr.arg_true"]
 name = "arg_true"
-hint = "the place of each value that is true"
+hint = "indices where the expression is true"
 
 [entries."polars.arctan2"]
 name = "arctan2"
@@ -5344,19 +5344,19 @@ hint = "empty values last"
 
 [entries."Expr.get"]
 name = "get"
-hint = "the value at one place"
+hint = "single value at an index"
 
 [entries."Expr.get".parameters.index]
 name = "index"
-hint = "place"
+hint = "index of the value; negative indexing is supported"
 
 [entries."Expr.get".parameters.null_on_oob]
 name = "null_on_oob"
-hint = "empty past the end"
+hint = "null for an out-of-bounds index instead of an error"
 
 [entries."Expr.rle"]
 name = "rle"
-hint = "each run of equal values with its length"
+hint = "run-length encoding: a Struct of the len and value of each run"
 
 [entries."Expr.to_physical"]
 name = "to_physical"
