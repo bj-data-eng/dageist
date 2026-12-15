@@ -201,7 +201,7 @@ fn block_matches_the_same_rows_of_the_whole() {
 }
 
 #[test]
-fn block_past_the_end_is_empty() {
+fn block_out_of_bounds_is_empty() {
     let sample = SampleDirectory::generate("end");
     let table = Table::load_keys(&sample.path, "document_id", 5).expect("the table loads");
 

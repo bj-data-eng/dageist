@@ -220,7 +220,7 @@ fn built_refusal<'a>(name: &str, outcome: &'a NativeOutcome) -> &'a StepRefusal 
 }
 
 #[test]
-fn native_worker_refuses_a_text_padded_with_zeros_past_what_polars_writes_and_keeps_answering() {
+fn native_worker_refuses_a_string_padded_with_zeros_past_what_polars_writes_and_keeps_answering() {
     let running = Running::over(
         "zfill-width",
         df!(
@@ -298,7 +298,7 @@ fn run_document(running: &Running, text: &str) -> dageist_editor::document::Repo
 }
 
 #[test]
-fn native_worker_run_refuses_a_group_by_of_keys_typed_in_that_counts_its_groups_and_keeps_answering()
+fn native_worker_run_refuses_a_group_by_of_literal_keys_that_counts_its_groups_and_keeps_answering()
  {
     use dageist_test_support::document_json::{
         call, chain, document, field_then, grouping, many, whole,
@@ -584,7 +584,7 @@ fn native_worker_refuses_a_group_by_of_keys_that_are_not_one_value_where_it_coun
 }
 
 #[test]
-fn native_worker_refuses_a_literal_looked_up_in_a_list_of_open_numbers_and_keeps_answering() {
+fn native_worker_refuses_a_literal_looked_up_in_a_list_of_dynamic_literals_and_keeps_answering() {
     use dageist_test_support::document_json::{
         call, chain, col_call, document, grouping, many, named, step, whole,
     };
@@ -874,7 +874,7 @@ fn native_worker_refuses_a_window_in_a_group_by_that_reads_no_column_and_keeps_a
 }
 
 #[test]
-fn native_worker_places_the_refusal_of_a_window_in_a_group_by_where_the_window_stands() {
+fn native_worker_locates_the_refusal_of_a_window_in_a_group_by_where_the_window_stands() {
     use dageist_test_support::document_json::{
         call, chain, document, grouping, many, named, whole,
     };
@@ -1052,7 +1052,7 @@ fn floor_division(receiver: serde_json::Value, divisor: serde_json::Value) -> St
 }
 
 #[test]
-fn native_worker_refuses_an_open_number_floor_divided_by_a_null_and_keeps_answering() {
+fn native_worker_refuses_a_dynamic_literal_floor_divided_by_a_null_and_keeps_answering() {
     use dageist_test_support::document_json::{call, chain, col_call, whole};
     use serde_json::json;
 
@@ -1152,7 +1152,7 @@ fn shifted_with(name: &str, fill: serde_json::Value) -> String {
 }
 
 #[test]
-fn native_worker_refuses_a_moment_shifted_in_an_open_number_and_keeps_answering() {
+fn native_worker_refuses_a_temporal_shift_filled_with_a_dynamic_literal_and_keeps_answering() {
     use dageist_test_support::document_json::{call, chain, whole};
     use polars::prelude::{DataType, NamedFrom, Series};
     use serde_json::json;

@@ -142,7 +142,7 @@ fn block_with_no_columns_named_holds_every_column() {
 }
 
 #[test]
-fn block_past_the_end_holds_only_the_rows_that_exist() {
+fn block_out_of_bounds_holds_only_the_rows_that_exist() {
     let sample = StoredSample::generate("end");
     let table = ParquetTable::open(&sample.path).expect("the table opens");
     let columns = ["document_id".to_owned()];

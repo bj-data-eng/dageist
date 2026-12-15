@@ -359,7 +359,7 @@ fn nanosecond_moment_range(parts: [LiteralValue; 7]) -> RangeRequest {
 /// A `Datetime` out of range for nanoseconds makes Polars unwrap a failed conversion and
 /// panic, in every build, which the worker refuses before it asks.
 #[test]
-fn native_worker_refuses_a_moment_nanoseconds_cannot_hold_and_keeps_answering() {
+fn native_worker_refuses_a_datetime_out_of_range_for_nanoseconds_and_keeps_answering() {
     let spill = SpillRoot::new("panicking-moments");
     let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
     let request = RequestContext::new(Instant::now() + Duration::from_secs(120));
@@ -447,7 +447,7 @@ fn native_worker_refuses_a_moment_nanoseconds_cannot_hold_and_keeps_answering() 
 /// A `Datetime` whose year is a float, which Polars truncates to an integer, or a component that
 /// is a string, which it casts, panics in nanoseconds as an integer does.
 #[test]
-fn native_worker_refuses_a_nanosecond_moment_of_a_fraction_or_a_text_and_keeps_answering() {
+fn native_worker_refuses_a_nanosecond_datetime_of_a_float_or_a_string_and_keeps_answering() {
     let spill = SpillRoot::new("panicking-fractions");
     let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
     let request = RequestContext::new(Instant::now() + Duration::from_secs(120));
