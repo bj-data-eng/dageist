@@ -1297,7 +1297,7 @@ fn places_grid() -> Verdicts<Outcome> {
 }
 
 #[test]
-fn an_entry_of_keys_is_what_polars_says_in_every_place() {
+fn an_entry_of_keys_is_what_polars_says_in_every_context() {
     places_grid().assert_agree(&known(), 12312);
 }
 

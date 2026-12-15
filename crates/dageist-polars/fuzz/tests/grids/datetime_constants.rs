@@ -306,8 +306,8 @@ fn known() -> Vec<Known<Kind>> {
 }
 
 #[test]
-fn a_moment_typed_in_is_refused_before_polars_converts_it_where_nanoseconds_cannot_hold_it() {
-    const TEST: &str = "datetime_constants::a_moment_typed_in_is_refused_before_polars_converts_it_where_nanoseconds_cannot_hold_it";
+fn a_datetime_literal_is_refused_before_polars_converts_it_where_nanoseconds_cannot_hold_it() {
+    const TEST: &str = "datetime_constants::a_datetime_literal_is_refused_before_polars_converts_it_where_nanoseconds_cannot_hold_it";
     support::in_fresh_process(TEST, Vec::new, || {
         std::panic::set_hook(Box::new(|_| {}));
         let verdicts = verdicts();
@@ -461,8 +461,8 @@ fn judge_edge(edge: &Edge) -> Judged<Edged> {
 }
 
 #[test]
-fn the_moments_the_range_question_refuses_in_nanoseconds_are_those_polars_panics_on() {
-    const TEST: &str = "datetime_constants::the_moments_the_range_question_refuses_in_nanoseconds_are_those_polars_panics_on";
+fn the_datetimes_the_range_question_refuses_in_nanoseconds_are_those_polars_panics_on() {
+    const TEST: &str = "datetime_constants::the_datetimes_the_range_question_refuses_in_nanoseconds_are_those_polars_panics_on";
     support::in_fresh_process(TEST, Vec::new, || {
         std::panic::set_hook(Box::new(|_| {}));
         let edges = Choices::of(

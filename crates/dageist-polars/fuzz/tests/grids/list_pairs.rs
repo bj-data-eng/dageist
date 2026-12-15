@@ -1237,12 +1237,12 @@ fn every_form_of_the_other_expression_is_what_polars_says() {
 }
 
 #[test]
-fn a_list_typed_in_is_what_polars_says() {
+fn a_list_literal_is_what_polars_says() {
     typed_grid().assert_agree(&known(), 1_000);
 }
 
 #[test]
-fn a_list_typed_in_with_every_dtype_word_is_what_polars_says() {
+fn a_list_literal_with_every_dtype_word_is_what_polars_says() {
     typed_words_grid().assert_agree(&known(), 1_000);
 }
 
@@ -1257,7 +1257,7 @@ fn every_unit_zone_and_precision_in_a_list_is_what_polars_says() {
 }
 
 #[test]
-fn the_places_gather_takes_are_what_polars_says() {
+fn the_indices_gather_takes_are_what_polars_says() {
     oob_grid().assert_agree(&known(), 80);
 }
 
@@ -1272,7 +1272,7 @@ fn several_lists_given_to_concat_are_what_polars_says() {
 }
 
 #[test]
-fn each_method_is_what_polars_says_in_every_place() {
+fn each_method_is_what_polars_says_in_every_context() {
     places_grid().assert_agree(&known(), 500);
 }
 
@@ -1287,6 +1287,6 @@ fn a_set_of_lists_of_structs_beside_every_class_is_what_polars_says() {
 }
 
 #[test]
-fn a_set_of_lists_beside_a_null_is_what_polars_says_at_every_place() {
+fn a_set_of_lists_beside_a_null_is_what_polars_says_in_every_context() {
     set_nulls_grid().assert_agree(&known(), 1_000);
 }

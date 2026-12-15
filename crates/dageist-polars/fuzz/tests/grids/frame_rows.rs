@@ -649,7 +649,7 @@ fn remove_pair_verdicts() -> Verdicts<Outcome> {
 }
 
 #[test]
-fn a_predicate_of_every_class_beside_a_flag_is_what_polars_says() {
+fn a_predicate_of_every_class_beside_a_boolean_column_is_what_polars_says() {
     remove_pair_verdicts().assert_agree(&known_remove_pair(), 1_000);
 }
 
@@ -802,7 +802,7 @@ fn gather_places_verdicts() -> Verdicts<Outcome> {
 }
 
 #[test]
-fn the_places_of_a_gather_typed_in_are_what_polars_says() {
+fn the_literal_indices_of_a_gather_are_what_polars_says() {
     gather_places_verdicts().assert_agree(&known_gather_places(), 1_000);
 }
 

@@ -700,7 +700,7 @@ fn dtypes_verdicts() -> Verdicts<Outcome> {
 }
 
 #[test]
-fn every_step_plans_and_runs_the_dtypes_polars_gives() {
+fn every_step_resolves_and_executes_to_the_dtypes_polars_gives() {
     dtypes_verdicts().assert_agree(&known(), 10_000);
 }
 
@@ -898,6 +898,6 @@ fn no_columns_verdicts() -> Verdicts<Outcome> {
 }
 
 #[test]
-fn every_step_over_a_table_of_no_column_gives_one_row_of_none() {
+fn every_step_over_a_table_of_no_column_gives_one_row_of_no_column() {
     no_columns_verdicts().assert_agree(&known(), 20);
 }

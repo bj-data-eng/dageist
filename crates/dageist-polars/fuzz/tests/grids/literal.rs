@@ -2756,7 +2756,7 @@ fn known_literal_grid() -> Vec<Known<Kind>> {
 }
 
 #[test]
-fn the_walk_takes_a_count_or_a_length_typed_in_as_polars_does_when_the_rows_run() {
+fn the_walk_takes_a_literal_count_or_length_as_polars_does_at_execution() {
     let mut known = known_casts();
     known.push(known_extension_not_asked());
     known.extend(known_counts());
@@ -2771,7 +2771,7 @@ fn the_walk_takes_a_count_or_a_length_typed_in_as_polars_does_when_the_rows_run(
 }
 
 #[test]
-fn a_number_typed_without_a_dtype_beside_a_moment_is_taken_as_polars_takes_it_when_the_rows_run() {
+fn a_numeric_literal_without_a_dtype_beside_a_datetime_is_taken_as_polars_takes_it_at_execution() {
     let mut known = known_moments();
     known.push(known_extension_not_asked());
     known.extend(known_counts().into_iter().map(Known::shared));
@@ -2831,7 +2831,7 @@ fn at_the_rows_of_every_cell_a_comparison_in_a_condition_with_equal_branches_agr
 }
 
 #[test]
-fn a_step_or_a_method_given_a_whole_number_typed_in_is_taken_as_polars_takes_it() {
+fn a_step_or_a_method_given_an_integer_literal_is_taken_as_polars_takes_it() {
     counted_grid().assert_agree(&known_integers(), 600);
 }
 
@@ -2879,7 +2879,7 @@ fn a_frame_slice_with_or_without_a_length_takes_an_offset_as_polars_does() {
 }
 
 #[test]
-fn a_function_of_numbers_typed_in_is_a_join_key_as_polars_takes_it_however_they_are_written() {
+fn a_function_of_numeric_literals_is_a_join_key_as_polars_takes_it_however_they_are_written() {
     let mut known = known_casts();
     known.extend(known_function_parts());
     function_parts_grid().assert_agree(&known, 2_000);

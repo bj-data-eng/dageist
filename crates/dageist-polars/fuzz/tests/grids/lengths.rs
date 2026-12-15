@@ -1001,7 +1001,7 @@ fn every_unit_zone_and_precision_of_append_is_what_polars_says() {
 }
 
 #[test]
-fn moments_of_two_zones_appended_are_what_polars_says() {
+fn datetimes_of_two_time_zones_appended_are_what_polars_says() {
     zones_grid().assert_agree(&known(), 10);
 }
 
@@ -1031,6 +1031,6 @@ fn the_name_each_call_gives_is_what_polars_says() {
 }
 
 #[test]
-fn a_method_that_changes_the_length_is_what_polars_says_in_every_place() {
+fn a_method_that_changes_the_length_is_what_polars_says_in_every_context() {
     places_grid().assert_agree(&known(), 1_000);
 }

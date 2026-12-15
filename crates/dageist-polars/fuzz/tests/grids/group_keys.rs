@@ -1022,9 +1022,9 @@ fn known() -> Vec<Known<Kind>> {
 }
 
 #[test]
-fn a_group_by_of_keys_typed_in_is_held_to_polars_beside_every_finish() {
+fn a_group_by_of_literal_keys_is_held_to_polars_beside_every_finish() {
     const TEST: &str =
-        "group_keys::a_group_by_of_keys_typed_in_is_held_to_polars_beside_every_finish";
+        "group_keys::a_group_by_of_literal_keys_is_held_to_polars_beside_every_finish";
     support::in_fresh_process(TEST, Vec::new, || {
         std::panic::set_hook(Box::new(|_| {}));
         let verdicts =

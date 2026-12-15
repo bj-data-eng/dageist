@@ -762,11 +762,11 @@ fn every_half_life_is_what_polars_says_of_a_key_of_every_class() {
 }
 
 #[test]
-fn an_exponentially_weighted_method_is_what_polars_says_in_every_place() {
+fn an_exponentially_weighted_method_is_what_polars_says_in_every_context() {
     places_grid().assert_agree(&known(), 31_000);
 }
 
 #[test]
-fn an_exponentially_weighted_method_of_a_key_is_what_polars_says_in_every_place() {
+fn an_exponentially_weighted_method_of_a_key_is_what_polars_says_in_every_context() {
     by_places_grid().assert_agree(&known(), 15_000);
 }

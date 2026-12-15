@@ -721,6 +721,6 @@ fn known() -> Vec<Known<Kind>> {
 }
 
 #[test]
-fn a_set_of_lists_beside_a_null_is_what_polars_says_at_every_place_and_after_every_call() {
+fn a_set_of_lists_beside_a_null_is_what_polars_says_in_every_context_and_after_every_call() {
     set_nulls_grid().assert_agree(&known(), 10_000);
 }

@@ -1705,7 +1705,7 @@ fn unpivot_moments_verdicts() -> Verdicts<Outcome> {
 }
 
 #[test]
-fn moments_and_decimals_of_every_unit_and_zone_unpivoted_are_what_polars_says() {
+fn datetimes_and_decimals_of_every_time_unit_and_time_zone_unpivoted_are_what_polars_says() {
     unpivot_moments_verdicts().assert_agree(&known(), 2_900);
 }
 
@@ -1739,7 +1739,7 @@ fn unpivot_three_moments_verdicts() -> Verdicts<Outcome> {
 }
 
 #[test]
-fn three_moments_and_decimals_unpivoted_are_what_polars_says() {
+fn three_datetimes_and_decimals_unpivoted_are_what_polars_says() {
     unpivot_three_moments_verdicts().assert_agree(&known(), 5_000);
 }
 
@@ -2364,7 +2364,7 @@ fn step_of(label: &str) -> &'static Reshape {
 }
 
 #[test]
-fn a_select_after_a_cast_to_text_is_judged_on_the_dtypes_polars_gives() {
+fn a_select_after_a_cast_to_string_is_judged_on_the_dtypes_polars_gives() {
     then_verdicts(step_of("cast to text"), "frame-reshape-then-cast").assert_agree(&known(), 630);
 }
 

@@ -1308,7 +1308,7 @@ fn known_outside_select() -> Vec<Known<Kind>> {
 }
 
 #[test]
-fn each_method_is_what_polars_says_in_each_place() {
+fn each_method_is_what_polars_says_in_each_context() {
     let places: Vec<_> = Place::ALL
         .into_iter()
         .filter(|place| *place != Place::Select)
@@ -2642,7 +2642,7 @@ fn each_method_that_takes_a_value_is_what_polars_says_in_a_select() {
 }
 
 #[test]
-fn each_method_that_takes_a_value_is_what_polars_says_in_each_place() {
+fn each_method_that_takes_a_value_is_what_polars_says_in_each_context() {
     let places: Vec<_> = Place::ALL
         .into_iter()
         .filter(|place| *place != Place::Select)
@@ -2681,7 +2681,7 @@ fn each_literal_a_list_method_takes_is_what_polars_says_in_a_select() {
 }
 
 #[test]
-fn each_literal_a_list_method_takes_is_what_polars_says_in_each_place() {
+fn each_literal_a_list_method_takes_is_what_polars_says_in_each_context() {
     let places: Vec<_> = Place::ALL
         .into_iter()
         .filter(|place| *place != Place::Select)
@@ -2733,7 +2733,7 @@ fn each_number_a_list_method_takes_is_what_polars_says() {
 }
 
 #[test]
-fn a_struct_is_no_place_for_a_list_method_as_polars_says() {
+fn a_struct_is_no_index_for_a_list_method_as_polars_says() {
     let calls = value_calls(|need| need == Need::Places);
     let known = known_values();
     given_grid(
@@ -2759,7 +2759,7 @@ fn known_calculations() -> Known<Kind> {
 }
 
 #[test]
-fn a_calculation_is_a_place_for_a_list_method_as_polars_says() {
+fn a_calculation_is_an_index_for_a_list_method_as_polars_says() {
     let calls = value_calls(|need| need == Need::Places);
     let mut known = known_values();
     known.push(known_calculations());
@@ -2856,7 +2856,7 @@ fn known_cuts() -> Vec<Known<Kind>> {
 }
 
 #[test]
-fn an_array_cut_as_an_array_by_a_number_typed_in_is_what_polars_says() {
+fn an_array_sliced_as_an_array_by_an_integer_literal_is_what_polars_says() {
     literal_grid(
         "list-and-array-cuts-by-numbers",
         &[Place::Select],
@@ -2871,7 +2871,7 @@ fn an_array_cut_as_an_array_by_a_number_typed_in_is_what_polars_says() {
 }
 
 #[test]
-fn an_array_cut_as_an_array_by_every_number_typed_in_is_what_polars_says() {
+fn an_array_sliced_as_an_array_by_every_integer_literal_is_what_polars_says() {
     literal_grid(
         "list-and-array-cuts-by-every-number",
         &[Place::Select],
@@ -2886,7 +2886,7 @@ fn an_array_cut_as_an_array_by_every_number_typed_in_is_what_polars_says() {
 }
 
 #[test]
-fn an_array_cut_as_an_array_by_a_column_or_a_calculation_is_what_polars_says() {
+fn an_array_sliced_as_an_array_by_a_column_or_a_calculation_is_what_polars_says() {
     let mut known = known_cuts();
     known.push(known_calculations());
     given_grid(
@@ -2908,7 +2908,7 @@ fn an_array_cut_as_an_array_by_a_column_or_a_calculation_is_what_polars_says() {
 }
 
 #[test]
-fn the_place_get_reads_of_an_array_is_within_its_width_as_polars_says() {
+fn the_index_get_reads_of_an_array_is_within_its_width_as_polars_says() {
     literal_grid(
         "array-places-in-the-width",
         &[Place::Select],
@@ -2923,7 +2923,7 @@ fn the_place_get_reads_of_an_array_is_within_its_width_as_polars_says() {
 }
 
 #[test]
-fn every_place_get_reads_of_an_array_is_within_its_width_as_polars_says() {
+fn every_index_get_reads_of_an_array_is_within_its_width_as_polars_says() {
     literal_grid(
         "array-places-of-every-number",
         &[Place::Select],

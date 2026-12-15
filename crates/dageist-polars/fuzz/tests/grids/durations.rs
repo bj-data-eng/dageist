@@ -415,9 +415,9 @@ fn judge(point: &Point) -> Judged<Verdict> {
 }
 
 #[test]
-fn a_duration_typed_in_is_held_to_polars_on_every_moment_and_never_asked_to_panic() {
+fn a_duration_string_is_held_to_polars_on_every_receiver_and_never_asked_to_panic() {
     const TEST: &str =
-        "durations::a_duration_typed_in_is_held_to_polars_on_every_moment_and_never_asked_to_panic";
+        "durations::a_duration_string_is_held_to_polars_on_every_receiver_and_never_asked_to_panic";
     support::in_fresh_process(TEST, Vec::new, || {
         // Polars panics on some cells, and the default hook would print each of them.
         std::panic::set_hook(Box::new(|_| {}));

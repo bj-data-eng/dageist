@@ -1844,17 +1844,17 @@ fn every_receiver_of_the_explodes_is_what_polars_says() {
 }
 
 #[test]
-fn every_flag_of_the_explodes_is_what_polars_says() {
+fn every_boolean_parameter_of_the_explodes_is_what_polars_says() {
     flags_grid().assert_agree(&known(), 22_032);
 }
 
 #[test]
-fn an_explode_is_what_polars_says_in_every_place() {
+fn an_explode_is_what_polars_says_in_every_context() {
     places_grid().assert_agree(&known(), 49_248);
 }
 
 #[test]
-fn a_call_after_an_explode_is_what_polars_says_in_every_place() {
+fn a_call_after_an_explode_is_what_polars_says_in_every_context() {
     after_grid().assert_agree(&known(), 344_736);
 }
 

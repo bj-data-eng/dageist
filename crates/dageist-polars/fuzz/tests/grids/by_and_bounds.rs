@@ -1163,12 +1163,12 @@ fn every_receiver_of_a_by_or_a_bound_is_what_polars_says() {
 }
 
 #[test]
-fn a_by_or_a_bound_is_what_polars_says_in_every_place() {
+fn a_by_or_a_bound_is_what_polars_says_in_every_context() {
     places_grid().assert_agree(&known(), 1_000);
 }
 
 #[test]
-fn every_flag_of_a_by_or_a_bound_is_what_polars_says() {
+fn every_boolean_parameter_of_a_by_or_a_bound_is_what_polars_says() {
     flags_grid().assert_agree(&known(), 96);
 }
 
@@ -1203,11 +1203,11 @@ fn every_form_of_a_key_and_an_other_is_what_polars_says() {
 }
 
 #[test]
-fn a_bound_of_a_bound_is_what_polars_says_in_every_place() {
+fn a_bound_of_a_bound_is_what_polars_says_in_every_context() {
     chained_grid().assert_agree(&known(), 1_000);
 }
 
 #[test]
-fn the_bound_of_a_number_typed_in_is_what_polars_says_at_every_place() {
+fn the_bound_of_a_numeric_literal_is_what_polars_says_in_every_context() {
     untyped_grid().assert_agree(&known(), 1_000);
 }

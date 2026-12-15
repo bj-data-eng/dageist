@@ -1188,7 +1188,7 @@ fn dtypes_verdicts() -> Verdicts<Outcome> {
 }
 
 #[test]
-fn every_step_plans_and_runs_the_dtypes_polars_gives() {
+fn every_step_resolves_and_executes_to_the_dtypes_polars_gives() {
     dtypes_verdicts().assert_agree(&known(), 3_000);
 }
 

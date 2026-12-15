@@ -1780,7 +1780,7 @@ fn every_form_of_a_second_expression_is_what_polars_says() {
 }
 
 #[test]
-fn moments_of_two_zones_are_what_polars_says() {
+fn datetimes_of_two_time_zones_are_what_polars_says() {
     zones_grid().assert_agree(&known(), 10);
 }
 
@@ -1870,12 +1870,12 @@ fn more_than_three_expressions_are_what_polars_says() {
 }
 
 #[test]
-fn every_flag_of_arg_sort_by_is_what_polars_says() {
+fn every_boolean_parameter_of_arg_sort_by_is_what_polars_says() {
     flags_grid().assert_agree(&known(), 1_000);
 }
 
 #[test]
-fn every_flag_of_arg_sort_by_beside_one_expression_is_what_polars_says() {
+fn every_boolean_parameter_of_arg_sort_by_beside_one_expression_is_what_polars_says() {
     flags_on_one_grid().assert_agree(&known(), 500);
 }
 
@@ -1910,11 +1910,11 @@ fn the_name_each_call_gives_is_what_polars_says() {
 }
 
 #[test]
-fn each_function_is_what_polars_says_in_every_place() {
+fn each_function_is_what_polars_says_in_every_context() {
     places_grid().assert_agree(&known(), 1_000);
 }
 
 #[test]
-fn the_count_of_the_rows_is_what_polars_says_in_every_place() {
+fn the_count_of_the_rows_is_what_polars_says_in_every_context() {
     len_places_grid().assert_agree(&known(), 10);
 }
