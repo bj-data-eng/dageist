@@ -614,7 +614,7 @@ pub(super) fn start_name(
             Some(Value::Expression(first)) => key_name(first, reading)?,
             _ => None,
         },
-        // The days between two dates are named as the first call is.
+        // The days between two dates are named as the `start` argument is.
         "polars.business_day_count" => match start.argument("start") {
             Some(Value::Expression(first)) => key_name(first, reading)?,
             _ => None,
