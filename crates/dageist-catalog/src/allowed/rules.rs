@@ -240,9 +240,9 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
             "A join key, or the key of `over` in `agg` or `having`, must be elementwise, compare no column with null or a literal its dtype cannot hold, and `replace` with no column. Add the column with `with_columns` in a step before."
         }
         // Polars cannot replace a literal by values for each row, and refuses the map of one value
-        // beside many as of another length. Of a literal: the parts of `dt.replace` and `by` of
-        // `str.splitn` and `str.split_exact` are refused the values of the group in `agg`, and in
-        // `having` beside another value, and an aggregation in `having`; `by` of `sort_by` is
+        // beside many as of another length. Of a literal: the parameters of `dt.replace` and `by`
+        // of `str.splitn` and `str.split_exact` are refused the values of the group in `agg`, and
+        // in `having` beside another value, and an aggregation in `having`; `by` of `sort_by` is
         // refused the values of the group where it stands alone in `agg`; `old` and `new` of
         // `replace` and `replace_strict` are refused the values of the group and an aggregation
         // everywhere; `default` of `replace_strict` and `value` of `str.replace` and
@@ -250,7 +250,7 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         // another value, and an aggregation everywhere. An aggregation that follows the method
         // lifts the refusal, except for `old` and `new`.
         Rule::LiteralBesideValuesInAGroup => {
-            "In `agg`, `having` or a `pivot` aggregate, a literal cannot always be mapped, replaced or sorted by values read from the group, and `replace` and `replace_strict` never take them as `old` or `new`. Use a column instead."
+            "In `agg`, `having` or a `pivot` aggregate, `dt.replace`, `str.splitn`, `str.split_exact`, `sort_by`, `str.replace`, `str.replace_all`, `replace` and `replace_strict` of a literal may be refused values read from the group. Use a column."
         }
         Rule::LookupListIsTyped => {
             "a value made of literals alone, or that reads a whole number other than an Int32, may not be looked up with is_in in a list gathered from numbers typed without a dtype, as a repeat of one is, or what the calls that keep it open make of it, nor in what the calls that keep a list make of such a list: Polars makes the set to look in as a series of the open dtype, which it cannot make, and panics, for a value of literals; the open numbers fall back to an Int32, which a whole number of another dtype is refused beside, or panics beside where a group by or a window runs it in memory, so give the numbers a dtype, or cast the column to an Int32"
@@ -351,11 +351,11 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::WindowInputIsNotCounted => {
             "The expression before `over` must be as long as its group. Use an elementwise expression, or set `mapping_strategy` to `join` or `explode`."
         }
-        // Polars refuses the length of the window's output. Only the parts of `dt.replace` widen
-        // one value so; another method of one value given a column is met with each row in a
-        // window.
+        // Polars refuses the length of the window's output. Only `year` to `microsecond` of
+        // `dt.replace` widen one value so; another method of one value given a column is met with
+        // each row in a window.
         Rule::WindowInputIsNotWidened => {
-            "The expression before `over` must not hold `dt.replace` of one value given a part as long as the table. Give each part one value, or apply `dt.replace` to a column."
+            "The expression before `over` must not hold `dt.replace` of one value given one of `year` to `microsecond` as long as the table. Give each one value, or apply `dt.replace` to a column."
         }
         Rule::MomentsShareAZone => {
             "moments that are compared, subtracted, filled, bound by one another, met by the least, the greatest, the sum, the mean or the first that is not null of several expressions, gathered into a list or an array, the two expressions of a rolling correlation or covariance, or given as the values of a condition or as a replacement's new values and default, must be in one time zone: Polars finds no dtype that two zones have in common, and fails where a shift is filled with a moment of another zone"
