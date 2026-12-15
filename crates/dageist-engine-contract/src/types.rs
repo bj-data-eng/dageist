@@ -190,12 +190,12 @@ impl Field {
     }
 }
 
-/// An exact field name repeated in a schema.
+/// A column name repeated in a schema, exactly as supplied.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DuplicateField(String);
 
 impl DuplicateField {
-    /// The repeated field name.
+    /// The repeated column name.
     #[must_use]
     pub fn name(&self) -> &str {
         &self.0
