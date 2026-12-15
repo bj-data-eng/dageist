@@ -994,7 +994,7 @@ fn every_receiver_of_a_value_method_is_what_polars_says() {
 }
 
 #[test]
-fn a_value_method_is_what_polars_says_in_every_place() {
+fn a_value_method_is_what_polars_says_in_every_context() {
     places_grid().assert_agree(&known(), 4_560);
 }
 

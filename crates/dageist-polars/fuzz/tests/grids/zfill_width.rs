@@ -385,8 +385,8 @@ fn known_joins_of_no_rows_in_the_worker() -> [Known<Kind>; 2] {
 }
 
 #[test]
-fn a_text_padded_with_zeros_past_the_width_polars_writes_is_held_to_polars_in_every_place() {
-    const TEST: &str = "zfill_width::a_text_padded_with_zeros_past_the_width_polars_writes_is_held_to_polars_in_every_place";
+fn a_string_padded_with_zeros_past_the_width_polars_writes_is_held_to_polars_in_every_context() {
+    const TEST: &str = "zfill_width::a_string_padded_with_zeros_past_the_width_polars_writes_is_held_to_polars_in_every_context";
     support::in_fresh_process(TEST, Vec::new, || {
         std::panic::set_hook(Box::new(|_| {}));
         let verdicts = super::panic_support::grid_in_a_process_of_its_own::<Point>("zfill-width")

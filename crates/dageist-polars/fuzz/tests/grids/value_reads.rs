@@ -1502,12 +1502,12 @@ fn every_receiver_of_the_value_reads_is_what_polars_says() {
 }
 
 #[test]
-fn a_value_read_is_what_polars_says_in_every_place() {
+fn a_value_read_is_what_polars_says_in_every_context() {
     places_grid().assert_agree(&known(), 1_000);
 }
 
 #[test]
-fn a_call_after_a_value_read_is_what_polars_says_in_every_place() {
+fn a_call_after_a_value_read_is_what_polars_says_in_every_context() {
     after_grid().assert_agree(&known(), 1_000);
 }
 
@@ -1533,12 +1533,12 @@ fn the_methods_of_the_grids_are_entries_of_the_catalogue() {
 }
 
 #[test]
-fn every_flag_of_is_sorted_is_what_polars_says() {
+fn every_boolean_parameter_of_is_sorted_is_what_polars_says() {
     sorted_flags_grid().assert_agree(&known(), 500);
 }
 
 #[test]
-fn every_flag_of_get_is_what_polars_says() {
+fn every_boolean_parameter_of_get_is_what_polars_says() {
     get_flags_grid().assert_agree(&known(), 500);
 }
 
@@ -1548,6 +1548,6 @@ fn every_index_of_get_is_what_polars_says() {
 }
 
 #[test]
-fn an_index_that_is_one_value_before_the_rows_run_is_what_polars_says_at_every_place() {
+fn an_index_that_is_one_value_before_execution_is_what_polars_says_in_every_context() {
     made_indexes_grid().assert_agree(&known(), 500);
 }
