@@ -1,28 +1,55 @@
 //! The size of a sample with replacement, read before Polars is asked of a case that holds one.
 //!
 //! With replacement Polars draws all the values of a sample at once, from the count it is given,
-//! and refuses no size first: `n` is cast to an unsigned 32-bit number, so a count of billions asks
+//! and refuses no size first: `n` is cast to an unsigned 32-bit integer, so a count of billions asks
 //! it for gigabytes, and a `fraction` makes the length times the fraction. Without replacement it
 //! refuses a size past what it follows before it makes anything, so no size without it is held back.
-//! The size is read here from the text of the document, with no Polars, and the case is held back
-//! where any of these holds:
 //!
-//! - the document has more than [`doc::MOST_SAMPLES_WITH_REPLACEMENT`] calls of `Expr.sample` and
-//!   `Expr.list.sample` that give `with_replacement` another word than false (a flag it cannot read
-//!   counts as true);
-//! - the `n` or the `fraction` of one is made of more than `polars.lit`, `polars.col`, `Expr.cast`,
-//!   `polars.len`, `Expr.len`, `Expr.first`, `Expr.last`, `Expr.min` and `Expr.max`, and so is a size
-//!   that no number typed in or column of the tables fixes;
-//! - the value of an `n` is more than [`doc::MOST_SAMPLED_COUNT`] or that of a `fraction` more than
-//!   [`doc::MOST_SAMPLED_FRACTION`]: the largest of the numbers it writes, of the numbers of the
-//!   tables where it reads a column or an aggregate of one, and of the most elements one of them
-//!   holds where it asks the length;
-//! - the values the samples make together, the elements the tables hold times the largest count
-//!   and the fractions multiplied (a group or a list takes a count of its own, a fraction of what
-//!   a sample before it made multiplies), are more than [`doc::MOST_SAMPLED`].
+//! # The rule
 //!
-//! A document that cannot be read, and names a sample, is held back: the guard fails closed. A case
-//! that is held back is no cell to run, and `Case` makes it unbuildable.
+//! A sample with replacement draws at most `g` times the values of what it is called on: `n` values
+//! for each column, group, window or list it samples and none from an empty one, or `fraction` times
+//! its length. So the values the samples of a document draw are at most the product of their `g`
+//! times the values they are called on, whatever else the document does: another step, and lists or
+//! rows the document makes itself, do not change it. (A count that another call reads from the
+//! values a sample drew is bounded by that call's own guard and by the largest integer the tables
+//! hold, not by this rule.) The guard holds the product to [`doc::MOST_GROWTH_OF_SAMPLES`], and
+//! reads a size only where the reading cannot be wrong. It asks Polars nothing but to read the
+//! connected tables of a step ([`past_what_is_asked_of_step`], through [`Connected`]). The case is
+//! held back where any of these holds:
+//!
+//! - the document has more than [`doc::MOST_SAMPLES_WITH_REPLACEMENT`] samples with replacement
+//!   (`Expr.sample` and `Expr.list.sample` whose `with_replacement` is not absent and not exactly
+//!   `false`: an argument it cannot read counts as set);
+//! - the size of one (its `n` or its `fraction`, the larger where both are given, 1 where neither
+//!   is) cannot be read, or its `fraction` is read above [`doc::MOST_SAMPLED_FRACTION`], which the
+//!   check of the builders under `test-util` holds too;
+//! - the product, over the samples with replacement, of the greater of 1 and the size is more than
+//!   [`doc::MOST_GROWTH_OF_SAMPLES`].
+//!
+//! A size is read only as one of these two forms, and every other expression is a size the guard
+//! cannot read:
+//!
+//! 1. `polars.lit` with a `value` and at most a `dtype` and no method after it, where the `value` is
+//!    an integer, a float, a Boolean or null and the `dtype` is absent or an integer, float,
+//!    Boolean, `Date`, `Time`, `Datetime` or `Duration` dtype. The size is the number itself where
+//!    its absolute value is at most [`doc::MOST_GROWTH_OF_SAMPLES`] (a Boolean and a null count as
+//!    1); a larger number, a number that is not finite and any other dtype (`String`, `Null`, a
+//!    `List`) are unread. No cast is read, because a cast can change a unit: `lit(1000)` cast to
+//!    `Datetime("ms")` and then to `Datetime("ns")` is read by Polars as 1,000,000,000. Nor is a
+//!    string, whatever it holds, or arithmetic or an aggregation. A strict cast of a finite number
+//!    past what a float dtype holds gives an infinity (`-1e300` as `Float32` is minus infinity),
+//!    which is one more reason a number past 16 is unread; the check of the builders holds it.
+//! 2. In a document of exactly one step, `polars.len()` with no method after it, read as the most
+//!    the tables, the connected lists and the lists and arrays of their columns hold, and
+//!    `polars.col` of exactly one name that is neither `*` nor a regular expression, alone or
+//!    followed by exactly one of `Expr.first`, `Expr.last`, `Expr.min` and `Expr.max`, read as the
+//!    largest number any column of the tables and lists holds (an infinity included, which holds the
+//!    document). In a document of several steps a size that is not a literal is unread, because a
+//!    step before it can make any column and any length.
+//!
+//! A document that cannot be read as lines of JSON and names a sample is held back: the guard fails
+//! closed. A case that is held back is no cell to run, and `Case` makes it unbuildable.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -33,26 +60,23 @@ use serde_json::Value;
 
 use crate::ask::{Connected, Named};
 use crate::doc::{
-    self, MOST_SAMPLED, MOST_SAMPLED_COUNT, MOST_SAMPLED_FRACTION, MOST_SAMPLES_WITH_REPLACEMENT,
+    self, MOST_GROWTH_OF_SAMPLES, MOST_SAMPLED_FRACTION, MOST_SAMPLES_WITH_REPLACEMENT,
 };
 use crate::judge::{Case, Connections};
 
 /// The entries that sample.
 const SAMPLES: [&str; 2] = ["Expr.sample", "Expr.list.sample"];
 
-/// The calls a size is made of: what it writes, the columns it reads, the casts of them, and the
-/// length and the ends of what it reads.
-const SIZES: [&str; 9] = [
-    "polars.lit",
-    "polars.col",
-    "Expr.cast",
-    "polars.len",
-    "Expr.len",
-    "Expr.first",
-    "Expr.last",
-    "Expr.min",
-    "Expr.max",
+/// The dtypes with no parameter that a literal may have where the guard reads its size: the
+/// integers, the floats, `Boolean`, `Date` and `Time`. A `Datetime` and a `Duration` of any time
+/// unit are read too.
+const READ_DTYPES: [&str; 16] = [
+    "Boolean", "Date", "Time", "Float16", "Float32", "Float64", "Int8", "Int16", "Int32", "Int64",
+    "Int128", "UInt8", "UInt16", "UInt32", "UInt64", "UInt128",
 ];
+
+/// The entries that end an expression with one of its values, which a size reads through.
+const ENDS: [&str; 4] = ["Expr.first", "Expr.last", "Expr.min", "Expr.max"];
 
 /// Whether `text` names a call of a sample, which a text that cannot be read is held back for.
 fn names_a_sample(text: &str) -> bool {
@@ -93,6 +117,14 @@ fn samples_that_replace(text: &str) -> Option<Vec<Value>> {
     Some(found)
 }
 
+/// Whether the document `text` has exactly one step. A text whose steps cannot be read has not.
+fn is_one_step(text: &str) -> bool {
+    text.lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .find_map(|parsed| parsed.get("steps")?.as_array().map(Vec::len))
+        == Some(1)
+}
+
 /// What the tables a case runs on say of a size: the most elements one holds and its largest number.
 struct Sizes {
     elements: usize,
@@ -108,32 +140,32 @@ impl Sizes {
         for table in tables {
             sizes.elements = sizes.elements.max(table.height());
             for column in table.columns() {
-                sizes.read(column.as_materialized_series());
+                sizes.add(column.as_materialized_series());
             }
         }
         for list in lists {
-            sizes.read(list);
+            sizes.add(list);
         }
         sizes
     }
 
-    /// Reads `series`: its length, and its numbers, those of a list, an array or a struct by their
+    /// Adds `series`: its length, and its numbers, those of a list, an array or a struct by their
     /// elements and fields. A column that does not cast to a float counts as nothing: Polars refuses
     /// it as a size before it draws.
-    fn read(&mut self, series: &Series) {
+    fn add(&mut self, series: &Series) {
         self.elements = self.elements.max(series.len());
         match series.dtype() {
             DataType::List(_) | DataType::Array(..) => {
                 for value in series.iter() {
                     if let AnyValue::List(inner) | AnyValue::Array(inner, _) = value {
-                        self.read(&inner);
+                        self.add(&inner);
                     }
                 }
             }
             DataType::Struct(_) => {
                 if let Ok(held) = series.struct_() {
                     for field in held.fields_as_series() {
-                        self.read(&field);
+                        self.add(&field);
                     }
                 }
             }
@@ -149,55 +181,103 @@ impl Sizes {
         }
     }
 
-    /// The largest value the size `argument` can have, or `None` where it is made of more than a
-    /// size is.
-    fn value_of(&self, argument: &Value) -> Option<f64> {
-        fn made_of_sizes(value: &Value, reads: &mut (bool, bool)) -> bool {
-            match value {
-                Value::Object(map) => {
-                    if let Some(entry) = map.get("entry").and_then(Value::as_str) {
-                        if !SIZES.contains(&entry) {
-                            return false;
-                        }
-                        match entry {
-                            "polars.col" | "Expr.first" | "Expr.last" | "Expr.min" | "Expr.max" => {
-                                reads.0 = true;
-                            }
-                            "polars.len" | "Expr.len" => reads.1 = true,
-                            _ => {}
-                        }
-                    }
-                    if map.contains_key("input") {
-                        reads.0 = true;
-                    }
-                    if map.contains_key("hole") {
-                        return false;
-                    }
-                    map.values().all(|item| made_of_sizes(item, reads))
-                }
-                Value::Array(items) => items.iter().all(|item| made_of_sizes(item, reads)),
-                _ => true,
-            }
-        }
-        let mut reads = (false, false);
-        if !made_of_sizes(argument, &mut reads) {
+    /// The size the argument `argument` (the `n` or the `fraction`) of a sample gives, or `None`
+    /// where it is none of the forms the guard reads. `one_step` is whether the document has one
+    /// step.
+    fn read(&self, argument: &Value, one_step: bool) -> Option<f64> {
+        let has_only = |value: &Value, keys: &[&str]| {
+            value
+                .as_object()
+                .is_some_and(|map| map.keys().all(|key| keys.contains(&key.as_str())))
+        };
+        if !has_only(argument, &["expression"]) {
             return None;
         }
-        let mut value = doc::numbers_written(argument)
-            .into_iter()
-            .fold(f64::NEG_INFINITY, f64::max);
-        if reads.0 {
-            value = value.max(self.largest);
+        let expression = argument.get("expression")?;
+        if !has_only(expression, &["start", "then"]) {
+            return None;
         }
-        if reads.1 {
-            value = value.max(self.elements as f64);
+        let start = expression.get("start")?;
+        if !has_only(start, &["entry", "arguments"]) {
+            return None;
         }
-        Some(value)
+        let links = expression.get("then")?.as_array()?;
+        let arguments = start.get("arguments")?;
+        match start.get("entry")?.as_str()? {
+            "polars.lit" if links.is_empty() => literal_size(arguments),
+            // Inside a list `len()` is the length of the list. If `Expr.list.eval` or
+            // `LazyFrame.join_where` is ever catalogued, `len()` reads more there (the length of a
+            // list the document makes, the rows of a cross product): read it again then.
+            "polars.len" if one_step && links.is_empty() && is_empty_object(arguments) => {
+                Some(self.elements as f64)
+            }
+            "polars.col" if one_step && reads_one_column(arguments) => match links.as_slice() {
+                [] => Some(self.largest),
+                [link] if has_only(link, &["entry", "arguments"]) => {
+                    let entry = link.get("entry")?.as_str()?;
+                    (ENDS.contains(&entry) && is_empty_object(link.get("arguments")?))
+                        .then_some(self.largest)
+                }
+                _ => None,
+            },
+            _ => None,
+        }
     }
 }
 
-/// Whether the document `text`, run on `tables` and with `lists` connected, holds a sample with
-/// replacement that asks more than the grids and the campaigns ask of Polars. It asks no Polars.
+/// Whether `value` is an object with no field.
+fn is_empty_object(value: &Value) -> bool {
+    value.as_object().is_some_and(serde_json::Map::is_empty)
+}
+
+/// Whether the arguments of a `polars.col` give exactly one name that builds no selector: not `*`
+/// and not a regular expression, which starts with `^` and ends with `$`.
+fn reads_one_column(arguments: &Value) -> bool {
+    let Some(map) = arguments.as_object() else {
+        return false;
+    };
+    let names = map
+        .get("name")
+        .and_then(|name| name.get("columns"))
+        .and_then(Value::as_array);
+    map.len() == 1
+        && names.is_some_and(|names| {
+            matches!(names.as_slice(), [Value::String(name)]
+                if name != "*" && !(name.starts_with('^') && name.ends_with('$')))
+        })
+}
+
+/// The size of a `polars.lit` given `arguments`: its number where that is at most
+/// [`MOST_GROWTH_OF_SAMPLES`] in absolute value, and `None` otherwise.
+fn literal_size(arguments: &Value) -> Option<f64> {
+    let map = arguments.as_object()?;
+    if !map.keys().all(|key| key == "value" || key == "dtype") {
+        return None;
+    }
+    if let Some(dtype) = map.get("dtype") {
+        let word = dtype.as_object()?.get("dtype")?.as_str()?;
+        let read = READ_DTYPES.contains(&word)
+            || word.starts_with("Datetime(")
+            || word.starts_with("Duration(");
+        if !read {
+            return None;
+        }
+    }
+    let value = map.get("value")?.as_object()?;
+    let mut fields = value.iter();
+    let (Some((kind, inner)), None) = (fields.next(), fields.next()) else {
+        return None;
+    };
+    let number = match (kind.as_str(), inner) {
+        ("integer" | "float", Value::Number(number)) => number.as_f64()?,
+        ("flag", Value::Bool(_) | Value::Null) => 1.0,
+        _ => return None,
+    };
+    (number.is_finite() && number.abs() <= MOST_GROWTH_OF_SAMPLES).then_some(number)
+}
+
+/// Whether the document `text`, run on `tables` and with `lists` connected, holds samples with
+/// replacement that can draw more than the grids and the campaigns ask of Polars. It asks no Polars.
 #[must_use]
 pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], lists: &[&Series]) -> bool {
     let Some(calls) = samples_that_replace(text) else {
@@ -210,29 +290,28 @@ pub fn past_what_is_asked(text: &str, tables: &[&DataFrame], lists: &[&Series]) 
         return true;
     }
     let sizes = Sizes::of(tables, lists);
-    let (mut count, mut share) = (1.0_f64, 1.0_f64);
+    let one_step = is_one_step(text);
+    let mut growth = 1.0_f64;
     for arguments in &calls {
-        for (name, most) in [
-            ("n", MOST_SAMPLED_COUNT),
-            ("fraction", MOST_SAMPLED_FRACTION),
-        ] {
+        if !arguments.is_object() {
+            return true;
+        }
+        let mut size: Option<f64> = None;
+        for name in ["n", "fraction"] {
             let Some(argument) = arguments.get(name) else {
                 continue;
             };
-            let Some(value) = sizes.value_of(argument) else {
+            let Some(value) = sizes.read(argument, one_step) else {
                 return true;
             };
-            if value > most {
+            if name == "fraction" && value > MOST_SAMPLED_FRACTION {
                 return true;
             }
-            if name == "n" {
-                count = count.max(value);
-            } else {
-                share *= value.max(1.0);
-            }
+            size = Some(size.map_or(value, |held| held.max(value)));
         }
+        growth *= size.unwrap_or(1.0).max(1.0);
     }
-    sizes.elements as f64 * count * share > MOST_SAMPLED
+    growth > MOST_GROWTH_OF_SAMPLES
 }
 
 /// The same for the document `text` of a case: the tables are the working one and each connected
@@ -325,11 +404,15 @@ mod tests {
 
     /// A select of `a` and a call of `entry` given `arguments`.
     fn sampled(entry: &str, arguments: Value) -> String {
-        document(vec![step(
+        document(vec![sample_step(entry, arguments)])
+    }
+
+    fn sample_step(entry: &str, arguments: Value) -> Value {
+        step(
             "s",
             "LazyFrame.select",
             json!({ "exprs": many(vec![chain(column_call("a"), vec![call(entry, arguments)])]) }),
-        )])
+        )
     }
 
     fn replacing(arguments: Value) -> Value {
@@ -338,111 +421,207 @@ mod tests {
         arguments
     }
 
+    /// What the guard says of `text` over `table`.
     fn held(text: &str, table: &DataFrame) -> bool {
         past_what_is_asked(text, &[table], &[])
     }
 
-    fn typed(number: f64) -> Value {
-        doc::fraction(number)
+    /// What the guard says of a sample with replacement of `entry` given `arguments`, over three
+    /// rows.
+    fn asked_with_replacement(entry: &str, arguments: Value) -> bool {
+        held(&sampled(entry, replacing(arguments)), &three())
+    }
+
+    /// The expression argument `polars.lit(value, dtype)`.
+    fn literal(value: Value, dtype: &str) -> Value {
+        chain(
+            call(
+                "polars.lit",
+                json!({ "value": value, "dtype": doc::dtype(dtype) }),
+            ),
+            Vec::new(),
+        )
+    }
+
+    fn cast(to: &str) -> Value {
+        call("Expr.cast", json!({ "dtype": doc::dtype(to) }))
+    }
+
+    fn end(entry: &str) -> Value {
+        call(entry, json!({}))
+    }
+
+    fn length() -> Value {
+        chain(call("polars.len", json!({})), Vec::new())
     }
 
     #[test]
-    fn a_count_with_replacement_is_held_back_from_a_thousand_and_one() {
+    fn a_size_past_what_a_literal_is_read_for_holds_the_document() {
         for entry in SAMPLES {
-            let asked = |n: Value| held(&sampled(entry, replacing(json!({ "n": n }))), &three());
-            assert!(asked(whole(4_294_967_295)), "{entry}");
-            assert!(asked(whole(4_294_967_296)), "{entry}");
-            assert!(asked(whole(1_001)), "{entry}");
-            assert!(!asked(whole(1_000)), "{entry}");
-            assert!(asked(typed(1e300)), "{entry}");
-            assert!(asked(doc::text("1001")), "{entry}");
-            assert!(!asked(whole(-1)), "{entry}");
+            let held = |n: Value| asked_with_replacement(entry, json!({ "n": n }));
+            assert!(held(whole(17)), "{entry}");
+            assert!(held(whole(4_294_967_295)), "{entry}");
+            assert!(held(whole(-17)), "{entry}");
+            assert!(held(doc::fraction(1e300)), "{entry}");
+            assert!(!held(whole(16)), "{entry}");
+            assert!(!held(whole(-1)), "{entry}");
+            assert!(!held(doc::fraction(-1.0)), "{entry}");
+            assert!(!held(doc::fraction(16.0)), "{entry}");
         }
     }
 
     #[test]
-    fn a_fraction_with_replacement_is_held_back_above_three() {
+    fn a_sample_without_replacement_is_never_held() {
         for entry in SAMPLES {
-            let asked = |fraction: Value| {
-                held(
-                    &sampled(entry, replacing(json!({ "fraction": fraction }))),
-                    &three(),
-                )
-            };
-            assert!(asked(typed(1e300)), "{entry}");
-            assert!(asked(typed(3.5)), "{entry}");
-            assert!(!asked(typed(3.0)), "{entry}");
-            assert!(!asked(typed(-1.0)), "{entry}");
-            assert!(!asked(typed(0.5)), "{entry}");
-        }
-    }
-
-    #[test]
-    fn a_sample_without_replacement_is_never_held_back() {
-        for entry in SAMPLES {
-            for argument in [
+            for arguments in [
                 json!({ "n": whole(4_294_967_295) }),
                 json!({ "n": whole(1_001) }),
-                json!({ "fraction": typed(1e300) }),
+                json!({ "fraction": doc::fraction(3.5) }),
+                json!({ "fraction": doc::fraction(1e300) }),
                 json!({ "n": whole(1_001), "with_replacement": doc::flag(false) }),
+                json!({ "n": doc::text("abc") }),
+                json!({ "n": then_cast(whole(1_000)) }),
             ] {
-                assert!(!held(&sampled(entry, argument), &three()), "{entry}");
+                assert!(!held(&sampled(entry, arguments), &three()), "{entry}");
+            }
+        }
+        assert!(
+            !(held(
+                &document(vec![
+                    sample_step("Expr.sample", json!({ "n": whole(1_001) })),
+                    sample_step("Expr.list.sample", json!({ "n": whole(1_001) })),
+                    sample_step("Expr.sample", json!({ "n": whole(1_001) })),
+                ]),
+                &three()
+            ))
+        );
+    }
+
+    fn then_cast(expression: Value) -> Value {
+        doc::then(expression, [cast("Int32")])
+    }
+
+    #[test]
+    fn a_cast_is_never_read_in_a_size() {
+        for entry in SAMPLES {
+            let held = |n: Value| asked_with_replacement(entry, json!({ "n": n }));
+            // A cast of a literal, whatever it is cast to.
+            assert!(held(then_cast(whole(5))), "{entry}");
+            // A cast of a cast, which changes the unit: Polars reads 1,000 milliseconds in
+            // nanoseconds as 1,000,000,000.
+            let unit = doc::then(
+                whole(1_000),
+                [
+                    cast("Datetime(time_unit='ms', time_zone=None)"),
+                    cast("Datetime(time_unit='ns', time_zone=None)"),
+                ],
+            );
+            assert!(held(unit), "{entry}");
+            let duration = doc::then(
+                whole(1),
+                [
+                    cast("Duration(time_unit='ms')"),
+                    cast("Duration(time_unit='ns')"),
+                ],
+            );
+            assert!(held(duration), "{entry}");
+            // A cast of a column, in a document of one step.
+            let column_cast = doc::then(column("b"), [cast("Float64")]);
+            assert!(held(column_cast), "{entry}");
+            let end_cast = doc::then(column("b"), [end("Expr.first"), cast("Float64")]);
+            assert!(held(end_cast), "{entry}");
+            // A cast of a fraction.
+            let fraction = chain(
+                call("polars.lit", json!({ "value": doc::float(0.5) })),
+                vec![cast("Float32")],
+            );
+            assert!(
+                asked_with_replacement(entry, json!({ "fraction": fraction })),
+                "{entry}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_string_a_dtype_that_is_no_number_and_a_number_a_dtype_changes_are_unread() {
+        for entry in SAMPLES {
+            let held = |n: Value| asked_with_replacement(entry, json!({ "n": n }));
+            for text in ["3", "abc", " 1", "NaN", "1e300", ""] {
+                assert!(held(doc::text(text)), "{entry} {text:?}");
+            }
+            let three = json!({ "integer": 3 });
+            for dtype in ["String", "Null", "List(Int64)"] {
+                assert!(held(literal(three.clone(), dtype)), "{entry} {dtype}");
+            }
+            // A finite number past what `Float32` holds is an infinity once it is cast.
+            assert!(held(literal(doc::float(-1e300), "Float32")), "{entry}");
+            assert!(held(literal(doc::integer(i64::MIN), "Float16")), "{entry}");
+            // The arguments of a literal that are no value and dtype, and a value that is no
+            // number.
+            for arguments in [
+                json!({ "value": doc::string("3") }),
+                json!({ "value": {"integer": 3}, "allow_object": doc::flag(true) }),
+                json!({ "dtype": doc::dtype("Int64") }),
+                json!({ "value": {"many": [{"integer": 3}]} }),
+            ] {
+                let size = chain(call("polars.lit", arguments), Vec::new());
+                assert!(held(size), "{entry}");
             }
         }
     }
 
     #[test]
-    fn a_size_that_no_number_typed_in_or_column_fixes_is_held_back() {
-        let sum = chain(column_call("a"), vec![call("Expr.sum", json!({}))]);
+    fn a_number_of_a_dtype_the_guard_reads_is_the_number_it_writes() {
         for entry in SAMPLES {
-            let asked = |n: Value| held(&sampled(entry, replacing(json!({ "n": n }))), &three());
-            assert!(asked(sum.clone()), "{entry}");
-            assert!(asked(doc::then(
-                whole(600),
-                [call("Expr.add", json!({ "other": whole(1) }))]
-            )));
-            assert!(!asked(doc::then(
-                whole(5),
-                [call("Expr.cast", json!({ "dtype": doc::dtype("Int64") }))]
-            )));
+            let held = |n: Value| asked_with_replacement(entry, json!({ "n": n }));
+            for dtype in [
+                "Int8",
+                "Int128",
+                "UInt8",
+                "UInt64",
+                "Float16",
+                "Float32",
+                "Float64",
+                "Boolean",
+                "Date",
+                "Time",
+                "Datetime(time_unit='ms', time_zone=None)",
+                "Duration(time_unit='ns')",
+            ] {
+                assert!(
+                    !(held(literal(json!({ "integer": 16 }), dtype))),
+                    "{entry} {dtype}"
+                );
+                assert!(
+                    held(literal(json!({ "integer": 17 }), dtype)),
+                    "{entry} {dtype}"
+                );
+            }
         }
     }
 
     #[test]
-    fn a_size_read_from_a_column_or_the_length_is_the_most_the_tables_hold() {
-        let asked = |n: Value, table: &DataFrame| {
-            held(
-                &sampled("Expr.list.sample", replacing(json!({ "n": n }))),
-                table,
-            )
-        };
-        // A column of 1, 3 and 2 and the length of three rows are asked.
-        assert!(!asked(column("b"), &three()));
-        assert!(!asked(
-            chain(call("polars.len", json!({})), Vec::new()),
-            &three()
-        ));
-        // One that holds 3e9 is held, as is a length past a thousand.
-        let big = df!("a" => [1_i64, 2, 3], "b" => [1_i64, 3, 3_000_000_000]).expect("a table");
-        assert!(asked(column("b"), &big));
-        let long = DataFrame::new(
-            1_001,
-            vec![Series::new("a".into(), vec![1_i64; 1_001]).into()],
-        )
-        .expect("a table");
-        assert!(asked(
-            chain(call("polars.len", json!({})), Vec::new()),
-            &long
-        ));
-        let first = chain(column_call("b"), vec![call("Expr.first", json!({}))]);
-        assert!(!asked(first.clone(), &three()));
-        assert!(asked(first, &big));
-    }
-
-    #[test]
-    fn a_third_sample_with_replacement_is_held_back_and_two_are_asked_where_they_make_a_million_or_less()
-     {
-        let samples = |count: usize, n: i64, table: &DataFrame| {
+    fn a_null_and_a_boolean_are_the_size_1() {
+        for entry in SAMPLES {
+            for size in [
+                chain(
+                    call("polars.lit", json!({ "value": { "flag": null } })),
+                    Vec::new(),
+                ),
+                chain(
+                    call("polars.lit", json!({ "value": doc::flag(true) })),
+                    Vec::new(),
+                ),
+                literal(doc::flag(true), "Float32"),
+            ] {
+                assert!(
+                    !(asked_with_replacement(entry, json!({ "n": size }))),
+                    "{entry}"
+                );
+            }
+        }
+        // Three samples of the size 1 are held, being a third sample, and so is a product past 16.
+        let samples = |count: usize, n: i64| {
             let links = (0..count)
                 .map(|_| call("Expr.sample", replacing(json!({ "n": whole(n) }))))
                 .collect();
@@ -451,21 +630,194 @@ mod tests {
                 "LazyFrame.select",
                 json!({ "exprs": many(vec![chain(column_call("a"), links)]) }),
             )]);
-            held(&text, table)
+            held(&text, &three())
         };
-        assert!(samples(3, 1, &three()));
-        assert!(!samples(2, 1_000, &three()));
-        let long = DataFrame::new(
-            2_000,
-            vec![Series::new("a".into(), vec![1_i64; 2_000]).into()],
-        )
-        .expect("a table");
-        assert!(samples(2, 1_000, &long));
-        assert!(!samples(1, 100, &long));
+        assert!(samples(3, 1));
+        assert!(!samples(2, 1));
+        assert!(!samples(1, 0));
+        // Two samples that give no size draw one value of each.
+        let neither = json!({ "with_replacement": doc::flag(true) });
+        let two = (0..2)
+            .map(|_| call("Expr.sample", neither.clone()))
+            .collect();
+        assert!(
+            !(held(
+                &document(vec![step(
+                    "s",
+                    "LazyFrame.select",
+                    json!({ "exprs": many(vec![chain(column_call("a"), two)]) })
+                )]),
+                &three()
+            ))
+        );
     }
 
     #[test]
-    fn a_text_that_cannot_be_read_and_names_a_sample_is_held_back() {
+    fn the_sizes_of_the_samples_of_a_document_multiply_to_16_at_most() {
+        let two = |first: i64, second: i64| {
+            held(
+                &document(vec![step(
+                    "s",
+                    "LazyFrame.select",
+                    json!({ "exprs": many(vec![chain(column_call("a"), vec![
+                        call("Expr.sample", replacing(json!({ "n": whole(first) }))),
+                        call("Expr.list.sample", replacing(json!({ "n": whole(second) }))),
+                    ])]) }),
+                )]),
+                &three(),
+            )
+        };
+        assert!(!two(4, 4));
+        assert!(two(5, 4));
+        assert!(!two(16, 1));
+        assert!(two(16, 2));
+        // Each sample is a fraction or a count, and the larger of the two where it gives both.
+        let both = |n: i64, fraction: f64| {
+            asked_with_replacement(
+                "Expr.sample",
+                json!({ "n": whole(n), "fraction": doc::fraction(fraction) }),
+            )
+        };
+        assert!(!both(16, 3.0));
+        assert!(both(17, 0.5));
+        assert!(both(1, 3.5));
+    }
+
+    #[test]
+    fn a_fraction_is_held_above_3() {
+        for entry in SAMPLES {
+            let held =
+                |fraction: Value| asked_with_replacement(entry, json!({ "fraction": fraction }));
+            assert!(held(doc::fraction(3.5)), "{entry}");
+            assert!(!held(doc::fraction(3.0)), "{entry}");
+            assert!(!held(doc::fraction(-1.0)), "{entry}");
+            assert!(!held(doc::fraction(0.5)), "{entry}");
+            assert!(held(whole(4)), "{entry}");
+            assert!(!held(whole(3)), "{entry}");
+        }
+    }
+
+    #[test]
+    fn a_size_of_arithmetic_or_an_aggregation_is_unread() {
+        let sum = doc::then(column("a"), [end("Expr.sum")]);
+        let add = doc::then(whole(1), [call("Expr.add", json!({ "other": whole(1) }))]);
+        let head = doc::then(column("a"), [call("Expr.head", json!({ "n": whole(1) }))]);
+        let first_of_sum = doc::then(column("a"), [end("Expr.first"), end("Expr.sum")]);
+        for entry in SAMPLES {
+            for size in [&sum, &add, &head, &first_of_sum] {
+                assert!(
+                    asked_with_replacement(entry, json!({ "n": size })),
+                    "{entry}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_length_and_a_column_are_read_in_a_document_of_one_step_only() {
+        for entry in SAMPLES {
+            let held = |n: Value| asked_with_replacement(entry, json!({ "n": n }));
+            // The length of three rows, and a column or one of its ends of 1, 3 and 2.
+            assert!(!held(length()), "{entry}");
+            assert!(!held(column("b")), "{entry}");
+            for end_of in ["Expr.first", "Expr.last", "Expr.min", "Expr.max"] {
+                assert!(
+                    !(held(doc::then(column("b"), [end(end_of)]))),
+                    "{entry} {end_of}"
+                );
+            }
+            // What is no length and no column of one name, or has another method after it.
+            assert!(held(doc::then(length(), [end("Expr.first")])), "{entry}");
+            assert!(
+                held(doc::then(
+                    column("b"),
+                    [end("Expr.first"), end("Expr.last")]
+                )),
+                "{entry}"
+            );
+            assert!(
+                !(held(doc::then(column("b"), [end("Expr.last")]))),
+                "{entry}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_column_of_many_names_and_a_selector_are_unread() {
+        for entry in SAMPLES {
+            let held = |name: Value| {
+                let size = chain(call("polars.col", name), Vec::new());
+                asked_with_replacement(entry, json!({ "n": size }))
+            };
+            assert!(!held(json!({ "name": doc::columns(&["b"]) })));
+            assert!(held(json!({ "name": doc::columns(&["a", "b"]) })));
+            assert!(held(
+                json!({ "name": doc::columns(&["a"]), "more_names": doc::columns(&["b"]) })
+            ));
+            assert!(held(json!({ "name": doc::columns(&["*"]) })));
+            assert!(held(json!({ "name": doc::columns(&["^b$"]) })));
+            assert!(!held(json!({ "name": doc::columns(&["^b"]) })));
+            assert!(held(json!({ "name": { "field": "b" } })));
+            assert!(held(json!({})));
+        }
+    }
+
+    #[test]
+    fn a_size_that_reads_a_column_is_the_largest_number_the_tables_hold() {
+        let big = df!("a" => [1_i64, 2, 3], "b" => [1_i64, 3, 3_000_000_000]).expect("a table");
+        let size = |n: Value, table: &DataFrame| {
+            held(
+                &sampled("Expr.list.sample", replacing(json!({ "n": n }))),
+                table,
+            )
+        };
+        assert!(!size(column("b"), &three()));
+        assert!(size(column("b"), &big));
+        let first = doc::then(column("b"), [end("Expr.first")]);
+        assert!(!size(first.clone(), &three()));
+        assert!(size(first, &big));
+        // The largest number of any column of the tables counts, whichever column is read.
+        assert!(size(column("a"), &big));
+        let long = DataFrame::new(17, vec![Series::new("a".into(), vec![1_i64; 17]).into()])
+            .expect("a table");
+        assert!(size(length(), &long));
+        assert!(!size(length(), &three()));
+        // A column that holds an infinity is read as a fraction of 2^64 - 1.
+        let infinite = df!("a" => [1.0_f64, f64::INFINITY]).expect("a table");
+        let fraction = |table: &DataFrame| {
+            held(
+                &sampled("Expr.sample", replacing(json!({ "fraction": column("a") }))),
+                table,
+            )
+        };
+        assert!(fraction(&infinite));
+        assert!(!fraction(&three()));
+    }
+
+    #[test]
+    fn a_size_that_is_not_a_literal_is_unread_in_a_document_of_several_steps() {
+        let before = step(
+            "t",
+            "LazyFrame.with_columns",
+            json!({ "exprs": many(vec![column("a")]) }),
+        );
+        for size in [column("a"), length()] {
+            let after = sample_step("Expr.sample", replacing(json!({ "n": size })));
+            assert!(held(
+                &document(vec![before.clone(), after.clone()]),
+                &three()
+            ));
+            assert!(!held(&document(vec![after]), &three()));
+        }
+        // A literal is read wherever it stands.
+        let literal = sample_step("Expr.sample", replacing(json!({ "n": whole(2) })));
+        assert!(!held(&document(vec![before.clone(), literal]), &three()));
+        let past = sample_step("Expr.sample", replacing(json!({ "n": whole(17) })));
+        assert!(held(&document(vec![before, past]), &three()));
+    }
+
+    #[test]
+    fn a_text_that_cannot_be_read_and_names_a_sample_is_held() {
         assert!(past_what_is_asked("Expr.sample {", &[&three()], &[]));
         assert!(past_what_is_asked(
             "{\"steps\": [] \nnot json Expr.list.sample",
@@ -473,21 +825,20 @@ mod tests {
             &[]
         ));
         assert!(!past_what_is_asked("not json at all", &[&three()], &[]));
-        // A flag it cannot read counts as set.
+        // A Boolean it cannot read counts as set, and so does arguments that are no object.
         let unreadable = sampled(
             "Expr.sample",
-            json!({ "n": whole(1_001), "with_replacement": { "flag": null } }),
+            json!({ "n": whole(17), "with_replacement": { "flag": null } }),
         );
         assert!(held(&unreadable, &three()));
+        let no_object = sampled("Expr.sample", json!([1]));
+        assert!(held(&no_object, &three()));
     }
 
     #[test]
     fn the_elements_of_a_list_connected_or_in_a_column_are_what_a_length_asks() {
-        let list = Series::new("l".into(), vec![1_i64; 1_001]);
-        let text = sampled(
-            "Expr.sample",
-            replacing(json!({ "n": chain(call("polars.len", json!({})), Vec::new()) })),
-        );
+        let list = Series::new("l".into(), vec![1_i64; 17]);
+        let text = sampled("Expr.sample", replacing(json!({ "n": length() })));
         assert!(past_what_is_asked(&text, &[&three()], &[&list]));
         assert!(!past_what_is_asked(&text, &[&three()], &[]));
     }
@@ -498,7 +849,7 @@ mod tests {
         for entry in SAMPLES {
             for arguments in [
                 replacing(json!({ "n": whole(1_001) })),
-                replacing(json!({ "fraction": typed(3.5) })),
+                replacing(json!({ "fraction": doc::fraction(3.5) })),
             ] {
                 let made = Case::of_step(entry, arguments, three(), Connections::new());
                 assert_eq!(
@@ -513,11 +864,8 @@ mod tests {
     #[test]
     fn a_list_connected_to_a_case_is_read_for_its_length_through_the_connections() {
         use crate::judge::Connections;
-        let list = Series::new("l".into(), vec![1_i64; 1_001]);
-        let text = sampled(
-            "Expr.sample",
-            replacing(json!({ "n": chain(call("polars.len", json!({})), Vec::new()) })),
-        );
+        let list = Series::new("l".into(), vec![1_i64; 17]);
+        let text = sampled("Expr.sample", replacing(json!({ "n": length() })));
         let alone = Connections::new();
         let with_list = Connections::new().list("l", list);
         assert!(!of_connections(&text, &three(), &alone));

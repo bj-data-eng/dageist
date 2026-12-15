@@ -867,8 +867,8 @@ mod tests {
     #[test]
     fn a_case_a_derived_case_makes_past_what_a_sample_may_ask_stops_before_polars_is_asked() {
         // The case `evaluate` accepted has parts, and literals made columns, that `observe` asks
-        // as cases of their own; one of them past the bound is a defect of the harness. A thousand
-        // and one values on three rows is the least that is past it.
+        // as cases of their own; one of them past the bound is a defect of the harness. 1,001
+        // values on three rows is past it, and few enough to ask if the guard were not wired.
         let frames = Frames::new(
             Representative::Int64,
             Representative::Int64,

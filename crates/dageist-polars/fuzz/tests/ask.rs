@@ -59,8 +59,9 @@ fn table_for(entry: &str) -> DataFrame {
     DataFrame::new(3, vec![column.into()]).expect("a table")
 }
 
-/// The smallest sizes past what the grids and the campaigns ask of a sample with replacement, on a
-/// table of three rows: a thousand and one values, and a fraction of three and a half. Were the
+/// Sizes past what the grids and the campaigns ask of a sample with replacement, on a table of three
+/// rows: 1,001 values, which is past 16 times what the sample follows, and a fraction of 3.5, which
+/// is past 3. They are no bound of the guard, which holds far less; they are small so that, were the
 /// guard not wired, Polars would draw that many values and no more.
 fn sizes_past_what_is_asked() -> [(&'static str, Value); 2] {
     [("n", whole(1_001)), ("fraction", fraction(3.5))]

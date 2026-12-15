@@ -906,8 +906,9 @@ fn the_worker_is_not_asked_of_a_sample_with_replacement_past_what_is_asked() {
     use polars::prelude::{NamedFrom, Series};
 
     // The worker is a second way to ask Polars of a case, and no run asks for it; the guard stands
-    // here as a net. A thousand and one values, and a fraction of three and a half, on three rows
-    // are the least that is past it.
+    // here as a net. 1,001 values, which is past 16 times what the sample follows, and a fraction
+    // of 3.5, which is past 3, on three rows are held by it and are few enough to ask if it were
+    // not wired.
     let working =
         DataFrame::new(3, vec![Series::new("a".into(), [1_i64, 2, 3]).into()]).expect("a table");
     for entry in ["Expr.sample", "Expr.list.sample"] {

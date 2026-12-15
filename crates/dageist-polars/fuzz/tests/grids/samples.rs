@@ -10,26 +10,33 @@
 //! list's sample may be given a column, a count for each list.
 //!
 //! With replacement Polars draws all the values of a sample at once and refuses no size first, so no
-//! cell asks one of more than the guard of `dageist_polars_fuzz::sample` counts: a count of more
-//! than a thousand values, a fraction above 3, a size no number typed in or column of the tables
-//! fixes, or more than two such samples in a document. An axis leaves each such cell out by name,
-//! with the reason `SAMPLE_NOT_ASKED`, and asks the same numbers without replacement, where Polars
-//! refuses a size past what it follows before it makes anything.
+//! cell asks one that the guard of `dageist_polars_fuzz::sample` holds: samples that can draw more
+//! than 16 times the values they follow, a fraction above 3, a size the guard cannot read (it reads
+//! a literal of at most 16, and in a document of one step the length of the table and a column or
+//! one of its ends) or a third such sample in a document. An axis leaves each such cell out by name,
+//! with the reason `SAMPLE_NOT_ASKED`, which is about the harness and not about Polars, exactly
+//! where the guard holds the cell's document, and asks the same sizes without replacement, where
+//! Polars refuses a size past what it follows before it makes anything and no cell is left out.
 //!
 //! What the grids cross, each in its own grid:
 //!
 //! - the forms: both entries, every column of the world as what the call follows in four forms,
-//!   with neither `n` nor `fraction`, each given alone, both given, and a size that is a column, a
-//!   cut, an arithmetic of a column, the length of the table, the first value of a column and a
-//!   sum, each with `with_replacement` not set, false and true;
+//!   with neither `n` nor `fraction`, each given alone, both given, and an `n` that is a column, a
+//!   cut, an arithmetic of a column, the length of the table, the first value of a column, a sum
+//!   and the length of an imploded column, and a `fraction` that is a column and the first value
+//!   of one, each with `with_replacement` not set, false and true;
 //! - the numbers: each of `n` and `fraction` given a number a quick run keeps of every kind, typed
 //!   without a dtype and with each kind of dtype, with and without replacement;
 //! - the flags: `shuffle` not set, true, false and none, `with_replacement` not set and true, a
 //!   seed, and the size of the default and of two values;
 //! - the places: every place an expression stands, over a column, one value and the first row, with
 //!   seven calls that take the default, a count, the length of the table and fractions;
-//! - the counts: a sample beside a column, a cut and another sample, on the sample's rows and on a
-//!   table with none.
+//! - the counts: a sample, without replacement and with it of the default and of 1 to 4 values,
+//!   beside a column, a cut and another sample of the same sizes, in a select, in `with_columns`
+//!   and as the keys of a group by, which are the contexts where the walk meets the counts of the
+//!   values side by side, on the table's rows and on a table with none. With replacement a sample
+//!   of equal counts is allowed beside another, and one of unequal counts is refused, as the
+//!   walk says; a table with no rows gives a sample with replacement no value whatever `n` is.
 //!
 //! Every grid asks each engine Polars runs the rows with, the one it picks, the in-memory one and
 //! the streaming one, on a table of three rows and, beside it, on a table of none, as the tables
@@ -37,7 +44,9 @@
 //!
 //! What the axes leave out, and why, each on its axis:
 //!
-//! - `with_replacement` or `shuffle` given none or a text: Python refuses it with a `TypeError`;
+//! - `with_replacement` given none, and `with_replacement` or `shuffle` given a string: Python
+//!   refuses it with a `TypeError`, where `shuffle` given none is accepted, is the default and is
+//!   crossed by the grid of the flags;
 //! - the seed edges, which `seeds.rs` crosses over every method that takes one;
 //! - `n` written as none: a document holds no such argument;
 //! - the places beyond the grid of the places, and the numbers beyond the grid of the numbers.
@@ -298,6 +307,23 @@ fn forms(name: &'static str) -> Choices<Given> {
             },
         ));
     }
+    // A fraction that is a column or the first value of one, which `Expr.sample` reads as one value
+    // (the rule `parameter-takes-one-value` holds it) and `Expr.list.sample` as one for each list.
+    for (label, fraction) in [
+        ("fraction=a column", column("n")),
+        (
+            "fraction=the first value",
+            column_then("n", vec![call("Expr.first", json!({}))]),
+        ),
+    ] {
+        sizes.push((
+            label.to_owned(),
+            Given {
+                fraction: Some(fraction),
+                ..Given::neither()
+            },
+        ));
+    }
     let mut axis = Choices::new(name);
     for (label, size) in sizes {
         for replacement in [Flag::NotSet, Flag::Set(false), Flag::Set(true)] {
@@ -314,9 +340,10 @@ fn forms(name: &'static str) -> Choices<Given> {
         }
     }
     axis.leave_out(
-        "with_replacement or shuffle given none or a text",
+        "with_replacement given none, or either flag given a string",
         "Python refuses it with a TypeError before Polars is asked, as it refuses a flag that is no \
-         bool for any method",
+         Boolean for any method; shuffle given none is accepted and is its default, which the grid \
+         of the flags crosses",
     )
     .leave_out(
         "n written as none",
@@ -373,14 +400,22 @@ enum Asks {
         given: Given,
         stand: Stand,
     },
-    /// Two values beside one another in a select.
-    Pair { first: Given, second: Beside },
+    /// Two values beside one another in a context that meets their counts.
+    Pair {
+        first: Given,
+        second: Beside,
+        side_by_side: SideBySide,
+    },
 }
 
 /// What stands beside a sample in a pair.
 #[derive(Debug, Clone)]
 enum Beside {
-    Sample(i64),
+    /// A sample of `n` values, or of the default, with replacement where `replaces` is set.
+    Sample {
+        n: Option<i64>,
+        replaces: bool,
+    },
     Cut(i64),
     Column,
 }
@@ -388,9 +423,60 @@ enum Beside {
 impl Beside {
     fn expression(&self) -> Value {
         match self {
-            Self::Sample(n) => column_then("n", vec![call(SAMPLE, json!({ "n": small(*n) }))]),
+            Self::Sample { n, replaces } => column_then(
+                "n",
+                vec![call(
+                    SAMPLE,
+                    Value::Object(
+                        Given {
+                            n: n.map(small),
+                            with_replacement: if *replaces {
+                                Flag::Set(true)
+                            } else {
+                                Flag::NotSet
+                            },
+                            ..Given::neither()
+                        }
+                        .arguments(),
+                    ),
+                )],
+            ),
             Self::Cut(n) => column_then("n", vec![call("Expr.head", json!({ "n": small(*n) }))]),
             Self::Column => column("n"),
+        }
+    }
+}
+
+/// The contexts where the walk meets the counts of values side by side: the items of a `select`,
+/// the columns `with_columns` adds, which meet the rows of the table, and the keys of a group by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SideBySide {
+    Select,
+    WithColumns,
+    GroupKeys,
+}
+
+impl SideBySide {
+    fn case(self, items: Vec<Value>, working: polars::prelude::DataFrame) -> Result<Case, String> {
+        match self {
+            Self::Select => Case::of_step(
+                "LazyFrame.select",
+                json!({ "exprs": many(items) }),
+                working,
+                Connections::new(),
+            ),
+            Self::WithColumns => Case::of_step(
+                "LazyFrame.with_columns",
+                json!({ "exprs": many(items) }),
+                working,
+                Connections::new(),
+            ),
+            Self::GroupKeys => Case::of_grouping(
+                json!({ "by": many(items) }),
+                vec![call("LazyGroupBy.len", json!({}))],
+                working,
+                Connections::new(),
+            ),
         }
     }
 }
@@ -441,17 +527,19 @@ fn case_of(asks: &Asks) -> Result<Case, String> {
                 ),
             }
         }
-        Asks::Pair { first, second } => {
+        Asks::Pair {
+            first,
+            second,
+            side_by_side,
+        } => {
             let held = World::get().column("Int64");
             let sampled = chain(
                 column_call(&held.name),
                 vec![call(SAMPLE, Value::Object(first.arguments()))],
             );
-            Case::of_step(
-                "LazyFrame.select",
-                json!({ "exprs": many(vec![sampled, second.expression()]) }),
+            side_by_side.case(
+                vec![sampled, second.expression()],
                 World::get().of(&["Int64"]),
-                Connections::new(),
             )
         }
     }
@@ -477,6 +565,7 @@ struct Point {
     given: Option<Given>,
     stand: Option<Stand>,
     second: Option<Beside>,
+    side_by_side: Option<SideBySide>,
     engine: Option<Engine>,
 }
 
@@ -487,6 +576,7 @@ impl Point {
             return Ok(Asks::Pair {
                 first: given,
                 second: second.clone(),
+                side_by_side: self.side_by_side.unwrap_or(SideBySide::Select),
             });
         }
         let method = self.method.clone().ok_or("no method")?;
@@ -539,27 +629,6 @@ fn forms_cells() -> Grid<Point> {
         .axis(engines(), |point, engine| point.engine = Some(*engine))
 }
 
-/// Whether the builders of the adapter, where it is built for tests, cannot read the number of a
-/// literal typed as `word`: a text that is no number, which Polars refuses to cast to a count, and a
-/// number a narrow float turns to infinity. The guard of the harness counts the numbers a document
-/// writes and holds none of them, since Polars refuses each before it draws a value; the builders
-/// hold a number they cannot read as a size, so no cell with replacement asks one.
-fn the_builders_cannot_read(written: &Written, word: Option<&str>) -> bool {
-    let number = match written {
-        Written::Integer(number) => Some(*number as f64),
-        Written::Float(number) => Some(*number),
-        Written::Text(text) => text.trim().parse::<f64>().ok(),
-        Written::Flag(_) | Written::Null => None,
-    };
-    match (written, word) {
-        (Written::Text(_), None | Some("String")) => number.is_none(),
-        (Written::Flag(_), Some("String")) => true,
-        (_, Some("Float16")) => number.is_some_and(|number| number.abs() > 65_504.0),
-        (_, Some("Float32")) => number.is_some_and(|number| number.abs() > f64::from(f32::MAX)),
-        _ => false,
-    }
-}
-
 /// The numbers typed in as `n` and as `fraction`, with each dtype a literal is given, with and
 /// without replacement, as an axis named `size`.
 fn numbers() -> Choices<Given> {
@@ -583,16 +652,6 @@ fn numbers() -> Choices<Given> {
                     );
                     axis = if given.is_held() {
                         axis.leave_out(label, doc::SAMPLE_NOT_ASKED)
-                    } else if replacement == Flag::Set(true)
-                        && the_builders_cannot_read(written, word.as_deref())
-                    {
-                        axis.leave_out(
-                            label,
-                            "with replacement the builders of the adapter, built for tests, hold a \
-                             size they cannot read as a number, which Polars refuses to cast to a \
-                             count before it draws a value; the same cell is asked without \
-                             replacement",
-                        )
                     } else {
                         axis.with(label, given)
                     };
@@ -699,10 +758,26 @@ fn place_calls() -> Choices<Given> {
             call_of(None, Some(share(0.5)), Flag::NotSet),
         )
         .with(
+            "sample(n=1, fraction=0.5)",
+            call_of(Some(small(1)), Some(share(0.5)), Flag::NotSet),
+        )
+        .with(
             "sample(2, with_replacement=true)",
             call_of(Some(small(2)), None, Flag::Set(true)),
         )
 }
+
+/// The calls of the grid of the places that give no replacement: not set, as every call but the
+/// last is.
+const PLACE_CALLS_WITHOUT_REPLACEMENT: [&str; 7] = [
+    "sample()",
+    "sample(1)",
+    "sample(2)",
+    "sample(n=the length of the table)",
+    "sample(fraction=1.0)",
+    "sample(fraction=0.5)",
+    "sample(n=1, fraction=0.5)",
+];
 
 fn places_cells() -> Grid<Point> {
     Grid::<Point>::new("samples-places")
@@ -740,38 +815,94 @@ fn places_cells() -> Grid<Point> {
         .axis(engines(), |point, engine| point.engine = Some(*engine))
 }
 
-/// What stands beside a sample, as an axis named `beside`.
+/// What stands beside a sample, as an axis named `beside`: a sample without replacement of 1 and
+/// of 2, and with replacement of the default and of 1 to 4 values, a cut of 1 to 4 values and a
+/// column.
 fn besides() -> Choices<Beside> {
     let mut axis = Choices::new("beside");
     for n in [1, 2] {
-        axis = axis.with(format!("a sample of {n}"), Beside::Sample(n));
+        axis = axis.with(
+            format!("a sample of {n}"),
+            Beside::Sample {
+                n: Some(n),
+                replaces: false,
+            },
+        );
     }
-    for n in [1, 2, 3] {
+    axis = axis.with(
+        "a sample of the default, with replacement",
+        Beside::Sample {
+            n: None,
+            replaces: true,
+        },
+    );
+    for n in 1..=4 {
+        axis = axis.with(
+            format!("a sample of {n}, with replacement"),
+            Beside::Sample {
+                n: Some(n),
+                replaces: true,
+            },
+        );
+    }
+    for n in 1..=4 {
         axis = axis.with(format!("a cut of {n}"), Beside::Cut(n));
     }
     axis.with("a column", Beside::Column)
 }
 
+/// The sample that stands first, as an axis named `sample`: without replacement of 1 and of 2, and
+/// with replacement of the default and of 1 to 4 values.
+fn first_samples() -> Choices<Given> {
+    let mut axis = Choices::new("sample");
+    for (label, n) in [("of 1", 1), ("of 2", 2)] {
+        axis = axis.with(
+            label,
+            Given {
+                n: Some(small(n)),
+                ..Given::neither()
+            },
+        );
+    }
+    axis = axis.with(
+        "of the default, with replacement",
+        Given {
+            with_replacement: Flag::Set(true),
+            ..Given::neither()
+        },
+    );
+    for n in 1..=4 {
+        axis = axis.with(
+            format!("of {n}, with replacement"),
+            Given {
+                n: Some(small(n)),
+                with_replacement: Flag::Set(true),
+                ..Given::neither()
+            },
+        );
+    }
+    axis
+}
+
 fn counts_cells() -> Grid<Point> {
     Grid::<Point>::new("samples-counts")
-        .axis(
-            Choices::of(
-                "sample",
-                [("of 1", 1), ("of 2", 2)].map(|(label, n)| {
-                    (
-                        label,
-                        Given {
-                            n: Some(small(n)),
-                            ..Given::neither()
-                        },
-                    )
-                }),
-            ),
-            |point, given| point.given = Some(given.clone()),
-        )
+        .axis(first_samples(), |point, given| {
+            point.given = Some(given.clone());
+        })
         .axis(besides(), |point, second| {
             point.second = Some(second.clone())
         })
+        .axis(
+            Choices::of(
+                "in",
+                [
+                    ("select", SideBySide::Select),
+                    ("with_columns", SideBySide::WithColumns),
+                    ("group keys", SideBySide::GroupKeys),
+                ],
+            ),
+            |point, side_by_side| point.side_by_side = Some(*side_by_side),
+        )
         .axis(engines(), |point, engine| point.engine = Some(*engine))
 }
 
@@ -790,10 +921,16 @@ const COUNT_WORDS: [&str; 3] = [
     "which is neither one value nor the table's rows, may not end an expression in",
 ];
 
+/// The patterns of the cells of one grid that give no replacement, from a pattern that names the
+/// rest of what a line says: a sample with replacement has no refusal for what it follows, so a
+/// line about one is scoped to these cells.
+type Without = fn(Pattern) -> Vec<Pattern>;
+
 /// What stands in every grid: what the editor cannot type in, a value that does not cast to the
 /// dtype it is typed as, a sample without replacement that Polars refuses for what it follows, and
-/// a share of a list outside 0 to 1.
-fn known_shared() -> Vec<Known<Kind>> {
+/// a share of a list outside 0 to 1 without replacement. `without` names the cells of the grid that
+/// give no replacement.
+fn known_shared(without: Without) -> Vec<Known<Kind>> {
     let mut known: Vec<Known<Kind>> = known_unbuildable();
     known.extend([
         Known::new(
@@ -814,26 +951,34 @@ fn known_shared() -> Vec<Known<Kind>> {
         )
         .saying("to `null` failed")
         .shared(),
+    ]);
+    known.extend(without(Pattern::new()).into_iter().map(|pattern| {
         Known::new(
             Kind::PolarsRefusesOnly,
-            Pattern::new(),
+            pattern,
             "without replacement Polars refuses a sample of more values than it follows, which the \
              rows decide, a table of no rows having none to follow, and which the elements of a \
              list decide for the sample of each list; the walk allows it where it does not know \
              what the data hold",
         )
         .saying(POPULATION)
-        .shared(),
-        Known::new(
-            Kind::PolarsRefusesOnly,
-            Pattern::new().is("method", LIST_SAMPLE),
-            "Polars refuses a share of the values of a list outside 0 to 1 without replacement, \
-             whatever the lists hold and on a table of no rows too, where the walk reads no value \
-             of a share (#224)",
-        )
-        .saying("fraction must be between")
-        .shared(),
-    ]);
+        .shared()
+    }));
+    known.extend(
+        without(Pattern::new().is("method", LIST_SAMPLE))
+            .into_iter()
+            .map(|pattern| {
+                Known::new(
+                    Kind::PolarsRefusesOnly,
+                    pattern,
+                    "Polars refuses a fraction of the values of a list outside 0 to 1 without \
+                     replacement, whatever the lists hold and on a table of no rows too, where the \
+                     walk reads no value of a fraction (#224)",
+                )
+                .saying("fraction must be between")
+                .shared()
+            }),
+    );
     known
 }
 
@@ -874,16 +1019,23 @@ fn known_of_the_typed_counts(axis: &'static str) -> Vec<Known<Kind>> {
 fn known_of_the_panics() -> Vec<Known<Kind>> {
     vec![Known::new(
         Kind::PolarsPanicked,
-        Pattern::new().contains_one_of("size", ["2147483647.0 as Date"]),
-        "Polars panics in the words it makes of a day past the calendar, when it refuses the count \
-         or the share typed as a Date: a Polars bug candidate",
+        Pattern::new().contains_one_of("size", ["=2147483647 as Date", "=2147483647.0 as Date"]),
+        "Polars panics where a `Date` typed in is past the dates it holds, when it formats the \
+         expression as it refuses the count or the fraction that is one, in the in-memory engine for \
+         `Expr.sample` and in both engines for `Expr.list.sample`, and refuses a `Date` within \
+         them as it refuses any other count (#292)",
     )
     .saying("out-of-range date")]
 }
 
 /// What the walk and Polars say apart in the grids that cross numbers.
 fn known_of_the_numbers() -> Vec<Known<Kind>> {
-    let mut known = known_shared();
+    let mut known = known_shared(|pattern| {
+        vec![pattern.contains_one_of(
+            "size",
+            [", with_replacement not set", ", with_replacement false"],
+        )]
+    });
     known.extend(known_of_the_typed_counts("size"));
     known.extend(known_of_the_panics());
     known
@@ -891,7 +1043,7 @@ fn known_of_the_numbers() -> Vec<Known<Kind>> {
 
 /// What the walk and Polars say apart in the grid of the flags.
 fn known_of_the_flags() -> Vec<Known<Kind>> {
-    known_shared()
+    known_shared(|pattern| vec![pattern.is("with_replacement", "not set")])
 }
 
 /// The cells of another grid where a sample without replacement asks Polars for more values than it
@@ -925,16 +1077,17 @@ pub(super) fn known_a_sample_given_a_column(pattern: Pattern) -> Known<Kind> {
 }
 
 /// A sample of what is one value, a value typed in, the first value of a column or the first row,
-/// which Polars refuses without replacement for a count above one whatever the rows are, where the
-/// walk knows the count of what the sample follows and allows it, as the pattern `pattern` names
-/// the cells.
+/// of a count that is a number typed in above 1 and no replacement, which Polars refuses whatever
+/// the rows are, where the walk knows the count of what the sample follows and allows it, as the
+/// pattern `pattern` names the cells. A count that the rows decide (the length of the table, the
+/// first value of a column, a sum) is no such cell: Polars takes it where the rows give no value.
 fn known_of_a_count_the_arguments_fix(pattern: Pattern) -> Known<Kind> {
     Known::new(
         Kind::PolarsRefusesOnly,
         pattern,
         "without replacement Polars refuses a sample of more values than it follows, and where the \
          walk knows the count of what the sample follows, one value typed in, the first value of a \
-         column or its first row, it allows a count above it, which no rows change (#461)",
+         column or its first row, it allows a count typed in above it, which no rows change (#461)",
     )
     .saying(POPULATION)
     .shared()
@@ -942,11 +1095,23 @@ fn known_of_a_count_the_arguments_fix(pattern: Pattern) -> Known<Kind> {
 
 /// What the walk and Polars say apart in the grid of the forms.
 fn known_of_the_forms() -> Vec<Known<Kind>> {
-    let mut known = known_shared();
+    let mut known = known_shared(|pattern| {
+        vec![pattern.contains_one_of(
+            "given",
+            [", with_replacement not set", ", with_replacement false"],
+        )]
+    });
     known.push(known_of_a_count_the_arguments_fix(
         Pattern::new()
             .is("method", SAMPLE)
-            .contains_one_of("receiver", [" one value", " the first row", " a literal"]),
+            .contains_one_of("receiver", [" one value", " the first row", " a literal"])
+            .one_of(
+                "given",
+                ["n=2", "n=4"].into_iter().flat_map(|label| {
+                    [", with_replacement not set", ", with_replacement false"]
+                        .map(|flag| format!("{label}{flag}"))
+                }),
+            ),
     ));
     known.extend(known_of_the_typed_counts("given"));
     known.extend(known_of_the_walk_counts());
@@ -990,14 +1155,60 @@ fn known_of_the_walk_counts() -> Vec<Known<Kind>> {
 
 /// What the walk and Polars say apart in the grid of the places.
 fn known_of_the_places() -> Vec<Known<Kind>> {
-    let mut known = known_shared();
+    let mut known =
+        known_shared(|pattern| vec![pattern.one_of("call", PLACE_CALLS_WITHOUT_REPLACEMENT)]);
     known.push(known_of_a_count_the_arguments_fix(
         Pattern::new()
             .is("method", SAMPLE)
-            .one_of("form", ["one value", "the first row"]),
+            .one_of("form", ["one value", "the first row"])
+            .is("call", "sample(2)"),
     ));
     known.extend(known_of_the_walk_counts());
     known.extend([
+        Known::new(
+            Kind::BuildRefusesOnly,
+            Pattern::new()
+                .one_of(
+                    "place",
+                    [
+                        "aggregate > over.partition_by",
+                        "having > over.partition_by",
+                        "join_left > over.partition_by",
+                        "join_left > over.order_by",
+                    ],
+                )
+                .is("call", "sample(n=1, fraction=0.5)"),
+            "Python refuses a call that gives both `n` and `fraction` before it asks Polars, and the \
+             builder refuses it whatever the place; the walk refuses first for another cause, at \
+             the place or at what the call follows, before it reaches the call, and the rule that \
+             holds Python's refusal is not the refusal it gives",
+        )
+        .saying("cannot specify both"),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("method", LIST_SAMPLE)
+                .is("form", "a column")
+                .is("call", "sample(2)")
+                .one_of(
+                    "place",
+                    [
+                        "group_key > condition.value",
+                        "join_left > condition.value",
+                        "select > condition.value",
+                        "sort > condition.value",
+                    ],
+                )
+                .one_of("engine", ["streaming", "the one Polars picks"]),
+            "the streaming engine of Polars, which the one it picks may be, evaluates the value of a \
+             condition for the rows where its predicate holds only where it has more than one \
+             thread, and for every row where it has one, so that a sample of two of each list is \
+             refused for the list of one value, whose predicate is null, where Polars has one \
+             thread and not where it has two, three or four: a run names these cells or none by \
+             the threads Polars has, and the walk allows the count the elements of the lists decide",
+        )
+        .saying(POPULATION)
+        .shared(),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("place", "pivot aggregate"),
@@ -1039,31 +1250,164 @@ fn known_of_the_places() -> Vec<Known<Kind>> {
     known
 }
 
+/// The samples with replacement that stand first in the grid of the counts, with how many values
+/// each gives on the three rows of the world: a count of 3 is the rows, and the default is one.
+const FIRST_WITH_REPLACEMENT: [(&str, usize); 5] = [
+    ("of the default, with replacement", 1),
+    ("of 1, with replacement", 1),
+    ("of 2, with replacement", 2),
+    ("of 3, with replacement", 3),
+    ("of 4, with replacement", 4),
+];
+
+/// What stands beside a sample in the grid of the counts, with how many values it gives on the three
+/// rows of the world, and whether it is a column, which has the table's rows, or a cut of one value,
+/// a count the walk reads as one value: a sample of the default is one value.
+const BESIDE: [(&str, usize, Beside2); 12] = [
+    ("a sample of 1", 1, Beside2::Sample),
+    ("a sample of 2", 2, Beside2::Sample),
+    (
+        "a sample of the default, with replacement",
+        1,
+        Beside2::Sample,
+    ),
+    ("a sample of 1, with replacement", 1, Beside2::Sample),
+    ("a sample of 2, with replacement", 2, Beside2::Sample),
+    ("a sample of 3, with replacement", 3, Beside2::Sample),
+    ("a sample of 4, with replacement", 4, Beside2::Sample),
+    ("a cut of 1", 1, Beside2::Cut),
+    ("a cut of 2", 2, Beside2::Cut),
+    ("a cut of 3", 3, Beside2::Cut),
+    ("a cut of 4", 3, Beside2::Cut),
+    ("a column", 3, Beside2::Column),
+];
+
+/// The kind of what stands beside a sample in [`BESIDE`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Beside2 {
+    Sample,
+    Cut,
+    Column,
+}
+
+/// The labels of what stands beside `first` for which `meets` holds of its count and kind.
+fn besides_where(meets: impl Fn(usize, Beside2) -> bool) -> Vec<&'static str> {
+    BESIDE
+        .iter()
+        // A sample without replacement beside has no values on the table of no rows, where the
+        // cell is refused by Polars as the rows decide: the lines of the rows hold it.
+        .filter(|(label, count, kind)| {
+            (*kind != Beside2::Sample || label.ends_with("with replacement"))
+                && meets(*count, *kind)
+        })
+        .map(|(label, _, _)| *label)
+        .collect()
+}
+
+/// The lines of the walk refusing a count that Polars takes, for one context of the counts. A
+/// sample with replacement stands first. Polars takes a value of one value beside values of another
+/// count, in the streaming engine and the one it picks, which broadcast it, and a count of as many
+/// values as the table has rows beside a column. The walk reads the count of a sample as neither
+/// one value nor the rows, and refuses it beside another count or a column.
+fn known_of_the_counts_it_refuses(context: &'static str, reason: &'static str) -> Vec<Known<Kind>> {
+    FIRST_WITH_REPLACEMENT
+        .iter()
+        .filter_map(|(label, first)| {
+            let besides = besides_where(|count, kind| match (context, kind) {
+                // A column added is as long as the rows, whatever stands beside it, so each
+                // count Polars takes there is one or the rows.
+                ("with_columns", _) => matches!(*first, 1 | 3) && matches!(count, 1 | 3),
+                (_, Beside2::Column) => matches!(*first, 1 | 3),
+                // A cut of more than one value is a count the walk allows beside a sample of
+                // one value, and refuses where the cut is one value and the sample is not.
+                (_, Beside2::Cut) => count == 1 && *first != 1,
+                (_, Beside2::Sample) => *first != count && (*first == 1 || count == 1),
+            });
+            (!besides.is_empty()).then(|| {
+                Known::new(
+                    Kind::WalkRefusesOnly,
+                    Pattern::new()
+                        .is("in", context)
+                        .is("sample", *label)
+                        .one_of("beside", besides),
+                    reason,
+                )
+                .saying("rule values-meet-in-count")
+            })
+        })
+        .collect()
+}
+
 /// What the walk and Polars say apart in the grid of the counts.
 fn known_of_the_counts() -> Vec<Known<Kind>> {
-    let mut known = known_shared();
-    known.extend([Known::new(
-        Kind::PolarsRefusesOnly,
-        Pattern::new().starts("beside", "a cut of"),
-        "a cut of two or three values of the table's three rows is more than the one or two values \
-         of a sample beside it, which the walk, reading a cut as at most as many values as it is \
-         given, may meet: the rows decide",
-    )
-    .saying_one_of(&[
-        "lengths don't match",
-        "zip node received non-equal length inputs",
-    ])]);
+    let mut known = known_shared(|pattern| {
+        vec![
+            pattern.clone().one_of("sample", ["of 1", "of 2"]),
+            pattern.one_of("beside", ["a sample of 1", "a sample of 2"]),
+        ]
+    });
+    known.extend(known_of_the_counts_it_refuses(
+        "select",
+        "a sample of one value beside values of another count, which the streaming engine of \
+         Polars, and the one it picks, broadcast where the in-memory engine refuses them, and a \
+         sample of as many values as the table has rows beside a column, which every engine meets \
+         with it: the walk reads the count of a sample as one that the data or the arguments \
+         decide, which is neither one value nor the table's rows, and refuses it beside another \
+         count or a column: stricter by design (#232)",
+    ));
+    known.extend(known_of_the_counts_it_refuses(
+        "with_columns",
+        "a column `with_columns` adds has as many values as the table has rows, which Polars takes \
+         of a sample of one value, which the streaming engine and the one it picks broadcast, and \
+         of a sample of as many values as the rows in every engine: the walk reads the count of a \
+         sample as one that the data or the arguments decide, which is neither one value nor the \
+         table's rows, and refuses it as a column a step adds: stricter by design (#232)",
+    ));
+    known.extend(known_of_the_counts_it_refuses(
+        "group keys",
+        "the keys of a group by: Polars broadcasts a key of one value beside keys of another count \
+         in the streaming engine and the one it picks, and in the in-memory engine where they are \
+         as many as the table's rows, and meets a column with a key of as many values as the rows: \
+         the walk reads the count of a sample as one that the data or the arguments decide, which \
+         is neither one value nor the table's rows, and refuses it beside another count or a \
+         column: stricter by design (#232)",
+    ));
+    known.extend([
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new().starts("beside", "a cut of"),
+            "a cut keeps as many values as it is given or the table's three rows, whichever is \
+             fewer, which differs from the count of a sample beside it where the cut is given more \
+             values than the rows, or a sample is given fewer values than the cut keeps, which the \
+             walk, reading a cut as at most as many values as it is given, may meet: the rows decide",
+        )
+        .saying_one_of(&[
+            "lengths don't match",
+            "zip node received non-equal length inputs",
+        ]),
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("in", "group keys")
+                .one_of("sample", ["of 2", "of 2, with replacement", "of 4, with replacement"]),
+            "the values a sample of two or of four makes are fewer or more than the rows of the \
+             table, which the in-memory engine of Polars refuses as a key of a group of the table's \
+             rows, and the streaming engine takes; the walk allows the count the data decide there \
+             (#430)",
+        )
+        .saying("can't broadcast Series"),
+    ]);
     known
 }
 
 #[test]
 fn every_form_of_a_sample_is_what_python_and_polars_say() {
-    grid_of(forms_cells()).assert_agree(&known_of_the_forms(), 48_732);
+    grid_of(forms_cells()).assert_agree(&known_of_the_forms(), 51_876);
 }
 
 #[test]
 fn a_number_typed_as_a_size_is_what_python_and_polars_say() {
-    grid_of(numbers_cells()).assert_agree(&known_of_the_numbers(), 3_129);
+    grid_of(numbers_cells()).assert_agree(&known_of_the_numbers(), 2_598);
 }
 
 #[test]
@@ -1073,12 +1417,12 @@ fn the_flags_and_the_seed_of_a_sample_are_what_python_and_polars_say() {
 
 #[test]
 fn a_sample_is_what_polars_says_in_every_place() {
-    grid_of(places_cells()).assert_agree(&known_of_the_places(), 4_788);
+    grid_of(places_cells()).assert_agree(&known_of_the_places(), 5_412);
 }
 
 #[test]
 fn the_count_of_a_sample_is_what_polars_says_beside_a_column_a_cut_and_another_sample() {
-    grid_of(counts_cells()).assert_agree(&known_of_the_counts(), 36);
+    grid_of(counts_cells()).assert_agree(&known_of_the_counts(), 756);
 }
 
 #[test]
@@ -1148,7 +1492,22 @@ fn a_sample_past_what_is_asked_is_no_cell() {
         (LIST_SAMPLE, json!({ "fraction": share(1e300) })),
         (LIST_SAMPLE, json!({ "n": sum.clone() })),
         (SAMPLE, json!({ "n": small(1_001) })),
+        (SAMPLE, json!({ "n": small(17) })),
         (SAMPLE, json!({ "fraction": share(3.5) })),
+        // A cast is read by no size, and neither is a string, one of two columns or arithmetic.
+        (
+            SAMPLE,
+            json!({ "n": then(small(2), [call("Expr.cast", json!({ "dtype": doc::dtype("Int64") }))]) }),
+        ),
+        (SAMPLE, json!({ "n": doc::text("3") })),
+        (
+            LIST_SAMPLE,
+            json!({ "n": chain(call("polars.col", json!({ "name": doc::columns(&["n", "k"]) })), Vec::new()) }),
+        ),
+        (
+            LIST_SAMPLE,
+            json!({ "fraction": then(share(1.0), [call("Expr.add", json!({ "other": share(1.0) }))]) }),
+        ),
     ] {
         let mut arguments = arguments;
         arguments["with_replacement"] = doc::flag(true);

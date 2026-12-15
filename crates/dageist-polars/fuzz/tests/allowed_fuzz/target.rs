@@ -1290,9 +1290,9 @@ mod tests {
 
     #[test]
     fn a_sample_past_what_is_asked_is_no_case_the_campaign_evaluates() {
-        // On the three rows of the campaign's tables, a thousand and one values with replacement
-        // and a fraction of three and a half: were the guard not wired, Polars would draw no more
-        // than that.
+        // On the three rows of the campaign's tables, 1,001 values with replacement (past 16 times
+        // what the sample follows) and a fraction of 3.5 (past 3): were the guard not wired,
+        // Polars would draw no more than that.
         for (class, entry) in [
             ("Int64", "Expr.sample"),
             ("List(Int64)", "Expr.list.sample"),

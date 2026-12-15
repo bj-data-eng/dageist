@@ -78,12 +78,15 @@ const MOST_SAMPLED_FRACTION: f64 = 3.0;
 ///
 /// Polars draws every value of a sample with replacement at once and refuses no size first, so a
 /// path to it that the harness's guards do not read fails here, where the document writes the size.
-/// It sees what an expression writes: a number typed in, anywhere inside it, with a column, a cast,
-/// the length of the table and the first, last, least and greatest value of one passed. Any other
-/// node, arithmetic, a sum, a cut, a closure, and a literal that is a series or no number reads, holds
-/// the call. The values of a column are the guards' to read. A null typed in is no number and is
-/// passed: Polars draws nothing for it. The product, built without the feature, has no such check
-/// and refuses no size.
+/// It sees what an expression writes: a number typed in, anywhere inside it, with a column, the
+/// length of the table and the first, last, least and greatest value of one passed. Any other node
+/// holds the call: a cast, because a cast can change a number's unit (a literal cast to
+/// `Datetime("ms")` and then to `Datetime("ns")` is read by Polars as a thousand times as much),
+/// arithmetic, a sum, a cut, a closure, and a literal that is a series or no number reads. A literal
+/// with a dtype is built as a literal and has no cast node. The values of a column are the harness's
+/// guard to read; the guard holds every size this check holds, and more. A null typed in is no
+/// number and is passed: Polars draws nothing for it. The product, built without the feature, has no
+/// such check and refuses no size.
 ///
 /// # Errors
 ///
@@ -114,14 +117,14 @@ pub(super) fn sample_with_replacement(
 }
 
 /// Whether `expression` is more than a size of at most `most`: a node that is no literal, column,
-/// cast, length or end of values, or a literal that is more than `most`, no finite number, or no
-/// number at all.
+/// length or end of values, such as a cast, or a literal that is more than `most`, no finite number,
+/// or no number at all.
 #[cfg(feature = "test-util")]
 fn writes_a_size_past(expression: &Expr, most: f64) -> bool {
     use polars::prelude::AggExpr;
 
     expression.into_iter().any(|part| match part {
-        Expr::Column(_) | Expr::Len | Expr::Cast { .. } => false,
+        Expr::Column(_) | Expr::Len => false,
         Expr::Agg(
             AggExpr::First(_)
             | AggExpr::FirstNonNull(_)
@@ -765,8 +768,87 @@ mod tests {
         assert!(!held(Some(col("a").last()), None));
         assert!(!held(Some(col("a").min()), None));
         assert!(!held(Some(col("a").max()), None));
+    }
+
+    #[test]
+    fn a_literal_of_each_dtype_the_guard_reads_is_built_where_its_size_is_within_what_it_reads() {
+        use polars::prelude::{DataType, LiteralValue, NamedFrom, Scalar, TimeUnit};
+        let dtypes = [
+            DataType::Int8,
+            DataType::Int16,
+            DataType::Int32,
+            DataType::Int64,
+            DataType::Int128,
+            DataType::UInt8,
+            DataType::UInt16,
+            DataType::UInt32,
+            DataType::UInt64,
+            DataType::UInt128,
+            DataType::Float16,
+            DataType::Float32,
+            DataType::Float64,
+            DataType::Boolean,
+            DataType::Date,
+            DataType::Time,
+            DataType::Datetime(TimeUnit::Milliseconds, None),
+            DataType::Datetime(TimeUnit::Nanoseconds, None),
+            DataType::Duration(TimeUnit::Microseconds),
+        ];
+        for dtype in dtypes {
+            for number in [3_i64, 0] {
+                let series = Series::new("literal".into(), [number])
+                    .strict_cast(&dtype)
+                    .expect("a number of the dtype");
+                let scalar = Scalar::new(
+                    series.dtype().clone(),
+                    series.get(0).expect("a value").into_static(),
+                );
+                let size = Expr::Literal(LiteralValue::Scalar(scalar));
+                assert!(!held(Some(size.clone()), None), "n {number} as {dtype}");
+                assert!(!held(None, Some(size)), "fraction {number} as {dtype}");
+            }
+            // The guard reads an `n` of 16 and a `fraction` of 3 at the most.
+            let series = Series::new("literal".into(), [16_i64])
+                .strict_cast(&dtype)
+                .expect("a number of the dtype");
+            let scalar = Scalar::new(
+                series.dtype().clone(),
+                series.get(0).expect("a value").into_static(),
+            );
+            assert!(
+                !held(Some(Expr::Literal(LiteralValue::Scalar(scalar))), None),
+                "n 16 as {dtype}"
+            );
+        }
+        // A Boolean and a null typed in, a float, and the length and the ends of a column.
+        assert!(!held(Some(lit(true)), None));
+        assert!(!held(Some(lit(polars::prelude::Null {})), None));
+        assert!(!held(Some(lit(16.0_f64)), Some(lit(3.0_f64))));
+        assert!(!held(Some(polars::prelude::len()), Some(col("a").max())));
+        assert!(!held(Some(col("a").min()), Some(col("a").last())));
+    }
+
+    #[test]
+    fn a_cast_anywhere_in_a_size_is_held() {
+        use polars::prelude::{DataType, TimeUnit};
+        // A cast of a literal, of a cast, which changes the unit of a number, and of a column.
+        assert!(held(Some(lit(4_i64).cast(DataType::Int32)), None));
+        assert!(held(
+            Some(
+                lit(1_000_i64)
+                    .cast(DataType::Datetime(TimeUnit::Milliseconds, None))
+                    .cast(DataType::Datetime(TimeUnit::Nanoseconds, None))
+            ),
+            None
+        ));
+        assert!(held(Some(col("a").cast(DataType::Float64)), None));
+        assert!(held(None, Some(col("a").first().cast(DataType::Float64))));
+        assert!(held(None, Some(lit(0.5_f64).cast(DataType::Float32))));
+        // A literal with a dtype is a literal and not a cast of one.
         assert!(!held(
-            Some(col("a").cast(polars::prelude::DataType::Float64)),
+            Some(Expr::Literal(polars::prelude::LiteralValue::Scalar(
+                polars::prelude::Scalar::new(DataType::Int8, AnyValue::Int8(4))
+            ))),
             None
         ));
     }
