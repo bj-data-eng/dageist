@@ -1,16 +1,17 @@
 //! A window in the aggregates or in the condition of `having` of a group by, over keys that make as
 //! many groups as the table has rows, fewer or more: the keys are what the catalogue's calls that
-//! make a count of values make, and a column, a number typed in and ranges of one value and of none,
-//! over a table of no rows, of one, of two and of three. The window is what the catalogue's calls
-//! that keep or aggregate values make of a number typed in, over a number, and the options of
+//! make a count of values make, and a column, a numeric literal and ranges of one value and of no
+//! value, over a table of no rows, of one, of two and of three. The window is what the catalogue's
+//! calls that keep or aggregate values make of a numeric literal, over a number, and the options of
 //! `over`; it stands in a named or a positional aggregate, beside another aggregate or alone, or in
 //! the condition of `having`, which every call that finishes a group by follows.
 //!
 //! Polars plans a window of a group by against the rows of the table, and where the keys make more
-//! groups than the table has rows, and the aggregates read no column of it, its plan reads past
-//! the end of what it holds: its process ends with a segmentation fault, which no handler in the
-//! process catches. Each cell is asked in a child process, the engine and Polars both, so that a
-//! cell that ends a process ends only its child, and the grid reads that as what the cell did.
+//! groups than the table has rows, and the aggregates read no column of it, its query plan reads
+//! out of bounds of the memory it holds: its process ends with a segmentation fault, which no
+//! handler in the process catches. Each cell is asked in a child process, the engine and Polars
+//! both, so that a cell that ends a process ends only its child, and the grid reads that as what
+//! the cell did.
 //!
 //! The engine refuses a group by whose keys make values with no key that reads the table, where an
 //! aggregate or the condition of `having` holds a window, by the rule `group-window-reads-the-table`
@@ -79,9 +80,9 @@ fn by_a_number() -> Value {
 }
 
 /// The keys of the group by: the calls of the catalogue that make a count of values, each made
-/// alone, beside a column and added to one, and the keys that make no call: a column, a number
-/// typed in, its head, and a range of one value and of none, which count the groups the calls make
-/// three of otherwise.
+/// alone, beside a column and added to one, and the keys that make no call: a column, a numeric
+/// literal, its head, and a range of one value and of no value, which count the groups the calls
+/// make three of otherwise.
 fn keys() -> Choices<Keys> {
     let calls = calls();
     let mut axis = Choices::new("keys");
@@ -154,7 +155,7 @@ fn alike(choices: Choices<&'static Entry>) -> Choices<&'static Entry> {
 }
 
 /// The calls of the catalogue that give a window its value: those that keep the values they follow
-/// and those that take one of them, given a number typed in.
+/// and those that take one of them, given a numeric literal.
 fn functions() -> Choices<&'static Entry> {
     alike(
         axes::calls_that_do("call", Does::Aggregates, &literals::FALLBACKS).and(
