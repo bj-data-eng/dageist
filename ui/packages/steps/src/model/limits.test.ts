@@ -45,16 +45,18 @@ describe('the declared gaps', () => {
       expect(gap.cover.kind, coverKey(gap.cover)).not.toBe('step');
       if (gap.cover.kind === 'stepParameter') {
         expect(gap.reason, coverKey(gap.cover)).toContain('not offered by design');
-        expect(gap.reason, coverKey(gap.cover)).not.toMatch(/#\d+/);
       }
     }
   });
 
-  it('name the issue of the engine that is to report the dtypes of several columns', () => {
+  it('give reasons that cite no issue number, since a list shows them beside a disabled entry', () => {
+    for (const gap of GAPS) expect(gap.reason, coverKey(gap.cover)).not.toMatch(/#\d+/);
+  });
+
+  it('declare once that the dtypes of an expression that gives several columns are not shown', () => {
     const gaps = GAPS.filter((held) => coverKey(held.cover) === 'shown resolution several');
     expect(gaps).toHaveLength(1);
-    expect(gaps[0]?.reason).toContain('#419');
-    expect(gaps[0]?.reason).not.toContain('#177');
+    expect(gaps[0]?.reason).toContain('several columns are not shown');
   });
 
   it('are keyed by what they cover, so that two places or two parameters are two gaps', () => {

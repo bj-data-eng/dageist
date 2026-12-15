@@ -116,11 +116,11 @@ export function coverKey(cover: Cover): string {
 
 /** Why the dtypes of an expression that gives several columns are not shown. */
 const SEVERAL_NOT_SHOWN =
-  'the editor shows the dtype after a chain only where it gives one column; the dtypes of a chain that gives several are not shown, which waits for the engine to report them (#419)';
+  'the editor shows the dtype after an expression only where it gives one column; the dtypes of an expression that gives several columns are not shown';
 
 /** Why the name of a field of a struct is offered only where the walk reports the fields. */
 const FIELDS_LOST =
-  'the editor offers the names of the fields the walk reports for the struct the method follows; where the walk lost them, as after a condition of structs or in the values of a pivot, none is offered and the engine refuses a name that is no field (#185)';
+  'the editor offers the fields of a Struct only where the engine reports them; after a `when` of Struct values or in the `values` of a pivot none is offered, and the engine refuses a name that is not a field';
 
 /** Declares the parameter `parameter` of `entry`, which its drawing does not set, for `reason`. */
 function parameterGap(entry: string, parameter: string, reason: string): Gap {
@@ -135,55 +135,50 @@ export const GAPS: readonly Gap[] = [
   // The parameters of a step that its head does not draw and its options do not offer.
   {
     cover: { kind: 'stepParameter', entry: 'LazyFrame.sort', parameter: 'more_by' },
-    reason:
-      'the fields to order by are one list, so a second list of more fields is not offered by design',
+    reason: 'the columns to sort by are one list in `by`, so `more_by` is not offered by design',
   },
   {
     cover: { kind: 'stepParameter', entry: 'LazyFrame.join', parameter: 'on' },
     reason:
-      'the keys of the two tables are one list each, so `on`, one list of keys both tables share, is not offered by design',
+      'the join keys of each table are given in `left_on` and `right_on`, so `on`, the keys both tables share, is not offered by design',
   },
   // An expression the walk gives no context.
   {
     cover: { kind: 'noContext', entry: 'LazyFrame.filter', parameter: 'constraints' },
     reason:
-      'the engine walks the value of a keyword constraint of a filter and reports no context for it, so the editor cannot ask what may stand there (#179)',
+      'the engine reports no context for the value of a keyword constraint of `filter`, so the editor cannot ask which expressions are valid in it',
   },
   {
     cover: { kind: 'noContext', entry: 'LazyFrame.remove', parameter: 'constraints' },
     reason:
-      'the engine walks the value of a keyword constraint of a remove and reports no context for it, so the editor cannot ask what may stand there (#179)',
+      'the engine reports no context for the value of a keyword constraint of `remove`, so the editor cannot ask which expressions are valid in it',
   },
   // The parameters of the entries the editor draws as a word of their own, which it does not set.
   parameterGap(
     'polars.col',
     'more_names',
-    'a field is picked by its name; several names at once are not drawn',
+    'a column is picked by its name; `more_names` is not drawn',
   ),
   parameterGap(
     'polars.lit',
     'dtype',
-    'a number or text is typed in; the dtype of a literal is not drawn',
+    'a literal is typed without an explicit dtype; `dtype` is not drawn',
   ),
-  parameterGap(
-    'polars.lit',
-    'allow_object',
-    'a number or text is typed in; allowing an object is not drawn',
-  ),
+  parameterGap('polars.lit', 'allow_object', 'a literal is typed; `allow_object` is not drawn'),
   parameterGap(
     'polars.when',
     'constraints',
-    'a condition is its predicates; keyword constraints are not drawn',
+    'the condition of `when` is its predicates; keyword constraints are not drawn',
   ),
   parameterGap(
     'Then.when',
     'constraints',
-    'the test of a further case is its predicates; keyword constraints are not drawn',
+    'the condition of a further `when` is its predicates; keyword constraints are not drawn',
   ),
   parameterGap(
     'ChainedThen.when',
     'constraints',
-    'the test of a further case is its predicates; keyword constraints are not drawn',
+    'the condition of a further `when` is its predicates; keyword constraints are not drawn',
   ),
   { cover: { kind: 'shown', what: 'resolution several' }, reason: SEVERAL_NOT_SHOWN },
 ];
