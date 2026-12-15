@@ -3,7 +3,7 @@ use dageist_engine_contract::polars::DurationUse;
 use crate::entries;
 
 #[test]
-fn only_the_duration_of_a_method_that_reads_a_text_as_one_is_a_duration_string() {
+fn only_the_duration_of_a_method_that_parses_a_string_as_one_is_a_duration_string() {
     let mut named: Vec<(&str, &str, DurationUse)> = entries()
         .iter()
         .flat_map(|entry| {

@@ -1,7 +1,7 @@
 use crate::{Kind, entries};
 
 #[test]
-fn only_the_zone_of_a_call_that_localizes_converts_or_makes_a_moment_is_a_time_zone() {
+fn only_the_zone_of_a_call_that_localizes_converts_or_makes_a_datetime_is_a_time_zone() {
     let mut named: Vec<(&str, &str, bool)> = entries()
         .iter()
         .flat_map(|entry| {

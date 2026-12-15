@@ -429,7 +429,7 @@ fn a_later_wrong_kind_takes_precedence_over_duplicate_names() {
 }
 
 #[test]
-fn the_indices_of_a_gather_are_an_expression_or_a_list_of_whole_numbers() {
+fn the_indices_of_a_gather_are_an_expression_or_a_list_of_integers() {
     assert_eq!(
         given("LazyFrame.gather", vec![("indices", Argument::Expression)]),
         Ok(())

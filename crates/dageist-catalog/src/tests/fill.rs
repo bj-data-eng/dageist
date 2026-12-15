@@ -26,7 +26,7 @@ fn literal(value: Value, dtype: Option<Dtype>) -> Expression {
 /// Python's bare value: the document writes each other literal as an expression, with its dtype,
 /// and Python reads it as one.
 #[test]
-fn only_a_number_or_a_flag_with_no_dtype_is_a_bare_value() {
+fn only_a_numeric_or_boolean_literal_without_an_explicit_dtype_is_a_bare_value() {
     assert_eq!(
         bare_scalar(&literal(Value::Integer(1), None)),
         Some(Scalar::Whole)
@@ -150,7 +150,7 @@ fn a_value_and_a_strategy_and_a_limit_are_refused_in_pythons_order() {
 }
 
 #[test]
-fn a_fill_null_given_nothing_or_both_is_refused_at_the_call_and_a_limit_at_the_limit() {
+fn a_fill_null_given_neither_or_both_is_refused_at_the_call_and_a_limit_at_the_limit() {
     let refused = |id: &'static str, arguments: Vec<Given>| {
         let call = Call::from_parts(id, arguments);
         fill_given_refused(&call, entry(id).expect("an entry")).map(|found| (found.0, found.1))
@@ -177,7 +177,7 @@ fn a_fill_null_given_nothing_or_both_is_refused_at_the_call_and_a_limit_at_the_l
 }
 
 #[test]
-fn a_bare_number_or_flag_is_refused_as_a_key_of_a_unique_and_a_typed_one_is_not() {
+fn a_bare_numeric_or_boolean_literal_is_refused_as_a_key_of_a_unique_and_one_with_a_dtype_is_not() {
     let keyed = |expression: Expression| {
         let call = Call::from_parts(
             "LazyFrame.unique",

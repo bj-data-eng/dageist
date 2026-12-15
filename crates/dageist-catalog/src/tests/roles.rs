@@ -119,7 +119,7 @@ fn only_the_operands_the_fill_the_row_count_the_power_the_divisors_and_the_share
 }
 
 #[test]
-fn a_parameter_that_holds_one_value_for_each_item_of_another_is_a_flag_or_a_choice() {
+fn a_parameter_that_holds_one_value_for_each_item_of_another_is_a_boolean_or_a_choice() {
     // The step editor draws such a parameter as a control at the end of the row of each item,
     // which has room for a Boolean or a choice and for no list of its own, and says that it does
     // not draw another argument kind. This keeps that unreachable: a parameter of another argument
@@ -332,7 +332,7 @@ fn only_the_parameters_polars_reads_as_one_value_say_how_they_must_be_given_it()
 }
 
 #[test]
-fn a_number_typed_in_is_neither_adapted_nor_kept_beside_the_peer_of_a_list_method() {
+fn a_numeric_literal_is_neither_adapted_nor_kept_beside_the_peer_of_a_list_method() {
     use crate::allowed::{Loose, operand_adapts, receiver_beside};
 
     // Polars gives a numeric literal the dtype of what a list method meets it with only where the

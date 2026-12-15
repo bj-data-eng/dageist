@@ -25,13 +25,13 @@ fn a_list_given_no_dtype_is_typed_by_its_first_element_that_is_not_null() {
 }
 
 #[test]
-fn a_whole_number_or_a_flag_after_a_number_with_a_fraction_is_one_with_a_fraction() {
+fn an_integer_or_a_boolean_after_a_float_is_a_float() {
     assert_eq!(typed(&[Float, Whole, Flag]), Ok(list_of(Dtype::Float64)));
     assert_eq!(typed(&[Whole, Flag]), Ok(list_of(Dtype::Int64)));
 }
 
 #[test]
-fn a_list_of_kinds_python_does_not_read_as_one_dtype_is_refused_by_the_rule_of_one_dtype() {
+fn a_list_of_types_python_does_not_infer_as_one_dtype_is_refused_by_the_rule_of_one_dtype() {
     for elements in [
         vec![Whole, Text],
         vec![Text, Whole],
@@ -62,7 +62,7 @@ fn a_list_given_the_dtype_of_one_value_is_refused_by_the_rule_of_a_list_dtype() 
 }
 
 #[test]
-fn elements_of_a_kind_the_dtype_does_not_read_are_refused_whatever_the_value() {
+fn elements_of_a_type_the_dtype_does_not_take_are_refused_whatever_the_value() {
     for (elements, dtype) in [
         (vec![Float], Dtype::Int8),
         (vec![Text], Dtype::Int64),
@@ -84,7 +84,7 @@ fn elements_of_a_kind_the_dtype_does_not_read_are_refused_whatever_the_value() {
 }
 
 #[test]
-fn elements_of_a_kind_the_dtype_reads_are_left_to_their_values() {
+fn elements_of_a_type_the_dtype_takes_are_left_to_their_values() {
     for (elements, dtype) in [
         (vec![Whole, Flag, Null], Dtype::Int8),
         (vec![Whole, Float, Flag], Dtype::Float32),
@@ -103,7 +103,7 @@ fn elements_of_a_kind_the_dtype_reads_are_left_to_their_values() {
 }
 
 #[test]
-fn a_text_beside_whole_numbers_or_flags_is_no_date_a_list_reads() {
+fn a_string_beside_integers_or_booleans_is_no_date_a_list_parses() {
     for dtype in [Dtype::Date, Dtype::Time] {
         for elements in [vec![Whole, Text], vec![Text, Flag], vec![Null, Text, Whole]] {
             assert_eq!(
@@ -116,7 +116,7 @@ fn a_text_beside_whole_numbers_or_flags_is_no_date_a_list_reads() {
 }
 
 #[test]
-fn a_null_among_kinds_python_cannot_read_makes_the_widest_the_dtype_and_names_the_first_it_refuses()
+fn a_null_among_types_python_cannot_infer_makes_the_widest_the_dtype_and_names_the_first_it_refuses()
  {
     // Python's words for each, as its constructor of a series says them without the value.
     for (elements, said) in [

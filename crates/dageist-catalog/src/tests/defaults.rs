@@ -14,7 +14,7 @@ fn text(value: &str) -> DefaultValue {
 }
 
 #[test]
-fn python_literals_are_read_as_python_writes_them() {
+fn python_literals_are_parsed_as_python_writes_them() {
     // Each case is Python's syntax for the value on the right, from the language reference.
     let cases = [
         ("None", DefaultValue::Unset),
@@ -56,14 +56,14 @@ fn python_literals_are_read_as_python_writes_them() {
 }
 
 #[test]
-fn the_constant_python_names_math_e_is_read_as_the_number_it_is() {
+fn the_constant_python_names_math_e_is_parsed_as_the_number_it_is() {
     // `math.e` is Euler's number, the default of the base of a logarithm; Rust's constant of
     // the same number is the independent value.
     assert_eq!(read("math.e"), DefaultValue::Float(std::f64::consts::E));
 }
 
 #[test]
-fn the_sentinel_no_default_is_read_as_a_parameter_that_is_not_given() {
+fn the_sentinel_no_default_is_parsed_as_a_parameter_that_is_not_given() {
     // Polars' signatures write `NO_DEFAULT` where `None` is a value that can be given, as the
     // `new` of a replacement is, and leave the parameter unset.
     assert_eq!(read("NO_DEFAULT"), DefaultValue::Unset);
@@ -71,7 +71,7 @@ fn the_sentinel_no_default_is_read_as_a_parameter_that_is_not_given() {
 }
 
 #[test]
-fn what_python_writes_otherwise_is_not_read_as_a_value() {
+fn what_python_writes_otherwise_is_not_parsed_as_a_value() {
     let others = [
         // Names, attributes and calls.
         "DEFAULT_QUERY_OPT_FLAGS",
@@ -136,7 +136,7 @@ fn a_required_parameter_has_the_default_of_none_given() {
 }
 
 #[test]
-fn every_default_the_catalogue_writes_is_read_as_the_value_its_kind_holds() {
+fn every_default_the_catalogue_writes_is_parsed_as_the_value_its_argument_kind_holds() {
     for entry in entries() {
         for parameter in entry.parameters() {
             let context = format!("{} {}", entry.id().as_str(), parameter.name());

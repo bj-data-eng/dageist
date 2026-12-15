@@ -22,7 +22,7 @@ fn over(id: &'static str, value: Value) -> Option<LimitExceeded> {
 }
 
 #[test]
-fn a_width_typed_in_past_what_polars_writes_is_held_and_the_edge_and_below_it_are_not() {
+fn a_literal_width_above_what_polars_writes_is_held_and_the_edge_and_below_it_are_not() {
     let most = i64::try_from(Limit::ZfillCharacters.maximum()).unwrap();
     assert_eq!(over("Expr.str.zfill", typed(most)), None);
     assert_eq!(over("Expr.str.zfill", typed(0)), None);
@@ -38,7 +38,7 @@ fn a_width_typed_in_past_what_polars_writes_is_held_and_the_edge_and_below_it_ar
 }
 
 #[test]
-fn a_width_typed_in_that_a_dtype_casts_is_not_read_as_the_number_it_was_written_as() {
+fn a_literal_width_with_an_explicit_dtype_is_not_taken_as_the_number_it_was_written_as() {
     // Given `Boolean`, a literal of 70000 is `true`, and given `Int8` it is refused when it is built.
     let given = |dtype: Dtype| {
         let dtype = DocumentDtype::new(dtype, TimeZonePolicy::Validate).expect("a dtype");
