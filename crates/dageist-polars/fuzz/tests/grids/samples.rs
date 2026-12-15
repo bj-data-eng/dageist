@@ -1491,6 +1491,63 @@ fn the_count_of_a_sample_is_what_polars_says_beside_a_column_a_cut_and_another_s
     grid_of(counts_cells()).assert_agree(&known_of_the_counts(), 864);
 }
 
+/// How many cells of `verdicts` Polars refuses only for a sample larger than what it follows, which
+/// a count literal fixes: those of the method `Expr.sample` that `named` says, and no other, so that
+/// a count the rows decide (the length of the table, the first value of a column, a sum) is not one.
+fn cells_where_a_count_literal_is_beyond_what_a_sample_follows(
+    verdicts: &Verdicts<Outcome>,
+    named: impl Fn(&dageist_fuzz::grid::Cell<Outcome>) -> bool,
+) -> usize {
+    use dageist_fuzz::grid::Outcome as _;
+    verdicts
+        .listed()
+        .filter(|cell| {
+            cell.outcome.kind() == Kind::PolarsRefusesOnly
+                && cell.outcome.said().contains(POPULATION)
+                && cell.label("method") == Some(SAMPLE)
+                && named(cell)
+        })
+        .count()
+}
+
+#[test]
+fn the_line_of_a_count_the_arguments_fix_names_only_the_cells_of_a_count_literal_without_replacement()
+ {
+    let line_of = |known: &[Known<Kind>], verdicts: &Verdicts<Outcome>| {
+        verdicts
+            .tally(known)
+            .known
+            .into_iter()
+            .find(|line| line.reason.ends_with("(#461)"))
+            .expect("the line of #461")
+            .cells
+    };
+    let literals = ["n=2", "n=4"].into_iter().flat_map(|label| {
+        [", with_replacement not set", ", with_replacement false"]
+            .map(|flag| format!("{label}{flag}"))
+    });
+    let literals: Vec<String> = literals.collect();
+    let forms = grid_of(forms_cells());
+    let expected = cells_where_a_count_literal_is_beyond_what_a_sample_follows(&forms, |cell| {
+        cell.label("receiver").is_some_and(|receiver| {
+            [" one value", " the first row", " a literal"]
+                .iter()
+                .any(|word| receiver.contains(word))
+        }) && cell
+            .label("given")
+            .is_some_and(|given| literals.iter().any(|label| label == given))
+    });
+    assert!(expected > 0);
+    assert_eq!(line_of(&known_of_the_forms(), &forms), expected);
+    let places = grid_of(places_cells());
+    let expected = cells_where_a_count_literal_is_beyond_what_a_sample_follows(&places, |cell| {
+        matches!(cell.label("form"), Some("one value" | "the first row"))
+            && cell.label("call") == Some("sample(2)")
+    });
+    assert!(expected > 0);
+    assert_eq!(line_of(&known_of_the_places(), &places), expected);
+}
+
 #[test]
 fn the_entries_and_the_rule_of_the_grids_are_in_the_catalogue() {
     for id in [SAMPLE, LIST_SAMPLE] {
