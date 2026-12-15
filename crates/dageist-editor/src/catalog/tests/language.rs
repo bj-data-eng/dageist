@@ -584,15 +584,24 @@ const PARAPHRASED_WORDS: [&str; 5] = ["moment", "text", "place", "flag", "chain"
 enum Part {
     /// The frame and group-by classes: `LazyFrame`, `LazyGroupBy` and any other (#475).
     Frames,
+    /// The `Expr` methods outside a namespace whose family is `rows`, `cumulative`, `rolling` or
+    /// `window` (#476).
+    RowMethods,
 }
 
 /// The part that holds an entry, or `None` while its part's hints are not yet held.
 fn part(entry: &Entry) -> Option<Part> {
-    let (owner, _) = entry.id().as_str().split_once('.').expect("an owner");
+    let (owner, method) = entry.id().as_str().split_once('.').expect("an owner");
     if owner.ends_with("Frame") || owner.ends_with("GroupBy") {
         return Some(Part::Frames);
     }
-    None
+    let in_a_namespace = method.contains('.');
+    match (owner, in_a_namespace, entry.family()) {
+        ("Expr", false, Family::Rows | Family::Cumulative | Family::Rolling | Family::Window) => {
+            Some(Part::RowMethods)
+        }
+        _ => None,
+    }
 }
 
 /// The lowercase words of a string, split at everything but a letter, a digit or `_`, so that a
@@ -711,6 +720,14 @@ fn a_hint_that_holds_a_paraphrase_or_repeats_its_name_is_caught() {
 fn the_hints_of_the_frame_steps_are_in_standard_terms() {
     assert_eq!(
         hints_out_of_standard_terms(english(), Part::Frames),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn the_hints_of_the_row_cumulative_rolling_and_window_methods_are_in_standard_terms() {
+    assert_eq!(
+        hints_out_of_standard_terms(english(), Part::RowMethods),
         Vec::<String>::new()
     );
 }
