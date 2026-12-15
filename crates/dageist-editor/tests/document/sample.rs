@@ -185,6 +185,24 @@ fn the_count_of_a_sample_meets_the_count_of_a_cut_and_of_another_sample_where_it
             .as_deref(),
         Some("values-meet-in-count")
     );
+    // The count is exact: a sample of one value of the first value of a column is one value, which
+    // meets the column beside it.
+    let of_the_first = |count: i64| {
+        chain(
+            column("n"),
+            vec![
+                call("Expr.first", json!({})),
+                call("Expr.sample", json!({ "n": whole(count) })),
+            ],
+        )
+    };
+    assert_eq!(
+        the_rule_of(&walked(vec![
+            of_the_first(1),
+            chain(column("n"), Vec::new())
+        ])),
+        None
+    );
     // A sample of two values beside the column that it samples is not as many as its rows.
     assert_eq!(
         the_rule_of(&walked(vec![two(), chain(column("n"), Vec::new())]))
