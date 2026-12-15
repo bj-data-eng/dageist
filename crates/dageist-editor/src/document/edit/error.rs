@@ -195,16 +195,19 @@ impl fmt::Display for EditProblem {
                     "`{entry}` takes no expression to pass the expression to"
                 )
             }
+            // Raised for an entry given to make a group, and for an item that is to be ungrouped
+            // or swapped: the words are true of both.
             Self::NotAGroup { entry: Some(entry) } => {
                 write!(
                     formatter,
-                    "`{entry}` does not combine predicates: use `polars.any_horizontal` or \
-                     `polars.all_horizontal`"
+                    "a group of predicates is a `polars.any_horizontal` or \
+                     `polars.all_horizontal` call with no methods after it; the group given is \
+                     of `{entry}`"
                 )
             }
             Self::NotAGroup { entry: None } => formatter.write_str(
-                "an expression that starts with no function does not combine predicates: use \
-                 `polars.any_horizontal` or `polars.all_horizontal`",
+                "a group of predicates is a `polars.any_horizontal` or `polars.all_horizontal` \
+                 call with no methods after it; the item given is not a call",
             ),
             Self::NotACondition { entry: Some(entry) } => {
                 write!(

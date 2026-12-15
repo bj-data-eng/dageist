@@ -10,7 +10,7 @@
 
 use crate::allowed::{self, OfferPlace};
 use crate::catalog::{self, Setting, StepFrame, StepStart};
-use dageist_catalog::{Entry, Kind, Parameter, ParameterDefault, Shape};
+use dageist_catalog::{Entry, Kind, KindName, Parameter, ParameterDefault, Shape};
 use dageist_engine_contract::BuildError;
 use dageist_engine_contract::polars::QuestionContext;
 
@@ -73,10 +73,10 @@ fn value_of(
             other,
         } => {
             let Some(Value::Expression(field)) = value_of(field, parameter, ANY_EXPRESSION)? else {
-                return Err(wrong_kind(parameter, "an expression"));
+                return Err(wrong_kind(parameter, KindName::Expression.name()));
             };
             let other = value_of(other, parameter, ANY_EXPRESSION)?
-                .ok_or_else(|| wrong_kind(parameter, "an expression"))?;
+                .ok_or_else(|| wrong_kind(parameter, KindName::Expression.name()))?;
             let link = checked_call(function(entry)?, [("other", other)])?;
             let mut links = field.links().to_vec();
             links.push(link);
@@ -95,7 +95,7 @@ fn value_of(
             let (key_kind, value_kind) = match kind {
                 Kind::Pairs(key_kind, value_kind) => (key_kind, value_kind),
                 Kind::ColumnDtypes => (&Kind::Column, &Kind::Dtype),
-                _ => return Err(wrong_kind(parameter, "pairs")),
+                _ => return Err(wrong_kind(parameter, KindName::Dict.name())),
             };
             let mut entries = Vec::with_capacity(pairs.len());
             for (key, value) in pairs {
@@ -219,7 +219,7 @@ fn call_of(entry: &'static Entry, settings: &[(&'static str, Setting)]) -> Resul
 pub(super) fn started_test() -> Result<Value, Fault> {
     value_of(&Setting::started_test(), "predicates", ANY_EXPRESSION)
         .map_err(Fault::refused)?
-        .ok_or_else(|| Fault::refused(wrong_kind("predicates", "an expression")))
+        .ok_or_else(|| Fault::refused(wrong_kind("predicates", KindName::Expression.name())))
 }
 
 /// What an argument that is an expression still to be picked is for

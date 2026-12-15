@@ -144,9 +144,9 @@ impl fmt::Display for Unread {
         match self {
             Self::NotANumber => formatter.write_str("not an integer or float"),
             Self::LeadingZero => {
-                formatter.write_str("an integer is written without a leading zero")
+                formatter.write_str("a number literal is written without a leading zero")
             }
-            Self::OutOfRange => formatter.write_str("the float is out of range for `Float64`"),
+            Self::OutOfRange => formatter.write_str("the literal is out of range for `Float64`"),
             Self::NotAWholeNumber => formatter.write_str("not an integer"),
             Self::TooLargeForAWholeNumber => formatter
                 .write_str("the integer is too large to be held exactly; write it as a float"),

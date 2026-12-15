@@ -6,7 +6,7 @@
 //! refuses and a condition whose links are out of order. Each refusal names
 //! its place down to the link of an expression.
 
-use dageist_catalog::entry;
+use dageist_catalog::{KindName, entry};
 
 use super::VERSION;
 use super::error::{CallPosition, Cause, DocumentRefusal, ReadError, Segment};
@@ -199,17 +199,11 @@ fn read_value(json: &Json, policy: TimeZonePolicy) -> Result<Value, DocumentRefu
         "field" => Value::Field(string("field", inner)?.to_owned()),
         "integer" => match inner {
             Json::Number(Number::Integer(number)) => Value::Integer(*number),
-            other => return Err(shape("integer", "an integer", other)),
+            other => return Err(shape("integer", KindName::Integer.name(), other)),
         },
         "float" => match inner {
             Json::Number(Number::Float(number)) => Value::Float(*number),
-            other => {
-                return Err(shape(
-                    "float",
-                    "a number written with a fraction or an exponent",
-                    other,
-                ));
-            }
+            other => return Err(shape("float", KindName::Float.name(), other)),
         },
         "string" => Value::String(string("string", inner)?.to_owned()),
         "flag" => match inner {

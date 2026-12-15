@@ -206,11 +206,11 @@ fn the_words_that_say_why_a_text_is_not_read_are_those_a_person_reads() {
         (Unread::NotANumber, "not an integer or float"),
         (
             Unread::LeadingZero,
-            "an integer is written without a leading zero",
+            "a number literal is written without a leading zero",
         ),
         (
             Unread::OutOfRange,
-            "the float is out of range for `Float64`",
+            "the literal is out of range for `Float64`",
         ),
         (Unread::NotAWholeNumber, "not an integer"),
         (

@@ -8,6 +8,8 @@
 use std::collections::HashSet;
 use std::fmt;
 
+use dageist_catalog::KindName;
+
 use super::MAX_NESTING;
 
 /// One JSON number, as its text says it is.
@@ -39,7 +41,9 @@ impl Json {
         match self {
             Self::Null => "null",
             Self::Bool(_) => "true or false",
-            Self::Number(_) => "a number",
+            Self::Number(Number::Integer(_)) => KindName::Integer.name(),
+            Self::Number(Number::Float(_)) => KindName::Float.name(),
+            Self::Number(Number::Large(_)) => "an integer out of range for `Int64`",
             Self::String(_) => "a string",
             Self::Array(_) => "an array",
             Self::Object(_) => "an object",

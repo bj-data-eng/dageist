@@ -37,9 +37,16 @@ pub(super) fn by_structure(entry: &'static Entry, place: &OfferPlace) -> Option<
             )));
         }
         (Applies::Expression, After::Condition(state)) => {
+            // After `when` only `then` may come next; after `then`, a further `when` or the
+            // `otherwise` that finishes the condition.
+            let next = match state {
+                ConditionState::When | ConditionState::ChainedWhen => "write `then` first",
+                ConditionState::Then | ConditionState::ChainedThen => {
+                    "continue with `when`, or finish the condition with `otherwise`, first"
+                }
+            };
             return Some(Refusal::structure(format!(
-                "`{id}` cannot follow {}: continue the condition, or finish it with `otherwise`, \
-                 first",
+                "`{id}` cannot follow {}: {next}",
                 state.name()
             )));
         }
