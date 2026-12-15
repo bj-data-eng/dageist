@@ -142,8 +142,8 @@ document and shows what the engine reports of it: previews, dtypes and refusals
 are the engine's, and the view formats no value.
 
 A step document is configuration, kept in a workspace's git history, and holds
-no data: no sample values, expected results or cached rows. A short list typed
-into a step, such as the values of an `is_in`, is configuration; a reference
+no data: no sample values, expected results or cached rows. A short list literal
+in a step, such as the values of an `is_in`, is configuration; a reference
 table is a node connected to the step. Sample data stays out of code as well:
 code added to a crate or the view holds no sample's names, rows or steps, which
 belong in a sample workspace such as `samples/orders/` or in a test's corpus;
@@ -195,7 +195,7 @@ Source remains authoritative; never hand-edit generated artifacts.
 | `ui/packages/host/fixtures/{node-inputs,node-document,step-report,step-report-refused,step-report-incomplete,step-report-variants,step-rows,vocabulary}.json` | the host's node commands' views, written by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-step-report-snapshots) |
 | `ui/packages/host/fixtures/graph.json` | the host's graph view of the timing corpus, `crates/dageist-test-support/corpus/timing`, written by its snapshot test; [refresh procedure](docs/how-to.md#refresh-the-graph-snapshot) |
 | `ui/packages/host/fixtures/{edit-edited,edit-refused}.json` | the host's answers to a list of edits that was made and to a list whose second edit the engine refused, written by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-edit-snapshots) |
-| `ui/packages/host/fixtures/{offers-start,offers-value,offers-condition,fits-start,fits-argument,typed-expression,typed-start-and-argument,typed-whole,typed-date,typed-unread,typed-flag,typed-list,typed-list-unread,typed-sample-values,options,step-starts,wraps-value,wraps-start,offers-grid}.json` | the host's offers commands' views, the typed text it reads back, the steps that can be added to a table, the functions that can take the expression so far as their first argument, and the grid of every call in every context, after every state of the expression so far, from which the view lists what it cannot offer, written by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-offers-snapshots) |
+| `ui/packages/host/fixtures/{offers-start,offers-value,offers-condition,fits-start,fits-argument,typed-expression,typed-start-and-argument,typed-whole,typed-date,typed-unread,typed-flag,typed-list,typed-list-unread,typed-sample-values,options,step-starts,wraps-value,wraps-start,offers-grid}.json` | the host's offers commands' views, the literals and expressions, with their dtypes, that it reads from the text entered for a parameter, the steps that can be added to a table, the functions that can take the expression so far in a parameter, and the grid of every call in every context, after every state of the expression so far, from which the view lists what it cannot offer, written by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-offers-snapshots) |
 | `ui/packages/host/fixtures/memory.json` | the host's views of the machine's and the engine worker's memory, written from readings its snapshot test builds by hand; [refresh procedure](docs/how-to.md#refresh-the-memory-snapshot) |
 | `ui/packages/host/fixtures/census.json` | the host's census of every variant the step editor has to handle, written from the Rust types by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-census-snapshot) |
 | `ui/packages/host/fixtures/corpus-{starts,methods,parameters,steps,refused}.json` | the corpus of step documents the engine made by its own edits, each with the report the host gives it, written by the host's snapshot test; [refresh procedure](docs/how-to.md#refresh-the-corpus-snapshot) |
@@ -271,15 +271,16 @@ leaves out.
   Polars does not evaluate is stricter by design, not a gap to close;
   [the explanation](docs/explanation.md#what-the-tables-are-checked-against)
   gives the rule. Where Polars panics in some contexts on a form it is meant to
-  refuse, the walk may require the safe typed form everywhere, and a grid
-  names it with a `Known` line.
-- **The walk models what Polars is meant to accept, not its bugs.** An expression
-  Polars is meant to accept is allowed, even where it panics whatever its
-  values: the worker reports "Polars panicked", and the grid names the cells
-  with a `Known` line as a Polars bug candidate. An expression Polars is meant to
-  refuse but panics on instead, such as a string given as an offset, is refused
-  by a rule. Polars' documentation and typing, the same expression in another context
-  or engine, and upstream's answer show what it is meant to accept.
+  refuse, the walk may require the safe form everywhere, such as a literal
+  with an explicit dtype, and a grid names it with a `Known` line.
+- **The walk models what Polars is meant to accept, not its bugs.** An
+  expression Polars is meant to accept is allowed, even where it panics
+  whatever its values: the worker reports "Polars panicked", and the grid
+  names the cells with a `Known` line as a Polars bug candidate. An
+  expression Polars is meant to refuse but panics on instead, such as a
+  string given as an offset, is refused by a rule. Polars' documentation and
+  typing, the same expression in another context or engine, and upstream's
+  answer show what it is meant to accept.
 
 ## Command Inventory
 
