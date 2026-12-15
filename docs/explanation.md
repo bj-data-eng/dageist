@@ -3257,7 +3257,7 @@ searched, so that the row under the pointer does not move when a row is ticked.
 ### What The Editor Cannot Express
 
 The step editor splits what it can do from how it draws it. These decisions
-about a piece of an expression are pure functions in
+about a part of an expression are pure functions in
 [ui/packages/steps/src/model/](../ui/packages/steps/src/model/words.ts), and the
 components in `ui/packages/steps/src/`, `Chain.tsx`, `Values.tsx`,
 `Parameters.tsx`, `StepRow.tsx` and `StepList.tsx`, call them and draw the
@@ -3265,13 +3265,13 @@ result:
 
 | Decision | Function the components call |
 | --- | --- |
-| Which groups of offers a word's list holds, and the connected inputs it offers; the word a chain starts from lists the typed values too where it starts from a number or text typed in, so that the value is retyped where it stands and its methods stay | `listsOf`, `listsChainRow`, `startWordOf`, `OFFERED_INPUTS` in [model/words.ts](../ui/packages/steps/src/model/words.ts), through `listedGroups`, which takes one function for each group a kind of word may list, so a group a drawing does not make fails to compile; `listsOf` takes its groups from `GROUPS_OF_WORD`, the table `listedGroups` is made from, and leaves out only the options of a name with none and the functions of a value outside the document |
-| Whether a method can be added after a piece, or the piece taken away | `actionsOf`, `noAddition` in `model/words.ts`; a component that draws no adding for a piece stops compiling when the model gives that piece one |
-| How a value is drawn: as one word, as one word that a method can follow, as a chain, or as the lines of a condition; a connected input or a number or text typed in is drawn as a word a method can follow where it stands in the document, and as a word with its methods after it where it has some | `valueDrawing`, `chainBodyOf`, `lineDrawing` in `model/words.ts` |
-| Which control a parameter gets, and which parameters of a method are options | `controlOf`, `oneControlOf`, `startsWithEngineWord`, `methodOptionParameters` in [model/controls.ts](../ui/packages/steps/src/model/controls.ts); the name of a field of a struct gets the control `field`, which offers the fields the walk reports for the place the method stands at (`fields` of each walked expression, one for each of its places), each with its dtype, and none where the walk does not know them |
+| Which groups of offers a word's list holds, and the connected inputs it offers; the word an expression begins with lists the literals too where it begins with a numeric or string literal, so that the literal is entered again where it stands and its methods stay | `listsOf`, `listsChainRow`, `startWordOf`, `OFFERED_INPUTS` in [model/words.ts](../ui/packages/steps/src/model/words.ts), through `listedGroups`, which takes one function for each group a kind of word may list, so a group a drawing does not make fails to compile; `listsOf` takes its groups from `GROUPS_OF_WORD`, the table `listedGroups` is made from, and leaves out only the options of a name with none and the functions of a value outside the document |
+| Whether a method can be added after a part, or the part taken away | `actionsOf`, `noAddition` in `model/words.ts`; a component that draws no adding for a part stops compiling when the model gives that part one |
+| How a value is drawn: as one word, as one word that a method can follow, as an expression, or as the lines of a condition; a connected input or a numeric or string literal is drawn as a word a method can follow where it stands in the document, and as a word with its methods after it where it has some | `valueDrawing`, `chainBodyOf`, `lineDrawing` in `model/words.ts` |
+| Which control a parameter gets, and which parameters of a method are options | `controlOf`, `oneControlOf`, `startsWithEngineWord`, `methodOptionParameters` in [model/controls.ts](../ui/packages/steps/src/model/controls.ts); the name of a field of a struct gets the control `field`, which offers the fields the walk reports for the location the method stands at (`fields` of each walked expression, one for each of its locations), each with its dtype, and none where the walk does not know them |
 | Which parameters a step's head draws, and so which are options | `HEAD`, which the head reads for the names of its parameters, in [model/catalogue.ts](../ui/packages/steps/src/model/catalogue.ts); `HeadName` is the type of those names, a step parameter is drawn by one, and `CONDITION_TESTS`, which a `when` reads for its predicates, is the name `HEAD` gives a filter's |
-| Which functions a chain starts from besides a field and a typed value, and their order: every function the catalogue gives to start an expression and `when`, as the engine allows or refuses each at the place, `when` first and then by the catalogue's words; the view keeps no list of which | `startOffers`, `orderedStarts` in [model/offers.ts](../ui/packages/steps/src/model/offers.ts), which the start list reads through `startFunctions` |
-| How a function that starts a chain is laid out: which of its parameters are a list of values, one chain to a line, which are named parts that wait to be picked, which are options that follow its name or stand on a line of their own once given, and what opens when it is picked; a parameter the catalogue does not offer is never drawn | `startLayoutOf`, `placeOfPart`, `valuesOf`, `valueLabels`, `openingOf` in [model/starts.ts](../ui/packages/steps/src/model/starts.ts), drawn by [Starts.tsx](../ui/packages/steps/src/Starts.tsx) |
+| Which functions an expression begins with besides a column and a literal, and their order: every top-level function the catalogue gives and `when`, as the engine allows or refuses each at the location, `when` first and then by the catalogue's words; the view keeps no list of which | `startOffers`, `orderedStarts` in [model/offers.ts](../ui/packages/steps/src/model/offers.ts), which the list of first calls reads through `startFunctions` |
+| How a top-level function is laid out: which of its parameters are a list of values, one expression to a line, which are named parts that wait to be picked, which are options that follow its name or stand on a line of their own once given, and what opens when it is picked; a parameter the catalogue does not offer is never drawn | `startLayoutOf`, `placeOfPart`, `valuesOf`, `valueLabels`, `openingOf` in [model/starts.ts](../ui/packages/steps/src/model/starts.ts), drawn by [Starts.tsx](../ui/packages/steps/src/Starts.tsx) |
 | What a step's report and its rows say, beside its row and at its end | `sayingOf`, `rowEndOf`, `rowsFailure` in [model/report.ts](../ui/packages/steps/src/model/report.ts) |
 
 What stays in the components is the arrangement: placement, folding to the room
@@ -3281,55 +3281,58 @@ Some of what the grid test asks is a statement that no component calls, and the
 documentation says so rather than pretend otherwise. It is kept with the test, in
 `ui/packages/steps/test-support/places.ts`, built from the functions above:
 
-- Which words stand at a place. The components compose their words by their
-  structure, so the test states what that structure puts at each place: a value
-  slot where a step's head or an option draws a parameter that holds an
-  expression, the word a chain starts from with it, the argument of a method
+- Which words stand at a location. The components compose their words by their
+  structure, so the test states what that structure puts at each location: a
+  value slot where a step's head or an option draws a parameter that holds an
+  expression, the first word of the expression with it, the argument of a method
   where the position that holds the expression is held by an argument, which the
   catalogue's parameter settings say, and after a value a list that adds a
   method and the name of a method. A component that moves a word is not caught.
 - Which group of a list an entry is picked from. A method comes from the methods,
-  `when` and every other function that starts a chain from the functions, a field from the fields and a typed
-  value from the typed values, and `then` and `otherwise` come with `when`. The
-  field, the typed value, `then` and `otherwise` are named by the constants the
-  reading of a document uses; that `col` is picked as a field and `lit` as a
-  typed value is not checked. Every other function is picked from the
+  `when` and every other top-level function from the functions, a column from
+  the columns and a literal from the literals, and `then` and `otherwise` come
+  with `when`. The column, the literal, `then` and `otherwise` are named by the
+  constants the reading of a document uses; that `col` is picked as a column and
+  `lit` as a literal is not checked. Every other function is picked from the
   functions, which `startOffers` lists from the catalogue and not from a list
   of the view's.
-- Which parameters of the field, the typed value and `when` the editor sets,
+- Which parameters of the column, the literal and `when` the editor sets,
   `SET_BY_THE_ENTRY` in `model/controls.ts`: the drawings of those three entries
   are not checked against it.
 
 What the editor has no way to draw is written once, in
 [model/limits.ts](../ui/packages/steps/src/model/limits.ts), as declared
 gaps. Each gap names what it covers, an entry the editor cannot pick or make, a
-place no word of the editor stands at, a kind of start after which it cannot add
-a method, a parameter it does not set, a kind of parameter that has no drawing,
-a step no list adds, a parameter of a step that is neither drawn in its head nor
-offered as an option, an expression the walk gives no context, or a kind of
-value a document holds typed in that the host cannot read, and it says why. A list
-shows an entry that is declared as disabled with the reason, where it lists the
+location no word of the editor stands at, a kind of first call after which it
+cannot add a method, a parameter it does not set, a kind of parameter that has
+no drawing, a step no list adds, a parameter of a step that is neither drawn in
+its head nor offered as an option, an expression the walk gives no context, or a
+kind of literal a document holds that the host cannot read, and it says why. A
+list shows an entry that is declared as disabled with the reason, where it lists
+the
 entry.
 
 Four view tests hold the editor against what the engine and the host allow, and three of them hold the list of
 gaps. The
-host writes the grid of every call the engine allows at every place of every kind,
-`ui/packages/host/fixtures/offers-grid.json`: 45 contexts, each with nothing, 67
-classes of dtype in 3 shapes and 4 states of a condition. The grid test,
-`model/grid.test.ts`, runs the functions above over every cell of it and checks
-three things. For each cell, that each start that leads to it can have a method
-added after it. A start is a field, a connected value, a connected list, a typed
-whole number, number, text or flag, or a function that starts a chain; a field leads
-to the places of many values, a connected list to those of a count of values, which are
-a list's own, a connected value and a typed value to those of one, a typed value to the
-classes of dtype the host's readings give it, and a function to every place of a value, because what a function gives
-is the engine's to say. For each cell, that each entry the engine allows there
-can be picked or made, and has a row in the list the editor builds from the
-engine's answer. And for each entry, that each of its parameters and options gets
-a control. The same test asks of each position of a context whether some word
-draws it. It does not check a start and an entry together: a start that cannot
-have a method added is one gap, however many entries the engine allows after it.
-What the test finds is compared with the declared gaps, and the comparison
+host writes the grid of every call the engine allows at every location of every
+kind, `ui/packages/host/fixtures/offers-grid.json`: 45 contexts, each with
+nothing, 67 classes of dtype in 3 shapes and 4 states of a condition. The grid
+test, `model/grid.test.ts`, runs the functions above over every cell of it and
+checks three things. For each cell, that each first call that leads to it can
+have a method added after it. A first call is a column, a connected value, a
+connected list, an integer, float, string or Boolean literal, or a top-level
+function; a column leads to the locations of many values, a connected list to
+those of a count of values, which are a list's own, a connected value and a
+literal to those of one, a literal to the classes of dtype the host's readings
+give it, and a function to every location of a value, because what a function
+gives is the engine's to say. For each cell, that each entry the engine allows
+there can be picked or made, and has a row in the list the editor builds from
+the engine's answer. And for each entry, that each of its parameters and options
+gets a control. The same test asks of each position of a context whether some
+word draws it. It does not check a first call and an entry together: a first
+call that cannot have a method added is one gap, however many entries the engine
+allows after it. What the test finds is compared with the declared gaps, and the
+comparison
 fails both ways: on a gap that is found and not declared, and on a gap that is
 declared and no longer one, so a gap that is drawn is taken off the list with
 the change that draws it. A second test, `model/states.test.ts`, takes
@@ -3353,16 +3356,16 @@ the census is the word it serializes for the variant; the few words that are
 written by a `match` are held against the host's snapshots by the host's tests.
 The census holds:
 
-- 50 starts: a field, a connected value, a connected list, nothing picked yet, a
-  number, text or flag typed in, and each function that starts a chain, `when`
-  and `element` among them; and the 5 kinds of typed value a document holds as
-  the value of `lit`, each with its class of dtype and whether the host reads
-  typed text as one, and the 20 ways a slot reads a text typed into it.
+- 50 first calls: a column, a connected value, a connected list, nothing picked
+  yet, a numeric, string or Boolean literal, and each top-level function, `when`
+  and `element` among them; and the 5 kinds of literal a document holds as the
+  value of `lit`, each with its class of dtype and whether the host reads an
+  entered string as one, and the 20 ways a slot reads a string entered into it.
 - The 13 kinds of parameter, among them the name of a field, the 6 types of literal, the 3 shapes, the 25 forms
   of kind and shape the catalogue's parameters have, and the 2 kinds that are set
-  as options, a flag and a choice.
-- The 67 classes of dtype, the 3 shapes of a value, the 3 kinds of place and the
-  4 states of a condition.
+  as options, a Boolean and a choice.
+- The 67 classes of dtype, the 3 shapes of a value, the 3 kinds of location and
+  the 4 states of a condition.
 - The 5 causes of a refusal, the 3 sources it comes from, its 3 stages and the
   94 rules the engine holds that Polars does not, each with what it says.
 - The 4 outcomes of a step, the 4 states of its rows, which are not counted, not
@@ -3372,25 +3375,26 @@ The census holds:
   that was not run. A step Polars accepts is not reached only after a step that
   failed on the rows.
 - The 3 kinds of input a node is connected to, the 3 places they come from and
-  the 2 kinds of cell the rows show, text and null.
+  the 2 kinds of cell the rows show, a string and a null.
 - The families the view decodes and decides on: the 2 changes of a column, the 5
   resolutions of an expression, the 8 defaults and 11 settings of a parameter, the
   2 answers to an edit, the 13 kinds of refusal of an edit and the 10 things, 16
-  kinds of value and 11 needs a place can name.
+  kinds of value and 11 needs a location can name.
 
 The test decodes the census with the host package's decoders, and for each variant
 asks the model's functions whether the editor has a plan for it. Each start must
 be one the grid test runs. Each kind and form of parameter, and each kind of
-option, must get a control from `model/controls.ts`. Each class, shape and kind of
-place must be a place of the grid. Each cause, source, stage, rule, outcome and
-state must have words from `model/report.ts`, built into a report the host's
-decoders read, so that a word the decoders do not know fails there. Each kind of
-input and cell must have a way to be shown. Each change, resolution, default,
-setting, answer and kind of refusal is built into a value the host's decoders read
-and put through the model's function that decides on it: `isChanged`, `pairsJoiner`,
-`defaultWordOf` and `handlingOf`. What a document holds typed in is put through
-`shownOf`, which says how it is shown. A variant with no plan fails the
-test, with its words, until the editor draws it or `limits.ts` declares it with
+option, must get a control from `model/controls.ts`. Each class, shape and kind
+of location must be a location of the grid. Each cause, source, stage, rule,
+outcome and state must have words from `model/report.ts`, built into a report
+the host's decoders read, so that a word the decoders do not know fails there.
+Each kind of input and cell must have a way to be shown. Each change,
+resolution, default, setting, answer and kind of refusal is built into a value
+the host's decoders read and put through the model's function that decides on
+it: `isChanged`, `pairsJoiner`, `defaultWordOf` and `handlingOf`. A literal a
+document holds is put through `shownOf`, which says how it is shown. A variant
+with no plan fails the test, with its words, until the editor draws it or
+`limits.ts` declares it with
 its reason, and a gap declared and no longer shown fails it too. A change that
 adds a variant to the host or the engine therefore changes the census, and the
 view's tests tell what is left to draw.
@@ -3402,9 +3406,9 @@ Today the declared gaps are these:
 
 - A further case of a condition, which the editor draws as a `when` after
   `otherwise`, in the 38 contexts where the engine allows one.
-- The parameters of a start or a condition that it does not set: `col`'s further
-  names, `lit`'s dtype and its object flag, and the keyword constraints of a
-  condition.
+- The parameters of a first call or a condition that it does not set: `col`'s
+  further names, `lit`'s dtype and its `allow_object`, and the keyword
+  constraints of a condition.
 - The thirty-seven steps no list adds: the list holds the eight the editor has heads
   for, `with_columns`, `filter`, `sort`, `group_by`, `select`, `rename`, `join` and `pivot`,
   and `bottom_k`, `cast`, `clear`, `count`, `drop`, `drop_nans`, `drop_nulls`, `explode`, `fill_nan`, `fill_null`, `first`,
@@ -3414,29 +3418,31 @@ Today the declared gaps are these:
   by their parameters alone, so a document may hold one and nothing adds it
   ([#137](https://github.com/bj-data-eng/dageist/issues/137)).
 - The parameters of a step that its head does not draw and its options do not
-  offer: a sort's `more_by`, because the fields to order by are one list, and a
+  offer: a sort's `more_by`, because the columns to order by are one list, and a
   join's `on`, because the keys of the two tables are one list each
   ([#137](https://github.com/bj-data-eng/dageist/issues/137)).
 - The value of a keyword constraint of a filter, which the engine walks and names no position
   for, so the editor cannot ask what may stand there
   ([#179](https://github.com/bj-data-eng/dageist/issues/179)).
-- The dtypes of a chain that gives several columns, which the editor does not show:
-  it shows the dtype after a chain only where it is one column, and waits for the engine to
-  report them ([#419](https://github.com/bj-data-eng/dageist/issues/419)).
+- The dtypes of an expression that gives several columns, which the editor does not show:
+  it shows the dtype after an expression only where it is one column, and waits for the
+  engine to report them ([#419](https://github.com/bj-data-eng/dageist/issues/419)).
 
-A document holds a number, text, a flag or a list of them as the value of `lit` and no other value
-typed in: a date, a time, a moment or a length of time is not a literal a document
-holds, and the engine allows none as a start. A date is read from typed text as
-the text of the day, with the class `Date`, and a duration as text with no class,
-each in a slot that takes one as an argument, not at the start of an expression;
-the census lists those readings, and each gets the control of its slot.
+A document holds a number, a string, a Boolean or a list of them as the value of
+`lit` and no other literal: a `Date`, a `Time`, a `Datetime` or a `Duration` is
+not a literal a document holds, and the engine allows none as a first call. A
+date is read from an entered string as the string of the day, with the class
+`Date`, and a duration as a string with no class, each in a slot that takes one
+as an argument, not as the first call of an expression; the census lists those
+readings, and each gets the control of its slot.
 
 ### The Corpus Of Step Documents
 
-The grid test takes a piece at a time: an entry at a place, a start, a parameter. A
-document is those pieces put together, and what the engine puts together is what a
-person has built, so the host also writes a corpus of documents, each with the
-report it gives of it, and the view rebuilds every piece of every one.
+The grid test takes a part at a time: an entry at a location, a first call, a
+parameter. A document is those parts put together, and what the engine puts
+together is what a person has built, so the host also writes a corpus of
+documents, each with the report it gives of it, and the view rebuilds every part
+of every one.
 
 **What it holds.** The corpus is five files of
 `ui/packages/host/fixtures/`, `corpus-methods.json`, `corpus-starts.json`,
@@ -3450,20 +3456,21 @@ brings in, while a document runs on the columns it reads.
 - *Methods.* Each method of an expression after each shape of value the engine allows
   it after, one value, many values and a count of values, in the first context where
   the walk of the document allows it and, where it can, where an expression may end at
-  it. A chain goes on for up to eight methods after the one it is made for, each one that
-  needs nothing given and that no chain held yet, so 604 chains hold all 368 methods at
-  every shape they stand after, but the seven pairs of a method and a shape that the tests
-  declare, and 39 more chains hold a method in each of the other 38 contexts where the engine
-  allows one: all but the keys of a window in a join's key and in a pivot's aggregate, which
+  it. An expression goes on for up to eight methods after the one it is made for, each one
+  that needs nothing given and that no expression held yet, so 604 expressions hold all 368
+  methods at every shape they stand after, but the seven pairs of a method and a shape that
+  the tests declare, and 39 more expressions hold a method in each of the other 38 contexts
+  where the engine allows one: all but the keys of a window in a join's key and in a pivot's
+  aggregate, which
   allow none.
-- *Starts.* Each function that starts a chain, `when` and `element` among them, a field,
-  a connected value, a connected list, a number, text and a flag typed in, and nothing
+- *Starts.* Each top-level function, `when` and `element` among them, a column, a
+  connected value, a connected list, a numeric, string and Boolean literal, and nothing
   picked yet, each alone and where the engine allows one with a method after it; a
-  condition with every link of one and one that is followed by a method; and a chain in
-  each of the 45 contexts, which are the nine positions of a step alone and with each of
-  the four positions inside an expression.
-- *Parameters.* Each method, function and link of a condition given every parameter the
-  engine offers, where a chain did not.
+  condition with every part of one and one that is followed by a method; and an
+  expression in each of the 45 contexts, which are the nine positions of a step alone
+  and with each of the four positions inside an expression.
+- *Parameters.* Each method, function and part of a condition given every parameter the
+  engine offers, where an expression did not.
 - *Steps.* Each of the 45 steps of the catalogue as the editor adds it, with what it
   must be given, and with each parameter the engine offers given in turn, a parameter of columns and
   dtypes also as one dtype for every column; and each call of a
@@ -3472,24 +3479,26 @@ brings in, while a document runs on the columns it reads.
   input that is a table, a step with something still to be picked, one that Polars
   accepts and cannot run on the rows, the step after one that was refused and after one
   that failed on the rows; one document for each source of a refusal that the
-  tables give a call at a place: each rule they apply there and each stage of Polars; and
+  tables give a call at a location: each rule they apply there and each stage of Polars; and
   one for each rule of the walk that a document holds by being edited from an allowed one: a
-  pattern, a duration and a time zone that are not valid, a range with a step of nothing, a
+  pattern, a duration and a time zone that are not valid, a range with a step of zero, a
   join's key that holds an aggregate beside a column, two pairs of keys named alike, a
-  window given a count of values, a replacement of one value by many, two moments of
-  different zones, a unique given no key or a number as its key, a fill given a value and a
-  strategy, neither, or a limit beside a value, and a struct shifted with a number.
+  window given a count of values, a replacement of one value by many, two `Datetime` values
+  of different time zones, a unique given no key or a number as its key, a fill given a
+  value and a strategy, neither, or a limit beside a value, and a struct shifted with a
+  number.
 
 **How it is made.** Every document is made by the engine's own edits, as the editor
-makes them: a step is added with `add_step`, a chain starts with `start_with` or
-`set_start`, a method is added with `insert_link` at the place the engine reports,
-and each argument still to be picked is given a field or a number the walk allows the
-call with. A condition is built from the engine's constructors, for its links come in
-orders that no single edit makes. The host asks the engine's offers at every place once
-for the whole test run, a context to a thread, which takes about half a minute, and
-plans from them: in each context, the places a chain can be brought to are a graph from
-a field of each class of dtype, or `element` in a pivot's aggregate, where each method
-the engine allows after one class and shape and says gives another is an edge. Nothing is
+makes them: a step is added with `add_step`, an expression begins with `start_with` or
+`set_start`, a method is added with `insert_link` at the location the engine reports,
+and each argument still to be picked is given a column or a number the walk allows the
+call with. A condition is built from the engine's constructors, for its parts come in
+orders that no single edit makes. The host asks the engine's offers at every location
+once for the whole test run, a context to a thread, which takes about half a minute,
+and plans from them: in each context, the locations an expression can be brought to are
+a graph from a column of each class of dtype, or `element` in a pivot's aggregate,
+where each method the engine allows after one class and shape and says gives another is
+an edge. Nothing is
 drawn at random, and every list is taken in the order of the catalogue, of the contexts
 and of the classes, so the files are the same each time they are written. One thing in a
 report depends on the process: Polars numbers the temporary columns it makes by how many it
@@ -3513,72 +3522,78 @@ does not read:
 - every method the engine allows after a shape of value at some place is held after that
   shape, where the walk allows it; one pair is declared as not held, `is_in` after a
   count of values, whose one argument that meets a count is a collection imploded, which the corpus does not give;
-- every function that starts a chain and every link of a condition is held where the
-  engine allows it;
-- every context the tables cover holds a chain, and every context in which the engine allows a
-  method holds one, which is 24 of the 30; every step of the catalogue is held, and every
+- every top-level function and every part of a condition is held where the engine
+  allows it;
+- every context the tables cover holds an expression, and every context in which the engine
+  allows a method holds one, which is 24 of the 30; every step of the catalogue is held, and
+  every
   parameter the engine offers is given in a document that calls its entry;
-- every kind of start, outcome, state of the rows and cause that the census lists is held;
-- every source of a refusal the tables give a call at a place is held, and every rule is
+- every kind of first call, outcome, state of the rows and cause that the census lists is
+  held;
+- every source of a refusal the tables give a call at a location is held, and every rule is
   held or declared as not held with its reason: 40 are not held, each with its reason in the
   test, as that the corpus's arrays are of one width, that the one date tried in a join's key is
   refused by Polars first, as the tables record it, that no document it plans gives a window a
   value that a part widens, which was not tried, or that no document it plans takes the form the
   rule refuses, which a grid holds to Polars;
-- what the walk says of each call is what the tables say at the place it reports.
+- what the walk says of each call is what the tables say at the location it
+  reports.
 
 The view's test reads the committed files alone and repeats the check of what they hold, so
 that a file that has lost a document fails, naming the entry, the step, the parameter, the
-context or the start that is missing. A change to the catalogue or the tables that adds
-such a thing fails the host's snapshot test first, until the files are written again.
+context or the first call that is missing. A change to the catalogue or the tables that
+adds such a thing fails the host's snapshot test first, until the files are written again.
 
 **What the rebuild holds.** The view's test, `model/corpus.test.ts`, with
 `test-support/corpus-gaps.ts`, decodes each document and its report, prepares the report with
-`prepareRun`, and at every piece asks the functions the components call whether the editor
+`prepareRun`, and at every part asks the functions the components call whether the editor
 has the action that made it:
 
 - *a step*: it says something, `sayingOf` gives rows or a problem; it is one of the
   list of steps, `listsOf` and the grid's route for it; and each parameter it is given is
   drawn in its head or offered as an option, and gets a control, `controlOf`, of the kind the
   argument holds;
-- *a start*: it is picked from the list at its place, which is the place the walk reports
-  for the chain, by the words that stand there, `listsOf`, the group of the entry and, for
-  a function, the row `startOffers` makes of the engine's verdict for it; an input is one
+- *a first call*: it is picked from the list at its location, which is the location the
+  walk reports for the expression, by the words that stand there, `listsOf`, the group of
+  the entry and, for a function, the row `startOffers` makes of the engine's verdict for
+  it; an input is one
   of those a list offers, a value or a list;
-- *a method*: it is added after the piece before it, `actionsOf` and `valueDrawing` say that
-  a method can be added there, and it is picked from the list at its place with a row that
-  is stopped by the engine where the walk refused it, and by no one where it allowed it;
+- *a method*: it is added after the part before it, `actionsOf` and `valueDrawing` say that
+  a method can be added there, and it is picked from the list at its location with a row
+  that is stopped by the engine where the walk refused it, and by no one where it allowed
+  it;
 - *an argument or an option*: it gets a control, its kind is the kind the control draws, and
   each expression inside it is rebuilt in the context the walk reports for it; a test of a
-  condition, which is drawn as a line, is a field, a comparison the engine lists and a value.
+  condition, which is drawn as a line, is a column, a comparison the engine lists and a
+  literal.
 
-A piece the editor cannot build is a declared gap, or the test fails naming the document, the
-step, the way down to the piece and what is wrong. A gap is accepted if it is declared, of
-whatever kind: the corpus finds the entries the grid declares, the starts after which no
-method is added and the parameters the entries do not set again where a document holds them,
-and it finds three gaps of its own, a step no list adds, a parameter of a step that is not
-offered and an expression the walk gives no context. The declared gaps of a kind the corpus finds are held both ways, so one that the editor
-has come to draw fails as stale. The test finds nothing else today. The one expression of a step that was run that has no context is the
-value of a keyword constraint of a filter, which the walk walks and names no position for, so no
-list can be asked what may stand there; it is a declared gap
-([#179](https://github.com/bj-data-eng/dageist/issues/179)). The test counts about 5,000 pieces and
-takes under half a second.
+A part the editor cannot build is a declared gap, or the test fails naming the document, the step, the way down to the
+part and what is wrong. A gap is accepted if it is declared, of whatever kind: the corpus finds the entries the grid
+declares, the first calls after which no method is added and the parameters the entries do not set again where a
+document holds them, and it finds three gaps of its own, a step no list adds, a parameter of a step that is not offered
+and an expression the walk gives no context. The declared gaps of a kind the corpus finds are held both ways, so one
+that the editor has come to draw fails as stale. The test finds nothing else today. The one expression of a step that
+was run that has no context is the value of a keyword constraint of a filter, which the walk walks and names no position
+for, so no list can be asked what may stand there; it is a declared gap
+([#179](https://github.com/bj-data-eng/dageist/issues/179)). The test counts about 5,000 parts and takes under half a
+second.
 
 The test has its own checks that it can fail: a corpus without the documents of a function, a
-step, a parameter or a kind of start is missing it by name; an entry whose family the catalogue
-lacks has no row, and the documents that hold it are named; a parameter of pairs inside pairs has
-no control, and the document that holds it is named; an argument of a kind its control does not
-draw and a step that says nothing fail with the piece named; and a gap declared for a step the
-editor adds is stale.
+step, a parameter or a kind of first call is missing it by name; an entry whose family the
+catalogue lacks has no row, and the documents that hold it are named; a parameter of pairs inside
+pairs has no control, and the document that holds it is named; an argument of a kind its control
+does not draw and a step that says nothing fail with the part named; and a gap declared for a
+step the editor adds is stale.
 
 **How the three tests fit.** The grid test is the breadth of places: every entry at every one
-of 45 contexts and 206 kinds of what comes before, and every start that leads there, with no
-document. The census is the breadth of kinds: every variant of a type the host or the engine
-has, with the words each is shown with. The corpus is the depth: the pieces together, in
-documents the engine made and reports it gave, so that a piece the grid and the census cannot
-see, such as a step outside the list or a parameter of a step that is not offered, or a chain in
-which a start, a method and its arguments each fail on their own, shows. A gap can show in more
-than one: a step no list adds is found by the corpus in each document that holds one. Each declared gap is held both ways by the test that
+of 45 contexts and 206 kinds of what comes before, and every first call that leads there,
+with no document. The census is the breadth of kinds: every variant of a type the host or the
+engine has, with the words each is shown with. The corpus is the depth: the parts together,
+in documents the engine made and reports it gave, so that a part the grid and the census
+cannot see, such as a step outside the list or a parameter of a step that is not offered, or
+an expression in which a first call, a method and its arguments each fail on their own,
+shows. A gap can show in more than one: a step no list adds is found by the corpus in each
+document that holds one. Each declared gap is held both ways by the test that
 finds its kind, `FOUND_BY` in `limits.ts` says which, and the others accept it.
 
 ## The Step Document
