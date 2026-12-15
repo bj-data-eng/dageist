@@ -1,22 +1,23 @@
-//! Six functions that count the rows, gather expressions, write a text from them, give the places
-//! where a condition holds and give the order of the rows, held to Polars over grids, both ways.
+//! Six functions that count the rows, gather expressions, write a string from them, give the
+//! indices where a condition holds and give the order of the rows, held to Polars over grids, both
+//! ways.
 //!
 //! The functions are `polars.len`, which gives the number of rows of its context as one value;
 //! `polars.concat_list` and `polars.concat_arr`, which gather the values of each row of several
 //! expressions into a list or into an array whose width is the sum of the widths of its parts;
-//! `polars.format`, which writes a text from a template and the values of its expressions;
-//! `polars.arg_where`, which gives the places where a condition is true, and `polars.arg_sort_by`,
-//! which gives, for each place in the order the rows would take if they were sorted by several
+//! `polars.format`, which writes a string from a template and the values of its expressions;
+//! `polars.arg_where`, which gives the indices where a condition is true, and `polars.arg_sort_by`,
+//! which gives, for each position in the order the rows would take if they were sorted by several
 //! expressions, the row that takes it.
 //!
-//! Python refuses nothing of these before Polars is asked, as `len.py`, `as_datatype.py` and `lazy.py`
-//! read, but `arg_sort_by`, whose `extend_bool` refuses a list of flags that is not as long as its
-//! expressions, and `arg_where`, which reads `eager`: each parses its arguments into expressions, a
-//! list given as the first argument is the same call as its items given one by one, and a string is a
-//! column. Polars' own `format` reads a template and refuses it when the expressions are built: a
-//! brace that opens or closes nothing, a place for no expression and an expression for no place.
-//! `concat_arr` refuses what is not of one dtype before the rows run, and `arg_where` reads a
-//! condition that is a flag.
+//! Python refuses no argument of these before Polars is asked, as `len.py`, `as_datatype.py` and
+//! `lazy.py` read, but `arg_sort_by`, whose `extend_bool` refuses a list of Booleans that is not as
+//! long as its expressions, and `arg_where`, which reads `eager`: each parses its arguments into
+//! expressions, a list given as the first argument is the same call as its items given one by one,
+//! and a string is a column. Polars' own `format` reads a template and refuses it when the
+//! expressions are built: a brace that opens or closes no placeholder, a placeholder for no
+//! expression and an expression for no placeholder. `concat_arr` refuses what is not of one dtype
+//! before execution, and `arg_where` reads a condition that is a Boolean.
 //!
 //! What the grids cross:
 //!
@@ -25,55 +26,56 @@
 //!   included, and how it is given: the column, one value of it, its first row, which runs on a table
 //!   of no rows and has no null among its values, a literal of the class, and a null of its dtype;
 //! - two expressions: every class beside every class, each a column, and the second of each form: a
-//!   column of every class in every form, a number typed in at the edges of the whole numbers and of
-//!   the numbers with a fraction given each dtype or none, and a null given each dtype or none,
-//!   beside a first expression of a few classes in every form;
-//! - two expressions of every unit, every zone and every precision a moment, a length of time and a
-//!   decimal have, each beside each: the dtype a call gives is held to Polars in full there;
-//! - arrays and lists of moments, lengths of time and decimals, of zones and of precisions that
-//!   differ, and of those that nest one in another, gathered by `concat_list` and `concat_arr` beside
-//!   one another: the unit, the zone and the precision are read at every depth;
+//!   column of every class in every form, a numeric literal at the edges of the integers and of the
+//!   floats given each dtype or no explicit dtype, and a null given each dtype or no explicit
+//!   dtype, beside a first expression of a few classes in every form;
+//! - two expressions of every time unit, every time zone and every precision a datetime, a duration
+//!   and a decimal have, each beside each: the dtype a call gives is held to Polars in full there;
+//! - arrays and lists of datetimes, durations and decimals, of time zones and of precisions that
+//!   differ, and of those that nest one in another, gathered by `concat_list` and `concat_arr`
+//!   beside one another: the time unit, the time zone and the precision are read at every depth;
 //! - arrays of widths that differ, one to five, beside arrays of other element dtypes, a list and a
 //!   null: `concat_arr` gives an array as wide as all of them together;
 //! - three expressions, and a call of more, each a column of a class of each kind, and a call of
-//!   more whose moments, lengths of time and decimals are of different units, zones and precisions;
-//! - each flag of `arg_sort_by`, `descending`, `nulls_last` and `maintain_order`, not set, true and
-//!   false, beside a first expression of every class and a second of every class;
-//! - the template of `format`: the framework's texts, and the shapes of a brace: a place, a
-//!   doubled brace, a brace that opens or closes nothing, a place that holds a number, a name or a
-//!   specification, each with no expression, one, two and three;
+//!   more whose datetimes, durations and decimals are of different time units, time zones and
+//!   precisions;
+//! - each Boolean parameter of `arg_sort_by`, `descending`, `nulls_last` and `maintain_order`, not
+//!   set, true and false, beside a first expression of every class and a second of every class;
+//! - the template of `format`: the framework's strings, and the shapes of a brace: a placeholder, a
+//!   doubled brace, a brace that opens or closes no placeholder, a placeholder that holds a number,
+//!   a name or a specification, each with no expression, one, two and three;
 //! - how many values each expression is: the rows of the table, one value of it, its first row, two
-//!   values, one value that a sum gives, a literal, a null, a number typed in and the count of the
+//!   values, one value that a sum gives, a literal, a null, a numeric literal and the count of the
 //!   rows, in a select and in `with_columns`, alone and beside a column of the table;
 //! - the name each call gives, by a select that holds a column beside it;
-//! - every place an expression stands: those of the tables, a window that does not join and one that
-//!   does, and a pivot's aggregate.
+//! - every context: those of the tables, a window that does not join and one that does, and a
+//!   pivot's aggregate.
 //!
-//! Polars is asked as a step, in the rows of a table of three and of a table of none, as the tables
-//! count a combination. A cell is agreed on where the walk and Polars both allow it with the dtype
-//! Polars gives, the full name of it where both allow the call in a select, or both refuse it, and
-//! the dtype of the schema is compared even where the rows then fail.
+//! Polars is asked as a step, on a table of three rows and on an empty table, as the tables count a
+//! combination. A cell is agreed on where the walk and Polars both allow it with the dtype Polars
+//! gives, the full name of it where both allow the call in a select, or both refuse it, and the
+//! dtype of the schema is compared even where execution then fails.
 //!
 //! What the axes leave out, and why:
 //!
 //! - `concat_list`, `concat_arr` and `arg_sort_by` take their first expression as `exprs`, which
-//!   Python requires, so no call of none is written of them;
+//!   Python requires, so no call of no expression is written of them;
 //! - `eager` of `arg_where` is in Python's signature and is not offered: it takes a Series, which a
 //!   step does not hold, and `multithreaded` of `arg_sort_by` changes no result, so it is kept for
 //!   Python's signature and not offered;
-//! - the list form of `descending` and `nulls_last`, a flag for each expression, waits for a typed
-//!   list kind, as `left_out.rs` says;
-//! - the flags, the templates, the widths and the number of expressions are crossed in a select
-//!   only, and with the receivers that the rule of each reads: a place does not read an argument
-//!   differently, and the grid of every place crosses each function with the arguments it is given
-//!   where a cell varies nothing;
+//! - the list form of `descending` and `nulls_last`, a Boolean for each expression, waits for a
+//!   typed list parameter kind, as `left_out.rs` says;
+//! - the Boolean parameters, the templates, the widths and the number of expressions are crossed in
+//!   a select only, and with the receivers that the rule of each reads: a context does not read an
+//!   argument differently, and the grid of every context crosses each function with its base
+//!   arguments;
 //! - three expressions are crossed with a class of each kind, and a call of more with the classes
-//!   that decide what the functions give of whole numbers, floats, text and moments: the grid of the
-//!   pairs crosses every class beside every class;
-//! - the widths are crossed with whole numbers, floats, text and flags, a list and a null, which
+//!   that decide what the functions give of integers, floats, strings and datetimes: the grid of
+//!   the pairs crosses every class beside every class;
+//! - the widths are crossed with integers, floats, strings and Booleans, a list and a null, which
 //!   decide what `concat_arr` and `concat_list` meet in: the grid of the pairs crosses every class
 //!   beside every class at the one width the world's arrays have;
-//! - no step makes an array of no values, so no width of nothing is written.
+//! - no step makes an array of no values, so no width of zero is written.
 
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::doc::{self, call, chain, column, many, then};
@@ -136,13 +138,13 @@ impl Which {
         )
     }
 
-    /// Whether Python takes the first expression as a parameter of its own, `exprs`, and the rest as
-    /// `*more_exprs`, so that a call of none cannot be written.
+    /// Whether Python takes the first expression as a parameter of its own, `exprs`, and the rest
+    /// as `*more_exprs`, so that a call of no expression cannot be written.
     const fn first_is_required(self) -> bool {
         matches!(self, Self::ConcatList | Self::ConcatArr | Self::ArgSortBy)
     }
 
-    /// Whether the function is told how to order, by flags.
+    /// Whether the function is told how to order, by Booleans.
     const fn orders(self) -> bool {
         matches!(self, Self::ArgSortBy)
     }
@@ -186,7 +188,7 @@ fn expressing(name: &'static str) -> Choices<Which> {
 /// An expression a call is given.
 #[derive(Debug, Clone)]
 enum Part {
-    /// An operand, and the links after it.
+    /// An operand, and the methods after it.
     Of(Operand, Vec<Value>),
     /// The count of the rows, `polars.len`.
     Len,
@@ -216,13 +218,13 @@ impl Part {
 /// What stands beside the call in a select.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Beside {
-    /// Nothing: the call is the one item.
+    /// No item: the call is the one item.
     Nothing,
     /// A column of the table, which has the rows the table has.
     AColumn,
 }
 
-/// What a cell asks: one call of a function, at a place.
+/// What a cell asks: one call of a function, in a context.
 #[derive(Debug, Clone)]
 struct Spec {
     which: Which,
@@ -234,12 +236,13 @@ struct Spec {
     nulls_last: Option<bool>,
     maintain_order: Option<bool>,
     beside: Beside,
-    /// Whether the call stands in `with_columns` and not in `select`, where the place is a select.
+    /// Whether the call stands in `with_columns` and not in `select`, where the context is a
+    /// select.
     with_columns: bool,
     stand: Stand,
-    /// The time zone the first expression is converted to, where it is.
+    /// The time zone `dt.convert_time_zone` gives the first expression, where it is given one.
     first_zone: Option<&'static str>,
-    /// The time zone the second expression is converted to, where it is.
+    /// The time zone `dt.convert_time_zone` gives the second expression, where it is given one.
     second_zone: Option<&'static str>,
 }
 
@@ -376,12 +379,12 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     Ok(chain(call(spec.which.id(), arguments), Vec::new()))
 }
 
-/// The place of an item of `select`.
+/// The context of an item of `select`.
 fn select_context() -> dageist_catalog::allowed::Context {
     dageist_catalog::allowed::Context::step(dageist_catalog::allowed::Outer::Select)
 }
 
-/// The case of the cell: the expression at its place, on a table of the columns the cell holds.
+/// The case of the cell: the expression in its context, on a table of the columns the cell holds.
 fn case_of(spec: &Spec) -> Result<Case, String> {
     let held = expression(spec)?;
     let mut labels: Vec<&str> = Vec::new();
@@ -500,7 +503,7 @@ impl Point {
         })
     }
 
-    /// The function is the one given, with nothing else set.
+    /// The function is the one given, with no other argument set.
     fn call(&mut self, which: Which) {
         self.which = Some(which);
         self.descending = None;
@@ -508,8 +511,8 @@ impl Point {
         self.maintain_order = None;
     }
 
-    /// The expression at `at` is `part`, in place of what it was, and the ones before it are the
-    /// column of whole numbers of 64 bits where there are none.
+    /// The expression at `at` is `part`, instead of what it was, and the ones before it are the
+    /// column of `Int64` where there are none.
     fn give(&mut self, at: usize, part: Part) {
         while self.parts.len() <= at {
             self.parts.push(base_part());
@@ -530,7 +533,7 @@ impl Point {
     }
 }
 
-/// What an expression is where a cell varies nothing: a column of whole numbers of 64 bits.
+/// What an expression is by default: a column of `Int64`.
 fn base_part() -> Part {
     Part::column(World::get().column("Int64"))
 }
@@ -555,9 +558,9 @@ fn receivers() -> Choices<Column> {
     World::get().columns_of_run("receiver")
 }
 
-/// The classes three expressions and more are crossed with, one of each kind: the whole numbers,
-/// floats, text, flags, dates, moments and lengths of time, a null, a decimal, a list, an array and
-/// a struct.
+/// The classes three expressions and more are crossed with, one of each kind: the integers, floats,
+/// strings, Booleans, dates, datetimes and durations, a null, a decimal, a list, an array and a
+/// struct.
 const OF_EACH_KIND: [&str; 13] = [
     "Int8",
     "UInt64",
@@ -597,7 +600,7 @@ fn none_grid() -> Verdicts<Outcome> {
                 "function",
                 |which| !which.first_is_required() && which != Which::ArgWhere,
                 "Python requires the first expression of it, as `exprs` or as `condition`, so no \
-                 call of none is written",
+                 call of no expression is written",
             ),
             |point, which| {
                 point.call(*which);
@@ -651,7 +654,8 @@ fn forms_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of two moments in a time zone each: Polars finds no dtype that two zones have in common.
+/// The grid of two datetimes in a time zone each: Polars finds no dtype that two time zones have in
+/// common.
 fn zones_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("gathering-zones")
@@ -682,7 +686,8 @@ fn zones_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of two expressions of every unit, zone and precision, the second also a value typed in.
+/// The grid of two expressions of every time unit, time zone and precision, the second also a
+/// literal.
 fn units_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("gathering-units")
@@ -699,8 +704,8 @@ fn units_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The shapes the element of a list or an array is wrapped in: none, an array of two, a list, a list
-/// of arrays of two and an array of two lists.
+/// The shapes the element of a list or an array is wrapped in: no shape, an array of two, a list, a
+/// list of arrays of two and an array of two lists.
 fn nestings() -> [(&'static str, Vec<Wrap>); 5] {
     [
         ("itself", Vec::new()),
@@ -731,8 +736,8 @@ fn nested(name: &'static str) -> Choices<Part> {
 fn left_out_of_the_nestings(axis: Choices<Part>) -> Choices<Part> {
     axis.leave_out(
         "a zone other than UTC",
-        "the zone is read where the tables measure the moments in a list or an array, as for \
-         UTC, and a zoned moment deeper is refused by element-dtype-is-measured",
+        "the time zone is read where the tables measure the datetimes in a list or an array, as \
+         for UTC, and a time-zone-aware datetime deeper is refused by element-dtype-is-measured",
     )
     .leave_out(
         "an element of another class",
@@ -752,7 +757,7 @@ fn left_out_of_the_nestings(axis: Choices<Part>) -> Choices<Part> {
 /// The lines of the grid of the lists and the arrays: what the walk is told apart from the tables
 /// there.
 fn nested_known() -> Vec<Known<Kind>> {
-    let measured = "the tables do not measure the method on a list or an array of that element \
+    let measured = "the tables do not measure the method on a list or an array of that inner \
                     dtype, which Polars may panic on, so the rule element-dtype-is-measured leaves \
                     it out: stricter by design";
     let no_class = "the tables have no class for a list of an array or an array of a list, so the \
@@ -843,7 +848,7 @@ fn widths(name: &'static str) -> Choices<Part> {
         .with("a null", Part::column(world.column("Null")))
 }
 
-/// The grid of arrays of widths that differ, beside whole numbers, arrays of other elements, a list
+/// The grid of arrays of widths that differ, beside integers, arrays of other inner dtypes, a list
 /// and a null.
 fn widths_grid() -> Verdicts<Outcome> {
     let question = question();
@@ -943,7 +948,7 @@ fn many_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The three ways a flag is given: not at all, true and false.
+/// The three ways a Boolean parameter is given: not at all, true and false.
 fn flag_words(name: &'static str) -> Choices<Option<bool>> {
     Choices::of(
         name,
@@ -955,7 +960,7 @@ fn flag_words(name: &'static str) -> Choices<Option<bool>> {
     )
 }
 
-/// The flags of `arg_sort_by`, each alone and together, set and not set.
+/// The Boolean parameters of `arg_sort_by`, each alone and together, set and not set.
 fn flag_settings() -> Choices<(Option<bool>, Option<bool>, Option<bool>)> {
     Choices::new("flags")
         .with("none set", (None, None, None))
@@ -977,8 +982,8 @@ fn flag_settings() -> Choices<(Option<bool>, Option<bool>, Option<bool>)> {
         .with("all three", (Some(true), Some(true), Some(true)))
 }
 
-/// The grid of the flags of `arg_sort_by`, beside a first expression of every class and a second of
-/// every class.
+/// The grid of the Boolean parameters of `arg_sort_by`, beside a first expression of every class
+/// and a second of every class.
 fn flags_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("gathering-flags")
@@ -1005,7 +1010,8 @@ fn flags_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The flags of `arg_sort_by` beside one expression in every form, and a flag given by itself.
+/// The Boolean parameters of `arg_sort_by` beside one expression in every form, and one given by
+/// itself.
 fn flags_on_one_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("gathering-flags-ones")
@@ -1034,7 +1040,7 @@ fn flags_on_one_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The shapes of a brace in the template of `format`, each as a name and a text: what makes it a
+/// The shapes of a brace in the template of `format`, each as a name and a string: what makes it a
 /// shape is in its name.
 fn brace_shapes() -> Vec<(&'static str, &'static str)> {
     vec![
@@ -1076,7 +1082,7 @@ fn brace_shapes() -> Vec<(&'static str, &'static str)> {
     ]
 }
 
-/// The template of `format`: the framework's texts, which no brace is among, and the shapes of a
+/// The template of `format`: the framework's strings, which no brace is among, and the shapes of a
 /// brace.
 fn templates() -> Choices<String> {
     let mut axis = Choices::new("template");
@@ -1092,7 +1098,7 @@ fn templates() -> Choices<String> {
     axis
 }
 
-/// How many expressions `format` is given: none, one, two and three columns of whole numbers.
+/// How many expressions `format` is given: none, one, two and three columns of integers.
 fn expression_counts() -> Choices<usize> {
     Choices::of(
         "expressions",
@@ -1124,7 +1130,7 @@ fn templates_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The template of `format` beside an expression of every class: a place for each.
+/// The template of `format` beside an expression of every class: a placeholder for each.
 fn template_classes_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("gathering-template-classes")
@@ -1165,7 +1171,8 @@ fn counted(name: &'static str) -> Choices<Part> {
     axis.with("the count of the rows", Part::Len)
 }
 
-/// What stands beside the call, in `select` and in `with_columns`: nothing, or a column of the table.
+/// What stands beside the call, in `select` and in `with_columns`: no item, or a column of the
+/// table.
 fn steps() -> Choices<(Beside, bool)> {
     Choices::of(
         "step",
@@ -1196,8 +1203,8 @@ fn counts_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// How many values a condition is: a flag for each row, one value, its first row, two values, one
-/// value that a call gives, a literal and a null.
+/// How many values a condition is: a Boolean for each row, one value, its first row, two values,
+/// one value that a call gives, a literal and a null.
 fn counted_conditions(name: &'static str) -> Choices<Part> {
     let flags = || World::get().column("Boolean").clone();
     let held = |form: Form, links: Vec<Value>| Part::Of(Operand::Column(flags(), form), links);
@@ -1274,7 +1281,7 @@ fn len_grid() -> Verdicts<Outcome> {
 /// What stands beside the call in the grid of the names: a field of the struct, read under a name.
 #[derive(Debug, Clone, Copy)]
 enum Named {
-    /// Nothing.
+    /// No item.
     Nothing,
     /// The field `x`, which is the first expression of the call where the field is given first.
     TheField,
@@ -1287,9 +1294,9 @@ enum Named {
 enum First {
     /// The field `x` of a struct.
     TheField,
-    /// A column of whole numbers.
+    /// A column of integers.
     TheColumn,
-    /// None: the call is given no expression.
+    /// No expression: the call is given none.
     Nothing,
 }
 
@@ -1304,10 +1311,10 @@ struct Names {
 impl Names {
     /// The case: a select of the call and, where a cell has one, the field the item beside reads.
     ///
-    /// The first expression is the field `x` of a struct or a column of whole numbers, so that the
-    /// call is named after it where it is named after its first expression. The item beside is a
-    /// field of the struct, read under the name the cell gives it: Polars refuses two items that
-    /// write one name.
+    /// The first expression is the field `x` of a struct or a column of integers, so that the call
+    /// is named after it where it is named after its first expression. The item beside is a field
+    /// of the struct, read under the name the cell gives it: Polars refuses two items that write
+    /// one name.
     fn case(&self) -> Result<Case, String> {
         let which = self.which.ok_or("no function")?;
         let first = self.first.ok_or("no first expression")?;
@@ -1334,7 +1341,7 @@ impl Names {
                 ],
             )
         };
-        // The condition of `arg_where` is a flag: the field or the column, that is not null.
+        // The condition of `arg_where` is a Boolean: the field or the column, that is not null.
         let flagged = |held: Value| then(held, [call("Expr.is_not_null", json!({}))]);
         let expression_of = |held: Value| {
             if which == Which::ArgWhere {
@@ -1412,7 +1419,7 @@ fn names_grid() -> Verdicts<Outcome> {
         .judge(|point| question.judge(point.case()))
 }
 
-/// The grid of every place, for each function with a first expression of a few classes in every
+/// The grid of every context, for each function with a first expression of a few classes in every
 /// form.
 fn places_grid() -> Verdicts<Outcome> {
     let question = question();
@@ -1429,7 +1436,7 @@ fn places_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of every place, for the count of the rows.
+/// The grid of every context, for the count of the rows.
 fn len_places_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("gathering-len-places")
@@ -1488,8 +1495,9 @@ const COUNTED_AS_ONE_VALUE: [&str; 4] = [
     "polars.format",
 ];
 
-/// The four places of the first row, for the functions given, each excused for `reason`: the first
-/// row is one value on a table that has a row, which a count the data decide cannot be told from.
+/// The four contexts of the first row, for the functions given, each excused for `reason`: the
+/// first row is one value on a table that has a row, which a count the data decide cannot be told
+/// from.
 fn first_rows(functions: &[&str], reason: &'static str) -> Vec<Known<Kind>> {
     vec![
         Known::new(
@@ -1527,8 +1535,8 @@ fn first_rows(functions: &[&str], reason: &'static str) -> Vec<Known<Kind>> {
     ]
 }
 
-/// The lines of the counts of the expressions, of the places and of what the walk is told apart from
-/// the tables: where Polars lets a count by, and where it does not say.
+/// The lines of the counts of the expressions, of the contexts and of what the walk is told apart
+/// from the tables: where Polars lets a count by, and where it does not say.
 fn counts_and_places() -> Vec<Known<Kind>> {
     let first_row = "the first row is one value on every table that has a row, which Polars meets \
                      with each of the rows of the others or takes as one value, and the walk reads \
@@ -1540,12 +1548,13 @@ fn counts_and_places() -> Vec<Known<Kind>> {
                             broadcasts and runs: the walk follows the in-memory engine and refuses \
                             it as a count the data decide, which is neither one value nor the \
                             table's rows: stricter than the streaming engine by design";
-    let positions = "the places of the true values of one value are one place or none, as the value \
-                     decides, which the walk does not read: it takes the count as one the data \
-                     decide, which is neither one value nor the table's rows, where Polars allows \
-                     the value that is true: stricter by design";
-    let open = "a number typed in without a dtype is an expression whose dtype the walk leaves not \
-                known beside another, where Polars settles it beside the other expression (#227)";
+    let positions = "the indices of the true values of one value are one index or none, as the \
+                     value decides, which the walk does not read: it takes the count as one the \
+                     data decide, which is neither one value nor the table's rows, where Polars \
+                     allows the value that is true: stricter by design";
+    let open = "a numeric literal without an explicit dtype is an expression whose dtype the walk \
+                leaves not known beside another, where Polars settles it beside the other \
+                expression (#227)";
     let three = "Polars meets three expressions or more by the supertype of one after another, to \
                  which it casts each, which the pairs of the tables do not say, so the walk gives no \
                  dtype of a call of three or more expressions of more than one class and leaves it \
@@ -1582,8 +1591,8 @@ fn counts_and_places() -> Vec<Known<Kind>> {
                 .is("function", "polars.arg_where")
                 .is("place", "group_key")
                 .one_of("form", ["a literal", "a typed null"]),
-            "Polars' streaming engine panics when it plans a grouping by the places of the true \
-             values of one value, where its in-memory engine answers (#292)",
+            "Polars' streaming engine panics at schema resolution of a grouping by the indices of \
+             the true values of one value, where its in-memory engine answers (#292)",
         )
         .saying("lower_group_by.rs"),
         Known::new(
@@ -1610,13 +1619,14 @@ fn counts_and_places() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("function", "polars.format")
                 .contains_one_of("template", ["number place", "name place", "specification"]),
-            "Polars' `format` reads a place that holds a number, a name or a specification, as \
-             `{0}`, `{name}`, `{:.2f}` and `{:}`, and runs it, and the catalogue does not offer \
+            "Polars' `format` reads a placeholder that holds a number, a name or a specification, \
+             as `{0}`, `{name}`, `{:.2f}` and `{:}`, and runs it, and the catalogue does not offer \
              it: the template writes `{}` for each expression and doubles a brace to write it, so \
              a placeholder other than `{}` is refused in the words that say so, \
-             where a brace that opens or closes nothing and a count of places that differs from \
-             the expressions are refused in the words that name them; Polars refuses a place \
-             that holds other text too (`{ }`, `{a b}`), which the cells where both refuse hold",
+             where a brace that opens or closes no placeholder and a count of placeholders that \
+             differs from the expressions are refused in the words that name them; Polars refuses \
+             a placeholder that holds another string too (`{ }`, `{a b}`), which the cells where \
+             both refuse hold",
         )
         .saying("a placeholder other than `{}`"),
         Known::new(
@@ -1651,22 +1661,22 @@ fn counts_and_places() -> Vec<Known<Kind>> {
     known
 }
 
-/// The lines of what Polars converts without casting a value, and of the panics it has on a value
-/// typed in.
+/// The lines of the dtypes Polars gives without casting a value, and of the panics it has on a
+/// literal.
 fn conversions_and_panics() -> Vec<Known<Kind>> {
-    let typed_null = "Polars converts a typed null without casting any value, to a flag, to text or \
-                      to the dtype of the expression beside it, where the tables measure the \
-                      unsupported conversion of the non-null values of the dtype (#228)";
+    let typed_null = "Polars gives a typed null a Boolean, a string or the dtype of the expression \
+                      beside it without casting any value, where the tables measure the \
+                      unsupported cast of the non-null values of the dtype (#228)";
     let said = [
         "casting from ",
         "conversion from ",
         "cannot cast ",
         "must specify one field in the struct",
     ];
-    let null_column = "a column of the dtype Null is null in every row, and Polars gives null for the \
-                       whole call without casting the other expressions to text, where the tables \
-                       measure each expression that `format` is given on rows that hold values: the \
-                       data decide";
+    let null_column = "a column of the dtype Null is null in every row, and Polars gives null for \
+                       the whole call without casting the other expressions to a string, where the \
+                       tables measure each expression that `format` is given on rows that hold \
+                       values: the data decide";
     vec![
         Known::new(
             Kind::WalkRefusesOnly,
@@ -1689,8 +1699,8 @@ fn conversions_and_panics() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("function", "polars.format")
                 .contains_one_of("operand", [" as Duration("]),
-            "Polars formats a literal of a length of time as the text of the one value, where the \
-             tables measure a column of lengths of time, which it does not cast to text (#258)",
+            "Polars formats a literal of a duration as the string of the one value, where the \
+             tables measure a column of durations, which it does not cast to a string (#258)",
         )
         .saying("casting from "),
         Known::new(
@@ -1738,9 +1748,9 @@ fn conversions_and_panics() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("function", ["polars.concat_list", "polars.format"])
                 .contains_one_of("operand", [" as Date", " as Datetime("]),
-            "Polars panics where a date typed in is past the dates it holds, or a moment at the \
-             edge of the whole numbers of 64 bits is formatted, when it makes the value to meet \
-             what is beside it (#292)",
+            "Polars panics where a date literal is out of the range of `Date`, or a datetime at \
+             the edge of `Int64` is formatted, when it makes the value to meet what is beside it \
+             (#292)",
         )
         .saying_one_of(&["out-of-range date", "invalid or out-of-range datetime"]),
     ]
@@ -1779,9 +1789,9 @@ fn every_unit_zone_and_precision_is_what_polars_says() {
     units_grid().assert_agree(&known(), 900);
 }
 
-/// The lists and the arrays of a moment, a length of time and a decimal of every unit, zone and
-/// precision the world stores as columns, each as one: what a column of a table is, which a call
-/// that gathers is given as it is and not made of what it gathers.
+/// The lists and the arrays of a datetime, a duration and a decimal of every time unit, time zone
+/// and precision the world stores as columns, each as one: what a column of a table is, which a
+/// call that gathers is given as it is and not made of what it gathers.
 fn stored(name: &'static str) -> Choices<Part> {
     let world = World::get();
     let columns = world.columns("column");
@@ -1822,7 +1832,7 @@ fn stored_grid() -> Verdicts<Outcome> {
 
 #[test]
 fn stored_lists_and_arrays_of_every_unit_zone_and_precision_are_what_polars_says() {
-    let measured = "the tables do not measure the method on a list or an array of that element \
+    let measured = "the tables do not measure the method on a list or an array of that inner \
                     dtype, which Polars may panic on, so the rule element-dtype-is-measured leaves \
                     it out: stricter by design";
     let mut known = known();
