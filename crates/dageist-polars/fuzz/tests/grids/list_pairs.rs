@@ -1071,7 +1071,7 @@ fn known_meetings() -> Vec<Known<Kind>> {
             "the tables have no class for a list of structs, so the walk cannot tell what a set \
              gives of one beside another list, and does not offer it (#237)",
         )
-        .saying("the dtype before"),
+        .saying("the dtype of the expression before"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()

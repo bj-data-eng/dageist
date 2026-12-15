@@ -174,7 +174,7 @@ fn an_edit_that_leaves_the_grouping_unfinished_or_finished_twice_is_refused_with
     let finishing = inside(0, "g", vec![Segment::Link(1)]);
     let error = refused(document.remove_group_call(&finishing));
     assert!(
-        error.to_string().contains("needs a call that finishes it"),
+        error.to_string().contains("finish `group_by` with `agg`"),
         "{error}"
     );
     // The grouping is as it was.

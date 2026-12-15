@@ -1896,7 +1896,7 @@ fn an_input_that_is_not_connected_leaves_what_follows_it_not_known() {
     );
     assert_eq!(
         walk.not_known(),
-        Some("step \"s\", exprs item 1: there is no connected value or list called \"missing\"")
+        Some("step \"s\", exprs item 1: no connected input is named \"missing\"")
     );
     let walked = expression_at(&walk, &item("exprs", 0));
     assert_eq!(walked.places(), vec![None, None]);

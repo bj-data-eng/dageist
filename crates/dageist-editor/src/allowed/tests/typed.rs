@@ -203,13 +203,19 @@ fn a_pattern_is_read_as_typed_and_has_no_dtype_even_where_it_is_no_regular_expre
 #[test]
 fn the_words_that_say_why_a_text_is_not_read_are_those_a_person_reads() {
     for (why, words) in [
-        (Unread::NotANumber, "not a number"),
-        (Unread::LeadingZero, "a number has no leading zero"),
-        (Unread::OutOfRange, "the number is too large"),
-        (Unread::NotAWholeNumber, "not a whole number"),
+        (Unread::NotANumber, "not an integer or float"),
+        (
+            Unread::LeadingZero,
+            "an integer is written without a leading zero",
+        ),
+        (
+            Unread::OutOfRange,
+            "the float is out of range for `Float64`",
+        ),
+        (Unread::NotAWholeNumber, "not an integer"),
         (
             Unread::TooLargeForAWholeNumber,
-            "the whole number is too large to be written exactly; write it with a fraction",
+            "the integer is too large to be held exactly; write it as a float",
         ),
         (Unread::NotADate("x".to_owned()), "x"),
         (Unread::NotADuration("y".to_owned()), "y"),

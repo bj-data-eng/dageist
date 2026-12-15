@@ -1382,7 +1382,7 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
             "a whole number typed in without a dtype that is added to another has the dtype Polars \
              settles beside it, which the walk leaves not known (#227)",
         )
-        .saying("the dtype before Expr.add is not known"),
+        .saying("the dtype of the expression before `Expr.add` is not known"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()

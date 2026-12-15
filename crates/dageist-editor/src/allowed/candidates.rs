@@ -224,7 +224,9 @@ pub fn fit(
         let found = match candidate {
             Candidate::Field(_) => match dageist_catalog::entry("polars.col") {
                 Some(column) => offer(column, &place, &Chosen::default().giving(dtype), questions)?,
-                None => Verdict::Refused(Refusal::structure("the catalogue has no polars.col")),
+                None => Verdict::Refused(Refusal::structure(
+                    "the catalogue has no entry `polars.col`",
+                )),
             },
             Candidate::Input { shape, .. } => offer_input(&place, dtype, *shape, questions)?,
             Candidate::Literal(_) => offer_input(&place, dtype, Shape::One, questions)?,
@@ -427,7 +429,7 @@ impl OptionOffer {
         Some(
             other
                 .and_then(|word| word.refusal.clone())
-                .unwrap_or_else(|| Refusal::structure("there is nothing else to set it to")),
+                .unwrap_or_else(|| Refusal::structure("the parameter has no other value to set")),
         )
     }
 }

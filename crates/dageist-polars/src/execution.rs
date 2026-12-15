@@ -1465,7 +1465,7 @@ mod tests {
             (
                 &wrong_condition,
                 &[][..],
-                "exprs item 1, link 1: When.then needs when",
+                "exprs item 1, link 1: When.then needs `when`",
             ),
             (
                 &wrong_position,
@@ -1480,7 +1480,7 @@ mod tests {
             (
                 &group,
                 &links[..],
-                "link 2: LazyGroupBy.having needs a group by",
+                "link 2: LazyGroupBy.having needs `group_by`",
             ),
         ] {
             let result = run(call, links, 0);

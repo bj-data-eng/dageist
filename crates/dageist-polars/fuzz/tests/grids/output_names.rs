@@ -2056,7 +2056,7 @@ fn known_several_columns() -> Vec<Known<Kind>> {
              each name, which the grid holds to the names Polars plans, and no dtype, so it asks no \
              method from there on, where Polars plans the method on each column it gives (#419)",
         )
-        .saying("the dtype before"),
+        .saying("the dtype of the expression before"),
     );
     known.push(
         Known::new(
@@ -2156,7 +2156,7 @@ fn known_concat_links() -> Vec<Known<Kind>> {
              so it asks nothing of the methods after it, where Polars makes the concatenation once \
              of all the columns and plans what follows on its one column (#419)",
         )
-        .saying("the dtype before"),
+        .saying("the dtype of the expression before"),
     );
     known.push(
         Known::new(
@@ -2191,7 +2191,7 @@ fn known_concat_links() -> Vec<Known<Kind>> {
              cannot tell whether the expression may end there, where Polars makes the \
              concatenation once, of all the columns the value names (#419)",
         )
-        .saying("the dtype of the start is not given"),
+        .saying("the dtype of the function the expression starts with is not known"),
     );
     known
 }

@@ -183,7 +183,7 @@ pub(crate) fn refused_as_ambiguous(
         Refusal::backend(
             Stage::Schema,
             format!(
-                "{parameter} of {}{AMBIGUOUS_NUMBER}{}{AMBIGUOUS_DTYPES}",
+                "`{parameter}` of `{}`{AMBIGUOUS_NUMBER}`{}`{AMBIGUOUS_DTYPES}",
                 entry.id().as_str(),
                 dtype.name()
             ),
@@ -193,11 +193,11 @@ pub(crate) fn refused_as_ambiguous(
 
 /// What [`refused_as_ambiguous`] says of the number, between the method it is given to and the
 /// dtype it follows.
-const AMBIGUOUS_NUMBER: &str = " is a number typed without a dtype, which has the dtype of a \
-                                number it follows and none beside ";
+const AMBIGUOUS_NUMBER: &str = " is an integer or float literal without an explicit dtype, \
+                                which has no supertype with ";
 
 /// How the words of [`refused_as_ambiguous`] end.
-const AMBIGUOUS_DTYPES: &str = ": Polars finds the dtypes ambiguous";
+const AMBIGUOUS_DTYPES: &str = ", so the dtypes are ambiguous. Give the literal an explicit dtype";
 
 /// The parts of the reason of `refusal`, as the step editor draws them: the reason of
 /// [`refused_as_ambiguous`], which is dageist's own words entirely, is a statement alone, and any
@@ -238,9 +238,9 @@ mod tests {
     fn the_refusal_of_an_ambiguous_number_is_a_statement_alone() {
         let refusal = refused_as_ambiguous(fill_null(), &after(Representative::Date), "value")
             .expect("a number after a date is ambiguous");
-        let words = "value of Expr.fill_null is a number typed without a dtype, which has the \
-                     dtype of a number it follows and none beside Date: Polars finds the dtypes \
-                     ambiguous";
+        let words = "`value` of `Expr.fill_null` is an integer or float literal without an \
+                     explicit dtype, which has no supertype with `Date`, so the dtypes are \
+                     ambiguous. Give the literal an explicit dtype";
         assert_eq!(refusal.reason(), words);
         let parts = refusal_parts(&refusal);
         assert_eq!(parts.statement(), Some(words));

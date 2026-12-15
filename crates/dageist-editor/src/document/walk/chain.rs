@@ -166,7 +166,7 @@ impl Walker<'_> {
             start_arguments = without_what_is_left_out(start, start_arguments);
         }
         let Some(context) = context else {
-            self.blind("no named position holds the expression");
+            self.blind("the context of the expression is not known");
             self.walked.push(WalkedExpression {
                 place,
                 context: None,
@@ -551,7 +551,7 @@ impl Walker<'_> {
                         // not known leaves whether it may end, and fits, not known.
                         if takes_expressions && !unclassed.is_empty() {
                             self.blind(format!(
-                                "the dtype of an argument of {} is not known",
+                                "the dtype of an argument of `{}` is not known",
                                 start.entry_id()
                             ));
                             last_end = None;
@@ -1115,7 +1115,9 @@ impl Walker<'_> {
                 self.refuse(&refusal, true);
                 ending = Some(Ending::Refused(refusal));
             } else if let Some(Ending::NotKnown(unknown)) = &ending {
-                self.blind(format!("whether it may end is not known: {unknown}"));
+                self.blind(format!(
+                    "whether the expression may end in its context is not known: {unknown}"
+                ));
             }
             // A join's key that holds an aggregate beside a column, or a column
             // compared with a null, is not elementwise, which only the whole key
@@ -1230,7 +1232,7 @@ impl Walker<'_> {
             // matter, and it is told where nothing holds it.
             self.not_known = not_known_at_the_start;
             if self.expression_depth == 1 && !self.none_is_left_out {
-                self.blind("an unnest of a struct that has no field, or a start that picks no column, gives no expression");
+                self.blind("`struct.unnest` of a `Struct` with no fields, or a function that selects no column, gives no expression");
             }
             return Ok(Operand {
                 gives_none: true,
@@ -1350,9 +1352,7 @@ impl Walker<'_> {
         last_end: &mut Option<Ending>,
     ) -> Result<Standing, EngineError> {
         let Some(literal) = self.inputs.literal(name) else {
-            self.blind(format!(
-                "there is no connected value or list called {name:?}"
-            ));
+            self.blind(format!("no connected input is named {name:?}"));
             return Ok(Standing::not_asked());
         };
         let (dtype, shape) = match literal {
@@ -1361,7 +1361,7 @@ impl Walker<'_> {
         };
         let Some(class) = Representative::of(dtype) else {
             self.blind(format!(
-                "the dtype of the connected input {name:?} is not one the tables cover"
+                "the dtype of the connected input {name:?} is not supported"
             ));
             return Ok(Standing::not_asked());
         };
@@ -1583,7 +1583,7 @@ impl Walker<'_> {
                     ));
                 }
                 self.blind(format!(
-                    "the dtype before {} is not known",
+                    "the dtype of the expression before `{}` is not known",
                     entry.id().as_str()
                 ));
                 *last_end = None;
@@ -1743,7 +1743,7 @@ impl Walker<'_> {
         // an argument too, which a cast to a dtype the tables do not cover leaves unknown.
         if given.len() < arguments.len() || unrepresented || supertyped {
             self.blind(format!(
-                "the dtype of an argument of {} is not known",
+                "the dtype of an argument of `{}` is not known",
                 entry.id().as_str()
             ));
             *last_end = None;

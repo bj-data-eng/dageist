@@ -814,7 +814,7 @@ fn a_constraint_beside_a_predicate_that_is_left_out_is_read_as_a_constraint() {
     assert!(
         loose
             .not_known()
-            .is_some_and(|said| said.contains("the dtype of an argument of Expr.filter"))
+            .is_some_and(|said| said.contains("the dtype of an argument of `Expr.filter`"))
     );
     let typed = select_of(vec![filtered(typed)], &numbers());
     assert_eq!(rule_of(&typed), Some("another source"));

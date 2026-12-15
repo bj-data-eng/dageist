@@ -319,7 +319,7 @@ fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
             &select,
             &Chosen::default().with_names(&[("name", "x")]),
         )),
-        "the fields of the struct are not known, so whether the names the call reads, drops or renames are fields of it cannot be said"
+        "the fields of the `Struct` are not known, so whether the method reads, drops or renames fields of it is not known"
     );
     // An unnest as a join's key.
     assert_eq!(
@@ -328,7 +328,7 @@ fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
             &key,
             &Chosen::default().following_fields(Some(&fields)),
         )),
-        "an unnest as a join's key writes a column for each field, and how many keys the other table expands to is not known"
+        "`struct.unnest` in a join key gives a key for each field, and the number of keys of the other table is not known"
     );
     // An unnest of a struct of no field.
     assert_eq!(
@@ -337,7 +337,7 @@ fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
             &select,
             &Chosen::default().following_fields(Some(&none)),
         )),
-        "an unnest of a struct that has no field expands to no expression, which Polars leaves out or decides by its siblings"
+        "`struct.unnest` of a `Struct` with no fields gives no expression"
     );
     // A struct of an open number as a join's key.
     let open = [Input::new(Some("literal"), Some(Representative::Float64), None).loose_if(true)];
@@ -347,7 +347,7 @@ fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
             &OfferPlace::new(Context::step(Outer::JoinLeft), After::Start),
             &Chosen::default().with_inputs(&open).giving_many(),
         )),
-        "a number typed without a dtype stays open in a join's key, as `dyn float` in its dtype, which Polars does not match with the dtype the other table's key resolves to"
+        "an integer or float literal without an explicit dtype keeps a dynamic dtype, such as `dyn float`, in a join key, which does not match the dtype of the other table's key; give the literal an explicit dtype"
     );
     // Several columns of one field read, outside a select or a sort.
     assert_eq!(
@@ -364,7 +364,7 @@ fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
                 .following_fields(Some(&fields))
                 .with_names(&[("name", "x"), ("more_names", "y")]),
         )),
-        "a field read by several names gives several columns, which are no value of one dtype outside a select or a sort"
+        "`struct.field` of several names gives several columns, which are one expression only in `select` or `sort`"
     );
     // An unnest of several fields beside another predicate of a filter.
     assert_eq!(
@@ -381,7 +381,7 @@ fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
                 .following_fields(Some(&flags))
                 .among_others(1),
         )),
-        "an unnest that is one of several predicates of a filter expands to a predicate for each field, or to none, which Polars takes as they come"
+        "`struct.unnest` among the predicates of `filter` gives a predicate for each field, or no predicate"
     );
     // A struct met by a struct whose fields differ.
     assert_eq!(
@@ -393,7 +393,7 @@ fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
                 .with_arguments(&[("other", Representative::Struct)])
                 .with_argument_fields(&[("other", &flags)]),
         )),
-        "structs whose fields differ meet, which Polars casts field by field and refuses or not by what the fields are"
+        "`Struct`s with different fields are cast field by field to a supertype, which depends on the dtype of each field"
     );
     // A struct met by a struct, which Polars does field by field.
     assert_eq!(
@@ -402,7 +402,7 @@ fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
             &select,
             &Chosen::default().with_arguments(&[("other", Representative::Struct)]),
         )),
-        "arithmetic on a struct is done field by field, by the dtype of each field and of what meets it, and Polars does it irregularly"
+        "arithmetic on a `Struct` is applied field by field, so its dtype depends on the dtype of each field"
     );
 }
 

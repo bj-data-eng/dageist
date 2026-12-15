@@ -655,7 +655,7 @@ fn known() -> Vec<Known<Kind>> {
             "the walk allows a method only after a condition that is ended, where Polars takes one left \
              at its `then`: stricter by design",
         )
-        .saying("a method cannot follow a condition that is at its then"),
+        .saying("cannot follow `then`"),
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().is("tail", "implode"),
@@ -669,7 +669,7 @@ fn known() -> Vec<Known<Kind>> {
             "`implode` of a typed null list is a list of lists, which the tables have no class for, so \
              the walk gives no dtype to what an operator makes of it, where Polars settles it (#237)",
         )
-        .saying("the dtype before Expr.add is not known"),
+        .saying("the dtype of the expression before `Expr.add` is not known"),
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().is("null", "a null cast to a list"),

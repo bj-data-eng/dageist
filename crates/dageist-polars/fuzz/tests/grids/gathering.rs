@@ -1640,13 +1640,13 @@ fn counts_and_places() -> Vec<Known<Kind>> {
             Pattern::new().starts("third", ""),
             three,
         )
-        .saying("what three expressions or more of different classes meet in is not known"),
+        .saying("the supertype of three or more expressions of different dtypes is not known"),
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().starts("expressions", ""),
             three,
         )
-        .saying("what three expressions or more of different classes meet in is not known"),
+        .saying("the supertype of three or more expressions of different dtypes is not known"),
     ]);
     known
 }

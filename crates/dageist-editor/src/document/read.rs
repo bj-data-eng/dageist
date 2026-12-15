@@ -199,7 +199,7 @@ fn read_value(json: &Json, policy: TimeZonePolicy) -> Result<Value, DocumentRefu
         "field" => Value::Field(string("field", inner)?.to_owned()),
         "integer" => match inner {
             Json::Number(Number::Integer(number)) => Value::Integer(*number),
-            other => return Err(shape("integer", "a whole number", other)),
+            other => return Err(shape("integer", "an integer", other)),
         },
         "float" => match inner {
             Json::Number(Number::Float(number)) => Value::Float(*number),

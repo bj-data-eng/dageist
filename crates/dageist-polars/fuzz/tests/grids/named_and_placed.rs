@@ -2426,8 +2426,8 @@ fn known_with_classes() -> Vec<Known<Kind>> {
 
 /// The words the walk says where a start gives several columns, or none, and so no dtype.
 const NO_DTYPE: [&str; 4] = [
-    "the dtype before",
-    "the dtype of the start is not given",
+    "the dtype of the expression before",
+    "the dtype of the function the expression starts with is not known",
     "the names the expression gives are not known",
     "gives no expression",
 ];
@@ -3080,7 +3080,7 @@ fn known_step_parameters() -> Vec<Known<Kind>> {
             "the walk holds no named position for the value of a constraint of a step, so it cannot tell an \
              expression given there (#179)",
         )
-        .saying("no named position holds the expression"),
+        .saying("the context of the expression is not known"),
     );
     known.push(several_columns(
         Pattern::new().one_of("start", starts_of_the_steps_that_pick_other_than_one()),
@@ -3181,9 +3181,9 @@ fn known_step_parameters() -> Vec<Known<Kind>> {
 /// several columns has no dtype, nor has a call given one, and a call that takes its name from one has none.
 const NO_DTYPE_OR_NAME: [&str; 4] = [
     "the dtype of an argument",
-    "the dtype before",
+    "the dtype of the expression before",
     "the names the expression gives are not known",
-    "whether it may end is not known",
+    "whether the expression may end in its context is not known",
 ];
 
 /// The holders Polars takes the columns of all the inputs of, as the inputs of one call: the twelve

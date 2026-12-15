@@ -1581,8 +1581,8 @@ fn known_remove_predicate() -> Vec<Known<Kind>> {
         .saying("rule filter-predicate-is-boolean"),
         first_row_of_a_predicate(),
         no_class_cannot_tell(&[
-            "the dtype before Expr.first is not known",
-            "the dtype before Expr.head is not known",
+            "the dtype of the expression before `Expr.first` is not known",
+            "the dtype of the expression before `Expr.head` is not known",
         ]),
     ]);
     known
@@ -1689,8 +1689,8 @@ fn known_remove_pair() -> Vec<Known<Kind>> {
         .saying("rule filter-predicate-is-boolean"),
         first_row_of_a_predicate(),
         no_class_cannot_tell(&[
-            "the dtype before Expr.first is not known",
-            "the dtype before Expr.head is not known",
+            "the dtype of the expression before `Expr.first` is not known",
+            "the dtype of the expression before `Expr.head` is not known",
         ]),
         Known::new(
             Kind::CannotTellPolarsAllows,
@@ -1701,7 +1701,7 @@ fn known_remove_pair() -> Vec<Known<Kind>> {
              whether a predicate that is a column of one of them is a flag, where Polars casts it \
              to one on a table of no rows and on one of nulls (#237)",
         )
-        .saying("the dtype of the start is not given"),
+        .saying("the dtype of the function the expression starts with is not known"),
     ]);
     known
 }
@@ -1716,7 +1716,7 @@ fn known_remove_constraint() -> Vec<Known<Kind>> {
             "the walk judges the value of a keyword constraint in no context, as it does a filter's, \
              though Polars plans it as the other side of an equality with the column (#179)",
         )
-        .saying("no named position holds the expression"),
+        .saying("the context of the expression is not known"),
     );
     known
 }
@@ -1786,8 +1786,8 @@ fn known_seq_item() -> Vec<Known<Kind>> {
     let mut known = known_unbuildable();
     known.extend([
         no_class_cannot_tell(&[
-            "the dtype before Expr.first is not known",
-            "the dtype before Expr.head is not known",
+            "the dtype of the expression before `Expr.first` is not known",
+            "the dtype of the expression before `Expr.head` is not known",
         ]),
         Known::new(
             Kind::WalkRefusesOnly,
@@ -1848,9 +1848,9 @@ fn known_seq_several() -> Vec<Known<Kind>> {
 fn known_then() -> Vec<Known<Kind>> {
     let mut known = known_unbuildable();
     known.push(no_class_cannot_tell(&[
-        "the dtype before Expr.first is not known",
-        "the dtype before Expr.is_null is not known",
-        "the dtype before Expr.max is not known",
+        "the dtype of the expression before `Expr.first` is not known",
+        "the dtype of the expression before `Expr.is_null` is not known",
+        "the dtype of the expression before `Expr.max` is not known",
     ]));
     known
 }

@@ -1109,8 +1109,8 @@ fn an_unpivot_of_arrays_of_other_widths_or_structs_of_other_fields_is_not_known(
         // A whole number beside a decimal meets in a decimal of a precision the tables do not say:
         // Polars gives 38 digits for a number of 64 bits and the decimal's own for one of 8, and
         // plans no dtype for it and a date after it.
-        (vec!["i", "m"], "unpivot meet"),
-        (vec!["i", "m", "d"], "unpivot meet"),
+        (vec!["i", "m"], "`unpivot` combines"),
+        (vec!["i", "m", "d"], "`unpivot` combines"),
     ] {
         let walk = unpivoted(&on);
         assert_eq!(walk.refusal(), None, "{on:?}");

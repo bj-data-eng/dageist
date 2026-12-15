@@ -942,7 +942,7 @@ fn known() -> Vec<Known<Kind>> {
                  dtype of a call of three or more expressions of more than one class and leaves it \
                  to Polars (#384)",
             )
-            .saying("what three expressions or more of different classes meet in is not known"),
+            .saying("the supertype of three or more expressions of different dtypes is not known"),
             Known::new(
                 Kind::CannotTellPolarsAllows,
                 Pattern::new().starts("expressions", ""),
@@ -951,7 +951,7 @@ fn known() -> Vec<Known<Kind>> {
                  dtype of a call of three or more expressions of more than one class and leaves it \
                  to Polars (#384)",
             )
-            .saying("what three expressions or more of different classes meet in is not known"),
+            .saying("the supertype of three or more expressions of different dtypes is not known"),
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("form", "a typed null"),

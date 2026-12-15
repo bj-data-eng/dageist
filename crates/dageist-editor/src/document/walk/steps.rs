@@ -140,7 +140,9 @@ impl Walker<'_> {
         let names: Option<Vec<&str>> = keys.iter().map(|(_, name)| name.as_deref()).collect();
         let Some(names) = names else {
             self.path = vec![Segment::Link(finish_at)];
-            self.blind("the names of the keys are not known, so the columns it aggregates are not");
+            self.blind(
+                "the names of the `group_by` keys are not known, so the columns `agg` aggregates are not",
+            );
             self.path.clear();
             return Ok(());
         };
@@ -163,9 +165,7 @@ impl Walker<'_> {
             }
             let Some(class) = Representative::of(field.dtype()) else {
                 self.path = vec![Segment::Link(finish_at)];
-                self.blind(format!(
-                    "the dtype of the column {name:?} is none the tables have a class of"
-                ));
+                self.blind(format!("the dtype of the column {name:?} is not supported"));
                 self.path.clear();
                 continue;
             };
@@ -796,7 +796,7 @@ impl Walker<'_> {
         let words = match (walk.not_known(), &met) {
             (Some(words), _) => Some(words.to_owned()),
             (None, None) => {
-                Some("the dtype that two columns of an unpivot meet in is not known".to_owned())
+                Some("the supertype of the two columns `unpivot` combines is not known".to_owned())
             }
             (None, Some(_)) => None,
         };

@@ -1148,9 +1148,9 @@ fn known_of_the_forms() -> Vec<Known<Kind>> {
              know what a sample of one follows, where Polars takes the call (#237)",
     )
     .saying_one_of(&[
-        "the dtype before Expr.first is not known",
-        "the dtype before Expr.head is not known",
-        "the dtype before Expr.sample is not known",
+        "the dtype of the expression before `Expr.first` is not known",
+        "the dtype of the expression before `Expr.head` is not known",
+        "the dtype of the expression before `Expr.sample` is not known",
     ])]);
     known
 }

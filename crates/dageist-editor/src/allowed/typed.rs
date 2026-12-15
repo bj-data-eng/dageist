@@ -142,13 +142,14 @@ pub enum Unread {
 impl fmt::Display for Unread {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NotANumber => formatter.write_str("not a number"),
-            Self::LeadingZero => formatter.write_str("a number has no leading zero"),
-            Self::OutOfRange => formatter.write_str("the number is too large"),
-            Self::NotAWholeNumber => formatter.write_str("not a whole number"),
-            Self::TooLargeForAWholeNumber => formatter.write_str(
-                "the whole number is too large to be written exactly; write it with a fraction",
-            ),
+            Self::NotANumber => formatter.write_str("not an integer or float"),
+            Self::LeadingZero => {
+                formatter.write_str("an integer is written without a leading zero")
+            }
+            Self::OutOfRange => formatter.write_str("the float is out of range for `Float64`"),
+            Self::NotAWholeNumber => formatter.write_str("not an integer"),
+            Self::TooLargeForAWholeNumber => formatter
+                .write_str("the integer is too large to be held exactly; write it as a float"),
             Self::NotADate(reason)
             | Self::NotADuration(reason)
             | Self::NotAListOfOneDtype(reason) => formatter.write_str(reason),

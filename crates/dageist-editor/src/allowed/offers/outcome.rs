@@ -80,16 +80,16 @@ impl Unknown {
 impl fmt::Display for Unknown {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
-            Self::TheStartsDtype => "the dtype of the start is not given",
-            Self::TheResultsDtype => "the dtype that the arguments decide is not known",
-            Self::TheFieldsOfAStruct => "the fields of the struct are not known, so whether the names the call reads, drops or renames are fields of it cannot be said",
-            Self::AnUnnestAsAKey => "an unnest as a join's key writes a column for each field, and how many keys the other table expands to is not known",
-            Self::AnUnnestOfNoField => "an unnest of a struct that has no field expands to no expression, which Polars leaves out or decides by its siblings",
-            Self::AnOpenNumberInAKey => "a number typed without a dtype stays open in a join's key, as `dyn float` in its dtype, which Polars does not match with the dtype the other table's key resolves to",
-            Self::SeveralColumnsOfAFieldRead => "a field read by several names gives several columns, which are no value of one dtype outside a select or a sort",
-            Self::AnUnnestAmongPredicates => "an unnest that is one of several predicates of a filter expands to a predicate for each field, or to none, which Polars takes as they come",
-            Self::ArithmeticOnAStruct => "arithmetic on a struct is done field by field, by the dtype of each field and of what meets it, and Polars does it irregularly",
-            Self::StructsOfOtherFieldsMeet => "structs whose fields differ meet, which Polars casts field by field and refuses or not by what the fields are",
+            Self::TheStartsDtype => "the dtype of the function the expression starts with is not known",
+            Self::TheResultsDtype => "the dtype the arguments decide is not known",
+            Self::TheFieldsOfAStruct => "the fields of the `Struct` are not known, so whether the method reads, drops or renames fields of it is not known",
+            Self::AnUnnestAsAKey => "`struct.unnest` in a join key gives a key for each field, and the number of keys of the other table is not known",
+            Self::AnUnnestOfNoField => "`struct.unnest` of a `Struct` with no fields gives no expression",
+            Self::AnOpenNumberInAKey => "an integer or float literal without an explicit dtype keeps a dynamic dtype, such as `dyn float`, in a join key, which does not match the dtype of the other table's key; give the literal an explicit dtype",
+            Self::SeveralColumnsOfAFieldRead => "`struct.field` of several names gives several columns, which are one expression only in `select` or `sort`",
+            Self::AnUnnestAmongPredicates => "`struct.unnest` among the predicates of `filter` gives a predicate for each field, or no predicate",
+            Self::ArithmeticOnAStruct => "arithmetic on a `Struct` is applied field by field, so its dtype depends on the dtype of each field",
+            Self::StructsOfOtherFieldsMeet => "`Struct`s with different fields are cast field by field to a supertype, which depends on the dtype of each field",
         })
     }
 }

@@ -71,9 +71,7 @@ fn a_chain_that_stops_before_a_finishing_call_is_refused_with_the_reason() {
     for then in [vec![], vec![having()]] {
         let refusal = refused(vec![grouping("g", json!({ "by": by_k() }), then)]);
         assert!(
-            refusal
-                .to_string()
-                .contains("needs a call that finishes it"),
+            refusal.to_string().contains("finish `group_by` with `agg`"),
             "{refusal}"
         );
     }
@@ -105,7 +103,7 @@ fn a_call_that_cannot_follow_the_one_before_it_is_refused_at_its_place() {
         assert_eq!(refusal.place(), &place_of("g", vec![Segment::Link(at)]));
         let words = refusal.to_string();
         assert!(words.contains(found), "{words}");
-        assert!(words.contains("needs a"), "{words}");
+        assert!(words.contains("must follow"), "{words}");
     }
 }
 

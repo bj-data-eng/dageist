@@ -248,7 +248,7 @@ fn three_expressions_of_one_class_meet_as_a_pair_and_of_more_classes_are_not_kno
     assert!(
         mixed
             .not_known()
-            .is_some_and(|reason| reason.contains("three expressions or more of different classes")),
+            .is_some_and(|reason| reason.contains("three or more expressions of different dtypes")),
         "{:?}",
         mixed.not_known()
     );

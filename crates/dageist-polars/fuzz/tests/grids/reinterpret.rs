@@ -917,8 +917,8 @@ fn known_of_the_places() -> Vec<Known<Kind>> {
         )
         .saying_one_of(&[
             "the dtype of an argument of",
-            "the dtype before Expr.over is not known",
-            "whether it may end is not known",
+            "the dtype of the expression before `Expr.over` is not known",
+            "whether the expression may end in its context is not known",
         ]),
         Known::new(
             Kind::BuildRefusesOnly,
@@ -1024,7 +1024,7 @@ fn known_of_the_numbers() -> Vec<Known<Kind>> {
              supertype of the two, which Polars gives a dtype and the walk leaves not known, as it \
              leaves the dtype of such a number beside another operand (#227)",
         )
-        .saying("the dtype before Expr.fill_null is not known"),
+        .saying("the dtype of the expression before `Expr.fill_null` is not known"),
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new()
@@ -1036,7 +1036,7 @@ fn known_of_the_numbers() -> Vec<Known<Kind>> {
              so that it stops before the reinterpretation and does not reach the rule that refuses it, \
              where Polars does not evaluate the key and takes it",
         )
-        .saying("the dtype before Expr.add is not known"),
+        .saying("the dtype of the expression before `Expr.add` is not known"),
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new()
@@ -1046,7 +1046,7 @@ fn known_of_the_numbers() -> Vec<Known<Kind>> {
             "the walk does not say what a literal gives after a cast to a dtype other than its own, as \
              the tables read a literal as a column of its dtype and not as the one value it is (#258)",
         )
-        .saying("the dtype before Expr.reinterpret is not known"),
+        .saying("the dtype of the expression before `Expr.reinterpret` is not known"),
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
@@ -1143,8 +1143,8 @@ fn known_of_the_numbers() -> Vec<Known<Kind>> {
         )
         .saying_one_of(&[
             "the dtype of an argument of",
-            "the dtype before Expr.over is not known",
-            "whether it may end is not known",
+            "the dtype of the expression before `Expr.over` is not known",
+            "whether the expression may end in its context is not known",
         ]),
     ]);
     known

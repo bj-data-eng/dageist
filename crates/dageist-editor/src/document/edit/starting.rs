@@ -114,7 +114,7 @@ fn wrong_kind(parameter: &'static str, expected: &'static str) -> DocumentRefusa
     DocumentRefusal::new(Cause::Arguments(BuildError::WrongKind {
         parameter: parameter.into(),
         expected: expected.into(),
-        found: "something else".into(),
+        found: "an argument of another kind".into(),
     }))
 }
 
