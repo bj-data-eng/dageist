@@ -8,7 +8,7 @@
 //! - [`Choices`] are the labelled values of one axis, with what the axis leaves out and why, and
 //!   the rule by which a quick run thins it: a run is of full [`Scale`], every cell, unless
 //!   `DAGEIST_GRID_SCALE=quick` asks for the choices each thinned axis keeps.
-//! - [`Grid`] is the product of axes. Each cell is made from its number when a thread takes it,
+//! - [`Grid`] is the product of axes. Each cell is made from its index when a thread takes it,
 //!   so a grid of millions of cells holds none of them in memory. [`Grid::judge`] judges every
 //!   cell on several threads, each cell bounded by a deadline that ends the process with the
 //!   cell's name when it is passed, for a thread cannot be stopped. A judge that panics stops the

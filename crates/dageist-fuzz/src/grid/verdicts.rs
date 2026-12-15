@@ -523,8 +523,8 @@ impl Tally {
 }
 
 /// What the cells have in common, to read a failure of thousands: the cells grouped by kind and
-/// by the words that were said with the numbers taken out, each group with what its cells hold on
-/// each axis, and then the cells, one by one.
+/// by the words that were said with each run of digits replaced by `#`, each group with what its
+/// cells hold on each axis, and then the cells, one by one.
 fn describe<O: Outcome>(cells: &[Cell<O>]) -> String {
     let mut groups: BTreeMap<(O::Kind, String), Vec<&Cell<O>>> = BTreeMap::new();
     for cell in cells {
