@@ -31,7 +31,9 @@ pub fn places(name: &'static str) -> Choices<Context> {
             ),
             Outer::PivotAggregate => Some(
                 "a pivot's aggregate starts from element(), which an expression of the world's \
-                 columns does not",
+                 columns does not; the grid of the pivot's aggregate in `named_and_placed.rs` \
+                 crosses `name.keep` there, alone and after `first`, with `element()` and the \
+                 starts of the tables, and `alias` and `name.prefix` after `first`",
             ),
             _ => None,
         };
