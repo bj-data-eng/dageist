@@ -134,31 +134,31 @@ hint = "a value that holds several named fields, each of its own dtype"
 
 [entries."ChainedThen.otherwise"]
 name = "otherwise"
-hint = "the value where no condition holds"
+hint = "default value of the when-then-otherwise expression"
 
 [entries."ChainedThen.otherwise".parameters.statement]
 name = "statement"
-hint = "value when none holds"
+hint = "value where all conditions are false"
 
 [entries."ChainedThen.when"]
 name = "when"
-hint = "another condition"
+hint = "another condition of the when-then-otherwise expression"
 
 [entries."ChainedThen.when".parameters.predicates]
 name = "predicates"
-hint = "conditions"
+hint = "conditions for the next statement, combined with &"
 
 [entries."ChainedThen.when".parameters.constraints]
 name = "constraints"
-hint = "columns equal to"
+hint = "equality conditions column = value, combined with &"
 
 [entries."ChainedWhen.then"]
 name = "then"
-hint = "the value where that condition holds"
+hint = "value for the condition before it"
 
 [entries."ChainedWhen.then".parameters.statement]
 name = "statement"
-hint = "value when it holds"
+hint = "value where the condition is true"
 
 [entries."Expr.abs"]
 name = "abs"
@@ -2324,111 +2324,111 @@ hint = "number of rows to return for each group"
 
 [entries."Then.otherwise"]
 name = "otherwise"
-hint = "the value where no condition holds"
+hint = "default value of the when-then-otherwise expression"
 
 [entries."Then.otherwise".parameters.statement]
 name = "statement"
-hint = "value when none holds"
+hint = "value where all conditions are false"
 
 [entries."Then.when"]
 name = "when"
-hint = "another condition"
+hint = "another condition of the when-then-otherwise expression"
 
 [entries."Then.when".parameters.predicates]
 name = "predicates"
-hint = "conditions"
+hint = "conditions for the next statement, combined with &"
 
 [entries."Then.when".parameters.constraints]
 name = "constraints"
-hint = "columns equal to"
+hint = "equality conditions column = value, combined with &"
 
 [entries."When.then"]
 name = "then"
-hint = "the value where the condition holds"
+hint = "value for the condition before it"
 
 [entries."When.then".parameters.statement]
 name = "statement"
-hint = "value when it holds"
+hint = "value where the condition is true"
 
 [entries."polars.col"]
 name = "col"
-hint = "a column of the table"
+hint = "expression representing the columns named"
 
 [entries."polars.col".parameters.name]
 name = "name"
-hint = "column"
+hint = "column to represent"
 
 [entries."polars.col".parameters.more_names]
 name = "more_names"
-hint = "more columns"
+hint = "more columns to represent"
 
 [entries."polars.lit"]
 name = "lit"
-hint = "a value written out"
+hint = "expression representing a literal value"
 
 [entries."polars.lit".parameters.value]
 name = "value"
-hint = "value"
+hint = "value used as a literal"
 
 [entries."polars.lit".parameters.dtype]
 name = "dtype"
-hint = "as dtype"
+hint = "dtype of the resulting column"
 
 [entries."polars.lit".parameters.allow_object]
 name = "allow_object"
-hint = "allow any object"
+hint = "use the Object dtype where the dtype is unknown, instead of raising an error"
 
 [entries."polars.date"]
 name = "date"
-hint = "a date made of a year, a month and a day"
+hint = "Date from year, month and day"
 
 [entries."polars.date".parameters.year]
 name = "year"
-hint = "year"
+hint = "year of the result"
 
 [entries."polars.date".parameters.month]
 name = "month"
-hint = "month"
+hint = "month of the year, 1 to 12"
 
 [entries."polars.date".parameters.day]
 name = "day"
-hint = "day"
+hint = "day of the month, 1 to 31"
 
 [entries."polars.datetime"]
 name = "datetime"
-hint = "a moment made of a date and a time of day"
+hint = "Datetime from year, month, day and time components"
 
 [entries."polars.datetime".parameters.year]
 name = "year"
-hint = "year"
+hint = "year of the result"
 
 [entries."polars.datetime".parameters.month]
 name = "month"
-hint = "month"
+hint = "month of the year, 1 to 12"
 
 [entries."polars.datetime".parameters.day]
 name = "day"
-hint = "day"
+hint = "day of the month, 1 to 31"
 
 [entries."polars.datetime".parameters.hour]
 name = "hour"
-hint = "hour"
+hint = "hour of the day, 0 to 23"
 
 [entries."polars.datetime".parameters.minute]
 name = "minute"
-hint = "minute"
+hint = "minute of the hour, 0 to 59"
 
 [entries."polars.datetime".parameters.second]
 name = "second"
-hint = "second"
+hint = "second of the minute, 0 to 59"
 
 [entries."polars.datetime".parameters.microsecond]
 name = "microsecond"
-hint = "microsecond"
+hint = "microsecond of the second, 0 to 999999"
 
 [entries."polars.datetime".parameters.time_unit]
 name = "time_unit"
-hint = "unit"
+hint = "time unit of the resulting Datetime"
 
 [entries."polars.datetime".parameters.time_unit.choices]
 ns = "ns"
@@ -2437,13 +2437,13 @@ ms = "ms"
 
 [entries."polars.datetime".parameters.time_zone]
 name = "time_zone"
-hint = "in"
+hint = "time zone of the resulting Datetime"
 none = "None"
-none_hint = "a moment of no time zone"
+none_hint = "naive Datetime"
 
 [entries."polars.datetime".parameters.ambiguous]
 name = "ambiguous"
-hint = "a clock read twice is"
+hint = "how an ambiguous datetime at a DST transition is resolved"
 
 [entries."polars.datetime".parameters.ambiguous.choices]
 earliest = "earliest"
@@ -2453,43 +2453,43 @@ null = "null"
 
 [entries."polars.duration"]
 name = "duration"
-hint = "a length of time made of weeks, days, hours and the like"
+hint = "Duration from weeks, days, hours and smaller components"
 
 [entries."polars.duration".parameters.weeks]
 name = "weeks"
-hint = "weeks"
+hint = "number of weeks"
 
 [entries."polars.duration".parameters.days]
 name = "days"
-hint = "days"
+hint = "number of days"
 
 [entries."polars.duration".parameters.hours]
 name = "hours"
-hint = "hours"
+hint = "number of hours"
 
 [entries."polars.duration".parameters.minutes]
 name = "minutes"
-hint = "minutes"
+hint = "number of minutes"
 
 [entries."polars.duration".parameters.seconds]
 name = "seconds"
-hint = "seconds"
+hint = "number of seconds"
 
 [entries."polars.duration".parameters.milliseconds]
 name = "milliseconds"
-hint = "milliseconds"
+hint = "number of milliseconds"
 
 [entries."polars.duration".parameters.microseconds]
 name = "microseconds"
-hint = "microseconds"
+hint = "number of microseconds"
 
 [entries."polars.duration".parameters.nanoseconds]
 name = "nanoseconds"
-hint = "nanoseconds"
+hint = "number of nanoseconds"
 
 [entries."polars.duration".parameters.time_unit]
 name = "time_unit"
-hint = "unit"
+hint = "time unit of the resulting Duration"
 
 [entries."polars.duration".parameters.time_unit.choices]
 ns = "ns"
@@ -2498,15 +2498,15 @@ ms = "ms"
 
 [entries."polars.from_epoch"]
 name = "from_epoch"
-hint = "a date or a moment from a count since 1970"
+hint = "Date or Datetime from a count since the Unix epoch"
 
 [entries."polars.from_epoch".parameters.column]
 name = "column"
-hint = "count"
+hint = "epoch timestamps to parse into a Date or Datetime"
 
 [entries."polars.from_epoch".parameters.time_unit]
 name = "time_unit"
-hint = "unit"
+hint = "time unit of the count since the Unix epoch"
 
 [entries."polars.from_epoch".parameters.time_unit.choices]
 ns = "ns"
@@ -2517,67 +2517,67 @@ d = "d"
 
 [entries."polars.time"]
 name = "time"
-hint = "a time of day made of an hour, a minute and the like"
+hint = "Time from hour, minute, second and microsecond"
 
 [entries."polars.time".parameters.hour]
 name = "hour"
-hint = "hour"
+hint = "hour of the day, 0 to 23"
 
 [entries."polars.time".parameters.minute]
 name = "minute"
-hint = "minute"
+hint = "minute of the hour, 0 to 59"
 
 [entries."polars.time".parameters.second]
 name = "second"
-hint = "second"
+hint = "second of the minute, 0 to 59"
 
 [entries."polars.time".parameters.microsecond]
 name = "microsecond"
-hint = "microsecond"
+hint = "microsecond of the second, 0 to 999999"
 
 [entries."polars.int_range"]
 name = "int_range"
-hint = "whole numbers from a start up to, not including, an end"
+hint = "range of integers from start to end, end exclusive"
 
 [entries."polars.int_range".parameters.start]
 name = "start"
-hint = "from"
+hint = "start of the range, inclusive"
 
 [entries."polars.int_range".parameters.end]
 name = "end"
-hint = "up to"
+hint = "end of the range, exclusive"
 
 [entries."polars.int_range".parameters.step]
 name = "step"
-hint = "step"
+hint = "step size of the range"
 
 [entries."polars.int_range".parameters.dtype]
 name = "dtype"
-hint = "as dtype"
+hint = "dtype of the resulting column"
 
 [entries."polars.int_range".parameters.eager]
 name = "eager"
-hint = "as a series"
+hint = "evaluate immediately and return a Series"
 
 [entries."polars.date_range"]
 name = "date_range"
-hint = "the dates from a start to an end, an interval apart"
+hint = "range of Date values from start to end, in steps of interval"
 
 [entries."polars.date_range".parameters.start]
 name = "start"
-hint = "from"
+hint = "lower bound of the range"
 
 [entries."polars.date_range".parameters.end]
 name = "end"
-hint = "to"
+hint = "upper bound of the range"
 
 [entries."polars.date_range".parameters.interval]
 name = "interval"
-hint = "every"
+hint = "interval of the range periods in full days, such as 1d or 1mo"
 
 [entries."polars.date_range".parameters.closed]
 name = "closed"
-hint = "ends included"
+hint = "which sides of the range are closed (inclusive)"
 
 [entries."polars.date_range".parameters.closed.choices]
 both = "both"
@@ -2587,27 +2587,27 @@ none = "none"
 
 [entries."polars.date_range".parameters.eager]
 name = "eager"
-hint = "as a series"
+hint = "evaluate immediately and return a Series"
 
 [entries."polars.datetime_range"]
 name = "datetime_range"
-hint = "the moments from a start to an end, an interval apart"
+hint = "range of Datetime values from start to end, in steps of interval"
 
 [entries."polars.datetime_range".parameters.start]
 name = "start"
-hint = "from"
+hint = "lower bound of the range"
 
 [entries."polars.datetime_range".parameters.end]
 name = "end"
-hint = "to"
+hint = "upper bound of the range"
 
 [entries."polars.datetime_range".parameters.interval]
 name = "interval"
-hint = "every"
+hint = "interval of the range periods, such as 1h or 1d"
 
 [entries."polars.datetime_range".parameters.closed]
 name = "closed"
-hint = "ends included"
+hint = "which sides of the range are closed (inclusive)"
 
 [entries."polars.datetime_range".parameters.closed.choices]
 both = "both"
@@ -2617,7 +2617,7 @@ none = "none"
 
 [entries."polars.datetime_range".parameters.time_unit]
 name = "time_unit"
-hint = "unit"
+hint = "time unit of the resulting Datetime"
 
 [entries."polars.datetime_range".parameters.time_unit.choices]
 ns = "ns"
@@ -2626,33 +2626,33 @@ ms = "ms"
 
 [entries."polars.datetime_range".parameters.time_zone]
 name = "time_zone"
-hint = "in"
+hint = "time zone of the resulting Datetime"
 none = "None"
-none_hint = "moments of no time zone, or of the zone of the bounds"
+none_hint = "Datetime in the time zone of start and end, naive where they are naive"
 
 [entries."polars.datetime_range".parameters.eager]
 name = "eager"
-hint = "as a series"
+hint = "evaluate immediately and return a Series"
 
 [entries."polars.time_range"]
 name = "time_range"
-hint = "the times of day from a start to an end, an interval apart"
+hint = "range of Time values from start to end, in steps of interval"
 
 [entries."polars.time_range".parameters.start]
 name = "start"
-hint = "from"
+hint = "lower bound of the range"
 
 [entries."polars.time_range".parameters.end]
 name = "end"
-hint = "to"
+hint = "upper bound of the range"
 
 [entries."polars.time_range".parameters.interval]
 name = "interval"
-hint = "every"
+hint = "interval of the range periods, such as 1h or 1d"
 
 [entries."polars.time_range".parameters.closed]
 name = "closed"
-hint = "ends included"
+hint = "which sides of the range are closed (inclusive)"
 
 [entries."polars.time_range".parameters.closed.choices]
 both = "both"
@@ -2662,27 +2662,27 @@ none = "none"
 
 [entries."polars.time_range".parameters.eager]
 name = "eager"
-hint = "as a series"
+hint = "evaluate immediately and return a Series"
 
 [entries."polars.linear_space"]
 name = "linear_space"
-hint = "a number of values evenly spaced from a start to an end"
+hint = "num_samples evenly spaced points from start to end"
 
 [entries."polars.linear_space".parameters.start]
 name = "start"
-hint = "from"
+hint = "lower bound of the range"
 
 [entries."polars.linear_space".parameters.end]
 name = "end"
-hint = "to"
+hint = "upper bound of the range"
 
 [entries."polars.linear_space".parameters.num_samples]
 name = "num_samples"
-hint = "how many"
+hint = "number of samples in the output sequence"
 
 [entries."polars.linear_space".parameters.closed]
 name = "closed"
-hint = "ends included"
+hint = "which sides of the interval are closed (inclusive)"
 
 [entries."polars.linear_space".parameters.closed.choices]
 both = "both"
@@ -2692,111 +2692,111 @@ none = "none"
 
 [entries."polars.linear_space".parameters.eager]
 name = "eager"
-hint = "as a series"
+hint = "evaluate immediately and return a Series"
 
 [entries."polars.repeat"]
 name = "repeat"
-hint = "one value repeated a number of times"
+hint = "column of length n filled with value"
 
 [entries."polars.repeat".parameters.value]
 name = "value"
-hint = "value"
+hint = "value to repeat"
 
 [entries."polars.repeat".parameters.n]
 name = "n"
-hint = "times"
+hint = "length of the resulting column"
 
 [entries."polars.repeat".parameters.dtype]
 name = "dtype"
-hint = "as dtype"
+hint = "dtype of the resulting column"
 
 [entries."polars.repeat".parameters.eager]
 name = "eager"
-hint = "as a series"
+hint = "evaluate immediately and return a Series"
 
 [entries."polars.row_index"]
 name = "row_index"
-hint = "the place of each row, counted from 0, under a name"
+hint = "sequence of integers with the length of the context"
 
 [entries."polars.row_index".parameters.name]
 name = "name"
-hint = "named"
+hint = "name of the resulting column"
 
 [entries."polars.ones"]
 name = "ones"
-hint = "a column of ones, a number of them"
+hint = "column of length n filled with ones"
 
 [entries."polars.ones".parameters.n]
 name = "n"
-hint = "times"
+hint = "length of the resulting column"
 
 [entries."polars.ones".parameters.dtype]
 name = "dtype"
-hint = "as dtype"
+hint = "dtype of the resulting column"
 
 [entries."polars.ones".parameters.eager]
 name = "eager"
-hint = "as a series"
+hint = "evaluate immediately and return a Series"
 
 [entries."polars.zeros"]
 name = "zeros"
-hint = "a column of zeros, a number of them"
+hint = "column of length n filled with zeros"
 
 [entries."polars.zeros".parameters.n]
 name = "n"
-hint = "times"
+hint = "length of the resulting column"
 
 [entries."polars.zeros".parameters.dtype]
 name = "dtype"
-hint = "as dtype"
+hint = "dtype of the resulting column"
 
 [entries."polars.zeros".parameters.eager]
 name = "eager"
-hint = "as a series"
+hint = "evaluate immediately and return a Series"
 
 [entries."polars.first"]
 name = "first"
-hint = "the first column of the table"
+hint = "first column of the context, or the first value of the given columns"
 
 [entries."polars.first".parameters.columns]
 name = "columns"
-hint = "columns"
+hint = "columns to take the first value of"
 
 [entries."polars.last"]
 name = "last"
-hint = "the last column of the table"
+hint = "last column of the context, or the last value of the given columns"
 
 [entries."polars.last".parameters.columns]
 name = "columns"
-hint = "columns"
+hint = "columns to take the last value of"
 
 [entries."polars.nth"]
 name = "nth"
-hint = "the columns at the places counted, from the end where a place is below nothing"
+hint = "nth columns of the context"
 
 [entries."polars.nth".parameters.indices]
 name = "indices"
-hint = "places"
+hint = "indices of the columns to retrieve"
 
 [entries."polars.nth".parameters.strict]
 name = "strict"
-hint = "every place is in the table"
+hint = "raise an error for an out-of-bounds index instead of ignoring it"
 
 [entries."polars.element"]
 name = "element"
-hint = "each value of the cell being combined"
+hint = "element being evaluated in an eval or filter expression"
 
 [entries."polars.when"]
 name = "when"
-hint = "choose a value by a condition"
+hint = "start of a when-then-otherwise expression"
 
 [entries."polars.when".parameters.predicates]
 name = "predicates"
-hint = "conditions"
+hint = "conditions for the next statement, combined with &"
 
 [entries."polars.when".parameters.constraints]
 name = "constraints"
-hint = "columns equal to"
+hint = "equality conditions column = value, combined with &"
 
 [entries."Expr.len"]
 name = "len"
@@ -4226,23 +4226,23 @@ hint = "a column for each field of the Struct"
 
 [entries."polars.struct"]
 name = "struct"
-hint = "a struct that holds the values given, each as a field named as it is"
+hint = "columns collected into a Struct column"
 
 [entries."polars.struct".parameters.exprs]
 name = "exprs"
-hint = "values"
+hint = "columns to collect into the Struct column"
 
 [entries."polars.struct".parameters.schema]
 name = "schema"
-hint = "dtype of each field"
+hint = "schema that defines the dtypes of the Struct fields"
 
 [entries."polars.struct".parameters.eager]
 name = "eager"
-hint = "as a series"
+hint = "evaluate immediately and return a Series"
 
 [entries."polars.struct".parameters.named_exprs]
 name = "named_exprs"
-hint = "values with a field name"
+hint = "more columns to collect into the Struct, each named by its key"
 
 [entries."Expr.str.split_exact"]
 name = "str.split_exact"
@@ -5000,123 +5000,123 @@ hint = "highest value possible for the dtype"
 
 [entries."polars.all_horizontal"]
 name = "all_horizontal"
-hint = "whether every one of the values given holds, row by row"
+hint = "logical AND horizontally across columns"
 
 [entries."polars.all_horizontal".parameters.exprs]
 name = "exprs"
-hint = "values"
+hint = "columns to use in the aggregation"
 
 [entries."polars.any_horizontal"]
 name = "any_horizontal"
-hint = "whether any one of the values given holds, row by row"
+hint = "logical OR horizontally across columns"
 
 [entries."polars.any_horizontal".parameters.exprs]
 name = "exprs"
-hint = "values"
+hint = "columns to use in the aggregation"
 
 [entries."polars.min_horizontal"]
 name = "min_horizontal"
-hint = "the least of the values given, row by row"
+hint = "minimum horizontally across columns"
 
 [entries."polars.min_horizontal".parameters.exprs]
 name = "exprs"
-hint = "values"
+hint = "columns to use in the aggregation"
 
 [entries."polars.max_horizontal"]
 name = "max_horizontal"
-hint = "the greatest of the values given, row by row"
+hint = "maximum horizontally across columns"
 
 [entries."polars.max_horizontal".parameters.exprs]
 name = "exprs"
-hint = "values"
+hint = "columns to use in the aggregation"
 
 [entries."polars.sum_horizontal"]
 name = "sum_horizontal"
-hint = "the sum of the values given, row by row"
+hint = "sum horizontally across columns"
 
 [entries."polars.sum_horizontal".parameters.exprs]
 name = "exprs"
-hint = "values"
+hint = "columns to use in the aggregation"
 
 [entries."polars.sum_horizontal".parameters.ignore_nulls]
 name = "ignore_nulls"
-hint = "skip missing values"
+hint = "ignore null values instead of propagating them"
 
 [entries."polars.cum_sum_horizontal"]
 name = "cum_sum_horizontal"
-hint = "the running sum of the values given along each row, as a field for each"
+hint = "cumulative sum horizontally across columns, as a Struct"
 
 [entries."polars.cum_sum_horizontal".parameters.exprs]
 name = "exprs"
-hint = "values"
+hint = "columns to use in the aggregation"
 
 [entries."polars.mean_horizontal"]
 name = "mean_horizontal"
-hint = "the mean of the values given, row by row"
+hint = "mean horizontally across columns"
 
 [entries."polars.mean_horizontal".parameters.exprs]
 name = "exprs"
-hint = "values"
+hint = "columns to use in the aggregation"
 
 [entries."polars.mean_horizontal".parameters.ignore_nulls]
 name = "ignore_nulls"
-hint = "skip missing values"
+hint = "ignore null values instead of propagating them"
 
 [entries."polars.business_day_count"]
 name = "business_day_count"
-hint = "the business days from the start up to the end, row by row"
+hint = "number of business days from start to end, not including end"
 
 [entries."polars.business_day_count".parameters.start]
 name = "start"
-hint = "from"
+hint = "start dates"
 
 [entries."polars.business_day_count".parameters.end]
 name = "end"
-hint = "up to"
+hint = "end dates, not counted"
 
 [entries."polars.business_day_count".parameters.week_mask]
 name = "week_mask"
-hint = "days that count, Monday first"
+hint = "days of the week that count, Monday first"
 
 [entries."polars.business_day_count".parameters.holidays]
 name = "holidays"
-hint = "days that do not count"
+hint = "holidays that are not business days"
 
 [entries."polars.coalesce"]
 name = "coalesce"
-hint = "the first value given that is not missing, row by row"
+hint = "first non-null value of the columns, left to right"
 
 [entries."polars.coalesce".parameters.exprs]
 name = "exprs"
-hint = "first value"
+hint = "columns to coalesce"
 
 [entries."polars.coalesce".parameters.more_exprs]
 name = "more_exprs"
-hint = "other values"
+hint = "more columns to coalesce"
 
 [entries."polars.coalesce".parameters.eager]
 name = "eager"
-hint = "as a series"
+hint = "evaluate immediately and return a Series; needs a Series argument"
 
 [entries."polars.concat_str"]
 name = "concat_str"
-hint = "the text of each value given, joined row by row"
+hint = "columns concatenated horizontally into one String column"
 
 [entries."polars.concat_str".parameters.exprs]
 name = "exprs"
-hint = "first value"
+hint = "columns to concatenate into one String column"
 
 [entries."polars.concat_str".parameters.more_exprs]
 name = "more_exprs"
-hint = "other values"
+hint = "more columns to concatenate"
 
 [entries."polars.concat_str".parameters.separator]
 name = "separator"
-hint = "between them"
+hint = "string to separate the values of each column with"
 
 [entries."polars.concat_str".parameters.ignore_nulls]
 name = "ignore_nulls"
-hint = "skip missing values"
+hint = "ignore null values instead of propagating them"
 
 [entries."Expr.append"]
 name = "append"
@@ -5148,31 +5148,31 @@ hint = "indices where the expression is true"
 
 [entries."polars.arctan2"]
 name = "arctan2"
-hint = "the angle of the point x, y in radians, row by row"
+hint = "angle in radians between the positive x-axis and the ray from the origin to (x, y)"
 
 [entries."polars.arctan2".parameters.y]
 name = "y"
-hint = "up"
+hint = "y coordinate of the point"
 
 [entries."polars.arctan2".parameters.x]
 name = "x"
-hint = "across"
+hint = "x coordinate of the point"
 
 [entries."polars.corr"]
 name = "corr"
-hint = "how far two sets of values rise and fall together, as one value"
+hint = "Pearson or Spearman rank correlation of a and b"
 
 [entries."polars.corr".parameters.a]
 name = "a"
-hint = "first values"
+hint = "first of the two columns"
 
 [entries."polars.corr".parameters.b]
 name = "b"
-hint = "second values"
+hint = "second of the two columns"
 
 [entries."polars.corr".parameters.method]
 name = "method"
-hint = "of"
+hint = "correlation method"
 
 [entries."polars.corr".parameters.method.choices]
 pearson = "pearson"
@@ -5180,155 +5180,155 @@ spearman = "spearman"
 
 [entries."polars.corr".parameters.propagate_nans]
 name = "propagate_nans"
-hint = "keep not-a-number values"
+hint = "NaN in the output for any NaN in the input"
 
 [entries."polars.corr".parameters.eager]
 name = "eager"
-hint = "as a series"
+hint = "evaluate immediately and return a Series; needs a Series argument"
 
 [entries."polars.cov"]
 name = "cov"
-hint = "how much two sets of values vary together, as one value"
+hint = "covariance of a and b"
 
 [entries."polars.cov".parameters.a]
 name = "a"
-hint = "first values"
+hint = "first of the two columns"
 
 [entries."polars.cov".parameters.b]
 name = "b"
-hint = "second values"
+hint = "second of the two columns"
 
 [entries."polars.cov".parameters.ddof]
 name = "ddof"
-hint = "count less"
+hint = "delta degrees of freedom: the divisor is N - ddof"
 
 [entries."polars.cov".parameters.eager]
 name = "eager"
-hint = "as a series"
+hint = "evaluate immediately and return a Series; needs a Series argument"
 
 [entries."polars.rolling_corr"]
 name = "rolling_corr"
-hint = "how far two sets of values rise and fall together, over a sliding window"
+hint = "rolling correlation of a and b over a fixed-size window"
 
 [entries."polars.rolling_corr".parameters.a]
 name = "a"
-hint = "first values"
+hint = "first of the two columns"
 
 [entries."polars.rolling_corr".parameters.b]
 name = "b"
-hint = "second values"
+hint = "second of the two columns"
 
 [entries."polars.rolling_corr".parameters.window_size]
 name = "window_size"
-hint = "values in the window"
+hint = "length of the window in number of elements"
 
 [entries."polars.rolling_corr".parameters.min_samples]
 name = "min_samples"
-hint = "values needed"
+hint = "number of non-null values in the window before a result is computed"
 
 [entries."polars.rolling_cov"]
 name = "rolling_cov"
-hint = "how much two sets of values vary together, over a sliding window"
+hint = "rolling covariance of a and b over a fixed-size window"
 
 [entries."polars.rolling_cov".parameters.a]
 name = "a"
-hint = "first values"
+hint = "first of the two columns"
 
 [entries."polars.rolling_cov".parameters.b]
 name = "b"
-hint = "second values"
+hint = "second of the two columns"
 
 [entries."polars.rolling_cov".parameters.window_size]
 name = "window_size"
-hint = "values in the window"
+hint = "length of the window in number of elements"
 
 [entries."polars.rolling_cov".parameters.min_samples]
 name = "min_samples"
-hint = "values needed"
+hint = "number of non-null values in the window before a result is computed"
 
 [entries."polars.rolling_cov".parameters.ddof]
 name = "ddof"
-hint = "count less"
+hint = "delta degrees of freedom: the divisor is N - ddof"
 
 [entries."polars.len"]
 name = "len"
-hint = "the number of rows, as one value"
+hint = "number of rows in the context"
 
 [entries."polars.concat_list"]
 name = "concat_list"
-hint = "the values given, gathered into a list for each row"
+hint = "columns concatenated horizontally into one List column"
 
 [entries."polars.concat_list".parameters.exprs]
 name = "exprs"
-hint = "first value"
+hint = "columns to concatenate into one List column"
 
 [entries."polars.concat_list".parameters.more_exprs]
 name = "more_exprs"
-hint = "other values"
+hint = "more columns to concatenate"
 
 [entries."polars.concat_arr"]
 name = "concat_arr"
-hint = "the values given, gathered into an array for each row"
+hint = "columns concatenated horizontally into one Array column"
 
 [entries."polars.concat_arr".parameters.exprs]
 name = "exprs"
-hint = "first value"
+hint = "columns to concatenate into one Array column"
 
 [entries."polars.concat_arr".parameters.more_exprs]
 name = "more_exprs"
-hint = "other values"
+hint = "more columns to concatenate"
 
 [entries."polars.format"]
 name = "format"
-hint = "a text written from a template, with each {} replaced by a value, row by row"
+hint = "args formatted as a string by the placeholders of f_string"
 
 [entries."polars.format".parameters.f_string]
 name = "f_string"
-hint = "template"
+hint = "string with placeholders of the form {}, {index} or {name}"
 
 [entries."polars.format".parameters.args]
 name = "args"
-hint = "values"
+hint = "expressions that fill the placeholders"
 
 [entries."polars.arg_where"]
 name = "arg_where"
-hint = "the place of each row where a condition is true"
+hint = "indices where condition is true"
 
 [entries."polars.arg_where".parameters.condition]
 name = "condition"
-hint = "condition"
+hint = "Boolean expression to evaluate"
 
 [entries."polars.arg_where".parameters.eager]
 name = "eager"
-hint = "as a series"
+hint = "evaluate immediately and return a Series; needs a Series argument"
 
 [entries."polars.arg_sort_by"]
 name = "arg_sort_by"
-hint = "the row each place in order comes from, ordered by several values"
+hint = "row indices that would sort the columns"
 
 [entries."polars.arg_sort_by".parameters.exprs]
 name = "exprs"
-hint = "ordered by"
+hint = "columns to arg sort by"
 
 [entries."polars.arg_sort_by".parameters.more_exprs]
 name = "more_exprs"
-hint = "then by"
+hint = "more columns to arg sort by"
 
 [entries."polars.arg_sort_by".parameters.descending]
 name = "descending"
-hint = "largest first"
+hint = "sort in descending order"
 
 [entries."polars.arg_sort_by".parameters.nulls_last]
 name = "nulls_last"
-hint = "empty values last"
+hint = "put null values last"
 
 [entries."polars.arg_sort_by".parameters.multithreaded]
 name = "multithreaded"
-hint = "on several threads"
+hint = "sort using multiple threads"
 
 [entries."polars.arg_sort_by".parameters.maintain_order]
 name = "maintain_order"
-hint = "equal values keep their order"
+hint = "keep the input order of equal elements"
 
 [entries."Expr.is_sorted"]
 name = "is_sorted"
