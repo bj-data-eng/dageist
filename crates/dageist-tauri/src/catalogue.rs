@@ -688,7 +688,7 @@ mod tests {
                     {
                         "name": "n",
                         "shown": "n",
-                        "label": "rows",
+                        "hint": "rows",
                         "kind": { "kind": "expression" },
                         "shape": { "shape": "one" },
                         "default": { "kind": "integer", "value": 1 },
@@ -699,7 +699,7 @@ mod tests {
                     {
                         "name": "fill_value",
                         "shown": "fill_value",
-                        "label": "fill with",
+                        "hint": "fill with",
                         "kind": { "kind": "expression" },
                         "shape": { "shape": "one" },
                         "default": { "kind": "none" },
@@ -723,7 +723,7 @@ mod tests {
             json!({
                 "name": "how",
                 "shown": "how",
-                "label": "kind of join",
+                "hint": "kind of join",
                 "kind": { "kind": "choice", "words": words },
                 "shape": { "shape": "one" },
                 "default": { "kind": "text", "value": "inner" },
@@ -743,7 +743,7 @@ mod tests {
             json!({
                 "name": "descending",
                 "shown": "descending",
-                "label": "descending",
+                "hint": "descending",
                 "kind": { "kind": "flag" },
                 "shape": { "shape": "perItem", "of": "by" },
                 "default": { "kind": "flag", "value": false },

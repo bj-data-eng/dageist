@@ -300,7 +300,7 @@ fn a_language_file_with_a_fault_is_refused_with_where_it_is() {
     assert_eq!(
         Words::parse(in_parameter).unwrap_err(),
         WordsError::Missing {
-            path: "entries.\"Expr.shift\".parameters.n.label".to_owned()
+            path: "entries.\"Expr.shift\".parameters.n.hint".to_owned()
         }
     );
 
