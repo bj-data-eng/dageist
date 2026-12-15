@@ -53,10 +53,11 @@ pub fn from_polars_dtype(dtype: &DataType) -> Dtype {
 }
 
 /// The dtype as Python Polars writes it, such as `Date` or `Duration(time_unit='us')`, for a
-/// message that gives Python's error. A dtype that a step document cannot hold keeps Polars' name.
+/// message that gives Python's error. A dtype that a step document cannot hold keeps Polars'
+/// debug name.
 pub(crate) fn python_dtype_name(dtype: &DataType) -> String {
     DocumentDtype::new(from_polars_dtype(dtype), TimeZonePolicy::Bypass)
-        .map_or_else(|_| dtype.to_string(), |written| written.to_string())
+        .map_or_else(|_| format!("{dtype:?}"), |written| written.to_string())
 }
 
 /// Reads the fields of a Polars schema in their original order.
