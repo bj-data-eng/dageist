@@ -28,7 +28,7 @@ fn frame() -> DataFrame {
             .cast(&dtype)
             .unwrap_or_else(|error| panic!("whole numbers cast to {dtype}: {error}"))
     };
-    // A list of one whole number in each row, and an array of two.
+    // A list of one integer in each row, and an array of two.
     let lists = Series::new(
         "l".into(),
         [4_i64, 5, 6, 7, 1, 2, 3].map(|number| Series::new("".into(), [number])),
@@ -65,7 +65,7 @@ fn frame() -> DataFrame {
     .expect("columns of seven rows")
 }
 
-/// The table that a join takes: `rk` holds whole numbers.
+/// The table that a join takes: `rk` holds integers.
 fn other_table() -> DataFrame {
     df!("ra" => ["x", "y", "z"], "rk" => [1_i64, 2, 3]).expect("the other table")
 }
@@ -110,7 +110,7 @@ fn inputs() -> Inputs {
 struct Ran {
     report: Report,
     polars: Said,
-    /// How many rows Polars gave, where it ran the rows.
+    /// How many rows Polars gave, where it executed the step.
     polars_rows: Option<usize>,
     decided_by: &'static str,
 }
@@ -173,8 +173,8 @@ fn run(entry: &str, arguments: Value) -> Ran {
     }
 }
 
-/// The report of the step with the plan built and no rows run, which a range of more values than
-/// Polars holds is asked of.
+/// The report of the step with the schema resolved and no execution, which a range of more values
+/// than Polars holds is asked of.
 fn planned(entry: &str, arguments: Value) -> Ran {
     let document = Document::read(
         &document(vec![step("s", entry, arguments)]),
@@ -216,7 +216,7 @@ fn item(ran: &Ran, at: usize) -> &WalkedExpression {
 /// What Polars and the walk say of a report.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Said {
-    /// Polars runs the step on the rows, or the walk finds nothing refused.
+    /// Polars executes the step, or the walk refuses no part of it.
     Accepts,
     /// It is refused, with the words or the rule that refuse it.
     Refuses(String),
@@ -421,7 +421,7 @@ fn a_range_typed_in_gives_the_count_polars_gives_it() {
         Known::new(
             Kind::DebugPanic,
             Pattern::new().is("case", DST_CASE),
-            "Polars date_range.rs assumes every zoned day has 24 hours in a debug assertion; Python Polars 2.2.0 gives five values",
+            "Polars date_range.rs assumes every time-zone-aware day has 24 hours in a debug assertion; Python Polars 2.2.0 gives five values",
         )
         .saying(DST_ASSERTION)
     });
@@ -440,7 +440,7 @@ fn lit(arguments: Value) -> Value {
     chain(call("polars.lit", arguments), vec![])
 }
 
-/// The parts of a date and a time of day that a text such as `2024-01-31 05:30:15.000250` has.
+/// The parts of a `Date` and a `Time` that a string such as `2024-01-31 05:30:15.000250` has.
 fn parts_of(text: &str) -> Vec<(&'static str, i64)> {
     let (day, clock) = text.split_once(' ').unwrap_or((text, ""));
     let mut parts = Vec::new();
@@ -469,7 +469,7 @@ fn parts_of(text: &str) -> Vec<(&'static str, i64)> {
     parts
 }
 
-/// A call that makes a moment or a time of the parts of `text`, each part a number typed in.
+/// A call that makes a `Datetime` or a `Time` of the parts of `text`, each part an integer literal.
 fn made_of(id: &str, text: &str, only: &[&str]) -> Value {
     let arguments: Vec<(&str, Value)> = parts_of(text)
         .into_iter()
@@ -479,12 +479,12 @@ fn made_of(id: &str, text: &str, only: &[&str]) -> Value {
     start_of(id, arguments)
 }
 
-/// A date typed in: the call that makes one of a year, a month and a day.
+/// A `Date` literal: the call that makes one of a year, a month and a day.
 fn date(text: &str) -> Value {
     made_of("polars.date", text, &["year", "month", "day"])
 }
 
-/// A moment typed in, in microseconds and in no time zone.
+/// A naive `Datetime` literal, in microseconds.
 fn moment(text: &str) -> Value {
     made_of(
         "polars.datetime",
@@ -501,7 +501,7 @@ fn moment(text: &str) -> Value {
     )
 }
 
-/// A time of day typed in.
+/// A `Time` literal.
 fn time_of_day(text: &str) -> Value {
     made_of(
         "polars.time",
@@ -526,8 +526,8 @@ fn start_of(id: &str, arguments: Vec<(&str, Value)>) -> Value {
     chain(call(id, Value::Object(arguments)), vec![])
 }
 
-/// One case of a count typed in: the call, and the number of values Polars gives it, which the
-/// run counts, or that the case is too large to run and is worked out by hand.
+/// One case of a range of literal arguments: the call, and the number of values Polars gives it,
+/// which the run counts, or that the case is too large to execute and is computed by hand.
 #[derive(Clone)]
 struct Typed {
     name: &'static str,
@@ -576,9 +576,9 @@ fn repeat(arguments: Vec<(&str, Value)>) -> Value {
     start_of("polars.repeat", arguments)
 }
 
-/// The counts typed in that Polars makes, with the edges of each: an empty range, a negative
-/// step, every `closed`, calendar and clock intervals, a time zone with a change of clock, and
-/// the units. Every name says what it holds.
+/// The ranges of literal arguments that Polars makes, with the edges of each: an empty range, a
+/// negative step, every `closed`, calendar and clock intervals, a time zone with a DST transition,
+/// and the time units. Every name says what it holds.
 fn counts_typed_in() -> Vec<Typed> {
     let both = |first: &str, last: &str| vec![("start", date(first)), ("end", date(last))];
     let with = |mut arguments: Vec<(&'static str, Value)>, more: Vec<(&'static str, Value)>| {
@@ -1467,12 +1467,12 @@ fn what_polars_never_makes_a_range_of_is_refused_where_the_step_is_walked() {
         .assert_agree(&[], 36);
 }
 
-/// A function that starts a range, with what its expression parameters are given where they are
-/// not the one that is tested: each is a value typed in.
+/// A function that makes a range, with what its expression parameters are given where they are not
+/// the one that is tested: each is a literal.
 struct Range {
     id: &'static str,
     /// The parameters of expressions, each with the column of the table that gives a value of the
-    /// dtype it takes, and the number of values the call gives where each is typed in.
+    /// dtype it takes, and the number of values the call gives where each is a literal.
     parameters: Vec<(&'static str, &'static str)>,
     typed: Vec<(&'static str, Value)>,
 }
@@ -1730,10 +1730,10 @@ fn every_expression_parameter_of_a_range_is_in_the_sweep() {
 
 #[test]
 fn a_range_is_not_cut_by_a_length_below_nothing_as_polars_refuses_it() {
-    // Python Polars 2.2.0, in both engines: "unable to extract length from Scalar(... -2)" of the
-    // first, last and `limit` values and of a slice with a length, where the receiver is a range
-    // or a repeat, and "unable to extract length from Int32(-2)" where it is a column of the table.
-    // The places counted from the end run.
+    // Python Polars 2.2.0, in the in-memory and the streaming engine: "unable to extract length
+    // from Scalar(... -2)" of the first, last and `limit` values and of a slice with a length,
+    // where the receiver is a range or a repeat, and "unable to extract length from Int32(-2)"
+    // where it is a column of the table. The offsets counted from the end are accepted.
     let ranges = [
         (
             "int_range",
@@ -1935,10 +1935,10 @@ fn chain_cuts(
 
 #[test]
 fn a_range_is_not_cut_by_a_length_below_nothing_after_any_chain_the_engine_of_steps_refuses() {
-    // Python Polars 2.2.0 and the engine of steps: the length is cast to an unsigned number where the
-    // cut runs, so a number below nothing is refused after every chain. Every chain
-    // here refuses it in both engines: an aggregate, an ordering, a shift, a difference, a filter
-    // and the values that differ.
+    // Python Polars 2.2.0 and the engine of steps: the length is cast to an unsigned integer where
+    // the slice is executed, so a negative length is refused after every expression. Every
+    // expression here refuses it in the in-memory and the streaming engine: an aggregation, an
+    // ordering, a shift, a difference, a filter and the values that differ.
     let filter = call(
         "Expr.filter",
         json!({ "predicates": many(vec![on_start(
@@ -1958,7 +1958,7 @@ fn a_range_is_not_cut_by_a_length_below_nothing_after_any_chain_the_engine_of_st
 
 #[test]
 fn a_range_is_not_cut_by_a_length_below_nothing_after_a_chain_polars_used_to_fold() {
-    // Polars 2.1.0 sometimes folded a negative cut into an earlier call and allowed it.
+    // Polars 2.1.0 sometimes folded a negative slice length into an earlier call and allowed it.
     chain_cuts(
         "range-foldable-chain-cuts",
         chains_a_cut_is_folded_into(),
@@ -1978,10 +1978,10 @@ fn then(expression: &Value, links: Vec<Value>) -> Value {
 #[test]
 fn a_cut_by_a_length_below_nothing_is_refused_of_a_value_with_a_column_and_of_one_without_as_polars_refuses_it()
  {
-    // Python Polars 2.2.0 casts the length to an unsigned number where it cuts a value, so a number
-    // below nothing is refused whether the value has a column in it or not: of a chain that meets a
-    // range as an operand, a branch, a predicate or a fill, of a literal that is no range, and of a
-    // column that meets a range.
+    // Python Polars 2.2.0 casts the length to an unsigned integer where it slices a value, so a
+    // negative length is refused whether the value has a column in it or not: of an expression that
+    // meets a range as an operand, a branch, a predicate or a fill, of a literal that is no range,
+    // and of a column that meets a range.
     let ten = || int_range(vec![("start", whole(0)), ("end", whole(10))]);
     let four = || int_range(vec![("start", whole(0)), ("end", whole(4))]);
     let on = |start: Value, links: Vec<Value>| chain(start, links);
@@ -2020,7 +2020,7 @@ fn a_cut_by_a_length_below_nothing_is_refused_of_a_value_with_a_column_and_of_on
             ),
         ]
     };
-    // Each is a value with no column in it, and the links that go on from it before the cut.
+    // Each is a value with no column in it, and the methods that follow it before the slice.
     let literals: Vec<(&str, Value)> = vec![
         (
             "a number and a range",
@@ -2126,7 +2126,7 @@ fn a_cut_by_a_length_below_nothing_is_refused_of_a_value_with_a_column_and_of_on
         })
         .assert_agree(&[], 42);
 
-    // Each has a column that is cut, which Polars refuses as it refuses a value of literals.
+    // Each has a column that is sliced, which Polars refuses as it refuses a value of literals.
     let head = || call("Expr.head", json!({ "n": whole(-2) }));
     let controls: Vec<(&str, Value)> = vec![
         (
@@ -2160,8 +2160,8 @@ fn a_cut_by_a_length_below_nothing_is_refused_of_a_value_with_a_column_and_of_on
             ),
         ),
     ];
-    // A range that starts the chain and a column that is added to it: a column is in the value, and
-    // the cut is refused.
+    // A range that begins the expression and a column that is added to it: a column is in the
+    // value, and the slice is refused.
     let mut controls = controls;
     for (cut_name, cut) in cuts() {
         let name = match cut_name {
