@@ -34,7 +34,7 @@ describe('which parameters take both forms', () => {
 });
 
 describe('which form a document holds', () => {
-  it('is one dtype where the argument is a dtype, and pairs for pairs or for nothing', () => {
+  it('is one dtype where the argument is a dtype, and pairs for pairs or for no argument', () => {
     expect(formOf(dtype('Float64'))).toBe('one');
     expect(formOf(pairs(['amount', 'Float64']))).toBe('pairs');
     expect(formOf({ kind: 'pairs', entries: [] })).toBe('pairs');

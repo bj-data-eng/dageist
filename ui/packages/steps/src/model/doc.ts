@@ -164,7 +164,7 @@ export function callAt(from: CallView, path: Path): CallView | null {
   return reached?.kind === 'call' ? reached.call : null;
 }
 
-/** The calls of a step: the call that starts it, and the calls on a group by that follow it. */
+/** The calls of a step: the call it makes, and the calls on a group by that follow it. */
 export type StepCalls = Pick<DocumentStepView, 'call' | 'links'>;
 
 /**

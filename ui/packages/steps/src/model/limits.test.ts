@@ -80,7 +80,7 @@ function entry(id: string) {
 }
 
 describe('what a list says of an entry the editor cannot pick', () => {
-  it('is nothing for an entry the editor draws: a method, a column, a literal, and every method of a condition with its further cases', () => {
+  it('is `null` for an entry the editor draws: a method, a column, a literal, and every method of a condition with its further cases', () => {
     for (const id of [
       'Expr.abs',
       'polars.col',
