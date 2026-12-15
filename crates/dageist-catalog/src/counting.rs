@@ -14,13 +14,13 @@ pub enum Counting {
     /// The first or last values, as many as the count the named parameter holds, or fewer where
     /// the value it follows has fewer: `head`, `tail`, `limit`, `top_k`, `bottom_k`, `top_k_by` and `bottom_k_by`.
     AtMost(&'static str),
-    /// The values from a place, for a length: `slice`. Without a length, every value after the
-    /// place.
+    /// The values from an offset, for a length: `slice`. Without a length, every value after the
+    /// offset.
     FromAPlace,
-    /// Every nth value from a place: `gather_every`.
+    /// Every nth value from an offset: `gather_every`.
     EveryNth,
     /// The values the data decide: the different ones, the ones that occur most often, their
-    /// places or their counts. At most as many as the value it follows has.
+    /// indices or their counts. At most as many as the value it follows has.
     TheData,
     /// The runs of equal values the data decide: at most as many as the value it follows has.
     /// The runs of one value are one run, which is a count of exactly one and not one value: Polars
@@ -28,11 +28,11 @@ pub enum Counting {
     /// of a window. `rle` is counted so.
     TheRuns,
     /// The values where a condition holds, as many as the condition's values that are true: the
-    /// predicate meets even one value with each of its own. `arg_where` gives the places of them,
+    /// predicate meets even one value with each of its own. `arg_where` gives the indices of them,
     /// as `arg_true` does.
     TheCondition,
-    /// As many as the values of an argument: the places `gather` takes, the elements that
-    /// `search_sorted` looks for, one place for each.
+    /// As many as the values of an argument: the indices `gather` takes, the elements that
+    /// `search_sorted` looks for, one index for each.
     TheArgument(&'static str),
     /// As many as the value it follows has less the rows the first values it drops take:
     /// `diff` that is told to drop what has no value before it.
@@ -53,12 +53,13 @@ pub enum Counting {
     /// As many values as `n` says, or one where neither `n` nor a `fraction` is given, exactly,
     /// from an expression of at least one value, with replacement or without it (without it,
     /// Polars refuses a count above what it follows, and with it an empty expression gives no
-    /// value): `sample`. A fraction, and an `n` that is not an integer literal with no dtype
-    /// or a dtype of integers, give a count that the walk does not say.
+    /// value): `sample`. A fraction, and an `n` that is not an integer literal without an explicit
+    /// dtype or with an integer dtype, give a count that the walk does not say.
     Sampled,
-    /// As many values as the arguments fix, where a function starts an expression: the bounds and
+    /// As many values as the arguments fix, where a function begins an expression: the bounds and
     /// the step or interval of a range, the number of samples of a linear space, the times a value
-    /// is repeated, and the ones or the zeros made. The walk works the count out of the arguments that are typed in.
+    /// is repeated, and the ones or the zeros made. The walk works the count out of the literal
+    /// arguments.
     TheArguments,
 }
 

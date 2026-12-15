@@ -109,7 +109,7 @@ pub enum ArgumentErrorKind {
     },
 }
 
-/// The reason a given argument does not fit, with the place inside it.
+/// The reason a given argument does not fit, with the path inside it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArgumentError {
     reason: ArgumentErrorKind,
@@ -136,7 +136,7 @@ impl ArgumentError {
         })
     }
 
-    /// The structural reason without its nested place.
+    /// The structural reason without its nested path.
     #[must_use]
     pub fn into_kind(self) -> ArgumentErrorKind {
         self.reason
@@ -153,7 +153,7 @@ impl ArgumentError {
         }
     }
 
-    /// The nested place from the parameter to the refused argument part.
+    /// The nested path from the parameter to the refused argument part.
     pub fn parts(&self) -> impl Iterator<Item = &ArgumentPart> {
         self.parts.iter().rev()
     }
@@ -246,7 +246,7 @@ fn check<A: ArgumentValue>(
         (Shape::Many, other) if purpose == CheckPurpose::Admission => {
             Err(ArgumentError::wrong(name, KindName::List.name(), &other))
         }
-        // A list of whole numbers typed in, where the parameter is an expression that takes one.
+        // A list literal of integers, where the parameter is an expression that takes one.
         (Shape::One, ArgumentView::Many(items)) if parameter.takes_a_list_of_whole_numbers() => {
             for (at, item) in items.iter().enumerate() {
                 check_kind(name, Kind::Value(ValueType::Integer), item.view(), purpose)
@@ -254,7 +254,7 @@ fn check<A: ArgumentValue>(
             }
             Ok(())
         }
-        // A list typed in holds values of one deep, never another list.
+        // A list literal holds values one level deep, never another list.
         (Shape::One, ArgumentView::Many(items)) if kind == Kind::Value(ValueType::AnyOrList) => {
             for (at, item) in items.iter().enumerate() {
                 check_kind(name, Kind::Value(ValueType::Any), item.view(), purpose)
@@ -297,7 +297,7 @@ pub fn validate_argument(
 ///
 /// # Errors
 ///
-/// Returns the first structural fault and its document argument place.
+/// Returns the first structural fault and its document argument path.
 pub fn validate_arguments(
     entry: &Entry,
     given: &[(&str, impl ArgumentValue)],

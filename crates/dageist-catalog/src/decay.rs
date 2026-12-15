@@ -44,7 +44,7 @@ impl Decay {
     }
 
     /// Whether a step that gives no decay is given this one: the centre of mass, which is the way
-    /// Python's own documentation starts from.
+    /// Python's own documentation begins with.
     #[must_use]
     pub const fn is_given_where_none_is(self) -> bool {
         matches!(self, Self::Com)
@@ -55,9 +55,8 @@ impl Decay {
     ///
     /// # Errors
     ///
-    /// Where `number` is outside the range of the way: below nothing for the centre of mass, below
-    /// one for the span, nothing or below for the half-life, and nothing or below or above one for
-    /// the smoothing factor itself.
+    /// Where `number` is outside the range of the way: negative for `com`, below one for `span`,
+    /// zero or negative for `half_life`, and zero, negative or above one for `alpha`.
     pub fn alpha(self, number: f64) -> Result<f64, String> {
         let found = python_repr(number);
         match self {
@@ -95,7 +94,7 @@ pub fn alpha_of(given: &[(Decay, f64)]) -> Result<f64, String> {
 
 /// The number as Python's `repr` writes it, which its refusals say what they found with: the
 /// shortest digits that read back as the number, in the fixed notation of `1e-4` up to `1e16` and
-/// in the scientific one beyond, with a point and a zero after a whole number, and an exponent of
+/// in the scientific one beyond, with a point and a zero after an integer value, and an exponent of
 /// at least two digits.
 #[must_use]
 pub fn python_repr(number: f64) -> String {

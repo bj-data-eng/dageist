@@ -20,11 +20,11 @@ use crate::{
 pub enum CallPosition {
     /// The first call of a step.
     Step,
-    /// The start of an expression.
+    /// The function an expression begins with.
     Start,
-    /// A link after the start of an expression.
+    /// A method after the function an expression begins with.
     Link,
-    /// A link after a step starts with a grouping.
+    /// A call after a step begins with a `group_by`.
     Grouped,
 }
 
@@ -59,7 +59,7 @@ impl CallPosition {
     }
 }
 
-/// The stage of a value or condition chain after its most recent call.
+/// The stage of an expression or a `when-then-otherwise` expression after its most recent call.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConditionStage {
     /// A value, including a condition whose required `then` is present and was closed.
@@ -74,19 +74,19 @@ pub enum ConditionStage {
     ChainedThen,
 }
 
-/// What a condition link needs before it.
+/// What a condition call needs before it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConditionNeed {
-    /// The preceding chain must be in this stage.
+    /// The preceding expression must be in this stage.
     Stage(ConditionStage),
     /// A regular expression method must wait for `then`.
     Then,
-    /// The condition link has no known transition.
+    /// The condition call has no known transition.
     KnownLink,
 }
 
 impl ConditionNeed {
-    /// How admission diagnostics describe what the link needs.
+    /// How admission diagnostics describe what the call needs.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
@@ -126,11 +126,11 @@ impl ConditionStage {
         matches!(self, Self::When | Self::ChainedWhen)
     }
 
-    /// Advances through a link accepted by [`CallPosition::Link`].
+    /// Advances through a method accepted by [`CallPosition::Link`].
     ///
     /// # Errors
     ///
-    /// Returns what the link needed before it when it cannot stand here.
+    /// Returns what the method needed before it when it cannot stand here.
     pub fn after(self, entry: &Entry) -> Result<Self, ConditionNeed> {
         if entry.kind() == EntryKind::Expression {
             return if self.needs_then() {
@@ -156,7 +156,7 @@ impl ConditionStage {
     }
 }
 
-/// The stage of a step's grouping chain.
+/// The stage of a step's grouped calls.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GroupStage {
     /// The step does not group.
@@ -197,11 +197,11 @@ impl GroupStage {
         matches!(self, Self::Grouped | Self::Having)
     }
 
-    /// Advances through a link accepted by [`CallPosition::Grouped`].
+    /// Advances through a call accepted by [`CallPosition::Grouped`].
     ///
     /// # Errors
     ///
-    /// Returns the required stage when the link cannot follow this one.
+    /// Returns the required stage when the call cannot follow this one.
     pub fn after(self, entry: &Entry) -> Result<Self, Self> {
         match (self, entry.kind()) {
             (Self::Ungrouped, _) => Err(Self::Grouped),
@@ -218,7 +218,7 @@ impl GroupStage {
 ///
 /// # Errors
 ///
-/// Returns the first structural fault and its argument place.
+/// Returns the first structural fault and its argument path.
 pub fn validate_givens(entry: &Entry, given: &[Given]) -> Result<(), ArgumentError> {
     validate_argument_sequence(
         entry,
@@ -226,7 +226,7 @@ pub fn validate_givens(entry: &Entry, given: &[Given]) -> Result<(), ArgumentErr
     )
 }
 
-/// Returns the place of the first nonfinite number in the arguments of this
+/// Returns the path to the first nonfinite number in the arguments of this
 /// call. Nested expressions are checked as calls in their own turn.
 #[must_use]
 pub fn first_non_finite(given: &[Given]) -> Option<Vec<Segment>> {
@@ -281,10 +281,10 @@ impl ArgumentValue for Value {
 }
 
 /// The patterns the call was given that are regular expressions, each by its parameter's name and
-/// as typed: a value of the pattern kind, and the separator of a split, which is an expression,
-/// where it is text typed in and nothing more. Text that the flag of its parameter makes plain
-/// text, as `literal` does, is none, and a separator that is a column is Polars' to check when it
-/// runs the rows.
+/// as written: a value of the pattern kind, and the separator of a split, which is an expression,
+/// where it is a string literal and nothing more. A string that the Boolean option of its parameter
+/// makes a literal string, as `literal` does, is not one, and a separator that is a column is
+/// Polars' to check at execution.
 pub fn patterns<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, &'a str)> {
     entry
         .parameters()
@@ -305,7 +305,7 @@ pub fn patterns<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, &'a str
                         .find(|other| other.name() == flag)
                         .is_some_and(|other| other.default().value() == DefaultValue::Flag(true)),
                 });
-            // An expression is a pattern only where a flag says it may be one.
+            // An expression is a pattern only where a Boolean option says it may be one.
             let may_be_one =
                 parameter.kind() == Kind::Pattern || parameter.plain_text_flag().is_some();
             (may_be_one && !plain).then_some((parameter.name(), text.as_str()))
@@ -314,8 +314,8 @@ pub fn patterns<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, &'a str
 }
 
 /// The durations the call was given that are duration strings, each by its parameter's name
-/// and as typed: the parameters that hold a duration string where an expression is text typed
-/// in and nothing more. A duration that is a column is Polars' to read when it runs the rows.
+/// and as written: the parameters that hold a duration string where an expression is a string
+/// literal and nothing more. A duration that is a column is Polars' to parse at execution.
 pub fn durations<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, &'a str, DurationUse)> {
     entry
         .parameters()
@@ -334,8 +334,8 @@ pub fn durations<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, &'a st
 }
 
 /// Whether the call is given, to a parameter that holds a duration string a round reads, an
-/// expression that is no text typed in: a column, or a text made of another, which Polars reads
-/// when it runs the rows and where a length of nothing makes it divide by zero.
+/// expression that is no string literal: a column, or a string made of another, which Polars
+/// parses at execution and where a zero duration makes it divide by zero.
 pub fn unread_rounds(call: &Call, entry: &Entry) -> bool {
     entry.parameters().iter().any(|parameter| {
         parameter.duration_string() == Some(DurationUse::Round)
@@ -346,8 +346,8 @@ pub fn unread_rounds(call: &Call, entry: &Entry) -> bool {
     })
 }
 
-/// The parts of a moment that `polars.datetime` is given, each a number typed in or what the rows
-/// decide. A part that is not given is the number 0, which the call does not take of a year, a
+/// The components of a `Datetime` that `polars.datetime` is given, each a numeric literal or what
+/// the data decide. A component that is not given is 0, which the call does not take of a year, a
 /// month or a day, so a missing one is left to the call's own refusal.
 pub fn moment_parts(call: &Call, entry: &Entry) -> Option<Parts> {
     if entry.id().as_str() != "polars.datetime" {
@@ -369,9 +369,9 @@ pub fn moment_parts(call: &Call, entry: &Entry) -> Option<Parts> {
     })
 }
 
-/// What a call of `str.zfill` asks for where it is given a width typed in that Polars cannot write,
-/// or none where it is not: the width is not typed in, so that the rows decide it and the engine
-/// holds it where it builds the call, or it is no more than Polars writes.
+/// What a call of `str.zfill` asks for where it is given a literal `length` that Polars cannot
+/// write, or `None` where it is not: the `length` is no literal, so that the data decide it and the
+/// engine holds it where it builds the call, or it is no more than Polars writes.
 #[must_use]
 pub fn zfill_too_wide(call: &Call, entry: &Entry) -> Option<LimitExceeded> {
     if entry.id().as_str() != "Expr.str.zfill" {
@@ -387,10 +387,10 @@ pub fn zfill_too_wide(call: &Call, entry: &Entry) -> Option<LimitExceeded> {
         .err()
 }
 
-/// What the week mask of a call is refused for, where the call is given one typed in: a list of
-/// flags that is not seven long or has one unset, or has no day on. None where the entry has no
-/// week mask, the call is given none (its default is Monday to Friday) or the mask is no list of
-/// flags.
+/// What the week mask of a call is refused for, where the call is given one as a list literal: a
+/// list of Booleans that is not seven long or has one unset, or has no day `True`. `None` where the
+/// entry has no week mask, the call is given none (its default is Monday to Friday) or the mask is
+/// no list of Booleans.
 #[must_use]
 pub fn week_mask_refused(call: &Call, entry: &Entry) -> Option<(Rule, String)> {
     let parameter = entry
@@ -410,9 +410,9 @@ pub fn week_mask_refused(call: &Call, entry: &Entry) -> Option<(Rule, String)> {
     crate::allowed::forbids_week_mask(Some(&mask))
 }
 
-/// What the keys of the step `unique` are refused for, where they are typed in as a list of none: the
-/// parameter, and the rule and words that refuse it. None for any other entry, and for a call given
-/// no list, which compares the rows by every column.
+/// What the keys of the step `unique` are refused for, where they are an empty list literal: the
+/// parameter, and the rule and words that refuse it. `None` for any other entry, and for a call
+/// given no list, which compares the rows by every column.
 #[must_use]
 pub fn unique_keys_refused(call: &Call, entry: &Entry) -> Option<(&'static str, Rule, String)> {
     if entry.id().as_str() != "LazyFrame.unique" {
@@ -429,8 +429,8 @@ pub fn unique_keys_refused(call: &Call, entry: &Entry) -> Option<(&'static str, 
     }
 }
 
-/// The refusal of a key of `unique` that is a number or a flag written bare, which Python reads as no
-/// column, selector or expression.
+/// The refusal of a key of `unique` that is a bare numeric or Boolean literal, which Python takes
+/// as no column, selector or expression.
 fn bare_key(key: &Value) -> Option<(&'static str, Rule, String)> {
     let Value::Expression(expression) = key else {
         return None;
@@ -441,9 +441,10 @@ fn bare_key(key: &Value) -> Option<(&'static str, Rule, String)> {
 }
 
 /// What `fill_null` is refused for, as Python refuses it before it asks Polars: the parameter the
-/// refusal is at, none where the call gives nothing to put it at, and the rule and words. A call given
-/// a value and a strategy, neither, or a `limit` beside anything but the strategy `forward` or
-/// `backward`, in the method of an expression and in the step alike. None for any other entry.
+/// refusal is at, `None` where the call gives no argument to put it at, and the rule and words. A
+/// call given a value and a strategy, neither, or a `limit` beside anything but the strategy
+/// `forward` or `backward`, in the method of an expression and in the step alike. `None` for any
+/// other entry.
 #[must_use]
 pub fn fill_given_refused(
     call: &Call,
@@ -475,10 +476,10 @@ pub fn fill_given_refused(
 }
 
 /// What `reinterpret` is refused for, as Python refuses it before it asks Polars: the parameter the
-/// refusal is at, none where the call gives nothing to put it at, and the rule and words. A call
-/// given neither `signed` nor a `dtype` is refused at the call, and one given both at the `dtype`.
-/// A `signed` written as none is not given, and a `dtype` is given whether the tables have a class
-/// of it or not. None for any other entry.
+/// refusal is at, `None` where the call gives no argument to put it at, and the rule and words. A
+/// call given neither `signed` nor a `dtype` is refused at the call, and one given both at the
+/// `dtype`. A `signed` written as `None` is not given, and a `dtype` is given whether the tables
+/// have a class of it or not. `None` for any other entry.
 #[must_use]
 pub fn reinterpret_given_refused(
     call: &Call,
@@ -495,9 +496,9 @@ pub fn reinterpret_given_refused(
     Some((given.dtype.then_some("dtype"), rule, said))
 }
 
-/// What `sample` and the sample of a list are refused for, as Python refuses them before it asks
-/// Polars: a call that gives both `n` and `fraction`, at the `fraction`, whatever the values; a null
-/// typed in is given. None for any other entry, and for a call that gives one of the two or neither.
+/// What `sample` and `list.sample` are refused for, as Python refuses them before it asks Polars: a
+/// call that gives both `n` and `fraction`, at the `fraction`, whatever the values; a null literal
+/// is given. `None` for any other entry, and for a call that gives one of the two or neither.
 #[must_use]
 pub fn sample_given_refused(
     call: &Call,
@@ -514,9 +515,10 @@ pub fn sample_given_refused(
     Some((Some("fraction"), rule, said))
 }
 
-/// How many keys a call holds for the parameter `of`, which a parameter of flags is one for each of:
-/// the items of the parameter and of the starred parameter that follows it in Python's signature,
-/// where it has one. An argument that is no list is one key, and a parameter not given holds none.
+/// How many keys a call holds for the parameter `of`, which a parameter of Booleans is one for each
+/// of: the items of the parameter and of the starred parameter that follows it in Python's
+/// signature, where it has one. An argument that is no list is one key, and a parameter not given
+/// holds none.
 #[must_use]
 pub fn key_count(call: &Call, entry: &Entry, of: &str) -> usize {
     items_of(call, of) + starred_after(entry, of).map_or(0, |next| items_of(call, next))
@@ -545,9 +547,9 @@ pub fn starred_after(entry: &Entry, of: &str) -> Option<&'static str> {
         .map(Parameter::name)
 }
 
-/// What the flags a call is given for each key are refused for, where one is a list typed in: the
-/// parameter that holds them and the rule and words that refuse it, as Python words it. None where
-/// the entry takes no flag for each key, or a parameter holds one flag or none.
+/// What the Booleans a call is given for each key are refused for, where one is a list literal: the
+/// parameter that holds them and the rule and words that refuse it, as Python words it. `None`
+/// where the entry takes no Boolean for each key, or a parameter holds one Boolean or none.
 #[must_use]
 pub fn key_flags_refused(call: &Call, entry: &Entry) -> Option<(&'static str, Rule, String)> {
     entry.parameters().iter().find_map(|parameter| {
@@ -569,12 +571,12 @@ pub fn key_flags_refused(call: &Call, entry: &Entry) -> Option<(&'static str, Ru
     })
 }
 
-/// What the two lists of texts `replace_many` is given are refused for, where both are typed in: a
-/// list of replacements that is neither one text nor as long as the list of texts to replace, and a
-/// null among either, which a null list typed in as either gives nulls before. None where the entry
-/// is another, or either is no list typed in: a column, an implode or another expression gives a
-/// list that the rows decide, or that is the same on every table, which the walk does not read
-/// (#258), and Polars is left to refuse it.
+/// What the two lists of strings `replace_many` is given are refused for, where both are list
+/// literals: a list of replacements that is neither one string nor as long as the list of patterns
+/// to replace, and a null among either, which a null list literal as either gives nulls before.
+/// `None` where the entry is another, or either is no list literal: a column, an implode or another
+/// expression gives a list that the rows decide, or that is the same on every table, which the walk
+/// does not read (#258), and Polars is left to refuse it.
 #[must_use]
 pub fn replacement_lists_refused(call: &Call, entry: &Entry) -> Option<(Rule, String)> {
     if entry.id().as_str() != "Expr.str.replace_many" {
@@ -611,17 +613,18 @@ pub fn replacement_lists_refused(call: &Call, entry: &Entry) -> Option<(Rule, St
     crate::allowed::forbids_replacement_lists(listed("patterns")?, listed("replace_with")?)
 }
 
-/// What an expression is where Polars must read a constant whole number from it, as `as_array` of the
-/// cuts of an array reads its offset and its length, and as a place typed in is read.
+/// What an expression is where Polars must read a constant integer from it, as `as_array` of
+/// `arr.head`, `arr.tail` and `arr.slice` reads its offset and its length, and as a literal index
+/// is read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Constant {
-    /// A whole number typed in with no dtype and no method after it.
+    /// An integer literal without an explicit dtype and with no method after it.
     Bare(i64),
-    /// Another form Polars reads as one whole number: typed with a whole number dtype, cast to one,
-    /// or the difference of such numbers.
+    /// Another form Polars reads as one integer: a literal with an integer dtype, a cast to one,
+    /// or the difference of such integers.
     Whole(i64),
-    /// No constant: a column, a float, a text, a null, a difference past the whole numbers, or a
-    /// method that gives none. Polars refuses it when it builds the cut, or panics.
+    /// No constant: a column, a float, a string, a null, a difference out of the integer range, or
+    /// a method that gives none. Polars refuses it when it builds the slice, or panics.
     NotConstant,
     /// A calculation by an operator other than a difference: Polars reaches unreachable code on it
     /// and panics.
@@ -629,7 +632,7 @@ pub enum Constant {
 }
 
 impl Constant {
-    /// The whole number Polars reads, where it reads one.
+    /// The integer Polars reads, where it reads one.
     #[must_use]
     pub const fn whole(self) -> Option<i64> {
         match self {
@@ -638,8 +641,8 @@ impl Constant {
         }
     }
 
-    /// The same read through a cast to a whole number dtype, which keeps the number and leaves it
-    /// no longer one typed in bare.
+    /// The same read through a cast to an integer dtype, which keeps the value and leaves it no
+    /// longer a bare literal.
     const fn cast(self) -> Self {
         match self {
             Self::Bare(number) => Self::Whole(number),
@@ -648,7 +651,7 @@ impl Constant {
     }
 }
 
-/// The operators that Polars builds a binary expression of, whose result it cannot read as a
+/// The operators that Polars builds a binary expression of, whose result it cannot take as a
 /// constant: it panics on each but the difference.
 const CALCULATIONS: [&str; 17] = [
     "Expr.add",
@@ -670,7 +673,7 @@ const CALCULATIONS: [&str; 17] = [
     "Expr.xor",
 ];
 
-/// The floats whose whole part is a whole number of 64 bits.
+/// The floats whose integer part fits an `i64`.
 const I64_RANGE: std::ops::Range<f64> = -9_223_372_036_854_775_808.0..9_223_372_036_854_775_808.0;
 
 fn is_unsigned_128_bits(value: &Value) -> bool {
@@ -696,8 +699,8 @@ fn is_a_whole_number_dtype(value: &Value) -> bool {
     )
 }
 
-/// What Polars reads of an expression it must take a constant whole number from, which follows
-/// `Expr::extract_i64`: a literal, a cast of a constant to a whole number dtype, and the difference
+/// What Polars reads of an expression it must take a constant integer from, which follows
+/// `Expr::extract_i64`: a literal, a cast of a constant to an integer dtype, and the difference
 /// of two constants; an operator it cannot subtract is unreachable code, and the rest is refused.
 fn constant_of(expression: &Expression) -> Constant {
     read_constant(expression.start(), expression.links())
@@ -711,9 +714,10 @@ fn read_constant(start: &Start, links: &[Call]) -> Constant {
         if call.entry_id() != "polars.lit" {
             return Constant::NotConstant;
         }
-        // Polars reads a value typed in with a whole number dtype as the number the dtype holds of
-        // it: a fraction is cut off a float, a boolean is 0 or 1 and a text of digits is that number. It does so for every such dtype
-        // but the unsigned 128 bits, which it leaves as a literal it cannot read a whole number from.
+        // Polars reads a literal with an integer dtype as the integer the dtype holds of it: a
+        // float is truncated, a Boolean is 0 or 1 and a string of digits is that integer. It does
+        // so for every such dtype but `UInt128`, which it leaves as a literal it cannot read an
+        // integer from.
         let dtype = call.argument("dtype");
         let whole = match dtype {
             None => None,
@@ -744,8 +748,8 @@ fn read_constant(start: &Start, links: &[Call]) -> Constant {
                 return read_constant(start, before);
             };
             match last.argument("other") {
-                // A difference past the whole numbers is none Polars reads: it takes the numbers
-                // away from one another unchecked and panics where a build checks for overflow.
+                // A difference out of the integer range is no constant Polars reads: it subtracts
+                // the integers unchecked and panics where a build checks for overflow.
                 Some(Value::Expression(other)) => match constant_of(other) {
                     Constant::Bare(right) | Constant::Whole(right) => left
                         .checked_sub(right)
@@ -763,8 +767,8 @@ fn read_constant(start: &Start, links: &[Call]) -> Constant {
     }
 }
 
-/// What Polars reads of each expression the call is given, by its parameter's name: the places and
-/// the counts of a call, where the walk needs to tell a constant from what is none.
+/// What Polars reads of each expression the call is given, by its parameter's name: the indices
+/// and the counts of a call, where the walk needs to tell a constant from what is none.
 #[must_use]
 pub fn constants(call: &Call, entry: &Entry) -> Vec<(&'static str, Constant)> {
     entry
@@ -779,8 +783,8 @@ pub fn constants(call: &Call, entry: &Entry) -> Vec<(&'static str, Constant)> {
         .collect()
 }
 
-/// The whole number `expression` is when it is one typed in and nothing more: a literal with no dtype,
-/// which would cast it, and no methods after it.
+/// The integer `expression` is when it is an integer literal and nothing more: a literal without
+/// an explicit dtype, which would cast it, and no methods after it.
 fn typed_whole(expression: &Expression) -> Option<i64> {
     if !expression.links().is_empty() {
         return None;
@@ -797,8 +801,8 @@ fn typed_whole(expression: &Expression) -> Option<i64> {
     }
 }
 
-/// The number `expression` is when it is a number typed in and nothing more: a literal with no dtype
-/// and no methods after it.
+/// The number `expression` is when it is a numeric literal and nothing more: a literal without an
+/// explicit dtype and no methods after it.
 fn typed_number(expression: &Expression) -> Option<Part> {
     if !expression.links().is_empty() {
         return None;
@@ -816,8 +820,8 @@ fn typed_number(expression: &Expression) -> Option<Part> {
     }
 }
 
-/// The time zones the call was given, each by its parameter's name and as typed. A call given
-/// no zone has none to be read, and one that is not given the parameter is not here.
+/// The time zones the call was given, each by its parameter's name and as written. A call given
+/// no time zone has none to be read, and one that is not given the parameter is not here.
 pub fn time_zones<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, Option<&'a str>)> {
     entry
         .parameters()
@@ -830,11 +834,12 @@ pub fn time_zones<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, Optio
         .collect()
 }
 
-/// The dtype a call that reads text makes, as the call decides it where the tables, which were
-/// measured with the format and the dtype of no call, cannot: a date, a time of day, or a moment in
-/// the unit and the zone it is given or its format sets, or the dtype `to_integer` is given, which
-/// Polars plans as its result whether or not it reads the text as one. `strptime` is that of the
-/// method its dtype chooses, which is none where the dtype is none of the three.
+/// The dtype a call that parses a string makes, as the call decides it where the tables, which
+/// were measured with the format and the dtype of no call, cannot: a `Date`, a `Time`, or a
+/// `Datetime` in the time unit and the time zone it is given or its format sets, or the dtype
+/// `to_integer` is given, which Polars gives at schema resolution whether or not it parses the
+/// string as one. `strptime` is that of the method its dtype chooses, which is `None` where the
+/// dtype is none of the three.
 #[must_use]
 pub fn read_as(call: &Call, entry: &Entry) -> Option<Dtype> {
     if entry.id().as_str() == "Expr.str.to_integer" {
@@ -871,7 +876,7 @@ pub fn read_as(call: &Call, entry: &Entry) -> Option<Dtype> {
 }
 
 /// The names the call was given for the parameters that hold names: the field of a struct to
-/// read or drop, the names to give the fields of a struct or the places of an array, and the
+/// read or drop, the names to give the fields of a struct or the elements of an array, and the
 /// name of a count, each by its parameter's name, in order.
 pub fn names<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, &'a str)> {
     let mut names = Vec::new();
@@ -897,7 +902,7 @@ pub fn names<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, &'a str)> 
     names
 }
 
-/// The JSON paths the call was given, each by its parameter's name and the text as typed: the
+/// The JSON paths the call was given, each by its parameter's name and the string as written: the
 /// parameters that [hold one](Parameter::is_json_path), which Polars compiles before it reads a row.
 pub fn json_paths<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, &'a str)> {
     entry
@@ -911,7 +916,7 @@ pub fn json_paths<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, &'a s
         .collect()
 }
 
-/// The whole numbers the call was given, each by its parameter's name.
+/// The integers the call was given, each by its parameter's name.
 pub fn numbers(call: &Call, entry: &Entry) -> Vec<(&'static str, i64)> {
     entry
         .parameters()
@@ -924,7 +929,7 @@ pub fn numbers(call: &Call, entry: &Entry) -> Vec<(&'static str, i64)> {
         .collect()
 }
 
-/// The numbers with a fraction the call was given, each by its parameter's name.
+/// The floats the call was given, each by its parameter's name.
 pub fn floats(call: &Call, entry: &Entry) -> Vec<(&'static str, f64)> {
     entry
         .parameters()
@@ -937,8 +942,8 @@ pub fn floats(call: &Call, entry: &Entry) -> Vec<(&'static str, f64)> {
         .collect()
 }
 
-/// The text `expression` is when it is a text typed in and nothing more: a literal with no dtype and
-/// no methods after it.
+/// The string `expression` is when it is a string literal and nothing more: a literal without an
+/// explicit dtype and no methods after it.
 fn typed_text(expression: &Expression) -> Option<&String> {
     if !expression.links().is_empty() {
         return None;

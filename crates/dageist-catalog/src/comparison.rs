@@ -1,9 +1,9 @@
-//! The comparisons a test makes of a field and a value.
+//! The comparisons a test makes of a column and a value.
 //!
 //! Each is an entry of the catalogue, a method of an expression that takes what
-//! the field is compared with as `other`.
+//! the column is compared with as `other`.
 
-/// A comparison of a field with a value.
+/// A comparison of a column with a value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Comparison {
     /// Equal to: `Expr.eq`.

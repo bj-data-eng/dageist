@@ -1,35 +1,36 @@
-//! What the conversions of text into a time, a decimal and a whole number make, and what refuses
-//! them whatever the text is.
+//! What parsing a string as a temporal value, a `Decimal` and an integer makes, and what refuses it
+//! whatever the string is.
 //!
 //! Python's `strptime` is no method of its own: it reads its dtype and calls `to_date`,
 //! `to_datetime` or `to_time`. The catalogue holds that dispatch once, as a [`Reading`], which the
 //! build of each of the four methods and the walk read alike, so that the dtype a call makes, the
-//! unit and the zone of a moment among them, and the dtypes `strptime` refuses are the same for
-//! both.
+//! time unit and the time zone of a `Datetime` among them, and the dtypes `strptime` refuses are
+//! the same for both.
 //!
 //! The refusals here hold whatever the values are, on a table with rows and on one with none, in
-//! both of Polars' engines, or are Python's own, made before Polars is asked. What the text of the
-//! rows decides, as text that no format reads, is not here.
+//! the in-memory and the streaming engine, or are Python's own, made before Polars is asked. What
+//! the strings of the rows decide, as a string that no format parses, is not here.
 
 use dageist_engine_contract::{Dtype, TimeUnit, TimeZonePolicy, resolve_time_zone};
 
 /// What Python says of a dtype that `strptime` does not make.
 pub(crate) const STRPTIME_DTYPE: &str = "`dtype` must be of type {Date, Datetime, Time}";
 
-/// What a conversion of text into a time makes: a date, a moment or a time of day.
+/// What parsing a string as a temporal value makes: a `Date`, a `Datetime` or a `Time`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Reading {
-    /// A date.
+    /// A `Date`.
     Date,
-    /// A moment, in the unit given or, where none is, the one its format sets, and in the zone
-    /// given or, where none is, UTC for a format that holds an offset and none otherwise.
+    /// A `Datetime`, in the time unit given or, where none is, the one its format sets, and in the
+    /// time zone given or, where none is, UTC for a format that holds an offset and naive
+    /// otherwise.
     Datetime {
-        /// The unit given, where one is.
+        /// The time unit given, where one is.
         unit: Option<TimeUnit>,
-        /// The zone given as Polars spells it, where one is.
+        /// The time zone given as Polars spells it, where one is.
         zone: Option<String>,
     },
-    /// A time of day.
+    /// A `Time`.
     Time,
 }
 
@@ -51,8 +52,8 @@ impl Reading {
         }
     }
 
-    /// The moment in the unit and the zone a call is given: the zone as text typed in, which is
-    /// none where it is the empty text or no zone Polars reads.
+    /// The `Datetime` in the time unit and the time zone a call is given: the time zone as a string
+    /// literal, which is `None` where it is the empty string or no time zone Polars reads.
     #[must_use]
     pub fn moment(unit: Option<TimeUnit>, zone: Option<&str>) -> Self {
         let zone = zone
@@ -62,7 +63,7 @@ impl Reading {
         Self::Datetime { unit, zone }
     }
 
-    /// The dtype the call makes where it is given `format`, or none.
+    /// The dtype the call makes where it is given `format`, or `None`.
     #[must_use]
     pub fn dtype(&self, format: Option<&str>) -> Dtype {
         match self {
@@ -76,11 +77,11 @@ impl Reading {
         }
     }
 
-    /// The words of why the format is refused whatever the text is, where it is, for a call that is
-    /// `exact`: Polars compiles the format of a date or a moment before it reads a row, and refuses
-    /// one with the hours or the minutes without the other, with the seconds but no hours, or with
-    /// a 12-hour clock or a meridiem without the other. A time of day and a format that is not
-    /// exact are not compiled so.
+    /// The words of why the format is refused whatever the string is, where it is, for a call that
+    /// is `exact`: Polars compiles the format of a `Date` or a `Datetime` before it reads a row,
+    /// and refuses one with the hours or the minutes without the other, with the seconds but no
+    /// hours, or with a 12-hour clock or a meridiem without the other. A `Time` and a format that
+    /// is not exact are not compiled so.
     #[must_use]
     pub fn forbids_format(&self, format: &str, exact: bool) -> Option<&'static str> {
         if matches!(self, Self::Time) || !exact {
@@ -102,14 +103,14 @@ impl Reading {
     }
 }
 
-/// The words of why a moment that a call reads as `read_as` by `format` is refused whatever the text
-/// is, where it is, for a call that is `exact`: Polars reads a format of directives of the year, the
-/// month, the day, the clock and a fraction of a second of 3, 6 or 9 digits with a parser of its own,
-/// which starts every moment at the first of January of the year 1 and sets another year only where
-/// the format holds `%Y` or `%y`. A moment of the year 1 is none that 64 bits of nanoseconds hold:
-/// a build of Polars that checks overflow panics where it reads a row, and the release wraps the
-/// moment into another. A format that parser does not read, and a call that is not exact, are read
-/// by chrono, which needs a year.
+/// The words of why a `Datetime` that a call parses as `read_as` with `format` is refused whatever
+/// the string is, where it is, for a call that is `exact`: Polars parses a format of directives of
+/// the year, the month, the day, the clock and a fraction of a second of 3, 6 or 9 digits with a
+/// parser of its own, which begins every `Datetime` at the first of January of the year 1 and sets
+/// another year only where the format holds `%Y` or `%y`. A `Datetime` of the year 1 is none that
+/// an `i64` of nanoseconds holds: a build of Polars that checks overflow panics at execution, and
+/// the release wraps the value into another. A format that parser does not read, and a call that is
+/// not exact, are parsed by chrono, which needs a year.
 #[must_use]
 pub(crate) fn forbids_nanoseconds_without_a_year(
     read_as: &Dtype,
@@ -166,8 +167,9 @@ fn has_a_directive(format: &str, letters: &str) -> bool {
     })
 }
 
-/// Whether the format reads an offset from UTC, which gives a moment in UTC where no zone is given:
-/// `%z` with the colons or the hash that Polars reads, or `%+`, which is the whole format.
+/// Whether the format reads an offset from UTC, which gives a `Datetime` in UTC where no time zone
+/// is given: `%z` with the colons or the hash that Polars reads, or `%+`, which is the whole
+/// format.
 #[must_use]
 pub(crate) fn has_an_offset(format: &str) -> bool {
     ["%z", "%:z", "%::z", "%:::z", "%#z"]
@@ -176,8 +178,9 @@ pub(crate) fn has_an_offset(format: &str) -> bool {
         || format == "%+"
 }
 
-/// The unit a moment is read in where none is given: nanoseconds for a format of a fraction of nine
-/// digits, milliseconds for one of three, and microseconds for the rest and for none.
+/// The time unit a `Datetime` is parsed in where none is given: nanoseconds for a format of a
+/// fraction of nine digits, milliseconds for one of three, and microseconds for the rest and for
+/// none.
 fn unit_of_format(format: Option<&str>) -> TimeUnit {
     match format {
         Some(format) if format.contains("%.9f") || format.contains("%9f") => TimeUnit::Nanoseconds,
@@ -190,9 +193,9 @@ fn unit_of_format(format: Option<&str>) -> TimeUnit {
 /// the number of them after the point.
 pub(crate) const DECIMAL_PRECISION: usize = 38;
 
-/// The words of why a scale is refused whatever the text is: Python cannot make an unsigned whole
-/// number of one below nothing before it asks Polars, and Polars refuses one past the precision of
-/// the decimal it makes.
+/// The words of why a scale is refused whatever the string is: Python cannot make an unsigned
+/// integer of a negative one before it asks Polars, and Polars refuses one above the precision of
+/// the `Decimal` it makes.
 #[must_use]
 pub(crate) fn forbids_scale(scale: i64) -> Option<String> {
     if scale < 0 {
@@ -207,9 +210,9 @@ pub(crate) fn forbids_scale(scale: i64) -> Option<String> {
     }
 }
 
-/// The words of why a base typed in is refused whatever the text is: Polars casts it to an unsigned
-/// whole number of 32 bits, and no number below nothing or past that is one. A base of 0, of 1 or
-/// above 36 is not a base of a number, which Polars refuses when it reads a text and not before.
+/// The words of why a literal base is refused whatever the string is: Polars casts it to `UInt32`,
+/// and no negative value or one above its range is one. A base of 0, of 1 or above 36 is not a base
+/// of a number, which Polars refuses at execution where it parses a string and not before.
 #[must_use]
 pub(crate) fn forbids_base(base: i64) -> Option<String> {
     (!(0..=i64::from(u32::MAX)).contains(&base)).then(|| {
@@ -220,8 +223,8 @@ pub(crate) fn forbids_base(base: i64) -> Option<String> {
     })
 }
 
-/// Whether `entry` reads text as a time, by the dtype it makes or by its own: the four methods
-/// whose result is a date, a moment or a time of day that [`Reading`] holds.
+/// Whether `entry` parses a string as a temporal value, by the dtype it makes or by its own: the
+/// four methods whose result is a `Date`, a `Datetime` or a `Time` that [`Reading`] holds.
 #[must_use]
 pub fn reads_text_as_a_time(entry: &str) -> bool {
     matches!(
@@ -275,7 +278,7 @@ mod tests {
             of(Some("%Y-%m-%d %H:%M:%S%#z")),
             Dtype::Datetime(TimeUnit::Microseconds, Some("UTC".into()))
         );
-        // A unit and a zone that are given win over the format.
+        // A time unit and a time zone that are given win over the format.
         let given = Reading::moment(Some(TimeUnit::Nanoseconds), Some("+01:00"));
         assert_eq!(
             given.dtype(Some("%H:%M%z")),
@@ -301,7 +304,7 @@ mod tests {
         ] {
             assert!(date.forbids_format(format, true).is_none(), "{format}");
         }
-        // The format of a time of day and one that is not exact are not compiled so.
+        // The format of a `Time` and one that is not exact are not compiled so.
         assert!(Reading::Time.forbids_format("%H", true).is_none());
         assert!(date.forbids_format("%H", false).is_none());
     }
@@ -322,7 +325,7 @@ mod tests {
     #[test]
     fn a_format_with_no_year_that_polars_reads_itself_is_refused_in_nanoseconds_alone() {
         let ns = Dtype::Datetime(TimeUnit::Nanoseconds, None);
-        // Formats the probes of Polars 2.2.0 read as the year 1: nanoseconds wrap them.
+        // Formats the probes of Polars 2.2.0 parse as the year 1: nanoseconds wrap them.
         for format in [
             "%H:%M:%S",
             "%H:%M",
@@ -371,7 +374,7 @@ mod tests {
                 "{format}"
             );
         }
-        // The other units hold the year 1, and a call that is not exact reads by chrono.
+        // The other time units hold the year 1, and a call that is not exact parses with chrono.
         for unit in [TimeUnit::Microseconds, TimeUnit::Milliseconds] {
             assert!(
                 forbids_nanoseconds_without_a_year(&Dtype::Datetime(unit, None), "%H:%M:%S", true)

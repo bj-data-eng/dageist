@@ -26,9 +26,9 @@ const ARRAY: &[Dtypes] = &[Dtypes::Array];
 const STRUCT: &[Dtypes] = &[Dtypes::Struct];
 
 // What Polars accepts on the receiver, from the functions that run it: `cum_sum` adds
-// numbers, durations and (as counts of true) booleans; `cum_max` orders anything with a
-// physical number, text and booleans; `Date` and `Time` pass through `dt.date` and
-// `dt.time` unchanged.
+// numeric values, durations and (as counts of `True`) Booleans; `cum_max` orders anything with a
+// numeric physical representation, strings and Booleans; `Date` and `Time` pass through `dt.date`
+// and `dt.time` unchanged.
 const CUM_SUM: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Boolean, Dtypes::Duration];
 const CUM_MAX: &[Dtypes] = &[
     Dtypes::Numeric,
@@ -37,7 +37,7 @@ const CUM_MAX: &[Dtypes] = &[
     Dtypes::Boolean,
 ];
 // What Polars replaces the values of: every dtype it orders, and a list, an array and a struct, whose
-// values it meets one whole.
+// values it compares as a whole.
 const REPLACEABLE: &[Dtypes] = &[
     Dtypes::Numeric,
     Dtypes::Temporal,
@@ -53,16 +53,18 @@ const TIME_PART: &[Dtypes] = &[Dtypes::Datetime, Dtypes::Time];
 const DURATION: &[Dtypes] = &[Dtypes::Duration];
 // What Polars takes a time unit of: a `Datetime` and a `Duration` are held in one, and changed to
 // another by `cast_time_unit`.
-// What Polars takes a time zone of: a `Datetime`, which it gives one it has none, converts to another
-// and, where it has one, reads the offsets of. A `Datetime` with none is refused the offsets.
+// What Polars takes a time zone of: a `Datetime`, which it gives a time zone where it is naive,
+// converts to another and, where it is time-zone-aware, reads the offsets of. A naive `Datetime` is
+// refused the offsets.
 const ZONED: &[Dtypes] = &[Dtypes::Datetime];
-// The time of day `combine` puts on a date or a moment.
+// The `Time` `combine` puts on a `Date` or a `Datetime`.
 const TIME_OF_DAY: &[Dtypes] = &[Dtypes::Time];
-// What Polars writes as text with a format: a moment, a date, a time of day and a duration.
+// What Polars formats as a string: `Datetime`, `Date`, `Time` and `Duration`.
 const WRITABLE: &[Dtypes] = &[Dtypes::Temporal];
 const HAS_A_UNIT: &[Dtypes] = &[Dtypes::Datetime, Dtypes::Duration];
-// What Polars counts since the start of 1970: a moment, and a number or a `Boolean`, which it
-// reads as the count of microseconds a moment is. A time of day, a duration and text it refuses.
+// What Polars counts since the Unix epoch: a `Datetime`, and a numeric value or a `Boolean`, which
+// it takes as the count of microseconds of a `Datetime`. `Time`, `Duration` and `String` it
+// refuses.
 const COUNTED_SINCE_1970: &[Dtypes] = &[
     Dtypes::Numeric,
     Dtypes::Boolean,
@@ -75,10 +77,10 @@ const COUNTED_SINCE_1970: &[Dtypes] = &[
 // tables of allowed combinations say which operands, and which members of the group, such as
 // the unsigned integers for `neg`, Polars refuses.
 //
-// `+` adds numbers, joins text, counts booleans, adds durations to each other and to dates and
-// datetimes, and has nothing for a `Time`; `*` and `/` take numbers, booleans and durations;
-// `//` and `%` take numbers and booleans, and `**` numbers; `neg` takes the signed numbers and
-// durations, `abs` numbers and durations.
+// `+` adds numeric values, concatenates strings, counts Booleans, adds durations to each other and
+// to dates and datetimes, and has no kernel for a `Time`; `*` and `/` take numeric values,
+// Booleans and durations; `//` and `%` take numeric values and Booleans, and `**` numeric values;
+// `neg` takes the signed numeric dtypes and durations, `abs` numeric values and durations.
 const ADDABLE: &[Dtypes] = &[
     Dtypes::Numeric,
     Dtypes::String,
@@ -90,49 +92,50 @@ const ADDABLE: &[Dtypes] = &[
 const SCALABLE: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Boolean, Dtypes::Duration];
 const DIVISIBLE: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Boolean];
 const NUMERIC: &[Dtypes] = &[Dtypes::Numeric];
-// What Polars gives the least and the greatest value of: the numbers and the moments, dates, times of
-// day and lengths of time, which the tables say more of.
+// What Polars gives the least and the greatest value of: the numeric dtypes and `Datetime`, `Date`,
+// `Time` and `Duration`, which the tables say more of.
 const BOUNDED: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Temporal];
 const NUMERIC_OR_DURATION: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Duration];
-// `and`, `or`, `xor` and `not` combine and flip the truth of booleans, and the bits of whole
-// numbers.
+// `and`, `or`, `xor` and `not` combine and negate Booleans, and the bits of integers.
 const BITWISE: &[Dtypes] = &[Dtypes::Integer, Dtypes::Boolean];
 
 // What Polars accepts on the receiver of the statistics, from the functions that run them: `mean`
-// and `median` take numbers, booleans (the share of the true), and the moments, times of day and
-// lengths of time, whose mean is another of the same; `skew` and `kurtosis` convert what they
-// follow to a float, so they take the same; `std`, `var`, `product`, `entropy` and `cum_prod` take
-// numbers and booleans, and a quantile takes numbers and the temporal dtypes but no boolean. The
-// tables of allowed combinations say which members of a group, such as a `Decimal`, Polars refuses.
+// and `median` take numeric values, Booleans (the share of `True`), and `Datetime`, `Time` and
+// `Duration`, whose mean is another of the same; `skew` and `kurtosis` cast what they follow to a
+// float, so they take the same; `std`, `var`, `product`, `entropy` and `cum_prod` take numeric
+// values and Booleans, and a quantile takes numeric values and the temporal dtypes but no Boolean.
+// The tables of allowed combinations say which members of a group, such as a `Decimal`, Polars
+// refuses.
 const MEANABLE: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Boolean, Dtypes::Temporal];
 const MOMENTS: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Boolean, Dtypes::Temporal];
 const QUANTILE: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Temporal];
 
 // What Polars accepts on the receiver of the nulls, checks and conversions, from the functions
-// that run them: `is_nan`, `is_finite` and the like take numbers, as does `fill_nan`, which is
-// a condition on `is_not_nan`; `is_close` takes numbers, and a date, a time or a duration, a
-// boolean and a decimal beside a number; `is_between` orders what `cum_max` orders. The rest take
-// every dtype, and the tables of allowed combinations say which a given argument or option, such
-// as the dtype a cast gives or the strategy a fill takes, Polars refuses.
+// that run them: `is_nan`, `is_finite` and the like take numeric values, as does `fill_nan`, which
+// is a condition on `is_not_nan`; `is_close` takes numeric values, and a `Date`, a `Time` or a
+// `Duration`, a Boolean and a `Decimal` beside a numeric value; `is_between` orders what `cum_max`
+// orders. The rest take every dtype, and the tables of allowed combinations say which a given
+// argument or option, such as the dtype a cast gives or the strategy a fill takes, Polars refuses.
 const CLOSE: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Temporal, Dtypes::Boolean];
 
 // What Polars accepts on the receiver of the maths of one value, from the functions that run
-// them: roots, logarithms, the exponential and `erf` take numbers and booleans and give a float,
-// a `Float32` staying one and every other dtype being a `Float64`; the trigonometric functions
-// take numbers and give a float; `sign` and the roundings take numbers and give the dtype they
-// are given, and `clip` also takes dates, times and durations. The tables of allowed combinations
-// say which members of a group, such as a `Decimal` or the integers for the roundings, Polars
-// refuses. Polars resolves a root of any dtype, to a `Float64` where its schema says the dtype it
-// was given, which is no resolution: the tables refuse it, and so does the accepts check.
+// them: roots, logarithms, the exponential and `erf` take numeric values and Booleans and give a
+// float, a `Float32` staying one and every other dtype being a `Float64`; the trigonometric
+// functions take numeric values and give a float; `sign` and the roundings take numeric values and
+// give the dtype they are given, and `clip` also takes dates, times and durations. The tables of
+// allowed combinations say which members of a group, such as a `Decimal` or the integers for the
+// roundings, Polars refuses. Polars resolves a root of any dtype, to a `Float64` where its schema
+// says the dtype it was given, which is no resolution: the tables refuse it, and so does the
+// accepts check.
 const NUMERIC_OR_BOOLEAN: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Boolean];
 const CLIPPABLE: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Temporal];
 
 // What Polars accepts on the receiver of the methods of the `str` namespace, from the functions
-// that run them: text, and no other dtype, a `Null` included, except for `join`, which casts what
-// it joins to text and refuses a dtype it cannot cast, as a list, an array or a duration. The
-// tables of allowed combinations show which, and what each argument may be, for Polars casts
+// that run them: `String`, and no other dtype, a `Null` included, except for `join`, which casts
+// what it joins to `String` and refuses a dtype it cannot cast, as a list, an array or a duration.
+// The tables of allowed combinations show which, and what each argument may be, for Polars casts
 // some of them: a count of characters may be a float or a `Boolean`, and a prefix to test for may
-// be a number.
+// be numeric.
 const JOINABLE: &[Dtypes] = &[
     Dtypes::Numeric,
     Dtypes::String,
@@ -143,28 +146,29 @@ const JOINABLE: &[Dtypes] = &[
 ];
 
 // What Polars accepts on the receiver of the rolling statistics, from the functions that run them:
-// a sum takes numbers and the count of the true of booleans; a smallest and a largest take the
-// dtypes that are ordered; a mean, a median, a quantile and a rank take numbers, booleans and the
-// temporal dtypes; a standard deviation and a variance take numbers and booleans; a skew and a
-// kurtosis take numbers. The tables of
-// allowed combinations say which members of a group, such as a `Decimal` or a duration, Polars
-// refuses.
+// `rolling_sum` takes numeric values and the count of `True` of Booleans; `rolling_min` and
+// `rolling_max` take the dtypes that are ordered; `rolling_mean`, `rolling_median`,
+// `rolling_quantile` and `rolling_rank` take numeric values, Booleans and the temporal dtypes;
+// `rolling_std` and `rolling_var` take numeric values and Booleans; `rolling_skew` and
+// `rolling_kurtosis` take numeric values. The tables of allowed combinations say which members of
+// a group, such as a `Decimal` or a duration, Polars refuses.
 const ROLLING_SUM: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Boolean];
 const ROLLING_EXTREME: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Boolean, Dtypes::Temporal];
 const ROLLING_AVERAGE: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Boolean, Dtypes::Temporal];
-/// The standard deviation and the variance of a window: Polars refuses a length of time, and for a
-/// date, a moment and a time of day plans the dtype of what it follows and runs floats.
+/// The standard deviation and the variance of a window: Polars refuses a `Duration`, and for a
+/// `Date`, a `Datetime` and a `Time` gives the dtype of what it follows at schema resolution and
+/// floats at execution.
 const ROLLING_DEVIATION: &[Dtypes] = &[Dtypes::Numeric, Dtypes::Boolean];
-// What Polars takes as the key of a window of a length of time: the moments and the dates, and the
-// whole numbers of 32 and 64 bits for a window of a count of rows. The tables say which.
+// What Polars takes as the key of a time-based window: `Datetime` and `Date`, and the integers of
+// 32 and 64 bits for a window of a count of rows. The tables say which.
 const WINDOW_KEY: &[Dtypes] = &[Dtypes::Integer, Dtypes::Date, Dtypes::Datetime];
 
 /// `window_size` of a rolling method of a count of values, which Python passes on as an unsigned
-/// whole number of the width of a pointer.
+/// integer of the width of a pointer.
 const WINDOW_SIZE: Parameter = required("window_size", Kind::Value(ValueType::Integer), Shape::One);
 
 /// `weights` of a rolling method of a count of values: what each value of the window is multiplied
-/// by. Python takes a list of numbers, which a step has no kind for, so it is in the signature and
+/// by. Python takes a list of floats, which a step has no kind for, so it is in the signature and
 /// not offered.
 const WEIGHTS: Parameter = optional(
     "weights",
@@ -184,7 +188,7 @@ const MIN_SAMPLES: Parameter = optional(
 )
 .keyword_only();
 
-/// `min_samples` of a rolling method of a length of time, which is a count of values that is set.
+/// `min_samples` of a time-based rolling method, which is a count of values that is set.
 const fn min_samples_by(default: &'static str) -> Parameter {
     optional(
         "min_samples",
@@ -199,18 +203,18 @@ const fn min_samples_by(default: &'static str) -> Parameter {
 /// its window and not at its end.
 const CENTER: Parameter = flag("center", "False").keyword_only();
 
-/// `by` of a rolling method of a length of time: the column the window follows. Polars refuses a
+/// `by` of a time-based rolling method: the column the window follows. Polars refuses a
 /// key of other numbers of values than the values it follows, one value beside many included.
 const ROLLING_KEY: Parameter = required("by", Kind::Expression(WINDOW_KEY), Shape::One)
     .not_broadcasting()
     .given_exactly_as_many_as_the_receiver();
 
-/// `window_size` of a rolling method of a length of time: a duration string, which counts rows
-/// where the key is a whole number and is a length of time where it is a date or a moment.
+/// `window_size` of a time-based rolling method: a duration string, which counts rows where the
+/// key is an integer and is a `Duration` where it is a `Date` or a `Datetime`.
 const WINDOW_LENGTH: Parameter = required("window_size", Kind::Duration, Shape::One)
     .holding_a_duration_string(DurationUse::Window);
 
-/// `closed` of a rolling method of a length of time: which sides of the window hold their bound.
+/// `closed` of a time-based rolling method: which sides of the window hold their bound.
 const CLOSED_WINDOW: Parameter =
     optional("closed", Kind::Choice(CLOSED), Shape::One, "'right'").keyword_only();
 
@@ -237,13 +241,13 @@ const EWM_ADJUST: Parameter = flag("adjust", "True").keyword_only();
 /// corrected for the bias of its estimate.
 const EWM_BIAS: Parameter = flag("bias", "False").keyword_only();
 
-/// `ignore_nulls` of an exponentially weighted method: whether the weights follow the places of the
-/// values that are not null, or the places of every row.
+/// `ignore_nulls` of an exponentially weighted method: whether the weights follow the indices of
+/// the values that are not null, or the indices of every row.
 const EWM_IGNORE_NULLS: Parameter = flag("ignore_nulls", "False").keyword_only();
 
-/// `half_life` of an exponentially weighted method of a length of time: the length in which a
-/// weight falls to a half, a duration string that is no month, and for a key in a time zone no day
-/// or week, which Polars reads as a constant length.
+/// `half_life` of a time-based exponentially weighted method: the duration in which a weight falls
+/// to a half, a duration string that is no month, and for a key in a time zone no day or week,
+/// which Polars takes as a constant duration.
 const EWM_HALF_LIFE: Parameter = required("half_life", Kind::Duration, Shape::One)
     .keyword_only()
     .holding_a_duration_string(DurationUse::HalfLife);
@@ -251,7 +255,7 @@ const EWM_HALF_LIFE: Parameter = required("half_life", Kind::Duration, Shape::On
 /// `ddof` of a rolling standard deviation and variance: Python takes it by its name only there.
 const ROLLING_DDOF: Parameter = DDOF.keyword_only();
 
-/// `quantile` of a rolling quantile: a share from 0 to 1, which Python takes as a number.
+/// `quantile` of a rolling quantile: a quantile from 0 to 1, which Python takes as a float.
 const ROLLING_SHARE: Parameter = required("quantile", Kind::Value(ValueType::Float), Shape::One);
 
 /// `interpolation` of a rolling quantile.
@@ -262,7 +266,7 @@ const ROLLING_INTERPOLATION: Parameter = optional(
     "'nearest'",
 );
 
-/// `method` of a rolling rank: how values that are equal share their places.
+/// `method` of a rolling rank: how values that are equal share their ranks.
 const ROLLING_RANK_TIES: Parameter = optional(
     "method",
     Kind::Choice(ROLLING_RANK_METHOD),
@@ -275,8 +279,8 @@ const ROLLING_SEED: Parameter =
     optional("seed", Kind::Value(ValueType::Integer), Shape::One, "None").keyword_only();
 
 const EXPRESSION: Kind = Kind::Expression(ANY);
-/// `week_mask` of the business-day calls: seven flags, Monday first, each saying whether the day is
-/// a business day. Python reads any sequence of seven booleans, which a step writes as the list.
+/// `week_mask` of the business-day calls: seven Booleans, Monday first, each saying whether the day
+/// is a business day. Python reads any sequence of seven Booleans, which a step writes as the list.
 const WEEK_MASK: Parameter = optional(
     "week_mask",
     Kind::Flag,
@@ -285,16 +289,16 @@ const WEEK_MASK: Parameter = optional(
 );
 
 /// `holidays` of the business-day calls: the dates that are no business day, a list of dates that
-/// Python takes of an iterable of dates, typed in, and of an expression as it is. Polars takes one
-/// list of them, and meets no receiver of one value with each of many.
+/// Python takes of an iterable of dates, as a literal, and of an expression as it is. Polars takes
+/// one list of them, and meets no receiver of one value with each of many.
 const HOLIDAYS: Parameter =
     optional("holidays", Kind::Expression(LIST), Shape::One, "()").not_broadcasting();
 
 /// A new column's name and the expression that gives it: `**named_exprs`.
 const NAMED_EXPRESSIONS: Kind = Kind::Pairs(&Kind::Column, &EXPRESSION);
 
-/// A method of the `dt` namespace: it takes the dates, times and lengths of time it `accepts` and
-/// is swapped for the others of its family.
+/// A method of the `dt` namespace: it takes the temporal values it `accepts` and is swapped for the
+/// others of its family.
 const fn temporal(
     id: &'static str,
     accepts: &'static [Dtypes],
@@ -328,18 +332,18 @@ const fn double_starred(name: &'static str) -> Parameter {
     optional(name, NAMED_EXPRESSIONS, Shape::One, "{}").with_variadic(Variadic::Kwargs)
 }
 
-/// A flag with Python's default text, which may be `None` where Polars decides.
+/// A Boolean with Python's default as written, which may be `None` where Polars decides.
 const fn flag(name: &'static str, default: &'static str) -> Parameter {
     optional(name, Kind::Flag, Shape::One, default)
 }
 
-/// The `strftime` format of the methods that read text as a time: text typed in, as chrono reads it,
-/// or none, which leaves Polars to infer the format from the rows.
+/// The `strftime` format of the methods that parse a string as a temporal value: a string literal,
+/// as chrono reads it, or `None`, which leaves Polars to infer the format from the rows.
 const FORMAT: Parameter = optional("format", Kind::Value(ValueType::String), Shape::One, "None");
 
-/// The parameters `top_k_by` and `bottom_k_by` take: the keys that rank the rows, which are a list of
-/// expressions Python takes one or a list of, the count of rows, which Polars reads as one value as
-/// `top_k`'s is, and whether each key ranks the other way, one flag or one for each key.
+/// The parameters `top_k_by` and `bottom_k_by` take: the keys that rank the rows, which are a list
+/// of expressions Python takes one or a list of, the count of rows, which Polars takes as one value
+/// as `top_k`'s is, and whether each key ranks the other way, one Boolean or one for each key.
 const K_BY: &[Parameter] = &[
     required("by", EXPRESSION, Shape::Many),
     optional("k", Kind::Expression(INTEGER), Shape::One, "5")
@@ -350,8 +354,8 @@ const K_BY: &[Parameter] = &[
 ];
 
 /// The parameters `LazyFrame.top_k` and `bottom_k` take: the number of rows, which Python's binding
-/// reads as an unsigned 32-bit number, the keys that rank the rows and whether each key ranks the
-/// other way, one flag or one for each key.
+/// reads as an unsigned 32-bit integer, the keys that rank the rows and whether each key ranks the
+/// other way, one Boolean or one for each key.
 const FRAME_K: &[Parameter] = &[
     required("k", Kind::Value(ValueType::Integer), Shape::One),
     required("by", EXPRESSION, Shape::Many).keyword_only(),
@@ -359,13 +363,14 @@ const FRAME_K: &[Parameter] = &[
 ];
 
 /// `n` of `shift`, a method of an expression and a step alike: how many rows the values move, one
-/// value Polars reads, which a number typed without a dtype gives the dtype of a count.
+/// value Polars takes, where an integer literal without an explicit dtype keeps the dtype of a
+/// count.
 const SHIFT_COUNT: Parameter = optional("n", Kind::Expression(INTEGER), Shape::One, "1")
     .with_role(Role::Count)
     .not_broadcasting()
     .reading_one_value(OneValue::Scalar);
 
-/// `fill_value` of `shift`, which takes the places the values moved from.
+/// `fill_value` of `shift`, which fills the rows the values moved from.
 const SHIFT_FILL: Parameter = optional("fill_value", EXPRESSION, Shape::One, "None")
     .keyword_only()
     .with_role(Role::Filler)
@@ -395,15 +400,15 @@ const OTHER: Parameter = required("other", EXPRESSION, Shape::One).with_role(Rol
 /// each of the many values of the operand.
 const DOT_OTHER: Parameter = OTHER.not_broadcasting();
 
-/// The parameter `is_close` takes, which only a number adapts to the one it follows.
+/// The parameter `is_close` takes, which only a numeric value adapts to the one it follows.
 const CLOSE_OTHER: Parameter = OTHER.adapting_numbers_only();
 
 /// The parameter `truediv` takes, which is divided by.
 const DIVISOR: Parameter = required("other", EXPRESSION, Shape::One).with_role(Role::Divisor);
 
-/// The parameter `floordiv` and `truncdiv` take, which is divided by with the quotient rounded to a
-/// whole number, down or toward zero. A number typed without a dtype adapts, and a null with no
-/// dtype beside it is refused, for both.
+/// The parameter `floordiv` and `truncdiv` take, which is divided by with the quotient rounded to
+/// an integer, down or toward zero. A numeric literal without an explicit dtype adapts, and a null
+/// without an explicit dtype beside it is refused, for both.
 const ROUNDED_DIVISOR: Parameter =
     required("other", EXPRESSION, Shape::One).with_role(Role::RoundedDivisor);
 
@@ -415,62 +420,64 @@ const fn bound(name: &'static str) -> Parameter {
         .with_at_least_one()
 }
 
-/// `decimals`: how many places after the point a value is rounded or truncated to, which
-/// Python passes on as an unsigned 32-bit number.
+/// `decimals`: how many decimals a value is rounded or truncated to, which Python passes on as an
+/// unsigned 32-bit integer.
 const DECIMALS: Parameter = optional("decimals", Kind::Value(ValueType::Integer), Shape::One, "0");
 
 /// `ddof`: the delta degrees of freedom of a variance and a standard deviation, which Python
-/// passes on as an unsigned 8-bit number. The values are divided by their count less it.
+/// passes on as an unsigned 8-bit integer. The values are divided by their count less it.
 const DDOF: Parameter = optional("ddof", Kind::Value(ValueType::Integer), Shape::One, "1");
 
 /// `limit`: how many consecutive nulls a forward or backward fill fills, which Python passes on
-/// as an unsigned 32-bit number. Unset, it fills them all.
+/// as an unsigned 32-bit integer. Unset, it fills them all.
 const LIMIT: Parameter = optional("limit", Kind::Value(ValueType::Integer), Shape::One, "None");
 
-/// A count of characters that a method of the `str` namespace takes: the number to keep, or the
-/// place to start at. A whole number typed without a dtype is that dtype and adapts to nothing, as
-/// the rows `shift` counts are.
+/// A count of characters that a method of the `str` namespace takes: the count to keep, or the
+/// offset to begin at. An integer literal without an explicit dtype keeps its dtype and adapts to
+/// no other, as `shift`'s `n` does.
 const fn characters_counted(name: &'static str) -> Parameter {
     required(name, EXPRESSION, Shape::One).with_role(Role::Count)
 }
 
-/// The length a method of the `str` namespace makes text, which it converts to an unsigned whole
-/// number.
+/// The length a method of the `str` namespace pads a string to, which it casts to an unsigned
+/// integer.
 const fn a_length(name: &'static str) -> Parameter {
     required(name, EXPRESSION, Shape::One).with_role(Role::Length)
 }
 
 /// `other`: the list a method sets beside the one it follows, as a set of its elements: a column, an
-/// expression, or a list typed in, whose elements Polars meets with the receiver's.
+/// expression, or a list literal, whose elements Polars meets with the receiver's.
 const PEER: Parameter = required("other", EXPRESSION, Shape::One).with_role(Role::Peer);
 
-/// `item`: what `contains` asks each list or array to hold, which Polars reads as the value it is and
-/// does not adapt to the dtype of the elements.
+/// `item`: what `contains` looks for in each list or array, which Polars takes as the value it is
+/// and does not adapt to the inner dtype.
 const ITEM: Parameter = required("item", EXPRESSION, Shape::One).with_role(Role::Member);
 
-/// `element`: what `count_matches` counts in each list or array, which is compared with the elements
-/// and so adapts to the dtype they have, and of which Polars takes one value.
+/// `element`: what `count_matches` counts in each list or array, which is compared with the
+/// elements and so adapts to the inner dtype, and of which Polars takes one value.
 const ELEMENT: Parameter = required("element", EXPRESSION, Shape::One)
     .with_role(Role::Element)
     .not_broadcasting()
     .reading_one_value(OneValue::Scalar);
 
-/// `patterns` of `str.find_many` and `str.extract_many`: the texts to look for in each text, as a list
-/// typed in with `polars.lit` or an expression that gives a list of texts. Polars meets the list of
-/// each row with the text of the same row, and one list with the text of every row.
+/// `patterns` of `str.find_many` and `str.extract_many`: the strings to look for in each string, as
+/// a list literal written with `polars.lit` or an expression that gives a list of strings. Polars
+/// meets the list of each row with the string of the same row, and one list with the string of
+/// every row.
 const MANY_PATTERNS: Parameter = required("patterns", Kind::Expression(LIST), Shape::One);
 
-/// `patterns` of `str.contains_any` and `str.replace_many`: the texts to look for in every text, as
-/// one list for the whole column, which a list typed in with `polars.lit` is, or an expression that
-/// gives one list. Polars takes the first list it is given and refuses a list for each row.
+/// `patterns` of `str.contains_any` and `str.replace_many`: the strings to look for in every
+/// string, as one list for the whole column, which a list literal written with `polars.lit` is, or
+/// an expression that gives one list. Polars takes the first list it is given and refuses a list
+/// for each row.
 const PATTERNS_FOR_THE_COLUMN: Parameter = required("patterns", Kind::Expression(LIST), Shape::One)
     .not_broadcasting()
     .reading_one_value(OneValue::Scalar);
 
-/// `replace_with` of `str.replace_many`: what each pattern is replaced by, as one list for the whole
-/// column, of as many texts as the patterns or of one text for all of them. Python's signature gives
-/// it `NO_DEFAULT` only so that the mapping of the patterns to what replaces them can be given as the
-/// first argument, which a step does not hold: a call is refused without it.
+/// `replace_with` of `str.replace_many`: what each pattern is replaced by, as one list for the
+/// whole column, of as many strings as the patterns or of one string for all of them. Python's
+/// signature gives it `NO_DEFAULT` only so that the mapping of the patterns to what replaces them
+/// can be given as the first argument, which a step does not hold: a call is refused without it.
 const REPLACE_WITH: Parameter = optional(
     "replace_with",
     Kind::Expression(LIST),
@@ -481,20 +488,20 @@ const REPLACE_WITH: Parameter = optional(
 .not_broadcasting()
 .reading_one_value(OneValue::Scalar);
 
-/// `ascii_case_insensitive`: whether the patterns of a text-matching method match the letters of the
-/// ASCII range of either case.
+/// `ascii_case_insensitive`: whether the patterns of a string-matching method match the letters of
+/// the ASCII range of either case.
 const ASCII_CASE_INSENSITIVE: Parameter = flag("ascii_case_insensitive", "False").keyword_only();
 
 /// `overlapping`: whether the matches that `find_many` and `extract_many` give may overlap, which
 /// Python refuses together with `leftmost`.
 const OVERLAPPING: Parameter = flag("overlapping", "False").keyword_only();
 
-/// `leftmost`: whether the match that starts first is the one that is taken, as the order of the
+/// `leftmost`: whether the leftmost match is the one that is taken, as the order of the
 /// patterns breaks a tie.
 const LEFTMOST: Parameter = flag("leftmost", "False").keyword_only();
 
-/// `characters`: what `strip_chars` and its two sides take off the text, which is whitespace where
-/// it is not given.
+/// `characters`: what `strip_chars` and its two sides take off the string, which is whitespace
+/// where it is not given.
 const CHARACTERS: Parameter = optional("characters", EXPRESSION, Shape::One, "None");
 
 /// `fill_char`: the one character that `pad_start` and `pad_end` add, which Python's binding takes
@@ -506,33 +513,33 @@ const FILL_CHAR: Parameter = optional(
     "' '",
 );
 
-/// `pattern`: the regular expression a method of text looks for. Polars takes a pattern as an
-/// expression, so that a column of them is one for each row; the catalogue holds one typed in,
-/// which is what the editor and the designer of patterns work on.
+/// `pattern`: the regular expression a method of the `str` namespace looks for. Polars takes a
+/// pattern as an expression, so that a column of them is one for each row; the catalogue holds a
+/// string literal, which is what the editor and the designer of patterns work on.
 const PATTERN: Parameter = required("pattern", Kind::Pattern, Shape::One);
 
-/// A `pattern` that is plain text where `literal` is true, and so no regular expression.
+/// A `pattern` that is a literal string where `literal` is true, and so no regular expression.
 const PATTERN_OR_TEXT: Parameter = PATTERN.with_plain_text_flag("literal");
 
-/// `literal`: whether the pattern is plain text. Python's default for the methods that search and
-/// replace is a regular expression.
+/// `literal`: whether the pattern is a literal string. Python's default for the methods that search
+/// and replace is a regular expression.
 const LITERAL: Parameter = flag("literal", "False").keyword_only();
 
 /// `strict`: whether a pattern that is no regular expression is refused. Polars asks it of each
 /// row's pattern where they are a column, which a split's separator may be, so it is offered there.
 const STRICT: Parameter = flag("strict", "True").keyword_only();
 
-/// `strict` of a method whose pattern is typed in, which is refused when it is none whatever
-/// `strict` says, as the editor holds every part to what Polars accepts: it is in Python's
+/// `strict` of a method whose pattern is a literal, which is refused when it is no pattern whatever
+/// `strict` says, as the editor holds every argument to what Polars accepts: it is in Python's
 /// signature, and the editor does not offer it.
 const TYPED_STRICT: Parameter = STRICT.not_offered();
 
 /// What a replacement puts in place of what the pattern matches. Where the pattern is a regular
-/// expression, `$1` and `${name}` stand for the text of a group of the match, and `$$` for a
-/// dollar sign. Polars meets a text of one value with each of the many values of it.
+/// expression, `$1` and `${name}` stand for the string of a group of the match, and `$$` for a
+/// dollar sign. Polars meets a string of one value with each of the many values of it.
 const REPLACEMENT: Parameter = required("value", EXPRESSION, Shape::One);
 
-/// A tolerance `is_close` takes: a number from zero, which Python passes on as a float.
+/// A tolerance `is_close` takes: a float `>= 0`, which Python passes on as a float.
 const fn tolerance(name: &'static str, default: &'static str) -> Parameter {
     optional(name, Kind::Value(ValueType::Float), Shape::One, default).keyword_only()
 }
@@ -2779,9 +2786,9 @@ pub(super) const ENTRIES: &[Entry] = &[
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
-    // `reinterpret` reads the bits of a whole number, a float or a decimal as another number of
-    // the same width. `accepts` claims the numbers `Dtypes::Numeric` holds, which leaves the
-    // decimal unclaimed, as no group of dtypes holds it, and Polars takes it. A step always gives
+    // `reinterpret` reads the bits of an integer, a float or a `Decimal` as another numeric dtype
+    // of the same width. `accepts` claims the numeric dtypes `Dtypes::Numeric` holds, which leaves
+    // `Decimal` unclaimed, as no group of dtypes holds it, and Polars takes it. A step always gives
     // `signed`, and `dtype` is given in its place: Python refuses a call that gives neither or both.
     Entry {
         id: EntryId("Expr.reinterpret"),
@@ -3540,7 +3547,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Pieces,
         accepts: STRING,
         parameters: &[
-            // A column of separators is Polars' to check, row by row; text typed in is a pattern
+            // A column of separators is Polars' to check, row by row; a string literal is a pattern
             // where `literal` is false, and is refused as one.
             required("by", EXPRESSION, Shape::One).with_plain_text_flag("literal"),
             flag("inclusive", "False").keyword_only(),
@@ -3555,8 +3562,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Pieces,
         accepts: STRING,
         parameters: &[
-            // Polars refuses a text of one value beside a column of separators where the table has
-            // no rows, so a separator is one value or as many as the text.
+            // Polars refuses a string of one value beside a column of separators where the table
+            // has no rows, so a separator is one value or as many as the strings.
             required("by", EXPRESSION, Shape::One).not_broadcasting(),
             required("n", Kind::Value(ValueType::Integer), Shape::One),
             flag("inclusive", "False").keyword_only(),
@@ -3760,7 +3767,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         accepts: STRUCT,
         parameters: &[
             required("name", Kind::Field, Shape::One),
-            // Several names are several columns, which no editor's place holds one of.
+            // Several names are several columns, which no position of the editor holds one of.
             starred("more_names", Kind::Field).not_offered(),
         ],
         laziness: Laziness::Lazy,
