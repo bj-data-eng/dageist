@@ -2555,10 +2555,10 @@ fn thinned_values() -> Choices<Written> {
     let seen = std::cell::RefCell::new(std::collections::BTreeMap::<String, usize>::new());
     literals::values_of_run(8).keep_unless(|label, written| {
         let kind = match written {
-            Written::Integer(_) => "a whole number",
-            Written::Float(_) => "a number with a fraction",
-            Written::Text(_) => "a text",
-            Written::Flag(_) => "a flag",
+            Written::Integer(_) => "an integer",
+            Written::Float(_) => "a float",
+            Written::Text(_) => "a string",
+            Written::Flag(_) => "a Boolean",
             Written::Null => "a null",
         };
         let mut seen = seen.borrow_mut();
