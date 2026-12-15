@@ -366,7 +366,7 @@ fn a_list_of_one_value_at_the_edges_is_what_polars_says_with_every_dtype() {
 }
 
 #[test]
-fn a_list_of_texts_a_moment_is_read_from_is_what_polars_says_with_every_dtype() {
+fn a_list_of_strings_a_temporal_value_is_parsed_from_is_what_polars_says_with_every_dtype() {
     let question = question();
     typed_grid("typed-list-moments", lists::moment_texts())
         .judge(|point| question.judge(typed_case(point)))
@@ -441,7 +441,7 @@ fn case_at(stand: Stand, held: Value, working: polars::prelude::DataFrame) -> Re
 }
 
 #[test]
-fn a_list_stands_at_every_place_as_polars_says() {
+fn a_list_stands_in_every_context_as_polars_says() {
     let question = question();
     Grid::<Placed>::new("typed-list-places")
         .axis(Stand::axis("place"), |point, stand| {

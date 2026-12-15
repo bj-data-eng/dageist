@@ -1075,12 +1075,12 @@ fn every_form_of_a_second_expression_is_what_polars_says() {
 }
 
 #[test]
-fn moments_of_two_zones_are_what_polars_says() {
+fn datetimes_of_two_time_zones_are_what_polars_says() {
     zones_grid().assert_agree(&known(), 10);
 }
 
 #[test]
-fn every_unit_zone_and_precision_is_what_polars_says() {
+fn every_time_unit_time_zone_and_precision_is_what_polars_says() {
     units_grid().assert_agree(&known(), 1_000);
 }
 
@@ -1095,7 +1095,7 @@ fn every_setting_is_what_polars_says() {
 }
 
 #[test]
-fn every_least_number_of_samples_is_what_polars_says() {
+fn every_min_samples_is_what_polars_says() {
     samples_grid().assert_agree(&known(), 50);
 }
 
@@ -1105,6 +1105,6 @@ fn the_name_each_call_gives_is_what_polars_says() {
 }
 
 #[test]
-fn a_function_of_two_expressions_is_what_polars_says_in_every_place() {
+fn a_function_of_two_expressions_is_what_polars_says_in_every_context() {
     places_grid().assert_agree(&known(), 1_000);
 }

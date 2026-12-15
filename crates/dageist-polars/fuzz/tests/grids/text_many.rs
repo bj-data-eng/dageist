@@ -1441,7 +1441,7 @@ fn every_receiver_of_the_methods_is_what_polars_says() {
 }
 
 #[test]
-fn every_receiver_with_every_flag_is_what_polars_says() {
+fn every_receiver_with_every_boolean_parameter_is_what_polars_says() {
     receiver_flags_grid().assert_agree(&known(), 100);
 }
 
@@ -1451,12 +1451,12 @@ fn every_form_of_the_patterns_is_what_polars_says() {
 }
 
 #[test]
-fn a_list_typed_in_as_the_patterns_is_what_polars_says() {
+fn a_list_literal_as_the_patterns_is_what_polars_says() {
     typed_grid().assert_agree(&known(), 100);
 }
 
 #[test]
-fn a_list_typed_in_with_every_dtype_word_is_what_polars_says() {
+fn a_list_literal_with_every_dtype_word_is_what_polars_says() {
     typed_words_grid().assert_agree(&known(), 100);
 }
 
@@ -1486,7 +1486,7 @@ fn every_form_of_what_replaces_the_patterns_is_what_polars_says() {
 }
 
 #[test]
-fn a_list_typed_in_as_what_replaces_the_patterns_is_what_polars_says() {
+fn a_list_literal_as_what_replaces_the_patterns_is_what_polars_says() {
     replacement_lists_grid().assert_agree(&known(), 100);
 }
 
@@ -1496,16 +1496,16 @@ fn what_replaces_the_patterns_made_of_expressions_is_what_polars_says() {
 }
 
 #[test]
-fn every_setting_of_the_flags_is_what_python_and_polars_say() {
+fn every_setting_of_the_boolean_parameters_is_what_python_and_polars_say() {
     settings_grid().assert_agree(&known(), 60);
 }
 
 #[test]
-fn the_texts_the_rows_hold_are_what_polars_says() {
+fn the_strings_the_rows_hold_are_what_polars_says() {
     samples_grid().assert_agree(&known(), 100);
 }
 
 #[test]
-fn each_method_is_what_polars_says_in_every_place() {
+fn each_method_is_what_polars_says_in_every_context() {
     places_grid().assert_agree(&known(), 500);
 }
