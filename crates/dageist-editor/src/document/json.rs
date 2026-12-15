@@ -205,14 +205,14 @@ pub(crate) enum WrittenNumber {
     Large(f64),
 }
 
-/// Why a string is not a number as the document writes one.
+/// Why a string is not numeric as the document writes a number.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum NotWritten {
     /// An integer written with a leading zero, such as `01`.
     LeadingZero,
     /// A number too large for an `f64`.
     OutOfRange,
-    /// Anything else: a string that is not a number, or more than a number.
+    /// Anything else: a string that is not numeric, or more than a number.
     NotANumber,
 }
 

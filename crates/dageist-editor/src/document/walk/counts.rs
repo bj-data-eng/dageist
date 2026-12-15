@@ -284,7 +284,7 @@ impl Walker<'_> {
 }
 
 /// How many values a column holds of the shape and the count it is known to have: one value is one,
-/// a count is what it is, and the table's rows are not a number the walk knows.
+/// a count is what it is, and the table's rows are not a count the walk knows.
 fn values_held(held: (Shape, Count)) -> Count {
     match held {
         (Shape::One, _) => Count::Exactly(1),

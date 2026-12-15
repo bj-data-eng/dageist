@@ -119,7 +119,7 @@ impl Read {
 /// Why a string is not read as what it was entered for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Unread {
-    /// It is not a number.
+    /// It is not numeric.
     NotANumber,
     /// It is an integer written with a leading zero, such as `01`.
     LeadingZero,

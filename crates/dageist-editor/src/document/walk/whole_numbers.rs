@@ -126,7 +126,7 @@ pub(super) fn whole_value(value: &ScalarValue) -> Option<i128> {
 ///   float exactly: below 2^24 for 32 bit floats where the column meets them as 32 bit floats, which
 ///   the 8 and 16 bit integers do, and below 2^53 otherwise. A number with a fractional part, or
 ///   an integer the column cannot hold, is decided. A number that casts inexactly is kept.
-/// - A literal of 16 bit floats or of `Boolean`, or of any dtype that is not a number, is kept.
+/// - A literal of 16 bit floats or of `Boolean`, or of any non-numeric dtype, is kept.
 /// - A literal of integers is decided where the column cannot hold it. It is never for a
 ///   column of `UInt128`, which no signed literal meets, and not where it has the dtype of the
 ///   column.

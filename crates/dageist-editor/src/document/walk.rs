@@ -77,7 +77,7 @@ impl Standing {
     /// Whether the call may stand there and what it gives, as [`allowed::offer`]
     /// answered. `None` where it was not asked. Where the dtype of an argument
     /// was not known it was asked with the arguments that were, so what it says
-    /// the call gives is not what the expression has; the offer places say that.
+    /// the call gives is not what the expression has; the `OfferPlace` values say that.
     #[must_use]
     pub const fn verdict(&self) -> Option<&Verdict> {
         self.verdict.as_ref()
@@ -492,10 +492,10 @@ struct Around<'a> {
     /// which a cumulative sum settles and a call that meets numeric literals without an explicit
     /// dtype keeps open, as [`ForLookup::Open`] says.
     follows_open_as_met: bool,
-    /// Whether the value the method follows is a number that Polars keeps without a dtype at the
-    /// schema resolution of the call: the number that begins the expression or the values of a
-    /// condition that are such numbers, through the calls that keep it open, until a cumulative sum
-    /// or a call that settles it.
+    /// Whether the value the method follows is a numeric literal that Polars keeps without an
+    /// explicit dtype at the schema resolution of the call: the literal that begins the expression
+    /// or the values of a condition that are such literals, through the calls that keep it open,
+    /// until a cumulative sum or a call that settles it.
     follows_an_untyped_number: bool,
     /// The unit the `Datetime` or the `Duration` the method follows is counted in, where it is
     /// known.

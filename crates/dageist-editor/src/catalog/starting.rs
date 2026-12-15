@@ -1,4 +1,4 @@
-//! What the step editor starts from: what a parameter holds when it is not
+//! The initial settings of the step editor: what a parameter holds when it is not
 //! given, what it is set to when it is first given, and what a new step is
 //! given.
 //!
