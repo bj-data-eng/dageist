@@ -129,8 +129,7 @@ pub(super) fn by_rules(
     }
     // An array of an element stored as another dtype is not cut as an array.
     if let After::Value { dtype, .. } = place.after
-        && let Some((rule, _)) =
-            forbids_an_array_cut_of(id, chosen.options, &dtype.example_dtype())
+        && let Some((rule, _)) = forbids_an_array_cut_of(id, chosen.options, &dtype.example_dtype())
     {
         // The inner dtype at fault is the receiver's, which the case shows.
         return Some(rule_refusal(rule));

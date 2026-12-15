@@ -2070,8 +2070,7 @@ impl Walker<'_> {
                 })
                 .map(|(name, operand)| (name.as_str(), operand.width))
                 .collect();
-            if !met.is_empty()
-                && !(width.is_some() && met.iter().all(|(_, other)| *other == width))
+            if !met.is_empty() && !(width.is_some() && met.iter().all(|(_, other)| *other == width))
             {
                 // The receiver's width is in the case's dtype; the operand's that differs is not.
                 let refusal = match met
