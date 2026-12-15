@@ -51,7 +51,7 @@ pub(super) fn untyped_literal(
 pub(super) fn polars_lit(arguments: &Arguments) -> Result<Expr, BuildError> {
     if arguments.flag("allow_object", false)? {
         return Err(refused(
-            "allow_object is for a Python object, which a step cannot hold",
+            "`allow_object=True` lets Python Polars make an `Object` literal of a Python object, which a step document cannot hold; set `allow_object=False`",
         ));
     }
     let value = arguments.get("value").ok_or(BuildError::Missing {
@@ -138,7 +138,7 @@ fn typed_by_elements(values: &[AnyValue<'static>], kinds: Kinds) -> Result<DataT
         return Err(PolarsError::InvalidOperation(
             format!(
                 "unexpected value while building Series of type {first}; found values of more \
-                 than one kind beside a null"
+                 than one dtype beside a null"
             )
             .into(),
         ));
@@ -170,7 +170,7 @@ pub(crate) fn typed_list(
         Some(DataType::Null) => return Ok(Scalar::new(DataType::Null, AnyValue::Null)),
         Some(_) => {
             return Err(refused(
-                "a list typed in is given the dtype of a list, not of one value",
+                "Python Polars builds a list literal with a `List` or `Null` dtype only; set `dtype` to a `List` dtype, or remove it",
             ));
         }
     }
@@ -347,7 +347,7 @@ pub(super) fn polars_from_epoch(arguments: &Arguments) -> Result<Expr, BuildErro
 pub(in crate::catalog) fn lazily(arguments: &Arguments) -> Result<(), BuildError> {
     if arguments.flag("eager", false)? {
         return Err(refused(
-            "eager makes a series where a step makes a plan, so a step is always lazy",
+            "`eager=True` makes a Python Polars `Series`, which a step cannot hold; set `eager=False`",
         ));
     }
     Ok(())
@@ -581,7 +581,11 @@ fn moment_elements(
         }
         other => {
             return Err(PolarsError::InvalidOperation(
-                format!("a text is no value of {other}").into(),
+                format!(
+                    "a list literal of `{other}` takes integers; Python Polars reads a string as \
+                     null in it"
+                )
+                .into(),
             ));
         }
     };
@@ -590,7 +594,8 @@ fn moment_elements(
     if read.null_count() > strings.null_count() {
         return Err(PolarsError::InvalidOperation(
             format!(
-                "a text is no value of {element}: it names none, or follows another pattern than the first"
+                "Python Polars casts the strings of a list literal to `{element}` strictly: each \
+                 must be a valid `{element}` in the format of the first"
             )
             .into(),
         ));

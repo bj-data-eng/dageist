@@ -678,7 +678,7 @@ fn a_range_is_always_lazy_and_never_offers_eager() {
         // The refusal is the builder's, which says why, and no other.
         assert!(
             format!("{:?}", refusal.cause())
-                .contains("eager makes a series where a step makes a plan"),
+                .contains("`eager=True` makes a Python Polars `Series`"),
             "{id}: {:?}",
             refusal.cause()
         );

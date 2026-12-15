@@ -296,7 +296,7 @@ fn native_worker_refuses_a_range_interval_polars_panics_on_and_keeps_answering()
         );
         assert_eq!(
             error,
-            RangeError::Polars("the duration is out of bounds for a `Duration`".to_owned()),
+            RangeError::Polars("Polars holds a `Duration` of at most `2^63 - 1` nanoseconds; write a shorter duration string".to_owned()),
             "{interval}"
         );
     }
