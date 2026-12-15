@@ -230,7 +230,8 @@ export interface ParameterView {
   readonly name: string;
   /** The name shown for it. */
   readonly shown: string;
-  readonly label: string;
+  /** The hint the language file gives it, shown beside its name as a note. */
+  readonly hint: string;
   readonly kind: KindView;
   readonly shape: ShapeView;
   /** Polars' default, read by the engine. */

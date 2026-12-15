@@ -153,7 +153,7 @@ function parameterOf(shape: ShapeView, kind: KindView): ParameterView {
   return {
     name: 'parameter',
     shown: 'parameter',
-    label: 'parameter',
+    hint: 'parameter',
     kind,
     shape,
     default: { kind: 'required' },

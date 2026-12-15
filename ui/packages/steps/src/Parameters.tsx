@@ -124,11 +124,11 @@ import {
   waitingArgument,
 } from './model/waiting';
 
-/** Returns what a parameter is for, for assistive technology: its name, and its label when that adds to it. */
+/** Returns what a parameter is for, for assistive technology: its name, and its hint when that adds to it. */
 export function describe(parameter: ParameterView): string {
-  return parameter.label === parameter.shown
+  return parameter.hint === parameter.shown
     ? parameter.shown
-    : `${parameter.shown}: ${parameter.label}`;
+    : `${parameter.shown}: ${parameter.hint}`;
 }
 
 /** What a drawing is drawn against. */
@@ -1441,7 +1441,7 @@ export function ParameterDrawing({
   const edits = useStepEdits();
   const step = useStepAt();
   const { kind } = parameter;
-  const notes = [`${parameter.shown} · ${parameter.label}`];
+  const notes = [`${parameter.shown} · ${parameter.hint}`];
   const control = controlOf(parameter);
   let drawing: React.JSX.Element;
   switch (control.shape) {
@@ -1527,13 +1527,13 @@ export function optionOffers(
   return counted(
     'Options',
     parameters
-      .filter((parameter) => matches(typed, parameter.shown, parameter.label, parameter.name))
+      .filter((parameter) => matches(typed, parameter.shown, parameter.hint, parameter.name))
       .map((parameter) => {
         const set = given.has(parameter.name);
         return offer(
           parameter.shown,
           'ink',
-          parameter.label,
+          parameter.hint,
           () => {
             onToggle(parameter, set);
           },

@@ -161,7 +161,7 @@
         {
           "name": "statement",
           "shown": "statement",
-          "label": "value when none holds",
+          "hint": "value when none holds",
           "kind": {
             "kind": "expression"
           },
@@ -193,7 +193,7 @@
         {
           "name": "predicates",
           "shown": "predicates",
-          "label": "conditions",
+          "hint": "conditions",
           "kind": {
             "kind": "expression"
           },
@@ -213,7 +213,7 @@
         {
           "name": "constraints",
           "shown": "constraints",
-          "label": "columns equal to",
+          "hint": "columns equal to",
           "kind": {
             "kind": "pairs",
             "key": {
@@ -249,7 +249,7 @@
         {
           "name": "statement",
           "shown": "statement",
-          "label": "value when it holds",
+          "hint": "value when it holds",
           "kind": {
             "kind": "expression"
           },
@@ -292,7 +292,7 @@
         {
           "name": "other",
           "shown": "other",
-          "label": "plus",
+          "hint": "plus",
           "kind": {
             "kind": "expression"
           },
@@ -321,7 +321,7 @@
         {
           "name": "name",
           "shown": "name",
-          "label": "name",
+          "hint": "name",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -351,7 +351,7 @@
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "label": "skip empty values",
+          "hint": "skip empty values",
           "kind": {
             "kind": "flag"
           },
@@ -384,7 +384,7 @@
         {
           "name": "others",
           "shown": "others",
-          "label": "and",
+          "hint": "and",
           "kind": {
             "kind": "expression"
           },
@@ -413,7 +413,7 @@
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "label": "skip empty values",
+          "hint": "skip empty values",
           "kind": {
             "kind": "flag"
           },
@@ -446,7 +446,7 @@
         {
           "name": "other",
           "shown": "other",
-          "label": "followed by",
+          "hint": "followed by",
           "kind": {
             "kind": "expression"
           },
@@ -463,7 +463,7 @@
         {
           "name": "upcast",
           "shown": "upcast",
-          "label": "meet different types in one",
+          "hint": "meet different types in one",
           "kind": {
             "kind": "flag"
           },
@@ -507,7 +507,7 @@
         {
           "name": "quantile",
           "shown": "quantile",
-          "label": "share, from 0 to 1",
+          "hint": "share, from 0 to 1",
           "kind": {
             "kind": "expression"
           },
@@ -524,7 +524,7 @@
         {
           "name": "method",
           "shown": "method",
-          "label": "way of finding it",
+          "hint": "way of finding it",
           "kind": {
             "kind": "choice",
             "words": [
@@ -567,7 +567,7 @@
         {
           "name": "error",
           "shown": "error",
-          "label": "share of the rows it may be off by",
+          "hint": "share of the rows it may be off by",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -590,7 +590,7 @@
         {
           "name": "error_tightness",
           "shown": "error_tightness",
-          "label": "how sure the error is",
+          "hint": "how sure the error is",
           "kind": {
             "kind": "choice",
             "words": [
@@ -721,7 +721,7 @@
         {
           "name": "descending",
           "shown": "descending",
-          "label": "largest first",
+          "hint": "largest first",
           "kind": {
             "kind": "flag"
           },
@@ -742,7 +742,7 @@
         {
           "name": "nulls_last",
           "shown": "nulls_last",
-          "label": "empty values last",
+          "hint": "empty values last",
           "kind": {
             "kind": "flag"
           },
@@ -797,7 +797,7 @@
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "label": "skip empty values",
+          "hint": "skip empty values",
           "kind": {
             "kind": "flag"
           },
@@ -830,7 +830,7 @@
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "label": "skip empty values",
+          "hint": "skip empty values",
           "kind": {
             "kind": "flag"
           },
@@ -885,7 +885,7 @@
         {
           "name": "item",
           "shown": "item",
-          "label": "value",
+          "hint": "value",
           "kind": {
             "kind": "expression"
           },
@@ -902,7 +902,7 @@
         {
           "name": "nulls_equal",
           "shown": "nulls_equal",
-          "label": "empty values equal",
+          "hint": "empty values equal",
           "kind": {
             "kind": "flag"
           },
@@ -935,7 +935,7 @@
         {
           "name": "element",
           "shown": "element",
-          "label": "value",
+          "hint": "value",
           "kind": {
             "kind": "expression"
           },
@@ -964,7 +964,7 @@
         {
           "name": "other",
           "shown": "other",
-          "label": "other array",
+          "hint": "other array",
           "kind": {
             "kind": "expression"
           },
@@ -993,7 +993,7 @@
         {
           "name": "empty_as_null",
           "shown": "empty_as_null",
-          "label": "an empty array gives a null",
+          "hint": "an empty array gives a null",
           "kind": {
             "kind": "flag"
           },
@@ -1014,7 +1014,7 @@
         {
           "name": "keep_nulls",
           "shown": "keep_nulls",
-          "label": "a null array gives a null",
+          "hint": "a null array gives a null",
           "kind": {
             "kind": "flag"
           },
@@ -1058,7 +1058,7 @@
         {
           "name": "index",
           "shown": "index",
-          "label": "place",
+          "hint": "place",
           "kind": {
             "kind": "expression"
           },
@@ -1075,7 +1075,7 @@
         {
           "name": "null_on_oob",
           "shown": "null_on_oob",
-          "label": "empty past the end",
+          "hint": "empty past the end",
           "kind": {
             "kind": "flag"
           },
@@ -1108,7 +1108,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "values",
+          "hint": "values",
           "kind": {
             "kind": "expression"
           },
@@ -1130,7 +1130,7 @@
         {
           "name": "as_array",
           "shown": "as_array",
-          "label": "keep an array",
+          "hint": "keep an array",
           "kind": {
             "kind": "flag"
           },
@@ -1163,7 +1163,7 @@
         {
           "name": "separator",
           "shown": "separator",
-          "label": "between them",
+          "hint": "between them",
           "kind": {
             "kind": "expression"
           },
@@ -1180,7 +1180,7 @@
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "label": "skip missing text",
+          "hint": "skip missing text",
           "kind": {
             "kind": "flag"
           },
@@ -1301,7 +1301,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "places",
+          "hint": "places",
           "kind": {
             "kind": "expression"
           },
@@ -1335,7 +1335,7 @@
         {
           "name": "offset",
           "shown": "offset",
-          "label": "from",
+          "hint": "from",
           "kind": {
             "kind": "expression"
           },
@@ -1352,7 +1352,7 @@
         {
           "name": "length",
           "shown": "length",
-          "label": "values",
+          "hint": "values",
           "kind": {
             "kind": "expression"
           },
@@ -1369,7 +1369,7 @@
         {
           "name": "as_array",
           "shown": "as_array",
-          "label": "keep an array",
+          "hint": "keep an array",
           "kind": {
             "kind": "flag"
           },
@@ -1402,7 +1402,7 @@
         {
           "name": "descending",
           "shown": "descending",
-          "label": "largest first",
+          "hint": "largest first",
           "kind": {
             "kind": "flag"
           },
@@ -1423,7 +1423,7 @@
         {
           "name": "nulls_last",
           "shown": "nulls_last",
-          "label": "empty values last",
+          "hint": "empty values last",
           "kind": {
             "kind": "flag"
           },
@@ -1456,7 +1456,7 @@
         {
           "name": "ddof",
           "shown": "ddof",
-          "label": "count less",
+          "hint": "count less",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -1502,7 +1502,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "values",
+          "hint": "values",
           "kind": {
             "kind": "expression"
           },
@@ -1524,7 +1524,7 @@
         {
           "name": "as_array",
           "shown": "as_array",
-          "label": "keep an array",
+          "hint": "keep an array",
           "kind": {
             "kind": "flag"
           },
@@ -1568,7 +1568,7 @@
         {
           "name": "fields",
           "shown": "fields",
-          "label": "field names",
+          "hint": "field names",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -1598,7 +1598,7 @@
         {
           "name": "maintain_order",
           "shown": "maintain_order",
-          "label": "keep the order",
+          "hint": "keep the order",
           "kind": {
             "kind": "flag"
           },
@@ -1631,7 +1631,7 @@
         {
           "name": "ddof",
           "shown": "ddof",
-          "label": "count less",
+          "hint": "count less",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -1666,7 +1666,7 @@
         {
           "name": "limit",
           "shown": "limit",
-          "label": "at most this many in a row",
+          "hint": "at most this many in a row",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -1795,7 +1795,7 @@
         {
           "name": "k",
           "shown": "k",
-          "label": "values",
+          "hint": "values",
           "kind": {
             "kind": "expression"
           },
@@ -1829,7 +1829,7 @@
         {
           "name": "by",
           "shown": "by",
-          "label": "ranked by",
+          "hint": "ranked by",
           "kind": {
             "kind": "expression"
           },
@@ -1846,7 +1846,7 @@
         {
           "name": "k",
           "shown": "k",
-          "label": "values",
+          "hint": "values",
           "kind": {
             "kind": "expression"
           },
@@ -1868,7 +1868,7 @@
         {
           "name": "reverse",
           "shown": "reverse",
-          "label": "take the highest keys instead",
+          "hint": "take the highest keys instead",
           "kind": {
             "kind": "flag"
           },
@@ -1902,7 +1902,7 @@
         {
           "name": "dtype",
           "shown": "dtype",
-          "label": "to",
+          "hint": "to",
           "kind": {
             "kind": "dtype"
           },
@@ -1919,7 +1919,7 @@
         {
           "name": "strict",
           "shown": "strict",
-          "label": "refuse a value that does not convert",
+          "hint": "refuse a value that does not convert",
           "kind": {
             "kind": "flag"
           },
@@ -1940,7 +1940,7 @@
         {
           "name": "wrap_numerical",
           "shown": "wrap_numerical",
-          "label": "wrap numbers that overflow",
+          "hint": "wrap numbers that overflow",
           "kind": {
             "kind": "flag"
           },
@@ -1995,7 +1995,7 @@
         {
           "name": "lower_bound",
           "shown": "lower_bound",
-          "label": "not below",
+          "hint": "not below",
           "kind": {
             "kind": "expression"
           },
@@ -2012,7 +2012,7 @@
         {
           "name": "upper_bound",
           "shown": "upper_bound",
-          "label": "not above",
+          "hint": "not above",
           "kind": {
             "kind": "expression"
           },
@@ -2085,7 +2085,7 @@
         {
           "name": "reverse",
           "shown": "reverse",
-          "label": "from the end",
+          "hint": "from the end",
           "kind": {
             "kind": "flag"
           },
@@ -2118,7 +2118,7 @@
         {
           "name": "reverse",
           "shown": "reverse",
-          "label": "from the end",
+          "hint": "from the end",
           "kind": {
             "kind": "flag"
           },
@@ -2151,7 +2151,7 @@
         {
           "name": "reverse",
           "shown": "reverse",
-          "label": "from the end",
+          "hint": "from the end",
           "kind": {
             "kind": "flag"
           },
@@ -2184,7 +2184,7 @@
         {
           "name": "reverse",
           "shown": "reverse",
-          "label": "from the end",
+          "hint": "from the end",
           "kind": {
             "kind": "flag"
           },
@@ -2217,7 +2217,7 @@
         {
           "name": "reverse",
           "shown": "reverse",
-          "label": "from the end",
+          "hint": "from the end",
           "kind": {
             "kind": "flag"
           },
@@ -2261,7 +2261,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "rows",
+          "hint": "rows",
           "kind": {
             "kind": "expression"
           },
@@ -2283,7 +2283,7 @@
         {
           "name": "null_behavior",
           "shown": "null_behavior",
-          "label": "empty values",
+          "hint": "empty values",
           "kind": {
             "kind": "choice",
             "words": [
@@ -2326,7 +2326,7 @@
         {
           "name": "other",
           "shown": "other",
-          "label": "times",
+          "hint": "times",
           "kind": {
             "kind": "expression"
           },
@@ -2377,7 +2377,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "business days",
+          "hint": "business days",
           "kind": {
             "kind": "expression"
           },
@@ -2394,7 +2394,7 @@
         {
           "name": "week_mask",
           "shown": "week_mask",
-          "label": "days that count, Monday first",
+          "hint": "days that count, Monday first",
           "kind": {
             "kind": "flag"
           },
@@ -2411,7 +2411,7 @@
         {
           "name": "holidays",
           "shown": "holidays",
-          "label": "days that do not count",
+          "hint": "days that do not count",
           "kind": {
             "kind": "expression"
           },
@@ -2428,7 +2428,7 @@
         {
           "name": "roll",
           "shown": "roll",
-          "label": "a start that is no business day",
+          "hint": "a start that is no business day",
           "kind": {
             "kind": "choice",
             "words": [
@@ -2486,7 +2486,7 @@
         {
           "name": "time_unit",
           "shown": "time_unit",
-          "label": "unit",
+          "hint": "unit",
           "kind": {
             "kind": "choice",
             "words": [
@@ -2540,7 +2540,7 @@
         {
           "name": "time",
           "shown": "time",
-          "label": "time of day",
+          "hint": "time of day",
           "kind": {
             "kind": "expression"
           },
@@ -2557,7 +2557,7 @@
         {
           "name": "time_unit",
           "shown": "time_unit",
-          "label": "unit",
+          "hint": "unit",
           "kind": {
             "kind": "choice",
             "words": [
@@ -2604,7 +2604,7 @@
         {
           "name": "time_zone",
           "shown": "time_zone",
-          "label": "to",
+          "hint": "to",
           "kind": {
             "kind": "timeZone",
             "none": null
@@ -2678,7 +2678,7 @@
         {
           "name": "time_unit",
           "shown": "time_unit",
-          "label": "unit",
+          "hint": "unit",
           "kind": {
             "kind": "choice",
             "words": [
@@ -2744,7 +2744,7 @@
         {
           "name": "week_mask",
           "shown": "week_mask",
-          "label": "days that count, Monday first",
+          "hint": "days that count, Monday first",
           "kind": {
             "kind": "flag"
           },
@@ -2761,7 +2761,7 @@
         {
           "name": "holidays",
           "shown": "holidays",
-          "label": "days that do not count",
+          "hint": "days that do not count",
           "kind": {
             "kind": "expression"
           },
@@ -2900,7 +2900,7 @@
         {
           "name": "by",
           "shown": "by",
-          "label": "by",
+          "hint": "by",
           "kind": {
             "kind": "expression"
           },
@@ -2951,7 +2951,7 @@
         {
           "name": "year",
           "shown": "year",
-          "label": "year",
+          "hint": "year",
           "kind": {
             "kind": "expression"
           },
@@ -2968,7 +2968,7 @@
         {
           "name": "month",
           "shown": "month",
-          "label": "month",
+          "hint": "month",
           "kind": {
             "kind": "expression"
           },
@@ -2985,7 +2985,7 @@
         {
           "name": "day",
           "shown": "day",
-          "label": "day",
+          "hint": "day",
           "kind": {
             "kind": "expression"
           },
@@ -3002,7 +3002,7 @@
         {
           "name": "hour",
           "shown": "hour",
-          "label": "hour",
+          "hint": "hour",
           "kind": {
             "kind": "expression"
           },
@@ -3019,7 +3019,7 @@
         {
           "name": "minute",
           "shown": "minute",
-          "label": "minute",
+          "hint": "minute",
           "kind": {
             "kind": "expression"
           },
@@ -3036,7 +3036,7 @@
         {
           "name": "second",
           "shown": "second",
-          "label": "second",
+          "hint": "second",
           "kind": {
             "kind": "expression"
           },
@@ -3053,7 +3053,7 @@
         {
           "name": "microsecond",
           "shown": "microsecond",
-          "label": "microsecond",
+          "hint": "microsecond",
           "kind": {
             "kind": "expression"
           },
@@ -3070,7 +3070,7 @@
         {
           "name": "ambiguous",
           "shown": "ambiguous",
-          "label": "a clock read twice is",
+          "hint": "a clock read twice is",
           "kind": {
             "kind": "choice",
             "words": [
@@ -3121,7 +3121,7 @@
         {
           "name": "time_zone",
           "shown": "time_zone",
-          "label": "in",
+          "hint": "in",
           "kind": {
             "kind": "timeZone",
             "none": {
@@ -3142,7 +3142,7 @@
         {
           "name": "ambiguous",
           "shown": "ambiguous",
-          "label": "a clock read twice is",
+          "hint": "a clock read twice is",
           "kind": {
             "kind": "choice",
             "words": [
@@ -3181,7 +3181,7 @@
         {
           "name": "non_existent",
           "shown": "non_existent",
-          "label": "a clock never read is",
+          "hint": "a clock never read is",
           "kind": {
             "kind": "choice",
             "words": [
@@ -3224,7 +3224,7 @@
         {
           "name": "every",
           "shown": "every",
-          "label": "every",
+          "hint": "every",
           "kind": {
             "kind": "expression"
           },
@@ -3253,7 +3253,7 @@
         {
           "name": "fractional",
           "shown": "fractional",
-          "label": "with fractions",
+          "hint": "with fractions",
           "kind": {
             "kind": "flag"
           },
@@ -3286,7 +3286,7 @@
         {
           "name": "format",
           "shown": "format",
-          "label": "format",
+          "hint": "format",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -3327,7 +3327,7 @@
         {
           "name": "time_unit",
           "shown": "time_unit",
-          "label": "unit",
+          "hint": "unit",
           "kind": {
             "kind": "choice",
             "words": [
@@ -3374,7 +3374,7 @@
         {
           "name": "format",
           "shown": "format",
-          "label": "format",
+          "hint": "format",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -3404,7 +3404,7 @@
         {
           "name": "fractional",
           "shown": "fractional",
-          "label": "with fractions",
+          "hint": "with fractions",
           "kind": {
             "kind": "flag"
           },
@@ -3437,7 +3437,7 @@
         {
           "name": "fractional",
           "shown": "fractional",
-          "label": "with fractions",
+          "hint": "with fractions",
           "kind": {
             "kind": "flag"
           },
@@ -3470,7 +3470,7 @@
         {
           "name": "fractional",
           "shown": "fractional",
-          "label": "with fractions",
+          "hint": "with fractions",
           "kind": {
             "kind": "flag"
           },
@@ -3503,7 +3503,7 @@
         {
           "name": "fractional",
           "shown": "fractional",
-          "label": "with fractions",
+          "hint": "with fractions",
           "kind": {
             "kind": "flag"
           },
@@ -3536,7 +3536,7 @@
         {
           "name": "fractional",
           "shown": "fractional",
-          "label": "with fractions",
+          "hint": "with fractions",
           "kind": {
             "kind": "flag"
           },
@@ -3569,7 +3569,7 @@
         {
           "name": "fractional",
           "shown": "fractional",
-          "label": "with fractions",
+          "hint": "with fractions",
           "kind": {
             "kind": "flag"
           },
@@ -3602,7 +3602,7 @@
         {
           "name": "fractional",
           "shown": "fractional",
-          "label": "with fractions",
+          "hint": "with fractions",
           "kind": {
             "kind": "flag"
           },
@@ -3635,7 +3635,7 @@
         {
           "name": "every",
           "shown": "every",
-          "label": "every",
+          "hint": "every",
           "kind": {
             "kind": "expression"
           },
@@ -3697,7 +3697,7 @@
         {
           "name": "base",
           "shown": "base",
-          "label": "to the base",
+          "hint": "to the base",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -3720,7 +3720,7 @@
         {
           "name": "normalize",
           "shown": "normalize",
-          "label": "as shares of their total",
+          "hint": "as shares of their total",
           "kind": {
             "kind": "flag"
           },
@@ -3753,7 +3753,7 @@
         {
           "name": "other",
           "shown": "other",
-          "label": "compared with",
+          "hint": "compared with",
           "kind": {
             "kind": "expression"
           },
@@ -3782,7 +3782,7 @@
         {
           "name": "other",
           "shown": "other",
-          "label": "compared with",
+          "hint": "compared with",
           "kind": {
             "kind": "expression"
           },
@@ -3833,7 +3833,7 @@
         {
           "name": "com",
           "shown": "com",
-          "label": "centre of mass",
+          "hint": "centre of mass",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -3851,7 +3851,7 @@
         {
           "name": "span",
           "shown": "span",
-          "label": "span",
+          "hint": "span",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -3869,7 +3869,7 @@
         {
           "name": "half_life",
           "shown": "half_life",
-          "label": "rows to fall to a half",
+          "hint": "rows to fall to a half",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -3887,7 +3887,7 @@
         {
           "name": "alpha",
           "shown": "alpha",
-          "label": "smoothing factor, above 0 to 1",
+          "hint": "smoothing factor, above 0 to 1",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -3905,7 +3905,7 @@
         {
           "name": "adjust",
           "shown": "adjust",
-          "label": "divide the weights by their sum",
+          "hint": "divide the weights by their sum",
           "kind": {
             "kind": "flag"
           },
@@ -3926,7 +3926,7 @@
         {
           "name": "min_samples",
           "shown": "min_samples",
-          "label": "values needed",
+          "hint": "values needed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -3949,7 +3949,7 @@
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "label": "weigh by the places of the values that are not null",
+          "hint": "weigh by the places of the values that are not null",
           "kind": {
             "kind": "flag"
           },
@@ -3982,7 +3982,7 @@
         {
           "name": "by",
           "shown": "by",
-          "label": "key the weights follow",
+          "hint": "key the weights follow",
           "kind": {
             "kind": "expression"
           },
@@ -3999,7 +3999,7 @@
         {
           "name": "half_life",
           "shown": "half_life",
-          "label": "length to fall to a half",
+          "hint": "length to fall to a half",
           "kind": {
             "kind": "duration"
           },
@@ -4028,7 +4028,7 @@
         {
           "name": "com",
           "shown": "com",
-          "label": "centre of mass",
+          "hint": "centre of mass",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -4046,7 +4046,7 @@
         {
           "name": "span",
           "shown": "span",
-          "label": "span",
+          "hint": "span",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -4064,7 +4064,7 @@
         {
           "name": "half_life",
           "shown": "half_life",
-          "label": "rows to fall to a half",
+          "hint": "rows to fall to a half",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -4082,7 +4082,7 @@
         {
           "name": "alpha",
           "shown": "alpha",
-          "label": "smoothing factor, above 0 to 1",
+          "hint": "smoothing factor, above 0 to 1",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -4100,7 +4100,7 @@
         {
           "name": "adjust",
           "shown": "adjust",
-          "label": "divide the weights by their sum",
+          "hint": "divide the weights by their sum",
           "kind": {
             "kind": "flag"
           },
@@ -4121,7 +4121,7 @@
         {
           "name": "bias",
           "shown": "bias",
-          "label": "not corrected for few values",
+          "hint": "not corrected for few values",
           "kind": {
             "kind": "flag"
           },
@@ -4142,7 +4142,7 @@
         {
           "name": "min_samples",
           "shown": "min_samples",
-          "label": "values needed",
+          "hint": "values needed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -4165,7 +4165,7 @@
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "label": "weigh by the places of the values that are not null",
+          "hint": "weigh by the places of the values that are not null",
           "kind": {
             "kind": "flag"
           },
@@ -4198,7 +4198,7 @@
         {
           "name": "com",
           "shown": "com",
-          "label": "centre of mass",
+          "hint": "centre of mass",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -4216,7 +4216,7 @@
         {
           "name": "span",
           "shown": "span",
-          "label": "span",
+          "hint": "span",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -4234,7 +4234,7 @@
         {
           "name": "half_life",
           "shown": "half_life",
-          "label": "rows to fall to a half",
+          "hint": "rows to fall to a half",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -4252,7 +4252,7 @@
         {
           "name": "alpha",
           "shown": "alpha",
-          "label": "smoothing factor, above 0 to 1",
+          "hint": "smoothing factor, above 0 to 1",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -4270,7 +4270,7 @@
         {
           "name": "min_samples",
           "shown": "min_samples",
-          "label": "values needed",
+          "hint": "values needed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -4293,7 +4293,7 @@
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "label": "weigh by the places of the values that are not null",
+          "hint": "weigh by the places of the values that are not null",
           "kind": {
             "kind": "flag"
           },
@@ -4326,7 +4326,7 @@
         {
           "name": "by",
           "shown": "by",
-          "label": "key the weights follow",
+          "hint": "key the weights follow",
           "kind": {
             "kind": "expression"
           },
@@ -4343,7 +4343,7 @@
         {
           "name": "half_life",
           "shown": "half_life",
-          "label": "length to fall to a half",
+          "hint": "length to fall to a half",
           "kind": {
             "kind": "duration"
           },
@@ -4372,7 +4372,7 @@
         {
           "name": "com",
           "shown": "com",
-          "label": "centre of mass",
+          "hint": "centre of mass",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -4390,7 +4390,7 @@
         {
           "name": "span",
           "shown": "span",
-          "label": "span",
+          "hint": "span",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -4408,7 +4408,7 @@
         {
           "name": "half_life",
           "shown": "half_life",
-          "label": "rows to fall to a half",
+          "hint": "rows to fall to a half",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -4426,7 +4426,7 @@
         {
           "name": "alpha",
           "shown": "alpha",
-          "label": "smoothing factor, above 0 to 1",
+          "hint": "smoothing factor, above 0 to 1",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -4444,7 +4444,7 @@
         {
           "name": "adjust",
           "shown": "adjust",
-          "label": "divide the weights by their sum",
+          "hint": "divide the weights by their sum",
           "kind": {
             "kind": "flag"
           },
@@ -4465,7 +4465,7 @@
         {
           "name": "bias",
           "shown": "bias",
-          "label": "not corrected for few values",
+          "hint": "not corrected for few values",
           "kind": {
             "kind": "flag"
           },
@@ -4486,7 +4486,7 @@
         {
           "name": "min_samples",
           "shown": "min_samples",
-          "label": "values needed",
+          "hint": "values needed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -4509,7 +4509,7 @@
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "label": "weigh by the places of the values that are not null",
+          "hint": "weigh by the places of the values that are not null",
           "kind": {
             "kind": "flag"
           },
@@ -4553,7 +4553,7 @@
         {
           "name": "empty_as_null",
           "shown": "empty_as_null",
-          "label": "an empty list or array gives a null",
+          "hint": "an empty list or array gives a null",
           "kind": {
             "kind": "flag"
           },
@@ -4574,7 +4574,7 @@
         {
           "name": "keep_nulls",
           "shown": "keep_nulls",
-          "label": "a null list or array gives a null",
+          "hint": "a null list or array gives a null",
           "kind": {
             "kind": "flag"
           },
@@ -4607,7 +4607,7 @@
         {
           "name": "value",
           "shown": "value",
-          "label": "followed by",
+          "hint": "followed by",
           "kind": {
             "kind": "expression"
           },
@@ -4624,7 +4624,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "times",
+          "hint": "times",
           "kind": {
             "kind": "expression"
           },
@@ -4653,7 +4653,7 @@
         {
           "name": "value",
           "shown": "value",
-          "label": "with",
+          "hint": "with",
           "kind": {
             "kind": "expression"
           },
@@ -4682,7 +4682,7 @@
         {
           "name": "value",
           "shown": "value",
-          "label": "with",
+          "hint": "with",
           "kind": {
             "kind": "expression"
           },
@@ -4699,7 +4699,7 @@
         {
           "name": "strategy",
           "shown": "strategy",
-          "label": "or by",
+          "hint": "or by",
           "kind": {
             "kind": "choice",
             "words": [
@@ -4746,7 +4746,7 @@
         {
           "name": "limit",
           "shown": "limit",
-          "label": "at most this many in a row",
+          "hint": "at most this many in a row",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -4776,7 +4776,7 @@
         {
           "name": "predicates",
           "shown": "predicates",
-          "label": "conditions",
+          "hint": "conditions",
           "kind": {
             "kind": "expression"
           },
@@ -4793,7 +4793,7 @@
         {
           "name": "constraints",
           "shown": "constraints",
-          "label": "columns equal to",
+          "hint": "columns equal to",
           "kind": {
             "kind": "pairs",
             "key": {
@@ -4829,7 +4829,7 @@
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "label": "skip empty values",
+          "hint": "skip empty values",
           "kind": {
             "kind": "flag"
           },
@@ -4873,7 +4873,7 @@
         {
           "name": "other",
           "shown": "other",
-          "label": "divided by",
+          "hint": "divided by",
           "kind": {
             "kind": "expression"
           },
@@ -4902,7 +4902,7 @@
         {
           "name": "limit",
           "shown": "limit",
-          "label": "at most this many in a row",
+          "hint": "at most this many in a row",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -4932,7 +4932,7 @@
         {
           "name": "indices",
           "shown": "indices",
-          "label": "places",
+          "hint": "places",
           "kind": {
             "kind": "expression"
           },
@@ -4949,7 +4949,7 @@
         {
           "name": "null_on_oob",
           "shown": "null_on_oob",
-          "label": "empty past the end",
+          "hint": "empty past the end",
           "kind": {
             "kind": "flag"
           },
@@ -4982,7 +4982,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "every",
+          "hint": "every",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -5000,7 +5000,7 @@
         {
           "name": "offset",
           "shown": "offset",
-          "label": "start at",
+          "hint": "start at",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -5035,7 +5035,7 @@
         {
           "name": "other",
           "shown": "other",
-          "label": "compared with",
+          "hint": "compared with",
           "kind": {
             "kind": "expression"
           },
@@ -5064,7 +5064,7 @@
         {
           "name": "index",
           "shown": "index",
-          "label": "place",
+          "hint": "place",
           "kind": {
             "kind": "expression"
           },
@@ -5081,7 +5081,7 @@
         {
           "name": "null_on_oob",
           "shown": "null_on_oob",
-          "label": "empty past the end",
+          "hint": "empty past the end",
           "kind": {
             "kind": "flag"
           },
@@ -5114,7 +5114,7 @@
         {
           "name": "other",
           "shown": "other",
-          "label": "compared with",
+          "hint": "compared with",
           "kind": {
             "kind": "expression"
           },
@@ -5154,7 +5154,7 @@
         {
           "name": "seed",
           "shown": "seed",
-          "label": "seed",
+          "hint": "seed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -5189,7 +5189,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "values",
+          "hint": "values",
           "kind": {
             "kind": "expression"
           },
@@ -5223,7 +5223,7 @@
         {
           "name": "maintain_order",
           "shown": "maintain_order",
-          "label": "keep the order",
+          "hint": "keep the order",
           "kind": {
             "kind": "flag"
           },
@@ -5256,7 +5256,7 @@
         {
           "name": "element",
           "shown": "element",
-          "label": "value",
+          "hint": "value",
           "kind": {
             "kind": "expression"
           },
@@ -5285,7 +5285,7 @@
         {
           "name": "lower_bound",
           "shown": "lower_bound",
-          "label": "from",
+          "hint": "from",
           "kind": {
             "kind": "expression"
           },
@@ -5302,7 +5302,7 @@
         {
           "name": "upper_bound",
           "shown": "upper_bound",
-          "label": "to",
+          "hint": "to",
           "kind": {
             "kind": "expression"
           },
@@ -5319,7 +5319,7 @@
         {
           "name": "closed",
           "shown": "closed",
-          "label": "bounds included",
+          "hint": "bounds included",
           "kind": {
             "kind": "choice",
             "words": [
@@ -5370,7 +5370,7 @@
         {
           "name": "other",
           "shown": "other",
-          "label": "compared with",
+          "hint": "compared with",
           "kind": {
             "kind": "expression"
           },
@@ -5387,7 +5387,7 @@
         {
           "name": "abs_tol",
           "shown": "abs_tol",
-          "label": "absolute tolerance",
+          "hint": "absolute tolerance",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -5410,7 +5410,7 @@
         {
           "name": "rel_tol",
           "shown": "rel_tol",
-          "label": "relative tolerance",
+          "hint": "relative tolerance",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -5433,7 +5433,7 @@
         {
           "name": "nans_equal",
           "shown": "nans_equal",
-          "label": "NaNs equal each other",
+          "hint": "NaNs equal each other",
           "kind": {
             "kind": "flag"
           },
@@ -5477,7 +5477,7 @@
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "label": "a column of only nulls is empty",
+          "hint": "a column of only nulls is empty",
           "kind": {
             "kind": "flag"
           },
@@ -5532,7 +5532,7 @@
         {
           "name": "other",
           "shown": "other",
-          "label": "among",
+          "hint": "among",
           "kind": {
             "kind": "expression"
           },
@@ -5549,7 +5549,7 @@
         {
           "name": "nulls_equal",
           "shown": "nulls_equal",
-          "label": "empty values equal",
+          "hint": "empty values equal",
           "kind": {
             "kind": "flag"
           },
@@ -5648,7 +5648,7 @@
         {
           "name": "descending",
           "shown": "descending",
-          "label": "largest first",
+          "hint": "largest first",
           "kind": {
             "kind": "flag"
           },
@@ -5669,7 +5669,7 @@
         {
           "name": "nulls_last",
           "shown": "nulls_last",
-          "label": "empty values last",
+          "hint": "empty values last",
           "kind": {
             "kind": "flag"
           },
@@ -5713,7 +5713,7 @@
         {
           "name": "fisher",
           "shown": "fisher",
-          "label": "less 3, as for a bell curve",
+          "hint": "less 3, as for a bell curve",
           "kind": {
             "kind": "flag"
           },
@@ -5734,7 +5734,7 @@
         {
           "name": "bias",
           "shown": "bias",
-          "label": "not corrected for few values",
+          "hint": "not corrected for few values",
           "kind": {
             "kind": "flag"
           },
@@ -5767,7 +5767,7 @@
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "label": "skip empty values",
+          "hint": "skip empty values",
           "kind": {
             "kind": "flag"
           },
@@ -5800,7 +5800,7 @@
         {
           "name": "other",
           "shown": "other",
-          "label": "compared with",
+          "hint": "compared with",
           "kind": {
             "kind": "expression"
           },
@@ -5840,7 +5840,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "values",
+          "hint": "values",
           "kind": {
             "kind": "expression"
           },
@@ -5874,7 +5874,7 @@
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "label": "skip empty values",
+          "hint": "skip empty values",
           "kind": {
             "kind": "flag"
           },
@@ -5907,7 +5907,7 @@
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "label": "skip empty values",
+          "hint": "skip empty values",
           "kind": {
             "kind": "flag"
           },
@@ -5962,7 +5962,7 @@
         {
           "name": "other",
           "shown": "other",
-          "label": "other lists",
+          "hint": "other lists",
           "kind": {
             "kind": "expression"
           },
@@ -5991,7 +5991,7 @@
         {
           "name": "item",
           "shown": "item",
-          "label": "value",
+          "hint": "value",
           "kind": {
             "kind": "expression"
           },
@@ -6008,7 +6008,7 @@
         {
           "name": "nulls_equal",
           "shown": "nulls_equal",
-          "label": "empty values equal",
+          "hint": "empty values equal",
           "kind": {
             "kind": "flag"
           },
@@ -6041,7 +6041,7 @@
         {
           "name": "element",
           "shown": "element",
-          "label": "value",
+          "hint": "value",
           "kind": {
             "kind": "expression"
           },
@@ -6070,7 +6070,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "places",
+          "hint": "places",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -6093,7 +6093,7 @@
         {
           "name": "null_behavior",
           "shown": "null_behavior",
-          "label": "empty values",
+          "hint": "empty values",
           "kind": {
             "kind": "choice",
             "words": [
@@ -6147,7 +6147,7 @@
         {
           "name": "empty_as_null",
           "shown": "empty_as_null",
-          "label": "an empty list gives a null",
+          "hint": "an empty list gives a null",
           "kind": {
             "kind": "flag"
           },
@@ -6168,7 +6168,7 @@
         {
           "name": "keep_nulls",
           "shown": "keep_nulls",
-          "label": "a null list gives a null",
+          "hint": "a null list gives a null",
           "kind": {
             "kind": "flag"
           },
@@ -6212,7 +6212,7 @@
         {
           "name": "indices",
           "shown": "indices",
-          "label": "places",
+          "hint": "places",
           "kind": {
             "kind": "expression"
           },
@@ -6229,7 +6229,7 @@
         {
           "name": "null_on_oob",
           "shown": "null_on_oob",
-          "label": "empty past the end",
+          "hint": "empty past the end",
           "kind": {
             "kind": "flag"
           },
@@ -6262,7 +6262,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "every",
+          "hint": "every",
           "kind": {
             "kind": "expression"
           },
@@ -6279,7 +6279,7 @@
         {
           "name": "offset",
           "shown": "offset",
-          "label": "start at",
+          "hint": "start at",
           "kind": {
             "kind": "expression"
           },
@@ -6313,7 +6313,7 @@
         {
           "name": "index",
           "shown": "index",
-          "label": "place",
+          "hint": "place",
           "kind": {
             "kind": "expression"
           },
@@ -6330,7 +6330,7 @@
         {
           "name": "null_on_oob",
           "shown": "null_on_oob",
-          "label": "empty past the end",
+          "hint": "empty past the end",
           "kind": {
             "kind": "flag"
           },
@@ -6363,7 +6363,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "values",
+          "hint": "values",
           "kind": {
             "kind": "expression"
           },
@@ -6397,7 +6397,7 @@
         {
           "name": "separator",
           "shown": "separator",
-          "label": "between them",
+          "hint": "between them",
           "kind": {
             "kind": "expression"
           },
@@ -6414,7 +6414,7 @@
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "label": "skip missing text",
+          "hint": "skip missing text",
           "kind": {
             "kind": "flag"
           },
@@ -6535,7 +6535,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "values",
+          "hint": "values",
           "kind": {
             "kind": "expression"
           },
@@ -6552,7 +6552,7 @@
         {
           "name": "fraction",
           "shown": "fraction",
-          "label": "share of the values",
+          "hint": "share of the values",
           "kind": {
             "kind": "expression"
           },
@@ -6569,7 +6569,7 @@
         {
           "name": "with_replacement",
           "shown": "with_replacement",
-          "label": "a value can be picked again",
+          "hint": "a value can be picked again",
           "kind": {
             "kind": "flag"
           },
@@ -6590,7 +6590,7 @@
         {
           "name": "shuffle",
           "shown": "shuffle",
-          "label": "in random order",
+          "hint": "in random order",
           "kind": {
             "kind": "flag"
           },
@@ -6607,7 +6607,7 @@
         {
           "name": "seed",
           "shown": "seed",
-          "label": "random seed",
+          "hint": "random seed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -6637,7 +6637,7 @@
         {
           "name": "other",
           "shown": "other",
-          "label": "other list",
+          "hint": "other list",
           "kind": {
             "kind": "expression"
           },
@@ -6666,7 +6666,7 @@
         {
           "name": "other",
           "shown": "other",
-          "label": "other list",
+          "hint": "other list",
           "kind": {
             "kind": "expression"
           },
@@ -6695,7 +6695,7 @@
         {
           "name": "other",
           "shown": "other",
-          "label": "other list",
+          "hint": "other list",
           "kind": {
             "kind": "expression"
           },
@@ -6724,7 +6724,7 @@
         {
           "name": "other",
           "shown": "other",
-          "label": "other list",
+          "hint": "other list",
           "kind": {
             "kind": "expression"
           },
@@ -6753,7 +6753,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "places",
+          "hint": "places",
           "kind": {
             "kind": "expression"
           },
@@ -6787,7 +6787,7 @@
         {
           "name": "offset",
           "shown": "offset",
-          "label": "from",
+          "hint": "from",
           "kind": {
             "kind": "expression"
           },
@@ -6804,7 +6804,7 @@
         {
           "name": "length",
           "shown": "length",
-          "label": "values",
+          "hint": "values",
           "kind": {
             "kind": "expression"
           },
@@ -6833,7 +6833,7 @@
         {
           "name": "descending",
           "shown": "descending",
-          "label": "largest first",
+          "hint": "largest first",
           "kind": {
             "kind": "flag"
           },
@@ -6854,7 +6854,7 @@
         {
           "name": "nulls_last",
           "shown": "nulls_last",
-          "label": "empty values last",
+          "hint": "empty values last",
           "kind": {
             "kind": "flag"
           },
@@ -6887,7 +6887,7 @@
         {
           "name": "ddof",
           "shown": "ddof",
-          "label": "count less",
+          "hint": "count less",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -6933,7 +6933,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "values",
+          "hint": "values",
           "kind": {
             "kind": "expression"
           },
@@ -6967,7 +6967,7 @@
         {
           "name": "width",
           "shown": "width",
-          "label": "width",
+          "hint": "width",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -6997,7 +6997,7 @@
         {
           "name": "fields",
           "shown": "fields",
-          "label": "field names",
+          "hint": "field names",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -7027,7 +7027,7 @@
         {
           "name": "maintain_order",
           "shown": "maintain_order",
-          "label": "keep the order",
+          "hint": "keep the order",
           "kind": {
             "kind": "flag"
           },
@@ -7060,7 +7060,7 @@
         {
           "name": "ddof",
           "shown": "ddof",
-          "label": "count less",
+          "hint": "count less",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -7095,7 +7095,7 @@
         {
           "name": "base",
           "shown": "base",
-          "label": "to the base",
+          "hint": "to the base",
           "kind": {
             "kind": "expression"
           },
@@ -7162,7 +7162,7 @@
         {
           "name": "other",
           "shown": "other",
-          "label": "compared with",
+          "hint": "compared with",
           "kind": {
             "kind": "expression"
           },
@@ -7202,7 +7202,7 @@
         {
           "name": "by",
           "shown": "by",
-          "label": "where highest",
+          "hint": "where highest",
           "kind": {
             "kind": "expression"
           },
@@ -7264,7 +7264,7 @@
         {
           "name": "by",
           "shown": "by",
-          "label": "where lowest",
+          "hint": "where lowest",
           "kind": {
             "kind": "expression"
           },
@@ -7293,7 +7293,7 @@
         {
           "name": "other",
           "shown": "other",
-          "label": "divided by",
+          "hint": "divided by",
           "kind": {
             "kind": "expression"
           },
@@ -7322,7 +7322,7 @@
         {
           "name": "maintain_order",
           "shown": "maintain_order",
-          "label": "keep the order",
+          "hint": "keep the order",
           "kind": {
             "kind": "flag"
           },
@@ -7355,7 +7355,7 @@
         {
           "name": "other",
           "shown": "other",
-          "label": "times",
+          "hint": "times",
           "kind": {
             "kind": "expression"
           },
@@ -7406,7 +7406,7 @@
         {
           "name": "prefix",
           "shown": "prefix",
-          "label": "prefix",
+          "hint": "prefix",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -7436,7 +7436,7 @@
         {
           "name": "prefix",
           "shown": "prefix",
-          "label": "prefix",
+          "hint": "prefix",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -7466,7 +7466,7 @@
         {
           "name": "pattern",
           "shown": "pattern",
-          "label": "pattern",
+          "hint": "pattern",
           "kind": {
             "kind": "pattern",
             "plainTextFlag": "literal"
@@ -7484,7 +7484,7 @@
         {
           "name": "value",
           "shown": "value",
-          "label": "with",
+          "hint": "with",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -7502,7 +7502,7 @@
         {
           "name": "literal",
           "shown": "literal",
-          "label": "as plain text",
+          "hint": "as plain text",
           "kind": {
             "kind": "flag"
           },
@@ -7535,7 +7535,7 @@
         {
           "name": "prefix",
           "shown": "prefix",
-          "label": "prefix",
+          "hint": "prefix",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -7565,7 +7565,7 @@
         {
           "name": "suffix",
           "shown": "suffix",
-          "label": "suffix",
+          "hint": "suffix",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -7595,7 +7595,7 @@
         {
           "name": "suffix",
           "shown": "suffix",
-          "label": "suffix",
+          "hint": "suffix",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -7625,7 +7625,7 @@
         {
           "name": "suffix",
           "shown": "suffix",
-          "label": "suffix",
+          "hint": "suffix",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -7699,7 +7699,7 @@
         {
           "name": "other",
           "shown": "other",
-          "label": "compared with",
+          "hint": "compared with",
           "kind": {
             "kind": "expression"
           },
@@ -7728,7 +7728,7 @@
         {
           "name": "other",
           "shown": "other",
-          "label": "compared with",
+          "hint": "compared with",
           "kind": {
             "kind": "expression"
           },
@@ -7790,7 +7790,7 @@
         {
           "name": "others",
           "shown": "others",
-          "label": "or",
+          "hint": "or",
           "kind": {
             "kind": "expression"
           },
@@ -7819,7 +7819,7 @@
         {
           "name": "partition_by",
           "shown": "partition_by",
-          "label": "group by",
+          "hint": "group by",
           "kind": {
             "kind": "expression"
           },
@@ -7839,7 +7839,7 @@
         {
           "name": "more_exprs",
           "shown": "more_exprs",
-          "label": "and by",
+          "hint": "and by",
           "kind": {
             "kind": "expression"
           },
@@ -7859,7 +7859,7 @@
         {
           "name": "order_by",
           "shown": "order_by",
-          "label": "ordered by",
+          "hint": "ordered by",
           "kind": {
             "kind": "expression"
           },
@@ -7879,7 +7879,7 @@
         {
           "name": "descending",
           "shown": "descending",
-          "label": "descending",
+          "hint": "descending",
           "kind": {
             "kind": "flag"
           },
@@ -7900,7 +7900,7 @@
         {
           "name": "nulls_last",
           "shown": "nulls_last",
-          "label": "empty values last",
+          "hint": "empty values last",
           "kind": {
             "kind": "flag"
           },
@@ -7921,7 +7921,7 @@
         {
           "name": "mapping_strategy",
           "shown": "mapping_strategy",
-          "label": "result per",
+          "hint": "result per",
           "kind": {
             "kind": "choice",
             "words": [
@@ -7968,7 +7968,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "rows",
+          "hint": "rows",
           "kind": {
             "kind": "expression"
           },
@@ -8024,7 +8024,7 @@
         {
           "name": "exponent",
           "shown": "exponent",
-          "label": "to the power of",
+          "hint": "to the power of",
           "kind": {
             "kind": "expression"
           },
@@ -8064,7 +8064,7 @@
         {
           "name": "quantile",
           "shown": "quantile",
-          "label": "share, from 0 to 1",
+          "hint": "share, from 0 to 1",
           "kind": {
             "kind": "expression"
           },
@@ -8081,7 +8081,7 @@
         {
           "name": "interpolation",
           "shown": "interpolation",
-          "label": "between two values",
+          "hint": "between two values",
           "kind": {
             "kind": "choice",
             "words": [
@@ -8151,7 +8151,7 @@
         {
           "name": "method",
           "shown": "method",
-          "label": "ties",
+          "hint": "ties",
           "kind": {
             "kind": "choice",
             "words": [
@@ -8198,7 +8198,7 @@
         {
           "name": "descending",
           "shown": "descending",
-          "label": "largest first",
+          "hint": "largest first",
           "kind": {
             "kind": "flag"
           },
@@ -8219,7 +8219,7 @@
         {
           "name": "seed",
           "shown": "seed",
-          "label": "random seed",
+          "hint": "random seed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -8249,7 +8249,7 @@
         {
           "name": "signed",
           "shown": "signed",
-          "label": "as the signed or unsigned whole number",
+          "hint": "as the signed or unsigned whole number",
           "kind": {
             "kind": "flag"
           },
@@ -8266,7 +8266,7 @@
         {
           "name": "dtype",
           "shown": "dtype",
-          "label": "as the dtype",
+          "hint": "as the dtype",
           "kind": {
             "kind": "dtype"
           },
@@ -8295,7 +8295,7 @@
         {
           "name": "old",
           "shown": "old",
-          "label": "values to replace",
+          "hint": "values to replace",
           "kind": {
             "kind": "expression"
           },
@@ -8312,7 +8312,7 @@
         {
           "name": "new",
           "shown": "new",
-          "label": "with",
+          "hint": "with",
           "kind": {
             "kind": "expression"
           },
@@ -8341,7 +8341,7 @@
         {
           "name": "old",
           "shown": "old",
-          "label": "values to replace",
+          "hint": "values to replace",
           "kind": {
             "kind": "expression"
           },
@@ -8358,7 +8358,7 @@
         {
           "name": "new",
           "shown": "new",
-          "label": "with",
+          "hint": "with",
           "kind": {
             "kind": "expression"
           },
@@ -8375,7 +8375,7 @@
         {
           "name": "default",
           "shown": "default",
-          "label": "any other value becomes",
+          "hint": "any other value becomes",
           "kind": {
             "kind": "expression"
           },
@@ -8392,7 +8392,7 @@
         {
           "name": "return_dtype",
           "shown": "return_dtype",
-          "label": "result dtype",
+          "hint": "result dtype",
           "kind": {
             "kind": "dtype"
           },
@@ -8454,7 +8454,7 @@
         {
           "name": "window_size",
           "shown": "window_size",
-          "label": "values in the window",
+          "hint": "values in the window",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -8472,7 +8472,7 @@
         {
           "name": "fisher",
           "shown": "fisher",
-          "label": "less 3, as for a bell curve",
+          "hint": "less 3, as for a bell curve",
           "kind": {
             "kind": "flag"
           },
@@ -8493,7 +8493,7 @@
         {
           "name": "bias",
           "shown": "bias",
-          "label": "not corrected for few values",
+          "hint": "not corrected for few values",
           "kind": {
             "kind": "flag"
           },
@@ -8514,7 +8514,7 @@
         {
           "name": "min_samples",
           "shown": "min_samples",
-          "label": "values needed",
+          "hint": "values needed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -8532,7 +8532,7 @@
         {
           "name": "center",
           "shown": "center",
-          "label": "result in the middle of the window",
+          "hint": "result in the middle of the window",
           "kind": {
             "kind": "flag"
           },
@@ -8565,7 +8565,7 @@
         {
           "name": "window_size",
           "shown": "window_size",
-          "label": "values in the window",
+          "hint": "values in the window",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -8583,7 +8583,7 @@
         {
           "name": "weights",
           "shown": "weights",
-          "label": "weights of the values",
+          "hint": "weights of the values",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -8601,7 +8601,7 @@
         {
           "name": "min_samples",
           "shown": "min_samples",
-          "label": "values needed",
+          "hint": "values needed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -8619,7 +8619,7 @@
         {
           "name": "center",
           "shown": "center",
-          "label": "result in the middle of the window",
+          "hint": "result in the middle of the window",
           "kind": {
             "kind": "flag"
           },
@@ -8652,7 +8652,7 @@
         {
           "name": "by",
           "shown": "by",
-          "label": "key the window follows",
+          "hint": "key the window follows",
           "kind": {
             "kind": "expression"
           },
@@ -8669,7 +8669,7 @@
         {
           "name": "window_size",
           "shown": "window_size",
-          "label": "length of the window",
+          "hint": "length of the window",
           "kind": {
             "kind": "duration"
           },
@@ -8686,7 +8686,7 @@
         {
           "name": "min_samples",
           "shown": "min_samples",
-          "label": "values needed",
+          "hint": "values needed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -8709,7 +8709,7 @@
         {
           "name": "closed",
           "shown": "closed",
-          "label": "bounds included",
+          "hint": "bounds included",
           "kind": {
             "kind": "choice",
             "words": [
@@ -8760,7 +8760,7 @@
         {
           "name": "window_size",
           "shown": "window_size",
-          "label": "values in the window",
+          "hint": "values in the window",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -8778,7 +8778,7 @@
         {
           "name": "weights",
           "shown": "weights",
-          "label": "weights of the values",
+          "hint": "weights of the values",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -8796,7 +8796,7 @@
         {
           "name": "min_samples",
           "shown": "min_samples",
-          "label": "values needed",
+          "hint": "values needed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -8814,7 +8814,7 @@
         {
           "name": "center",
           "shown": "center",
-          "label": "result in the middle of the window",
+          "hint": "result in the middle of the window",
           "kind": {
             "kind": "flag"
           },
@@ -8847,7 +8847,7 @@
         {
           "name": "by",
           "shown": "by",
-          "label": "key the window follows",
+          "hint": "key the window follows",
           "kind": {
             "kind": "expression"
           },
@@ -8864,7 +8864,7 @@
         {
           "name": "window_size",
           "shown": "window_size",
-          "label": "length of the window",
+          "hint": "length of the window",
           "kind": {
             "kind": "duration"
           },
@@ -8881,7 +8881,7 @@
         {
           "name": "min_samples",
           "shown": "min_samples",
-          "label": "values needed",
+          "hint": "values needed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -8904,7 +8904,7 @@
         {
           "name": "closed",
           "shown": "closed",
-          "label": "bounds included",
+          "hint": "bounds included",
           "kind": {
             "kind": "choice",
             "words": [
@@ -8955,7 +8955,7 @@
         {
           "name": "window_size",
           "shown": "window_size",
-          "label": "values in the window",
+          "hint": "values in the window",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -8973,7 +8973,7 @@
         {
           "name": "weights",
           "shown": "weights",
-          "label": "weights of the values",
+          "hint": "weights of the values",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -8991,7 +8991,7 @@
         {
           "name": "min_samples",
           "shown": "min_samples",
-          "label": "values needed",
+          "hint": "values needed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -9009,7 +9009,7 @@
         {
           "name": "center",
           "shown": "center",
-          "label": "result in the middle of the window",
+          "hint": "result in the middle of the window",
           "kind": {
             "kind": "flag"
           },
@@ -9042,7 +9042,7 @@
         {
           "name": "by",
           "shown": "by",
-          "label": "key the window follows",
+          "hint": "key the window follows",
           "kind": {
             "kind": "expression"
           },
@@ -9059,7 +9059,7 @@
         {
           "name": "window_size",
           "shown": "window_size",
-          "label": "length of the window",
+          "hint": "length of the window",
           "kind": {
             "kind": "duration"
           },
@@ -9076,7 +9076,7 @@
         {
           "name": "min_samples",
           "shown": "min_samples",
-          "label": "values needed",
+          "hint": "values needed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -9099,7 +9099,7 @@
         {
           "name": "closed",
           "shown": "closed",
-          "label": "bounds included",
+          "hint": "bounds included",
           "kind": {
             "kind": "choice",
             "words": [
@@ -9150,7 +9150,7 @@
         {
           "name": "window_size",
           "shown": "window_size",
-          "label": "values in the window",
+          "hint": "values in the window",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -9168,7 +9168,7 @@
         {
           "name": "weights",
           "shown": "weights",
-          "label": "weights of the values",
+          "hint": "weights of the values",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -9186,7 +9186,7 @@
         {
           "name": "min_samples",
           "shown": "min_samples",
-          "label": "values needed",
+          "hint": "values needed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -9204,7 +9204,7 @@
         {
           "name": "center",
           "shown": "center",
-          "label": "result in the middle of the window",
+          "hint": "result in the middle of the window",
           "kind": {
             "kind": "flag"
           },
@@ -9237,7 +9237,7 @@
         {
           "name": "by",
           "shown": "by",
-          "label": "key the window follows",
+          "hint": "key the window follows",
           "kind": {
             "kind": "expression"
           },
@@ -9254,7 +9254,7 @@
         {
           "name": "window_size",
           "shown": "window_size",
-          "label": "length of the window",
+          "hint": "length of the window",
           "kind": {
             "kind": "duration"
           },
@@ -9271,7 +9271,7 @@
         {
           "name": "min_samples",
           "shown": "min_samples",
-          "label": "values needed",
+          "hint": "values needed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -9294,7 +9294,7 @@
         {
           "name": "closed",
           "shown": "closed",
-          "label": "bounds included",
+          "hint": "bounds included",
           "kind": {
             "kind": "choice",
             "words": [
@@ -9345,7 +9345,7 @@
         {
           "name": "quantile",
           "shown": "quantile",
-          "label": "share, from 0 to 1",
+          "hint": "share, from 0 to 1",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -9363,7 +9363,7 @@
         {
           "name": "interpolation",
           "shown": "interpolation",
-          "label": "between two values",
+          "hint": "between two values",
           "kind": {
             "kind": "choice",
             "words": [
@@ -9410,7 +9410,7 @@
         {
           "name": "window_size",
           "shown": "window_size",
-          "label": "values in the window",
+          "hint": "values in the window",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -9433,7 +9433,7 @@
         {
           "name": "weights",
           "shown": "weights",
-          "label": "weights of the values",
+          "hint": "weights of the values",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -9451,7 +9451,7 @@
         {
           "name": "min_samples",
           "shown": "min_samples",
-          "label": "values needed",
+          "hint": "values needed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -9469,7 +9469,7 @@
         {
           "name": "center",
           "shown": "center",
-          "label": "result in the middle of the window",
+          "hint": "result in the middle of the window",
           "kind": {
             "kind": "flag"
           },
@@ -9502,7 +9502,7 @@
         {
           "name": "by",
           "shown": "by",
-          "label": "key the window follows",
+          "hint": "key the window follows",
           "kind": {
             "kind": "expression"
           },
@@ -9519,7 +9519,7 @@
         {
           "name": "window_size",
           "shown": "window_size",
-          "label": "length of the window",
+          "hint": "length of the window",
           "kind": {
             "kind": "duration"
           },
@@ -9536,7 +9536,7 @@
         {
           "name": "quantile",
           "shown": "quantile",
-          "label": "share, from 0 to 1",
+          "hint": "share, from 0 to 1",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -9554,7 +9554,7 @@
         {
           "name": "interpolation",
           "shown": "interpolation",
-          "label": "between two values",
+          "hint": "between two values",
           "kind": {
             "kind": "choice",
             "words": [
@@ -9601,7 +9601,7 @@
         {
           "name": "min_samples",
           "shown": "min_samples",
-          "label": "values needed",
+          "hint": "values needed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -9624,7 +9624,7 @@
         {
           "name": "closed",
           "shown": "closed",
-          "label": "bounds included",
+          "hint": "bounds included",
           "kind": {
             "kind": "choice",
             "words": [
@@ -9675,7 +9675,7 @@
         {
           "name": "window_size",
           "shown": "window_size",
-          "label": "values in the window",
+          "hint": "values in the window",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -9693,7 +9693,7 @@
         {
           "name": "method",
           "shown": "method",
-          "label": "ties",
+          "hint": "ties",
           "kind": {
             "kind": "choice",
             "words": [
@@ -9736,7 +9736,7 @@
         {
           "name": "seed",
           "shown": "seed",
-          "label": "random seed",
+          "hint": "random seed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -9754,7 +9754,7 @@
         {
           "name": "min_samples",
           "shown": "min_samples",
-          "label": "values needed",
+          "hint": "values needed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -9772,7 +9772,7 @@
         {
           "name": "center",
           "shown": "center",
-          "label": "result in the middle of the window",
+          "hint": "result in the middle of the window",
           "kind": {
             "kind": "flag"
           },
@@ -9805,7 +9805,7 @@
         {
           "name": "by",
           "shown": "by",
-          "label": "key the window follows",
+          "hint": "key the window follows",
           "kind": {
             "kind": "expression"
           },
@@ -9822,7 +9822,7 @@
         {
           "name": "window_size",
           "shown": "window_size",
-          "label": "length of the window",
+          "hint": "length of the window",
           "kind": {
             "kind": "duration"
           },
@@ -9839,7 +9839,7 @@
         {
           "name": "method",
           "shown": "method",
-          "label": "ties",
+          "hint": "ties",
           "kind": {
             "kind": "choice",
             "words": [
@@ -9882,7 +9882,7 @@
         {
           "name": "seed",
           "shown": "seed",
-          "label": "random seed",
+          "hint": "random seed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -9900,7 +9900,7 @@
         {
           "name": "min_samples",
           "shown": "min_samples",
-          "label": "values needed",
+          "hint": "values needed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -9923,7 +9923,7 @@
         {
           "name": "closed",
           "shown": "closed",
-          "label": "bounds included",
+          "hint": "bounds included",
           "kind": {
             "kind": "choice",
             "words": [
@@ -9974,7 +9974,7 @@
         {
           "name": "window_size",
           "shown": "window_size",
-          "label": "values in the window",
+          "hint": "values in the window",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -9992,7 +9992,7 @@
         {
           "name": "bias",
           "shown": "bias",
-          "label": "not corrected for few values",
+          "hint": "not corrected for few values",
           "kind": {
             "kind": "flag"
           },
@@ -10013,7 +10013,7 @@
         {
           "name": "min_samples",
           "shown": "min_samples",
-          "label": "values needed",
+          "hint": "values needed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -10031,7 +10031,7 @@
         {
           "name": "center",
           "shown": "center",
-          "label": "result in the middle of the window",
+          "hint": "result in the middle of the window",
           "kind": {
             "kind": "flag"
           },
@@ -10064,7 +10064,7 @@
         {
           "name": "window_size",
           "shown": "window_size",
-          "label": "values in the window",
+          "hint": "values in the window",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -10082,7 +10082,7 @@
         {
           "name": "weights",
           "shown": "weights",
-          "label": "weights of the values",
+          "hint": "weights of the values",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -10100,7 +10100,7 @@
         {
           "name": "min_samples",
           "shown": "min_samples",
-          "label": "values needed",
+          "hint": "values needed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -10118,7 +10118,7 @@
         {
           "name": "center",
           "shown": "center",
-          "label": "result in the middle of the window",
+          "hint": "result in the middle of the window",
           "kind": {
             "kind": "flag"
           },
@@ -10139,7 +10139,7 @@
         {
           "name": "ddof",
           "shown": "ddof",
-          "label": "count less",
+          "hint": "count less",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -10174,7 +10174,7 @@
         {
           "name": "by",
           "shown": "by",
-          "label": "key the window follows",
+          "hint": "key the window follows",
           "kind": {
             "kind": "expression"
           },
@@ -10191,7 +10191,7 @@
         {
           "name": "window_size",
           "shown": "window_size",
-          "label": "length of the window",
+          "hint": "length of the window",
           "kind": {
             "kind": "duration"
           },
@@ -10208,7 +10208,7 @@
         {
           "name": "min_samples",
           "shown": "min_samples",
-          "label": "values needed",
+          "hint": "values needed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -10231,7 +10231,7 @@
         {
           "name": "closed",
           "shown": "closed",
-          "label": "bounds included",
+          "hint": "bounds included",
           "kind": {
             "kind": "choice",
             "words": [
@@ -10270,7 +10270,7 @@
         {
           "name": "ddof",
           "shown": "ddof",
-          "label": "count less",
+          "hint": "count less",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -10305,7 +10305,7 @@
         {
           "name": "window_size",
           "shown": "window_size",
-          "label": "values in the window",
+          "hint": "values in the window",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -10323,7 +10323,7 @@
         {
           "name": "weights",
           "shown": "weights",
-          "label": "weights of the values",
+          "hint": "weights of the values",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -10341,7 +10341,7 @@
         {
           "name": "min_samples",
           "shown": "min_samples",
-          "label": "values needed",
+          "hint": "values needed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -10359,7 +10359,7 @@
         {
           "name": "center",
           "shown": "center",
-          "label": "result in the middle of the window",
+          "hint": "result in the middle of the window",
           "kind": {
             "kind": "flag"
           },
@@ -10392,7 +10392,7 @@
         {
           "name": "by",
           "shown": "by",
-          "label": "key the window follows",
+          "hint": "key the window follows",
           "kind": {
             "kind": "expression"
           },
@@ -10409,7 +10409,7 @@
         {
           "name": "window_size",
           "shown": "window_size",
-          "label": "length of the window",
+          "hint": "length of the window",
           "kind": {
             "kind": "duration"
           },
@@ -10426,7 +10426,7 @@
         {
           "name": "min_samples",
           "shown": "min_samples",
-          "label": "values needed",
+          "hint": "values needed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -10449,7 +10449,7 @@
         {
           "name": "closed",
           "shown": "closed",
-          "label": "bounds included",
+          "hint": "bounds included",
           "kind": {
             "kind": "choice",
             "words": [
@@ -10500,7 +10500,7 @@
         {
           "name": "window_size",
           "shown": "window_size",
-          "label": "values in the window",
+          "hint": "values in the window",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -10518,7 +10518,7 @@
         {
           "name": "weights",
           "shown": "weights",
-          "label": "weights of the values",
+          "hint": "weights of the values",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -10536,7 +10536,7 @@
         {
           "name": "min_samples",
           "shown": "min_samples",
-          "label": "values needed",
+          "hint": "values needed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -10554,7 +10554,7 @@
         {
           "name": "center",
           "shown": "center",
-          "label": "result in the middle of the window",
+          "hint": "result in the middle of the window",
           "kind": {
             "kind": "flag"
           },
@@ -10575,7 +10575,7 @@
         {
           "name": "ddof",
           "shown": "ddof",
-          "label": "count less",
+          "hint": "count less",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -10610,7 +10610,7 @@
         {
           "name": "by",
           "shown": "by",
-          "label": "key the window follows",
+          "hint": "key the window follows",
           "kind": {
             "kind": "expression"
           },
@@ -10627,7 +10627,7 @@
         {
           "name": "window_size",
           "shown": "window_size",
-          "label": "length of the window",
+          "hint": "length of the window",
           "kind": {
             "kind": "duration"
           },
@@ -10644,7 +10644,7 @@
         {
           "name": "min_samples",
           "shown": "min_samples",
-          "label": "values needed",
+          "hint": "values needed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -10667,7 +10667,7 @@
         {
           "name": "closed",
           "shown": "closed",
-          "label": "bounds included",
+          "hint": "bounds included",
           "kind": {
             "kind": "choice",
             "words": [
@@ -10706,7 +10706,7 @@
         {
           "name": "ddof",
           "shown": "ddof",
-          "label": "count less",
+          "hint": "count less",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -10741,7 +10741,7 @@
         {
           "name": "decimals",
           "shown": "decimals",
-          "label": "decimal places",
+          "hint": "decimal places",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -10764,7 +10764,7 @@
         {
           "name": "mode",
           "shown": "mode",
-          "label": "ties go",
+          "hint": "ties go",
           "kind": {
             "kind": "choice",
             "words": [
@@ -10807,7 +10807,7 @@
         {
           "name": "digits",
           "shown": "digits",
-          "label": "significant figures",
+          "hint": "significant figures",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -10837,7 +10837,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "values",
+          "hint": "values",
           "kind": {
             "kind": "expression"
           },
@@ -10854,7 +10854,7 @@
         {
           "name": "fraction",
           "shown": "fraction",
-          "label": "share of the values",
+          "hint": "share of the values",
           "kind": {
             "kind": "expression"
           },
@@ -10871,7 +10871,7 @@
         {
           "name": "with_replacement",
           "shown": "with_replacement",
-          "label": "a value can be picked again",
+          "hint": "a value can be picked again",
           "kind": {
             "kind": "flag"
           },
@@ -10892,7 +10892,7 @@
         {
           "name": "shuffle",
           "shown": "shuffle",
-          "label": "in random order",
+          "hint": "in random order",
           "kind": {
             "kind": "flag"
           },
@@ -10909,7 +10909,7 @@
         {
           "name": "seed",
           "shown": "seed",
-          "label": "random seed",
+          "hint": "random seed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -10939,7 +10939,7 @@
         {
           "name": "element",
           "shown": "element",
-          "label": "value",
+          "hint": "value",
           "kind": {
             "kind": "expression"
           },
@@ -10956,7 +10956,7 @@
         {
           "name": "side",
           "shown": "side",
-          "label": "among equal values",
+          "hint": "among equal values",
           "kind": {
             "kind": "choice",
             "words": [
@@ -10991,7 +10991,7 @@
         {
           "name": "descending",
           "shown": "descending",
-          "label": "largest first",
+          "hint": "largest first",
           "kind": {
             "kind": "flag"
           },
@@ -11024,7 +11024,7 @@
         {
           "name": "descending",
           "shown": "descending",
-          "label": "largest first",
+          "hint": "largest first",
           "kind": {
             "kind": "flag"
           },
@@ -11045,7 +11045,7 @@
         {
           "name": "nulls_last",
           "shown": "nulls_last",
-          "label": "empty values last",
+          "hint": "empty values last",
           "kind": {
             "kind": "flag"
           },
@@ -11078,7 +11078,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "rows",
+          "hint": "rows",
           "kind": {
             "kind": "expression"
           },
@@ -11100,7 +11100,7 @@
         {
           "name": "fill_value",
           "shown": "fill_value",
-          "label": "fill with",
+          "hint": "fill with",
           "kind": {
             "kind": "expression"
           },
@@ -11129,7 +11129,7 @@
         {
           "name": "seed",
           "shown": "seed",
-          "label": "random seed",
+          "hint": "random seed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -11192,7 +11192,7 @@
         {
           "name": "bias",
           "shown": "bias",
-          "label": "not corrected for few values",
+          "hint": "not corrected for few values",
           "kind": {
             "kind": "flag"
           },
@@ -11225,7 +11225,7 @@
         {
           "name": "offset",
           "shown": "offset",
-          "label": "start at",
+          "hint": "start at",
           "kind": {
             "kind": "expression"
           },
@@ -11242,7 +11242,7 @@
         {
           "name": "length",
           "shown": "length",
-          "label": "values",
+          "hint": "values",
           "kind": {
             "kind": "expression"
           },
@@ -11271,7 +11271,7 @@
         {
           "name": "descending",
           "shown": "descending",
-          "label": "largest first",
+          "hint": "largest first",
           "kind": {
             "kind": "flag"
           },
@@ -11292,7 +11292,7 @@
         {
           "name": "nulls_last",
           "shown": "nulls_last",
-          "label": "empty values last",
+          "hint": "empty values last",
           "kind": {
             "kind": "flag"
           },
@@ -11325,7 +11325,7 @@
         {
           "name": "by",
           "shown": "by",
-          "label": "ordered by",
+          "hint": "ordered by",
           "kind": {
             "kind": "expression"
           },
@@ -11342,7 +11342,7 @@
         {
           "name": "more_by",
           "shown": "more_by",
-          "label": "then by",
+          "hint": "then by",
           "kind": {
             "kind": "expression"
           },
@@ -11359,7 +11359,7 @@
         {
           "name": "descending",
           "shown": "descending",
-          "label": "largest first",
+          "hint": "largest first",
           "kind": {
             "kind": "flag"
           },
@@ -11381,7 +11381,7 @@
         {
           "name": "nulls_last",
           "shown": "nulls_last",
-          "label": "empty values last",
+          "hint": "empty values last",
           "kind": {
             "kind": "flag"
           },
@@ -11403,7 +11403,7 @@
         {
           "name": "multithreaded",
           "shown": "multithreaded",
-          "label": "on several threads",
+          "hint": "on several threads",
           "kind": {
             "kind": "flag"
           },
@@ -11424,7 +11424,7 @@
         {
           "name": "maintain_order",
           "shown": "maintain_order",
-          "label": "equal values keep their order",
+          "hint": "equal values keep their order",
           "kind": {
             "kind": "flag"
           },
@@ -11468,7 +11468,7 @@
         {
           "name": "ddof",
           "shown": "ddof",
-          "label": "count less",
+          "hint": "count less",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -11503,7 +11503,7 @@
         {
           "name": "pattern",
           "shown": "pattern",
-          "label": "matches",
+          "hint": "matches",
           "kind": {
             "kind": "pattern",
             "plainTextFlag": "literal"
@@ -11521,7 +11521,7 @@
         {
           "name": "literal",
           "shown": "literal",
-          "label": "as plain text",
+          "hint": "as plain text",
           "kind": {
             "kind": "flag"
           },
@@ -11542,7 +11542,7 @@
         {
           "name": "strict",
           "shown": "strict",
-          "label": "refuse a bad pattern",
+          "hint": "refuse a bad pattern",
           "kind": {
             "kind": "flag"
           },
@@ -11575,7 +11575,7 @@
         {
           "name": "patterns",
           "shown": "patterns",
-          "label": "holds any of",
+          "hint": "holds any of",
           "kind": {
             "kind": "expression"
           },
@@ -11592,7 +11592,7 @@
         {
           "name": "ascii_case_insensitive",
           "shown": "ascii_case_insensitive",
-          "label": "ignore the case of ASCII letters",
+          "hint": "ignore the case of ASCII letters",
           "kind": {
             "kind": "flag"
           },
@@ -11625,7 +11625,7 @@
         {
           "name": "pattern",
           "shown": "pattern",
-          "label": "pattern",
+          "hint": "pattern",
           "kind": {
             "kind": "pattern",
             "plainTextFlag": "literal"
@@ -11643,7 +11643,7 @@
         {
           "name": "literal",
           "shown": "literal",
-          "label": "as plain text",
+          "hint": "as plain text",
           "kind": {
             "kind": "flag"
           },
@@ -11676,7 +11676,7 @@
         {
           "name": "encoding",
           "shown": "encoding",
-          "label": "written in",
+          "hint": "written in",
           "kind": {
             "kind": "choice",
             "words": [
@@ -11715,7 +11715,7 @@
         {
           "name": "suffix",
           "shown": "suffix",
-          "label": "ends with",
+          "hint": "ends with",
           "kind": {
             "kind": "expression"
           },
@@ -11755,7 +11755,7 @@
         {
           "name": "pattern",
           "shown": "pattern",
-          "label": "pattern",
+          "hint": "pattern",
           "kind": {
             "kind": "pattern",
             "plainTextFlag": null
@@ -11773,7 +11773,7 @@
         {
           "name": "group_index",
           "shown": "group_index",
-          "label": "group number",
+          "hint": "group number",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -11808,7 +11808,7 @@
         {
           "name": "pattern",
           "shown": "pattern",
-          "label": "pattern",
+          "hint": "pattern",
           "kind": {
             "kind": "pattern",
             "plainTextFlag": null
@@ -11838,7 +11838,7 @@
         {
           "name": "pattern",
           "shown": "pattern",
-          "label": "pattern",
+          "hint": "pattern",
           "kind": {
             "kind": "pattern",
             "plainTextFlag": null
@@ -11868,7 +11868,7 @@
         {
           "name": "patterns",
           "shown": "patterns",
-          "label": "texts to find",
+          "hint": "texts to find",
           "kind": {
             "kind": "expression"
           },
@@ -11885,7 +11885,7 @@
         {
           "name": "ascii_case_insensitive",
           "shown": "ascii_case_insensitive",
-          "label": "ignore the case of ASCII letters",
+          "hint": "ignore the case of ASCII letters",
           "kind": {
             "kind": "flag"
           },
@@ -11906,7 +11906,7 @@
         {
           "name": "overlapping",
           "shown": "overlapping",
-          "label": "keep matches that overlap",
+          "hint": "keep matches that overlap",
           "kind": {
             "kind": "flag"
           },
@@ -11927,7 +11927,7 @@
         {
           "name": "leftmost",
           "shown": "leftmost",
-          "label": "take the match that starts first",
+          "hint": "take the match that starts first",
           "kind": {
             "kind": "flag"
           },
@@ -11960,7 +11960,7 @@
         {
           "name": "pattern",
           "shown": "pattern",
-          "label": "pattern",
+          "hint": "pattern",
           "kind": {
             "kind": "pattern",
             "plainTextFlag": "literal"
@@ -11978,7 +11978,7 @@
         {
           "name": "literal",
           "shown": "literal",
-          "label": "as plain text",
+          "hint": "as plain text",
           "kind": {
             "kind": "flag"
           },
@@ -11999,7 +11999,7 @@
         {
           "name": "strict",
           "shown": "strict",
-          "label": "refuse a bad pattern",
+          "hint": "refuse a bad pattern",
           "kind": {
             "kind": "flag"
           },
@@ -12032,7 +12032,7 @@
         {
           "name": "patterns",
           "shown": "patterns",
-          "label": "texts to find",
+          "hint": "texts to find",
           "kind": {
             "kind": "expression"
           },
@@ -12049,7 +12049,7 @@
         {
           "name": "ascii_case_insensitive",
           "shown": "ascii_case_insensitive",
-          "label": "ignore the case of ASCII letters",
+          "hint": "ignore the case of ASCII letters",
           "kind": {
             "kind": "flag"
           },
@@ -12070,7 +12070,7 @@
         {
           "name": "overlapping",
           "shown": "overlapping",
-          "label": "keep matches that overlap",
+          "hint": "keep matches that overlap",
           "kind": {
             "kind": "flag"
           },
@@ -12091,7 +12091,7 @@
         {
           "name": "leftmost",
           "shown": "leftmost",
-          "label": "take the match that starts first",
+          "hint": "take the match that starts first",
           "kind": {
             "kind": "flag"
           },
@@ -12135,7 +12135,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "how many",
+          "hint": "how many",
           "kind": {
             "kind": "expression"
           },
@@ -12164,7 +12164,7 @@
         {
           "name": "delimiter",
           "shown": "delimiter",
-          "label": "between them",
+          "hint": "between them",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -12187,7 +12187,7 @@
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "label": "skip missing text",
+          "hint": "skip missing text",
           "kind": {
             "kind": "flag"
           },
@@ -12220,7 +12220,7 @@
         {
           "name": "json_path",
           "shown": "json_path",
-          "label": "path",
+          "hint": "path",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -12272,7 +12272,7 @@
         {
           "name": "form",
           "shown": "form",
-          "label": "form",
+          "hint": "form",
           "kind": {
             "kind": "choice",
             "words": [
@@ -12323,7 +12323,7 @@
         {
           "name": "length",
           "shown": "length",
-          "label": "up to",
+          "hint": "up to",
           "kind": {
             "kind": "expression"
           },
@@ -12340,7 +12340,7 @@
         {
           "name": "fill_char",
           "shown": "fill_char",
-          "label": "with",
+          "hint": "with",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -12375,7 +12375,7 @@
         {
           "name": "length",
           "shown": "length",
-          "label": "up to",
+          "hint": "up to",
           "kind": {
             "kind": "expression"
           },
@@ -12392,7 +12392,7 @@
         {
           "name": "fill_char",
           "shown": "fill_char",
-          "label": "with",
+          "hint": "with",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -12427,7 +12427,7 @@
         {
           "name": "pattern",
           "shown": "pattern",
-          "label": "pattern",
+          "hint": "pattern",
           "kind": {
             "kind": "pattern",
             "plainTextFlag": "literal"
@@ -12445,7 +12445,7 @@
         {
           "name": "value",
           "shown": "value",
-          "label": "with",
+          "hint": "with",
           "kind": {
             "kind": "expression"
           },
@@ -12462,7 +12462,7 @@
         {
           "name": "literal",
           "shown": "literal",
-          "label": "as plain text",
+          "hint": "as plain text",
           "kind": {
             "kind": "flag"
           },
@@ -12483,7 +12483,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "how many",
+          "hint": "how many",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -12518,7 +12518,7 @@
         {
           "name": "pattern",
           "shown": "pattern",
-          "label": "pattern",
+          "hint": "pattern",
           "kind": {
             "kind": "pattern",
             "plainTextFlag": "literal"
@@ -12536,7 +12536,7 @@
         {
           "name": "value",
           "shown": "value",
-          "label": "with",
+          "hint": "with",
           "kind": {
             "kind": "expression"
           },
@@ -12553,7 +12553,7 @@
         {
           "name": "literal",
           "shown": "literal",
-          "label": "as plain text",
+          "hint": "as plain text",
           "kind": {
             "kind": "flag"
           },
@@ -12586,7 +12586,7 @@
         {
           "name": "patterns",
           "shown": "patterns",
-          "label": "texts to replace",
+          "hint": "texts to replace",
           "kind": {
             "kind": "expression"
           },
@@ -12603,7 +12603,7 @@
         {
           "name": "replace_with",
           "shown": "replace_with",
-          "label": "replaced by",
+          "hint": "replaced by",
           "kind": {
             "kind": "expression"
           },
@@ -12620,7 +12620,7 @@
         {
           "name": "ascii_case_insensitive",
           "shown": "ascii_case_insensitive",
-          "label": "ignore the case of ASCII letters",
+          "hint": "ignore the case of ASCII letters",
           "kind": {
             "kind": "flag"
           },
@@ -12641,7 +12641,7 @@
         {
           "name": "leftmost",
           "shown": "leftmost",
-          "label": "take the match that starts first",
+          "hint": "take the match that starts first",
           "kind": {
             "kind": "flag"
           },
@@ -12685,7 +12685,7 @@
         {
           "name": "offset",
           "shown": "offset",
-          "label": "from",
+          "hint": "from",
           "kind": {
             "kind": "expression"
           },
@@ -12702,7 +12702,7 @@
         {
           "name": "length",
           "shown": "length",
-          "label": "characters",
+          "hint": "characters",
           "kind": {
             "kind": "expression"
           },
@@ -12731,7 +12731,7 @@
         {
           "name": "by",
           "shown": "by",
-          "label": "at",
+          "hint": "at",
           "kind": {
             "kind": "expression"
           },
@@ -12748,7 +12748,7 @@
         {
           "name": "inclusive",
           "shown": "inclusive",
-          "label": "keep the separator",
+          "hint": "keep the separator",
           "kind": {
             "kind": "flag"
           },
@@ -12769,7 +12769,7 @@
         {
           "name": "literal",
           "shown": "literal",
-          "label": "as plain text",
+          "hint": "as plain text",
           "kind": {
             "kind": "flag"
           },
@@ -12790,7 +12790,7 @@
         {
           "name": "strict",
           "shown": "strict",
-          "label": "refuse a bad pattern",
+          "hint": "refuse a bad pattern",
           "kind": {
             "kind": "flag"
           },
@@ -12823,7 +12823,7 @@
         {
           "name": "by",
           "shown": "by",
-          "label": "at",
+          "hint": "at",
           "kind": {
             "kind": "expression"
           },
@@ -12840,7 +12840,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "splits",
+          "hint": "splits",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -12858,7 +12858,7 @@
         {
           "name": "inclusive",
           "shown": "inclusive",
-          "label": "keep the separator",
+          "hint": "keep the separator",
           "kind": {
             "kind": "flag"
           },
@@ -12891,7 +12891,7 @@
         {
           "name": "by",
           "shown": "by",
-          "label": "at",
+          "hint": "at",
           "kind": {
             "kind": "expression"
           },
@@ -12908,7 +12908,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "pieces",
+          "hint": "pieces",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -12938,7 +12938,7 @@
         {
           "name": "prefix",
           "shown": "prefix",
-          "label": "starts with",
+          "hint": "starts with",
           "kind": {
             "kind": "expression"
           },
@@ -12967,7 +12967,7 @@
         {
           "name": "characters",
           "shown": "characters",
-          "label": "characters",
+          "hint": "characters",
           "kind": {
             "kind": "expression"
           },
@@ -12996,7 +12996,7 @@
         {
           "name": "characters",
           "shown": "characters",
-          "label": "characters",
+          "hint": "characters",
           "kind": {
             "kind": "expression"
           },
@@ -13025,7 +13025,7 @@
         {
           "name": "characters",
           "shown": "characters",
-          "label": "characters",
+          "hint": "characters",
           "kind": {
             "kind": "expression"
           },
@@ -13054,7 +13054,7 @@
         {
           "name": "prefix",
           "shown": "prefix",
-          "label": "prefix",
+          "hint": "prefix",
           "kind": {
             "kind": "expression"
           },
@@ -13083,7 +13083,7 @@
         {
           "name": "suffix",
           "shown": "suffix",
-          "label": "suffix",
+          "hint": "suffix",
           "kind": {
             "kind": "expression"
           },
@@ -13112,7 +13112,7 @@
         {
           "name": "dtype",
           "shown": "dtype",
-          "label": "as",
+          "hint": "as",
           "kind": {
             "kind": "dtype"
           },
@@ -13129,7 +13129,7 @@
         {
           "name": "format",
           "shown": "format",
-          "label": "as formatted by",
+          "hint": "as formatted by",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -13147,7 +13147,7 @@
         {
           "name": "strict",
           "shown": "strict",
-          "label": "refuse text that does not read",
+          "hint": "refuse text that does not read",
           "kind": {
             "kind": "flag"
           },
@@ -13168,7 +13168,7 @@
         {
           "name": "exact",
           "shown": "exact",
-          "label": "the whole text must match",
+          "hint": "the whole text must match",
           "kind": {
             "kind": "flag"
           },
@@ -13189,7 +13189,7 @@
         {
           "name": "cache",
           "shown": "cache",
-          "label": "remember what it converted",
+          "hint": "remember what it converted",
           "kind": {
             "kind": "flag"
           },
@@ -13210,7 +13210,7 @@
         {
           "name": "ambiguous",
           "shown": "ambiguous",
-          "label": "a clock read twice is",
+          "hint": "a clock read twice is",
           "kind": {
             "kind": "choice",
             "words": [
@@ -13261,7 +13261,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "how many",
+          "hint": "how many",
           "kind": {
             "kind": "expression"
           },
@@ -13290,7 +13290,7 @@
         {
           "name": "format",
           "shown": "format",
-          "label": "as formatted by",
+          "hint": "as formatted by",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -13308,7 +13308,7 @@
         {
           "name": "strict",
           "shown": "strict",
-          "label": "refuse text that does not read",
+          "hint": "refuse text that does not read",
           "kind": {
             "kind": "flag"
           },
@@ -13329,7 +13329,7 @@
         {
           "name": "exact",
           "shown": "exact",
-          "label": "the whole text must match",
+          "hint": "the whole text must match",
           "kind": {
             "kind": "flag"
           },
@@ -13350,7 +13350,7 @@
         {
           "name": "cache",
           "shown": "cache",
-          "label": "remember what it converted",
+          "hint": "remember what it converted",
           "kind": {
             "kind": "flag"
           },
@@ -13383,7 +13383,7 @@
         {
           "name": "format",
           "shown": "format",
-          "label": "as formatted by",
+          "hint": "as formatted by",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -13401,7 +13401,7 @@
         {
           "name": "time_unit",
           "shown": "time_unit",
-          "label": "unit",
+          "hint": "unit",
           "kind": {
             "kind": "choice",
             "words": [
@@ -13432,7 +13432,7 @@
         {
           "name": "time_zone",
           "shown": "time_zone",
-          "label": "in",
+          "hint": "in",
           "kind": {
             "kind": "timeZone",
             "none": {
@@ -13453,7 +13453,7 @@
         {
           "name": "strict",
           "shown": "strict",
-          "label": "refuse text that does not read",
+          "hint": "refuse text that does not read",
           "kind": {
             "kind": "flag"
           },
@@ -13474,7 +13474,7 @@
         {
           "name": "exact",
           "shown": "exact",
-          "label": "the whole text must match",
+          "hint": "the whole text must match",
           "kind": {
             "kind": "flag"
           },
@@ -13495,7 +13495,7 @@
         {
           "name": "cache",
           "shown": "cache",
-          "label": "remember what it converted",
+          "hint": "remember what it converted",
           "kind": {
             "kind": "flag"
           },
@@ -13516,7 +13516,7 @@
         {
           "name": "ambiguous",
           "shown": "ambiguous",
-          "label": "a clock read twice is",
+          "hint": "a clock read twice is",
           "kind": {
             "kind": "choice",
             "words": [
@@ -13567,7 +13567,7 @@
         {
           "name": "scale",
           "shown": "scale",
-          "label": "digits after the point",
+          "hint": "digits after the point",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -13597,7 +13597,7 @@
         {
           "name": "base",
           "shown": "base",
-          "label": "in base",
+          "hint": "in base",
           "kind": {
             "kind": "expression"
           },
@@ -13619,7 +13619,7 @@
         {
           "name": "dtype",
           "shown": "dtype",
-          "label": "as",
+          "hint": "as",
           "kind": {
             "kind": "dtype"
           },
@@ -13636,7 +13636,7 @@
         {
           "name": "strict",
           "shown": "strict",
-          "label": "refuse text that does not read",
+          "hint": "refuse text that does not read",
           "kind": {
             "kind": "flag"
           },
@@ -13680,7 +13680,7 @@
         {
           "name": "format",
           "shown": "format",
-          "label": "as formatted by",
+          "hint": "as formatted by",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -13698,7 +13698,7 @@
         {
           "name": "strict",
           "shown": "strict",
-          "label": "refuse text that does not read",
+          "hint": "refuse text that does not read",
           "kind": {
             "kind": "flag"
           },
@@ -13719,7 +13719,7 @@
         {
           "name": "cache",
           "shown": "cache",
-          "label": "remember what it converted",
+          "hint": "remember what it converted",
           "kind": {
             "kind": "flag"
           },
@@ -13774,7 +13774,7 @@
         {
           "name": "length",
           "shown": "length",
-          "label": "up to",
+          "hint": "up to",
           "kind": {
             "kind": "expression"
           },
@@ -13803,7 +13803,7 @@
         {
           "name": "names",
           "shown": "names",
-          "label": "fields to drop",
+          "hint": "fields to drop",
           "kind": {
             "kind": "field"
           },
@@ -13820,7 +13820,7 @@
         {
           "name": "strict",
           "shown": "strict",
-          "label": "refuse a name that is no field",
+          "hint": "refuse a name that is no field",
           "kind": {
             "kind": "flag"
           },
@@ -13853,7 +13853,7 @@
         {
           "name": "name",
           "shown": "name",
-          "label": "field",
+          "hint": "field",
           "kind": {
             "kind": "field"
           },
@@ -13870,7 +13870,7 @@
         {
           "name": "more_names",
           "shown": "more_names",
-          "label": "more fields",
+          "hint": "more fields",
           "kind": {
             "kind": "field"
           },
@@ -13910,7 +13910,7 @@
         {
           "name": "names",
           "shown": "names",
-          "label": "new names",
+          "hint": "new names",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -13951,7 +13951,7 @@
         {
           "name": "other",
           "shown": "other",
-          "label": "minus",
+          "hint": "minus",
           "kind": {
             "kind": "expression"
           },
@@ -13991,7 +13991,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "values",
+          "hint": "values",
           "kind": {
             "kind": "expression"
           },
@@ -14058,7 +14058,7 @@
         {
           "name": "k",
           "shown": "k",
-          "label": "values",
+          "hint": "values",
           "kind": {
             "kind": "expression"
           },
@@ -14092,7 +14092,7 @@
         {
           "name": "by",
           "shown": "by",
-          "label": "ranked by",
+          "hint": "ranked by",
           "kind": {
             "kind": "expression"
           },
@@ -14109,7 +14109,7 @@
         {
           "name": "k",
           "shown": "k",
-          "label": "values",
+          "hint": "values",
           "kind": {
             "kind": "expression"
           },
@@ -14131,7 +14131,7 @@
         {
           "name": "reverse",
           "shown": "reverse",
-          "label": "take the lowest keys instead",
+          "hint": "take the lowest keys instead",
           "kind": {
             "kind": "flag"
           },
@@ -14165,7 +14165,7 @@
         {
           "name": "other",
           "shown": "other",
-          "label": "divided by",
+          "hint": "divided by",
           "kind": {
             "kind": "expression"
           },
@@ -14194,7 +14194,7 @@
         {
           "name": "decimals",
           "shown": "decimals",
-          "label": "decimal places",
+          "hint": "decimal places",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -14229,7 +14229,7 @@
         {
           "name": "other",
           "shown": "other",
-          "label": "divided by",
+          "hint": "divided by",
           "kind": {
             "kind": "expression"
           },
@@ -14258,7 +14258,7 @@
         {
           "name": "maintain_order",
           "shown": "maintain_order",
-          "label": "keep the order",
+          "hint": "keep the order",
           "kind": {
             "kind": "flag"
           },
@@ -14313,7 +14313,7 @@
         {
           "name": "sort",
           "shown": "sort",
-          "label": "most often first",
+          "hint": "most often first",
           "kind": {
             "kind": "flag"
           },
@@ -14334,7 +14334,7 @@
         {
           "name": "parallel",
           "shown": "parallel",
-          "label": "in parallel",
+          "hint": "in parallel",
           "kind": {
             "kind": "flag"
           },
@@ -14355,7 +14355,7 @@
         {
           "name": "name",
           "shown": "name",
-          "label": "name of the count",
+          "hint": "name of the count",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -14373,7 +14373,7 @@
         {
           "name": "normalize",
           "shown": "normalize",
-          "label": "as a share of all",
+          "hint": "as a share of all",
           "kind": {
             "kind": "flag"
           },
@@ -14406,7 +14406,7 @@
         {
           "name": "ddof",
           "shown": "ddof",
-          "label": "count less",
+          "hint": "count less",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -14441,7 +14441,7 @@
         {
           "name": "y",
           "shown": "y",
-          "label": "times the logarithm of",
+          "hint": "times the logarithm of",
           "kind": {
             "kind": "expression"
           },
@@ -14458,7 +14458,7 @@
         {
           "name": "base",
           "shown": "base",
-          "label": "to the base",
+          "hint": "to the base",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -14493,7 +14493,7 @@
         {
           "name": "other",
           "shown": "other",
-          "label": "exclusive or",
+          "hint": "exclusive or",
           "kind": {
             "kind": "expression"
           },
@@ -14522,7 +14522,7 @@
         {
           "name": "k",
           "shown": "k",
-          "label": "rows",
+          "hint": "rows",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -14540,7 +14540,7 @@
         {
           "name": "by",
           "shown": "by",
-          "label": "ranked by",
+          "hint": "ranked by",
           "kind": {
             "kind": "expression"
           },
@@ -14560,7 +14560,7 @@
         {
           "name": "reverse",
           "shown": "reverse",
-          "label": "take the highest keys instead",
+          "hint": "take the highest keys instead",
           "kind": {
             "kind": "flag"
           },
@@ -14594,7 +14594,7 @@
         {
           "name": "dtypes",
           "shown": "dtypes",
-          "label": "columns and their dtypes",
+          "hint": "columns and their dtypes",
           "kind": {
             "kind": "pairs",
             "key": {
@@ -14620,7 +14620,7 @@
         {
           "name": "strict",
           "shown": "strict",
-          "label": "refuse a value that does not convert",
+          "hint": "refuse a value that does not convert",
           "kind": {
             "kind": "flag"
           },
@@ -14653,7 +14653,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "rows of empty values",
+          "hint": "rows of empty values",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -14699,7 +14699,7 @@
         {
           "name": "columns",
           "shown": "columns",
-          "label": "columns",
+          "hint": "columns",
           "kind": {
             "kind": "column"
           },
@@ -14716,7 +14716,7 @@
         {
           "name": "strict",
           "shown": "strict",
-          "label": "fail on unknown column",
+          "hint": "fail on unknown column",
           "kind": {
             "kind": "flag"
           },
@@ -14749,7 +14749,7 @@
         {
           "name": "subset",
           "shown": "subset",
-          "label": "columns looked at",
+          "hint": "columns looked at",
           "kind": {
             "kind": "column"
           },
@@ -14778,7 +14778,7 @@
         {
           "name": "subset",
           "shown": "subset",
-          "label": "columns looked at",
+          "hint": "columns looked at",
           "kind": {
             "kind": "column"
           },
@@ -14807,7 +14807,7 @@
         {
           "name": "columns",
           "shown": "columns",
-          "label": "columns",
+          "hint": "columns",
           "kind": {
             "kind": "column"
           },
@@ -14824,7 +14824,7 @@
         {
           "name": "more_columns",
           "shown": "more_columns",
-          "label": "more columns",
+          "hint": "more columns",
           "kind": {
             "kind": "column"
           },
@@ -14841,7 +14841,7 @@
         {
           "name": "empty_as_null",
           "shown": "empty_as_null",
-          "label": "an empty list or array gives a null",
+          "hint": "an empty list or array gives a null",
           "kind": {
             "kind": "flag"
           },
@@ -14862,7 +14862,7 @@
         {
           "name": "keep_nulls",
           "shown": "keep_nulls",
-          "label": "a null list or array gives a null",
+          "hint": "a null list or array gives a null",
           "kind": {
             "kind": "flag"
           },
@@ -14895,7 +14895,7 @@
         {
           "name": "value",
           "shown": "value",
-          "label": "replace NaN with",
+          "hint": "replace NaN with",
           "kind": {
             "kind": "value",
             "type": "any"
@@ -14925,7 +14925,7 @@
         {
           "name": "value",
           "shown": "value",
-          "label": "with",
+          "hint": "with",
           "kind": {
             "kind": "expression"
           },
@@ -14945,7 +14945,7 @@
         {
           "name": "strategy",
           "shown": "strategy",
-          "label": "or by",
+          "hint": "or by",
           "kind": {
             "kind": "choice",
             "words": [
@@ -14992,7 +14992,7 @@
         {
           "name": "limit",
           "shown": "limit",
-          "label": "at most this many in a row",
+          "hint": "at most this many in a row",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -15010,7 +15010,7 @@
         {
           "name": "matches_supertype",
           "shown": "matches_supertype",
-          "label": "fill every kind of number",
+          "hint": "fill every kind of number",
           "kind": {
             "kind": "flag"
           },
@@ -15043,7 +15043,7 @@
         {
           "name": "predicates",
           "shown": "predicates",
-          "label": "conditions",
+          "hint": "conditions",
           "kind": {
             "kind": "expression"
           },
@@ -15063,7 +15063,7 @@
         {
           "name": "constraints",
           "shown": "constraints",
-          "label": "columns equal to",
+          "hint": "columns equal to",
           "kind": {
             "kind": "pairs",
             "key": {
@@ -15110,7 +15110,7 @@
         {
           "name": "indices",
           "shown": "indices",
-          "label": "places",
+          "hint": "places",
           "kind": {
             "kind": "expression"
           },
@@ -15130,7 +15130,7 @@
         {
           "name": "null_on_oob",
           "shown": "null_on_oob",
-          "label": "empty past the end",
+          "hint": "empty past the end",
           "kind": {
             "kind": "flag"
           },
@@ -15163,7 +15163,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "every",
+          "hint": "every",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -15181,7 +15181,7 @@
         {
           "name": "offset",
           "shown": "offset",
-          "label": "start at",
+          "hint": "start at",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -15216,7 +15216,7 @@
         {
           "name": "by",
           "shown": "by",
-          "label": "group by",
+          "hint": "group by",
           "kind": {
             "kind": "expression"
           },
@@ -15236,7 +15236,7 @@
         {
           "name": "maintain_order",
           "shown": "maintain_order",
-          "label": "keep the order of the groups",
+          "hint": "keep the order of the groups",
           "kind": {
             "kind": "flag"
           },
@@ -15257,7 +15257,7 @@
         {
           "name": "named_by",
           "shown": "named_by",
-          "label": "named keys",
+          "hint": "named keys",
           "kind": {
             "kind": "pairs",
             "key": {
@@ -15296,7 +15296,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "rows",
+          "hint": "rows",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -15331,7 +15331,7 @@
         {
           "name": "other",
           "shown": "other",
-          "label": "other table",
+          "hint": "other table",
           "kind": {
             "kind": "table"
           },
@@ -15348,7 +15348,7 @@
         {
           "name": "on",
           "shown": "on",
-          "label": "key",
+          "hint": "key",
           "kind": {
             "kind": "expression"
           },
@@ -15368,7 +15368,7 @@
         {
           "name": "how",
           "shown": "how",
-          "label": "kind of join",
+          "hint": "kind of join",
           "kind": {
             "kind": "choice",
             "words": [
@@ -15419,7 +15419,7 @@
         {
           "name": "left_on",
           "shown": "left_on",
-          "label": "left key",
+          "hint": "left key",
           "kind": {
             "kind": "expression"
           },
@@ -15439,7 +15439,7 @@
         {
           "name": "right_on",
           "shown": "right_on",
-          "label": "right key",
+          "hint": "right key",
           "kind": {
             "kind": "expression"
           },
@@ -15459,7 +15459,7 @@
         {
           "name": "suffix",
           "shown": "suffix",
-          "label": "suffix for repeated names",
+          "hint": "suffix for repeated names",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -15482,7 +15482,7 @@
         {
           "name": "validate",
           "shown": "validate",
-          "label": "keys must be",
+          "hint": "keys must be",
           "kind": {
             "kind": "choice",
             "words": [
@@ -15521,7 +15521,7 @@
         {
           "name": "nulls_equal",
           "shown": "nulls_equal",
-          "label": "empty keys match",
+          "hint": "empty keys match",
           "kind": {
             "kind": "flag"
           },
@@ -15542,7 +15542,7 @@
         {
           "name": "coalesce",
           "shown": "coalesce",
-          "label": "merge key columns",
+          "hint": "merge key columns",
           "kind": {
             "kind": "flag"
           },
@@ -15559,7 +15559,7 @@
         {
           "name": "maintain_order",
           "shown": "maintain_order",
-          "label": "keep the order of",
+          "hint": "keep the order of",
           "kind": {
             "kind": "choice",
             "words": [
@@ -15598,7 +15598,7 @@
         {
           "name": "build_side",
           "shown": "build_side",
-          "label": "lookup built from",
+          "hint": "lookup built from",
           "kind": {
             "kind": "choice",
             "words": [
@@ -15641,7 +15641,7 @@
         {
           "name": "allow_parallel",
           "shown": "allow_parallel",
-          "label": "allow parallel work",
+          "hint": "allow parallel work",
           "kind": {
             "kind": "flag"
           },
@@ -15662,7 +15662,7 @@
         {
           "name": "force_parallel",
           "shown": "force_parallel",
-          "label": "force parallel work",
+          "hint": "force parallel work",
           "kind": {
             "kind": "flag"
           },
@@ -15706,7 +15706,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "rows",
+          "hint": "rows",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -15796,7 +15796,7 @@
         {
           "name": "on",
           "shown": "on",
-          "label": "columns to spread",
+          "hint": "columns to spread",
           "kind": {
             "kind": "column"
           },
@@ -15813,7 +15813,7 @@
         {
           "name": "on_columns",
           "shown": "on_columns",
-          "label": "values to spread",
+          "hint": "values to spread",
           "kind": {
             "kind": "table"
           },
@@ -15830,7 +15830,7 @@
         {
           "name": "index",
           "shown": "index",
-          "label": "rows kept",
+          "hint": "rows kept",
           "kind": {
             "kind": "column"
           },
@@ -15847,7 +15847,7 @@
         {
           "name": "values",
           "shown": "values",
-          "label": "values filled in",
+          "hint": "values filled in",
           "kind": {
             "kind": "column"
           },
@@ -15864,7 +15864,7 @@
         {
           "name": "aggregate_function",
           "shown": "aggregate_function",
-          "label": "repeats combined by",
+          "hint": "repeats combined by",
           "kind": {
             "kind": "expression"
           },
@@ -15884,7 +15884,7 @@
         {
           "name": "maintain_order",
           "shown": "maintain_order",
-          "label": "keep the order",
+          "hint": "keep the order",
           "kind": {
             "kind": "flag"
           },
@@ -15905,7 +15905,7 @@
         {
           "name": "separator",
           "shown": "separator",
-          "label": "separator",
+          "hint": "separator",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -15928,7 +15928,7 @@
         {
           "name": "column_naming",
           "shown": "column_naming",
-          "label": "column names",
+          "hint": "column names",
           "kind": {
             "kind": "choice",
             "words": [
@@ -15971,7 +15971,7 @@
         {
           "name": "quantile",
           "shown": "quantile",
-          "label": "share, from 0 to 1",
+          "hint": "share, from 0 to 1",
           "kind": {
             "kind": "expression"
           },
@@ -15991,7 +15991,7 @@
         {
           "name": "interpolation",
           "shown": "interpolation",
-          "label": "between two values",
+          "hint": "between two values",
           "kind": {
             "kind": "choice",
             "words": [
@@ -16050,7 +16050,7 @@
         {
           "name": "predicates",
           "shown": "predicates",
-          "label": "conditions",
+          "hint": "conditions",
           "kind": {
             "kind": "expression"
           },
@@ -16070,7 +16070,7 @@
         {
           "name": "constraints",
           "shown": "constraints",
-          "label": "columns equal to",
+          "hint": "columns equal to",
           "kind": {
             "kind": "pairs",
             "key": {
@@ -16106,7 +16106,7 @@
         {
           "name": "mapping",
           "shown": "mapping",
-          "label": "new names",
+          "hint": "new names",
           "kind": {
             "kind": "pairs",
             "key": {
@@ -16131,7 +16131,7 @@
         {
           "name": "strict",
           "shown": "strict",
-          "label": "fail on unknown column",
+          "hint": "fail on unknown column",
           "kind": {
             "kind": "flag"
           },
@@ -16175,7 +16175,7 @@
         {
           "name": "exprs",
           "shown": "exprs",
-          "label": "columns",
+          "hint": "columns",
           "kind": {
             "kind": "expression"
           },
@@ -16195,7 +16195,7 @@
         {
           "name": "named_exprs",
           "shown": "named_exprs",
-          "label": "new columns",
+          "hint": "new columns",
           "kind": {
             "kind": "pairs",
             "key": {
@@ -16234,7 +16234,7 @@
         {
           "name": "exprs",
           "shown": "exprs",
-          "label": "columns",
+          "hint": "columns",
           "kind": {
             "kind": "expression"
           },
@@ -16254,7 +16254,7 @@
         {
           "name": "named_exprs",
           "shown": "named_exprs",
-          "label": "new columns",
+          "hint": "new columns",
           "kind": {
             "kind": "pairs",
             "key": {
@@ -16293,7 +16293,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "rows",
+          "hint": "rows",
           "kind": {
             "kind": "expression"
           },
@@ -16318,7 +16318,7 @@
         {
           "name": "fill_value",
           "shown": "fill_value",
-          "label": "fill with",
+          "hint": "fill with",
           "kind": {
             "kind": "expression"
           },
@@ -16350,7 +16350,7 @@
         {
           "name": "offset",
           "shown": "offset",
-          "label": "start at",
+          "hint": "start at",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -16368,7 +16368,7 @@
         {
           "name": "length",
           "shown": "length",
-          "label": "rows",
+          "hint": "rows",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -16398,7 +16398,7 @@
         {
           "name": "by",
           "shown": "by",
-          "label": "sort by",
+          "hint": "sort by",
           "kind": {
             "kind": "expression"
           },
@@ -16418,7 +16418,7 @@
         {
           "name": "more_by",
           "shown": "more_by",
-          "label": "then by",
+          "hint": "then by",
           "kind": {
             "kind": "expression"
           },
@@ -16438,7 +16438,7 @@
         {
           "name": "descending",
           "shown": "descending",
-          "label": "descending",
+          "hint": "descending",
           "kind": {
             "kind": "flag"
           },
@@ -16460,7 +16460,7 @@
         {
           "name": "nulls_last",
           "shown": "nulls_last",
-          "label": "empty values last",
+          "hint": "empty values last",
           "kind": {
             "kind": "flag"
           },
@@ -16482,7 +16482,7 @@
         {
           "name": "maintain_order",
           "shown": "maintain_order",
-          "label": "keep the order of ties",
+          "hint": "keep the order of ties",
           "kind": {
             "kind": "flag"
           },
@@ -16503,7 +16503,7 @@
         {
           "name": "multithreaded",
           "shown": "multithreaded",
-          "label": "use many threads",
+          "hint": "use many threads",
           "kind": {
             "kind": "flag"
           },
@@ -16536,7 +16536,7 @@
         {
           "name": "ddof",
           "shown": "ddof",
-          "label": "count less",
+          "hint": "count less",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -16582,7 +16582,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "rows",
+          "hint": "rows",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -16617,7 +16617,7 @@
         {
           "name": "k",
           "shown": "k",
-          "label": "rows",
+          "hint": "rows",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -16635,7 +16635,7 @@
         {
           "name": "by",
           "shown": "by",
-          "label": "ranked by",
+          "hint": "ranked by",
           "kind": {
             "kind": "expression"
           },
@@ -16655,7 +16655,7 @@
         {
           "name": "reverse",
           "shown": "reverse",
-          "label": "take the lowest keys instead",
+          "hint": "take the lowest keys instead",
           "kind": {
             "kind": "flag"
           },
@@ -16689,7 +16689,7 @@
         {
           "name": "subset",
           "shown": "subset",
-          "label": "compared by",
+          "hint": "compared by",
           "kind": {
             "kind": "expression"
           },
@@ -16709,7 +16709,7 @@
         {
           "name": "keep",
           "shown": "keep",
-          "label": "keep",
+          "hint": "keep",
           "kind": {
             "kind": "choice",
             "words": [
@@ -16748,7 +16748,7 @@
         {
           "name": "maintain_order",
           "shown": "maintain_order",
-          "label": "keep the order",
+          "hint": "keep the order",
           "kind": {
             "kind": "flag"
           },
@@ -16781,7 +16781,7 @@
         {
           "name": "columns",
           "shown": "columns",
-          "label": "columns",
+          "hint": "columns",
           "kind": {
             "kind": "column"
           },
@@ -16798,7 +16798,7 @@
         {
           "name": "more_columns",
           "shown": "more_columns",
-          "label": "more columns",
+          "hint": "more columns",
           "kind": {
             "kind": "column"
           },
@@ -16815,7 +16815,7 @@
         {
           "name": "separator",
           "shown": "separator",
-          "label": "between the column and the field",
+          "hint": "between the column and the field",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -16845,7 +16845,7 @@
         {
           "name": "on",
           "shown": "on",
-          "label": "columns to turn into rows",
+          "hint": "columns to turn into rows",
           "kind": {
             "kind": "column"
           },
@@ -16862,7 +16862,7 @@
         {
           "name": "index",
           "shown": "index",
-          "label": "columns to keep",
+          "hint": "columns to keep",
           "kind": {
             "kind": "column"
           },
@@ -16879,7 +16879,7 @@
         {
           "name": "variable_name",
           "shown": "variable_name",
-          "label": "name of the column of names",
+          "hint": "name of the column of names",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -16897,7 +16897,7 @@
         {
           "name": "value_name",
           "shown": "value_name",
-          "label": "name of the column of values",
+          "hint": "name of the column of values",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -16927,7 +16927,7 @@
         {
           "name": "ddof",
           "shown": "ddof",
-          "label": "count less",
+          "hint": "count less",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -16962,7 +16962,7 @@
         {
           "name": "exprs",
           "shown": "exprs",
-          "label": "columns",
+          "hint": "columns",
           "kind": {
             "kind": "expression"
           },
@@ -16982,7 +16982,7 @@
         {
           "name": "named_exprs",
           "shown": "named_exprs",
-          "label": "new columns",
+          "hint": "new columns",
           "kind": {
             "kind": "pairs",
             "key": {
@@ -17021,7 +17021,7 @@
         {
           "name": "exprs",
           "shown": "exprs",
-          "label": "columns",
+          "hint": "columns",
           "kind": {
             "kind": "expression"
           },
@@ -17041,7 +17041,7 @@
         {
           "name": "named_exprs",
           "shown": "named_exprs",
-          "label": "new columns",
+          "hint": "new columns",
           "kind": {
             "kind": "pairs",
             "key": {
@@ -17080,7 +17080,7 @@
         {
           "name": "name",
           "shown": "name",
-          "label": "name of the count",
+          "hint": "name of the count",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -17103,7 +17103,7 @@
         {
           "name": "offset",
           "shown": "offset",
-          "label": "start counting at",
+          "hint": "start counting at",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -17138,7 +17138,7 @@
         {
           "name": "aggs",
           "shown": "aggs",
-          "label": "values for each group",
+          "hint": "values for each group",
           "kind": {
             "kind": "expression"
           },
@@ -17158,7 +17158,7 @@
         {
           "name": "named_aggs",
           "shown": "named_aggs",
-          "label": "named values for each group",
+          "hint": "named values for each group",
           "kind": {
             "kind": "pairs",
             "key": {
@@ -17208,7 +17208,7 @@
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "label": "skip empty values",
+          "hint": "skip empty values",
           "kind": {
             "kind": "flag"
           },
@@ -17241,7 +17241,7 @@
         {
           "name": "predicates",
           "shown": "predicates",
-          "label": "conditions on the group",
+          "hint": "conditions on the group",
           "kind": {
             "kind": "expression"
           },
@@ -17273,7 +17273,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "rows of each group",
+          "hint": "rows of each group",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -17308,7 +17308,7 @@
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "label": "skip empty values",
+          "hint": "skip empty values",
           "kind": {
             "kind": "flag"
           },
@@ -17341,7 +17341,7 @@
         {
           "name": "name",
           "shown": "name",
-          "label": "name of the count",
+          "hint": "name of the count",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -17426,7 +17426,7 @@
         {
           "name": "quantile",
           "shown": "quantile",
-          "label": "share from 0 to 1",
+          "hint": "share from 0 to 1",
           "kind": {
             "kind": "value",
             "type": "float"
@@ -17444,7 +17444,7 @@
         {
           "name": "interpolation",
           "shown": "interpolation",
-          "label": "between two values",
+          "hint": "between two values",
           "kind": {
             "kind": "choice",
             "words": [
@@ -17514,7 +17514,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "rows of each group",
+          "hint": "rows of each group",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -17549,7 +17549,7 @@
         {
           "name": "statement",
           "shown": "statement",
-          "label": "value when none holds",
+          "hint": "value when none holds",
           "kind": {
             "kind": "expression"
           },
@@ -17581,7 +17581,7 @@
         {
           "name": "predicates",
           "shown": "predicates",
-          "label": "conditions",
+          "hint": "conditions",
           "kind": {
             "kind": "expression"
           },
@@ -17601,7 +17601,7 @@
         {
           "name": "constraints",
           "shown": "constraints",
-          "label": "columns equal to",
+          "hint": "columns equal to",
           "kind": {
             "kind": "pairs",
             "key": {
@@ -17637,7 +17637,7 @@
         {
           "name": "statement",
           "shown": "statement",
-          "label": "value when it holds",
+          "hint": "value when it holds",
           "kind": {
             "kind": "expression"
           },
@@ -17669,7 +17669,7 @@
         {
           "name": "exprs",
           "shown": "exprs",
-          "label": "values",
+          "hint": "values",
           "kind": {
             "kind": "expression"
           },
@@ -17698,7 +17698,7 @@
         {
           "name": "exprs",
           "shown": "exprs",
-          "label": "values",
+          "hint": "values",
           "kind": {
             "kind": "expression"
           },
@@ -17727,7 +17727,7 @@
         {
           "name": "y",
           "shown": "y",
-          "label": "up",
+          "hint": "up",
           "kind": {
             "kind": "expression"
           },
@@ -17744,7 +17744,7 @@
         {
           "name": "x",
           "shown": "x",
-          "label": "across",
+          "hint": "across",
           "kind": {
             "kind": "expression"
           },
@@ -17773,7 +17773,7 @@
         {
           "name": "exprs",
           "shown": "exprs",
-          "label": "ordered by",
+          "hint": "ordered by",
           "kind": {
             "kind": "expression"
           },
@@ -17790,7 +17790,7 @@
         {
           "name": "more_exprs",
           "shown": "more_exprs",
-          "label": "then by",
+          "hint": "then by",
           "kind": {
             "kind": "expression"
           },
@@ -17807,7 +17807,7 @@
         {
           "name": "descending",
           "shown": "descending",
-          "label": "largest first",
+          "hint": "largest first",
           "kind": {
             "kind": "flag"
           },
@@ -17829,7 +17829,7 @@
         {
           "name": "nulls_last",
           "shown": "nulls_last",
-          "label": "empty values last",
+          "hint": "empty values last",
           "kind": {
             "kind": "flag"
           },
@@ -17851,7 +17851,7 @@
         {
           "name": "multithreaded",
           "shown": "multithreaded",
-          "label": "on several threads",
+          "hint": "on several threads",
           "kind": {
             "kind": "flag"
           },
@@ -17872,7 +17872,7 @@
         {
           "name": "maintain_order",
           "shown": "maintain_order",
-          "label": "equal values keep their order",
+          "hint": "equal values keep their order",
           "kind": {
             "kind": "flag"
           },
@@ -17905,7 +17905,7 @@
         {
           "name": "condition",
           "shown": "condition",
-          "label": "condition",
+          "hint": "condition",
           "kind": {
             "kind": "expression"
           },
@@ -17922,7 +17922,7 @@
         {
           "name": "eager",
           "shown": "eager",
-          "label": "as a series",
+          "hint": "as a series",
           "kind": {
             "kind": "flag"
           },
@@ -17955,7 +17955,7 @@
         {
           "name": "start",
           "shown": "start",
-          "label": "from",
+          "hint": "from",
           "kind": {
             "kind": "expression"
           },
@@ -17972,7 +17972,7 @@
         {
           "name": "end",
           "shown": "end",
-          "label": "up to",
+          "hint": "up to",
           "kind": {
             "kind": "expression"
           },
@@ -17989,7 +17989,7 @@
         {
           "name": "week_mask",
           "shown": "week_mask",
-          "label": "days that count, Monday first",
+          "hint": "days that count, Monday first",
           "kind": {
             "kind": "flag"
           },
@@ -18006,7 +18006,7 @@
         {
           "name": "holidays",
           "shown": "holidays",
-          "label": "days that do not count",
+          "hint": "days that do not count",
           "kind": {
             "kind": "expression"
           },
@@ -18035,7 +18035,7 @@
         {
           "name": "exprs",
           "shown": "exprs",
-          "label": "first value",
+          "hint": "first value",
           "kind": {
             "kind": "expression"
           },
@@ -18052,7 +18052,7 @@
         {
           "name": "more_exprs",
           "shown": "more_exprs",
-          "label": "other values",
+          "hint": "other values",
           "kind": {
             "kind": "expression"
           },
@@ -18069,7 +18069,7 @@
         {
           "name": "eager",
           "shown": "eager",
-          "label": "as a series",
+          "hint": "as a series",
           "kind": {
             "kind": "flag"
           },
@@ -18102,7 +18102,7 @@
         {
           "name": "name",
           "shown": "name",
-          "label": "column",
+          "hint": "column",
           "kind": {
             "kind": "column"
           },
@@ -18119,7 +18119,7 @@
         {
           "name": "more_names",
           "shown": "more_names",
-          "label": "more columns",
+          "hint": "more columns",
           "kind": {
             "kind": "column"
           },
@@ -18148,7 +18148,7 @@
         {
           "name": "exprs",
           "shown": "exprs",
-          "label": "first value",
+          "hint": "first value",
           "kind": {
             "kind": "expression"
           },
@@ -18165,7 +18165,7 @@
         {
           "name": "more_exprs",
           "shown": "more_exprs",
-          "label": "other values",
+          "hint": "other values",
           "kind": {
             "kind": "expression"
           },
@@ -18194,7 +18194,7 @@
         {
           "name": "exprs",
           "shown": "exprs",
-          "label": "first value",
+          "hint": "first value",
           "kind": {
             "kind": "expression"
           },
@@ -18211,7 +18211,7 @@
         {
           "name": "more_exprs",
           "shown": "more_exprs",
-          "label": "other values",
+          "hint": "other values",
           "kind": {
             "kind": "expression"
           },
@@ -18240,7 +18240,7 @@
         {
           "name": "exprs",
           "shown": "exprs",
-          "label": "first value",
+          "hint": "first value",
           "kind": {
             "kind": "expression"
           },
@@ -18257,7 +18257,7 @@
         {
           "name": "more_exprs",
           "shown": "more_exprs",
-          "label": "other values",
+          "hint": "other values",
           "kind": {
             "kind": "expression"
           },
@@ -18274,7 +18274,7 @@
         {
           "name": "separator",
           "shown": "separator",
-          "label": "between them",
+          "hint": "between them",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -18297,7 +18297,7 @@
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "label": "skip missing values",
+          "hint": "skip missing values",
           "kind": {
             "kind": "flag"
           },
@@ -18330,7 +18330,7 @@
         {
           "name": "a",
           "shown": "a",
-          "label": "first values",
+          "hint": "first values",
           "kind": {
             "kind": "expression"
           },
@@ -18347,7 +18347,7 @@
         {
           "name": "b",
           "shown": "b",
-          "label": "second values",
+          "hint": "second values",
           "kind": {
             "kind": "expression"
           },
@@ -18364,7 +18364,7 @@
         {
           "name": "method",
           "shown": "method",
-          "label": "of",
+          "hint": "of",
           "kind": {
             "kind": "choice",
             "words": [
@@ -18395,7 +18395,7 @@
         {
           "name": "propagate_nans",
           "shown": "propagate_nans",
-          "label": "keep not-a-number values",
+          "hint": "keep not-a-number values",
           "kind": {
             "kind": "flag"
           },
@@ -18416,7 +18416,7 @@
         {
           "name": "eager",
           "shown": "eager",
-          "label": "as a series",
+          "hint": "as a series",
           "kind": {
             "kind": "flag"
           },
@@ -18449,7 +18449,7 @@
         {
           "name": "a",
           "shown": "a",
-          "label": "first values",
+          "hint": "first values",
           "kind": {
             "kind": "expression"
           },
@@ -18466,7 +18466,7 @@
         {
           "name": "b",
           "shown": "b",
-          "label": "second values",
+          "hint": "second values",
           "kind": {
             "kind": "expression"
           },
@@ -18483,7 +18483,7 @@
         {
           "name": "ddof",
           "shown": "ddof",
-          "label": "count less",
+          "hint": "count less",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -18506,7 +18506,7 @@
         {
           "name": "eager",
           "shown": "eager",
-          "label": "as a series",
+          "hint": "as a series",
           "kind": {
             "kind": "flag"
           },
@@ -18539,7 +18539,7 @@
         {
           "name": "exprs",
           "shown": "exprs",
-          "label": "values",
+          "hint": "values",
           "kind": {
             "kind": "expression"
           },
@@ -18568,7 +18568,7 @@
         {
           "name": "year",
           "shown": "year",
-          "label": "year",
+          "hint": "year",
           "kind": {
             "kind": "expression"
           },
@@ -18585,7 +18585,7 @@
         {
           "name": "month",
           "shown": "month",
-          "label": "month",
+          "hint": "month",
           "kind": {
             "kind": "expression"
           },
@@ -18602,7 +18602,7 @@
         {
           "name": "day",
           "shown": "day",
-          "label": "day",
+          "hint": "day",
           "kind": {
             "kind": "expression"
           },
@@ -18631,7 +18631,7 @@
         {
           "name": "start",
           "shown": "start",
-          "label": "from",
+          "hint": "from",
           "kind": {
             "kind": "expression"
           },
@@ -18648,7 +18648,7 @@
         {
           "name": "end",
           "shown": "end",
-          "label": "to",
+          "hint": "to",
           "kind": {
             "kind": "expression"
           },
@@ -18665,7 +18665,7 @@
         {
           "name": "interval",
           "shown": "interval",
-          "label": "every",
+          "hint": "every",
           "kind": {
             "kind": "duration"
           },
@@ -18687,7 +18687,7 @@
         {
           "name": "closed",
           "shown": "closed",
-          "label": "ends included",
+          "hint": "ends included",
           "kind": {
             "kind": "choice",
             "words": [
@@ -18726,7 +18726,7 @@
         {
           "name": "eager",
           "shown": "eager",
-          "label": "as a series",
+          "hint": "as a series",
           "kind": {
             "kind": "flag"
           },
@@ -18759,7 +18759,7 @@
         {
           "name": "year",
           "shown": "year",
-          "label": "year",
+          "hint": "year",
           "kind": {
             "kind": "expression"
           },
@@ -18776,7 +18776,7 @@
         {
           "name": "month",
           "shown": "month",
-          "label": "month",
+          "hint": "month",
           "kind": {
             "kind": "expression"
           },
@@ -18793,7 +18793,7 @@
         {
           "name": "day",
           "shown": "day",
-          "label": "day",
+          "hint": "day",
           "kind": {
             "kind": "expression"
           },
@@ -18810,7 +18810,7 @@
         {
           "name": "hour",
           "shown": "hour",
-          "label": "hour",
+          "hint": "hour",
           "kind": {
             "kind": "expression"
           },
@@ -18827,7 +18827,7 @@
         {
           "name": "minute",
           "shown": "minute",
-          "label": "minute",
+          "hint": "minute",
           "kind": {
             "kind": "expression"
           },
@@ -18844,7 +18844,7 @@
         {
           "name": "second",
           "shown": "second",
-          "label": "second",
+          "hint": "second",
           "kind": {
             "kind": "expression"
           },
@@ -18861,7 +18861,7 @@
         {
           "name": "microsecond",
           "shown": "microsecond",
-          "label": "microsecond",
+          "hint": "microsecond",
           "kind": {
             "kind": "expression"
           },
@@ -18878,7 +18878,7 @@
         {
           "name": "time_unit",
           "shown": "time_unit",
-          "label": "unit",
+          "hint": "unit",
           "kind": {
             "kind": "choice",
             "words": [
@@ -18913,7 +18913,7 @@
         {
           "name": "time_zone",
           "shown": "time_zone",
-          "label": "in",
+          "hint": "in",
           "kind": {
             "kind": "timeZone",
             "none": {
@@ -18934,7 +18934,7 @@
         {
           "name": "ambiguous",
           "shown": "ambiguous",
-          "label": "a clock read twice is",
+          "hint": "a clock read twice is",
           "kind": {
             "kind": "choice",
             "words": [
@@ -18985,7 +18985,7 @@
         {
           "name": "start",
           "shown": "start",
-          "label": "from",
+          "hint": "from",
           "kind": {
             "kind": "expression"
           },
@@ -19002,7 +19002,7 @@
         {
           "name": "end",
           "shown": "end",
-          "label": "to",
+          "hint": "to",
           "kind": {
             "kind": "expression"
           },
@@ -19019,7 +19019,7 @@
         {
           "name": "interval",
           "shown": "interval",
-          "label": "every",
+          "hint": "every",
           "kind": {
             "kind": "duration"
           },
@@ -19041,7 +19041,7 @@
         {
           "name": "closed",
           "shown": "closed",
-          "label": "ends included",
+          "hint": "ends included",
           "kind": {
             "kind": "choice",
             "words": [
@@ -19080,7 +19080,7 @@
         {
           "name": "time_unit",
           "shown": "time_unit",
-          "label": "unit",
+          "hint": "unit",
           "kind": {
             "kind": "choice",
             "words": [
@@ -19111,7 +19111,7 @@
         {
           "name": "time_zone",
           "shown": "time_zone",
-          "label": "in",
+          "hint": "in",
           "kind": {
             "kind": "timeZone",
             "none": {
@@ -19132,7 +19132,7 @@
         {
           "name": "eager",
           "shown": "eager",
-          "label": "as a series",
+          "hint": "as a series",
           "kind": {
             "kind": "flag"
           },
@@ -19165,7 +19165,7 @@
         {
           "name": "weeks",
           "shown": "weeks",
-          "label": "weeks",
+          "hint": "weeks",
           "kind": {
             "kind": "expression"
           },
@@ -19182,7 +19182,7 @@
         {
           "name": "days",
           "shown": "days",
-          "label": "days",
+          "hint": "days",
           "kind": {
             "kind": "expression"
           },
@@ -19199,7 +19199,7 @@
         {
           "name": "hours",
           "shown": "hours",
-          "label": "hours",
+          "hint": "hours",
           "kind": {
             "kind": "expression"
           },
@@ -19216,7 +19216,7 @@
         {
           "name": "minutes",
           "shown": "minutes",
-          "label": "minutes",
+          "hint": "minutes",
           "kind": {
             "kind": "expression"
           },
@@ -19233,7 +19233,7 @@
         {
           "name": "seconds",
           "shown": "seconds",
-          "label": "seconds",
+          "hint": "seconds",
           "kind": {
             "kind": "expression"
           },
@@ -19250,7 +19250,7 @@
         {
           "name": "milliseconds",
           "shown": "milliseconds",
-          "label": "milliseconds",
+          "hint": "milliseconds",
           "kind": {
             "kind": "expression"
           },
@@ -19267,7 +19267,7 @@
         {
           "name": "microseconds",
           "shown": "microseconds",
-          "label": "microseconds",
+          "hint": "microseconds",
           "kind": {
             "kind": "expression"
           },
@@ -19284,7 +19284,7 @@
         {
           "name": "nanoseconds",
           "shown": "nanoseconds",
-          "label": "nanoseconds",
+          "hint": "nanoseconds",
           "kind": {
             "kind": "expression"
           },
@@ -19301,7 +19301,7 @@
         {
           "name": "time_unit",
           "shown": "time_unit",
-          "label": "unit",
+          "hint": "unit",
           "kind": {
             "kind": "choice",
             "words": [
@@ -19355,7 +19355,7 @@
         {
           "name": "columns",
           "shown": "columns",
-          "label": "columns",
+          "hint": "columns",
           "kind": {
             "kind": "column"
           },
@@ -19384,7 +19384,7 @@
         {
           "name": "f_string",
           "shown": "f_string",
-          "label": "template",
+          "hint": "template",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -19402,7 +19402,7 @@
         {
           "name": "args",
           "shown": "args",
-          "label": "values",
+          "hint": "values",
           "kind": {
             "kind": "expression"
           },
@@ -19431,7 +19431,7 @@
         {
           "name": "column",
           "shown": "column",
-          "label": "count",
+          "hint": "count",
           "kind": {
             "kind": "expression"
           },
@@ -19448,7 +19448,7 @@
         {
           "name": "time_unit",
           "shown": "time_unit",
-          "label": "unit",
+          "hint": "unit",
           "kind": {
             "kind": "choice",
             "words": [
@@ -19503,7 +19503,7 @@
         {
           "name": "start",
           "shown": "start",
-          "label": "from",
+          "hint": "from",
           "kind": {
             "kind": "expression"
           },
@@ -19525,7 +19525,7 @@
         {
           "name": "end",
           "shown": "end",
-          "label": "up to",
+          "hint": "up to",
           "kind": {
             "kind": "expression"
           },
@@ -19542,7 +19542,7 @@
         {
           "name": "step",
           "shown": "step",
-          "label": "step",
+          "hint": "step",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -19565,7 +19565,7 @@
         {
           "name": "dtype",
           "shown": "dtype",
-          "label": "as dtype",
+          "hint": "as dtype",
           "kind": {
             "kind": "dtype"
           },
@@ -19582,7 +19582,7 @@
         {
           "name": "eager",
           "shown": "eager",
-          "label": "as a series",
+          "hint": "as a series",
           "kind": {
             "kind": "flag"
           },
@@ -19615,7 +19615,7 @@
         {
           "name": "columns",
           "shown": "columns",
-          "label": "columns",
+          "hint": "columns",
           "kind": {
             "kind": "column"
           },
@@ -19655,7 +19655,7 @@
         {
           "name": "start",
           "shown": "start",
-          "label": "from",
+          "hint": "from",
           "kind": {
             "kind": "expression"
           },
@@ -19672,7 +19672,7 @@
         {
           "name": "end",
           "shown": "end",
-          "label": "to",
+          "hint": "to",
           "kind": {
             "kind": "expression"
           },
@@ -19689,7 +19689,7 @@
         {
           "name": "num_samples",
           "shown": "num_samples",
-          "label": "how many",
+          "hint": "how many",
           "kind": {
             "kind": "expression"
           },
@@ -19706,7 +19706,7 @@
         {
           "name": "closed",
           "shown": "closed",
-          "label": "ends included",
+          "hint": "ends included",
           "kind": {
             "kind": "choice",
             "words": [
@@ -19745,7 +19745,7 @@
         {
           "name": "eager",
           "shown": "eager",
-          "label": "as a series",
+          "hint": "as a series",
           "kind": {
             "kind": "flag"
           },
@@ -19778,7 +19778,7 @@
         {
           "name": "value",
           "shown": "value",
-          "label": "value",
+          "hint": "value",
           "kind": {
             "kind": "value",
             "type": "anyorlist"
@@ -19796,7 +19796,7 @@
         {
           "name": "dtype",
           "shown": "dtype",
-          "label": "as dtype",
+          "hint": "as dtype",
           "kind": {
             "kind": "dtype"
           },
@@ -19813,7 +19813,7 @@
         {
           "name": "allow_object",
           "shown": "allow_object",
-          "label": "allow any object",
+          "hint": "allow any object",
           "kind": {
             "kind": "flag"
           },
@@ -19846,7 +19846,7 @@
         {
           "name": "exprs",
           "shown": "exprs",
-          "label": "values",
+          "hint": "values",
           "kind": {
             "kind": "expression"
           },
@@ -19875,7 +19875,7 @@
         {
           "name": "exprs",
           "shown": "exprs",
-          "label": "values",
+          "hint": "values",
           "kind": {
             "kind": "expression"
           },
@@ -19892,7 +19892,7 @@
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "label": "skip missing values",
+          "hint": "skip missing values",
           "kind": {
             "kind": "flag"
           },
@@ -19925,7 +19925,7 @@
         {
           "name": "exprs",
           "shown": "exprs",
-          "label": "values",
+          "hint": "values",
           "kind": {
             "kind": "expression"
           },
@@ -19954,7 +19954,7 @@
         {
           "name": "indices",
           "shown": "indices",
-          "label": "places",
+          "hint": "places",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -19972,7 +19972,7 @@
         {
           "name": "strict",
           "shown": "strict",
-          "label": "every place is in the table",
+          "hint": "every place is in the table",
           "kind": {
             "kind": "flag"
           },
@@ -20005,7 +20005,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "times",
+          "hint": "times",
           "kind": {
             "kind": "expression"
           },
@@ -20022,7 +20022,7 @@
         {
           "name": "dtype",
           "shown": "dtype",
-          "label": "as dtype",
+          "hint": "as dtype",
           "kind": {
             "kind": "dtype"
           },
@@ -20039,7 +20039,7 @@
         {
           "name": "eager",
           "shown": "eager",
-          "label": "as a series",
+          "hint": "as a series",
           "kind": {
             "kind": "flag"
           },
@@ -20072,7 +20072,7 @@
         {
           "name": "value",
           "shown": "value",
-          "label": "value",
+          "hint": "value",
           "kind": {
             "kind": "expression"
           },
@@ -20089,7 +20089,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "times",
+          "hint": "times",
           "kind": {
             "kind": "expression"
           },
@@ -20106,7 +20106,7 @@
         {
           "name": "dtype",
           "shown": "dtype",
-          "label": "as dtype",
+          "hint": "as dtype",
           "kind": {
             "kind": "dtype"
           },
@@ -20123,7 +20123,7 @@
         {
           "name": "eager",
           "shown": "eager",
-          "label": "as a series",
+          "hint": "as a series",
           "kind": {
             "kind": "flag"
           },
@@ -20156,7 +20156,7 @@
         {
           "name": "a",
           "shown": "a",
-          "label": "first values",
+          "hint": "first values",
           "kind": {
             "kind": "expression"
           },
@@ -20173,7 +20173,7 @@
         {
           "name": "b",
           "shown": "b",
-          "label": "second values",
+          "hint": "second values",
           "kind": {
             "kind": "expression"
           },
@@ -20190,7 +20190,7 @@
         {
           "name": "window_size",
           "shown": "window_size",
-          "label": "values in the window",
+          "hint": "values in the window",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -20208,7 +20208,7 @@
         {
           "name": "min_samples",
           "shown": "min_samples",
-          "label": "values needed",
+          "hint": "values needed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -20238,7 +20238,7 @@
         {
           "name": "a",
           "shown": "a",
-          "label": "first values",
+          "hint": "first values",
           "kind": {
             "kind": "expression"
           },
@@ -20255,7 +20255,7 @@
         {
           "name": "b",
           "shown": "b",
-          "label": "second values",
+          "hint": "second values",
           "kind": {
             "kind": "expression"
           },
@@ -20272,7 +20272,7 @@
         {
           "name": "window_size",
           "shown": "window_size",
-          "label": "values in the window",
+          "hint": "values in the window",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -20290,7 +20290,7 @@
         {
           "name": "min_samples",
           "shown": "min_samples",
-          "label": "values needed",
+          "hint": "values needed",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -20308,7 +20308,7 @@
         {
           "name": "ddof",
           "shown": "ddof",
-          "label": "count less",
+          "hint": "count less",
           "kind": {
             "kind": "value",
             "type": "integer"
@@ -20343,7 +20343,7 @@
         {
           "name": "name",
           "shown": "name",
-          "label": "named",
+          "hint": "named",
           "kind": {
             "kind": "value",
             "type": "string"
@@ -20378,7 +20378,7 @@
         {
           "name": "exprs",
           "shown": "exprs",
-          "label": "values",
+          "hint": "values",
           "kind": {
             "kind": "expression"
           },
@@ -20395,7 +20395,7 @@
         {
           "name": "schema",
           "shown": "schema",
-          "label": "dtype of each field",
+          "hint": "dtype of each field",
           "kind": {
             "kind": "pairs",
             "key": {
@@ -20419,7 +20419,7 @@
         {
           "name": "eager",
           "shown": "eager",
-          "label": "as a series",
+          "hint": "as a series",
           "kind": {
             "kind": "flag"
           },
@@ -20440,7 +20440,7 @@
         {
           "name": "named_exprs",
           "shown": "named_exprs",
-          "label": "values with a field name",
+          "hint": "values with a field name",
           "kind": {
             "kind": "pairs",
             "key": {
@@ -20476,7 +20476,7 @@
         {
           "name": "exprs",
           "shown": "exprs",
-          "label": "values",
+          "hint": "values",
           "kind": {
             "kind": "expression"
           },
@@ -20493,7 +20493,7 @@
         {
           "name": "ignore_nulls",
           "shown": "ignore_nulls",
-          "label": "skip missing values",
+          "hint": "skip missing values",
           "kind": {
             "kind": "flag"
           },
@@ -20526,7 +20526,7 @@
         {
           "name": "hour",
           "shown": "hour",
-          "label": "hour",
+          "hint": "hour",
           "kind": {
             "kind": "expression"
           },
@@ -20543,7 +20543,7 @@
         {
           "name": "minute",
           "shown": "minute",
-          "label": "minute",
+          "hint": "minute",
           "kind": {
             "kind": "expression"
           },
@@ -20560,7 +20560,7 @@
         {
           "name": "second",
           "shown": "second",
-          "label": "second",
+          "hint": "second",
           "kind": {
             "kind": "expression"
           },
@@ -20577,7 +20577,7 @@
         {
           "name": "microsecond",
           "shown": "microsecond",
-          "label": "microsecond",
+          "hint": "microsecond",
           "kind": {
             "kind": "expression"
           },
@@ -20606,7 +20606,7 @@
         {
           "name": "start",
           "shown": "start",
-          "label": "from",
+          "hint": "from",
           "kind": {
             "kind": "expression"
           },
@@ -20623,7 +20623,7 @@
         {
           "name": "end",
           "shown": "end",
-          "label": "to",
+          "hint": "to",
           "kind": {
             "kind": "expression"
           },
@@ -20640,7 +20640,7 @@
         {
           "name": "interval",
           "shown": "interval",
-          "label": "every",
+          "hint": "every",
           "kind": {
             "kind": "duration"
           },
@@ -20662,7 +20662,7 @@
         {
           "name": "closed",
           "shown": "closed",
-          "label": "ends included",
+          "hint": "ends included",
           "kind": {
             "kind": "choice",
             "words": [
@@ -20701,7 +20701,7 @@
         {
           "name": "eager",
           "shown": "eager",
-          "label": "as a series",
+          "hint": "as a series",
           "kind": {
             "kind": "flag"
           },
@@ -20734,7 +20734,7 @@
         {
           "name": "predicates",
           "shown": "predicates",
-          "label": "conditions",
+          "hint": "conditions",
           "kind": {
             "kind": "expression"
           },
@@ -20754,7 +20754,7 @@
         {
           "name": "constraints",
           "shown": "constraints",
-          "label": "columns equal to",
+          "hint": "columns equal to",
           "kind": {
             "kind": "pairs",
             "key": {
@@ -20790,7 +20790,7 @@
         {
           "name": "n",
           "shown": "n",
-          "label": "times",
+          "hint": "times",
           "kind": {
             "kind": "expression"
           },
@@ -20807,7 +20807,7 @@
         {
           "name": "dtype",
           "shown": "dtype",
-          "label": "as dtype",
+          "hint": "as dtype",
           "kind": {
             "kind": "dtype"
           },
@@ -20824,7 +20824,7 @@
         {
           "name": "eager",
           "shown": "eager",
-          "label": "as a series",
+          "hint": "as a series",
           "kind": {
             "kind": "flag"
           },

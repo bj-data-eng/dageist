@@ -1040,7 +1040,7 @@ What Polars does with each is what the tables say, and some of it is not what a 
   whitespace. The engine says what a method starts with, and a method whose first parameter a
   step need not give and Python leaves to `None` starts without it: the offers name it
   (`leftOut`), the step is complete as it starts, the document does not mention the parameter,
-  and the slot shows its label, which a value or a field is picked in. The view follows what the
+  and the slot shows the parameter's name, which a value or a field is picked in. The view follows what the
   engine names, and reads nothing off the parameter itself. A first parameter that is needed, or
   that has a value of its own by default, as the rows `shift` counts, is still to be picked or
   starts with the default. `over` is the one earlier method this holds for: it starts without

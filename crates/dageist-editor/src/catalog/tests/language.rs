@@ -63,8 +63,8 @@ fn every_entry_parameter_and_choice_has_its_words() {
                 "{shown} {name} has no name"
             );
             assert!(
-                words.parameter_label(id, name).is_some(),
-                "{shown} {name} has no label"
+                words.parameter_hint(id, name).is_some(),
+                "{shown} {name} has no hint"
             );
             if let Kind::Choice(choices) = parameter.kind() {
                 for word in choices {

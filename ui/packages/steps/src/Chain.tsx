@@ -329,7 +329,7 @@ function ArgumentSlot({
         look={shown.look}
         wrong={wrong || shown.wrong}
         openNow={fresh.id === freshKey(step.id, callPath)}
-        describedAs={`${rule.shown}: ${parameter.label}`}
+        describedAs={`${rule.shown} ${parameter.name}: ${parameter.hint}`}
         placeholder="Type a value, or search the fields"
         offers={offers}
         onOpenChange={list.onOpenChange}

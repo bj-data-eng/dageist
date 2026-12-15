@@ -138,7 +138,7 @@ hint = "the value where no condition holds"
 
 [entries."ChainedThen.otherwise".parameters.statement]
 name = "statement"
-label = "value when none holds"
+hint = "value when none holds"
 
 [entries."ChainedThen.when"]
 name = "when"
@@ -146,11 +146,11 @@ hint = "another condition"
 
 [entries."ChainedThen.when".parameters.predicates]
 name = "predicates"
-label = "conditions"
+hint = "conditions"
 
 [entries."ChainedThen.when".parameters.constraints]
 name = "constraints"
-label = "columns equal to"
+hint = "columns equal to"
 
 [entries."ChainedWhen.then"]
 name = "then"
@@ -158,7 +158,7 @@ hint = "the value where that condition holds"
 
 [entries."ChainedWhen.then".parameters.statement]
 name = "statement"
-label = "value when it holds"
+hint = "value when it holds"
 
 [entries."Expr.abs"]
 name = "abs"
@@ -170,7 +170,7 @@ hint = "plus another value"
 
 [entries."Expr.add".parameters.other]
 name = "other"
-label = "plus"
+hint = "plus"
 
 [entries."Expr.and_"]
 name = "and"
@@ -178,7 +178,7 @@ hint = "true where all are true, bit by bit on whole numbers"
 
 [entries."Expr.and_".parameters.others]
 name = "others"
-label = "and"
+hint = "and"
 
 [entries."Expr.arccos"]
 name = "arccos"
@@ -218,11 +218,11 @@ hint = "limited to a lower and an upper bound"
 
 [entries."Expr.clip".parameters.lower_bound]
 name = "lower_bound"
-label = "not below"
+hint = "not below"
 
 [entries."Expr.clip".parameters.upper_bound]
 name = "upper_bound"
-label = "not above"
+hint = "not above"
 
 [entries."Expr.cos"]
 name = "cos"
@@ -242,7 +242,7 @@ hint = "running count"
 
 [entries."Expr.cum_count".parameters.reverse]
 name = "reverse"
-label = "from the end"
+hint = "from the end"
 
 [entries."Expr.cum_max"]
 name = "cum_max"
@@ -250,7 +250,7 @@ hint = "running maximum"
 
 [entries."Expr.cum_max".parameters.reverse]
 name = "reverse"
-label = "from the end"
+hint = "from the end"
 
 [entries."Expr.cum_sum"]
 name = "cum_sum"
@@ -258,7 +258,7 @@ hint = "running total"
 
 [entries."Expr.cum_sum".parameters.reverse]
 name = "reverse"
-label = "from the end"
+hint = "from the end"
 
 [entries."Expr.degrees"]
 name = "degrees"
@@ -270,19 +270,19 @@ hint = "move by a number of business days"
 
 [entries."Expr.dt.add_business_days".parameters.n]
 name = "n"
-label = "business days"
+hint = "business days"
 
 [entries."Expr.dt.add_business_days".parameters.week_mask]
 name = "week_mask"
-label = "days that count, Monday first"
+hint = "days that count, Monday first"
 
 [entries."Expr.dt.add_business_days".parameters.holidays]
 name = "holidays"
-label = "days that do not count"
+hint = "days that do not count"
 
 [entries."Expr.dt.add_business_days".parameters.roll]
 name = "roll"
-label = "a start that is no business day"
+hint = "a start that is no business day"
 
 [entries."Expr.dt.add_business_days".parameters.roll.choices]
 raise = "raise"
@@ -299,7 +299,7 @@ hint = "count in another time unit"
 
 [entries."Expr.dt.cast_time_unit".parameters.time_unit]
 name = "time_unit"
-label = "unit"
+hint = "unit"
 
 [entries."Expr.dt.cast_time_unit".parameters.time_unit.choices]
 ns = "ns"
@@ -316,11 +316,11 @@ hint = "a date or moment with a time of day"
 
 [entries."Expr.dt.combine".parameters.time]
 name = "time"
-label = "time of day"
+hint = "time of day"
 
 [entries."Expr.dt.combine".parameters.time_unit]
 name = "time_unit"
-label = "unit"
+hint = "unit"
 
 [entries."Expr.dt.combine".parameters.time_unit.choices]
 ns = "ns"
@@ -333,7 +333,7 @@ hint = "the same instant, in another time zone"
 
 [entries."Expr.dt.convert_time_zone".parameters.time_zone]
 name = "time_zone"
-label = "to"
+hint = "to"
 
 [entries."Expr.dt.date"]
 name = "dt.date"
@@ -357,7 +357,7 @@ hint = "time since 1970 in a unit or in days"
 
 [entries."Expr.dt.epoch".parameters.time_unit]
 name = "time_unit"
-label = "unit"
+hint = "unit"
 
 [entries."Expr.dt.epoch".parameters.time_unit.choices]
 ns = "ns"
@@ -376,11 +376,11 @@ hint = "true on a business day"
 
 [entries."Expr.dt.is_business_day".parameters.week_mask]
 name = "week_mask"
-label = "days that count, Monday first"
+hint = "days that count, Monday first"
 
 [entries."Expr.dt.is_business_day".parameters.holidays]
 name = "holidays"
-label = "days that do not count"
+hint = "days that do not count"
 
 [entries."Expr.dt.is_leap_year"]
 name = "dt.is_leap_year"
@@ -428,7 +428,7 @@ hint = "move by a duration"
 
 [entries."Expr.dt.offset_by".parameters.by]
 name = "by"
-label = "by"
+hint = "by"
 
 [entries."Expr.dt.ordinal_day"]
 name = "dt.ordinal_day"
@@ -444,35 +444,35 @@ hint = "some parts of a moment set"
 
 [entries."Expr.dt.replace".parameters.year]
 name = "year"
-label = "year"
+hint = "year"
 
 [entries."Expr.dt.replace".parameters.month]
 name = "month"
-label = "month"
+hint = "month"
 
 [entries."Expr.dt.replace".parameters.day]
 name = "day"
-label = "day"
+hint = "day"
 
 [entries."Expr.dt.replace".parameters.hour]
 name = "hour"
-label = "hour"
+hint = "hour"
 
 [entries."Expr.dt.replace".parameters.minute]
 name = "minute"
-label = "minute"
+hint = "minute"
 
 [entries."Expr.dt.replace".parameters.second]
 name = "second"
-label = "second"
+hint = "second"
 
 [entries."Expr.dt.replace".parameters.microsecond]
 name = "microsecond"
-label = "microsecond"
+hint = "microsecond"
 
 [entries."Expr.dt.replace".parameters.ambiguous]
 name = "ambiguous"
-label = "a clock read twice is"
+hint = "a clock read twice is"
 
 [entries."Expr.dt.replace".parameters.ambiguous.choices]
 earliest = "earliest"
@@ -486,13 +486,13 @@ hint = "the same clock, in another time zone"
 
 [entries."Expr.dt.replace_time_zone".parameters.time_zone]
 name = "time_zone"
-label = "in"
+hint = "in"
 none = "None"
 none_hint = "takes the zone off"
 
 [entries."Expr.dt.replace_time_zone".parameters.ambiguous]
 name = "ambiguous"
-label = "a clock read twice is"
+hint = "a clock read twice is"
 
 [entries."Expr.dt.replace_time_zone".parameters.ambiguous.choices]
 earliest = "earliest"
@@ -502,7 +502,7 @@ null = "null"
 
 [entries."Expr.dt.replace_time_zone".parameters.non_existent]
 name = "non_existent"
-label = "a clock never read is"
+hint = "a clock never read is"
 
 [entries."Expr.dt.replace_time_zone".parameters.non_existent.choices]
 raise = "raise"
@@ -514,7 +514,7 @@ hint = "to the nearest period"
 
 [entries."Expr.dt.round".parameters.every]
 name = "every"
-label = "every"
+hint = "every"
 
 [entries."Expr.dt.second"]
 name = "dt.second"
@@ -522,7 +522,7 @@ hint = "the second of the minute"
 
 [entries."Expr.dt.second".parameters.fractional]
 name = "fractional"
-label = "with fractions"
+hint = "with fractions"
 
 [entries."Expr.dt.strftime"]
 name = "dt.strftime"
@@ -530,7 +530,7 @@ hint = "written as text by a format"
 
 [entries."Expr.dt.strftime".parameters.format]
 name = "format"
-label = "format"
+hint = "format"
 
 [entries."Expr.dt.time"]
 name = "dt.time"
@@ -542,7 +542,7 @@ hint = "time since 1970 in a unit"
 
 [entries."Expr.dt.timestamp".parameters.time_unit]
 name = "time_unit"
-label = "unit"
+hint = "unit"
 
 [entries."Expr.dt.timestamp".parameters.time_unit.choices]
 ns = "ns"
@@ -555,7 +555,7 @@ hint = "written as text, by a format or as ISO"
 
 [entries."Expr.dt.to_string".parameters.format]
 name = "format"
-label = "format"
+hint = "format"
 
 [entries."Expr.dt.total_days"]
 name = "dt.total_days"
@@ -563,7 +563,7 @@ hint = "whole days in a duration"
 
 [entries."Expr.dt.total_days".parameters.fractional]
 name = "fractional"
-label = "with fractions"
+hint = "with fractions"
 
 [entries."Expr.dt.total_hours"]
 name = "dt.total_hours"
@@ -571,7 +571,7 @@ hint = "hours in a duration"
 
 [entries."Expr.dt.total_hours".parameters.fractional]
 name = "fractional"
-label = "with fractions"
+hint = "with fractions"
 
 [entries."Expr.dt.total_microseconds"]
 name = "dt.total_microseconds"
@@ -579,7 +579,7 @@ hint = "microseconds in a duration"
 
 [entries."Expr.dt.total_microseconds".parameters.fractional]
 name = "fractional"
-label = "with fractions"
+hint = "with fractions"
 
 [entries."Expr.dt.total_milliseconds"]
 name = "dt.total_milliseconds"
@@ -587,7 +587,7 @@ hint = "milliseconds in a duration"
 
 [entries."Expr.dt.total_milliseconds".parameters.fractional]
 name = "fractional"
-label = "with fractions"
+hint = "with fractions"
 
 [entries."Expr.dt.total_minutes"]
 name = "dt.total_minutes"
@@ -595,7 +595,7 @@ hint = "minutes in a duration"
 
 [entries."Expr.dt.total_minutes".parameters.fractional]
 name = "fractional"
-label = "with fractions"
+hint = "with fractions"
 
 [entries."Expr.dt.total_nanoseconds"]
 name = "dt.total_nanoseconds"
@@ -603,7 +603,7 @@ hint = "nanoseconds in a duration"
 
 [entries."Expr.dt.total_nanoseconds".parameters.fractional]
 name = "fractional"
-label = "with fractions"
+hint = "with fractions"
 
 [entries."Expr.dt.total_seconds"]
 name = "dt.total_seconds"
@@ -611,7 +611,7 @@ hint = "seconds in a duration"
 
 [entries."Expr.dt.total_seconds".parameters.fractional]
 name = "fractional"
-label = "with fractions"
+hint = "with fractions"
 
 [entries."Expr.dt.truncate"]
 name = "dt.truncate"
@@ -619,7 +619,7 @@ hint = "cut to the start of the period"
 
 [entries."Expr.dt.truncate".parameters.every]
 name = "every"
-label = "every"
+hint = "every"
 
 [entries."Expr.dt.week"]
 name = "dt.week"
@@ -639,7 +639,7 @@ hint = "equal to"
 
 [entries."Expr.eq".parameters.other]
 name = "other"
-label = "compared with"
+hint = "compared with"
 
 [entries."Expr.erf"]
 name = "erf"
@@ -655,31 +655,31 @@ hint = "moving average that weighs the latest values most"
 
 [entries."Expr.ewm_mean".parameters.com]
 name = "com"
-label = "centre of mass"
+hint = "centre of mass"
 
 [entries."Expr.ewm_mean".parameters.span]
 name = "span"
-label = "span"
+hint = "span"
 
 [entries."Expr.ewm_mean".parameters.half_life]
 name = "half_life"
-label = "rows to fall to a half"
+hint = "rows to fall to a half"
 
 [entries."Expr.ewm_mean".parameters.alpha]
 name = "alpha"
-label = "smoothing factor, above 0 to 1"
+hint = "smoothing factor, above 0 to 1"
 
 [entries."Expr.ewm_mean".parameters.adjust]
 name = "adjust"
-label = "divide the weights by their sum"
+hint = "divide the weights by their sum"
 
 [entries."Expr.ewm_mean".parameters.min_samples]
 name = "min_samples"
-label = "values needed"
+hint = "values needed"
 
 [entries."Expr.ewm_mean".parameters.ignore_nulls]
 name = "ignore_nulls"
-label = "weigh by the places of the values that are not null"
+hint = "weigh by the places of the values that are not null"
 
 [entries."Expr.ewm_mean_by"]
 name = "ewm_mean_by"
@@ -687,11 +687,11 @@ hint = "moving average over a length of time that weighs the latest values most"
 
 [entries."Expr.ewm_mean_by".parameters.by]
 name = "by"
-label = "key the weights follow"
+hint = "key the weights follow"
 
 [entries."Expr.ewm_mean_by".parameters.half_life]
 name = "half_life"
-label = "length to fall to a half"
+hint = "length to fall to a half"
 
 [entries."Expr.ewm_sum"]
 name = "ewm_sum"
@@ -699,27 +699,27 @@ hint = "moving sum that weighs the latest values most"
 
 [entries."Expr.ewm_sum".parameters.com]
 name = "com"
-label = "centre of mass"
+hint = "centre of mass"
 
 [entries."Expr.ewm_sum".parameters.span]
 name = "span"
-label = "span"
+hint = "span"
 
 [entries."Expr.ewm_sum".parameters.half_life]
 name = "half_life"
-label = "rows to fall to a half"
+hint = "rows to fall to a half"
 
 [entries."Expr.ewm_sum".parameters.alpha]
 name = "alpha"
-label = "smoothing factor, above 0 to 1"
+hint = "smoothing factor, above 0 to 1"
 
 [entries."Expr.ewm_sum".parameters.min_samples]
 name = "min_samples"
-label = "values needed"
+hint = "values needed"
 
 [entries."Expr.ewm_sum".parameters.ignore_nulls]
 name = "ignore_nulls"
-label = "weigh by the places of the values that are not null"
+hint = "weigh by the places of the values that are not null"
 
 [entries."Expr.ewm_sum_by"]
 name = "ewm_sum_by"
@@ -727,11 +727,11 @@ hint = "moving sum over a length of time that weighs the latest values most"
 
 [entries."Expr.ewm_sum_by".parameters.by]
 name = "by"
-label = "key the weights follow"
+hint = "key the weights follow"
 
 [entries."Expr.ewm_sum_by".parameters.half_life]
 name = "half_life"
-label = "length to fall to a half"
+hint = "length to fall to a half"
 
 [entries."Expr.ewm_std"]
 name = "ewm_std"
@@ -739,35 +739,35 @@ hint = "moving standard deviation that weighs the latest values most"
 
 [entries."Expr.ewm_std".parameters.com]
 name = "com"
-label = "centre of mass"
+hint = "centre of mass"
 
 [entries."Expr.ewm_std".parameters.span]
 name = "span"
-label = "span"
+hint = "span"
 
 [entries."Expr.ewm_std".parameters.half_life]
 name = "half_life"
-label = "rows to fall to a half"
+hint = "rows to fall to a half"
 
 [entries."Expr.ewm_std".parameters.alpha]
 name = "alpha"
-label = "smoothing factor, above 0 to 1"
+hint = "smoothing factor, above 0 to 1"
 
 [entries."Expr.ewm_std".parameters.adjust]
 name = "adjust"
-label = "divide the weights by their sum"
+hint = "divide the weights by their sum"
 
 [entries."Expr.ewm_std".parameters.bias]
 name = "bias"
-label = "not corrected for few values"
+hint = "not corrected for few values"
 
 [entries."Expr.ewm_std".parameters.min_samples]
 name = "min_samples"
-label = "values needed"
+hint = "values needed"
 
 [entries."Expr.ewm_std".parameters.ignore_nulls]
 name = "ignore_nulls"
-label = "weigh by the places of the values that are not null"
+hint = "weigh by the places of the values that are not null"
 
 [entries."Expr.ewm_var"]
 name = "ewm_var"
@@ -775,35 +775,35 @@ hint = "moving variance that weighs the latest values most"
 
 [entries."Expr.ewm_var".parameters.com]
 name = "com"
-label = "centre of mass"
+hint = "centre of mass"
 
 [entries."Expr.ewm_var".parameters.span]
 name = "span"
-label = "span"
+hint = "span"
 
 [entries."Expr.ewm_var".parameters.half_life]
 name = "half_life"
-label = "rows to fall to a half"
+hint = "rows to fall to a half"
 
 [entries."Expr.ewm_var".parameters.alpha]
 name = "alpha"
-label = "smoothing factor, above 0 to 1"
+hint = "smoothing factor, above 0 to 1"
 
 [entries."Expr.ewm_var".parameters.adjust]
 name = "adjust"
-label = "divide the weights by their sum"
+hint = "divide the weights by their sum"
 
 [entries."Expr.ewm_var".parameters.bias]
 name = "bias"
-label = "not corrected for few values"
+hint = "not corrected for few values"
 
 [entries."Expr.ewm_var".parameters.min_samples]
 name = "min_samples"
-label = "values needed"
+hint = "values needed"
 
 [entries."Expr.ewm_var".parameters.ignore_nulls]
 name = "ignore_nulls"
-label = "weigh by the places of the values that are not null"
+hint = "weigh by the places of the values that are not null"
 
 [entries."Expr.exp"]
 name = "exp"
@@ -815,7 +815,7 @@ hint = "first value"
 
 [entries."Expr.first".parameters.ignore_nulls]
 name = "ignore_nulls"
-label = "skip empty values"
+hint = "skip empty values"
 
 [entries."Expr.floor"]
 name = "floor"
@@ -827,7 +827,7 @@ hint = "divided by another value, rounded down"
 
 [entries."Expr.floordiv".parameters.other]
 name = "other"
-label = "divided by"
+hint = "divided by"
 
 [entries."Expr.ge"]
 name = "ge"
@@ -835,7 +835,7 @@ hint = "at least"
 
 [entries."Expr.ge".parameters.other]
 name = "other"
-label = "compared with"
+hint = "compared with"
 
 [entries."Expr.gt"]
 name = "gt"
@@ -843,7 +843,7 @@ hint = "greater than"
 
 [entries."Expr.gt".parameters.other]
 name = "other"
-label = "compared with"
+hint = "compared with"
 
 [entries."Expr.is_not_null"]
 name = "is_not_null"
@@ -859,7 +859,7 @@ hint = "last value"
 
 [entries."Expr.last".parameters.ignore_nulls]
 name = "ignore_nulls"
-label = "skip empty values"
+hint = "skip empty values"
 
 [entries."Expr.le"]
 name = "le"
@@ -867,7 +867,7 @@ hint = "at most"
 
 [entries."Expr.le".parameters.other]
 name = "other"
-label = "compared with"
+hint = "compared with"
 
 [entries."Expr.log"]
 name = "log"
@@ -875,7 +875,7 @@ hint = "logarithm to a base, e unless another is given"
 
 [entries."Expr.log".parameters.base]
 name = "base"
-label = "to the base"
+hint = "to the base"
 
 [entries."Expr.log1p"]
 name = "log1p"
@@ -887,7 +887,7 @@ hint = "less than"
 
 [entries."Expr.lt".parameters.other]
 name = "other"
-label = "compared with"
+hint = "compared with"
 
 [entries."Expr.mod"]
 name = "mod"
@@ -895,7 +895,7 @@ hint = "remainder of a division"
 
 [entries."Expr.mod".parameters.other]
 name = "other"
-label = "divided by"
+hint = "divided by"
 
 [entries."Expr.mul"]
 name = "mul"
@@ -903,7 +903,7 @@ hint = "times another value"
 
 [entries."Expr.mul".parameters.other]
 name = "other"
-label = "times"
+hint = "times"
 
 [entries."Expr.ne"]
 name = "ne"
@@ -911,7 +911,7 @@ hint = "not equal to"
 
 [entries."Expr.ne".parameters.other]
 name = "other"
-label = "compared with"
+hint = "compared with"
 
 [entries."Expr.neg"]
 name = "neg"
@@ -927,7 +927,7 @@ hint = "true where any is true, bit by bit on whole numbers"
 
 [entries."Expr.or_".parameters.others]
 name = "others"
-label = "or"
+hint = "or"
 
 [entries."Expr.over"]
 name = "over"
@@ -935,27 +935,27 @@ hint = "within each group"
 
 [entries."Expr.over".parameters.partition_by]
 name = "partition_by"
-label = "group by"
+hint = "group by"
 
 [entries."Expr.over".parameters.more_exprs]
 name = "more_exprs"
-label = "and by"
+hint = "and by"
 
 [entries."Expr.over".parameters.order_by]
 name = "order_by"
-label = "ordered by"
+hint = "ordered by"
 
 [entries."Expr.over".parameters.descending]
 name = "descending"
-label = "descending"
+hint = "descending"
 
 [entries."Expr.over".parameters.nulls_last]
 name = "nulls_last"
-label = "empty values last"
+hint = "empty values last"
 
 [entries."Expr.over".parameters.mapping_strategy]
 name = "mapping_strategy"
-label = "result per"
+hint = "result per"
 
 [entries."Expr.over".parameters.mapping_strategy.choices]
 group_to_rows = "group_to_rows"
@@ -968,7 +968,7 @@ hint = "raised to a power"
 
 [entries."Expr.pow".parameters.exponent]
 name = "exponent"
-label = "to the power of"
+hint = "to the power of"
 
 [entries."Expr.radians"]
 name = "radians"
@@ -980,11 +980,11 @@ hint = "rounded to a number of decimal places"
 
 [entries."Expr.round".parameters.decimals]
 name = "decimals"
-label = "decimal places"
+hint = "decimal places"
 
 [entries."Expr.round".parameters.mode]
 name = "mode"
-label = "ties go"
+hint = "ties go"
 
 [entries."Expr.round".parameters.mode.choices]
 half_to_even = "half_to_even"
@@ -996,7 +996,7 @@ hint = "rounded to a number of significant figures"
 
 [entries."Expr.round_sig_figs".parameters.digits]
 name = "digits"
-label = "significant figures"
+hint = "significant figures"
 
 [entries."Expr.shift"]
 name = "shift"
@@ -1004,11 +1004,11 @@ hint = "value n rows earlier"
 
 [entries."Expr.shift".parameters.n]
 name = "n"
-label = "rows"
+hint = "rows"
 
 [entries."Expr.shift".parameters.fill_value]
 name = "fill_value"
-label = "fill with"
+hint = "fill with"
 
 [entries."Expr.sign"]
 name = "sign"
@@ -1032,15 +1032,15 @@ hint = "true where the text has a match for a pattern"
 
 [entries."Expr.str.contains".parameters.pattern]
 name = "pattern"
-label = "matches"
+hint = "matches"
 
 [entries."Expr.str.contains".parameters.literal]
 name = "literal"
-label = "as plain text"
+hint = "as plain text"
 
 [entries."Expr.str.contains".parameters.strict]
 name = "strict"
-label = "refuse a bad pattern"
+hint = "refuse a bad pattern"
 
 [entries."Expr.str.contains_any"]
 name = "str.contains_any"
@@ -1048,11 +1048,11 @@ hint = "true where the text holds any of a list of texts"
 
 [entries."Expr.str.contains_any".parameters.patterns]
 name = "patterns"
-label = "holds any of"
+hint = "holds any of"
 
 [entries."Expr.str.contains_any".parameters.ascii_case_insensitive]
 name = "ascii_case_insensitive"
-label = "ignore the case of ASCII letters"
+hint = "ignore the case of ASCII letters"
 
 [entries."Expr.str.count_matches"]
 name = "str.count_matches"
@@ -1060,11 +1060,11 @@ hint = "how many times a pattern matches in the text"
 
 [entries."Expr.str.count_matches".parameters.pattern]
 name = "pattern"
-label = "pattern"
+hint = "pattern"
 
 [entries."Expr.str.count_matches".parameters.literal]
 name = "literal"
-label = "as plain text"
+hint = "as plain text"
 
 [entries."Expr.str.ends_with"]
 name = "str.ends_with"
@@ -1072,7 +1072,7 @@ hint = "true where the text ends with a suffix"
 
 [entries."Expr.str.ends_with".parameters.suffix]
 name = "suffix"
-label = "ends with"
+hint = "ends with"
 
 [entries."Expr.str.escape_regex"]
 name = "str.escape_regex"
@@ -1084,11 +1084,11 @@ hint = "the text one group of the first match holds, nothing where there is none
 
 [entries."Expr.str.extract".parameters.pattern]
 name = "pattern"
-label = "pattern"
+hint = "pattern"
 
 [entries."Expr.str.extract".parameters.group_index]
 name = "group_index"
-label = "group number"
+hint = "group number"
 
 [entries."Expr.str.extract_all"]
 name = "str.extract_all"
@@ -1096,7 +1096,7 @@ hint = "a list of every match of a pattern"
 
 [entries."Expr.str.extract_all".parameters.pattern]
 name = "pattern"
-label = "pattern"
+hint = "pattern"
 
 [entries."Expr.str.extract_groups"]
 name = "str.extract_groups"
@@ -1104,7 +1104,7 @@ hint = "a struct of the text each group of a pattern matched, its fields named a
 
 [entries."Expr.str.extract_groups".parameters.pattern]
 name = "pattern"
-label = "pattern"
+hint = "pattern"
 
 [entries."Expr.str.extract_many"]
 name = "str.extract_many"
@@ -1112,19 +1112,19 @@ hint = "the texts of a list that the text holds, in the order they are found"
 
 [entries."Expr.str.extract_many".parameters.patterns]
 name = "patterns"
-label = "texts to find"
+hint = "texts to find"
 
 [entries."Expr.str.extract_many".parameters.ascii_case_insensitive]
 name = "ascii_case_insensitive"
-label = "ignore the case of ASCII letters"
+hint = "ignore the case of ASCII letters"
 
 [entries."Expr.str.extract_many".parameters.overlapping]
 name = "overlapping"
-label = "keep matches that overlap"
+hint = "keep matches that overlap"
 
 [entries."Expr.str.extract_many".parameters.leftmost]
 name = "leftmost"
-label = "take the match that starts first"
+hint = "take the match that starts first"
 
 [entries."Expr.str.find"]
 name = "str.find"
@@ -1132,15 +1132,15 @@ hint = "where a pattern first matches, in characters from the start, nothing whe
 
 [entries."Expr.str.find".parameters.pattern]
 name = "pattern"
-label = "pattern"
+hint = "pattern"
 
 [entries."Expr.str.find".parameters.literal]
 name = "literal"
-label = "as plain text"
+hint = "as plain text"
 
 [entries."Expr.str.find".parameters.strict]
 name = "strict"
-label = "refuse a bad pattern"
+hint = "refuse a bad pattern"
 
 [entries."Expr.str.find_many"]
 name = "str.find_many"
@@ -1148,19 +1148,19 @@ hint = "the places, in characters, where the texts of a list are found"
 
 [entries."Expr.str.find_many".parameters.patterns]
 name = "patterns"
-label = "texts to find"
+hint = "texts to find"
 
 [entries."Expr.str.find_many".parameters.ascii_case_insensitive]
 name = "ascii_case_insensitive"
-label = "ignore the case of ASCII letters"
+hint = "ignore the case of ASCII letters"
 
 [entries."Expr.str.find_many".parameters.overlapping]
 name = "overlapping"
-label = "keep matches that overlap"
+hint = "keep matches that overlap"
 
 [entries."Expr.str.find_many".parameters.leftmost]
 name = "leftmost"
-label = "take the match that starts first"
+hint = "take the match that starts first"
 
 [entries."Expr.str.head"]
 name = "str.head"
@@ -1168,7 +1168,7 @@ hint = "the first characters"
 
 [entries."Expr.str.head".parameters.n]
 name = "n"
-label = "how many"
+hint = "how many"
 
 [entries."Expr.str.join"]
 name = "str.join"
@@ -1176,11 +1176,11 @@ hint = "all the text of the column as one, with a delimiter between"
 
 [entries."Expr.str.join".parameters.delimiter]
 name = "delimiter"
-label = "between them"
+hint = "between them"
 
 [entries."Expr.str.join".parameters.ignore_nulls]
 name = "ignore_nulls"
-label = "skip missing text"
+hint = "skip missing text"
 
 [entries."Expr.str.len_bytes"]
 name = "str.len_bytes"
@@ -1196,11 +1196,11 @@ hint = "add characters at the end up to a length"
 
 [entries."Expr.str.pad_end".parameters.length]
 name = "length"
-label = "up to"
+hint = "up to"
 
 [entries."Expr.str.pad_end".parameters.fill_char]
 name = "fill_char"
-label = "with"
+hint = "with"
 
 [entries."Expr.str.pad_start"]
 name = "str.pad_start"
@@ -1208,11 +1208,11 @@ hint = "add characters at the start up to a length"
 
 [entries."Expr.str.pad_start".parameters.length]
 name = "length"
-label = "up to"
+hint = "up to"
 
 [entries."Expr.str.pad_start".parameters.fill_char]
 name = "fill_char"
-label = "with"
+hint = "with"
 
 [entries."Expr.str.replace"]
 name = "str.replace"
@@ -1220,19 +1220,19 @@ hint = "replace the first match of a pattern, or the first n, by a text where $1
 
 [entries."Expr.str.replace".parameters.pattern]
 name = "pattern"
-label = "pattern"
+hint = "pattern"
 
 [entries."Expr.str.replace".parameters.value]
 name = "value"
-label = "with"
+hint = "with"
 
 [entries."Expr.str.replace".parameters.literal]
 name = "literal"
-label = "as plain text"
+hint = "as plain text"
 
 [entries."Expr.str.replace".parameters.n]
 name = "n"
-label = "how many"
+hint = "how many"
 
 [entries."Expr.str.replace_all"]
 name = "str.replace_all"
@@ -1240,15 +1240,15 @@ hint = "replace every match of a pattern by a text where $1 and ${name} stand fo
 
 [entries."Expr.str.replace_all".parameters.pattern]
 name = "pattern"
-label = "pattern"
+hint = "pattern"
 
 [entries."Expr.str.replace_all".parameters.value]
 name = "value"
-label = "with"
+hint = "with"
 
 [entries."Expr.str.replace_all".parameters.literal]
 name = "literal"
-label = "as plain text"
+hint = "as plain text"
 
 [entries."Expr.str.replace_many"]
 name = "str.replace_many"
@@ -1256,19 +1256,19 @@ hint = "replace each text of a list that is found by the text of the same place 
 
 [entries."Expr.str.replace_many".parameters.patterns]
 name = "patterns"
-label = "texts to replace"
+hint = "texts to replace"
 
 [entries."Expr.str.replace_many".parameters.replace_with]
 name = "replace_with"
-label = "replaced by"
+hint = "replaced by"
 
 [entries."Expr.str.replace_many".parameters.ascii_case_insensitive]
 name = "ascii_case_insensitive"
-label = "ignore the case of ASCII letters"
+hint = "ignore the case of ASCII letters"
 
 [entries."Expr.str.replace_many".parameters.leftmost]
 name = "leftmost"
-label = "take the match that starts first"
+hint = "take the match that starts first"
 
 [entries."Expr.str.reverse"]
 name = "str.reverse"
@@ -1280,11 +1280,11 @@ hint = "part of the text from a position"
 
 [entries."Expr.str.slice".parameters.offset]
 name = "offset"
-label = "from"
+hint = "from"
 
 [entries."Expr.str.slice".parameters.length]
 name = "length"
-label = "characters"
+hint = "characters"
 
 [entries."Expr.str.split"]
 name = "str.split"
@@ -1292,19 +1292,19 @@ hint = "a list of the pieces between a separator"
 
 [entries."Expr.str.split".parameters.by]
 name = "by"
-label = "at"
+hint = "at"
 
 [entries."Expr.str.split".parameters.inclusive]
 name = "inclusive"
-label = "keep the separator"
+hint = "keep the separator"
 
 [entries."Expr.str.split".parameters.literal]
 name = "literal"
-label = "as plain text"
+hint = "as plain text"
 
 [entries."Expr.str.split".parameters.strict]
 name = "strict"
-label = "refuse a bad pattern"
+hint = "refuse a bad pattern"
 
 [entries."Expr.str.starts_with"]
 name = "str.starts_with"
@@ -1312,7 +1312,7 @@ hint = "true where the text starts with a prefix"
 
 [entries."Expr.str.starts_with".parameters.prefix]
 name = "prefix"
-label = "starts with"
+hint = "starts with"
 
 [entries."Expr.str.strip_chars"]
 name = "str.strip_chars"
@@ -1320,7 +1320,7 @@ hint = "remove characters from both ends, spaces if none are given"
 
 [entries."Expr.str.strip_chars".parameters.characters]
 name = "characters"
-label = "characters"
+hint = "characters"
 
 [entries."Expr.str.strip_chars_end"]
 name = "str.strip_chars_end"
@@ -1328,7 +1328,7 @@ hint = "remove characters from the end, spaces if none are given"
 
 [entries."Expr.str.strip_chars_end".parameters.characters]
 name = "characters"
-label = "characters"
+hint = "characters"
 
 [entries."Expr.str.strip_chars_start"]
 name = "str.strip_chars_start"
@@ -1336,7 +1336,7 @@ hint = "remove characters from the start, spaces if none are given"
 
 [entries."Expr.str.strip_chars_start".parameters.characters]
 name = "characters"
-label = "characters"
+hint = "characters"
 
 [entries."Expr.str.strip_prefix"]
 name = "str.strip_prefix"
@@ -1344,7 +1344,7 @@ hint = "remove a prefix where the text starts with it"
 
 [entries."Expr.str.strip_prefix".parameters.prefix]
 name = "prefix"
-label = "prefix"
+hint = "prefix"
 
 [entries."Expr.str.strip_suffix"]
 name = "str.strip_suffix"
@@ -1352,7 +1352,7 @@ hint = "remove a suffix where the text ends with it"
 
 [entries."Expr.str.strip_suffix".parameters.suffix]
 name = "suffix"
-label = "suffix"
+hint = "suffix"
 
 [entries."Expr.str.strptime"]
 name = "str.strptime"
@@ -1360,27 +1360,27 @@ hint = "text read as a date, a moment or a time of day, by a format"
 
 [entries."Expr.str.strptime".parameters.dtype]
 name = "dtype"
-label = "as"
+hint = "as"
 
 [entries."Expr.str.strptime".parameters.format]
 name = "format"
-label = "as formatted by"
+hint = "as formatted by"
 
 [entries."Expr.str.strptime".parameters.strict]
 name = "strict"
-label = "refuse text that does not read"
+hint = "refuse text that does not read"
 
 [entries."Expr.str.strptime".parameters.exact]
 name = "exact"
-label = "the whole text must match"
+hint = "the whole text must match"
 
 [entries."Expr.str.strptime".parameters.cache]
 name = "cache"
-label = "remember what it converted"
+hint = "remember what it converted"
 
 [entries."Expr.str.strptime".parameters.ambiguous]
 name = "ambiguous"
-label = "a clock read twice is"
+hint = "a clock read twice is"
 
 [entries."Expr.str.strptime".parameters.ambiguous.choices]
 earliest = "earliest"
@@ -1394,7 +1394,7 @@ hint = "the last characters"
 
 [entries."Expr.str.tail".parameters.n]
 name = "n"
-label = "how many"
+hint = "how many"
 
 [entries."Expr.str.to_date"]
 name = "str.to_date"
@@ -1402,19 +1402,19 @@ hint = "text read as a date"
 
 [entries."Expr.str.to_date".parameters.format]
 name = "format"
-label = "as formatted by"
+hint = "as formatted by"
 
 [entries."Expr.str.to_date".parameters.strict]
 name = "strict"
-label = "refuse text that does not read"
+hint = "refuse text that does not read"
 
 [entries."Expr.str.to_date".parameters.exact]
 name = "exact"
-label = "the whole text must match"
+hint = "the whole text must match"
 
 [entries."Expr.str.to_date".parameters.cache]
 name = "cache"
-label = "remember what it converted"
+hint = "remember what it converted"
 
 [entries."Expr.str.to_datetime"]
 name = "str.to_datetime"
@@ -1422,11 +1422,11 @@ hint = "text read as a moment"
 
 [entries."Expr.str.to_datetime".parameters.format]
 name = "format"
-label = "as formatted by"
+hint = "as formatted by"
 
 [entries."Expr.str.to_datetime".parameters.time_unit]
 name = "time_unit"
-label = "unit"
+hint = "unit"
 
 [entries."Expr.str.to_datetime".parameters.time_unit.choices]
 ns = "ns"
@@ -1435,25 +1435,25 @@ ms = "ms"
 
 [entries."Expr.str.to_datetime".parameters.time_zone]
 name = "time_zone"
-label = "in"
+hint = "in"
 none = "None"
 none_hint = "reads the moments with no time zone, or in UTC where the format holds an offset"
 
 [entries."Expr.str.to_datetime".parameters.strict]
 name = "strict"
-label = "refuse text that does not read"
+hint = "refuse text that does not read"
 
 [entries."Expr.str.to_datetime".parameters.exact]
 name = "exact"
-label = "the whole text must match"
+hint = "the whole text must match"
 
 [entries."Expr.str.to_datetime".parameters.cache]
 name = "cache"
-label = "remember what it converted"
+hint = "remember what it converted"
 
 [entries."Expr.str.to_datetime".parameters.ambiguous]
 name = "ambiguous"
-label = "a clock read twice is"
+hint = "a clock read twice is"
 
 [entries."Expr.str.to_datetime".parameters.ambiguous.choices]
 earliest = "earliest"
@@ -1467,7 +1467,7 @@ hint = "text read as a decimal of 38 digits"
 
 [entries."Expr.str.to_decimal".parameters.scale]
 name = "scale"
-label = "digits after the point"
+hint = "digits after the point"
 
 [entries."Expr.str.to_integer"]
 name = "str.to_integer"
@@ -1475,15 +1475,15 @@ hint = "text read as a whole number in a base"
 
 [entries."Expr.str.to_integer".parameters.base]
 name = "base"
-label = "in base"
+hint = "in base"
 
 [entries."Expr.str.to_integer".parameters.dtype]
 name = "dtype"
-label = "as"
+hint = "as"
 
 [entries."Expr.str.to_integer".parameters.strict]
 name = "strict"
-label = "refuse text that does not read"
+hint = "refuse text that does not read"
 
 [entries."Expr.str.to_lowercase"]
 name = "str.to_lowercase"
@@ -1495,15 +1495,15 @@ hint = "text read as a time of day"
 
 [entries."Expr.str.to_time".parameters.format]
 name = "format"
-label = "as formatted by"
+hint = "as formatted by"
 
 [entries."Expr.str.to_time".parameters.strict]
 name = "strict"
-label = "refuse text that does not read"
+hint = "refuse text that does not read"
 
 [entries."Expr.str.to_time".parameters.cache]
 name = "cache"
-label = "remember what it converted"
+hint = "remember what it converted"
 
 [entries."Expr.str.to_titlecase"]
 name = "str.to_titlecase"
@@ -1519,7 +1519,7 @@ hint = "add zeros at the start up to a length"
 
 [entries."Expr.str.zfill".parameters.length]
 name = "length"
-label = "up to"
+hint = "up to"
 
 [entries."Expr.sub"]
 name = "sub"
@@ -1527,7 +1527,7 @@ hint = "minus another value"
 
 [entries."Expr.sub".parameters.other]
 name = "other"
-label = "minus"
+hint = "minus"
 
 [entries."Expr.tan"]
 name = "tan"
@@ -1543,7 +1543,7 @@ hint = "divided by another value"
 
 [entries."Expr.truediv".parameters.other]
 name = "other"
-label = "divided by"
+hint = "divided by"
 
 [entries."Expr.truncate"]
 name = "truncate"
@@ -1551,7 +1551,7 @@ hint = "cut off after a number of decimal places"
 
 [entries."Expr.truncate".parameters.decimals]
 name = "decimals"
-label = "decimal places"
+hint = "decimal places"
 
 [entries."Expr.xor"]
 name = "xor"
@@ -1559,7 +1559,7 @@ hint = "true where exactly one is true, bit by bit on whole numbers"
 
 [entries."Expr.xor".parameters.other]
 name = "other"
-label = "exclusive or"
+hint = "exclusive or"
 
 [entries."LazyFrame.drop"]
 name = "drop"
@@ -1568,11 +1568,11 @@ head = "Drop columns"
 
 [entries."LazyFrame.drop".parameters.columns]
 name = "columns"
-label = "columns"
+hint = "columns"
 
 [entries."LazyFrame.drop".parameters.strict]
 name = "strict"
-label = "fail on unknown column"
+hint = "fail on unknown column"
 
 [entries."LazyFrame.drop_nans"]
 name = "drop_nans"
@@ -1581,7 +1581,7 @@ head = "Drop NaN rows"
 
 [entries."LazyFrame.drop_nans".parameters.subset]
 name = "subset"
-label = "columns looked at"
+hint = "columns looked at"
 
 [entries."LazyFrame.drop_nulls"]
 name = "drop_nulls"
@@ -1590,7 +1590,7 @@ head = "Drop empty rows"
 
 [entries."LazyFrame.drop_nulls".parameters.subset]
 name = "subset"
-label = "columns looked at"
+hint = "columns looked at"
 
 [entries."LazyFrame.explode"]
 name = "explode"
@@ -1599,19 +1599,19 @@ head = "Explode lists"
 
 [entries."LazyFrame.explode".parameters.columns]
 name = "columns"
-label = "columns"
+hint = "columns"
 
 [entries."LazyFrame.explode".parameters.more_columns]
 name = "more_columns"
-label = "more columns"
+hint = "more columns"
 
 [entries."LazyFrame.explode".parameters.empty_as_null]
 name = "empty_as_null"
-label = "an empty list or array gives a null"
+hint = "an empty list or array gives a null"
 
 [entries."LazyFrame.explode".parameters.keep_nulls]
 name = "keep_nulls"
-label = "a null list or array gives a null"
+hint = "a null list or array gives a null"
 
 [entries."LazyFrame.fill_nan"]
 name = "fill_nan"
@@ -1620,7 +1620,7 @@ head = "Fill NaN"
 
 [entries."LazyFrame.fill_nan".parameters.value]
 name = "value"
-label = "replace NaN with"
+hint = "replace NaN with"
 
 [entries."LazyFrame.filter"]
 name = "filter"
@@ -1629,11 +1629,11 @@ head = "Filter table"
 
 [entries."LazyFrame.filter".parameters.predicates]
 name = "predicates"
-label = "conditions"
+hint = "conditions"
 
 [entries."LazyFrame.filter".parameters.constraints]
 name = "constraints"
-label = "columns equal to"
+hint = "columns equal to"
 
 [entries."LazyFrame.first"]
 name = "first"
@@ -1647,11 +1647,11 @@ head = "Rows at places"
 
 [entries."LazyFrame.gather".parameters.indices]
 name = "indices"
-label = "places"
+hint = "places"
 
 [entries."LazyFrame.gather".parameters.null_on_oob]
 name = "null_on_oob"
-label = "empty past the end"
+hint = "empty past the end"
 
 [entries."LazyFrame.gather_every"]
 name = "gather_every"
@@ -1660,11 +1660,11 @@ head = "Every nth row"
 
 [entries."LazyFrame.gather_every".parameters.n]
 name = "n"
-label = "every"
+hint = "every"
 
 [entries."LazyFrame.gather_every".parameters.offset]
 name = "offset"
-label = "start at"
+hint = "start at"
 
 [entries."LazyFrame.group_by"]
 name = "group_by"
@@ -1673,15 +1673,15 @@ head = "Group table"
 
 [entries."LazyFrame.group_by".parameters.by]
 name = "by"
-label = "group by"
+hint = "group by"
 
 [entries."LazyFrame.group_by".parameters.maintain_order]
 name = "maintain_order"
-label = "keep the order of the groups"
+hint = "keep the order of the groups"
 
 [entries."LazyFrame.group_by".parameters.named_by]
 name = "named_by"
-label = "named keys"
+hint = "named keys"
 
 [entries."LazyFrame.head"]
 name = "head"
@@ -1690,7 +1690,7 @@ head = "First rows"
 
 [entries."LazyFrame.head".parameters.n]
 name = "n"
-label = "rows"
+hint = "rows"
 
 [entries."LazyFrame.count"]
 name = "count"
@@ -1729,11 +1729,11 @@ head = "Quantile of each column"
 
 [entries."LazyFrame.quantile".parameters.quantile]
 name = "quantile"
-label = "share, from 0 to 1"
+hint = "share, from 0 to 1"
 
 [entries."LazyFrame.quantile".parameters.interpolation]
 name = "interpolation"
-label = "between two values"
+hint = "between two values"
 
 [entries."LazyFrame.quantile".parameters.interpolation.choices]
 nearest = "nearest"
@@ -1750,7 +1750,7 @@ head = "Spread of each column"
 
 [entries."LazyFrame.std".parameters.ddof]
 name = "ddof"
-label = "count less"
+hint = "count less"
 
 [entries."LazyFrame.sum"]
 name = "sum"
@@ -1764,7 +1764,7 @@ head = "Variance of each column"
 
 [entries."LazyFrame.var".parameters.ddof]
 name = "ddof"
-label = "count less"
+hint = "count less"
 
 [entries."LazyFrame.join"]
 name = "join"
@@ -1773,15 +1773,15 @@ head = "Join table"
 
 [entries."LazyFrame.join".parameters.other]
 name = "other"
-label = "other table"
+hint = "other table"
 
 [entries."LazyFrame.join".parameters.on]
 name = "on"
-label = "key"
+hint = "key"
 
 [entries."LazyFrame.join".parameters.how]
 name = "how"
-label = "kind of join"
+hint = "kind of join"
 
 [entries."LazyFrame.join".parameters.how.choices]
 inner = "inner"
@@ -1794,19 +1794,19 @@ cross = "cross"
 
 [entries."LazyFrame.join".parameters.left_on]
 name = "left_on"
-label = "left key"
+hint = "left key"
 
 [entries."LazyFrame.join".parameters.right_on]
 name = "right_on"
-label = "right key"
+hint = "right key"
 
 [entries."LazyFrame.join".parameters.suffix]
 name = "suffix"
-label = "suffix for repeated names"
+hint = "suffix for repeated names"
 
 [entries."LazyFrame.join".parameters.validate]
 name = "validate"
-label = "keys must be"
+hint = "keys must be"
 
 [entries."LazyFrame.join".parameters.validate.choices]
 "m:m" = "m:m"
@@ -1816,15 +1816,15 @@ label = "keys must be"
 
 [entries."LazyFrame.join".parameters.nulls_equal]
 name = "nulls_equal"
-label = "empty keys match"
+hint = "empty keys match"
 
 [entries."LazyFrame.join".parameters.coalesce]
 name = "coalesce"
-label = "merge key columns"
+hint = "merge key columns"
 
 [entries."LazyFrame.join".parameters.maintain_order]
 name = "maintain_order"
-label = "keep the order of"
+hint = "keep the order of"
 
 [entries."LazyFrame.join".parameters.maintain_order.choices]
 none = "none"
@@ -1835,7 +1835,7 @@ right_left = "right_left"
 
 [entries."LazyFrame.join".parameters.build_side]
 name = "build_side"
-label = "lookup built from"
+hint = "lookup built from"
 
 [entries."LazyFrame.join".parameters.build_side.choices]
 auto = "auto"
@@ -1846,11 +1846,11 @@ force_right = "force_right"
 
 [entries."LazyFrame.join".parameters.allow_parallel]
 name = "allow_parallel"
-label = "allow parallel work"
+hint = "allow parallel work"
 
 [entries."LazyFrame.join".parameters.force_parallel]
 name = "force_parallel"
-label = "force parallel work"
+hint = "force parallel work"
 
 [entries."LazyFrame.last"]
 name = "last"
@@ -1864,7 +1864,7 @@ head = "First rows"
 
 [entries."LazyFrame.limit".parameters.n]
 name = "n"
-label = "rows"
+hint = "rows"
 
 [entries."LazyFrame.pivot"]
 name = "pivot"
@@ -1873,35 +1873,35 @@ head = "Pivot table"
 
 [entries."LazyFrame.pivot".parameters.on]
 name = "on"
-label = "columns to spread"
+hint = "columns to spread"
 
 [entries."LazyFrame.pivot".parameters.on_columns]
 name = "on_columns"
-label = "values to spread"
+hint = "values to spread"
 
 [entries."LazyFrame.pivot".parameters.index]
 name = "index"
-label = "rows kept"
+hint = "rows kept"
 
 [entries."LazyFrame.pivot".parameters.values]
 name = "values"
-label = "values filled in"
+hint = "values filled in"
 
 [entries."LazyFrame.pivot".parameters.aggregate_function]
 name = "aggregate_function"
-label = "repeats combined by"
+hint = "repeats combined by"
 
 [entries."LazyFrame.pivot".parameters.maintain_order]
 name = "maintain_order"
-label = "keep the order"
+hint = "keep the order"
 
 [entries."LazyFrame.pivot".parameters.separator]
 name = "separator"
-label = "separator"
+hint = "separator"
 
 [entries."LazyFrame.pivot".parameters.column_naming]
 name = "column_naming"
-label = "column names"
+hint = "column names"
 
 [entries."LazyFrame.pivot".parameters.column_naming.choices]
 auto = "auto"
@@ -1914,11 +1914,11 @@ head = "Remove rows"
 
 [entries."LazyFrame.remove".parameters.predicates]
 name = "predicates"
-label = "conditions"
+hint = "conditions"
 
 [entries."LazyFrame.remove".parameters.constraints]
 name = "constraints"
-label = "columns equal to"
+hint = "columns equal to"
 
 [entries."LazyFrame.rename"]
 name = "rename"
@@ -1927,11 +1927,11 @@ head = "Rename"
 
 [entries."LazyFrame.rename".parameters.mapping]
 name = "mapping"
-label = "new names"
+hint = "new names"
 
 [entries."LazyFrame.rename".parameters.strict]
 name = "strict"
-label = "fail on unknown column"
+hint = "fail on unknown column"
 
 [entries."LazyFrame.reverse"]
 name = "reverse"
@@ -1945,11 +1945,11 @@ head = "Select"
 
 [entries."LazyFrame.select".parameters.exprs]
 name = "exprs"
-label = "columns"
+hint = "columns"
 
 [entries."LazyFrame.select".parameters.named_exprs]
 name = "named_exprs"
-label = "new columns"
+hint = "new columns"
 
 [entries."LazyFrame.select_seq"]
 name = "select_seq"
@@ -1958,11 +1958,11 @@ head = "Select in order"
 
 [entries."LazyFrame.select_seq".parameters.exprs]
 name = "exprs"
-label = "columns"
+hint = "columns"
 
 [entries."LazyFrame.select_seq".parameters.named_exprs]
 name = "named_exprs"
-label = "new columns"
+hint = "new columns"
 
 [entries."LazyFrame.slice"]
 name = "slice"
@@ -1971,11 +1971,11 @@ head = "Rows from a place"
 
 [entries."LazyFrame.slice".parameters.offset]
 name = "offset"
-label = "start at"
+hint = "start at"
 
 [entries."LazyFrame.slice".parameters.length]
 name = "length"
-label = "rows"
+hint = "rows"
 
 [entries."LazyFrame.sort"]
 name = "sort"
@@ -1984,27 +1984,27 @@ head = "Sort table"
 
 [entries."LazyFrame.sort".parameters.by]
 name = "by"
-label = "sort by"
+hint = "sort by"
 
 [entries."LazyFrame.sort".parameters.more_by]
 name = "more_by"
-label = "then by"
+hint = "then by"
 
 [entries."LazyFrame.sort".parameters.descending]
 name = "descending"
-label = "descending"
+hint = "descending"
 
 [entries."LazyFrame.sort".parameters.nulls_last]
 name = "nulls_last"
-label = "empty values last"
+hint = "empty values last"
 
 [entries."LazyFrame.sort".parameters.maintain_order]
 name = "maintain_order"
-label = "keep the order of ties"
+hint = "keep the order of ties"
 
 [entries."LazyFrame.sort".parameters.multithreaded]
 name = "multithreaded"
-label = "use many threads"
+hint = "use many threads"
 
 [entries."LazyFrame.tail"]
 name = "tail"
@@ -2013,7 +2013,7 @@ head = "Last rows"
 
 [entries."LazyFrame.tail".parameters.n]
 name = "n"
-label = "rows"
+hint = "rows"
 
 [entries."LazyFrame.top_k"]
 name = "top_k"
@@ -2022,15 +2022,15 @@ head = "Highest rows"
 
 [entries."LazyFrame.top_k".parameters.k]
 name = "k"
-label = "rows"
+hint = "rows"
 
 [entries."LazyFrame.top_k".parameters.by]
 name = "by"
-label = "ranked by"
+hint = "ranked by"
 
 [entries."LazyFrame.top_k".parameters.reverse]
 name = "reverse"
-label = "take the lowest keys instead"
+hint = "take the lowest keys instead"
 
 [entries."LazyFrame.bottom_k"]
 name = "bottom_k"
@@ -2039,15 +2039,15 @@ head = "Lowest rows"
 
 [entries."LazyFrame.bottom_k".parameters.k]
 name = "k"
-label = "rows"
+hint = "rows"
 
 [entries."LazyFrame.bottom_k".parameters.by]
 name = "by"
-label = "ranked by"
+hint = "ranked by"
 
 [entries."LazyFrame.bottom_k".parameters.reverse]
 name = "reverse"
-label = "take the highest keys instead"
+hint = "take the highest keys instead"
 
 [entries."LazyFrame.cast"]
 name = "cast"
@@ -2056,11 +2056,11 @@ head = "Convert columns"
 
 [entries."LazyFrame.cast".parameters.dtypes]
 name = "dtypes"
-label = "columns and their dtypes"
+hint = "columns and their dtypes"
 
 [entries."LazyFrame.cast".parameters.strict]
 name = "strict"
-label = "refuse a value that does not convert"
+hint = "refuse a value that does not convert"
 
 [entries."LazyFrame.clear"]
 name = "clear"
@@ -2069,7 +2069,7 @@ head = "Clear table"
 
 [entries."LazyFrame.clear".parameters.n]
 name = "n"
-label = "rows of empty values"
+hint = "rows of empty values"
 
 [entries."LazyFrame.fill_null"]
 name = "fill_null"
@@ -2078,11 +2078,11 @@ head = "Fill empty values"
 
 [entries."LazyFrame.fill_null".parameters.value]
 name = "value"
-label = "with"
+hint = "with"
 
 [entries."LazyFrame.fill_null".parameters.strategy]
 name = "strategy"
-label = "or by"
+hint = "or by"
 
 [entries."LazyFrame.fill_null".parameters.strategy.choices]
 forward = "forward"
@@ -2095,11 +2095,11 @@ one = "one"
 
 [entries."LazyFrame.fill_null".parameters.limit]
 name = "limit"
-label = "at most this many in a row"
+hint = "at most this many in a row"
 
 [entries."LazyFrame.fill_null".parameters.matches_supertype]
 name = "matches_supertype"
-label = "fill every kind of number"
+hint = "fill every kind of number"
 
 [entries."LazyFrame.shift"]
 name = "shift"
@@ -2108,11 +2108,11 @@ head = "Shift columns"
 
 [entries."LazyFrame.shift".parameters.n]
 name = "n"
-label = "rows"
+hint = "rows"
 
 [entries."LazyFrame.shift".parameters.fill_value]
 name = "fill_value"
-label = "fill with"
+hint = "fill with"
 
 [entries."LazyFrame.unique"]
 name = "unique"
@@ -2121,11 +2121,11 @@ head = "Unique rows"
 
 [entries."LazyFrame.unique".parameters.subset]
 name = "subset"
-label = "compared by"
+hint = "compared by"
 
 [entries."LazyFrame.unique".parameters.keep]
 name = "keep"
-label = "keep"
+hint = "keep"
 
 [entries."LazyFrame.unique".parameters.keep.choices]
 first = "first"
@@ -2135,7 +2135,7 @@ none = "none"
 
 [entries."LazyFrame.unique".parameters.maintain_order]
 name = "maintain_order"
-label = "keep the order"
+hint = "keep the order"
 
 [entries."LazyFrame.unnest"]
 name = "unnest"
@@ -2144,15 +2144,15 @@ head = "Unnest structs"
 
 [entries."LazyFrame.unnest".parameters.columns]
 name = "columns"
-label = "columns"
+hint = "columns"
 
 [entries."LazyFrame.unnest".parameters.more_columns]
 name = "more_columns"
-label = "more columns"
+hint = "more columns"
 
 [entries."LazyFrame.unnest".parameters.separator]
 name = "separator"
-label = "between the column and the field"
+hint = "between the column and the field"
 
 [entries."LazyFrame.unpivot"]
 name = "unpivot"
@@ -2161,19 +2161,19 @@ head = "Unpivot columns"
 
 [entries."LazyFrame.unpivot".parameters.on]
 name = "on"
-label = "columns to turn into rows"
+hint = "columns to turn into rows"
 
 [entries."LazyFrame.unpivot".parameters.index]
 name = "index"
-label = "columns to keep"
+hint = "columns to keep"
 
 [entries."LazyFrame.unpivot".parameters.variable_name]
 name = "variable_name"
-label = "name of the column of names"
+hint = "name of the column of names"
 
 [entries."LazyFrame.unpivot".parameters.value_name]
 name = "value_name"
-label = "name of the column of values"
+hint = "name of the column of values"
 
 [entries."LazyFrame.with_columns"]
 name = "with_columns"
@@ -2182,11 +2182,11 @@ head = "Add column"
 
 [entries."LazyFrame.with_columns".parameters.exprs]
 name = "exprs"
-label = "columns"
+hint = "columns"
 
 [entries."LazyFrame.with_columns".parameters.named_exprs]
 name = "named_exprs"
-label = "new columns"
+hint = "new columns"
 
 [entries."LazyFrame.with_columns_seq"]
 name = "with_columns_seq"
@@ -2195,11 +2195,11 @@ head = "Add column in order"
 
 [entries."LazyFrame.with_columns_seq".parameters.exprs]
 name = "exprs"
-label = "columns"
+hint = "columns"
 
 [entries."LazyFrame.with_columns_seq".parameters.named_exprs]
 name = "named_exprs"
-label = "new columns"
+hint = "new columns"
 
 [entries."LazyFrame.with_row_index"]
 name = "with_row_index"
@@ -2208,11 +2208,11 @@ head = "Number rows"
 
 [entries."LazyFrame.with_row_index".parameters.name]
 name = "name"
-label = "name of the count"
+hint = "name of the count"
 
 [entries."LazyFrame.with_row_index".parameters.offset]
 name = "offset"
-label = "start counting at"
+hint = "start counting at"
 
 [entries."LazyGroupBy.agg"]
 name = "agg"
@@ -2220,11 +2220,11 @@ hint = "one value for each group from a chain that aggregates, and a list of its
 
 [entries."LazyGroupBy.agg".parameters.aggs]
 name = "aggs"
-label = "values for each group"
+hint = "values for each group"
 
 [entries."LazyGroupBy.agg".parameters.named_aggs]
 name = "named_aggs"
-label = "named values for each group"
+hint = "named values for each group"
 
 [entries."LazyGroupBy.all"]
 name = "all"
@@ -2236,7 +2236,7 @@ hint = "the first value of each group, for every column that is not a key"
 
 [entries."LazyGroupBy.first".parameters.ignore_nulls]
 name = "ignore_nulls"
-label = "skip empty values"
+hint = "skip empty values"
 
 [entries."LazyGroupBy.having"]
 name = "having"
@@ -2244,7 +2244,7 @@ hint = "only the groups for which every condition holds"
 
 [entries."LazyGroupBy.having".parameters.predicates]
 name = "predicates"
-label = "conditions on the group"
+hint = "conditions on the group"
 
 [entries."LazyGroupBy.head"]
 name = "head"
@@ -2252,7 +2252,7 @@ hint = "the first rows of each group"
 
 [entries."LazyGroupBy.head".parameters.n]
 name = "n"
-label = "rows of each group"
+hint = "rows of each group"
 
 [entries."LazyGroupBy.last"]
 name = "last"
@@ -2260,7 +2260,7 @@ hint = "the last value of each group, for every column that is not a key"
 
 [entries."LazyGroupBy.last".parameters.ignore_nulls]
 name = "ignore_nulls"
-label = "skip empty values"
+hint = "skip empty values"
 
 [entries."LazyGroupBy.len"]
 name = "len"
@@ -2268,7 +2268,7 @@ hint = "the number of rows of each group"
 
 [entries."LazyGroupBy.len".parameters.name]
 name = "name"
-label = "name of the count"
+hint = "name of the count"
 
 [entries."LazyGroupBy.max"]
 name = "max"
@@ -2296,11 +2296,11 @@ hint = "the value a share of each group falls below, for every column that is no
 
 [entries."LazyGroupBy.quantile".parameters.quantile]
 name = "quantile"
-label = "share from 0 to 1"
+hint = "share from 0 to 1"
 
 [entries."LazyGroupBy.quantile".parameters.interpolation]
 name = "interpolation"
-label = "between two values"
+hint = "between two values"
 
 [entries."LazyGroupBy.quantile".parameters.interpolation.choices]
 nearest = "nearest"
@@ -2320,7 +2320,7 @@ hint = "the last rows of each group"
 
 [entries."LazyGroupBy.tail".parameters.n]
 name = "n"
-label = "rows of each group"
+hint = "rows of each group"
 
 [entries."Then.otherwise"]
 name = "otherwise"
@@ -2328,7 +2328,7 @@ hint = "the value where no condition holds"
 
 [entries."Then.otherwise".parameters.statement]
 name = "statement"
-label = "value when none holds"
+hint = "value when none holds"
 
 [entries."Then.when"]
 name = "when"
@@ -2336,11 +2336,11 @@ hint = "another condition"
 
 [entries."Then.when".parameters.predicates]
 name = "predicates"
-label = "conditions"
+hint = "conditions"
 
 [entries."Then.when".parameters.constraints]
 name = "constraints"
-label = "columns equal to"
+hint = "columns equal to"
 
 [entries."When.then"]
 name = "then"
@@ -2348,7 +2348,7 @@ hint = "the value where the condition holds"
 
 [entries."When.then".parameters.statement]
 name = "statement"
-label = "value when it holds"
+hint = "value when it holds"
 
 [entries."polars.col"]
 name = "col"
@@ -2356,11 +2356,11 @@ hint = "a column of the table"
 
 [entries."polars.col".parameters.name]
 name = "name"
-label = "column"
+hint = "column"
 
 [entries."polars.col".parameters.more_names]
 name = "more_names"
-label = "more columns"
+hint = "more columns"
 
 [entries."polars.lit"]
 name = "lit"
@@ -2368,15 +2368,15 @@ hint = "a value written out"
 
 [entries."polars.lit".parameters.value]
 name = "value"
-label = "value"
+hint = "value"
 
 [entries."polars.lit".parameters.dtype]
 name = "dtype"
-label = "as dtype"
+hint = "as dtype"
 
 [entries."polars.lit".parameters.allow_object]
 name = "allow_object"
-label = "allow any object"
+hint = "allow any object"
 
 [entries."polars.date"]
 name = "date"
@@ -2384,15 +2384,15 @@ hint = "a date made of a year, a month and a day"
 
 [entries."polars.date".parameters.year]
 name = "year"
-label = "year"
+hint = "year"
 
 [entries."polars.date".parameters.month]
 name = "month"
-label = "month"
+hint = "month"
 
 [entries."polars.date".parameters.day]
 name = "day"
-label = "day"
+hint = "day"
 
 [entries."polars.datetime"]
 name = "datetime"
@@ -2400,35 +2400,35 @@ hint = "a moment made of a date and a time of day"
 
 [entries."polars.datetime".parameters.year]
 name = "year"
-label = "year"
+hint = "year"
 
 [entries."polars.datetime".parameters.month]
 name = "month"
-label = "month"
+hint = "month"
 
 [entries."polars.datetime".parameters.day]
 name = "day"
-label = "day"
+hint = "day"
 
 [entries."polars.datetime".parameters.hour]
 name = "hour"
-label = "hour"
+hint = "hour"
 
 [entries."polars.datetime".parameters.minute]
 name = "minute"
-label = "minute"
+hint = "minute"
 
 [entries."polars.datetime".parameters.second]
 name = "second"
-label = "second"
+hint = "second"
 
 [entries."polars.datetime".parameters.microsecond]
 name = "microsecond"
-label = "microsecond"
+hint = "microsecond"
 
 [entries."polars.datetime".parameters.time_unit]
 name = "time_unit"
-label = "unit"
+hint = "unit"
 
 [entries."polars.datetime".parameters.time_unit.choices]
 ns = "ns"
@@ -2437,13 +2437,13 @@ ms = "ms"
 
 [entries."polars.datetime".parameters.time_zone]
 name = "time_zone"
-label = "in"
+hint = "in"
 none = "None"
 none_hint = "a moment of no time zone"
 
 [entries."polars.datetime".parameters.ambiguous]
 name = "ambiguous"
-label = "a clock read twice is"
+hint = "a clock read twice is"
 
 [entries."polars.datetime".parameters.ambiguous.choices]
 earliest = "earliest"
@@ -2457,39 +2457,39 @@ hint = "a length of time made of weeks, days, hours and the like"
 
 [entries."polars.duration".parameters.weeks]
 name = "weeks"
-label = "weeks"
+hint = "weeks"
 
 [entries."polars.duration".parameters.days]
 name = "days"
-label = "days"
+hint = "days"
 
 [entries."polars.duration".parameters.hours]
 name = "hours"
-label = "hours"
+hint = "hours"
 
 [entries."polars.duration".parameters.minutes]
 name = "minutes"
-label = "minutes"
+hint = "minutes"
 
 [entries."polars.duration".parameters.seconds]
 name = "seconds"
-label = "seconds"
+hint = "seconds"
 
 [entries."polars.duration".parameters.milliseconds]
 name = "milliseconds"
-label = "milliseconds"
+hint = "milliseconds"
 
 [entries."polars.duration".parameters.microseconds]
 name = "microseconds"
-label = "microseconds"
+hint = "microseconds"
 
 [entries."polars.duration".parameters.nanoseconds]
 name = "nanoseconds"
-label = "nanoseconds"
+hint = "nanoseconds"
 
 [entries."polars.duration".parameters.time_unit]
 name = "time_unit"
-label = "unit"
+hint = "unit"
 
 [entries."polars.duration".parameters.time_unit.choices]
 ns = "ns"
@@ -2502,11 +2502,11 @@ hint = "a date or a moment from a count since 1970"
 
 [entries."polars.from_epoch".parameters.column]
 name = "column"
-label = "count"
+hint = "count"
 
 [entries."polars.from_epoch".parameters.time_unit]
 name = "time_unit"
-label = "unit"
+hint = "unit"
 
 [entries."polars.from_epoch".parameters.time_unit.choices]
 ns = "ns"
@@ -2521,19 +2521,19 @@ hint = "a time of day made of an hour, a minute and the like"
 
 [entries."polars.time".parameters.hour]
 name = "hour"
-label = "hour"
+hint = "hour"
 
 [entries."polars.time".parameters.minute]
 name = "minute"
-label = "minute"
+hint = "minute"
 
 [entries."polars.time".parameters.second]
 name = "second"
-label = "second"
+hint = "second"
 
 [entries."polars.time".parameters.microsecond]
 name = "microsecond"
-label = "microsecond"
+hint = "microsecond"
 
 [entries."polars.int_range"]
 name = "int_range"
@@ -2541,23 +2541,23 @@ hint = "whole numbers from a start up to, not including, an end"
 
 [entries."polars.int_range".parameters.start]
 name = "start"
-label = "from"
+hint = "from"
 
 [entries."polars.int_range".parameters.end]
 name = "end"
-label = "up to"
+hint = "up to"
 
 [entries."polars.int_range".parameters.step]
 name = "step"
-label = "step"
+hint = "step"
 
 [entries."polars.int_range".parameters.dtype]
 name = "dtype"
-label = "as dtype"
+hint = "as dtype"
 
 [entries."polars.int_range".parameters.eager]
 name = "eager"
-label = "as a series"
+hint = "as a series"
 
 [entries."polars.date_range"]
 name = "date_range"
@@ -2565,19 +2565,19 @@ hint = "the dates from a start to an end, an interval apart"
 
 [entries."polars.date_range".parameters.start]
 name = "start"
-label = "from"
+hint = "from"
 
 [entries."polars.date_range".parameters.end]
 name = "end"
-label = "to"
+hint = "to"
 
 [entries."polars.date_range".parameters.interval]
 name = "interval"
-label = "every"
+hint = "every"
 
 [entries."polars.date_range".parameters.closed]
 name = "closed"
-label = "ends included"
+hint = "ends included"
 
 [entries."polars.date_range".parameters.closed.choices]
 both = "both"
@@ -2587,7 +2587,7 @@ none = "none"
 
 [entries."polars.date_range".parameters.eager]
 name = "eager"
-label = "as a series"
+hint = "as a series"
 
 [entries."polars.datetime_range"]
 name = "datetime_range"
@@ -2595,19 +2595,19 @@ hint = "the moments from a start to an end, an interval apart"
 
 [entries."polars.datetime_range".parameters.start]
 name = "start"
-label = "from"
+hint = "from"
 
 [entries."polars.datetime_range".parameters.end]
 name = "end"
-label = "to"
+hint = "to"
 
 [entries."polars.datetime_range".parameters.interval]
 name = "interval"
-label = "every"
+hint = "every"
 
 [entries."polars.datetime_range".parameters.closed]
 name = "closed"
-label = "ends included"
+hint = "ends included"
 
 [entries."polars.datetime_range".parameters.closed.choices]
 both = "both"
@@ -2617,7 +2617,7 @@ none = "none"
 
 [entries."polars.datetime_range".parameters.time_unit]
 name = "time_unit"
-label = "unit"
+hint = "unit"
 
 [entries."polars.datetime_range".parameters.time_unit.choices]
 ns = "ns"
@@ -2626,13 +2626,13 @@ ms = "ms"
 
 [entries."polars.datetime_range".parameters.time_zone]
 name = "time_zone"
-label = "in"
+hint = "in"
 none = "None"
 none_hint = "moments of no time zone, or of the zone of the bounds"
 
 [entries."polars.datetime_range".parameters.eager]
 name = "eager"
-label = "as a series"
+hint = "as a series"
 
 [entries."polars.time_range"]
 name = "time_range"
@@ -2640,19 +2640,19 @@ hint = "the times of day from a start to an end, an interval apart"
 
 [entries."polars.time_range".parameters.start]
 name = "start"
-label = "from"
+hint = "from"
 
 [entries."polars.time_range".parameters.end]
 name = "end"
-label = "to"
+hint = "to"
 
 [entries."polars.time_range".parameters.interval]
 name = "interval"
-label = "every"
+hint = "every"
 
 [entries."polars.time_range".parameters.closed]
 name = "closed"
-label = "ends included"
+hint = "ends included"
 
 [entries."polars.time_range".parameters.closed.choices]
 both = "both"
@@ -2662,7 +2662,7 @@ none = "none"
 
 [entries."polars.time_range".parameters.eager]
 name = "eager"
-label = "as a series"
+hint = "as a series"
 
 [entries."polars.linear_space"]
 name = "linear_space"
@@ -2670,19 +2670,19 @@ hint = "a number of values evenly spaced from a start to an end"
 
 [entries."polars.linear_space".parameters.start]
 name = "start"
-label = "from"
+hint = "from"
 
 [entries."polars.linear_space".parameters.end]
 name = "end"
-label = "to"
+hint = "to"
 
 [entries."polars.linear_space".parameters.num_samples]
 name = "num_samples"
-label = "how many"
+hint = "how many"
 
 [entries."polars.linear_space".parameters.closed]
 name = "closed"
-label = "ends included"
+hint = "ends included"
 
 [entries."polars.linear_space".parameters.closed.choices]
 both = "both"
@@ -2692,7 +2692,7 @@ none = "none"
 
 [entries."polars.linear_space".parameters.eager]
 name = "eager"
-label = "as a series"
+hint = "as a series"
 
 [entries."polars.repeat"]
 name = "repeat"
@@ -2700,19 +2700,19 @@ hint = "one value repeated a number of times"
 
 [entries."polars.repeat".parameters.value]
 name = "value"
-label = "value"
+hint = "value"
 
 [entries."polars.repeat".parameters.n]
 name = "n"
-label = "times"
+hint = "times"
 
 [entries."polars.repeat".parameters.dtype]
 name = "dtype"
-label = "as dtype"
+hint = "as dtype"
 
 [entries."polars.repeat".parameters.eager]
 name = "eager"
-label = "as a series"
+hint = "as a series"
 
 [entries."polars.row_index"]
 name = "row_index"
@@ -2720,7 +2720,7 @@ hint = "the place of each row, counted from 0, under a name"
 
 [entries."polars.row_index".parameters.name]
 name = "name"
-label = "named"
+hint = "named"
 
 [entries."polars.ones"]
 name = "ones"
@@ -2728,15 +2728,15 @@ hint = "a column of ones, a number of them"
 
 [entries."polars.ones".parameters.n]
 name = "n"
-label = "times"
+hint = "times"
 
 [entries."polars.ones".parameters.dtype]
 name = "dtype"
-label = "as dtype"
+hint = "as dtype"
 
 [entries."polars.ones".parameters.eager]
 name = "eager"
-label = "as a series"
+hint = "as a series"
 
 [entries."polars.zeros"]
 name = "zeros"
@@ -2744,15 +2744,15 @@ hint = "a column of zeros, a number of them"
 
 [entries."polars.zeros".parameters.n]
 name = "n"
-label = "times"
+hint = "times"
 
 [entries."polars.zeros".parameters.dtype]
 name = "dtype"
-label = "as dtype"
+hint = "as dtype"
 
 [entries."polars.zeros".parameters.eager]
 name = "eager"
-label = "as a series"
+hint = "as a series"
 
 [entries."polars.first"]
 name = "first"
@@ -2760,7 +2760,7 @@ hint = "the first column of the table"
 
 [entries."polars.first".parameters.columns]
 name = "columns"
-label = "columns"
+hint = "columns"
 
 [entries."polars.last"]
 name = "last"
@@ -2768,7 +2768,7 @@ hint = "the last column of the table"
 
 [entries."polars.last".parameters.columns]
 name = "columns"
-label = "columns"
+hint = "columns"
 
 [entries."polars.nth"]
 name = "nth"
@@ -2776,11 +2776,11 @@ hint = "the columns at the places counted, from the end where a place is below n
 
 [entries."polars.nth".parameters.indices]
 name = "indices"
-label = "places"
+hint = "places"
 
 [entries."polars.nth".parameters.strict]
 name = "strict"
-label = "every place is in the table"
+hint = "every place is in the table"
 
 [entries."polars.element"]
 name = "element"
@@ -2792,11 +2792,11 @@ hint = "choose a value by a condition"
 
 [entries."polars.when".parameters.predicates]
 name = "predicates"
-label = "conditions"
+hint = "conditions"
 
 [entries."polars.when".parameters.constraints]
 name = "constraints"
-label = "columns equal to"
+hint = "columns equal to"
 
 [entries."Expr.len"]
 name = "len"
@@ -2816,7 +2816,7 @@ hint = "the values gathered into one list"
 
 [entries."Expr.implode".parameters.maintain_order]
 name = "maintain_order"
-label = "keep the order"
+hint = "keep the order"
 
 [entries."Expr.sum"]
 name = "sum"
@@ -2828,7 +2828,7 @@ hint = "empty values filled from the next value"
 
 [entries."Expr.backward_fill".parameters.limit]
 name = "limit"
-label = "at most this many in a row"
+hint = "at most this many in a row"
 
 [entries."Expr.cast"]
 name = "cast"
@@ -2836,15 +2836,15 @@ hint = "converted to another dtype"
 
 [entries."Expr.cast".parameters.dtype]
 name = "dtype"
-label = "to"
+hint = "to"
 
 [entries."Expr.cast".parameters.strict]
 name = "strict"
-label = "refuse a value that does not convert"
+hint = "refuse a value that does not convert"
 
 [entries."Expr.cast".parameters.wrap_numerical]
 name = "wrap_numerical"
-label = "wrap numbers that overflow"
+hint = "wrap numbers that overflow"
 
 [entries."Expr.drop_nans"]
 name = "drop_nans"
@@ -2860,7 +2860,7 @@ hint = "equal to, an empty value equal to another"
 
 [entries."Expr.eq_missing".parameters.other]
 name = "other"
-label = "compared with"
+hint = "compared with"
 
 [entries."Expr.fill_nan"]
 name = "fill_nan"
@@ -2868,7 +2868,7 @@ hint = "NaN replaced by a value"
 
 [entries."Expr.fill_nan".parameters.value]
 name = "value"
-label = "with"
+hint = "with"
 
 [entries."Expr.fill_null"]
 name = "fill_null"
@@ -2876,11 +2876,11 @@ hint = "empty values replaced"
 
 [entries."Expr.fill_null".parameters.value]
 name = "value"
-label = "with"
+hint = "with"
 
 [entries."Expr.fill_null".parameters.strategy]
 name = "strategy"
-label = "or by"
+hint = "or by"
 
 [entries."Expr.fill_null".parameters.strategy.choices]
 forward = "forward"
@@ -2893,7 +2893,7 @@ one = "one"
 
 [entries."Expr.fill_null".parameters.limit]
 name = "limit"
-label = "at most this many in a row"
+hint = "at most this many in a row"
 
 [entries."Expr.forward_fill"]
 name = "forward_fill"
@@ -2901,7 +2901,7 @@ hint = "empty values filled from the value before"
 
 [entries."Expr.forward_fill".parameters.limit]
 name = "limit"
-label = "at most this many in a row"
+hint = "at most this many in a row"
 
 [entries."Expr.has_nulls"]
 name = "has_nulls"
@@ -2913,15 +2913,15 @@ hint = "between a lower and an upper bound"
 
 [entries."Expr.is_between".parameters.lower_bound]
 name = "lower_bound"
-label = "from"
+hint = "from"
 
 [entries."Expr.is_between".parameters.upper_bound]
 name = "upper_bound"
-label = "to"
+hint = "to"
 
 [entries."Expr.is_between".parameters.closed]
 name = "closed"
-label = "bounds included"
+hint = "bounds included"
 
 [entries."Expr.is_between".parameters.closed.choices]
 both = "both"
@@ -2935,19 +2935,19 @@ hint = "equal within a tolerance"
 
 [entries."Expr.is_close".parameters.other]
 name = "other"
-label = "compared with"
+hint = "compared with"
 
 [entries."Expr.is_close".parameters.abs_tol]
 name = "abs_tol"
-label = "absolute tolerance"
+hint = "absolute tolerance"
 
 [entries."Expr.is_close".parameters.rel_tol]
 name = "rel_tol"
-label = "relative tolerance"
+hint = "relative tolerance"
 
 [entries."Expr.is_close".parameters.nans_equal]
 name = "nans_equal"
-label = "NaNs equal each other"
+hint = "NaNs equal each other"
 
 [entries."Expr.is_duplicated"]
 name = "is_duplicated"
@@ -2987,7 +2987,7 @@ hint = "not equal to, an empty value equal to another"
 
 [entries."Expr.ne_missing".parameters.other]
 name = "other"
-label = "compared with"
+hint = "compared with"
 
 [entries."Expr.null_count"]
 name = "null_count"
@@ -2999,11 +2999,11 @@ hint = "the bits of each number read as another number of the same width"
 
 [entries."Expr.reinterpret".parameters.signed]
 name = "signed"
-label = "as the signed or unsigned whole number"
+hint = "as the signed or unsigned whole number"
 
 [entries."Expr.reinterpret".parameters.dtype]
 name = "dtype"
-label = "as the dtype"
+hint = "as the dtype"
 
 [entries."Expr.replace"]
 name = "replace"
@@ -3011,11 +3011,11 @@ hint = "values swapped for others of the same dtype"
 
 [entries."Expr.replace".parameters.old]
 name = "old"
-label = "values to replace"
+hint = "values to replace"
 
 [entries."Expr.replace".parameters.new]
 name = "new"
-label = "with"
+hint = "with"
 
 [entries."Expr.replace_strict"]
 name = "replace_strict"
@@ -3023,19 +3023,19 @@ hint = "values swapped for others, whatever their dtype"
 
 [entries."Expr.replace_strict".parameters.old]
 name = "old"
-label = "values to replace"
+hint = "values to replace"
 
 [entries."Expr.replace_strict".parameters.new]
 name = "new"
-label = "with"
+hint = "with"
 
 [entries."Expr.replace_strict".parameters.default]
 name = "default"
-label = "any other value becomes"
+hint = "any other value becomes"
 
 [entries."Expr.replace_strict".parameters.return_dtype]
 name = "return_dtype"
-label = "result dtype"
+hint = "result dtype"
 
 # The words of a step's short summary, as a list of steps shows it. A `{name}` is filled
 # when the summary is written.
@@ -3070,11 +3070,11 @@ hint = "the values in order"
 
 [entries."Expr.sort".parameters.descending]
 name = "descending"
-label = "largest first"
+hint = "largest first"
 
 [entries."Expr.sort".parameters.nulls_last]
 name = "nulls_last"
-label = "empty values last"
+hint = "empty values last"
 
 [entries."Expr.set_sorted"]
 name = "set_sorted"
@@ -3082,11 +3082,11 @@ hint = "mark the values as in order, which is not checked"
 
 [entries."Expr.set_sorted".parameters.descending]
 name = "descending"
-label = "largest first"
+hint = "largest first"
 
 [entries."Expr.set_sorted".parameters.nulls_last]
 name = "nulls_last"
-label = "empty values last"
+hint = "empty values last"
 
 [entries."Expr.shuffle"]
 name = "shuffle"
@@ -3094,7 +3094,7 @@ hint = "the values in a random order"
 
 [entries."Expr.shuffle".parameters.seed]
 name = "seed"
-label = "random seed"
+hint = "random seed"
 
 [entries."Expr.sample"]
 name = "sample"
@@ -3102,23 +3102,23 @@ hint = "some of the values, picked at random: a count or a share of them"
 
 [entries."Expr.sample".parameters.n]
 name = "n"
-label = "values"
+hint = "values"
 
 [entries."Expr.sample".parameters.fraction]
 name = "fraction"
-label = "share of the values"
+hint = "share of the values"
 
 [entries."Expr.sample".parameters.with_replacement]
 name = "with_replacement"
-label = "a value can be picked again"
+hint = "a value can be picked again"
 
 [entries."Expr.sample".parameters.shuffle]
 name = "shuffle"
-label = "in random order"
+hint = "in random order"
 
 [entries."Expr.sample".parameters.seed]
 name = "seed"
-label = "random seed"
+hint = "random seed"
 
 [entries."Expr.sort_by"]
 name = "sort_by"
@@ -3126,27 +3126,27 @@ hint = "the values in the order of other values"
 
 [entries."Expr.sort_by".parameters.by]
 name = "by"
-label = "ordered by"
+hint = "ordered by"
 
 [entries."Expr.sort_by".parameters.more_by]
 name = "more_by"
-label = "then by"
+hint = "then by"
 
 [entries."Expr.sort_by".parameters.descending]
 name = "descending"
-label = "largest first"
+hint = "largest first"
 
 [entries."Expr.sort_by".parameters.nulls_last]
 name = "nulls_last"
-label = "empty values last"
+hint = "empty values last"
 
 [entries."Expr.sort_by".parameters.multithreaded]
 name = "multithreaded"
-label = "on several threads"
+hint = "on several threads"
 
 [entries."Expr.sort_by".parameters.maintain_order]
 name = "maintain_order"
-label = "equal values keep their order"
+hint = "equal values keep their order"
 
 [entries."Expr.reverse"]
 name = "reverse"
@@ -3158,11 +3158,11 @@ hint = "the row each place in order comes from"
 
 [entries."Expr.arg_sort".parameters.descending]
 name = "descending"
-label = "largest first"
+hint = "largest first"
 
 [entries."Expr.arg_sort".parameters.nulls_last]
 name = "nulls_last"
-label = "empty values last"
+hint = "empty values last"
 
 [entries."Expr.rank"]
 name = "rank"
@@ -3170,7 +3170,7 @@ hint = "the place of each value in order"
 
 [entries."Expr.rank".parameters.method]
 name = "method"
-label = "ties"
+hint = "ties"
 
 [entries."Expr.rank".parameters.method.choices]
 average = "average"
@@ -3182,11 +3182,11 @@ random = "random"
 
 [entries."Expr.rank".parameters.descending]
 name = "descending"
-label = "largest first"
+hint = "largest first"
 
 [entries."Expr.rank".parameters.seed]
 name = "seed"
-label = "random seed"
+hint = "random seed"
 
 [entries."Expr.diff"]
 name = "diff"
@@ -3194,11 +3194,11 @@ hint = "value less the one n rows earlier"
 
 [entries."Expr.diff".parameters.n]
 name = "n"
-label = "rows"
+hint = "rows"
 
 [entries."Expr.diff".parameters.null_behavior]
 name = "null_behavior"
-label = "empty values"
+hint = "empty values"
 
 [entries."Expr.diff".parameters.null_behavior.choices]
 ignore = "ignore"
@@ -3210,7 +3210,7 @@ hint = "the first n values"
 
 [entries."Expr.head".parameters.n]
 name = "n"
-label = "values"
+hint = "values"
 
 [entries."Expr.limit"]
 name = "limit"
@@ -3218,7 +3218,7 @@ hint = "the first n values, as head"
 
 [entries."Expr.limit".parameters.n]
 name = "n"
-label = "values"
+hint = "values"
 
 [entries."Expr.tail"]
 name = "tail"
@@ -3226,7 +3226,7 @@ hint = "the last n values"
 
 [entries."Expr.tail".parameters.n]
 name = "n"
-label = "values"
+hint = "values"
 
 [entries."Expr.slice"]
 name = "slice"
@@ -3234,11 +3234,11 @@ hint = "the values from a place, for a length"
 
 [entries."Expr.slice".parameters.offset]
 name = "offset"
-label = "start at"
+hint = "start at"
 
 [entries."Expr.slice".parameters.length]
 name = "length"
-label = "values"
+hint = "values"
 
 [entries."Expr.top_k"]
 name = "top_k"
@@ -3246,7 +3246,7 @@ hint = "the k largest values"
 
 [entries."Expr.top_k".parameters.k]
 name = "k"
-label = "values"
+hint = "values"
 
 [entries."Expr.bottom_k"]
 name = "bottom_k"
@@ -3254,7 +3254,7 @@ hint = "the k smallest values"
 
 [entries."Expr.bottom_k".parameters.k]
 name = "k"
-label = "values"
+hint = "values"
 
 [entries."Expr.gather_every"]
 name = "gather_every"
@@ -3262,11 +3262,11 @@ hint = "every nth value"
 
 [entries."Expr.gather_every".parameters.n]
 name = "n"
-label = "every"
+hint = "every"
 
 [entries."Expr.gather_every".parameters.offset]
 name = "offset"
-label = "start at"
+hint = "start at"
 
 [entries."Expr.gather"]
 name = "gather"
@@ -3274,11 +3274,11 @@ hint = "the values at the given places"
 
 [entries."Expr.gather".parameters.indices]
 name = "indices"
-label = "places"
+hint = "places"
 
 [entries."Expr.gather".parameters.null_on_oob]
 name = "null_on_oob"
-label = "empty past the end"
+hint = "empty past the end"
 
 [entries."Expr.filter"]
 name = "filter"
@@ -3286,11 +3286,11 @@ hint = "the values where a condition holds"
 
 [entries."Expr.filter".parameters.predicates]
 name = "predicates"
-label = "conditions"
+hint = "conditions"
 
 [entries."Expr.filter".parameters.constraints]
 name = "constraints"
-label = "columns equal to"
+hint = "columns equal to"
 
 [entries."Expr.unique"]
 name = "unique"
@@ -3298,7 +3298,7 @@ hint = "each different value once"
 
 [entries."Expr.unique".parameters.maintain_order]
 name = "maintain_order"
-label = "keep the order"
+hint = "keep the order"
 
 [entries."Expr.mode"]
 name = "mode"
@@ -3306,7 +3306,7 @@ hint = "the values that occur most often"
 
 [entries."Expr.mode".parameters.maintain_order]
 name = "maintain_order"
-label = "keep the order"
+hint = "keep the order"
 
 [entries."Expr.arg_unique"]
 name = "arg_unique"
@@ -3322,11 +3322,11 @@ hint = "whether the value is among the others"
 
 [entries."Expr.is_in".parameters.other]
 name = "other"
-label = "among"
+hint = "among"
 
 [entries."Expr.is_in".parameters.nulls_equal]
 name = "nulls_equal"
-label = "empty values equal"
+hint = "empty values equal"
 
 [entries."Expr.search_sorted"]
 name = "search_sorted"
@@ -3334,11 +3334,11 @@ hint = "the place a value would take in the sorted values"
 
 [entries."Expr.search_sorted".parameters.element]
 name = "element"
-label = "value"
+hint = "value"
 
 [entries."Expr.search_sorted".parameters.side]
 name = "side"
-label = "among equal values"
+hint = "among equal values"
 
 [entries."Expr.search_sorted".parameters.side.choices]
 any = "any"
@@ -3347,7 +3347,7 @@ right = "right"
 
 [entries."Expr.search_sorted".parameters.descending]
 name = "descending"
-label = "largest first"
+hint = "largest first"
 
 [entries."Expr.pct_change"]
 name = "pct_change"
@@ -3355,7 +3355,7 @@ hint = "how much a value grew from the one n rows earlier"
 
 [entries."Expr.pct_change".parameters.n]
 name = "n"
-label = "rows"
+hint = "rows"
 
 [entries."Expr.rle_id"]
 name = "rle_id"
@@ -3383,7 +3383,7 @@ hint = "how far the values spread from their average"
 
 [entries."Expr.std".parameters.ddof]
 name = "ddof"
-label = "count less"
+hint = "count less"
 
 [entries."Expr.var"]
 name = "var"
@@ -3391,7 +3391,7 @@ hint = "square of how far the values spread from their average"
 
 [entries."Expr.var".parameters.ddof]
 name = "ddof"
-label = "count less"
+hint = "count less"
 
 [entries."Expr.quantile"]
 name = "quantile"
@@ -3399,11 +3399,11 @@ hint = "the value a share of the values fall below"
 
 [entries."Expr.quantile".parameters.quantile]
 name = "quantile"
-label = "share, from 0 to 1"
+hint = "share, from 0 to 1"
 
 [entries."Expr.quantile".parameters.interpolation]
 name = "interpolation"
-label = "between two values"
+hint = "between two values"
 
 [entries."Expr.quantile".parameters.interpolation.choices]
 nearest = "nearest"
@@ -3419,11 +3419,11 @@ hint = "the value a share of the values fall below, found quickly and nearly"
 
 [entries."Expr.approx_quantile".parameters.quantile]
 name = "quantile"
-label = "share, from 0 to 1"
+hint = "share, from 0 to 1"
 
 [entries."Expr.approx_quantile".parameters.method]
 name = "method"
-label = "way of finding it"
+hint = "way of finding it"
 
 [entries."Expr.approx_quantile".parameters.method.choices]
 auto = "auto"
@@ -3434,11 +3434,11 @@ req_both = "req_both"
 
 [entries."Expr.approx_quantile".parameters.error]
 name = "error"
-label = "share of the rows it may be off by"
+hint = "share of the rows it may be off by"
 
 [entries."Expr.approx_quantile".parameters.error_tightness]
 name = "error_tightness"
-label = "how sure the error is"
+hint = "how sure the error is"
 
 [entries."Expr.approx_quantile".parameters.error_tightness.choices]
 empirical = "empirical"
@@ -3454,7 +3454,7 @@ hint = "how lopsided the values are"
 
 [entries."Expr.skew".parameters.bias]
 name = "bias"
-label = "not corrected for few values"
+hint = "not corrected for few values"
 
 [entries."Expr.kurtosis"]
 name = "kurtosis"
@@ -3462,11 +3462,11 @@ hint = "how heavy the tails of the values are"
 
 [entries."Expr.kurtosis".parameters.fisher]
 name = "fisher"
-label = "less 3, as for a bell curve"
+hint = "less 3, as for a bell curve"
 
 [entries."Expr.kurtosis".parameters.bias]
 name = "bias"
-label = "not corrected for few values"
+hint = "not corrected for few values"
 
 [entries."Expr.entropy"]
 name = "entropy"
@@ -3474,11 +3474,11 @@ hint = "how evenly the values share their total"
 
 [entries."Expr.entropy".parameters.base]
 name = "base"
-label = "to the base"
+hint = "to the base"
 
 [entries."Expr.entropy".parameters.normalize]
 name = "normalize"
-label = "as shares of their total"
+hint = "as shares of their total"
 
 [entries."Expr.arg_max"]
 name = "arg_max"
@@ -3502,7 +3502,7 @@ hint = "true if every value is true"
 
 [entries."Expr.all".parameters.ignore_nulls]
 name = "ignore_nulls"
-label = "skip empty values"
+hint = "skip empty values"
 
 [entries."Expr.any"]
 name = "any"
@@ -3510,7 +3510,7 @@ hint = "true if some value is true"
 
 [entries."Expr.any".parameters.ignore_nulls]
 name = "ignore_nulls"
-label = "skip empty values"
+hint = "skip empty values"
 
 [entries."Expr.approx_n_unique"]
 name = "approx_n_unique"
@@ -3522,7 +3522,7 @@ hint = "running minimum"
 
 [entries."Expr.cum_min".parameters.reverse]
 name = "reverse"
-label = "from the end"
+hint = "from the end"
 
 [entries."Expr.cum_prod"]
 name = "cum_prod"
@@ -3530,7 +3530,7 @@ hint = "running product"
 
 [entries."Expr.cum_prod".parameters.reverse]
 name = "reverse"
-label = "from the end"
+hint = "from the end"
 
 [entries."Expr.bitwise_and"]
 name = "bitwise_and"
@@ -3574,7 +3574,7 @@ hint = "true if every value of each array is true"
 
 [entries."Expr.arr.all".parameters.ignore_nulls]
 name = "ignore_nulls"
-label = "skip empty values"
+hint = "skip empty values"
 
 [entries."Expr.arr.any"]
 name = "arr.any"
@@ -3582,7 +3582,7 @@ hint = "true if some value of each array is true"
 
 [entries."Expr.arr.any".parameters.ignore_nulls]
 name = "ignore_nulls"
-label = "skip empty values"
+hint = "skip empty values"
 
 [entries."Expr.arr.arg_max"]
 name = "arr.arg_max"
@@ -3598,11 +3598,11 @@ hint = "whether each array holds the value"
 
 [entries."Expr.arr.contains".parameters.item]
 name = "item"
-label = "value"
+hint = "value"
 
 [entries."Expr.arr.contains".parameters.nulls_equal]
 name = "nulls_equal"
-label = "empty values equal"
+hint = "empty values equal"
 
 [entries."Expr.arr.count_matches"]
 name = "arr.count_matches"
@@ -3610,7 +3610,7 @@ hint = "how many times the value occurs in each array"
 
 [entries."Expr.arr.count_matches".parameters.element]
 name = "element"
-label = "value"
+hint = "value"
 
 [entries."Expr.arr.dot"]
 name = "arr.dot"
@@ -3618,7 +3618,7 @@ hint = "sum of the products of each array with another"
 
 [entries."Expr.arr.dot".parameters.other]
 name = "other"
-label = "other array"
+hint = "other array"
 
 [entries."Expr.arr.explode"]
 name = "arr.explode"
@@ -3626,11 +3626,11 @@ hint = "each element of each array as a value of its own"
 
 [entries."Expr.arr.explode".parameters.empty_as_null]
 name = "empty_as_null"
-label = "an empty array gives a null"
+hint = "an empty array gives a null"
 
 [entries."Expr.arr.explode".parameters.keep_nulls]
 name = "keep_nulls"
-label = "a null array gives a null"
+hint = "a null array gives a null"
 
 [entries."Expr.arr.first"]
 name = "arr.first"
@@ -3642,11 +3642,11 @@ hint = "the value at a place of each array"
 
 [entries."Expr.arr.get".parameters.index]
 name = "index"
-label = "place"
+hint = "place"
 
 [entries."Expr.arr.get".parameters.null_on_oob]
 name = "null_on_oob"
-label = "empty past the end"
+hint = "empty past the end"
 
 [entries."Expr.arr.head"]
 name = "arr.head"
@@ -3654,11 +3654,11 @@ hint = "the first values of each array"
 
 [entries."Expr.arr.head".parameters.n]
 name = "n"
-label = "values"
+hint = "values"
 
 [entries."Expr.arr.head".parameters.as_array]
 name = "as_array"
-label = "keep an array"
+hint = "keep an array"
 
 [entries."Expr.arr.join"]
 name = "arr.join"
@@ -3666,11 +3666,11 @@ hint = "the text of each array as one, with a separator between"
 
 [entries."Expr.arr.join".parameters.separator]
 name = "separator"
-label = "between them"
+hint = "between them"
 
 [entries."Expr.arr.join".parameters.ignore_nulls]
 name = "ignore_nulls"
-label = "skip missing text"
+hint = "skip missing text"
 
 [entries."Expr.arr.last"]
 name = "arr.last"
@@ -3706,7 +3706,7 @@ hint = "the values of each array moved n places later"
 
 [entries."Expr.arr.shift".parameters.n]
 name = "n"
-label = "places"
+hint = "places"
 
 [entries."Expr.arr.slice"]
 name = "arr.slice"
@@ -3714,15 +3714,15 @@ hint = "part of each array from a place"
 
 [entries."Expr.arr.slice".parameters.offset]
 name = "offset"
-label = "from"
+hint = "from"
 
 [entries."Expr.arr.slice".parameters.length]
 name = "length"
-label = "values"
+hint = "values"
 
 [entries."Expr.arr.slice".parameters.as_array]
 name = "as_array"
-label = "keep an array"
+hint = "keep an array"
 
 [entries."Expr.arr.sort"]
 name = "arr.sort"
@@ -3730,11 +3730,11 @@ hint = "the values of each array in order"
 
 [entries."Expr.arr.sort".parameters.descending]
 name = "descending"
-label = "largest first"
+hint = "largest first"
 
 [entries."Expr.arr.sort".parameters.nulls_last]
 name = "nulls_last"
-label = "empty values last"
+hint = "empty values last"
 
 [entries."Expr.arr.std"]
 name = "arr.std"
@@ -3742,7 +3742,7 @@ hint = "how far the values of each array spread from their average"
 
 [entries."Expr.arr.std".parameters.ddof]
 name = "ddof"
-label = "count less"
+hint = "count less"
 
 [entries."Expr.arr.sum"]
 name = "arr.sum"
@@ -3754,11 +3754,11 @@ hint = "the last values of each array"
 
 [entries."Expr.arr.tail".parameters.n]
 name = "n"
-label = "values"
+hint = "values"
 
 [entries."Expr.arr.tail".parameters.as_array]
 name = "as_array"
-label = "keep an array"
+hint = "keep an array"
 
 [entries."Expr.arr.to_list"]
 name = "arr.to_list"
@@ -3770,7 +3770,7 @@ hint = "each different value of each array once"
 
 [entries."Expr.arr.unique".parameters.maintain_order]
 name = "maintain_order"
-label = "keep the order"
+hint = "keep the order"
 
 [entries."Expr.arr.var"]
 name = "arr.var"
@@ -3778,7 +3778,7 @@ hint = "square of how far the values of each array spread from their average"
 
 [entries."Expr.arr.var".parameters.ddof]
 name = "ddof"
-label = "count less"
+hint = "count less"
 
 [entries."Expr.list.all"]
 name = "list.all"
@@ -3786,7 +3786,7 @@ hint = "true if every value of each list is true"
 
 [entries."Expr.list.all".parameters.ignore_nulls]
 name = "ignore_nulls"
-label = "skip empty values"
+hint = "skip empty values"
 
 [entries."Expr.list.any"]
 name = "list.any"
@@ -3794,7 +3794,7 @@ hint = "true if some value of each list is true"
 
 [entries."Expr.list.any".parameters.ignore_nulls]
 name = "ignore_nulls"
-label = "skip empty values"
+hint = "skip empty values"
 
 [entries."Expr.list.arg_max"]
 name = "list.arg_max"
@@ -3810,7 +3810,7 @@ hint = "each list followed by the elements of others"
 
 [entries."Expr.list.concat".parameters.other]
 name = "other"
-label = "other lists"
+hint = "other lists"
 
 [entries."Expr.list.contains"]
 name = "list.contains"
@@ -3818,11 +3818,11 @@ hint = "whether each list holds the value"
 
 [entries."Expr.list.contains".parameters.item]
 name = "item"
-label = "value"
+hint = "value"
 
 [entries."Expr.list.contains".parameters.nulls_equal]
 name = "nulls_equal"
-label = "empty values equal"
+hint = "empty values equal"
 
 [entries."Expr.list.count_matches"]
 name = "list.count_matches"
@@ -3830,7 +3830,7 @@ hint = "how many times the value occurs in each list"
 
 [entries."Expr.list.count_matches".parameters.element]
 name = "element"
-label = "value"
+hint = "value"
 
 [entries."Expr.list.diff"]
 name = "list.diff"
@@ -3838,11 +3838,11 @@ hint = "each value of each list less the one n places earlier"
 
 [entries."Expr.list.diff".parameters.n]
 name = "n"
-label = "places"
+hint = "places"
 
 [entries."Expr.list.diff".parameters.null_behavior]
 name = "null_behavior"
-label = "empty values"
+hint = "empty values"
 
 [entries."Expr.list.diff".parameters.null_behavior.choices]
 ignore = "ignore"
@@ -3858,11 +3858,11 @@ hint = "each element of each list or array as a value of its own, and a column t
 
 [entries."Expr.explode".parameters.empty_as_null]
 name = "empty_as_null"
-label = "an empty list or array gives a null"
+hint = "an empty list or array gives a null"
 
 [entries."Expr.explode".parameters.keep_nulls]
 name = "keep_nulls"
-label = "a null list or array gives a null"
+hint = "a null list or array gives a null"
 
 [entries."Expr.list.explode"]
 name = "list.explode"
@@ -3870,11 +3870,11 @@ hint = "each element of each list as a value of its own"
 
 [entries."Expr.list.explode".parameters.empty_as_null]
 name = "empty_as_null"
-label = "an empty list gives a null"
+hint = "an empty list gives a null"
 
 [entries."Expr.list.explode".parameters.keep_nulls]
 name = "keep_nulls"
-label = "a null list gives a null"
+hint = "a null list gives a null"
 
 [entries."Expr.list.first"]
 name = "list.first"
@@ -3886,11 +3886,11 @@ hint = "the values at the places of each list"
 
 [entries."Expr.list.gather".parameters.indices]
 name = "indices"
-label = "places"
+hint = "places"
 
 [entries."Expr.list.gather".parameters.null_on_oob]
 name = "null_on_oob"
-label = "empty past the end"
+hint = "empty past the end"
 
 [entries."Expr.list.gather_every"]
 name = "list.gather_every"
@@ -3898,11 +3898,11 @@ hint = "every nth value of each list"
 
 [entries."Expr.list.gather_every".parameters.n]
 name = "n"
-label = "every"
+hint = "every"
 
 [entries."Expr.list.gather_every".parameters.offset]
 name = "offset"
-label = "start at"
+hint = "start at"
 
 [entries."Expr.list.get"]
 name = "list.get"
@@ -3910,11 +3910,11 @@ hint = "the value at a place of each list"
 
 [entries."Expr.list.get".parameters.index]
 name = "index"
-label = "place"
+hint = "place"
 
 [entries."Expr.list.get".parameters.null_on_oob]
 name = "null_on_oob"
-label = "empty past the end"
+hint = "empty past the end"
 
 [entries."Expr.list.head"]
 name = "list.head"
@@ -3922,7 +3922,7 @@ hint = "the first values of each list"
 
 [entries."Expr.list.head".parameters.n]
 name = "n"
-label = "values"
+hint = "values"
 
 [entries."Expr.list.join"]
 name = "list.join"
@@ -3930,11 +3930,11 @@ hint = "the text of each list as one, with a separator between"
 
 [entries."Expr.list.join".parameters.separator]
 name = "separator"
-label = "between them"
+hint = "between them"
 
 [entries."Expr.list.join".parameters.ignore_nulls]
 name = "ignore_nulls"
-label = "skip missing text"
+hint = "skip missing text"
 
 [entries."Expr.list.last"]
 name = "list.last"
@@ -3974,23 +3974,23 @@ hint = "some of the values of each list, picked at random"
 
 [entries."Expr.list.sample".parameters.n]
 name = "n"
-label = "values"
+hint = "values"
 
 [entries."Expr.list.sample".parameters.fraction]
 name = "fraction"
-label = "share of the values"
+hint = "share of the values"
 
 [entries."Expr.list.sample".parameters.with_replacement]
 name = "with_replacement"
-label = "a value can be picked again"
+hint = "a value can be picked again"
 
 [entries."Expr.list.sample".parameters.shuffle]
 name = "shuffle"
-label = "in random order"
+hint = "in random order"
 
 [entries."Expr.list.sample".parameters.seed]
 name = "seed"
-label = "random seed"
+hint = "random seed"
 
 [entries."Expr.list.set_difference"]
 name = "list.set_difference"
@@ -3998,7 +3998,7 @@ hint = "the values of each list that the other list lacks"
 
 [entries."Expr.list.set_difference".parameters.other]
 name = "other"
-label = "other list"
+hint = "other list"
 
 [entries."Expr.list.set_intersection"]
 name = "list.set_intersection"
@@ -4006,7 +4006,7 @@ hint = "the values that each list shares with the other list"
 
 [entries."Expr.list.set_intersection".parameters.other]
 name = "other"
-label = "other list"
+hint = "other list"
 
 [entries."Expr.list.set_symmetric_difference"]
 name = "list.set_symmetric_difference"
@@ -4014,7 +4014,7 @@ hint = "the values that only one of each list and the other list holds"
 
 [entries."Expr.list.set_symmetric_difference".parameters.other]
 name = "other"
-label = "other list"
+hint = "other list"
 
 [entries."Expr.list.set_union"]
 name = "list.set_union"
@@ -4022,7 +4022,7 @@ hint = "the values that each list or the other list holds"
 
 [entries."Expr.list.set_union".parameters.other]
 name = "other"
-label = "other list"
+hint = "other list"
 
 [entries."Expr.list.shift"]
 name = "list.shift"
@@ -4030,7 +4030,7 @@ hint = "the values of each list moved n places later"
 
 [entries."Expr.list.shift".parameters.n]
 name = "n"
-label = "places"
+hint = "places"
 
 [entries."Expr.list.slice"]
 name = "list.slice"
@@ -4038,11 +4038,11 @@ hint = "part of each list from a place"
 
 [entries."Expr.list.slice".parameters.offset]
 name = "offset"
-label = "from"
+hint = "from"
 
 [entries."Expr.list.slice".parameters.length]
 name = "length"
-label = "values"
+hint = "values"
 
 [entries."Expr.list.sort"]
 name = "list.sort"
@@ -4050,11 +4050,11 @@ hint = "the values of each list in order"
 
 [entries."Expr.list.sort".parameters.descending]
 name = "descending"
-label = "largest first"
+hint = "largest first"
 
 [entries."Expr.list.sort".parameters.nulls_last]
 name = "nulls_last"
-label = "empty values last"
+hint = "empty values last"
 
 [entries."Expr.list.std"]
 name = "list.std"
@@ -4062,7 +4062,7 @@ hint = "how far the values of each list spread from their average"
 
 [entries."Expr.list.std".parameters.ddof]
 name = "ddof"
-label = "count less"
+hint = "count less"
 
 [entries."Expr.list.sum"]
 name = "list.sum"
@@ -4074,7 +4074,7 @@ hint = "the last values of each list"
 
 [entries."Expr.list.tail".parameters.n]
 name = "n"
-label = "values"
+hint = "values"
 
 [entries."Expr.list.to_array"]
 name = "list.to_array"
@@ -4082,7 +4082,7 @@ hint = "each list as an array of a width"
 
 [entries."Expr.list.to_array".parameters.width]
 name = "width"
-label = "width"
+hint = "width"
 
 [entries."Expr.list.unique"]
 name = "list.unique"
@@ -4090,7 +4090,7 @@ hint = "each different value of each list once"
 
 [entries."Expr.list.unique".parameters.maintain_order]
 name = "maintain_order"
-label = "keep the order"
+hint = "keep the order"
 
 [entries."Expr.list.var"]
 name = "list.var"
@@ -4098,7 +4098,7 @@ hint = "square of how far the values of each list spread from their average"
 
 [entries."Expr.list.var".parameters.ddof]
 name = "ddof"
-label = "count less"
+hint = "count less"
 
 [entries."Expr.struct.field"]
 name = "struct.field"
@@ -4106,11 +4106,11 @@ hint = "the value of one field of the struct"
 
 [entries."Expr.struct.field".parameters.name]
 name = "name"
-label = "field"
+hint = "field"
 
 [entries."Expr.struct.field".parameters.more_names]
 name = "more_names"
-label = "more fields"
+hint = "more fields"
 
 [entries."Expr.alias"]
 name = "alias"
@@ -4118,7 +4118,7 @@ hint = "call the column this gives by a name of its own"
 
 [entries."Expr.alias".parameters.name]
 name = "name"
-label = "name"
+hint = "name"
 
 [entries."Expr.name.keep"]
 name = "name.keep"
@@ -4130,7 +4130,7 @@ hint = "put a text before the name of the column"
 
 [entries."Expr.name.prefix".parameters.prefix]
 name = "prefix"
-label = "prefix"
+hint = "prefix"
 
 [entries."Expr.name.suffix"]
 name = "name.suffix"
@@ -4138,7 +4138,7 @@ hint = "put a text after the name of the column"
 
 [entries."Expr.name.suffix".parameters.suffix]
 name = "suffix"
-label = "suffix"
+hint = "suffix"
 
 [entries."Expr.name.strip_prefix"]
 name = "name.strip_prefix"
@@ -4146,7 +4146,7 @@ hint = "take a text off the start of the name of the column, once, where the nam
 
 [entries."Expr.name.strip_prefix".parameters.prefix]
 name = "prefix"
-label = "prefix"
+hint = "prefix"
 
 [entries."Expr.name.strip_suffix"]
 name = "name.strip_suffix"
@@ -4154,7 +4154,7 @@ hint = "take a text off the end of the name of the column, once, where the name 
 
 [entries."Expr.name.strip_suffix".parameters.suffix]
 name = "suffix"
-label = "suffix"
+hint = "suffix"
 
 [entries."Expr.name.to_lowercase"]
 name = "name.to_lowercase"
@@ -4170,15 +4170,15 @@ hint = "replace what a pattern matches in the name of the column by a text where
 
 [entries."Expr.name.replace".parameters.pattern]
 name = "pattern"
-label = "pattern"
+hint = "pattern"
 
 [entries."Expr.name.replace".parameters.value]
 name = "value"
-label = "with"
+hint = "with"
 
 [entries."Expr.name.replace".parameters.literal]
 name = "literal"
-label = "as plain text"
+hint = "as plain text"
 
 [entries."Expr.name.prefix_fields"]
 name = "name.prefix_fields"
@@ -4186,7 +4186,7 @@ hint = "put a text before the name of each field of the struct"
 
 [entries."Expr.name.prefix_fields".parameters.prefix]
 name = "prefix"
-label = "prefix"
+hint = "prefix"
 
 [entries."Expr.name.suffix_fields"]
 name = "name.suffix_fields"
@@ -4194,7 +4194,7 @@ hint = "put a text after the name of each field of the struct"
 
 [entries."Expr.name.suffix_fields".parameters.suffix]
 name = "suffix"
-label = "suffix"
+hint = "suffix"
 
 [entries."Expr.struct.rename_fields"]
 name = "struct.rename_fields"
@@ -4202,7 +4202,7 @@ hint = "the same struct, its fields under new names, in the order they are"
 
 [entries."Expr.struct.rename_fields".parameters.names]
 name = "names"
-label = "new names"
+hint = "new names"
 
 [entries."Expr.struct.drop"]
 name = "struct.drop"
@@ -4210,11 +4210,11 @@ hint = "the struct without the fields named"
 
 [entries."Expr.struct.drop".parameters.names]
 name = "names"
-label = "fields to drop"
+hint = "fields to drop"
 
 [entries."Expr.struct.drop".parameters.strict]
 name = "strict"
-label = "refuse a name that is no field"
+hint = "refuse a name that is no field"
 
 [entries."Expr.struct.json_encode"]
 name = "struct.json_encode"
@@ -4230,19 +4230,19 @@ hint = "a struct that holds the values given, each as a field named as it is"
 
 [entries."polars.struct".parameters.exprs]
 name = "exprs"
-label = "values"
+hint = "values"
 
 [entries."polars.struct".parameters.schema]
 name = "schema"
-label = "dtype of each field"
+hint = "dtype of each field"
 
 [entries."polars.struct".parameters.eager]
 name = "eager"
-label = "as a series"
+hint = "as a series"
 
 [entries."polars.struct".parameters.named_exprs]
 name = "named_exprs"
-label = "values with a field name"
+hint = "values with a field name"
 
 [entries."Expr.str.split_exact"]
 name = "str.split_exact"
@@ -4250,15 +4250,15 @@ hint = "a struct of the pieces between a separator, one field more than the numb
 
 [entries."Expr.str.split_exact".parameters.by]
 name = "by"
-label = "at"
+hint = "at"
 
 [entries."Expr.str.split_exact".parameters.n]
 name = "n"
-label = "splits"
+hint = "splits"
 
 [entries."Expr.str.split_exact".parameters.inclusive]
 name = "inclusive"
-label = "keep the separator"
+hint = "keep the separator"
 
 [entries."Expr.str.splitn"]
 name = "str.splitn"
@@ -4266,11 +4266,11 @@ hint = "a struct of at most n pieces between a separator, the last holding the r
 
 [entries."Expr.str.splitn".parameters.by]
 name = "by"
-label = "at"
+hint = "at"
 
 [entries."Expr.str.splitn".parameters.n]
 name = "n"
-label = "pieces"
+hint = "pieces"
 
 [entries."Expr.list.to_struct"]
 name = "list.to_struct"
@@ -4278,7 +4278,7 @@ hint = "a struct whose fields are the first values of each list, under the names
 
 [entries."Expr.list.to_struct".parameters.fields]
 name = "fields"
-label = "field names"
+hint = "field names"
 
 [entries."Expr.arr.to_struct"]
 name = "arr.to_struct"
@@ -4286,7 +4286,7 @@ hint = "a struct with a field for each place of the array, named as given or fie
 
 [entries."Expr.arr.to_struct".parameters.fields]
 name = "fields"
-label = "field names"
+hint = "field names"
 
 [entries."Expr.value_counts"]
 name = "value_counts"
@@ -4294,19 +4294,19 @@ hint = "a struct of each different value and how often it occurs"
 
 [entries."Expr.value_counts".parameters.sort]
 name = "sort"
-label = "most often first"
+hint = "most often first"
 
 [entries."Expr.value_counts".parameters.parallel]
 name = "parallel"
-label = "in parallel"
+hint = "in parallel"
 
 [entries."Expr.value_counts".parameters.name]
 name = "name"
-label = "name of the count"
+hint = "name of the count"
 
 [entries."Expr.value_counts".parameters.normalize]
 name = "normalize"
-label = "as a share of all"
+hint = "as a share of all"
 
 [entries."Expr.rolling_sum"]
 name = "rolling_sum"
@@ -4314,19 +4314,19 @@ hint = "sum of the values in the window"
 
 [entries."Expr.rolling_sum".parameters.window_size]
 name = "window_size"
-label = "values in the window"
+hint = "values in the window"
 
 [entries."Expr.rolling_sum".parameters.weights]
 name = "weights"
-label = "weights of the values"
+hint = "weights of the values"
 
 [entries."Expr.rolling_sum".parameters.min_samples]
 name = "min_samples"
-label = "values needed"
+hint = "values needed"
 
 [entries."Expr.rolling_sum".parameters.center]
 name = "center"
-label = "result in the middle of the window"
+hint = "result in the middle of the window"
 
 [entries."Expr.rolling_sum_by"]
 name = "rolling_sum_by"
@@ -4334,19 +4334,19 @@ hint = "sum of the values within a length of time"
 
 [entries."Expr.rolling_sum_by".parameters.by]
 name = "by"
-label = "key the window follows"
+hint = "key the window follows"
 
 [entries."Expr.rolling_sum_by".parameters.window_size]
 name = "window_size"
-label = "length of the window"
+hint = "length of the window"
 
 [entries."Expr.rolling_sum_by".parameters.min_samples]
 name = "min_samples"
-label = "values needed"
+hint = "values needed"
 
 [entries."Expr.rolling_sum_by".parameters.closed]
 name = "closed"
-label = "bounds included"
+hint = "bounds included"
 
 [entries."Expr.rolling_sum_by".parameters.closed.choices]
 both = "both"
@@ -4360,19 +4360,19 @@ hint = "lowest of the values in the window"
 
 [entries."Expr.rolling_min".parameters.window_size]
 name = "window_size"
-label = "values in the window"
+hint = "values in the window"
 
 [entries."Expr.rolling_min".parameters.weights]
 name = "weights"
-label = "weights of the values"
+hint = "weights of the values"
 
 [entries."Expr.rolling_min".parameters.min_samples]
 name = "min_samples"
-label = "values needed"
+hint = "values needed"
 
 [entries."Expr.rolling_min".parameters.center]
 name = "center"
-label = "result in the middle of the window"
+hint = "result in the middle of the window"
 
 [entries."Expr.rolling_min_by"]
 name = "rolling_min_by"
@@ -4380,19 +4380,19 @@ hint = "lowest of the values within a length of time"
 
 [entries."Expr.rolling_min_by".parameters.by]
 name = "by"
-label = "key the window follows"
+hint = "key the window follows"
 
 [entries."Expr.rolling_min_by".parameters.window_size]
 name = "window_size"
-label = "length of the window"
+hint = "length of the window"
 
 [entries."Expr.rolling_min_by".parameters.min_samples]
 name = "min_samples"
-label = "values needed"
+hint = "values needed"
 
 [entries."Expr.rolling_min_by".parameters.closed]
 name = "closed"
-label = "bounds included"
+hint = "bounds included"
 
 [entries."Expr.rolling_min_by".parameters.closed.choices]
 both = "both"
@@ -4406,19 +4406,19 @@ hint = "highest of the values in the window"
 
 [entries."Expr.rolling_max".parameters.window_size]
 name = "window_size"
-label = "values in the window"
+hint = "values in the window"
 
 [entries."Expr.rolling_max".parameters.weights]
 name = "weights"
-label = "weights of the values"
+hint = "weights of the values"
 
 [entries."Expr.rolling_max".parameters.min_samples]
 name = "min_samples"
-label = "values needed"
+hint = "values needed"
 
 [entries."Expr.rolling_max".parameters.center]
 name = "center"
-label = "result in the middle of the window"
+hint = "result in the middle of the window"
 
 [entries."Expr.rolling_max_by"]
 name = "rolling_max_by"
@@ -4426,19 +4426,19 @@ hint = "highest of the values within a length of time"
 
 [entries."Expr.rolling_max_by".parameters.by]
 name = "by"
-label = "key the window follows"
+hint = "key the window follows"
 
 [entries."Expr.rolling_max_by".parameters.window_size]
 name = "window_size"
-label = "length of the window"
+hint = "length of the window"
 
 [entries."Expr.rolling_max_by".parameters.min_samples]
 name = "min_samples"
-label = "values needed"
+hint = "values needed"
 
 [entries."Expr.rolling_max_by".parameters.closed]
 name = "closed"
-label = "bounds included"
+hint = "bounds included"
 
 [entries."Expr.rolling_max_by".parameters.closed.choices]
 both = "both"
@@ -4452,19 +4452,19 @@ hint = "average of the values in the window"
 
 [entries."Expr.rolling_mean".parameters.window_size]
 name = "window_size"
-label = "values in the window"
+hint = "values in the window"
 
 [entries."Expr.rolling_mean".parameters.weights]
 name = "weights"
-label = "weights of the values"
+hint = "weights of the values"
 
 [entries."Expr.rolling_mean".parameters.min_samples]
 name = "min_samples"
-label = "values needed"
+hint = "values needed"
 
 [entries."Expr.rolling_mean".parameters.center]
 name = "center"
-label = "result in the middle of the window"
+hint = "result in the middle of the window"
 
 [entries."Expr.rolling_mean_by"]
 name = "rolling_mean_by"
@@ -4472,19 +4472,19 @@ hint = "average of the values within a length of time"
 
 [entries."Expr.rolling_mean_by".parameters.by]
 name = "by"
-label = "key the window follows"
+hint = "key the window follows"
 
 [entries."Expr.rolling_mean_by".parameters.window_size]
 name = "window_size"
-label = "length of the window"
+hint = "length of the window"
 
 [entries."Expr.rolling_mean_by".parameters.min_samples]
 name = "min_samples"
-label = "values needed"
+hint = "values needed"
 
 [entries."Expr.rolling_mean_by".parameters.closed]
 name = "closed"
-label = "bounds included"
+hint = "bounds included"
 
 [entries."Expr.rolling_mean_by".parameters.closed.choices]
 both = "both"
@@ -4498,19 +4498,19 @@ hint = "middle of the values in the window"
 
 [entries."Expr.rolling_median".parameters.window_size]
 name = "window_size"
-label = "values in the window"
+hint = "values in the window"
 
 [entries."Expr.rolling_median".parameters.weights]
 name = "weights"
-label = "weights of the values"
+hint = "weights of the values"
 
 [entries."Expr.rolling_median".parameters.min_samples]
 name = "min_samples"
-label = "values needed"
+hint = "values needed"
 
 [entries."Expr.rolling_median".parameters.center]
 name = "center"
-label = "result in the middle of the window"
+hint = "result in the middle of the window"
 
 [entries."Expr.rolling_median_by"]
 name = "rolling_median_by"
@@ -4518,19 +4518,19 @@ hint = "middle of the values within a length of time"
 
 [entries."Expr.rolling_median_by".parameters.by]
 name = "by"
-label = "key the window follows"
+hint = "key the window follows"
 
 [entries."Expr.rolling_median_by".parameters.window_size]
 name = "window_size"
-label = "length of the window"
+hint = "length of the window"
 
 [entries."Expr.rolling_median_by".parameters.min_samples]
 name = "min_samples"
-label = "values needed"
+hint = "values needed"
 
 [entries."Expr.rolling_median_by".parameters.closed]
 name = "closed"
-label = "bounds included"
+hint = "bounds included"
 
 [entries."Expr.rolling_median_by".parameters.closed.choices]
 both = "both"
@@ -4544,23 +4544,23 @@ hint = "how far the values in the window spread from their average"
 
 [entries."Expr.rolling_std".parameters.window_size]
 name = "window_size"
-label = "values in the window"
+hint = "values in the window"
 
 [entries."Expr.rolling_std".parameters.weights]
 name = "weights"
-label = "weights of the values"
+hint = "weights of the values"
 
 [entries."Expr.rolling_std".parameters.ddof]
 name = "ddof"
-label = "count less"
+hint = "count less"
 
 [entries."Expr.rolling_std".parameters.min_samples]
 name = "min_samples"
-label = "values needed"
+hint = "values needed"
 
 [entries."Expr.rolling_std".parameters.center]
 name = "center"
-label = "result in the middle of the window"
+hint = "result in the middle of the window"
 
 [entries."Expr.rolling_std_by"]
 name = "rolling_std_by"
@@ -4568,19 +4568,19 @@ hint = "how far the values within a length of time spread from their average"
 
 [entries."Expr.rolling_std_by".parameters.by]
 name = "by"
-label = "key the window follows"
+hint = "key the window follows"
 
 [entries."Expr.rolling_std_by".parameters.window_size]
 name = "window_size"
-label = "length of the window"
+hint = "length of the window"
 
 [entries."Expr.rolling_std_by".parameters.min_samples]
 name = "min_samples"
-label = "values needed"
+hint = "values needed"
 
 [entries."Expr.rolling_std_by".parameters.closed]
 name = "closed"
-label = "bounds included"
+hint = "bounds included"
 
 [entries."Expr.rolling_std_by".parameters.closed.choices]
 both = "both"
@@ -4590,7 +4590,7 @@ none = "none"
 
 [entries."Expr.rolling_std_by".parameters.ddof]
 name = "ddof"
-label = "count less"
+hint = "count less"
 
 [entries."Expr.rolling_var"]
 name = "rolling_var"
@@ -4598,23 +4598,23 @@ hint = "square of how far the values in the window spread from their average"
 
 [entries."Expr.rolling_var".parameters.window_size]
 name = "window_size"
-label = "values in the window"
+hint = "values in the window"
 
 [entries."Expr.rolling_var".parameters.weights]
 name = "weights"
-label = "weights of the values"
+hint = "weights of the values"
 
 [entries."Expr.rolling_var".parameters.ddof]
 name = "ddof"
-label = "count less"
+hint = "count less"
 
 [entries."Expr.rolling_var".parameters.min_samples]
 name = "min_samples"
-label = "values needed"
+hint = "values needed"
 
 [entries."Expr.rolling_var".parameters.center]
 name = "center"
-label = "result in the middle of the window"
+hint = "result in the middle of the window"
 
 [entries."Expr.rolling_var_by"]
 name = "rolling_var_by"
@@ -4622,19 +4622,19 @@ hint = "square of how far the values within a length of time spread from their a
 
 [entries."Expr.rolling_var_by".parameters.by]
 name = "by"
-label = "key the window follows"
+hint = "key the window follows"
 
 [entries."Expr.rolling_var_by".parameters.window_size]
 name = "window_size"
-label = "length of the window"
+hint = "length of the window"
 
 [entries."Expr.rolling_var_by".parameters.min_samples]
 name = "min_samples"
-label = "values needed"
+hint = "values needed"
 
 [entries."Expr.rolling_var_by".parameters.closed]
 name = "closed"
-label = "bounds included"
+hint = "bounds included"
 
 [entries."Expr.rolling_var_by".parameters.closed.choices]
 both = "both"
@@ -4644,7 +4644,7 @@ none = "none"
 
 [entries."Expr.rolling_var_by".parameters.ddof]
 name = "ddof"
-label = "count less"
+hint = "count less"
 
 [entries."Expr.rolling_quantile"]
 name = "rolling_quantile"
@@ -4652,11 +4652,11 @@ hint = "the value a share of the values in the window fall below"
 
 [entries."Expr.rolling_quantile".parameters.quantile]
 name = "quantile"
-label = "share, from 0 to 1"
+hint = "share, from 0 to 1"
 
 [entries."Expr.rolling_quantile".parameters.interpolation]
 name = "interpolation"
-label = "between two values"
+hint = "between two values"
 
 [entries."Expr.rolling_quantile".parameters.interpolation.choices]
 nearest = "nearest"
@@ -4668,19 +4668,19 @@ equiprobable = "equiprobable"
 
 [entries."Expr.rolling_quantile".parameters.window_size]
 name = "window_size"
-label = "values in the window"
+hint = "values in the window"
 
 [entries."Expr.rolling_quantile".parameters.weights]
 name = "weights"
-label = "weights of the values"
+hint = "weights of the values"
 
 [entries."Expr.rolling_quantile".parameters.min_samples]
 name = "min_samples"
-label = "values needed"
+hint = "values needed"
 
 [entries."Expr.rolling_quantile".parameters.center]
 name = "center"
-label = "result in the middle of the window"
+hint = "result in the middle of the window"
 
 [entries."Expr.rolling_quantile_by"]
 name = "rolling_quantile_by"
@@ -4688,19 +4688,19 @@ hint = "the value a share of the values within a length of time fall below"
 
 [entries."Expr.rolling_quantile_by".parameters.by]
 name = "by"
-label = "key the window follows"
+hint = "key the window follows"
 
 [entries."Expr.rolling_quantile_by".parameters.window_size]
 name = "window_size"
-label = "length of the window"
+hint = "length of the window"
 
 [entries."Expr.rolling_quantile_by".parameters.quantile]
 name = "quantile"
-label = "share, from 0 to 1"
+hint = "share, from 0 to 1"
 
 [entries."Expr.rolling_quantile_by".parameters.interpolation]
 name = "interpolation"
-label = "between two values"
+hint = "between two values"
 
 [entries."Expr.rolling_quantile_by".parameters.interpolation.choices]
 nearest = "nearest"
@@ -4712,11 +4712,11 @@ equiprobable = "equiprobable"
 
 [entries."Expr.rolling_quantile_by".parameters.min_samples]
 name = "min_samples"
-label = "values needed"
+hint = "values needed"
 
 [entries."Expr.rolling_quantile_by".parameters.closed]
 name = "closed"
-label = "bounds included"
+hint = "bounds included"
 
 [entries."Expr.rolling_quantile_by".parameters.closed.choices]
 both = "both"
@@ -4730,11 +4730,11 @@ hint = "the place of each value among those in the window"
 
 [entries."Expr.rolling_rank".parameters.window_size]
 name = "window_size"
-label = "values in the window"
+hint = "values in the window"
 
 [entries."Expr.rolling_rank".parameters.method]
 name = "method"
-label = "ties"
+hint = "ties"
 
 [entries."Expr.rolling_rank".parameters.method.choices]
 average = "average"
@@ -4745,15 +4745,15 @@ random = "random"
 
 [entries."Expr.rolling_rank".parameters.seed]
 name = "seed"
-label = "random seed"
+hint = "random seed"
 
 [entries."Expr.rolling_rank".parameters.min_samples]
 name = "min_samples"
-label = "values needed"
+hint = "values needed"
 
 [entries."Expr.rolling_rank".parameters.center]
 name = "center"
-label = "result in the middle of the window"
+hint = "result in the middle of the window"
 
 [entries."Expr.rolling_rank_by"]
 name = "rolling_rank_by"
@@ -4761,15 +4761,15 @@ hint = "the place of each value among those within a length of time"
 
 [entries."Expr.rolling_rank_by".parameters.by]
 name = "by"
-label = "key the window follows"
+hint = "key the window follows"
 
 [entries."Expr.rolling_rank_by".parameters.window_size]
 name = "window_size"
-label = "length of the window"
+hint = "length of the window"
 
 [entries."Expr.rolling_rank_by".parameters.method]
 name = "method"
-label = "ties"
+hint = "ties"
 
 [entries."Expr.rolling_rank_by".parameters.method.choices]
 average = "average"
@@ -4780,15 +4780,15 @@ random = "random"
 
 [entries."Expr.rolling_rank_by".parameters.seed]
 name = "seed"
-label = "random seed"
+hint = "random seed"
 
 [entries."Expr.rolling_rank_by".parameters.min_samples]
 name = "min_samples"
-label = "values needed"
+hint = "values needed"
 
 [entries."Expr.rolling_rank_by".parameters.closed]
 name = "closed"
-label = "bounds included"
+hint = "bounds included"
 
 [entries."Expr.rolling_rank_by".parameters.closed.choices]
 both = "both"
@@ -4802,19 +4802,19 @@ hint = "how lopsided the values in the window are"
 
 [entries."Expr.rolling_skew".parameters.window_size]
 name = "window_size"
-label = "values in the window"
+hint = "values in the window"
 
 [entries."Expr.rolling_skew".parameters.bias]
 name = "bias"
-label = "not corrected for few values"
+hint = "not corrected for few values"
 
 [entries."Expr.rolling_skew".parameters.min_samples]
 name = "min_samples"
-label = "values needed"
+hint = "values needed"
 
 [entries."Expr.rolling_skew".parameters.center]
 name = "center"
-label = "result in the middle of the window"
+hint = "result in the middle of the window"
 
 [entries."Expr.rolling_kurtosis"]
 name = "rolling_kurtosis"
@@ -4822,23 +4822,23 @@ hint = "how heavy the tails of the values in the window are"
 
 [entries."Expr.rolling_kurtosis".parameters.window_size]
 name = "window_size"
-label = "values in the window"
+hint = "values in the window"
 
 [entries."Expr.rolling_kurtosis".parameters.fisher]
 name = "fisher"
-label = "less 3, as for a bell curve"
+hint = "less 3, as for a bell curve"
 
 [entries."Expr.rolling_kurtosis".parameters.bias]
 name = "bias"
-label = "not corrected for few values"
+hint = "not corrected for few values"
 
 [entries."Expr.rolling_kurtosis".parameters.min_samples]
 name = "min_samples"
-label = "values needed"
+hint = "values needed"
 
 [entries."Expr.rolling_kurtosis".parameters.center]
 name = "center"
-label = "result in the middle of the window"
+hint = "result in the middle of the window"
 
 [entries."Expr.str.normalize"]
 name = "str.normalize"
@@ -4846,7 +4846,7 @@ hint = "text in a Unicode normal form"
 
 [entries."Expr.str.normalize".parameters.form]
 name = "form"
-label = "form"
+hint = "form"
 
 [entries."Expr.str.normalize".parameters.form.choices]
 NFC = "NFC"
@@ -4860,7 +4860,7 @@ hint = "text written in hexadecimal or base64"
 
 [entries."Expr.str.encode".parameters.encoding]
 name = "encoding"
-label = "written in"
+hint = "written in"
 
 [entries."Expr.str.encode".parameters.encoding.choices]
 hex = "hex"
@@ -4876,7 +4876,7 @@ hint = "the value at a JSON path in text"
 
 [entries."Expr.str.json_path_match".parameters.json_path]
 name = "json_path"
-label = "path"
+hint = "path"
 
 [entries."Expr.log10"]
 name = "log10"
@@ -4888,11 +4888,11 @@ hint = "the value times the logarithm of another, to a base"
 
 [entries."Expr.x_log_y".parameters.y]
 name = "y"
-label = "times the logarithm of"
+hint = "times the logarithm of"
 
 [entries."Expr.x_log_y".parameters.base]
 name = "base"
-label = "to the base"
+hint = "to the base"
 
 [entries."Expr.truncdiv"]
 name = "truncdiv"
@@ -4900,7 +4900,7 @@ hint = "divided by another value, rounded toward zero"
 
 [entries."Expr.truncdiv".parameters.other]
 name = "other"
-label = "divided by"
+hint = "divided by"
 
 [entries."Expr.peak_max"]
 name = "peak_max"
@@ -4916,7 +4916,7 @@ hint = "a whole number made of each value"
 
 [entries."Expr.hash".parameters.seed]
 name = "seed"
-label = "seed"
+hint = "seed"
 
 [entries."Expr.min_by"]
 name = "min_by"
@@ -4924,7 +4924,7 @@ hint = "the value where another column is lowest"
 
 [entries."Expr.min_by".parameters.by]
 name = "by"
-label = "where lowest"
+hint = "where lowest"
 
 [entries."Expr.max_by"]
 name = "max_by"
@@ -4932,7 +4932,7 @@ hint = "the value where another column is highest"
 
 [entries."Expr.max_by".parameters.by]
 name = "by"
-label = "where highest"
+hint = "where highest"
 
 [entries."Expr.top_k_by"]
 name = "top_k_by"
@@ -4940,15 +4940,15 @@ hint = "the k values where other values are highest"
 
 [entries."Expr.top_k_by".parameters.by]
 name = "by"
-label = "ranked by"
+hint = "ranked by"
 
 [entries."Expr.top_k_by".parameters.k]
 name = "k"
-label = "values"
+hint = "values"
 
 [entries."Expr.top_k_by".parameters.reverse]
 name = "reverse"
-label = "take the lowest keys instead"
+hint = "take the lowest keys instead"
 
 [entries."Expr.bottom_k_by"]
 name = "bottom_k_by"
@@ -4956,15 +4956,15 @@ hint = "the k values where other values are lowest"
 
 [entries."Expr.bottom_k_by".parameters.by]
 name = "by"
-label = "ranked by"
+hint = "ranked by"
 
 [entries."Expr.bottom_k_by".parameters.k]
 name = "k"
-label = "values"
+hint = "values"
 
 [entries."Expr.bottom_k_by".parameters.reverse]
 name = "reverse"
-label = "take the highest keys instead"
+hint = "take the highest keys instead"
 
 [entries."Expr.dot"]
 name = "dot"
@@ -4972,7 +4972,7 @@ hint = "the values multiplied by another and added up"
 
 [entries."Expr.dot".parameters.other]
 name = "other"
-label = "times"
+hint = "times"
 
 [entries."Expr.index_of"]
 name = "index_of"
@@ -4980,7 +4980,7 @@ hint = "the row of the first value that is another"
 
 [entries."Expr.index_of".parameters.element]
 name = "element"
-label = "value"
+hint = "value"
 
 [entries."Expr.is_empty"]
 name = "is_empty"
@@ -4988,7 +4988,7 @@ hint = "true where there are no rows"
 
 [entries."Expr.is_empty".parameters.ignore_nulls]
 name = "ignore_nulls"
-label = "a column of only nulls is empty"
+hint = "a column of only nulls is empty"
 
 [entries."Expr.lower_bound"]
 name = "lower_bound"
@@ -5004,7 +5004,7 @@ hint = "whether every one of the values given holds, row by row"
 
 [entries."polars.all_horizontal".parameters.exprs]
 name = "exprs"
-label = "values"
+hint = "values"
 
 [entries."polars.any_horizontal"]
 name = "any_horizontal"
@@ -5012,7 +5012,7 @@ hint = "whether any one of the values given holds, row by row"
 
 [entries."polars.any_horizontal".parameters.exprs]
 name = "exprs"
-label = "values"
+hint = "values"
 
 [entries."polars.min_horizontal"]
 name = "min_horizontal"
@@ -5020,7 +5020,7 @@ hint = "the least of the values given, row by row"
 
 [entries."polars.min_horizontal".parameters.exprs]
 name = "exprs"
-label = "values"
+hint = "values"
 
 [entries."polars.max_horizontal"]
 name = "max_horizontal"
@@ -5028,7 +5028,7 @@ hint = "the greatest of the values given, row by row"
 
 [entries."polars.max_horizontal".parameters.exprs]
 name = "exprs"
-label = "values"
+hint = "values"
 
 [entries."polars.sum_horizontal"]
 name = "sum_horizontal"
@@ -5036,11 +5036,11 @@ hint = "the sum of the values given, row by row"
 
 [entries."polars.sum_horizontal".parameters.exprs]
 name = "exprs"
-label = "values"
+hint = "values"
 
 [entries."polars.sum_horizontal".parameters.ignore_nulls]
 name = "ignore_nulls"
-label = "skip missing values"
+hint = "skip missing values"
 
 [entries."polars.cum_sum_horizontal"]
 name = "cum_sum_horizontal"
@@ -5048,7 +5048,7 @@ hint = "the running sum of the values given along each row, as a field for each"
 
 [entries."polars.cum_sum_horizontal".parameters.exprs]
 name = "exprs"
-label = "values"
+hint = "values"
 
 [entries."polars.mean_horizontal"]
 name = "mean_horizontal"
@@ -5056,11 +5056,11 @@ hint = "the mean of the values given, row by row"
 
 [entries."polars.mean_horizontal".parameters.exprs]
 name = "exprs"
-label = "values"
+hint = "values"
 
 [entries."polars.mean_horizontal".parameters.ignore_nulls]
 name = "ignore_nulls"
-label = "skip missing values"
+hint = "skip missing values"
 
 [entries."polars.business_day_count"]
 name = "business_day_count"
@@ -5068,19 +5068,19 @@ hint = "the business days from the start up to the end, row by row"
 
 [entries."polars.business_day_count".parameters.start]
 name = "start"
-label = "from"
+hint = "from"
 
 [entries."polars.business_day_count".parameters.end]
 name = "end"
-label = "up to"
+hint = "up to"
 
 [entries."polars.business_day_count".parameters.week_mask]
 name = "week_mask"
-label = "days that count, Monday first"
+hint = "days that count, Monday first"
 
 [entries."polars.business_day_count".parameters.holidays]
 name = "holidays"
-label = "days that do not count"
+hint = "days that do not count"
 
 [entries."polars.coalesce"]
 name = "coalesce"
@@ -5088,15 +5088,15 @@ hint = "the first value given that is not missing, row by row"
 
 [entries."polars.coalesce".parameters.exprs]
 name = "exprs"
-label = "first value"
+hint = "first value"
 
 [entries."polars.coalesce".parameters.more_exprs]
 name = "more_exprs"
-label = "other values"
+hint = "other values"
 
 [entries."polars.coalesce".parameters.eager]
 name = "eager"
-label = "as a series"
+hint = "as a series"
 
 [entries."polars.concat_str"]
 name = "concat_str"
@@ -5104,19 +5104,19 @@ hint = "the text of each value given, joined row by row"
 
 [entries."polars.concat_str".parameters.exprs]
 name = "exprs"
-label = "first value"
+hint = "first value"
 
 [entries."polars.concat_str".parameters.more_exprs]
 name = "more_exprs"
-label = "other values"
+hint = "other values"
 
 [entries."polars.concat_str".parameters.separator]
 name = "separator"
-label = "between them"
+hint = "between them"
 
 [entries."polars.concat_str".parameters.ignore_nulls]
 name = "ignore_nulls"
-label = "skip missing values"
+hint = "skip missing values"
 
 [entries."Expr.append"]
 name = "append"
@@ -5124,11 +5124,11 @@ hint = "the values, then the values of another expression"
 
 [entries."Expr.append".parameters.other]
 name = "other"
-label = "followed by"
+hint = "followed by"
 
 [entries."Expr.append".parameters.upcast]
 name = "upcast"
-label = "meet different types in one"
+hint = "meet different types in one"
 
 [entries."Expr.extend_constant"]
 name = "extend_constant"
@@ -5136,11 +5136,11 @@ hint = "the values, then one value repeated n times"
 
 [entries."Expr.extend_constant".parameters.value]
 name = "value"
-label = "followed by"
+hint = "followed by"
 
 [entries."Expr.extend_constant".parameters.n]
 name = "n"
-label = "times"
+hint = "times"
 
 [entries."Expr.arg_true"]
 name = "arg_true"
@@ -5152,11 +5152,11 @@ hint = "the angle of the point x, y in radians, row by row"
 
 [entries."polars.arctan2".parameters.y]
 name = "y"
-label = "up"
+hint = "up"
 
 [entries."polars.arctan2".parameters.x]
 name = "x"
-label = "across"
+hint = "across"
 
 [entries."polars.corr"]
 name = "corr"
@@ -5164,15 +5164,15 @@ hint = "how far two sets of values rise and fall together, as one value"
 
 [entries."polars.corr".parameters.a]
 name = "a"
-label = "first values"
+hint = "first values"
 
 [entries."polars.corr".parameters.b]
 name = "b"
-label = "second values"
+hint = "second values"
 
 [entries."polars.corr".parameters.method]
 name = "method"
-label = "of"
+hint = "of"
 
 [entries."polars.corr".parameters.method.choices]
 pearson = "pearson"
@@ -5180,11 +5180,11 @@ spearman = "spearman"
 
 [entries."polars.corr".parameters.propagate_nans]
 name = "propagate_nans"
-label = "keep not-a-number values"
+hint = "keep not-a-number values"
 
 [entries."polars.corr".parameters.eager]
 name = "eager"
-label = "as a series"
+hint = "as a series"
 
 [entries."polars.cov"]
 name = "cov"
@@ -5192,19 +5192,19 @@ hint = "how much two sets of values vary together, as one value"
 
 [entries."polars.cov".parameters.a]
 name = "a"
-label = "first values"
+hint = "first values"
 
 [entries."polars.cov".parameters.b]
 name = "b"
-label = "second values"
+hint = "second values"
 
 [entries."polars.cov".parameters.ddof]
 name = "ddof"
-label = "count less"
+hint = "count less"
 
 [entries."polars.cov".parameters.eager]
 name = "eager"
-label = "as a series"
+hint = "as a series"
 
 [entries."polars.rolling_corr"]
 name = "rolling_corr"
@@ -5212,19 +5212,19 @@ hint = "how far two sets of values rise and fall together, over a sliding window
 
 [entries."polars.rolling_corr".parameters.a]
 name = "a"
-label = "first values"
+hint = "first values"
 
 [entries."polars.rolling_corr".parameters.b]
 name = "b"
-label = "second values"
+hint = "second values"
 
 [entries."polars.rolling_corr".parameters.window_size]
 name = "window_size"
-label = "values in the window"
+hint = "values in the window"
 
 [entries."polars.rolling_corr".parameters.min_samples]
 name = "min_samples"
-label = "values needed"
+hint = "values needed"
 
 [entries."polars.rolling_cov"]
 name = "rolling_cov"
@@ -5232,23 +5232,23 @@ hint = "how much two sets of values vary together, over a sliding window"
 
 [entries."polars.rolling_cov".parameters.a]
 name = "a"
-label = "first values"
+hint = "first values"
 
 [entries."polars.rolling_cov".parameters.b]
 name = "b"
-label = "second values"
+hint = "second values"
 
 [entries."polars.rolling_cov".parameters.window_size]
 name = "window_size"
-label = "values in the window"
+hint = "values in the window"
 
 [entries."polars.rolling_cov".parameters.min_samples]
 name = "min_samples"
-label = "values needed"
+hint = "values needed"
 
 [entries."polars.rolling_cov".parameters.ddof]
 name = "ddof"
-label = "count less"
+hint = "count less"
 
 [entries."polars.len"]
 name = "len"
@@ -5260,11 +5260,11 @@ hint = "the values given, gathered into a list for each row"
 
 [entries."polars.concat_list".parameters.exprs]
 name = "exprs"
-label = "first value"
+hint = "first value"
 
 [entries."polars.concat_list".parameters.more_exprs]
 name = "more_exprs"
-label = "other values"
+hint = "other values"
 
 [entries."polars.concat_arr"]
 name = "concat_arr"
@@ -5272,11 +5272,11 @@ hint = "the values given, gathered into an array for each row"
 
 [entries."polars.concat_arr".parameters.exprs]
 name = "exprs"
-label = "first value"
+hint = "first value"
 
 [entries."polars.concat_arr".parameters.more_exprs]
 name = "more_exprs"
-label = "other values"
+hint = "other values"
 
 [entries."polars.format"]
 name = "format"
@@ -5284,11 +5284,11 @@ hint = "a text written from a template, with each {} replaced by a value, row by
 
 [entries."polars.format".parameters.f_string]
 name = "f_string"
-label = "template"
+hint = "template"
 
 [entries."polars.format".parameters.args]
 name = "args"
-label = "values"
+hint = "values"
 
 [entries."polars.arg_where"]
 name = "arg_where"
@@ -5296,11 +5296,11 @@ hint = "the place of each row where a condition is true"
 
 [entries."polars.arg_where".parameters.condition]
 name = "condition"
-label = "condition"
+hint = "condition"
 
 [entries."polars.arg_where".parameters.eager]
 name = "eager"
-label = "as a series"
+hint = "as a series"
 
 [entries."polars.arg_sort_by"]
 name = "arg_sort_by"
@@ -5308,27 +5308,27 @@ hint = "the row each place in order comes from, ordered by several values"
 
 [entries."polars.arg_sort_by".parameters.exprs]
 name = "exprs"
-label = "ordered by"
+hint = "ordered by"
 
 [entries."polars.arg_sort_by".parameters.more_exprs]
 name = "more_exprs"
-label = "then by"
+hint = "then by"
 
 [entries."polars.arg_sort_by".parameters.descending]
 name = "descending"
-label = "largest first"
+hint = "largest first"
 
 [entries."polars.arg_sort_by".parameters.nulls_last]
 name = "nulls_last"
-label = "empty values last"
+hint = "empty values last"
 
 [entries."polars.arg_sort_by".parameters.multithreaded]
 name = "multithreaded"
-label = "on several threads"
+hint = "on several threads"
 
 [entries."polars.arg_sort_by".parameters.maintain_order]
 name = "maintain_order"
-label = "equal values keep their order"
+hint = "equal values keep their order"
 
 [entries."Expr.is_sorted"]
 name = "is_sorted"
@@ -5336,11 +5336,11 @@ hint = "true if the whole column is in order"
 
 [entries."Expr.is_sorted".parameters.descending]
 name = "descending"
-label = "largest first"
+hint = "largest first"
 
 [entries."Expr.is_sorted".parameters.nulls_last]
 name = "nulls_last"
-label = "empty values last"
+hint = "empty values last"
 
 [entries."Expr.get"]
 name = "get"
@@ -5348,11 +5348,11 @@ hint = "the value at one place"
 
 [entries."Expr.get".parameters.index]
 name = "index"
-label = "place"
+hint = "place"
 
 [entries."Expr.get".parameters.null_on_oob]
 name = "null_on_oob"
-label = "empty past the end"
+hint = "empty past the end"
 
 [entries."Expr.rle"]
 name = "rle"
