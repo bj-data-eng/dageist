@@ -47,6 +47,7 @@ pub use candidates::{
 pub use fields::{Field, Fields, Input, RepeatedName};
 pub use literal::Literal;
 pub use offers::chosen::Chosen;
+pub use offers::open_numbers::refusal_parts;
 pub(crate) use offers::open_numbers::{
     refused_as_ambiguous, refused_for_every_number, refused_for_every_receiver_number,
     same_for_any_number,
