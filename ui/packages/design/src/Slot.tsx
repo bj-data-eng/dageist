@@ -359,7 +359,7 @@ export function ManySlot({
           data-dg-count
           data-tone="function"
           data-look="plain"
-          aria-label={`${describedAs}: show the folded entries`}
+          aria-label={`${describedAs}: open the list of entries`}
           aria-expanded={open}
           className="dg-block dg-extra"
           onClick={toggle}
