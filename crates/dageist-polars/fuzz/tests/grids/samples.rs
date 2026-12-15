@@ -31,16 +31,29 @@
 //!   seed, and the size of the default and of two values;
 //! - the places: every place an expression stands, over a column, one value and the first row, with
 //!   seven calls that take the default, a count, the length of the table and fractions;
-//! - the counts: a sample, without replacement and with it of the default and of 1 to 4 values,
-//!   beside a column, a cut and another sample of the same sizes, in a select, in `with_columns`
-//!   and as the keys of a group by, which are the contexts where the walk meets the counts of the
-//!   values side by side, on the table's rows and on a table with none. With replacement a sample
-//!   of equal counts is allowed beside another, and one of unequal counts is refused, as the
-//!   walk says; a table with no rows gives a sample with replacement no value whatever `n` is.
+//! - the counts: a sample, without replacement of 1 and 2 values and with it of the default and of
+//!   1 to 4 values, and one with replacement given the dtype `Boolean` as `n`, beside a column, a
+//!   `head` (the axis labels it "a cut") and another sample, in a `select`, in `with_columns` and
+//!   as the keys of a `group_by`, on the table's rows and on a table with none. These are the
+//!   contexts where the walk compares the counts of values that stand side by side, a count of
+//!   one value or of the table's rows being met by any other. With replacement a sample of equal
+//!   counts is allowed beside another, and one of unequal counts is refused, as the walk says; a
+//!   table with no rows gives a sample with replacement no value whatever `n` is.
 //!
 //! Every grid asks each engine Polars runs the rows with, the one it picks, the in-memory one and
 //! the streaming one, on a table of three rows and, beside it, on a table of none, as the tables
 //! count a combination.
+//!
+//! What the grids leave out, and why:
+//!
+//! - the counts of the two branches of a condition and of the values of a replacement, where the
+//!   walk also compares counts (`Rule::ValuesMeetInCount`, in `walk/chain.rs`): the grid of the
+//!   places puts one sample at the value of a condition and at its predicate, against a column or
+//!   a null, and no grid of the samples puts two samples there beside each other. Another grid of
+//!   the counts of a replacement's values, `replace.rs`, crosses a column, one value and a count of
+//!   two values as `old`, `new` and `default`, which holds the walk's comparison for counted values
+//!   other than a sample; no grid crosses the counts of two branches of a condition against one
+//!   another.
 //!
 //! What the axes leave out, and why, each on its axis:
 //!
@@ -447,8 +460,11 @@ impl Beside {
     }
 }
 
-/// The contexts where the walk meets the counts of values side by side: the items of a `select`,
-/// the columns `with_columns` adds, which meet the rows of the table, and the keys of a group by.
+/// The contexts this grid crosses where the walk compares the counts of values that stand side by
+/// side: the items of a `select`, the columns `with_columns` adds, which meet the rows of the
+/// table, and the keys of a `group_by`. The branches of a condition and the values of a replacement
+/// are contexts where it compares counts too, which no grid of the samples crosses with two
+/// samples beside each other (the header of the file says which grid holds them).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SideBySide {
     Select,
@@ -881,8 +897,8 @@ fn first_samples() -> Choices<Given> {
             },
         );
     }
-    // A count typed as a Boolean, which Polars casts to 1 whatever number it is: the one value that
-    // a sample of 2 with replacement is not.
+    // A count that is a literal given the dtype `Boolean`, which Polars casts to 1 whatever the
+    // number is: the one value that a sample of 2 with replacement is not.
     axis.with(
         "of 2 as Boolean, with replacement",
         Given {
@@ -1182,15 +1198,31 @@ fn known_of_the_places() -> Vec<Known<Kind>> {
                     [
                         "aggregate > over.partition_by",
                         "having > over.partition_by",
-                        "join_left > over.partition_by",
-                        "join_left > over.order_by",
                     ],
+                )
+                .one_of("form", ["one value", "the first row"])
+                .is("call", "sample(n=1, fraction=0.5)"),
+            "Python refuses a call that gives both `n` and `fraction` before it asks Polars, and the \
+             builder refuses it whatever the place; the walk refuses the key of the window before it \
+             reaches the call: the key of a window in what a group by evaluates in `agg` or `having` \
+             must be elementwise, which `first` and `head` are not, so the walk refuses the key \
+             of what the sample follows and the rule that holds Python's refusal is not the \
+             refusal it gives",
+        )
+        .saying("cannot specify both"),
+        Known::new(
+            Kind::BuildRefusesOnly,
+            Pattern::new()
+                .one_of(
+                    "place",
+                    ["join_left > over.partition_by", "join_left > over.order_by"],
                 )
                 .is("call", "sample(n=1, fraction=0.5)"),
             "Python refuses a call that gives both `n` and `fraction` before it asks Polars, and the \
-             builder refuses it whatever the place; the walk refuses first for another cause, at \
-             the place or at what the call follows, before it reaches the call, and the rule that \
-             holds Python's refusal is not the refusal it gives",
+             builder refuses it whatever the place; the walk refuses the key of the window before it \
+             reaches the call, whatever the sample follows: the key of a join must be elementwise, \
+             which a window is not, so the walk refuses the key before the call and the rule \
+             that holds Python's refusal is not the refusal it gives",
         )
         .saying("cannot specify both"),
         Known::new(
@@ -1350,10 +1382,10 @@ fn known_of_the_counts_it_refuses(context: &'static str, reason: &'static str) -
 /// The sample of 2 given the dtype `Boolean` that stands first in the grid of the counts.
 const FIRST_AS_BOOLEAN: &str = "of 2 as Boolean, with replacement";
 
-/// The lines of the count typed as a Boolean, which Polars casts to 1 and the walk reads no number
-/// of: the walk refuses a count it does not know beside a column and as a column a step adds,
-/// where Polars takes one value as it takes the sample of one, and allows it beside any sample,
-/// where the in-memory engine of Polars refuses one value beside more.
+/// The lines of a count that is a literal given the dtype `Boolean`, which Polars casts to 1 and the
+/// walk reads no number of: the walk refuses a count it does not know beside a column and as a
+/// column a step adds, where Polars takes one value as it takes the sample of one, and allows it
+/// beside any sample, where the in-memory engine of Polars refuses one value beside more.
 fn known_of_a_count_typed_as_a_boolean() -> Vec<Known<Kind>> {
     // The samples of two or more values that stand beside it, with and without replacement.
     let samples_of_more = || {
@@ -1413,29 +1445,30 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
     });
     known.extend(known_of_the_counts_it_refuses(
         "select",
-        "a sample of one value beside values of another count, which the streaming engine of \
-         Polars, and the one it picks, broadcast where the in-memory engine refuses them, and a \
-         sample of as many values as the table has rows beside a column, which every engine meets \
-         with it: the walk reads the count of a sample as one that the data or the arguments \
-         decide, which is neither one value nor the table's rows, and refuses it beside another \
-         count or a column: stricter by design (#232)",
+        "a sample or a `head` of one value beside values of another count, which the streaming \
+         engine of Polars, and the one it picks, broadcast where the in-memory engine refuses \
+         them, and a sample or a `head` of as many values as the table has rows beside a column, \
+         which every engine meets with it: the walk reads the count of a sample as one that the \
+         data or the arguments decide, which is neither one value nor the table's rows, and \
+         refuses it beside another count or a column: stricter by design (#232)",
     ));
     known.extend(known_of_the_counts_it_refuses(
         "with_columns",
         "a column `with_columns` adds has as many values as the table has rows, which Polars takes \
-         of a sample of one value, which the streaming engine and the one it picks broadcast, and \
-         of a sample of as many values as the rows in every engine: the walk reads the count of a \
-         sample as one that the data or the arguments decide, which is neither one value nor the \
-         table's rows, and refuses it as a column a step adds: stricter by design (#232)",
+         of a sample or a `head` of one value, which the streaming engine and the one it picks \
+         broadcast, and of a sample or a `head` of as many values as the rows in every engine: the \
+         walk reads the count of a sample as one that the data or the arguments decide, which is \
+         neither one value nor the table's rows, and refuses it as a column a step adds: stricter \
+         by design (#232)",
     ));
     known.extend(known_of_the_counts_it_refuses(
         "group keys",
-        "the keys of a group by: Polars broadcasts a key of one value beside keys of another count \
-         in the streaming engine and the one it picks, and in the in-memory engine where they are \
-         as many as the table's rows, and meets a column with a key of as many values as the rows: \
-         the walk reads the count of a sample as one that the data or the arguments decide, which \
-         is neither one value nor the table's rows, and refuses it beside another count or a \
-         column: stricter by design (#232)",
+        "the keys of a `group_by`: Polars broadcasts a key of one value, a sample or a `head`, beside \
+         keys of another count in the streaming engine and the one it picks, and in the in-memory \
+         engine where they are as many as the table's rows, and meets a column with a key of as \
+         many values as the rows: the walk reads the count of a sample as one that the data or the \
+         arguments decide, which is neither one value nor the table's rows, and refuses it beside \
+         another count or a column: stricter by design (#232)",
     ));
     known.extend(known_of_a_count_typed_as_a_boolean());
     known.extend([

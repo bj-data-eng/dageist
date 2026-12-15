@@ -5,10 +5,13 @@
 //! exactly one named rule.
 
 use dageist_editor::document::{Document, Walk};
-use dageist_engine_contract::{Dtype, Inputs, RefusalSource, Schema, TimeZonePolicy};
+use dageist_engine_contract::{Dtype, Inputs, RefusalSource, Schema, Stage, TimeZonePolicy};
 use serde_json::{Value, json};
 
-use crate::support::{RequestContext, call, chain, document, engine_context, schema, step};
+use crate::support::{
+    RequestContext, call, chain, document, engine_context, fixture_engine, grouping, many, named,
+    schema, step,
+};
 
 const BOTH: &str = "sample-takes-n-or-a-fraction";
 
@@ -259,4 +262,153 @@ fn a_count_given_an_integer_dtype_is_read_and_one_given_another_dtype_is_not() {
         pair(sample(typed("UInt64")), sample(whole(1))).as_deref(),
         Some("values-meet-in-count")
     );
+}
+
+/// The columns of the table a window's key is read at: whole numbers `n` and `k`, a Boolean `f`
+/// and a column of lists `l`.
+fn keyed_columns() -> Schema {
+    schema([
+        ("n", Dtype::Int64),
+        ("f", Dtype::Boolean),
+        ("k", Dtype::Int64),
+        ("l", Dtype::List(Box::new(Dtype::Int64))),
+    ])
+}
+
+/// The walk of one step of `written`, with a table `other` for a join to take.
+fn walked_step(written: Value) -> Walk {
+    let request = RequestContext::within(std::time::Duration::from_secs(3600));
+    let context = engine_context(&request);
+    let mut inputs = Inputs::new();
+    inputs
+        .add_frame(
+            "other",
+            "Other",
+            &fixture_engine().frame(schema([("rn", Dtype::Int64)])),
+        )
+        .expect("a first input");
+    Document::read(&document(vec![written]), TimeZonePolicy::Validate)
+        .expect("a document")
+        .steps()[0]
+        .walk(
+            0,
+            &keyed_columns(),
+            &inputs.facts(context.engine, context.request),
+            context.questions(),
+        )
+        .expect("the scripted editor questions are answered")
+}
+
+/// The expression `host.over(partition_by=[key])`, or `order_by` for the key of an order.
+fn windowed(host: &str, argument: &str, key: Value) -> Value {
+    chain(
+        column(host),
+        vec![call("Expr.over", json!({ argument: { "many": [key] } }))],
+    )
+}
+
+/// Where the walk refuses a window whose key is `receiver` followed by `links` and by a sample
+/// that gives both `n` and a `fraction`, at the place of a grid: the source of the refusal, and
+/// whether it is at the `fraction` of the call.
+fn refusal_of_a_window_key(
+    place: &str,
+    entry: &str,
+    receiver: &str,
+    links: Vec<Value>,
+) -> (RefusalSource, bool) {
+    let mut then = links;
+    then.push(call(
+        entry,
+        json!({ "n": whole(1), "fraction": share(0.5) }),
+    ));
+    let key = chain(column(receiver), then);
+    let by_k = || json!({ "many": [chain(column("k"), Vec::new())] });
+    let walk = match place {
+        "aggregate > over.partition_by" => walked_step(json!({
+            "id": "g",
+            "call": call("LazyFrame.group_by", json!({ "by": by_k() })),
+            "then": [call("LazyGroupBy.agg", json!({
+                "named_aggs": named(vec![("out", windowed("n", "partition_by", key))]),
+            }))],
+        })),
+        "having > over.partition_by" => walked_step(grouping(
+            "g",
+            json!({ "by": by_k() }),
+            vec![
+                call(
+                    "LazyGroupBy.having",
+                    json!({ "predicates": many(vec![windowed("f", "partition_by", key)]) }),
+                ),
+                call("LazyGroupBy.len", json!({})),
+            ],
+        )),
+        "join_left > over.partition_by" | "join_left > over.order_by" => {
+            let argument = place.trim_start_matches("join_left > over.");
+            walked_step(step(
+                "j",
+                "LazyFrame.join",
+                json!({
+                    "other": { "table": "other" },
+                    "left_on": many(vec![windowed("n", argument, key)]),
+                    "right_on": many(vec![chain(column("rn"), Vec::new())]),
+                }),
+            ))
+        }
+        other => panic!("no place {other}"),
+    };
+    let refusal = walk.refusal().expect("refused");
+    (
+        refusal.refusal().source(),
+        format!("{:?}", refusal.place()).contains("fraction"),
+    )
+}
+
+#[test]
+fn a_window_key_that_is_one_value_or_in_a_join_is_refused_before_the_call_that_gives_both() {
+    let first = || vec![call("Expr.first", json!({}))];
+    let head = || vec![call("Expr.head", json!({ "n": whole(1) }))];
+    for (entry, receiver) in ENTRIES {
+        // In what a group by evaluates, the key of a window that is one value is refused for what it
+        // follows, before the walk reaches the call, and a key that is a column is not: the call
+        // is refused for giving both.
+        for place in [
+            "aggregate > over.partition_by",
+            "having > over.partition_by",
+        ] {
+            for (form, links) in [("one value", first()), ("the first row", head())] {
+                let (source, at_the_fraction) =
+                    refusal_of_a_window_key(place, entry, receiver, links);
+                assert_eq!(
+                    source,
+                    RefusalSource::Polars(Stage::Rows),
+                    "{entry} {place} {form}"
+                );
+                assert!(!at_the_fraction, "{entry} {place} {form}");
+            }
+            let (source, at_the_fraction) =
+                refusal_of_a_window_key(place, entry, receiver, Vec::new());
+            assert!(
+                matches!(source, RefusalSource::Rule(_)),
+                "{entry} {place} a column"
+            );
+            assert!(at_the_fraction, "{entry} {place} a column");
+        }
+        // In the key of a join, the key of a window is refused whatever it follows.
+        for place in ["join_left > over.partition_by", "join_left > over.order_by"] {
+            for (form, links) in [
+                ("a column", Vec::new()),
+                ("one value", first()),
+                ("the first row", head()),
+            ] {
+                let (source, at_the_fraction) =
+                    refusal_of_a_window_key(place, entry, receiver, links);
+                assert_eq!(
+                    source,
+                    RefusalSource::Polars(Stage::Schema),
+                    "{entry} {place} {form}"
+                );
+                assert!(!at_the_fraction, "{entry} {place} {form}");
+            }
+        }
+    }
 }
