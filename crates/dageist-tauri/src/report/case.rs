@@ -305,6 +305,25 @@ mod tests {
     }
 
     #[test]
+    fn a_method_refused_inside_an_argument_is_applied_to_the_expression_it_stands_in() {
+        // The value given to `fill_null` is an expression of its own, whose `sum` of a String is
+        // refused; the case is that inner expression before `sum`, not the outer one.
+        let inner = column(
+            "name",
+            &[method("Expr.str.to_uppercase"), method("Expr.sum")],
+        );
+        let refused = document(&adds(
+            "filled",
+            &column(
+                "name",
+                &[json!({ "entry": "Expr.fill_null", "arguments": { "value": inner } })],
+            ),
+        ));
+        let expected = json!({ "text": "pl.col(\"name\").str.to_uppercase()", "dtype": "String" });
+        assert_eq!(cases(&refused), (expected.clone(), expected));
+    }
+
+    #[test]
     fn an_expression_that_may_not_end_where_it_does_is_the_case_whole() {
         // A filter's predicate is Boolean; an integer column may not end it.
         let refused = document(&json!({ "id": "adds", "call": {
