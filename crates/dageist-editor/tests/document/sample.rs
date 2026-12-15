@@ -179,7 +179,7 @@ fn a_sample_reads_its_count_as_one_value_and_the_sample_of_a_list_may_be_given_a
 }
 
 #[test]
-fn the_count_of_a_sample_meets_the_count_of_a_cut_and_of_another_sample_where_it_is_known() {
+fn the_count_of_a_sample_meets_the_count_of_a_slice_and_of_another_sample_where_it_is_known() {
     let two = || sampled("n", "Expr.sample", json!({ "n": whole(2) }));
     let three = || sampled("n", "Expr.sample", json!({ "n": whole(3) }));
     assert_eq!(the_rule_of(&walked(vec![two(), two()])), None);

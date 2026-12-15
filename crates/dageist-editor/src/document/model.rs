@@ -449,7 +449,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn raw_calls_admitted_to_steps_refuse_unknown_entries_at_their_place() {
+    fn raw_calls_admitted_to_steps_refuse_unknown_entries_at_their_position() {
         let step = || StepId::new("select").expect("nonempty step ID");
         let unknown = || Call::from_parts("polars.unknown_test_call", Vec::new());
         let root = Step::new(step(), unknown()).expect_err("unknown step call is refused");

@@ -49,7 +49,7 @@ fn a_hole_that_is_not_null_is_refused_with_its_place() {
 }
 
 #[test]
-fn a_hole_keeps_the_walked_place_before_its_argument() {
+fn a_hole_keeps_the_expression_walked_before_its_argument() {
     let text = document(vec![step(
         "first",
         "LazyFrame.select",

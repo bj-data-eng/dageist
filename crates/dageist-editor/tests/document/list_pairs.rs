@@ -76,7 +76,7 @@ fn refused_by(expression: Value) -> Option<String> {
 }
 
 #[test]
-fn arrays_of_two_widths_are_not_multiplied_by_their_places() {
+fn arrays_of_two_widths_have_no_dot_product() {
     assert_eq!(
         refused_by(on("two", "Expr.arr.dot", "other", field("three"))).as_deref(),
         Some("arrays-meet-at-one-width")
