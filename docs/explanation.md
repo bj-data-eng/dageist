@@ -2341,14 +2341,14 @@ What Polars does with each is what the document tests say, and some of it is not
 Python builds each of `LazyFrame.max`, `min`, `mean`, `median`, `sum`, `std`, `var`, `quantile`, `null_count`
 and `count` from the native frame method, and not from `pl.all().<method>()`, so the table has one row and the
 columns it had. It runs the native method beside a column of its own, as it does `gather_every` and `reverse`,
-so a table of no column gives the one row of no column, in both of Polars' engines, where the native method
-alone gives it as many rows as it had, or none; the build does the same. Polars resolves a column whose dtype
-the method does not compute to a null of that dtype, where the method of an expression of that name refuses
-the dtype: the sum of a `String`, of a `Date`, of a nested column and the mean of a `String` are nulls here
-and refused by `Expr.sum` and `Expr.mean`. So no step refuses a column by its dtype, and the dtype a column
-gets is the one Polars resolves, which the engine reports and the walk does not claim, because a step holds no
-expression for it to give a class to. What each gives, as Polars 2.2.0 resolves it in the in-memory and the
-streaming engine, on a table with rows, with none and with every value null:
+so a table of no column gives the one row of no column, in the in-memory and the streaming engine, where the
+native method alone gives it as many rows as it had, or none; the build does the same. Polars resolves a
+column whose dtype the method does not compute to a null of that dtype, where the method of an expression of
+that name refuses the dtype: the sum of a `String`, of a `Date`, of a nested column and the mean of a `String`
+are nulls here and refused by `Expr.sum` and `Expr.mean`. So no step refuses a column by its dtype, and the
+dtype a column gets is the one Polars resolves, which the engine reports and the walk does not claim, because
+a step holds no expression for it to give a class to. What each gives, as Polars 2.2.0 resolves it in the
+in-memory and the streaming engine, on a table with rows, with none and with every value null:
 
 | Step | Gives | In the method of an expression |
 | --- | --- | --- |
