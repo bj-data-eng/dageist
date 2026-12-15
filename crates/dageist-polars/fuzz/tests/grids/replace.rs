@@ -1258,8 +1258,8 @@ fn known_stricter() -> Vec<Known<Kind>> {
 
 /// A default of the table's rows beside a receiver of one value, which Polars' streaming engine
 /// executes and its in-memory engine refuses, where the axes give a default of the receiver's
-/// column: the shapes, the scenarios, the first replacement of a chain and the column of another
-/// class given as the default or beside it.
+/// column: the shapes, the scenarios, the first replacement of the chained grids and the column of
+/// another class given as the default or beside it.
 fn known_default_beside_one_value() -> Vec<Known<Kind>> {
     let beside_one_value = || Pattern::new().one_of("form", ["one value", "a literal"]);
     [

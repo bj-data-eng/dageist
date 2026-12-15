@@ -2,7 +2,7 @@
 //!
 //! A rolling method takes a statistic of the values in a window that slides along a column: the
 //! last `window_size` values, or, for a method of `_by`, the values of the rows that lie within a
-//! duration of the row's own key. The methods are the catalogue's entries whose names start with
+//! duration of the row's own key. The methods are the catalogue's entries whose names begin with
 //! `Expr.rolling_`. A rolling method the left-out list still waits to catalogue fails the grids as
 //! they are built, so that none is missed.
 //!

@@ -999,10 +999,10 @@ const BESIDE_THE_EXPLODES: &str = "the grid of the explodes beside crosses the k
      this method with the rows that the grid of the keys chooses for their order, `3 1 2`, `2 1 \
      3`, `1 null 0` and `0 null 1`";
 
-/// Why a method of `_by` that is not crossed here is left out of the keys: each reads, or does
-/// not read, the flag of what it is given by, and the grid that crosses it, if one does. A method
-/// of `_by` that is neither crossed by [`reads_a_key_as_sorted`] nor named here is a failure of the
-/// axis, so that a new one is crossed or named.
+/// Why a method of `_by` that is not crossed here is left out of the keys: each reads, or does not
+/// read, the sorted flag of what it is given by, and the grid that crosses it, if one does. A
+/// method of `_by` that is neither crossed by [`reads_a_key_as_sorted`] nor named here is a failure
+/// of the axis, so that a new one is crossed or named.
 fn left_out_of_the_keys(id: &str) -> String {
     match id {
         "Expr.max_by" | "Expr.min_by" => format!(

@@ -38,7 +38,7 @@ enum Then {
     Compared,
     /// A window over the groups of a column, which evaluates the shift of the values of each group.
     Window,
-    /// A test of whether each value is unique, first or last of its kind, or duplicated, which
+    /// A test of whether each value is unique, first or last of its value, or duplicated, which
     /// reads the values to tell them apart.
     Distinct(&'static str),
     /// The maximum of the values and a test of whether it is a null: a method that reads the
