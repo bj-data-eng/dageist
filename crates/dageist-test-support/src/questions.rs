@@ -22,7 +22,7 @@ pub struct FixtureQuestions {
     pub duration: Option<DurationReply>,
     pub typed_literal: Option<TypedLiteralReply>,
     pub range: Option<RangeReply>,
-    /// Whether a text is a regular expression, for a test that asks the question.
+    /// Whether a string is a regular expression, for a test that asks the question.
     pub pattern: Option<PatternReply>,
     /// The policy these questions resolve time zones under; validation unless a test chooses.
     pub time_zone_policy: TimeZonePolicy,

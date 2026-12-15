@@ -56,12 +56,12 @@ impl FixtureEngine {
     pub fn with_range(reply: RangeReply) -> Self {
         let mut engine = Self::new();
         engine.questions.range = Some(reply);
-        // An interval is read as a duration whatever its words, so that the range is what is asked.
+        // Every interval string is accepted as a duration, so that the range is what is asked.
         engine.questions.duration = Some(|_, _, _| Ok(()));
         engine
     }
 
-    /// This engine, which also takes every text for a regular expression.
+    /// This engine, which also accepts every string as a regular expression.
     #[must_use]
     pub fn accepting_patterns(mut self) -> Self {
         self.questions.pattern = Some(|_| Ok(()));

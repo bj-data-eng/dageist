@@ -7,12 +7,12 @@ pub fn call(entry: &str, arguments: Value) -> Value {
     json!({ "entry": entry, "arguments": arguments })
 }
 
-/// An expression argument that starts with `start` and continues with `then`.
+/// An expression argument whose first call is `start` and whose methods are `then`.
 pub fn chain(start: Value, then: Vec<Value>) -> Value {
     json!({ "expression": { "start": start, "then": then } })
 }
 
-/// The start `polars.col(name)`.
+/// The call `polars.col(name)`, as an expression's `start`.
 pub fn col_call(name: &str) -> Value {
     call("polars.col", json!({ "name": { "columns": [name] } }))
 }
@@ -27,7 +27,7 @@ pub fn field_then(name: &str, then: Vec<Value>) -> Value {
     chain(col_call(name), then)
 }
 
-/// The start `polars.lit("text")`.
+/// The call `polars.lit("text")`, as an expression's `start`.
 pub fn text_call(text: &str) -> Value {
     call("polars.lit", json!({ "value": { "string": text } }))
 }
@@ -69,12 +69,12 @@ pub fn grouping(id: &str, arguments: Value, then: Vec<Value>) -> Value {
     json!({ "id": id, "call": call("LazyFrame.group_by", arguments), "then": then })
 }
 
-/// The text of a document of `steps`.
+/// The JSON string of a document of `steps`.
 pub fn document(steps: Vec<Value>) -> String {
     json!({ "version": 1, "steps": steps }).to_string()
 }
 
-/// The expression argument that has nothing picked yet.
+/// The expression argument that holds a `hole`, with no function picked yet.
 pub fn hole() -> Value {
     chain(json!({ "hole": null }), vec![])
 }
