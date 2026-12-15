@@ -214,7 +214,7 @@ fn a_new_step_starts_with_what_it_cannot_be_built_without_still_to_be_given() {
 }
 
 #[test]
-fn a_step_that_cuts_or_numbers_a_table_starts_with_only_what_it_cannot_do_without() {
+fn a_step_that_subsets_or_numbers_a_table_starts_with_only_what_it_cannot_do_without() {
     // Each of these is complete as Polars executes it with no argument given: five rows, every
     // column of the table looked at, the rows as they are, a count from zero.
     for id in [
@@ -336,7 +336,7 @@ fn the_word_a_join_starts_with_is_a_word_of_how_that_differs_from_its_default() 
 }
 
 #[test]
-fn every_step_of_the_catalogue_has_a_start() {
+fn every_step_of_the_catalogue_can_be_added() {
     // A `StepStart` that cannot be built, such as one for a parameter the entry lacks, is not
     // given: the steps the catalogue has must each be given one.
     let columns = names(&["a"]);
@@ -376,7 +376,7 @@ fn every_step_of_the_catalogue_has_a_start() {
 }
 
 #[test]
-fn what_is_not_a_step_starts_with_nothing() {
+fn what_is_not_a_step_cannot_be_added_as_one() {
     let frame = StepFrame {
         columns: &[],
         tables: &[],
